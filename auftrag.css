@@ -1,0 +1,109 @@
+#mission{transition:opacity .32s}
+#hud:has(#questScroll) #mission{opacity:0}
+#hud:has(#questScroll) #mission #log{pointer-events:none}
+#pointer:not(:empty){margin-top:4px}
+#questScroll{
+ position:absolute;top:max(20px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));
+ width:min(520px,calc(100% - 166px));padding:16px 36px 16px 12px;
+ display:flex;align-items:center;gap:15px;pointer-events:none;
+ background:linear-gradient(90deg,#12150ffc,#1e1b12ed 66%,#17180fd6 87%,transparent);
+ animation:questReveal 4.4s both;
+}
+#questScroll:before,#questScroll:after{
+ content:"";position:absolute;inset:0 0 auto 8px;height:4px;
+ background:linear-gradient(90deg,#986833,#ffda88 26%,#bf9358 62%,transparent) 0 0/100% 1px no-repeat,
+ linear-gradient(90deg,#eac78588,transparent 58%) 0 100%/100% 1px no-repeat;
+}
+#questScroll:after{top:auto;bottom:0;transform:scaleY(-1)}
+#questScroll svg{width:60px;height:auto;flex:none;color:#872c1c;filter:drop-shadow(0 3px 3px #0009);animation:questSeal .64s both}
+#questScroll.fulfilled svg{color:#245042}
+#questScroll small{display:flex;align-items:center;gap:10px;font-size:14px;color:#ffda8d;letter-spacing:.13em}
+#questScroll small:after{content:"";width:6px;height:6px;transform:rotate(45deg);background:#ffda8d;box-shadow:0 0 0 2px #241e11,0 0 0 3px #cc974e}
+.questTitle{font-size:clamp(21px,1.65vw,27px);line-height:1.13;text-wrap:balance;margin-top:4px}
+@keyframes questReveal{
+ 0%{opacity:0;transform:translateX(-14px);clip-path:inset(0 90% 0 0)}
+ 13%,88%{opacity:1;transform:none;clip-path:inset(0)}
+ 100%{opacity:0;transform:translateY(-6px)}
+}
+@keyframes questSeal{from{transform:rotate(-18deg) scale(.7)}70%{transform:rotate(3deg) scale(1.05)}to{transform:none}}
+@media(max-width:670px),(max-height:540px){
+ #questScroll{top:max(10px,env(safe-area-inset-top));left:max(5px,env(safe-area-inset-left));padding:10px 18px 10px 5px;width:min(385px,calc(100% - 127px));gap:7px}
+ #questScroll svg{width:36px}
+ #questScroll small{font-size:11px;letter-spacing:.06em}
+ #questScroll small:after{display:none}
+ .questTitle{font-size:17px}
+}
+@media(prefers-reduced-motion:reduce){
+ #questScroll{animation-name:questFade}
+ #questScroll svg{animation:none}
+ #mission{transition:none}
+}
+@keyframes questFade{0%,100%{opacity:0}8%,92%{opacity:1}}
+#mapCredit{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#ceb88c}#mapCredit a{color:inherit}#mapCredit button{color:#ffdc91;padding:6px 0;font:600 16px Alegreya,serif;text-decoration:underline;text-underline-offset:3px}#nameTag:not(:empty){position:absolute;top:55%;left:50%;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#19170ddd 18% 82%,transparent);padding:.38em 1.8em;white-space:nowrap;font-size:20px;color:#ffebbe}
+@media(max-width:550px){#mapCredit{font-size:11px}#mapCredit button{font-size:14px}#use{max-width:92vw;white-space:normal}}
+#questScroll .reward{margin-top:5px;font:italic 16px/1.1 Alegreya,serif;color:#f6cb83;animation:questText .95s both}
+#questScroll .glint{position:absolute;width:60px;height:100%;top:0;left:-18%;pointer-events:none;background:linear-gradient(90deg,transparent,#ffda8733,transparent);transform:skewX(-18deg);animation:questLight 1.14s .2s both}
+@keyframes questLight{0%{left:-20%}88%{opacity:1}100%{left:92%;opacity:0}}
+@keyframes questText{0%,30%{opacity:0;transform:translateY(4px)}100%{opacity:1;transform:none}}
+@media(max-width:670px),(max-height:540px){#questScroll .reward{font-size:13px;margin-top:3px}}
+@media(prefers-reduced-motion:reduce){#questScroll .reward{animation:none}#questScroll .glint{display:none}}
+#hud #miniPlan{
+ position:absolute;right:max(22px,env(safe-area-inset-right));top:calc(max(22px,env(safe-area-inset-top)) + 110px);
+ width:clamp(112px,17vh,176px);aspect-ratio:1;border-radius:50%;padding:4px;
+ background:#352916;border:1px solid #f6d794;box-shadow:0 2px 9px #120d08aa,inset 0 0 0 2px #866236;
+}
+#miniPlan canvas{width:100%;height:100%;display:block;border-radius:50%;border:1px solid #e6c684}
+#miniPlan:before{content:'N';position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:#352916;color:#ffe1a3;font:600 11px/19px Cinzel,serif;width:20px;border-radius:50%;border:1px solid #ceac67}
+#miniPlan:hover{filter:brightness(1.09)}
+#questScroll{
+ left:50%;translate:-50% 0;top:max(5vh,env(safe-area-inset-top));width:min(580px,calc(100% - 310px));
+ padding:17px 38px;justify-content:center;text-align:center;overflow:hidden;
+ background:linear-gradient(90deg,transparent,#19170dec 10%,#151811f5 50%,#19170dec 90%,transparent)
+}
+#questScroll:before,#questScroll:after{left:0;background:linear-gradient(90deg,transparent,#be9757 18%,#ffe4a5,#be9757 82%,transparent) 0 0/100% 1px no-repeat,linear-gradient(90deg,transparent,#eac78588,transparent) 0 100%/100% 1px no-repeat}
+#questScroll small{justify-content:center}
+#questScroll small:before{content:'';width:6px;height:6px;transform:rotate(45deg);background:#ffda8d;box-shadow:0 0 0 2px #241e11,0 0 0 3px #cc974e}
+#questScroll svg{width:52px}
+@media(max-width:760px),(max-height:620px){
+ #hud #miniPlan{width:clamp(76px,15vh,102px);right:max(16px,env(safe-area-inset-right))}
+ #questScroll{top:max(12px,env(safe-area-inset-top));width:min(440px,calc(100% - 264px));padding:10px 24px}
+ #questScroll svg{width:35px}
+ #questScroll small:before,#questScroll small:after{display:none}
+}
+@media(max-width:660px){
+ #questScroll{top:max(8px,env(safe-area-inset-top));left:calc(50% - 62px);padding:9px 14px;width:calc(100% - 132px)}
+ #questScroll svg{width:28px}
+ #mission{max-width:calc(100% - 122px)}
+ #hud #miniPlan{width:clamp(72px,13vh,96px)}
+}
+@media(max-height:470px) and (min-width:500px){
+ #hud #miniPlan{top:max(14px,env(safe-area-inset-top));right:calc(max(24px,env(safe-area-inset-right)) + 108px)}
+ #mission{max-width:calc(100% - 220px)}
+ #questScroll{width:min(440px,calc(100% - 228px));left:min(50%,calc(100% - 440px))}
+}
+@media(max-height:470px) and (min-width:500px) and (max-width:668px){
+ #questScroll{left:calc(50% - 110px)}
+}
+@media(max-width:355px){
+ #questScroll svg{display:none}
+ .questTitle{font-size:16px}
+}
+/* Center-only notification and player journal */
+#hud #questScroll{left:50%;top:50%;translate:-50% -50%;width:min(565px,90vw);text-align:left}
+#questScroll small{justify-content:center}
+#questScroll .reward,.questTitle{text-align:center}
+#hud #mission{max-width:70%;padding-bottom:32px}
+#hud #mission #goal{display:none}
+#mission #log{color:#f8dfaf;font:600 16px Alegreya,serif;pointer-events:auto;background:transparent;text-align:left;padding:4px 0}
+#pointer{font-size:15px}
+#tagebuch ol{text-align:left;list-style:none;padding:0 10px}
+#tagebuch li{border-top:1px solid #d5b1705c;padding:12px 0;font-size:19px}
+#tagebuch .current{color:#ffe49e}#tagebuch .done{color:#c3b79f}
+#journalOrt{color:#f5d492}
+.cinema #hud :is(#miniPlan,#map,#mission,#pad,#reticle,#use,#nameTag,#tip){display:none!important}
+#filmrand{position:fixed;inset:0;pointer-events:none;border-block:0 solid #090908;transition:border-width .35s ease}
+.cinema #filmrand{border-block-width:5.2dvh}
+.cinema #words,.cinema.finger #words{width:min(92%,830px);bottom:7.3dvh;text-wrap:balance}
+@media(max-height:500px){.cinema #words,.cinema.finger #words{padding:4px 12px;font-size:15px;bottom:4.7dvh}.cinema #filmrand{border-block-width:3dvh}}
+@media(max-width:550px){#mission #log{font-size:15px}#hud #mission{padding:16px 10px 24px 12px;max-width:63%}#hud #pointer{font-size:13px}}
+@media(prefers-reduced-motion:reduce){#filmrand{transition:none}}

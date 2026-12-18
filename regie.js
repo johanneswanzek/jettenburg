@@ -1,0 +1,98 @@
+'use strict';
+let film=null,shots=0,afterLine=null,questAt=Infinity,displayStage=null;
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+const flatFov=()=>cam.aspect<.88?84:65;
+const cameraFocus={value:0};
+function startFilm(v){
+ clearInput();
+ $('questScroll')?.remove();
+ document.body.classList.add('cinema');
+ const p=v.root.position;
+ let bearing=Math.atan2(player.x-p.x,player.z-p.z),side=(shots++%2?-1:1);
+ let start=V(player.x,H(player.x,player.z)+1.653,player.z);
+ let frame=(detail)=>{
+  let best=-Infinity,ans;
+  for(let offset of (detail?[-side*.47,-side*.27,.17*side,0,.62*side]:[side*.35,side*.56,-side*.34,0,side*.71])){
+   const elev=detail?1.575:1.415;
+   const a=bearing+offset,focus=V(p.x,p.y+(detail?1.557:1.325)*v.root.scale.x,p.z);
+   let want=detail?1.31:clamp(v.distance+.685,2.52,3.98);
+   let d=.18;
+   for(;d<want;d+=.075){
+    let x=p.x+sin(a)*d,z=p.z+cos(a)*d;
+    if(intersects(x,z,.13)||villagers.some(q=>q!==v&&dist(q.root.position.x-x,q.root.position.z-z)<.455)||passantImWeg(x,z))break
+   }
+   d-=.116;
+   let score=d/want-.18*Math.abs(offset-(detail?-.47:.35)*side);
+   if(d<.58||score<=best)continue;
+   const pos=V(p.x+sin(a)*d,p.y+elev*v.root.scale.x+(detail?.028:-.041)*side,p.z+cos(a)*d);
+   focus.x-=.09*side*cos(a)*(cam.aspect<1?.18:1);
+   focus.z+=.09*side*sin(a)*(cam.aspect<1?.18:1);
+   ans={pos,focus,dist:d,fov:detail?33:42};best=score
+  }
+  return ans||{pos:start.clone(),focus:V(p.x,p.y+1.49,p.z),dist:Math.max(v.distance,.5),fov:48}
+ };
+ film={v,began:t,cut:clamp(D.durations[activeLine]*.43,1.05,2.26),wide:frame(false),close:frame(true),end:null};
+}
+function endFilm(immediate=false){
+ if(!film)return;
+ document.body.classList.remove('cinema');
+ film.end=t;
+ if(immediate){film=null;cameraFocus.value=0;cam.fov=flatFov();cam.updateProjectionMatrix()}
+}
+function shoot(){
+ if(!film)return;
+ const elapsed=t-film.began,exit=film.end!==null;
+ let pct=exit?1-clamp((t-film.end)/.42,0,1):clamp(elapsed/.43,0,1);
+ if(still.matches)pct=exit?0:1;
+ if(exit&&pct<=0){endFilm(true);return}
+ const close=elapsed>film.cut&&!still.matches&&!exit;
+ if(!exit)film.last=close?film.close:film.wide;
+ const shot=film.last||film.wide;
+ const w=pct*pct*(3-2*pct);
+ const pos=shot.pos.clone(),aim=shot.focus.clone();
+ if(!still.matches){
+  pos.lerp(aim,.025*sin(elapsed*.89));aim.y+=.007*sin(elapsed*.95)
+ }
+ const facing=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(pos,aim,up));
+ cam.position.lerp(pos,w);cam.quaternion.slerp(facing,w);
+ cam.fov=T.MathUtils.lerp(flatFov(),shot.fov+(cam.aspect<.87?13:0),w);cam.updateProjectionMatrix();sky.position.copy(cam.position);
+ cameraFocus.value=w>.7?cam.position.distanceTo(aim):0
+}
+function fulfill(){
+ const completed=afterLine;afterLine=null;
+ if(completed!==null){
+  stage=completed;displayStage=completed;questAt=t+.49;
+  if(stage===2){ringAt=t+.35;ringCount=3}
+ }
+ endFilm()
+}
+function journal(){
+ const log=$('eintraege');log.replaceChildren();
+ for(let i=0;i<=stage;i++){
+  const entry=document.createElement('li');entry.className=i===stage&&stage!==3?'current':'done';
+  entry.textContent=(i<stage||stage===3?'✓  ':'◆  ')+D.tasks[i];log.append(entry)
+ }
+ $('journalOrt').textContent=stage===3?'Belohnung · Ein Stück Zwetschgenfladen':target().name+' · '+Math.round(direction().d)+' m';
+ openDialog('tagebuch')
+}
+$('log').onclick=journal;
+// Hard geometry remains solid. A resident may sidestep or pass without turning the player into a captive.
+function walkStep(dx,dz){
+ const open=(x,z)=>x>-224&&x<228&&z>-184&&z<347&&!intersects(x,z,.285);
+ const free=(x,z)=>open(x,z)&&!passantImWeg(x,z)&&!villagers.some(v=>dist(x-v.root.position.x,z-v.root.position.z)<.468);
+ let x=player.x,z=player.z;
+ if(!dx&&!dz)return;
+ let tx=x+dx,tz=z+dz;
+ if(!open(tx,tz)){
+  if(open(tx,z))tz=z;
+  else if(open(x,tz))tx=x;
+  else return
+ }
+ if(free(tx,tz)){player.x=tx;player.z=tz;return}
+ // Prefer a tangential step. At a wall, in a crowd, or if already overlapping, allow escape.
+ for(let sign of [1,-1]){
+  let u=x+.79*(tx-x)-.57*sign*(tz-z),v=z+.79*(tz-z)+.57*sign*(tx-x);
+  if(free(u,v)){player.x=u;player.z=v;return}
+ }
+ player.x=tx;player.z=tz
+}

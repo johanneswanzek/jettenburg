@@ -1,0 +1,79 @@
+JETTENBURG · DER ERSTE LAIB
+
+Freie Erzählung in Kusterdingen-Jettenburg (72127) mit Motiven aus der Zeit um 1520 und späteren Bauformen.
+
+Als Grundlage dienen 359 heutige Gebäudeumrisse und 102 Abschnitte von Straßen und Wegen im Bereich des Ortskerns. Ein Umriss kann auch ein Nebengebäude oder ein Teilgebäude sein. Die fünf individuell modellierten Bauten sind an diese Grundrisse angenähert. Die übrigen 354 Dächer, Fassaden und Hofzugänge entstehen aus den Polygonen. Höhen, Bewuchs, Straßenbreiten, Gebäudeaufbauten und die beiden Brunnen sind Schätzungen. Namen und Tätigkeiten der Figuren, Handlung und Dialoge sind erfunden. Der Turm der historischen Burg wird nicht als erhaltenes Gebäude dargestellt.
+
+Ortsbezug und Quellen
+
+Die fünf neuen Außenmodelle verwenden heutige Grundrisse als Orientierung, eigene Geometrie, nach Ortsaufnahmen modellierte Straßenseiten und geschätzte Höhen. Verdeckte Ansichten und Nebengebäude sind ergänzt. Die Bilder dienen der Betrachtung und sind im Spielpaket nicht enthalten. Die vormoderne Handlung ist fiktiv.
+Wikimedia Commons, Ortsaufnahmen
+https://commons.wikimedia.org/wiki/File:Dorfkirche_Jettenburg_01.jpg
+https://commons.wikimedia.org/wiki/File:Dorfkirche_Jettenburg_02.jpg
+https://commons.wikimedia.org/wiki/File:Jettenburg_evangelische_Kirche_Turm.jpg
+https://commons.wikimedia.org/wiki/File:Jettenburg_evangelische_Kirche.jpg
+https://commons.wikimedia.org/wiki/File:Jettenburg_Rathaus.jpg
+https://commons.wikimedia.org/wiki/File:Jettenburg_Dorfstra%C3%9Fe_2_(1).jpg
+https://commons.wikimedia.org/wiki/File:Jettenburg_Dorfstra%C3%9Fe_2_(2).jpg
+https://commons.wikimedia.org/wiki/File:Jettenburg_Dorfstra%C3%9Fe_4_(1).jpg
+https://commons.wikimedia.org/wiki/File:Jettenburg_Dorfstra%C3%9Fe_4_(2).jpg
+https://commons.wikimedia.org/wiki/File:Jettenburg_Dorfstra%C3%9Fe_6_(1).jpg
+https://commons.wikimedia.org/wiki/File:Jettenburg_Dorfstra%C3%9Fe_6_(2).jpg
+Weitere Orientierung
+https://de.wikipedia.org/wiki/Liste_der_Kulturdenkmale_in_Kusterdingen#Jettenburg
+https://www.kusterdingen.de/de/Rathaus/Archiv/Burgmauer
+
+
+Gemeinde Kusterdingen, Ortsporträt Jettenburg
+https://mobil.kusterdingen.de/de/Ortsportrait/UnsereOrtschaften/Jettenburg
+
+Dieter-Robert Pietschmann, Kirchenburgen in Baden-Württemberg, Teil II, Dokumentation Jettenburg
+https://archiv.ub.uni-heidelberg.de/artdok/896/1/kirchenburgen_bw_Mitte.pdf#page=130
+
+Reutlinger General-Anzeiger vom 4. März 2024, Bericht zum Burgfund
+https://geschichtsverein-haerten.de/wp-content/uploads/2024/03/2024-03-04-GEA-Wie-die-1000-Jahre-alte-Jettenburg-wiederentdeckt-wurde.pdf
+
+Sichtvergleich mit den Bebauungsplänen der Gemeinde und Google Maps. Diese Karten sind keine Spieltexturen.
+https://www.kusterdingen.de/de/Rathaus/Bauen/Bebauungsplaene/Bebauungsplaene-Jettenburg
+https://www.google.com/maps/@48.502,9.1264,18z
+Lage des Gasthofs Zum Ochsen in der Dorfstraße 23
+https://ochsen-jettenburg.de/contact/
+Die Gaststube wird von außen als frei gestaltetes historisches Wirtshaus gezeigt.
+
+Geodaten © OpenStreetMap-Mitwirkende, ODbL 1.0
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+Die abgeleitete Datenbank mit Straßen, Gebäudeumrissen, Bäumen, Brunnen, Bänken und offenen Bachabschnitten ist als KAT in kataster.js enthalten und steht unter ODbL 1.0. In Jettenburg.html ist sie im Quelltext eingebettet. Lokale Meterkoordinaten ab 9.1264° Ost, 48.502° Nord. X nach Osten, Z nach Süden.
+
+Modelle, Material und Ton
+
+Powered by Poly Haven – CC0
+https://polyhaven.com/license
+Texturen und Himmel
+kloofendal_38d_partly_cloudy_puresky, medieval_wood, old_stone_wall_02, white_plaster_rough_01, clay_roof_tiles_02, reed_roof_04, wooden_rough_planks, bark_brown_02, grass_ground, stony_dirt_path, cobblestone_floor_05, rough_linen, poly_wool_herringbone, brown_leather, brown_mud_dry, worn_plaster_wall, rough_wood, plastered_wall_04, sandstone_blocks_04, old_stone_wall, roof_tiles_14, roof_07, grey_plaster_02, clay_roof_tiles.
+Für das Spiel bearbeitete Modelle
+island_tree_01 (Laub), tree_small_02, shrub_02, grass_medium_01, wooden_barrels_01, wooden_lantern_01, wooden_bucket_01, wicker_basket_01, wooden_ladder, wooden_crate_01, jug_01, ceramic_pot.
+Jedes Asset ist über https://polyhaven.com/a/ und den jeweiligen Namen zu finden.
+
+MakeHuman Community, CC0. Aus dem Grundmodell hm08 wurden Köpfe und Hände abgeleitet. Die sechs Gesprächsfiguren verwenden unterschiedliche Mischungen aus Formparametern. Aus dem Systempaket stammen Hauttexturen, Augen, Augenbrauen und Haare. Die Mimik, Bewegungen und Kleidungsstücke sind für das Spiel gestaltet.
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data/targets
+https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md
+
+32 deutsche Dialoge mit ElevenLabs v4, anhand des für das Spiel geschriebenen Textbuchs erstellt. Stimmen in der Reihenfolge Agnes, Jakob, Konrad, Elsbeth, Veit, Lene
+Hannah, Stefan Deutsch leicht Schwäbisch, Hobbs, Sabine, Marek, Lotte.
+Die Dialoge wurden lokal nachbearbeitet, um den Nachhall zu reduzieren.
+„Am Brunnen“, alternative Instrumentalmusik mit ElevenLabs Music v2.5. Drei Varianten für das Spiel zu einem Stück von drei Minuten zusammengefügt. Auswahl und Schnitt lokal. Sprecher- und Musikkennungen im Arbeitsordner Werkstatt/Ton.
+https://elevenlabs.io/
+
+„Auf den Härten“, für Jettenburg komponierte Instrumentalschleife mit modellierter Laute sowie Flöten- und Streicheraufnahmen aus Versilian Studios Chamber Orchestra 2 Community Edition, CC0
+https://github.com/sgossner/VSCO-2-CE
+
+Schritte, Fantozzi, CC0
+https://opengameart.org/content/fantozzis-footsteps-grasssand-stone
+Vogelstimmen, Wind und fließendes Wasser, Thimras, Park Ambiences, CC0. Die Naturaufnahmen wurden unabhängig vom Spiel aufgenommen und stellen keine Tonaufnahmen aus Jettenburg dar.
+https://opengameart.org/content/park-ambiences
+Glocken, Handwerksgeräusche und musikalische Signale für den Auftrag wurden lokal synthetisiert.
+
+Three.js r160, MIT. Siehe THREE-LICENSE.txt.
+Schriften Cinzel und Alegreya, SIL Open Font License. Siehe cinzel-OFL.txt und alegreya-OFL.txt.

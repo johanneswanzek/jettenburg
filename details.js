@@ -1,0 +1,175 @@
+'use strict';
+const assets={};
+function decode(s,type){const a=atob(s),b=new Uint8Array(a.length);for(let i=0;i<a.length;i++)b[i]=a.charCodeAt(i);return new type(b.buffer)}
+function objects(){
+ for(let [key,parts] of Object.entries(MODELS)){
+  if(key==='laub')continue;
+  assets[key]=parts.map(([name,v,f],part)=>{
+   let geom=new T.BufferGeometry(),a=decode(v,Int16Array),p=[],n=[],uv=[];
+   for(let i=0;i<a.length;i+=8){
+    p.push(a[i]/1e4,a[i+1]/1e4,a[i+2]/1e4);n.push(a[i+3]/1e4,a[i+4]/1e4,a[i+5]/1e4);uv.push(a[i+6]/4096,1-a[i+7]/4096)
+   }
+   for(let [k,d,size] of [['position',p,3],['normal',n,3],['uv',uv,2]])geom.setAttribute(k,new T.Float32BufferAttribute(d,size));
+   geom.setIndex(new T.BufferAttribute(decode(f,Uint16Array),1));
+   if(key==='baum')geom.computeVertexNormals();
+   let mat=new T.MeshStandardMaterial({map:key==='baum'?bark.map:tex(name),side:T.DoubleSide,roughness:.86});
+   if(key==='licht'&&part===1){mat.emissive=C(0xff9a38);mat.emissiveIntensity=2}
+   geom.userData.range=({fass:40,strauch:28,licht:28,korb:18,krug:19,eimer:19,topf:19,kiste:24,leiter:34,gras:22})[key];
+   if(small&&key==='baum')geom.userData.range=84;
+   if(key==='krug')mat.color=C(0x875a3f);
+   return [geom,mat]
+  })
+ }
+}
+function obj(id,x,y,z,h,a=0,tint=0xffffff,rx=0,rz=0){
+ for(let [g,m] of assets[id])draw(g,m,tint,x,y,z,h,h,h,rx,a,rz)
+}
+function greenery(x,z,h){
+ let save=region;region='tree';let a=range(0,tau),tint=pick([0xcedb95,0xffd49a,0xc0ad62,0xacc697]);
+ here(x,H(x,z)-.06,z,a,()=>{
+  block(0,0,h*.043,h*.043);
+  if(dist(x+24,z)<62||dist(x+112,z-95)<28)obj('baum',0,0,0,h,0,0x9e8a7a);
+  else beam([0,0,0],[.24,h*.69,h*.09],h*.024,bark,0xa58966,h*.024,cyl);
+  const far=dist(x+25,z)>68&&dist(x+112,z-95)>32;
+  region=far?'far':'leaf';
+  let inc=far?8:1;
+  for(let i=0;i<MODELS.laub.length;i+=inc){
+   let [u,b,v]=MODELS.laub[i],f=h/4.364,r=f*range(.6,1.04)*(far?1.95:1);
+   const p=C(tint).multiplyScalar((.35+.3*(b-1.6)+.25*Math.abs(u))*range(.68,1.47));
+   draw(plane,leaf,p,f*u,f*b,f*v,r*1.12,r,1,range(-1.35,1.35),range(0,tau),range(-1.4,1.4))
+  }
+ });
+ region=save
+}
+function details(){
+ for(let [x,z,a,w,d] of houses){
+  if(dist(x+23,z+9)>57)continue;
+  here(x,H(x,z),z,a,()=>{
+   let e=d/2;
+   obj('licht',1.14,1.76,e+.24,.52,0);
+   if(rand()<.4)obj('leiter',-w*.36,-.16,e+1.24,3.8,pi/2,0xffffff,-.29);
+   let i=rand()<.5?1:-1;
+   obj('kiste',i*1.94,.04,e+.52,.44,range(-.16,.16));block(i*1.94,e+.5,1.04,.59);
+   obj('topf',i*1.84,.475,e+.52,.23);obj('krug',i*2.15,.47,e+.41,.29);
+   for(let j=0;j<4;j++)obj('strauch',-w/2+.24+range(-.35,.35),-.094,range(-e,e),range(.49,1.45),rand()*6,0xbeb069)
+  })
+ }
+ for(let [x,z,a] of [[-48.24,-17,pi/2],[-27.26,-2.5,pi/2],[-18.75,-31.6,-pi/2]]){
+  here(x,H(x,z),z,a,()=>{
+   for(let i of [-1,1]){
+    obj('licht',i*1.52,1.8,1.16,.55,.3);obj('kiste',i*1.44,.012,1.06,.36,range(-.3,.3));block(i*1.44,1.06,.81,.41)
+   }
+   obj('krug',1.49,.38,1.05,.34);obj('korb',-1.41,.38,1.14,.186,.32);
+   for(let i=0;i<12;i++)draw(orb,plain,pick([0xa82d15,0xd18c2d,0xc1561c]),-1.41+range(-.19,.19),.54+range(0,.082),1.13+range(-.11,.12),.065,.064,.066);
+   obj('eimer',.89,.01,-.96,.41)
+  })
+ }
+ for(let [x,z] of [[-32,-18],[-13,-11],[-48,-6.7],[-48,-26],[-5,9],[-39,9],[-34,-31],[-62,-5],[-45,-28],[7,-6],[22,13],[25,8],[6,42],[-14,-32]]){
+  for(let i=0;i<4;i++){let u=x+range(-1.85,1.85),v=z+range(-.89,.89);if(!onRoad(u,v,.4))obj('strauch',u,H(u,v)-.085,v,range(.59,1.66),rand()*tau,pick([0xc3bb99,0xd6c691,0xcfdb93]))}
+ }
+ for(let i=0;i<440;i++){
+  let a=range(-56,0),b=range(-30,20);if(onRoad(a,b,.12))continue;
+  obj('gras',a,H(a,b)-.018,b,range(.19,.62),range(0,6),0xfdf6be)
+ }
+}
+function contactMap(){
+ let t=canvas(2048,2048,g=>{
+  g.fillStyle='#fff';g.fillRect(0,0,2048,2048);g.translate(1024,1024-80*2048/600);g.scale(2048/600,2048/600);
+  g.lineJoin='round';
+  for(let [,,,p] of KAT.buildings){
+   g.beginPath();for(let [x,z] of p)g.lineTo(x,z);g.closePath();g.fillStyle='#665e53';g.fill();
+   for(let i=8;i>0;i--){g.lineWidth=i*.42;g.strokeStyle='rgba(0,0,0,'+(.025+.139*(1-i/8)**2)+')';g.stroke()}
+  }
+  for(let o of obstacles){
+   g.save();g.translate(o.x,o.z);g.rotate(-o.a);
+   for(let i=11;i>0;i--){
+    let b=i*.16;g.fillStyle='rgba(0,0,0,'+(.016+.16*(1-i/11)**3)+')';
+    g.beginPath();g.roundRect(-o.r-b,-o.t-b,2*(o.r+b),2*(o.t+b),b);g.fill()
+   }g.restore()
+  }
+ });t.flipY=false;return t
+}
+function atmosphere(){
+ let png=canvas(128,128,g=>{let grad=g.createRadialGradient(64,64,0,64,64,63);grad.addColorStop(0,'#fff');grad.addColorStop(.4,'#ffffff90');grad.addColorStop(1,'#ffffff00');g.fillStyle=grad;g.fillRect(0,0,128,128)});
+ const haze=new T.SpriteMaterial({map:png,color:0xdbd6c6,opacity:.08,transparent:true,depthWrite:false});
+ for(let o of smoke.sort((a,b)=>a.lengthSq()-b.lengthSq()).slice(0,9))for(let k=0;k<5;k++){
+  const m=new T.Sprite(haze.clone());scene.add(m);animated.push(t=>{
+   let f=(t*.081+k/5)%1;m.position.copy(o).add(V(f*f*6+.34*sin(f*7),f*7,-f*1.3));
+   m.scale.setScalar(.6+f*4);m.material.opacity=.19*(1-f)
+  })
+ }
+ let pts=[],buf=new T.BufferGeometry();
+ for(let i=0;i<460;i++)pts.push(range(-64,16),range(.3,8),range(-33,21));
+ buf.setAttribute('position',new T.Float32BufferAttribute(pts,3));
+ let dust=new T.Points(buf,new T.PointsMaterial({color:0xffe6b2,map:png,opacity:.64,transparent:true,size:.048,depthWrite:false}));
+ scene.add(dust);animated.push(t=>dust.position.set(sin(t*.4),.35*sin(t),cos(t*.65)))
+}
+
+function finishing(){
+ const saved=seed;
+ let canvasMat=new T.MeshStandardMaterial({map:wool,normalMap:linen,normalScale:new T.Vector2(.29,.29),roughness:.98});
+ const wheat=canvas(512,512,g=>{
+  g.fillStyle='#b57336';g.fillRect(0,0,512,512);
+  for(let i=0;i<18500;i++){
+   let x=rand()*512,y=rand()*512,r=rand()**3*3+.4;
+   g.fillStyle=pick(['#47200e60','#72340a8a','#f7db8799','#eed3aa88']);
+   g.beginPath();g.ellipse(x,y,r*1.6,r,0,0,tau);g.fill()
+  }
+ });wheat.colorSpace=T.SRGBColorSpace;
+ const crust=new T.MeshStandardMaterial({map:wheat,bumpMap:wheat,bumpScale:.0019,roughness:.87});
+ for(let b of batches.values()){
+  if(b.geo===orb&&b.mat===plain){
+   for(let [mat,tint] of b.data){let v=mat.elements;if(Math.abs(v[12]+48.24)<.43&&Math.abs(v[14]+17)<1.17){tint.set(0xffefbf);}}
+   b.mat=crust
+  }
+  if(b.geo===cube&&b.mat===plain){
+   for(let [mat,tint] of b.data)if(tint.getHex()!==0x322622)tint.multiplyScalar(1.6);
+   b.mat=canvasMat
+  }
+ }
+ const sprig=new T.MeshLambertMaterial({map:leaf.map,alphaTest:.36,side:T.DoubleSide});
+ let cap=new T.CylinderGeometry(.076,.097,1,7,1,true,0,pi);
+ for(let [x,z,a,w,d] of houses){
+  if(dist(x+25,z+9)>64)continue;
+  const front=d/2;
+  here(x,H(x,z),z,a,()=>{
+   for(let j of [-1,1]){
+    let k=j*w*.385;
+    if(rand()<.49){
+     for(let q=0;q<7;q++){
+      let m=q%3,n=Math.floor(q/3);
+      pole(bark,0x936639,k+m*.21-.18,.13+n*.19,front+.38,.107,.63,pi/2,range(-.08,.08));
+      pole(plain,0xc39561,k+m*.21-.18,.13+n*.19,front+.706,.086,.01,pi/2)
+     }block(k,front+.36,.68,.67)
+    }else{
+     obj('topf',k,0,front+.35,.41,rand()*pi,0xaf794a);
+     for(let f=0;f<7;f++){
+      let an=f*2.39,b=.24*cos(an),u=.24*sin(an);
+      draw(plane,sprig,0x8cbe99,k+b*.6,.525,front+.35+u*.6,.44,.49,1,.48,an,.68);
+      for(let m=0;m<3;m++)draw(round,plain,pick([0x95422b,0xde8f4b,0xd66c71,0xffeed9]),k+b+range(-.05,.05),.64+range(-.07,.08),front+.35+u+range(-.05,.05),.037,.044,.039)
+     }
+    }
+   }
+   if((x+z)%2===0){
+    for(let i of [-1,1]){
+     beam([i*.88,2.01,front+.1],[i*.88,2.42,front+.88],.083,wood,0x875843);
+     box(wood,0x935f41,i*.88,2.58,front+.46,.095,.089,1.12,.28)
+    }
+    box(boards,0xc79a69,0,2.62,front+.5,2.2,.091,1.14,.28);
+    for(let i=-6;i<=6;i++)draw(cap,tile,0xb78064,i*.17,2.66,front+.53,1,1.14,1,pi/2+.28,0,0)
+   }
+  })
+ }
+ for(let [x,z,a] of [[-48.24,-17,pi/2],[-27.26,-2.5,pi/2],[-18.75,-31.6,-pi/2]])here(x,H(x,z),z,a,()=>{
+  for(let i=0;i<11;i++){
+   let q=-1.24+.245*i;
+   box(boards,0xb88a59,q,.56,.395,.234,.56,.09);
+   for(let j of [-1,1])pole(metal,0x6a5246,q,.56+.19*j,.453,.012,.02,pi/2)
+  }
+  for(let j of [-1,1]){
+   beam([j*1.66,1.84,1.17],[j*.94,2.37,1.17],.068);
+   beam([j*1.66,1.96,-1.17],[j*1.66,2.62,-.48],.067)
+  }
+ });
+ seed=saved
+}
