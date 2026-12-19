@@ -83,21 +83,61 @@ function joinTrim(parent){
  for(const [key,data] of [['position',pos],['normal',norm],['color',colors]])g.setAttribute(key,new T.Float32BufferAttribute(data,3));
  g.setIndex(idx);piece(parent,g,trimMat,0,0,0)
 }
-// A wool shoulder cape with a gathered collar. The edging follows each pleat.
-function umhang(body,i,col){
- const c=garment(body,col,[[.306,.296],[.389,.296],[.437,.281],[.486,.255],[.528,.192],[.561,.138],[.628,.096],[.645,.089]],.772,.0065);
- let p=c.geometry.attributes.position,ring=[];
- for(let k=0;k<p.count;k++){
-  const x=p.getX(k),z=p.getZ(k),y=p.getY(k),a=Math.atan2(x,z);
-  const base=(1-Math.max(0,cos(a*2)))*.102+.014*sin(5*a)+.027*cos(2*a)-.077*Math.max(0,-cos(a));
-  p.setXYZ(k,x,y+base*clamp((.55-y)*4.1,0,1),z);
-  if(k%8===0)ring.push(V(x,p.getY(k)+.016,z))
+// Cut cloth on closely spaced rings. UV distance follows the pattern in metres.
+function panel(parent,col,profile,depth,fold,seed,arc=pi,kind=''){
+ const slices=arc===pi?76:36,rows=[],pos=[],uv=[],rgb=[],idx=[],right=[],left=[];
+ for(let j=1;j<profile.length;j++){
+  const [a,r]=profile[j-1],[b,s]=profile[j],count=Math.max(1,Math.ceil((b-a)/.031));
+  for(let n=0;n<count;n++)rows.push([a+(b-a)*n/count,r+(s-r)*n/count]);
  }
- c.geometry.computeVertexNormals();
- let trim=new T.TubeGeometry(new T.CatmullRomCurve3(ring),60,.0058,5,false);
- piece(body,trim,0xbb975e);
- piece(body,cyl,0xd4a461,0,.504,.176,.028,.015,.028).rotation.x=pi/2;
- piece(body,orb,0x672c20,0,.504,.19,.014,.014,.007)
+ rows.push(profile.at(-1));
+ const low=rows[0][0],high=rows.at(-1)[0],skirt=kind==='skirt',apron=kind==='apron',loose=skirt||apron;
+ for(let j=0;j<rows.length;j++){
+  const [y,r]=rows[j],t=(y-low)/(high-low),drop=1-t;
+  for(let k=0;k<=slices;k++){
+   let u=k/slices,a=(2*u-1)*arc;
+   let A=a+.043*sin(4*a+seed+y*4)+.036*sin(2*a+y*8)+.035*y;
+   let ridge=.63*sin(15*A+seed)+.26*sin(24*A-4*y)+.24*cos(9*A+seed);
+   const ripple=sin(76*y+2.7*sin(a*3+seed)+2*cos(a+y*12));
+   const pinch=loose?0:Math.pow(.5+.5*ripple,3);
+   let rad=r+fold*(ridge*(loose?.42+.7*drop:.67)-.67*pinch);
+   let h=y+(loose?drop**3*(.013*sin(3*a+seed)+.007*cos(6*a)+.034*Math.abs(2*u-1)**5*Number(apron)):.003*sin(4*a+seed)*sin(t*pi));
+   let shade=.94+.15*ridge-.23*pinch-.09*(1-cos(a*3+seed+y*8));
+   if(loose){
+    shade-=.26*t**9+.17*drop**9;
+    const edge=h-low-(h-y);
+    if(apron&&((j===1)||(j===3&&seed===5)||k===1||k===slices-1))shade*=seed===5?.29:.62;
+    if(skirt&&edge<.04)shade*=.66;
+   }
+   if(kind==='bodice')shade*=.67+.33*sin(pi*t);
+   if(kind==='cape'){
+    h+=drop*(.057*sin(a)**2-.052*Math.max(0,-cos(a))+.013*sin(5*a+seed));
+    shade*=.98-.48*t**3;
+   }
+   const x=rad*sin(a),z=rad*depth*cos(a),at=pos.length/3;
+   pos.push(x,h,z);uv.push(u*arc*rows[0][1]*3.7,(y-low)*1.85);
+   rgb.push(shade,shade,shade);
+   if(loose){
+    for(let side of [-1,1]){
+     const near=.5+.5*side*sin(a),front=clamp(z/.099,-1,1);
+     const swing=Math.min(1,drop*2.35);
+     (side===1?right:left).push(x+.012*side*drop,h+.036*drop*near, z+swing*front*(.026+.122*(front>0?near:1-near)));
+    }
+   }
+   if(k&&j){const prev=at-slices-1;idx.push(prev-1,prev,at,prev-1,at,at-1)}
+  }
+ }
+ const geo=new T.BufferGeometry();
+ for(let [key,data,size] of [['position',pos,3],['uv',uv,2],['color',rgb,3]])geo.setAttribute(key,new T.Float32BufferAttribute(data,size));
+ geo.setIndex(idx);geo.computeVertexNormals();
+ if(loose)geo.morphAttributes.position=[left,right].map(arr=>new T.Float32BufferAttribute(arr,3));
+ const obj=piece(parent,geo,col,0,0,0);
+ obj.material=obj.material.clone();obj.material.vertexColors=true;obj.material.side=T.DoubleSide;
+ return obj
+}
+function cord(parent,col,points,r=.003){
+ const path=new T.CatmullRomCurve3(points.map(([x,y,z])=>V(x,y,z)));
+ return piece(parent,new T.TubeGeometry(path,points.length*3,r,6,false),col,0,0,0)
 }
 // Narrow embroidered braid, repeated around a cap or a cape. Keep the seam at the back.
 const braids=[];
@@ -124,11 +164,6 @@ function resident(person,i){
  const width=[.958,1.128,1.009,1.047,1.047,.941][i],eyes=[],brows=[];
  const face=besetzeKopf(head,i,man,width,eyes,brows);
  piece(head,cyl,new T.MeshStandardMaterial({color:man?0xb87e64:0xd59980,roughness:.7}),0,-.116,-.032,.053,.136,.054);
- if(!man){
-  const scarf=[0x944c2d,0x356348,0x394977][[0,3,5].indexOf(i)];
-
-  for(let n=0;n<6;n++)piece(body,orb,0xc79962,0,.2+n*.046,.119+n*.005,.008,.008,.009)
- }
  if(man){
   piece(head,orb,i===2?0x876745:tunic,i===1?.014:0,.092,-.012,i===1?.125:.11,.069,.126).rotation.z=i===1?.166:-.06;
   const hatBand=stitched(i);
@@ -146,62 +181,74 @@ function resident(person,i){
  }
  for(let brow of brows)brow.userData.animated=true;
  joinTrim(head);
- const edging=[0xd1a762,0xb39562,0x9c8668,0xc0ad74,0xcf9454,0xb7afce][i];
- if(i===0||i===1||i===4)for(let n=0;n<17;n++){
-  const a=(n-8)*.127;
-  piece(body,orb,edging,.242*sin(a),.481-.014*cos(a),.18*cos(a),.005,.006,.005)
- }
- for(let n=-2;n<=2;n++)piece(body,orb,0xc29a56,.055*n,.133,.131-.009*n*n,.005,.005,.005);
- if(i===2||i===3||i===5)umhang(body,i,[0,0,0x633f2e,0x365746,0,0x35445d][i]);
- if(i===1||i===4){
-  const strap=new T.CatmullRomCurve3([V(-.173,.467,-.003),V(-.127,.448,.128),V(-.04,.351,.159),V(.076,.224,.117),V(.143,.132,.076)]);
-  for(let j of [-1,0,1])piece(body,new T.TubeGeometry(strap,17,.009,5,false),0x6a462c,.011*j,0,0);
-  garment(body,0x75442d,[[-.416,.231],[-.275,.234],[-.088,.218],[.1,.173]],.936,.009,.813);
-  piece(body,orb,0xc79962,-.064,.373,.172,.022,.021,.009)
- }
- if(!man){
-  for(let j=0;j<7;j++){
-   let l=piece(body,cyl,0xd9ba83,0,.213+j*.036,.125+j*.004,.003,.081,.003);
-   l.rotation.z=pi/2+(j%2?-.31:.31);
-   for(let f of [-1,1])piece(body,orb,0x81633a,f*.039,.209+j*.036,.124+j*.004,.006,.007,.006)
+ const waist=group(root,0,.881);
+ const edging=[0xc49b63,0xac864e,0x927549,0xbd985d,0xc58b49,0xa09873][i];
+ const cape=[2,3].includes(i),bib=i===1;
+ panel(body,tunic,[[.064,.16],[.134,.148],[.175,.151],[.201,.16],[.234,.159],[.326,.181],[.384,.196],[.456,.2],[.493,.19],[.532,.129],[.567,.064]],.744,.006,i,pi,'bodice');
+ // Linen chemise gathered at the throat, with a folded binding.
+ panel(body,sleeve,[[.452,.19],[.478,.194],[.501,.183],[.532,.14],[.553,.114],[.563,.093],[.571,.091],[.581,.076],[.593,.074],[.599,.078],[.603,.073]],.81,.004,i);
+ if(cape){
+  const tone=i===2?0x714832:0x455b3b;
+  panel(body,tone,[[.312,.288],[.338,.29],[.409,.281],[.467,.263],[.513,.215],[.55,.159],[.573,.111],[.591,.105],[.599,.094],[.612,.088],[.617,.079]],.745,.011,i,pi,'cape');
+  piece(body,new T.TorusGeometry(.022,.0038,6,24),edging,0,.474,.197).rotation.x=.42;
+  cord(body,edging,[[-.024,.463,.205],[0,.476,.201],[.02,.484,.194]],.0022)
+ }else{
+  // Open V of the shirt, bound with a narrow wool edge.
+  for(let side of [-1,1]){
+   cord(body,tunic,[[0,.44,.151],[side*.082,.472,.141],[side*.134,.504,.104],[side*.153,.523,.027],[side*.125,.528,-.071],[0,.531,-.116]],.009);
+   cord(body,edging,[[0,.44,.16],[side*.082,.472,.15],[side*.134,.504,.113],[side*.153,.523,.036]],.0018)
   }
  }
- joinTrim(body);
- garment(body,tunic,[[-.17,.205],[-.016,.158],[.121,.142],[.21,.154],[.39,.19],[.47,.202],[.493,.19],[.532,.129],[.567,.064]],.73,.005);
- if(i===0||i===1||i===4)garment(body,sleeve,[[.442,.255],[.447,.255],[.489,.23],[.518,.198],[.544,.155],[.569,.108],[.582,.089],[.601,.081],[.619,.077],[.624,.078],[.625,.069]],.765,.0036);
- const lightCape=i===0||i===1||i===4;
- if(lightCape){
-  garment(body,stitched(i),[[.438,.26],[.445,.267],[.458,.259],[.468,.253]],.791,.002);
-  garment(body,stitched(i),[[.589,.087],[.596,.085],[.604,.084]],.827,.002);
- }else{
-  garment(body,stitched(i),[[.609,.118],[.618,.113],[.633,.107],[.639,.101]],.785,.003);
- }
- garment(body,leather,[[.103,.16],[.162,.16]],.79,.001);
- piece(body,cube,0x99763c,0,.135,.13,.062,.047,.012);
- piece(body,orb,0x75442d,.164,.046,.069,.063,.084,.053);
- piece(body,cyl,leather,.163,.113,.067,.054,.034,.044);
- piece(body,cube,0x9e7b41,.164,.082,.123,.022,.027,.008);
  if(!man){
-  garment(body,tunic,[[-.755,.313],[-.68,.301],[-.34,.265],[-.058,.214],[.105,.157]],.86,.015);
-  garment(body,sleeve,[[-.643,.315],[-.338,.28],[-.083,.232],[.091,.172]],.912,.006,.743);
-  piece(body,cyl,leather,0,.105,0,.161,.018,.134)
- }else garment(body,tunic,[[-.262,.224],[-.16,.206],[-.04,.181],[.1,.156]],.8,.005);
+  for(let side of [-1,1])cord(body,tunic,[[side*.037,.151,.113],[side*.043,.23,.119],[side*.043,.332,.136],[side*.051,.44,.147]],.008);
+  const tie=[];
+  for(let j=0;j<(cape?7:13);j++){
+   const y=.18+.021*j,s=j%2?1:-1,z=.12+.039*j/12;
+   tie.push([s*(.038+j*.0008),y,z]);
+   piece(body,new T.TorusGeometry(.0043,.0014,5,9),edging,s*(.038+j*.0008),y,z);
+  }
+  cord(body,0xd3b88a,tie,.0024)
+ }else if(bib){
+  panel(body,leather,[[.132,.17],[.225,.178],[.332,.189],[.411,.196]],.836,.003,i,.656);
+  for(let s of [-1,1]){
+   cord(body,0x67432a,[[s*.103,.39,.148],[s*.124,.481,.132],[s*.138,.535,.048],[s*.132,.533,-.042],[s*.09,.427,-.14],[0,.152,-.116]],.013);
+   piece(body,orb,edging,s*.103,.398,.156,.006,.006,.005)
+  }
+ }else{
+  for(let j=0;j<(cape?5:10);j++)piece(body,orb,edging,0,.178+.028*j,.117+.0042*j,.006,.006,.006);
+ }
+ joinTrim(body);
+ panel(waist,tunic,man?[[i===2?-.49:-.264,.238],[-.129,.216],[.036,.19],[.123,.152]]:[[-.793,.322],[-.702,.308],[-.32,.263],[-.062,.211],[.123,.152]],man?.855:.923,.016,i,pi,'skirt');
+ if(i!==2&&i!==4){
+  const clothColor=i===1?leather:i===3?0xb5a284:sleeve;
+  panel(waist,clothColor,[[i===1?-.389:i===3?-.526:-.674,i===1?.26:i===3?.31:.33],[-.306,.291],[-.118,.252],[.041,.203],[.122,.16]],.983,i===1?.006:.014,i,i===3?.69:i===5?1.026:.85,'apron')
+ }
+ garment(waist,leather,[[.099,.175],[.103,.176],[.145,.165],[.149,.161]],.851,.001);
+ piece(waist,new T.TorusGeometry(.022,.004,6,28),edging,0,.125,.15,1.34,.9,1);
+ cord(waist,edging,[[-.031,.125,.152],[0,.125,.157],[.021,.125,.156]],.002);
+ for(let j of [-3,-2,-1,1,2,3])piece(waist,orb,edging,.176*sin(j*.247),.124,.148*cos(j*.247),.0035,.0035,.0035);
+ const bag=group(waist,.157,.075,.096);bag.rotation.y=.72;
+ panel(bag,leather,[[-.109,.007],[-.103,.049],[-.082,.064],[-.021,.063],[.017,.043],[.043,.05]],.72,.004,i);
+ piece(bag,orb,0x613418,0,-.021,.038,.061,.042,.013);
+ piece(bag,orb,edging,0,-.045,.051,.007,.007,.004);
+ joinTrim(waist);
  for(let j of [-1,1]){
   let leg=group(root,j*.091,.877),knee=group(leg,0,-.414,0);
   piece(leg,orb,0x5b4534,0,-.216,0,.092,.267,.102);
   piece(knee,orb,0x5b4534,0,-.17,0,.065,.222,.065);
-  piece(knee,cyl,leather,0,-.25,0,.066,.272,.072);
+  panel(knee,leather,[[-.407,.062],[-.369,.063],[-.35,.057],[-.341,.062],[-.297,.055],[-.22,.067],[-.184,.073],[-.174,.079],[-.14,.078],[-.138,.072]],1.08,.003,i);
   const foot=group(knee,0,-.398,0);
   piece(foot,orb,leather,0,0,.049,.072,.062,.14);
   piece(foot,orb,0x302018,0,-.043,.05,.074,.021,.143);
   legs.push({leg,knee,foot});
   let arm=group(body,j*.197,.453,0),elbow=group(arm,0,-.299,0);
   arm.rotation.z=j*.14;
-  garment(arm,sleeve,[[-.328,.053],[-.305,.065],[-.28,.071],[-.258,.063],[-.245,.071],[-.165,.078],[-.06,.071],[.005,.069],[.04,.055],[.064,.014]],1.09,.0034);
-  garment(elbow,sleeve,[[-.231,.043],[-.21,.05],[-.189,.06],[-.166,.055],[-.102,.064],[-.02,.067],[.024,.06],[.047,.042]],1.06,.0026);
-  piece(elbow,cyl,tunic,0,-.225,0,.053,.046,.054);
-  piece(elbow,handShape,handMat,0,-.231,0,j*.93,.94,.98);
-  arms.push({arm,elbow})
+  panel(arm,cape||bib?sleeve:tunic,[[-.328,.053],[-.305,.065],[-.28,.071],[-.258,.063],[-.245,.071],[-.165,.078],[-.06,.071],[.005,.069],[.04,.055],[.064,.014]],1.09,.008,i+j);
+  panel(elbow,sleeve,[[-.231,.043],[-.21,.05],[-.189,.06],[-.166,.055],[-.102,.064],[-.02,.067],[.024,.06],[.047,.042]],1.06,.007,i-j);
+  garment(elbow,tunic,[[-.247,.044],[-.233,.045],[-.211,.052],[-.197,.057]],1.06,.001);
+  garment(elbow,stitched(i),[[-.238,.047],[-.224,.051]],1.06,.0008);
+  const wrist=piece(elbow,handShape,handMat,0,-.231,0,j*.93,.94,.98);
+  arms.push({arm,elbow,wrist})
  }
  const tool=group(arms[0].elbow,0,-.307,.06);
  if(i===1||i===4){
@@ -211,7 +258,7 @@ function resident(person,i){
  else if(i===2){piece(tool,cyl,0x825c37,0,.02,0,.02,.92,.02).rotation.x=.67;piece(tool,orb,0xa98354,0,-.38,-.24,.088,.14,.071)}
  else piece(tool,orb,i===3?0x6e8d2b:0xc9ae8b,.06,0,.04,.086,.064,.11);
  const path=[person[3],person[7],person[5]],lens=path.slice(1).map(([x,z],k)=>dist(x-path[k][0],z-path[k][1]));
- villagers.push({root,face,eyes,brows,head,body,arms,legs,tool,person,path,lens,phase:0,i,name,trade,angle:person[4]*pi/180})
+ villagers.push({waist,root,face,eyes,brows,head,body,arms,legs,tool,person,path,lens,phase:0,i,name,trade,angle:person[4]*pi/180})
 }
 
 function duty(o,t,dt){
@@ -234,18 +281,27 @@ function duty(o,t,dt){
  const scale=root.scale.x,stride=travel/(1.08*scale),step=cos(stride*2*pi)*pace;
  const ease=1-Math.exp(-dt*8),nod=sin(t*3.13+i*2.7),breath=sin(t*2.17+i);
  const cycle=t*2*pi/1.34+i,hammer=i===1||i===4;
- const impact=Math.floor((cycle-pi)/tau);
+ const impact=Math.floor(cycle/tau);
  if(hammer&&playing&&impact!==o.blow&&rest<.21&&!walking&&!engage&&o.distance<16)effect('Holz',$('ambient').value*.004*clamp(1-o.distance/17,0,1),false,anglePan(x,z));
  o.blow=impact;
  const beat=hammer?1-2*Math.pow(.5+.5*cos(cycle),4):sin(t*[2,0,1.72,2.4,0,3.54][i]+i);
  const work=!walking&&!engage;
  o.work=(o.work||0)+ease*(Number(work)*(1-rest)-(o.work||0));
  o.gesture=(o.gesture||0)+ease*(Number(talking)- (o.gesture||0));
- const w=o.work,g=o.gesture,hip=.858-.044*step*step;
+ const w=o.work,g=o.gesture,hip=.868-.043*step*step;
+ const sway=sin(stride*tau)*pace,settle=sin(.91*t+i*1.7)*(1-pace);
+ const belt=o.waist;
+ belt.position.set(-.022*sway+.013*settle,hip+.023,0);
+ belt.rotation.set(body.rotation.x*.19,.084*step+.032*settle,.029*sway-.019*settle);
+ for(const layer of belt.children)if(layer.morphTargetInfluences){
+  const swing=cos(stride*tau-.23)*pace;
+  layer.morphTargetInfluences[0]=Math.max(0,swing);
+  layer.morphTargetInfluences[1]=Math.max(0,-swing)
+ }
  root.position.set(x,H(x,z)-.003,z);
  body.position.y=hip+.023+.003*breath;
- body.position.x=.018*sin(stride*2*pi)*pace+.009*breath*(1-pace);
- body.rotation.set(.035*pace+w*(.158-.078*beat)+handover*.174,-.109*step+.055*breath+w*.083*beat,.014*nod+.019*step);
+ body.position.x=belt.position.x;
+ body.rotation.set(.035*pace+w*(.158-.078*beat)+handover*.174,-.119*step+.035*breath+w*.083*beat+.056*g*sin(t*2.08+i),.018*settle-.021*sway);
  head.rotation.set(.021*nod-g*jaw*.04-body.rotation.x*.56+w*.24,clamp(turn*.46,-.46,.46)+(.11-.069*g)*sin(t*1.51+i),.019*nod+g*.045*breath);
  const attention=clamp(1.24-dist(x-player.x,z-player.z)*.22,0,1)*(1-g)*(1-pace);
  const glance=Math.atan2(player.x-x,player.z-z)-o.angle;
@@ -274,20 +330,26 @@ function duty(o,t,dt){
   const down=hip-.064-lift;
   const bend=Math.acos(clamp((down*down+reach*reach-.414**2-.398**2)/(2*.414*.398),-1,1));
   leg.position.y=hip;
+  leg.position.x=s*.091+belt.position.x;
+  leg.rotation.z= -belt.position.x/.812;
   leg.rotation.x=-Math.atan2(reach,down)-Math.atan2(.398*sin(bend),.414+.398*cos(bend));
   knee.rotation.x=bend;
   foot.rotation.x=-bend-leg.rotation.x+.24*sin(2*pi*h)*pace;
   foot.rotation.y=s*.072;
-  const wave=(g+.24*Number(meeting&&!talking))*(k===i%2?.91:.39)*(.68+.32*sin(t*3.4+i))*(.81+.19*jaw);
+  const phrase=t*(1.71+.133*i)+i*2.91+k*2.53;
+  const accent=(.5+.5*sin(phrase+.59*sin(phrase*1.46)))**1.6;
+  const wave=(g+.24*Number(meeting&&!talking))*(k===i%2?.96:.61)*(.18+.82*accent)*(.88+.12*jaw);
+  const wrist=arms[k].wrist;
+  wrist.rotation.set(-.09+.18*wave+.066*pace*sin(stride*tau-.71)*s,s*(.19+wave*.83),s*(.12-.33*wave));
   let shoulder=-.38,flex=-.89;
   if(hammer){shoulder=k?-.48:-.58-.44*beat;flex=k?-.64:-.76-.52*beat}
   else if(i===2){shoulder-=.24*beat;flex+=.12*beat}
   else if(i===5){shoulder+=s*.21*beat;flex-=s*.29*beat}
   else {shoulder+=.13*beat;flex+=k?.23*sin(t*3+i):-.12*beat}
-  arm.rotation.x=-.146-.31*s*step-.4*wave+w*(shoulder+.14)+.058*sin(2*t+i+k);
+  arm.rotation.x=-.044-.43*s*cos(stride*tau-.185)*pace-.63*wave+w*(shoulder+.14)+.058*sin(2*t+i+k);
   arm.rotation.z=s*(.12+.25*wave-.071*w+.029*sin(t*1.82+k));
   arm.rotation.y=-s*w*(hammer?.13:.37)-s*wave*.34;
-  elbow.rotation.x=-.33-.13*pace-1.07*wave+w*(flex+.33)-.091*sin(t*2.7+k);
+  elbow.rotation.x=-.29-.068*pace+.109*s*step-1.07*wave+w*(flex+.33)-.091*sin(t*2.7+k);
   elbow.rotation.z=s*(wave*.21-w*(hammer?.08:.29));
   if(!k&&meeting&&!direct){
    const carry=giver?clamp((phase-34)*2,0,1)*clamp((42-phase)*2,0,1):clamp((phase-41)*2,0,1)*clamp((54-phase)*1.6,0,1);

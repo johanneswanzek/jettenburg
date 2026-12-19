@@ -199,7 +199,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
     if(rank>score){best={path,x,z,goal:f>.5?a:b};score=rank}
    }
    if(!best)continue;
-   const o={...best,r,bird,partner:null,talk:0,cool:rand()*8,hand:i%2,name:names[i],root:joint(),limbs:[],parts:[],speed:bird?.32+rand()*.22:.77+rand()*.43,step:rand()*tau,wait:i%4===0?rand()*5:0,walk:0};
+   const o={...best,r,bird,partner:null,talk:0,cool:rand()*8,hand:i%2,name:names[i],ruf:4+i%6,root:joint(),limbs:[],parts:[],speed:bird?.32+rand()*.22:.77+rand()*.43,step:rand()*tau,wait:i%4===0?rand()*5:0,walk:0};
    o.root.scale.setScalar(.91+.14*rand());o.root.rotation.y=Math.atan2(o.goal.x-o.x,o.goal.z-o.z);
    if(bird)hen(o,i);else person(o,i);
    folk.push(o)
@@ -212,6 +212,16 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
    const mat=garment?woven:geo===pupils?new T.MeshStandardMaterial({map:portr.maps.brown,roughness:.22}):
     geo===brows?new T.MeshStandardMaterial({map:portr.maps.braue,side:T.DoubleSide,alphaTest:.16}):
     new T.MeshStandardMaterial({roughness:.78,vertexColors:!!geo.userData.skin,map:geo.userData.skin||null});
+   if(geo.userData.skin){
+    geo.setAttribute('lips',new T.InstancedBufferAttribute(new Float32Array(batch.max),1));
+    mat.customProgramCacheKey=()=> 'townVoice';
+    mat.onBeforeCompile=shader=>{
+     shader.vertexShader='attribute float lips;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      float jaw=smoothstep(.047,.071,-position.y)*smoothstep(.049,.084,position.z)*(1.-smoothstep(.018,.056,abs(position.x)));
+      transformed.y-=lips*jaw*.011;
+      transformed.z-=lips*jaw*.002;`)
+    }
+   }
    const m=batch.mesh=new T.InstancedMesh(geo,mat,batch.max);
    m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m)
   }
@@ -240,7 +250,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
   games.push(game);
   for(let k=0;k<2;k++){
    const i=(chase?2:0)+k,spot=k?lane.end:lane.start,goal=k?lane.start:lane.end;
-   const o={...spot,path:lane,goal,child:true,r:.27,game,name:['Trine Haug','Hänschen Beck','Elslin Schmid','Fritz Karrer'][i],
+   const o={...spot,path:lane,goal,child:true,ruf:i,r:.27,game,name:['Trine Haug','Hänschen Beck','Elslin Schmid','Fritz Karrer'][i],
     call:['Obacht, gleich kommt der Ball!','Spielst du mit uns?','Psst, verrat mich nicht!','So schnell fängst du mich nie!'][i],
     root:joint(),parts:[],limbs:[],speed:1.88+.23*k,walk:0,step:k*pi,wait:0,wave:0,kick:0,cool:0};
    o.root.scale.setScalar([.738,.668,.708,.77][i]);person(o,[4,1,6,3][i]);
@@ -307,13 +317,13 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
  }
  function acknowledge(o,dt){
   o.wave=Math.max(0,(o.wave||0)-dt);
-  if(!playing||t<quietUntil||t<tipEnd||activeLine>=0||o.partner||o.wave||o.kick||o.game?.flight)return;
+  if(!playing||ruf||t<6||t<quietUntil||t<(o.wieder||0)||t<tipEnd||activeLine>=0||o.partner||o.wave||o.kick||o.game?.flight)return;
   let d=closeTo(o,player);
   if(d>(o.child?3.45:2.6)||d<.4)return;
   if((o.x-player.x)*sin(player.yaw)-(o.z-player.z)*cos(player.yaw)<.35*d)return;
   for(let s=.2;s<d;s+=.2)if(intersects(player.x+(o.x-player.x)*s/d,player.z+(o.z-player.z)*s/d,.04))return;
   o.wave=2.35;quietUntil=t+(o.child?14:7);
-  if(o.child)hint(o.name.split(' ')[0]+' ruft „'+o.call+'“',3.3)
+  gruesse(o)
  }
  function kinderInfo(){
   return games.map(g=>({ort:g.place,spiel:g.chase?'Fangen':'Ball',runden:g.rounds,
@@ -448,7 +458,11 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
   o.root.updateMatrixWorld(true);
   for(let {part,batch,color,level} of o.parts){
    const lim=qualityLevel?7:11;if(level===1&&d>lim||level===2&&d<=lim)continue;
-   let m=batch.mesh;m.setMatrixAt(m.count,part.matrixWorld);m.setColorAt(m.count++,color)
+   let m=batch.mesh;
+   if(batch.geo.userData.skin){
+    const lips=batch.geo.attributes.lips;lips.setX(m.count,o.mund||0);lips.needsUpdate=true
+   }
+   m.setMatrixAt(m.count,part.matrixWorld);m.setColorAt(m.count++,color)
   }
  }
  const gaze=V();

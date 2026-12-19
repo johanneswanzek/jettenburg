@@ -1,7 +1,7 @@
 'use strict';
 function questNotice(stage){
  if(!D.tasks[stage])return;
- const done=stage===3, hud=$('hud');
+ const previous=stage===finale||chapter(stage)[0]===stage&&stage>0?chapter(stage-1):null,done=!!previous,hud=$('hud');
  $('questScroll')?.remove();
  const panel=document.createElement('aside');
  panel.id='questScroll';
@@ -19,9 +19,9 @@ function questNotice(stage){
    </g>
   </svg>
   <div><small></small><div class="questTitle"></div></div>`;
- panel.querySelector('small').textContent=done?'Auftrag erfüllt':stage?'Neues Ziel':'Neuer Auftrag';
- panel.querySelector('.questTitle').textContent=done?D.tasks[stage].split('·')[0].trim():D.tasks[stage];
- const reward=['Der erste Laib','Erhalten · Ein warmer Brotlaib','Überbracht · Ein warmer Brotlaib','Erhalten · Ein Stück Zwetschgenfladen'][stage];
+ panel.querySelector('small').textContent=done?previous[1]+' · erfüllt':stage?'Neues Ziel':'Neuer Auftrag';
+ panel.querySelector('.questTitle').textContent=questGoal(stage);
+ const reward=previous?'Erhalten · '+previous[2]:({1:'Erhalten · Ein warmer Brotlaib',2:'Überbracht · Ein warmer Brotlaib',4:'Karte · Hollbach',7:'Erhalten · Ein Keil aus Eiche',9:'Gefüllt · Ein Krug mit frischer Minze'})[stage]||chapter(stage)[1];
  const note=document.createElement('div');note.className='reward';note.textContent=reward;
  panel.lastElementChild.append(note);
  const glint=document.createElement('i');glint.className='glint';panel.append(glint);
@@ -100,7 +100,7 @@ const miniKarte=(()=>{
   path(g,[[0,-23],[15,17],[0,10],[-15,17]]);g.closePath();
   g.lineJoin='round';g.lineWidth=5;g.strokeStyle='#fff9dc';g.stroke();g.fillStyle='#134461';g.fill();
   g.restore();
-  if(stage===3)return;
+  if(stage===finale)return;
   const p=target().root.position,dx=3*(p.x-player.x),dz=3*(p.z-player.z),r=Math.hypot(dx,dz);
   g.save();g.rotate(Math.atan2(dx,-dz));
   if(r<27){
@@ -118,3 +118,90 @@ const miniKarte=(()=>{
   disc(g,0,r>122?-6:0,4,'#ffe398');g.restore()
  }
 })();
+const chapters=[
+ [0,'Der erste Laib','Ein Stück Zwetschgenfladen'],
+ [3,'Minze am Hollbach','Drei Zweige Bachminze'],
+ [5,'Der lose Keil','Ein Stück blaues Leinen'],
+ [8,'Durst im Ochsen','Ein Platz am Wirtstisch']
+];
+const questPeople=[0,2,0,3,null,5,4,5,null,null];
+const finale=questPeople.length;
+D.tasks.splice(3,1,
+ 'Frag Elsbeth nach der Minze',
+ 'Pflücke drei Zweige am Hollbach',
+ 'Frag Lene, was am Webstuhl klappert',
+ 'Bitte Veit um einen Keil aus Eiche',
+ 'Bring Lene den Eichenkeil',
+ 'Fülle den Krug am Brunnen in der Brunnenstraße',
+ 'Schenke an drei Tischen beim Ochsen Minzwasser aus',
+ 'Alle vier Aufträge erfüllt'
+);
+function chapter(s){return chapters.findLast(([first])=>first<=s)}
+function questSite(name,x,z,y,action){
+ const root=new T.Group();
+ root.position.set(x,H(x,z),z);
+ scene.add(root);
+ const marker=new T.Mesh(new T.OctahedronGeometry(.125),new T.MeshBasicMaterial({color:0xffc448,toneMapped:false}));
+ marker.scale.y=1.56;
+ marker.position.y=y;
+ marker.visible=false;
+ root.add(marker);
+ return {name,root,marker,y,action,done:false}
+}
+const errands={
+ 4:[[-119,96.2],[-112,94.6],[-105,98.5]].map(([x,z])=>questSite('Hollbach',x,z,.98,'Minze pflücken')),
+ 8:[questSite('Brunnenstraße',56.58,31.14,1.96,'Krug füllen')],
+ 9:[[146.09,53.01],[151.64,49.12],[141.95,54.32]].map(([x,z])=>questSite('Zum Ochsen',x,z,1.63,'Minzwasser ausschenken'))
+};
+// A harvested sprig vanishes, a served table keeps its clay beaker.
+const leafShape=new T.SphereGeometry(1,8,5),leafGreen=new T.MeshStandardMaterial({color:0x65942c});
+for(const site of errands[4]){
+ const plant=site.prop=new T.Group();
+ site.root.add(plant);
+ for(let j=0;j<3;j++){
+  const stalk=new T.Mesh(new T.CylinderGeometry(.009,.014,.61,6),leafGreen);
+  stalk.position.set(.13*sin(j*2.1),.29,.13*cos(j*2.1));
+  stalk.rotation.z=(j-1)*.39;plant.add(stalk);
+  for(let i=0;i<5;i++)for(let sign of [-1,1]){
+   const leaf=new T.Mesh(leafShape,leafGreen);
+   leaf.scale.set(.12,.018,.062);
+   leaf.position.set(sign*.095*cos(i*1.52),i*.105-.155,sign*.095*sin(i*1.52));
+   leaf.rotation.set(0,-i*1.52,sign*.37,'YXZ');stalk.add(leaf)
+  }
+  const flower=new T.Mesh(leafShape,new T.MeshStandardMaterial({color:0xbd8ab7}));
+  flower.position.y=.32;flower.scale.set(.03,.07,.03);stalk.add(flower)
+ }
+}
+for(const site of errands[9]){
+ const cup=site.prop=new T.Mesh(new T.CylinderGeometry(.1,.074,.21,16),new T.MeshStandardMaterial({color:0xb25b31}));
+ cup.position.set(-.37,.974,.24);cup.visible=false;site.root.add(cup);
+ const drink=new T.Mesh(new T.CircleGeometry(.084,16),new T.MeshStandardMaterial({color:0x79854c}));
+ drink.rotation.x=-pi/2;drink.position.y=.106;cup.add(drink)
+}
+function questGoal(s){
+ const sites=errands[s];
+ return D.tasks[s]+(sites?.length>1?' · '+sites.filter(o=>o.done).length+'/'+sites.length:'')
+}
+function questObjects(){
+ let nearby=null;
+ for(const [s,sites] of Object.entries(errands))for(const site of sites){
+  const {root,marker,y}=site,p=root.position;
+  const d=dist(p.x-player.x,p.z-player.z);
+  marker.visible=+s===stage&&!site.done&&!direct&&!cleanView&&d<36;
+  if(!marker.visible)continue;
+  if(!still.matches){marker.position.y=y+.06*sin(t*3);marker.rotation.y=t*1.7}
+  if(d<3.1&&(!nearby||d<nearby.distance)){
+   site.distance=d;nearby=site
+  }
+ }
+ return nearby
+}
+function interactSite(site){
+ if(site.done||!errands[stage]?.includes(site))return;
+ site.done=true;
+ if(site.prop)site.prop.visible=stage===9;
+ $('questScroll')?.remove();
+ if(errands[stage].every(o=>o.done)){
+  stage++;displayStage=stage;questAt=t+.15;tipEnd=0
+ }else hint(questGoal(stage),2)
+}

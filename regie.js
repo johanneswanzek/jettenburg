@@ -68,12 +68,19 @@ function fulfill(){
 }
 function journal(){
  const log=$('eintraege');log.replaceChildren();
- for(let i=0;i<=stage;i++){
-  const entry=document.createElement('li');entry.className=i===stage&&stage!==3?'current':'done';
-  entry.textContent=(i<stage||stage===3?'✓  ':'◆  ')+D.tasks[i];log.append(entry)
+ $('tagebuch').querySelector('h2').textContent=stage===finale?'Vier Aufträge erfüllt':chapter(stage)[1];
+ for(let i=0;i<=Math.min(stage,finale-1);i++){
+  const [first,title,reward]=chapter(i);
+  if(first===i){
+   const heading=document.createElement('li');heading.className='chapterEntry';
+   heading.textContent=title+(stage===finale||chapter(stage)!==chapter(i)?' · '+reward:'');log.append(heading)
+  }
+  const entry=document.createElement('li');entry.className=i===stage?'current':'done';
+  entry.textContent=(i<stage?'✓  ':'◆  ')+questGoal(i);log.append(entry)
  }
- $('journalOrt').textContent=stage===3?'Belohnung · Ein Stück Zwetschgenfladen':target().name+' · '+Math.round(direction().d)+' m';
- openDialog('tagebuch')
+ $('journalOrt').textContent=stage===finale?'Alle Aufträge erfüllt · Erkunde das Dorf':target().name+' · '+Math.round(direction().d)+' m';
+ openDialog('tagebuch');
+ $('tagebuch').scrollTop=stage===finale?0:$('tagebuch').scrollHeight
 }
 $('log').onclick=journal;
 // Hard geometry remains solid. A resident may sidestep or pass without turning the player into a captive.

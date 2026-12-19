@@ -24,7 +24,13 @@ function plot(){
  for(let v of villagers){
   let x=v.root.position.x,z=v.root.position.z;
   if(large&&v!==target())continue;
-  g.fillStyle=v===target()&&stage!==3?'#ae3217':'#665931';g.beginPath();g.arc(x,z,(v===target()&&stage!==3?10:4)/k,0,tau);g.fill()
+  g.fillStyle=v===target()&&stage!==finale?'#ae3217':'#665931';g.beginPath();g.arc(x,z,(v===target()&&stage!==finale?10:4)/k,0,tau);g.fill()
+ }
+ for(const site of errands[stage]||[]){
+  if(site.done)continue;
+  const {x,z}=site.root.position;
+  g.beginPath();g.arc(x,z,(site===target()?10:5)/k,0,tau);
+  g.fillStyle='#ae3217';g.fill();g.strokeStyle='#ffecac';g.lineWidth=2/k;g.stroke()
  }
  g.save();g.translate(player.x,player.z);g.rotate(player.yaw);g.scale(1/k,1/k);
  g.beginPath();g.moveTo(0,-17);g.lineTo(-11,12);g.lineTo(0,7);g.lineTo(11,12);g.closePath();g.strokeStyle='white';g.lineWidth=3;g.stroke();g.fillStyle='#215270';g.fill();g.restore();
@@ -32,7 +38,8 @@ function plot(){
  g.beginPath();g.moveTo(701,42);g.lineTo(710,76);g.lineTo(701,68);g.lineTo(693,76);g.fill();
  g.fillRect(20,545,k*(large?100:25),3);g.fillRect(20,539,3,9);g.fillRect(20+k*(large?100:25),539,3,9);g.fillText(large?'100 m':'25 m',67,534);
  $('zoomPlan').textContent=large?'Umgebung zeigen':'Ganzes Dorf';
- $('route').textContent=stage===3?'Der erste Laib ist überbracht. Erkunde das Dorf.':'Du bist der blaue Pfeil. Dein Ziel ist '+target().name+' · '+Math.round(direction().d)+' m.'
+ for(const button of $('visits').children)button.classList.toggle('goalVisit',button.textContent===target().name);
+ $('route').textContent=stage===finale?'Alle vier Aufträge erfüllt. Erkunde das Dorf.':'Du bist der blaue Pfeil. Dein Ziel ist '+target().name+' · '+Math.round(direction().d)+' m.'
 }
 function waterAt(x,z){
  let closest=[-41,-21,dist(x+41,z+21)];

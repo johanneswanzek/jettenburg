@@ -77,3 +77,5 @@ Glocken, Handwerksgeräusche und musikalische Signale für den Auftrag wurden lo
 
 Three.js r160, MIT. Siehe THREE-LICENSE.txt.
 Schriften Cinzel und Alegreya, SIL Open Font License. Siehe cinzel-OFL.txt und alegreya-OFL.txt.
+
+Vier Kinderrollen und sechs Begrüßungen für die Passanten wurden mit ElevenLabs v4 aus eigens geschriebenen Texten erzeugt, lokal bearbeitet und im Spiel räumlich abgemischt.

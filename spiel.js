@@ -18,11 +18,49 @@ function smooth(p,v,s=.055){
  if(!p||Math.abs((p.goal??-1)-v)<.001)return;
  p.goal=v;p.setTargetAtTime(v,context.currentTime,s)
 }
+const rufe=["Obacht, gleich kommt der Ball!","Spielst du mit uns?","Psst, verrat mich nicht!","So schnell fängst du mich nie!","Grüß dich! Bist du auch auf dem Weg zum Markt?","Grüß Gott! Na, was treibt dich auf die Härten?","Hörst du's? Die Schwalben sind wieder da.","Guten Tag! Heut gibt's frisches Brot bei der Agnes.","Schönen guten Morgen! Hast du schon vom Most probiert?","Gott zum Gruße. Komm gut heim, gell?"];
+let ruf=null;
+const stimmprobe=new Float32Array(512);
+function stopRuf(){
+ if(!ruf)return;
+ const v=ruf;ruf=null;v.o.mund=0;
+ if(notice===v.subtitle)tipEnd=t;
+ if(v.node){
+  v.gain.gain.cancelScheduledValues(context.currentTime);
+  v.gain.gain.setTargetAtTime(0,context.currentTime,.017);
+  v.node.stop(context.currentTime+.088)
+ }
+}
+async function gruesse(o){
+ if(!context||ruf||activeLine>=0||!playing||film||t<6||$('questScroll'))return;
+ const id=o.ruf,v=ruf={o,id};
+ const buf=await samples['ruf'+id];
+ if(ruf!==v)return;
+ if(activeLine>=0||!playing||dist(o.x-player.x,o.z-player.z)>4){ruf=null;return}
+ v.subtitle=o.name+' · „'+rufe[id]+'“';hint(v.subtitle,(buf?.duration||2.6)+.28);
+ o.wieder=t+42;
+ if(!buf){ruf=null;return}
+ v.node=context.createBufferSource();v.node.buffer=buf;
+ v.gain=context.createGain();v.gain.gain.value=0;
+ v.pan=context.createStereoPanner?.();
+ v.an=context.createAnalyser();v.an.fftSize=512;
+ v.node.connect(v.an);v.an.connect(v.gain);
+ if(v.pan){v.gain.connect(v.pan);v.pan.connect(bus)}else v.gain.connect(bus);
+ v.node.onended=()=>{o.mund=0;if(ruf===v)ruf=null};v.node.start()
+}
 function volume(){
  if(!context)return;
  const amb=$('ambient').value/100,vol=$('voice').value/100,mel=$('music').value/100;
  smooth(bus.gain,silent?0:1,.018);
- const speaking=activeLine>=0,source=waterAt(player.x,player.z),well=source[2];
+ if(ruf?.node){
+  const {o,gain,pan,an}=ruf,d=dist(o.x-player.x,o.z-player.z);
+  smooth(gain.gain,vol*.94*clamp((8-d)/6.7,0,1),.027);
+  smooth(pan?.pan,anglePan(o.x,o.z)*.81);
+  an.getFloatTimeDomainData(stimmprobe);
+  let p=0;for(let x of stimmprobe)p+=x*x;
+  o.mund=.45*(o.mund||0)+.55*clamp(Math.sqrt(p/512)*6.8,0,1)
+ }
+ const speaking=activeLine>=0||!!ruf,source=waterAt(player.x,player.z),well=source[2];
  for(let id of ['Haerten','Laute'])smooth(faders[id].gain,$('score').value===id?mel*(speaking?.406:.939):0,speaking?.084:.31);
  smooth(faders.Wiese.gain,amb*(speaking?.215:.412),.27);
  smooth(faders.Wasser.gain,amb*.43*clamp(1-well/13,0,1)**1.72,.126);
@@ -56,7 +94,7 @@ function unlock(){
    if(context.createStereoPanner&&n==='Wasser'){let p=scenes[n]=context.createStereoPanner();f.connect(p);p.connect(bus)}else f.connect(bus)
   }
   meter=context.createAnalyser();meter.fftSize=512;
-  for(let n of [...Array.from({length:12},(_,i)=>'Schritt'+i),'Glocke','Holz',...D.lines.map((l,i)=>'v'+i)]){
+  for(let n of [...Array.from({length:12},(_,i)=>'Schritt'+i),'Glocke','Holz',...rufe.map((_,i)=>'ruf'+i),...D.lines.map((l,i)=>'v'+i)]){
    let src=file(n+'.mp3');
    samples[n]=(src.startsWith('data:')?Promise.resolve(decode(src.split(',')[1],Uint8Array).buffer):fetch(src).then(res=>res.arrayBuffer())).then(arr=>context.decodeAudioData(arr)).catch(()=>null)
   }
@@ -110,7 +148,7 @@ function hush(){
  spatial=null;activeLine=-1;direct=false;$('words').hidden=true
 }
 function line(index,user=false){
- hush();activeLine=index;direct=user;until=t+D.durations[index]+.24;
+ stopRuf();hush();activeLine=index;direct=user;until=t+D.durations[index]+.24;
  const [i,txt]=D.lines[index],v=villagers[i];
  $('speaker').textContent=v.name+' · '+v.trade;$('sub').textContent=txt;$('words').hidden=false;$('tip').textContent='';
  if(user){startFilm(v);$('tip').textContent=''}
@@ -118,11 +156,13 @@ function line(index,user=false){
 }
 function use(){
  if(!playing||!near||direct||film)return;
+ if(near.action){interactSite(near);near=null;return}
  let i=near.i,n=i+3,change=null;
  if(i===0&&stage===0){change=1;n=0}
  else if(i===2&&stage===1){change=2;n=1}
  else if(i===0&&stage===2){change=3;n=2}
- else if(i===0&&stage===3)n=30;
+ else if(stage>=3&&i===questPeople[stage]){change=stage+1;n=({3:6,5:28,6:29,7:8})[stage]}
+ else if(i===0&&stage>=3)n=30;
  else if(i===2&&stage>=2)n=31;
  line(n,true);afterLine=change;nextTalk=until+5.1
 }
@@ -130,7 +170,7 @@ function dialogue(){
  if(displayStage!==null&&!direct&&t>=questAt){questNotice(displayStage);displayStage=null}
  if(activeLine>=0&&(t>=until||!direct&&villagers[D.lines[activeLine][0]].distance>14))hush();
  if(ringCount&&t>=ringAt){effect('Glocke',$('ambient').value*.009*clamp(1.27-dist(player.x+3.7,player.z+6.6)/48,.14,1),false,anglePan(-3.7,-6.6)*.62);ringAt=t+1.79;ringCount--}
- if(activeLine<0&&t>nextTalk&&!$('questScroll')&&!film){
+ if(activeLine<0&&!ruf&&t>nextTalk&&!$('questScroll')&&!film){
   for(let v of villagers){
    if(v.i%2||!v.meeting||Math.min(v.distance,villagers[v.i+1].distance)>10)continue;
    let dt=v.phase-32-(v.i===0&&v.round===0?5:0);
@@ -142,7 +182,12 @@ function dialogue(){
   }
  }
 }
-function target(){return villagers[stage===1?2:0]}
+function target(){
+ if(stage===finale)return {root:{position:player}};
+ if(!errands[stage])return villagers[questPeople[stage]];
+ const distanceTo=o=>dist(o.root.position.x-player.x,o.root.position.z-player.z);
+ return errands[stage].filter(o=>!o.done).reduce((a,b)=>distanceTo(a)<distanceTo(b)?a:b)
+}
 function direction(){
  let o=target(),x=o.root.position.x-player.x,z=o.root.position.z-player.z;
  return {angle:Math.atan2(x,-z)-player.yaw,d:dist(x,z)}
@@ -157,14 +202,19 @@ function waypoint(){
 }
 function hud(){
  const o=target(),{angle,d}=direction(),r=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/pi)%8+8)%8];
- $('goal').textContent=D.tasks[stage];$('where').textContent=waypoint();$('pointer').textContent=stage===3?'':r+'  '+o.name+'  ·  '+Math.round(d)+' m';
+ if($('mission').dataset.stage!==String(stage)){
+  $('mission').dataset.stage=stage;
+  $('mission').classList.toggle('followup',stage>=3);
+  $('log').firstChild.nodeValue='✧  '+(stage===finale?'Auftragsbuch':chapter(stage)[1])+' ';
+ }
+ $('goal').textContent=questGoal(stage);$('where').textContent=waypoint();$('pointer').textContent=stage===finale?'':r+'  '+o.name+'  ·  '+Math.round(d)+' m';
  const aimed=direct?'':passantenName();
- near=villagers.filter(v=>v.distance<3.45&&Math.cos(Math.atan2(v.root.position.x-player.x,player.z-v.root.position.z)-player.yaw)>(aimed?.977:.26)).sort((a,b)=>{
-  const score=v=>v.distance*.46-3.1*Math.cos(Math.atan2(v.root.position.x-player.x,player.z-v.root.position.z)-player.yaw)-(v===o&&stage!==3?.43:0);
+ near=questObjects()||villagers.filter(v=>v.distance<3.45&&Math.cos(Math.atan2(v.root.position.x-player.x,player.z-v.root.position.z)-player.yaw)>(aimed?.977:.26)).sort((a,b)=>{
+  const score=v=>v.distance*.46-3.1*Math.cos(Math.atan2(v.root.position.x-player.x,player.z-v.root.position.z)-player.yaw)-(v===o&&stage!==finale?.43:0);
   return score(a)-score(b)
  })[0];
  $('use').hidden=!near||direct;$('nameTag').textContent=near||direct?'':aimed;
- if(near)$('use').textContent=(mobile?'':'E   ·   ')+near.name+(mobile?'':' ansprechen');
+ if(near)$('use').textContent=(mobile?'':'E   ·   ')+(near.action||near.name+(mobile?'':' ansprechen'));
  $('tip').textContent=activeLine<0&&t<tipEnd?notice:''
 }
 function hint(text,sec=4){notice=text;tipEnd=t+sec}
@@ -180,7 +230,7 @@ $('game').addEventListener('pointerup',e=>{if(cleanView&&mobile&&e.pointerType==
 let shotX=0,shotY=0;
 $('game').addEventListener('pointerdown',e=>{shotX=e.clientX;shotY=e.clientY});
 function visit(i){
- const [name,,,x,z,tx,tz,ty]=landmarks[i];hush();clearInput();
+ const [name,,,x,z,tx,tz,ty]=landmarks[i];stopRuf();hush();clearInput();
  Object.assign(player,{x,z,yaw:Math.atan2(tx-x,z-tz),pitch:Math.atan2(ty+H(tx,tz)-H(x,z)-1.65,dist(tx-x,tz-z))});
  for(let v of villagers)v.distance=dist(player.x-v.root.position.x,player.z-v.root.position.z);
  lightAt(x,z);hint(name,3);closeDialog($('atlas'))
