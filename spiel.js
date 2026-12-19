@@ -367,5 +367,5 @@ function loop(now){
  if(loaded>=jobs.length&&$('start').disabled){$('start').disabled=false;$('label').textContent='Dorf betreten';$('load').hidden=true}
  requestAnimationFrame(loop)
 }
-objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();finishing();atmosphere();flush();D.people.forEach(resident);bereiteWege();mehrLeben();
+objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();finishing();atmosphere();flush();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();
 resize();home();requestAnimationFrame(loop);

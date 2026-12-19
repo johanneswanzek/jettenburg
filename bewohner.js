@@ -65,7 +65,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
   piece(h,pupils,[0xffffef,0xe3eee6,0xe5f2ff][i%3],0,0,.001,wide,high,1,1);
   piece(h,brows,0xb68866,0,-.008,.004,wide,.93,1,1);
   piece(h,ball,skin,0,-.01,0,.086,.117,.086,2);
-  piece(h,tube,skin,0,-.125,-.018,.055,.14,.054);
+  piece(h,tube,skin,0,-.115,-.024,.049,.112,.046);
   piece(h,ball,hair,0,.028,-.028,.092,.098,.089);
   if(o.child){
    // Rundere Gesichter, kürzere Beine und ein höherer Kopfanteil.
@@ -130,6 +130,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
    if(loaf)piece(elbow,ball,0xc88e4e,-.045,-.253,.082,.107,.194,.086).rotation.z=.43;
    o.limbs.push({leg,knee,foot,arm,elbow,j,loaf})
   }
+  anziehen(o,i,!dress,true);
  }
  function hen(o,i){
   const b=o.body=joint(o.root,0,.219),h=o.head=joint(b,0,.03,.118);
@@ -413,6 +414,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
    if(!o.child&&!o.bird)acknowledge(o,dt);
    advance(o,dt);
    let d=dist(cam.position.x-o.x,cam.position.z-o.z);
+   if(!o.bird)o.root.visible=d<(qualityLevel?44:72);
    if(d>(o.bird?34:qualityLevel?44:73))continue;
    let w=o.walk,s=o.step,p=t+o.speed*43;
    const wave=o.wave?clamp(Math.min(o.wave,2.35-o.wave)*3,0,1):0,kick=o.kick?sin(pi*o.kick/.48):0;
@@ -447,6 +449,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
      l.elbow.rotation.x*=1-wave;l.elbow.rotation.z-=wave*(1.18+.43*sin(12*o.wave))
     }
    }
+   if(!o.bird)belebt(o,t,dt,d,w,s/tau,!!o.child);
    draw(o,d)
   }
   for(let {mesh:m} of batches.values()){

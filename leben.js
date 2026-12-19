@@ -302,12 +302,12 @@ function duty(o,t,dt){
  body.position.y=hip+.023+.003*breath;
  body.position.x=belt.position.x;
  body.rotation.set(.035*pace+w*(.158-.078*beat)+handover*.174,-.119*step+.035*breath+w*.083*beat+.056*g*sin(t*2.08+i),.018*settle-.021*sway);
- head.rotation.set(.021*nod-g*jaw*.04-body.rotation.x*.56+w*.24,clamp(turn*.46,-.46,.46)+(.11-.069*g)*sin(t*1.51+i),.019*nod+g*.045*breath);
+ head.rotation.set(.021*nod-g*jaw*.04-body.rotation.x*.56+w*.24,clamp(turn*.46,-.46,.46)+(.055-.032*g)*sin(t*1.21+i)+.022*Math.tanh(5*sin(t*.97+i*.91+.5*cos(t*1.51))),.019*nod+g*.045*breath);
  const attention=clamp(1.24-dist(x-player.x,z-player.z)*.22,0,1)*(1-g)*(1-pace);
  const glance=Math.atan2(player.x-x,player.z-z)-o.angle;
  if(cos(glance)>-.2)head.rotation.y+=attention*clamp(Math.atan2(sin(glance),cos(glance)),-.69,.69);
  if(meeting&&!talking)head.rotation.x+=.053*sin(t*4.8+i);
- const shut=Math.pow(Math.max(0,cos(t*(1.231+i*.093)+i*1.67)),534);
+ const shut=Math.pow(Math.max(0,cos(t*(1.36+i*.077)+i*1.67+.55*sin(.93*t+i)+.47*sin(.41*t))),407);
  for(const e of o.eyes)e.scale.y=[1,.98,1.017,.972,1.025,1.031][i]*(1-.973*shut);
  for(const b of o.brows)b.position.y=-.008+.0028*g*jaw+.00064*nod;
  const m=o.face.morphTargetInfluences;
@@ -364,5 +364,6 @@ function duty(o,t,dt){
    else arm.rotation.z-=rest*.053
   }
  }
+ belebt(o,t,dt,dist(player.x-x,player.z-z),pace,(phase>=59?-travel:travel)/(1.32*scale));
  o.phase=phase;o.round=Math.floor(clock/92);o.walking=walking;o.meeting=meeting;o.distance=dist(player.x-x,player.z-z)
 }

@@ -89,7 +89,7 @@ function bart(face,id){
   a.fromBufferAttribute(poses[0],A);if(a.y>-.025||a.z<.008)continue;
   b.fromBufferAttribute(poses[0],B);c.fromBufferAttribute(poses[0],D);
   n.crossVectors(b.sub(a),c.sub(a));
-  const count=Math.floor(n.length()*(short?69000:grey?228000:163000)+rand());
+  const count=Math.floor(n.length()*(short?104000:grey?282000:205000)+rand());
   n.normalize();if(n.z<-.09||n.y>.53)continue;
   for(let m=0;m<count;m++){
    const r=Math.sqrt(rand()),s=rand()*r;
@@ -103,11 +103,11 @@ function bart(face,id){
    if(p.z<.015||y>.121||u>.073)continue;
    if(!moustache&&y<.094-.89*u+rand()*.009)continue;
    if(!moustache&&u<.029&&y<.085)continue;
-   const len=(short?.002:grey?.012:.006)*(.52+.75*rand())*(moustache?.72:1);
-   const w=(short?.00032:.00056)*(.65+.65*rand());
+   const len=(short?.0014:grey?.010:.0058)*(.52+.75*rand())*(moustache?.72:1);
+   const w=(short?.00019:.000418)*(.65+.65*rand());
    const dx=len*((moustache?.88:-.145)*sign+(rand()-.5)*.51);
    const lift=len*(.26+rand()*.34);
-   const shade=(.027+rand()**3*.139)*(grey&&rand()<.37?3.9:1);
+   const shade=(.039+rand()**3*.106)*(grey&&rand()<.37?3.9:1);
    for(let h=0;h<poses.length;h++){
     sample(poses[h]);
     p.addScaledVector(n,.00034);
@@ -136,11 +136,17 @@ function besetzeKopf(head,i,man,width,eyes,brows){
   shader.fragmentShader='varying vec3 skinPoint;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
   vec3 xy=skinPoint*1000.;
   float pore=fract(sin(dot(floor(xy*1.89),vec3(19.25,79.18,42.01)))*35271.462);
-  diffuseColor.rgb*=.953+.095*pore;
+  float detail=1.-smoothstep(.48,1.3,length(fwidth(xy)));
+  pore=mix(.5,pore,detail);
+  float cheek=1.-smoothstep(3.,28.,length(vec2(abs(xy.x)-38.,xy.y+27.)));
+  float nose=1.-smoothstep(3.,18.,length(vec2(xy.x,xy.y+37.)));
+  float flush=(.79*cheek+nose)*smoothstep(38.,80.,xy.z);
+  float underEye=1.-smoothstep(0.,13.,length(vec2(.72*(abs(xy.x)-34.),xy.y+14.)));
+  diffuseColor.rgb*=vec3(1.+.07*flush,1.-.065*flush,1.-.049*flush)*(.95+.10*pore)*mix(1.,.865,underEye*smoothstep(42.,71.,xy.z));
   ${man?`
    float beard=smoothstep(27.,62.,-xy.y-27.*(1.-smoothstep(8.,58.,abs(xy.x))))*smoothstep(8.,56.,xy.z);
    beard=max(beard,.79*(1.-smoothstep(0.,3.,abs(xy.y+53.+abs(xy.x)*.23)))*(1.-smoothstep(17.,31.,abs(xy.x)))*step(68.,xy.z));
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.057,.041,.035),beard*(.152+.426*pore));
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.057,.041,.035),beard*(.203+.248*pore));
   `:''}
   `)
  };
