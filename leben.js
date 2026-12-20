@@ -163,7 +163,7 @@ function resident(person,i){
  root.scale.setScalar([.975,1.03,1,.953,1.06,.96][i]);
  const width=[.958,1.128,1.009,1.047,1.047,.941][i],eyes=[],brows=[];
  const face=besetzeKopf(head,i,man,width,eyes,brows);
- piece(head,cyl,new T.MeshStandardMaterial({color:man?0xb87e64:0xd59980,roughness:.7}),0,-.116,-.032,.053,.136,.054);
+ piece(head,new T.LatheGeometry([[.065,-.191],[.058,-.15],[.051,-.105],[.056,-.081],[.066,-.061],[.063,-.034]].map(a=>new T.Vector2(...a)),36),new T.MeshStandardMaterial({color:man?0xaf7558:0xc58c70,roughness:.73}),0,0,-.025,1,1,.97);
  if(man){
   piece(head,orb,i===2?0x876745:tunic,i===1?.014:0,.092,-.012,i===1?.125:.11,.069,.126).rotation.z=i===1?.166:-.06;
   const hatBand=stitched(i);
@@ -173,7 +173,7 @@ function resident(person,i){
   if(i===4)piece(head,cyl,0x9f723d,0,.059,-.003,.167,.012,.166)
  }else{
  }
- if(!man){
+ if(!man&&i!==5){
   const coif=garment(head,sleeve,[[-.169,.078],[-.13,.098],[-.05,.112],[.023,.113],[.078,.09],[.096,.059]],1,.003,1.64);
   coif.rotation.y=pi;coif.position.z=-.014;
   piece(head,orb,sleeve,0,-.076,-.131,.055,.048,.048);
@@ -261,6 +261,17 @@ function resident(person,i){
  villagers.push({waist,root,face,eyes,brows,head,body,arms,legs,tool,person,path,lens,phase:0,i,name,trade,angle:person[4]*pi/180})
 }
 
+// Estimate phrase boundaries from the recording length. No word timestamps are available.
+const saetze=D.lines.map(([,text],id)=>{
+ const parts=text.match(/[^.!?…]+[.!?…]*/g)||[text];
+ let at=0,total=text.length+4*parts.length;
+ return parts.map((part,n)=>{
+  const start=at;
+  at+=(part.length+4)*D.durations[id]/total;
+  return {start,end:at,question:part.includes('?'),strong:part.includes('!'),
+   open:/\?|hände|drei ellen|zeig|nimm|gib her/i.test(part),side:(id+n)%2}
+ })
+});
 function duty(o,t,dt){
  const {person,path,lens,i,root,body,arms,legs,head,tool}=o;
  const engaged=direct&&activeLine>=0&&D.lines[activeLine][0]===i;
@@ -270,16 +281,56 @@ function duty(o,t,dt){
  const smooth=q=>q*q*(3-2*q);
  [x,z]=beiseite(o,x,z,dt);
  if(engaged){pace=0;walking=false;a=Math.atan2(player.x-x,player.z-z)}
- const handover=meeting&&!direct?clamp(Math.min((phase-38)/1.8,(45-phase)/1.95),0,1):0;
+ const partner=villagers[i^1],paired=meeting&&(!direct||(D.lines[activeLine]?.[0]>>1)!==(i>>1));
+ head.userData.partner=paired?partner.head:null;
+ let reach=0;
+ if(paired){
+  const round=Math.floor(clock/92);
+  const target=partner.touren[round%partner.touren.length].p.at(-1);
+  const dx=target[0]-x,dz=target[1]-z;
+  a=Math.atan2(dx,dz);
+  reach=clamp(.5*(dist(dx,dz)-[.97,.855,1.03][i>>1]),0,.42)
+ }
+ const listening=paired&&D.lines[activeLine]?.[0]===(i^1);
+ const handover=smooth(clamp(Math.min((phase-40)/1.12,(42.94-phase)/1.04),0,1))*Number(paired);
  const giver=i%2===0;
- o.gift.visible=meeting&&!direct&&phase>35&&phase<53&&(giver?phase<41.55:phase>=41.55);
+ o.gift.visible=paired&&phase>35&&phase<53&&(giver?phase<41.55:phase>=41.55);
  const rest=clamp((sin(.552*t+i*3.1)+.7*sin(.283*t+i)-.57)*2,0,1);
  if(!walking&&!engage)a+=rest*.57*(i%2?1:-1);
  const turn=Math.atan2(sin(a-o.angle),cos(a-o.angle));
- o.angle+=clamp(turn,-dt*7.6,dt*7.6);root.rotation.y=o.angle;
+ o.angle+=clamp(turn*(1-Math.exp(-dt*12)),-dt*6.4,dt*6.4);root.rotation.y=o.angle;
  const pivot=Math.min(1,Math.abs(turn)*2)*(1-pace);
  const scale=root.scale.x,stride=travel/(1.08*scale),step=cos(stride*2*pi)*pace;
- const ease=1-Math.exp(-dt*8),nod=sin(t*3.13+i*2.7),breath=sin(t*2.17+i);
+ const ease=1-Math.exp(-dt*8),breath=sin(t*(1.71+.082*i)+i+.22*sin(.62*t));
+ const follow=(key,target,rate=8)=>o[key]=T.MathUtils.lerp(o[key]??0,target,1-Math.exp(-rate*dt));
+ const pulse=(time,peak,rise,release)=>smooth(clamp(1-Math.abs(time-peak)/(time<peak?rise:release),0,1));
+ let stroke=0,spread=0,side=0,ask=0,accent=0,answer=0;
+ if(talking||listening){
+  const elapsed=D.durations[activeLine]+.24+t-until;
+  for(const part of saetze[activeLine]){
+   const span=part.end-part.start,peak=part.start+Math.min(.86,span*.53);
+   if(listening){
+    answer=Math.max(answer,pulse(elapsed,part.end+.07,.19,.28)*(part.question?.65:1));
+    continue
+   }
+   const shape=pulse(elapsed,peak,Math.min(.66,span*.55),Math.min(1.37,span*.86));
+   const echo=span>2.16?.65*pulse(elapsed,part.end-.38,.69,.65):0;
+   const weight=Math.max(shape,echo)*(part.strong?1:part.open?.94:.8);
+   if(weight>stroke){stroke=weight;spread=Number(part.open);side=part.side}
+   if(part.question)ask=Math.max(ask,pulse(elapsed,part.end-.24,.54,.49));
+   accent=Math.max(accent,pulse(elapsed,peak+.08,.22,.33),echo)
+  }
+ }
+ const stress=follow('stress',talking?jaw:0,11);
+ const nod=follow('nod',.103*answer+.078*accent-.089*ask,13);
+ const tilt=follow('tilt',ask+.47*Number(listening),6);
+ const offer=follow('offer',handover,12);
+ // Close the distance with a short step along the original meeting axis.
+ const advance=follow('advance',paired?smooth(clamp(Math.min((phase-39.72)/.96,(43.21-phase)/.97),0,1)):0,14);
+ o.reach=reach;
+ x+=reach*advance*sin(a);
+ z+=reach*advance*cos(a);
+ const pause=follow('pause',!walking&&!engage?rest:0,5);
  const cycle=t*2*pi/1.34+i,hammer=i===1||i===4;
  const impact=Math.floor(cycle/tau);
  if(hammer&&playing&&impact!==o.blow&&rest<.21&&!walking&&!engage&&o.distance<16)effect('Holz',$('ambient').value*.004*clamp(1-o.distance/17,0,1),false,anglePan(x,z));
@@ -289,7 +340,8 @@ function duty(o,t,dt){
  o.work=(o.work||0)+ease*(Number(work)*(1-rest)-(o.work||0));
  o.gesture=(o.gesture||0)+ease*(Number(talking)- (o.gesture||0));
  const w=o.work,g=o.gesture,hip=.868-.043*step*step;
- const sway=sin(stride*tau)*pace,settle=sin(.91*t+i*1.7)*(1-pace);
+ const sway=sin(stride*tau)*pace,settle=Math.tanh(1.76*sin(.56*t+i*1.7+.44*sin(.79*t)))*(1-pace);
+ o.settle=settle;
  const belt=o.waist;
  belt.position.set(-.022*sway+.013*settle,hip+.023,0);
  belt.rotation.set(body.rotation.x*.19,.084*step+.032*settle,.029*sway-.019*settle);
@@ -301,17 +353,22 @@ function duty(o,t,dt){
  root.position.set(x,H(x,z)-.003,z);
  body.position.y=hip+.023+.003*breath;
  body.position.x=belt.position.x;
- body.rotation.set(.035*pace+w*(.158-.078*beat)+handover*.174,-.119*step+.035*breath+w*.083*beat+.056*g*sin(t*2.08+i),.018*settle-.021*sway);
- head.rotation.set(.021*nod-g*jaw*.04-body.rotation.x*.56+w*.24,clamp(turn*.46,-.46,.46)+(.055-.032*g)*sin(t*1.21+i)+.022*Math.tanh(5*sin(t*.97+i*.91+.5*cos(t*1.51))),.019*nod+g*.045*breath);
- const attention=clamp(1.24-dist(x-player.x,z-player.z)*.22,0,1)*(1-g)*(1-pace);
+ const twist=follow('twist',(side?-1:1)*stroke*.102);
+ body.rotation.set(.035*pace+w*(.158-.078*beat)+offer*.35+.037*g+.27*nod,-.119*step+.026*breath+w*.083*beat+twist*(1-offer)+.13*offer,.024*settle-.021*sway);
  const glance=Math.atan2(player.x-x,player.z-z)-o.angle;
- if(cos(glance)>-.2)head.rotation.y+=attention*clamp(Math.atan2(sin(glance),cos(glance)),-.69,.69);
- if(meeting&&!talking)head.rotation.x+=.053*sin(t*4.8+i);
+ const attention=paired?0:engaged?1:clamp(1.24-dist(x-player.x,z-player.z)*.22,0,1)*(1-pace)*smooth(clamp(cos(glance)+.24,0,1));
+ const gaze=clamp(Math.atan2(sin(glance),cos(glance)),-.76,.76);
+ const pitch=paired?Math.atan2(1.62*(scale-partner.root.scale.x),1.65):attention*Math.atan2(1.62*scale-1.65,Math.max(1,dist(x-player.x,z-player.z)));
+ const look=attention*gaze+(1-attention)*clamp(turn*.52,-.53,.53);
+ const glanceAway=.14*Math.sign(i-2.5)*pulse((t+i*2.31)%5.71,2,.41,.76)*(1-attention);
+ head.rotation.set(follow('pitch',pitch+nod-.56*body.rotation.x+.24*w+.21*offer+.014*breath,14),
+  follow('look',look+glanceAway-.81*body.rotation.y+.025*sin(t*1.21+i),12),
+  follow('roll',.019*settle+(giver?1:-1)*.091*tilt+.016*breath));
  const shut=Math.pow(Math.max(0,cos(t*(1.36+i*.077)+i*1.67+.55*sin(.93*t+i)+.47*sin(.41*t))),407);
  for(const e of o.eyes)e.scale.y=[1,.98,1.017,.972,1.025,1.031][i]*(1-.973*shut);
- for(const b of o.brows)b.position.y=-.008+.0028*g*jaw+.00064*nod;
+ for(const b of o.brows)b.position.y=-.008+.0024*stress+.0036*tilt+.0004*breath;
  const m=o.face.morphTargetInfluences;
- m[2]=shut+(1-shut)*(.083+.052*sin(t*2.82+i)+.102*g*jaw);m[1]+=ease*((engage?.27+.27*g+.171*nod:.064)-m[1]);m[0]+=(1-Math.exp(-dt*29))*((talking?jaw:0)-m[0]);
+ m[2]=shut+(1-shut)*(.083+.052*sin(t*2.82+i)+.102*stress);m[1]+=ease*((engage?.24+.19*g+.071*breath-.11*tilt:.064)-m[1]);m[0]+=(1-Math.exp(-dt*29))*((talking?jaw:0)-m[0]);
  m[3]+=(1-Math.exp(-dt*17))*((talking?roundSound:0)-m[3]);
  const teeth=o.face.userData.teeth;
  teeth.visible=m[0]>.24;
@@ -336,34 +393,46 @@ function duty(o,t,dt){
   knee.rotation.x=bend;
   foot.rotation.x=-bend-leg.rotation.x+.24*sin(2*pi*h)*pace;
   foot.rotation.y=s*.072;
-  const phrase=t*(1.71+.133*i)+i*2.91+k*2.53;
-  const accent=(.5+.5*sin(phrase+.59*sin(phrase*1.46)))**1.6;
-  const wave=(g+.24*Number(meeting&&!talking))*(k===i%2?.96:.61)*(.18+.82*accent)*(.88+.12*jaw);
+  // The right hand keeps its grip through a handover. Let the free hand speak.
+  const carry=giver?clamp((phase-34)*2,0,1)*clamp((42-phase)*2,0,1):clamp((phase-41)*2,0,1)*clamp((54-phase)*1.6,0,1);
+  const grip=k?0:follow('grip',paired?Math.max(handover,smooth(carry)):0,13);
+  const lead=k===side||k&&o.grip>.2;
+  const wave=follow('handBeat'+k,stroke*(lead?1:.16+.49*spread)*(.91+.21*stress),lead?11:6)*(1-grip);
+  const palm=follow('palm'+k,wave*(.33+.67*spread),8);
   const wrist=arms[k].wrist;
-  wrist.rotation.set(-.09+.18*wave+.066*pace*sin(stride*tau-.71)*s,s*(.19+wave*.83),s*(.12-.33*wave));
+  wrist.rotation.set(-.09+.18*palm+.066*pace*sin(stride*tau-.71)*s,s*(.13+palm*.72),s*(.12-.29*wave));
   let shoulder=-.38,flex=-.89;
   if(hammer){shoulder=k?-.48:-.58-.44*beat;flex=k?-.64:-.76-.52*beat}
   else if(i===2){shoulder-=.24*beat;flex+=.12*beat}
   else if(i===5){shoulder+=s*.21*beat;flex-=s*.29*beat}
   else {shoulder+=.13*beat;flex+=k?.23*sin(t*3+i):-.12*beat}
-  arm.rotation.x=-.044-.43*s*cos(stride*tau-.185)*pace-.63*wave+w*(shoulder+.14)+.058*sin(2*t+i+k);
-  arm.rotation.z=s*(.12+.25*wave-.071*w+.029*sin(t*1.82+k));
-  arm.rotation.y=-s*w*(hammer?.13:.37)-s*wave*.34;
-  elbow.rotation.x=-.29-.068*pace+.109*s*step-1.07*wave+w*(flex+.33)-.091*sin(t*2.7+k);
-  elbow.rotation.z=s*(wave*.21-w*(hammer?.08:.29));
-  if(!k&&meeting&&!direct){
-   const carry=giver?clamp((phase-34)*2,0,1)*clamp((42-phase)*2,0,1):clamp((phase-41)*2,0,1)*clamp((54-phase)*1.6,0,1);
-   const lift=Math.max(handover,carry);
-   arm.rotation.x=T.MathUtils.lerp(arm.rotation.x,-.43-handover*.75,lift);
-   elbow.rotation.x=T.MathUtils.lerp(elbow.rotation.x,-1.03+handover*.62,lift);
-   arm.rotation.y=T.MathUtils.lerp(arm.rotation.y,.409,lift);
-   arm.rotation.z+=lift*.113
-  }
-  if(!walking&&!engage){
-   if(k===1){arm.rotation.z+=rest*.24;arm.rotation.x-=.4*rest;elbow.rotation.x-=rest*1.14;elbow.rotation.z-=.56*rest}
-   else arm.rotation.z-=rest*.053
+  arm.rotation.x=.027-.27*s*cos(stride*tau-.185)*pace-.53*wave-.22*palm+w*(shoulder+.07)+.026*sin(2*t+i+k);
+  arm.rotation.z=s*(.12+.114*wave+.093*palm-.052*w+.018*sin(t*1.82+k));
+  arm.rotation.y=-s*w*(hammer?.13:.29)-s*(.36*wave-.19*palm);
+  elbow.rotation.x=-.206-.068*pace+.109*s*step-1.28*wave+.22*palm+w*(flex+.21)-.037*sin(t*2.7+k);
+  elbow.rotation.z=-s*(wave*.073+w*(hammer?.08:.21));
+  if(!k){
+   arm.rotation.x=T.MathUtils.lerp(arm.rotation.x,-.43-offer*(i===5?1.115:.89),grip);
+   elbow.rotation.x=T.MathUtils.lerp(elbow.rotation.x,-1.03+offer*.72,grip);
+   arm.rotation.y=T.MathUtils.lerp(arm.rotation.y,i===4?.76:.59,grip);
+   arm.rotation.z+=grip*.11;
+   arm.rotation.z-=pause*.053
+  }else{
+   arm.rotation.z+=pause*.173;arm.rotation.x-=.29*pause;elbow.rotation.x-=pause*1.08;elbow.rotation.z-=.41*pause
   }
  }
- belebt(o,t,dt,dist(player.x-x,player.z-z),pace,(phase>=59?-travel:travel)/(1.32*scale));
+ belebt(o,t,dt,dist(player.x-x,player.z-z),pace,travel/(1.32*scale));
+ // Actors are updated in pairs. Interpolate the parcel only after both wrists have moved.
+ if(!giver){
+  const from=partner.gift,to=o.gift;
+  from.position.set(0,0,.025);to.position.set(0,0,.025);
+  if(paired&&Math.abs(phase-41.55)<.36){
+   const mix=smooth(clamp((phase-41.19)/.72,0,1));
+   const point=from.getWorldPosition(new T.Vector3()).lerp(to.getWorldPosition(new T.Vector3()),mix);
+   const close=from.getWorldPosition(new T.Vector3()).distanceTo(to.getWorldPosition(new T.Vector3()))<.36;
+   const parcel=from.visible?from:to;
+   if(close)parcel.position.copy(parcel.parent.worldToLocal(point))
+  }
+ }
  o.phase=phase;o.round=Math.floor(clock/92);o.walking=walking;o.meeting=meeting;o.distance=dist(player.x-x,player.z-z)
 }

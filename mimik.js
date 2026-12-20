@@ -56,14 +56,11 @@ function DatenPortrait(){
     shadow*=1-.52*seam;
     if(z<.095-x*x*16)shadow*=1-.98*Math.exp(-((y+slit)**2*19937+x*x*1444))
    }
-   if(z>.059)shadow*=1-.24*Math.exp(-((u-.034)**2*2550+y*y*5800));
-   if(id===1||id===2||id===4){
-    let beard=(clamp((-y-.025-.039*Math.exp(-u*30))/.035,0,1)+.27*Math.exp(-((y+.052)**2*39000+x*x*2050)))*clamp((z-.02)/.05,0,1);
-    shadow*=1-(id===2?.71:id===1?.59:.31)*beard
-   }
+   if(z>.059)shadow*=1-.15*Math.exp(-((u-.034)**2*2550+y*y*5800));
+
    const flush=clamp((z-.045)*36,0,1)*Math.exp(-((u-.043)**2*2080+(y+.032)**2*2040));
    const socket=clamp((z-.055)*55,0,1)*Math.exp(-((u-.032)**2*4050+(y-.005)**2*15200));
-   color.push(shadow*(1+.095*flush-.18*socket),shadow*(1-.12*flush-.28*socket),shadow*(1-.069*flush-.19*socket))
+   color.push(shadow*(1+.095*flush-.18*socket),shadow*(1-.12*flush-.22*socket),shadow*(1-.069*flush-.19*socket))
   }
   g.setAttribute('color',new T.Float32BufferAttribute(color,3));
   g.morphAttributes.position=[mouth,smile,lid,roundLip].map(arr=>new T.BufferAttribute(arr,3));
@@ -83,13 +80,13 @@ function bart(face,id){
  const colors=[],normals=[],a=V(),b=V(),c=V(),n=V(),p=V();
  let seed=id*317;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- const grey=id===2,short=id===4;
+ const grey=id===2;
  for(let j=0;j<idx.length;j+=3){
   const A=idx[j],B=idx[j+1],D=idx[j+2];
   a.fromBufferAttribute(poses[0],A);if(a.y>-.025||a.z<.008)continue;
   b.fromBufferAttribute(poses[0],B);c.fromBufferAttribute(poses[0],D);
   n.crossVectors(b.sub(a),c.sub(a));
-  const count=Math.floor(n.length()*(short?104000:grey?282000:205000)+rand());
+  const count=Math.floor(n.length()*(grey?241000:187000)+rand());
   n.normalize();if(n.z<-.09||n.y>.53)continue;
   for(let m=0;m<count;m++){
    const r=Math.sqrt(rand()),s=rand()*r;
@@ -99,15 +96,17 @@ function bart(face,id){
    }
    sample(poses[0]);
    const u=Math.abs(p.x),y=-p.y,sign=Math.sign(p.x);
-   const moustache=y>.049+u*.36&&y<.059+u*.3&&u<.029&&u>.001;
+   const moustache=y>.048+u*.32+rand()*.004&&y<.058+u*.31&&u<.025+rand()*.006&&u>rand()*.003;
    if(p.z<.015||y>.121||u>.073)continue;
-   if(!moustache&&y<.094-.89*u+rand()*.009)continue;
-   if(!moustache&&u<.029&&y<.085)continue;
-   const len=(short?.0014:grey?.010:.0058)*(.52+.75*rand())*(moustache?.72:1);
-   const w=(short?.00019:.000418)*(.65+.65*rand());
+   if(!moustache){
+    const edge=.084-.74*u+.005*sin(149*u)+.002*sin(215*p.x);
+    if(y<edge+.022*rand()||y<.071+.016*rand()&&u<.021+.011*rand())continue
+   }
+   const len=(grey?.011:.0073)*(.52+.75*rand())*(moustache?.72:1);
+   const w=.00035*(.65+.65*rand());
    const dx=len*((moustache?.88:-.145)*sign+(rand()-.5)*.51);
    const lift=len*(.26+rand()*.34);
-   const shade=(.039+rand()**3*.106)*(grey&&rand()<.37?3.9:1);
+   const shade=(.046+rand()**2*.086)*(grey&&rand()<.46?2.36:1);
    for(let h=0;h<poses.length;h++){
     sample(poses[h]);
     p.addScaledVector(n,.00034);
@@ -123,35 +122,141 @@ function bart(face,id){
  const hair=new T.BufferGeometry(),attr=x=>new T.Float32BufferAttribute(x,3);
  hair.setAttribute('position',attr(out[0]));hair.setAttribute('normal',attr(normals));hair.setAttribute('color',attr(colors));
  hair.morphAttributes.position=out.slice(1).map(attr);
- const tuft=piece(face,hair,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.88}),0,0,0);
- tuft.castShadow=false;tuft.morphTargetInfluences=face.morphTargetInfluences
+ const tuft=piece(face,hair,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.91,transparent:true,opacity:.46,depthWrite:false}),0,0,0);
+ tuft.castShadow=false;tuft.material.forceSinglePass=true;tuft.morphTargetInfluences=face.morphTargetInfluences
+}
+// Fine locks follow the curved temple of short03. Each family of strands
+// shares one wave, with a different end point for every strand.
+// Sweep two parts away from the crown. Vertex colours follow the comb lines.
+function scheitel(){
+ const g=new T.BufferGeometry(),verts=[],colors=[],faces=[],uv=[];
+ for(let side of [-1,1]){
+  const off=verts.length/3,rows=34,cols=80;
+  for(let j=0;j<=rows;j++)for(let k=0;k<=cols;k++){
+   const u=j/rows,v=k/cols,a=u*1.74;
+   const b=.275+2.99*v+.52*u*u+.035*sin(8*v+u*4);
+   const wave=sin(v*97+2*u)+.43*sin(v*292+u*9);
+   const vol=1+.0031*wave-.017*Math.exp(-24*u);
+   const x=.099*side*sin(a)*vol-.007*cos(a);
+   const y=.013+.131*cos(a)*sin(b)*vol-.024*u**3;
+   const z=-.016+.114*cos(a)*cos(b)*vol;
+   verts.push(x,y,z);uv.push(u,v);
+   const h=(.72+.057*wave+.041*sin(k*11.41))*(.84+.16*sin(a*2));
+   colors.push(h,h*.91,h*.84);
+   if(j&&k){
+    const l=off+j*(cols+1)+k;
+    if(side>0)faces.push(l-cols-2,l-1,l,l-cols-2,l,l-cols-1);
+    else faces.push(l-cols-2,l,l-1,l-cols-2,l-cols-1,l)
+   }
+  }
+ }
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(faces);g.computeVertexNormals();
+ return g
+}
+function loseLocken(source){
+ const g=source.clone(),a=g.attributes.position;
+ for(let j=0;j<a.count;j++){
+  const x=a.getX(j),y=a.getY(j),z=a.getZ(j);
+  const v=clamp((z-.026)*22,0,1)*clamp((.078-Math.abs(x))*46,0,1);
+  const side=Math.sign(x)*(.076-Math.abs(x));
+  const tuck=1-.155*clamp((y+.025)*21,0,1);
+  a.setXYZ(j,(x+v*side*.92)*tuck,(y+.062*clamp((y+.14)/.16,0,1))*tuck,(z-v*.043-.008)*tuck)
+ }
+ g.computeVertexNormals();return g
+}
+function schlaefen(hair,i){
+ const pos=[],norm=[],col=[],idx=[];
+ let seed=3819+i*247;
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const shade=C([0x855937,0x563421,0x9d8a74,0x583720,0x754428,0x42281b][i]);
+ const wave=[4.2,2.1,3.8,1.3,1.4,5.1][i],end=[-30,-17,-38,-14,-8,-43][i];
+ for(let side of [-1,1])for(let family=0;family<7;family++){
+  const phase=rand()*tau,offset=family*4.15-3,ym=41+rand()*12;
+  const length=ym-end+rand()*12-8;
+  for(let strand=0;strand<7;strand++){
+   const shift=offset+rand()*5-2,span=length*(.7+rand()*.36),bend=rand()*2.5;
+   const tone=.72+1.15*rand(),width=.19+.42*rand();
+   for(let j=0;j<=10;j++){
+    const t=j/10,y=ym-span*t;
+    const d=shift+wave*sin(.119*y+phase)+bend*t*t;
+    const ridge=1.2+1.6*sin(pi*t);
+    const x=61-.276*Math.max(0,y)-.114*Math.min(0,y)+.42*d+ridge;
+    const z=62+.275*y-d+ridge;
+    const size=width*(1-t*t),k=pos.length/3;
+    for(let edge of [-1,1]){
+     pos.push(side*(x+.47*size*edge)*.001,y*.001,(z-size*edge)*.001);
+     norm.push(side*.873,.1,.477);
+     const value=tone*(.78+.22*sin(t*pi));
+     col.push(shade.r*value,shade.g*value,shade.b*value)
+    }
+    if(j)idx.push(k-2,k-1,k,k,k-1,k+1)
+   }
+  }
+ }
+ const g=new T.BufferGeometry();
+ for(let [key,arr] of [['position',pos],['normal',norm],['color',col]])g.setAttribute(key,new T.Float32BufferAttribute(arr,3));
+ g.setIndex(idx);
+ const mat=new T.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.42,depthWrite:false,roughness:.82,side:T.DoubleSide});
+ mat.forceSinglePass=true;
+ const tuft=piece(hair,g,mat,0,0,0);
+ tuft.castShadow=false;tuft.renderOrder=1
 }
 function besetzeKopf(head,i,man,width,eyes,brows){
  const {heads,shapes,maps}=portr;
  const albedo=maps['kopf'+i];
- const faceMat=new T.MeshStandardMaterial({map:albedo,roughness:.582,bumpMap:albedo,bumpScale:.00034,vertexColors:true,color:[0xffeadb,0xf5dfcc,0xffebdb,0xffe6d9,0xeccdb6,0xffeddf][i]});
+ const faceMat=new T.MeshStandardMaterial({map:albedo,roughness:.69,bumpMap:albedo,bumpScale:.00015,vertexColors:true,color:[0xffeadb,0xf5dfcc,0xffebdb,0xffe6d9,0xeccdb6,0xffeddf][i]});
  const height=[1,.98,1.017,.972,1.025,1.031][i];
- faceMat.customProgramCacheKey=()=>man?'faceStubble':'faceSkin';faceMat.onBeforeCompile=shader=>{
+ faceMat.customProgramCacheKey=()=>man?'faceBeard'+i:'faceSkin';faceMat.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec3 skinPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n skinPoint=position;');
-  shader.fragmentShader='varying vec3 skinPoint;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  shader.fragmentShader=`
+  varying vec3 skinPoint;
+  float skinHash(vec2 q){
+    vec3 v=fract(q.xyx*vec3(.1031,.1030,.0973));
+    v+=dot(v,v.yzx+33.33);
+    return fract((v.x+v.y)*v.z);
+  }
+  float skinNoise(vec2 q){
+    vec2 p=floor(q),f=fract(q);
+    f=f*f*(3.-2.*f);
+    return mix(mix(skinHash(p),skinHash(p+vec2(1.,0.)),f.x),
+               mix(skinHash(p+vec2(0.,1.)),skinHash(p+1.),f.x),f.y);
+  }
+  `+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  // Rest coordinates keep freckles and whiskers anchored during speech.
   vec3 xy=skinPoint*1000.;
-  float pore=fract(sin(dot(floor(xy*1.89),vec3(19.25,79.18,42.01)))*35271.462);
-  float detail=1.-smoothstep(.48,1.3,length(fwidth(xy)));
-  pore=mix(.5,pore,detail);
-  float cheek=1.-smoothstep(3.,28.,length(vec2(abs(xy.x)-38.,xy.y+27.)));
-  float nose=1.-smoothstep(3.,18.,length(vec2(xy.x,xy.y+37.)));
-  float flush=(.79*cheek+nose)*smoothstep(38.,80.,xy.z);
-  float underEye=1.-smoothstep(0.,13.,length(vec2(.72*(abs(xy.x)-34.),xy.y+14.)));
-  diffuseColor.rgb*=vec3(1.+.07*flush,1.-.065*flush,1.-.049*flush)*(.95+.10*pore)*mix(1.,.865,underEye*smoothstep(42.,71.,xy.z));
+  float u=abs(xy.x),down=-xy.y;
+  vec2 skinUV=vec2(xy.x*(1.46-.005*xy.z),down-.16*xy.z);
+  float footprint=length(fwidth(skinUV));
+  float detail=1.-smoothstep(.65,2.4,footprint);
+  float pore=(skinNoise(skinUV*1.14)-.5)*detail;
+  float cloud=skinNoise(skinUV*.115)-.5;
+  float mottle=skinNoise(skinUV*.43)-.5;
+  float cheek=1.-smoothstep(3.,31.,length(vec2(u-39.,down-29.)));
+  float nose=1.-smoothstep(4.,20.,length(vec2(xy.x,down-37.)));
+  float flush=(.72*cheek+nose)*smoothstep(38.,80.,xy.z);
+  float underEye=1.-smoothstep(1.,14.,length(vec2(.73*(u-34.),down-12.)));
+  float freckle=smoothstep(.316,.478,mottle+.16*cloud)*flush;
+  diffuseColor.rgb*=vec3(1.+.069*flush+.064*cloud,1.-.048*flush,1.-.032*flush-.029*cloud)
+     *(1.+.097*pore+.078*mottle+.047*cloud-.127*freckle)
+     *(1.-.116*underEye*smoothstep(42.,71.,xy.z));
   ${man?`
-   float beard=smoothstep(27.,62.,-xy.y-27.*(1.-smoothstep(8.,58.,abs(xy.x))))*smoothstep(8.,56.,xy.z);
-   beard=max(beard,.79*(1.-smoothstep(0.,3.,abs(xy.y+53.+abs(xy.x)*.23)))*(1.-smoothstep(17.,31.,abs(xy.x)))*step(68.,xy.z));
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.057,.041,.035),beard*(.203+.248*pore));
+   float line=84.-.74*u+5.*sin(.149*u)+2.*sin(.215*xy.x)+cloud*6.;
+   float chin=smoothstep(line-4.,line+21.,down)*smoothstep(5.,40.,xy.z)
+       *max(smoothstep(68.,88.,down),smoothstep(16.,33.,u));
+   float lip=down-.31*u;
+   float whisker=smoothstep(46.,53.,lip)*(1.-smoothstep(55.,61.,lip))
+      *(1.-smoothstep(20.,32.,u))*smoothstep(59.,78.,xy.z)*(.71+.29*smoothstep(0.,4.,u));
+   float beard=max(chin,whisker);
+   float comb=skinNoise(vec2((u+down*(.18-whisker))*.78,down*.19))-.5;
+   vec3 tint=${i===2?'vec3(.095,.071,.052)':'vec3(.043,.024,.016)'};
+   tint*=1.+.56*comb+.29*cloud;
+   float coverage=${i===4?'.32+.19*mottle+.26*pore':'.86+.13*comb+.09*mottle'};
+   diffuseColor.rgb=mix(diffuseColor.rgb,tint,beard*coverage);
   `:''}
   `)
  };
  const face=piece(head,heads[i],faceMat,0,0,0,width,height,1);
- if(man)bart(face,i);
+ if(man&&i!==4)bart(face,i);
  // The central lip seam in the shared hm08 topology anchors a small upper dental arch.
  const anchor=heads[i].attributes.position;
  const enamel=new T.SphereGeometry(1,10,8);
@@ -170,19 +275,22 @@ function besetzeKopf(head,i,man,width,eyes,brows){
  }
  joinTrim(teeth);teeth.visible=false;
  const gaze={value:new T.Vector2()},iris={value:C([0x718165,0x577486,0x744c32,0x704e38,0x77865a,0x668396][i])};
- const cornea=new T.MeshStandardMaterial({roughness:.3});
+ const cornea=new T.MeshStandardMaterial({roughness:.38});
  cornea.onBeforeCompile=s=>{
   Object.assign(s.uniforms,{gaze,iris});
   s.vertexShader='varying vec2 eyeXY;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n eyeXY=position.xy*1000.;');
   s.fragmentShader='varying vec2 eyeXY;uniform vec2 gaze;uniform vec3 iris;\n'+s.fragmentShader.replace('#include <map_fragment>',`
     vec2 p=eyeXY-vec2(sign(eyeXY.x)*31.9,.45)-gaze;
     float r=length(p),angle=atan(p.y,p.x+.0001);
-    float ring=.56+.12*sin(43.*angle+2.*r)+.11*sin(71.*angle-r);
-    vec3 hue=iris*ring*(1.16-.082*p.y);
-    hue=mix(vec3(.006,.004,.003),hue,smoothstep(2.1,2.85,r))*(1.-.76*smoothstep(4.8,5.8,r));
-    diffuseColor.rgb=mix(hue,vec3(.59,.53,.48),smoothstep(5.7,6.35,r));
-    diffuseColor.rgb*=1.-.59*smoothstep(-1.,4.7,eyeXY.y);
-    totalEmissiveRadiance+=vec3(.97,.94,.87)*(1.-smoothstep(.32,1.08,length(p-vec2(-1.9,1.55))));
+    float aa=clamp(fwidth(r)*.62,.24,1.45);
+    float ring=.54+(.081*sin(23.*angle+1.6*r)+.073*sin(39.*angle-r))*(1.-smoothstep(.35,1.,aa));
+    vec3 hue=mix(iris,vec3(.21,.114,.048),.39*(1.-smoothstep(2.7,4.6,r)))*ring*(1.15-.074*p.y);
+    hue=mix(vec3(.008,.006,.005),hue,smoothstep(2.54-aa,2.54+aa,r))*(1.-.69*smoothstep(4.74,5.97,r));
+    float corner=smoothstep(6.,14.,abs(abs(eyeXY.x)-31.9));
+    vec3 white=mix(vec3(.54,.487,.43),vec3(.299,.168,.146),corner);
+    diffuseColor.rgb=mix(hue,white,smoothstep(6.-aa,6.+aa,r));
+    diffuseColor.rgb*=1.-.52*smoothstep(-2.,4.5,eyeXY.y);
+    totalEmissiveRadiance+=vec3(.56,.51,.44)*(1.-smoothstep(.18,1.24,length(p-vec2(-1.9,1.55))));
     totalEmissiveRadiance+=vec3(.038,.054,.072)*exp(-.26*dot(p+vec2(-1.,2.8),p+vec2(-1.,2.8)));
   `)
  };
@@ -191,24 +299,76 @@ function besetzeKopf(head,i,man,width,eyes,brows){
  const look=V(0,0,0);
  eyeballs.onBeforeRender=()=>{
   const focus=film?.v?.face===face;
-  look.set(player.x,1.65+H(player.x,player.z),player.z);head.worldToLocal(look);
-  const weight=focus?1:clamp(3.9-look.length(),0,1)*clamp(look.z*2,0,1);
+  const partner=head.userData.partner;
+  if(partner)partner.getWorldPosition(look);
+  else look.set(player.x,1.65+H(player.x,player.z),player.z);
+  head.worldToLocal(look);
+  const weight=focus||partner?1:clamp(3.9-look.length(),0,1)*clamp(look.z*2,0,1);
   gaze.value.set(weight*clamp(look.x/Math.max(.4,look.z)*11,-3.3,3.3)+.49*Math.tanh(6*sin(2.79*t+i)),
     weight*clamp(look.y/Math.max(.4,look.z)*10,-2.25,2.25)+.28*sin(2*t+i))
  };
  const hairCol=[0xb08468,0x77563e,0xbcae9c,0x887568,0x996c49,0x734835][i];
  const tufts=(key,color)=>new T.MeshStandardMaterial({map:maps[key],side:T.DoubleSide,roughness:.786,alphaTest:key==='braue'?.31:.46,color});
- const eyebrow=tufts('braue',hairCol);eyebrow.transparent=true;eyebrow.opacity=i===2?.74:man?.98:.78;eyebrow.depthWrite=false;eyebrow.alphaTest=.09;
+ const eyebrow=tufts('braue',hairCol);eyebrow.transparent=true;eyebrow.opacity=i===2?.72:man?.9:.73;eyebrow.depthWrite=false;eyebrow.alphaTest=.018;
+ eyebrow.forceSinglePass=true;
+ eyebrow.onBeforeCompile=s=>{
+  s.vertexShader='varying vec2 browXY;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n browXY=position.xy*1000.;');
+  s.fragmentShader='varying vec2 browXY;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    float arch=abs(browXY.x)+.58*(browXY.y-34.)+.6*sin(3.2*browXY.x+1.3*browXY.y);
+    diffuseColor.a*=smoothstep(9.,21.,arch)*(1.-.57*smoothstep(46.,61.,arch));
+  `)
+ };
  const brow=piece(head,shapes.braue,eyebrow,0,-.008,.004,width,.93,1);brows.push(brow);
- brow.scale.y=man?.96:.92;brow.position.z=.006;
+ brow.scale.y=man?.875:.854;brow.position.z=.006;brow.castShadow=false;
  const key='kurz';
  const locks=tufts(key,[0xffdaba,0xeab488,0xfdf6ea,0xf6e2c5,0xffcd93,0xe3aa8d][i]);
- locks.onBeforeCompile=s=>s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-   diffuseColor.rgb+=vec3(.21,.135,.078)*(.6+2.6*sqrt(diffuseColor.r));
- `);
- piece(head,shapes[key],locks,0,.001,-.003,width*1.04,height,1.04);
+ // Feather the front hairline along the sweep from brow to ear.
+ locks.transparent=true;locks.depthWrite=false;locks.forceSinglePass=true;locks.alphaTest=.035;
+ locks.onBeforeCompile=s=>{
+  s.uniforms.lockTint={value:C([0xffd0a6,0xc79974,0xfff0dc,0xa18b84,0xffd5a5,0x966d60][i])};
+  s.vertexShader='varying vec3 lockP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n lockP=position*1000.;');
+  s.fragmentShader='uniform vec3 lockTint;varying vec3 lockP;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    float sweep=lockP.z-.34*lockP.y+1.74*sin(lockP.y*.113+lockP.x*.076);
+    float lockWave=sin(.61*sweep+1.48*sin(.083*lockP.y));
+    float strand=sin(2.73*sweep+.97*lockWave)*(1.-smoothstep(.48,1.45,fwidth(sweep)));
+    float edgeDist=abs(lockP.x)-61.+.286*lockP.y+.61*lockWave+.43*strand;
+    float fade=smoothstep(-1.,6.,edgeDist+1.32*sin(sweep*.93));
+    diffuseColor.a*=mix(1.,.08+.92*fade,smoothstep(28.,53.,lockP.z));
+    diffuseColor.rgb+=lockTint*vec3(.176,.138,.109)*(.59+2.28*sqrt(diffuseColor.r));
+    diffuseColor.rgb*=1.+.14*lockWave+.097*strand;
+  `)
+ };
+ const hair=piece(head,shapes[key],locks,0,.001,-.003,width*1.04,height,1.04);
+ hair.castShadow=false;
+ if(i===5){
+  const cut=hair.geometry=hair.geometry.clone(),a=cut.attributes.position;
+  for(let j=0;j<a.count;j++){
+   const h=clamp((a.getY(j)-.017)*24,0,1);
+   a.setXYZ(j,a.getX(j)*(1-h*.15),a.getY(j)*(1-h*.18),a.getZ(j)*(1-h*.13))
+  }
+ }
+ schlaefen(hair,i);
  // The cap follows the forehead. Pin the hem high over both brows.
- if(!man){
+ if(i===5){
+  const waves=tufts('lang',0x815439);
+  const fibre=canvas(512,1024,g=>{
+   g.fillStyle='#b59577';g.fillRect(0,0,512,1024);
+   let seed=213,random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+   for(let j=0;j<3900;j++){
+    const y=random()*1030,grad=89+random()*161,shift=random()*7-3;
+    g.strokeStyle='rgba('+grad+','+(grad*.953)+','+(grad*.92)+',.59)';g.lineWidth=.55+random()*1.38;
+    g.beginPath();g.moveTo(-2,y);
+    g.bezierCurveTo(120,y+shift-8*sin(y*.133),310,y+shift+9*sin(y*.06),514,y+shift);g.stroke()
+   }
+  });
+  const parted=new T.MeshStandardMaterial({map:fibre,bumpMap:fibre,bumpScale:.00024,color:C(0x684329).multiplyScalar(1.37),vertexColors:true,roughness:.72,side:T.DoubleSide});
+  piece(head,scheitel(),parted,0,0,.001);
+  waves.alphaTest=.31;waves.transparent=false;waves.depthWrite=true;
+  piece(head,loseLocken(shapes.lang),waves,0,.001,-.003,width*1.029,height*.941,1.046);
+  const tie=garment(head,stitched(i),[[.056,.095],[.061,.099],[.076,.098],[.078,.092]],1.148,.001);
+  tie.position.z=-.013;tie.rotation.x=.13
+ }
+ if(!man&&i!==5){
   const hood=new T.SphereGeometry(1,48,23,0,tau,0,pi/2),v=hood.attributes.position,hem=[];
   for(let k=0;k<v.count;k++){
    let x=v.getX(k),z=v.getZ(k),y=v.getY(k),a=Math.atan2(x,z);

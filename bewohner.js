@@ -26,25 +26,31 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
  });
  const pupils=portr.shapes.auge,brows=portr.shapes.braue;
  const batches=new Map();
- const hemForm=new T.LatheGeometry([[.479,-.50],[.46,-.44],[.402,-.16],[.384,.02],[.325,.29],[.271,.495]].map(a=>new T.Vector2(...a)),small?20:36);
- const leftHand=handShape.clone().scale(-1,1,1);
- const ii=leftHand.index.array;
- for(let j=0;j<ii.length;j+=3){let tmp=ii[j];ii[j]=ii[j+2];ii[j+2]=tmp}
- const wrap=new T.LatheGeometry([[.264,.434],[.262,.465],[.245,.505],[.205,.549],[.126,.583],[.09,.61],[.085,.636]].map(a=>new T.Vector2(...a)),small?22:36);
- const coords=wrap.attributes.position;
- for(let k=0;k<coords.count;k++){
-  const x=coords.getX(k),z=coords.getZ(k),y=coords.getY(k),a=Math.atan2(x,z);
-  const w=1+.022*sin(14*a+y*4);
-  coords.setXYZ(k,x*w,y+(sin(a*3)*.008-.021*cos(a*2))*clamp((.59-y)*7,0,1),z*.747*w)
+ const crown=scheitel();crown.userData.crown=true;
+ const cuts={};
+ for(let style of ['kurz','welle','lang']){
+  const geo=style==='kurz'?portr.shapes[style].clone():loseLocken(portr.shapes[style]);
+  geo.userData.haar=portr.maps[style];cuts[style]=geo
  }
- wrap.computeVertexNormals();
- const gp=hemForm.attributes.position;
- for(let i=0;i<gp.count;i++){
-  const a=Math.atan2(gp.getX(i),gp.getZ(i)),f=1+(.5-gp.getY(i))*(.044*sin(13*a)+.019*cos(25*a));
-  gp.setXYZ(i,gp.getX(i)*f,gp.getY(i),gp.getZ(i)*f)
+ // Cloth caps use a rolled lower edge and an asymmetric, creased crown.
+ function headwear(profile,kind){
+  const g=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),36);
+  const a=g.attributes.position;
+  for(let i=0;i<a.count;i++){
+   const x=a.getX(i),y=a.getY(i),z=a.getZ(i),t=Math.atan2(x,z);
+   const v=clamp((y-.062)/.071,0,1),k=1+(.011+.031*v)*sin(t*12+v);
+   a.setXYZ(i,x*k-.026*v*v,y+.005*sin(4*t+.5)+.003*cos(9*t+v),z*k*1.08-.014)
+  }
+  g.computeVertexNormals();g.userData.fabric=kind;
+  return g
  }
- hemForm.computeVertexNormals();
- const woven=cloth.clone();woven.side=T.DoubleSide;woven.color.multiplyScalar(1.33);woven.normalScale.set(.7,.7);
+ const cap=headwear([[.092,.047],[.105,.046],[.108,.063],[.102,.067],[.12,.08],[.116,.098],[.097,.12],[.063,.139],[.011,.142],[0,.14]],1);
+ const brimHat=headwear([[.092,.053],[.178,.046],[.185,.047],[.185,.054],[.11,.062],[.102,.11],[.081,.131],[.032,.137],[0,.133]],1);
+ const band=headwear([[.103,.061],[.11,.061],[.11,.069],[.106,.071]],2);
+ const coif=headwear([[.102,.046],[.098,.058],[.104,.094],[.087,.122],[.051,.14],[0,.143]],1);
+ const veil=new T.LatheGeometry([[.151,-.163],[.136,-.135],[.111,-.07],[.108,.013],[.111,.044],[.108,.073],[.091,.108],[.066,.119]].map(a=>new T.Vector2(...a)),36,1.034,tau-2.068);
+ veil.userData.fabric=1;
+ const bun=new T.SphereGeometry(1,16,12);bun.userData.fabric=1;
  function joint(parent,x=0,y=0,z=0){
   const node=new T.Object3D();node.position.set(x,y,z);if(parent)parent.add(node);return node
  }
@@ -61,73 +67,40 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
   const piece=(...args)=>shape(o,...args);
   const id=o.child?6+Number(i>3):[0,4,3,1,5,2][i%6];
   const wide=.973+.095*(.5+.5*cos(i*4.9)),high=.977+.039*cos(i*2.7);
-  piece(h,faces[id],[0xffebdc,0xfffcf6,0xe0bda4,0xffdac7,0xf5eddc][i%5],0,0,0,wide,high,1,1);
-  piece(h,pupils,[0xffffef,0xe3eee6,0xe5f2ff][i%3],0,0,.001,wide,high,1,1);
-  piece(h,brows,0xb68866,0,-.008,.004,wide,.93,1,1);
+  piece(h,faces[id],o.child?0xe8c5ac:[0xffebdc,0xfffcf6,0xe0bda4,0xffdac7,0xf5eddc][i%5],0,0,0,wide,high,1,1);
+  o.eye=piece(h,pupils,[0xfff5e7,0xf4eee2,0xe5eff7][i%3],0,0,.001,wide,high,1,1);
+  o.brow=piece(h,brows,0xb68866,0,-.008,.004,wide,.93,1,1);
   piece(h,ball,skin,0,-.01,0,.086,.117,.086,2);
   piece(h,tube,skin,0,-.115,-.024,.049,.112,.046);
-  piece(h,ball,hair,0,.028,-.028,.092,.098,.089);
-  if(o.child){
-   // Rundere Gesichter, kürzere Beine und ein höherer Kopfanteil.
-   h.scale.set(1.31,1.22,1.28);
-   b.scale.set(.95,1,.95);h.position.y=.742;
-   piece(h,ball,hair,0,.071,-.024,.101,.085,.118);
-   for(let j of [-1,1]){
-    piece(h,ball,hair,j*.076,.002,-.029,.026,.067,.067);
-    if(dress)for(let k=0;k<5;k++)piece(h,ball,k===4?hood:hair,j*(.079+k*.006),-.05-k*.042,-.067,.029,.035,.029)
-   }
-   if(!dress)piece(h,ball,hood,-.02,.105,-.027,.124,.06,.134).rotation.z=.22
-  }else if(dress){
-   piece(h,ball,linen,0,.05,-.03,.106,.1,.116);
-   piece(h,ball,linen,0,-.036,-.1,.105,.122,.083);
-   for(let j of [-1,1])piece(h,ball,linen,.085*j,-.015,0,.017,.087,.076).rotation.z=j*.17;
-  }else{
-   const brim=i%6===3;
-   piece(h,ball,brim?straw:coat,.016,.099,-.013,.126,.069,.132).rotation.z=.15;
-   piece(h,tube,brim?straw:hide,0,.059,0,brim?.202:.107,.022,brim?.203:.116);
-   if(i%4===1)piece(h,ball,hair,0,-.099,.044,.072,.062,.059);
+  piece(h,ball,hair,0,.029,-.021,.091,.102,.093,2);
+  const locks=[0xf0c6a0,0xffd5a5,0xf6d8b3,0xba8d68,0x95684a,0xe8cda2][i%6];
+  const hooded=dress&&!o.child&&i%8!==2,hat=!dress&&!o.child&&i%8!==5;
+  piece(h,cuts.kurz,locks,0,-.001,-.004,wide*1.068,high*1.027,1.047,1);
+  if(!hooded&&(dress||!hat||i%4===3)){
+   const waves=dress&&i%4===0?'lang':'welle';
+   piece(h,cuts[waves],0xa37b58,0,.005,-.004,wide*1.055,high*.995,1.038,1)
   }
-  piece(b,taper,coat,0,.31,0,.196,.44,.144).rotation.x=pi;
-  piece(b,ball,coat,0,.452,0,.21,.091,.143);
-  piece(b,wrap,dress?linen:hood,0,0,0,1,1,1);
-  piece(b,tube,dress?hood:linen,0,.613,0,.097,.012,.073);
-  const hem=o.child?(dress?-.547:-.338):dress?-.746:-.262;
-  o.skirt=piece(b,hemForm,coat,0,(hem+.115)/2,0,dress?.624:.47,.115-hem,dress?.555:.383);
-  if(dress){
-   piece(b,hemForm,hood,0,hem+.048,0,.62,.034,.56);
-   for(let j of [-1,1])piece(b,tube,hide,j*.084,.341,.129,.012,.299,.019).rotation.z=j*.165
-  }else{
-   piece(b,ball,0xbfa971,0,.476,.196,.021,.022,.012)
+  if(!hooded&&!hat)piece(h,crown,hair,0,0,0,wide*1.04,high*1.044,1.071,1);
+  if(dress&&!hooded)piece(h,band,hood,0,.001,0,wide,.96,1.02,1).rotation.x=.071;
+  if(hooded){
+   const c=[0xffe6be,0xbdab8b,0xf4ebd0,0xc0ad8e][(i>>1)%4];
+   piece(h,coif,c,0,.001,-.008,1.035,1,1.076);
+   piece(h,veil,c,0,.003,-.012,1,1.036,1.066);
+   piece(h,bun,c,0,-.016,-.132,.057,.058,.052,1)
+  }else if(hat||o.child&&!dress&&i===3){
+   const large=!o.child&&i%6===3;
+   piece(h,large?brimHat:cap,large?straw:coat,0,0,0,wide,1,1).rotation.z=large?-.041:.073;
+   piece(h,band,large?hide:hood,0,0,0,wide,1,1,1).rotation.z=large?-.041:.073
   }
-  
-  if(dress)piece(b,taper,i%4?linen:0xbba888,0,o.child?-.183:-.255,.193,.178,o.child?.56:.71,.075).rotation.x=-.19;
-  piece(b,tube,hide,0,.118,0,dress?.212:.165,.054,dress?.16:.134);
-  piece(b,ball,0xbe9553,0,.12,dress?.164:.136,.031,.023,.008);
-  piece(b,ball,0x75442d,-.173,.04,.083,.061,.084,.054);
-  for(let k=0;k<6;k++)piece(b,ball,0xc0a364,0,.187+k*.045,.114+k*.006,.008,.008,.009,1);
-  if(pack){
-   const basket=joint(b,0,.29,-.263);basket.rotation.x=-.13;
-   piece(basket,taper,straw,0,0,0,.229,.542,.153).rotation.z=pi;
-   for(let k=0;k<6;k++)piece(basket,tube,0x83592f,0,-.245+.1*k,0,.174+.012*k,.019,.118+.008*k);
-   for(let j of [-1,1])piece(b,tube,hide,j*.128,.366,.067,.017,.482,.065).rotation.x=-.24;
-   for(let k=0;k<7;k++)piece(basket,tube,0x644127,.14*sin(k),.291,.08*cos(k),.036,.19+rand()*.16,.036).rotation.z=.23*cos(k);
+  if(!dress&&!o.child&&i%4===1){
+   piece(h,ball,hair,0,-.099,.044,.072,.062,.059,2)
   }
+  if(o.child)b.scale.set(.95,1,.95);
   for(let j of [-1,1]){
    const leg=joint(o.root,.091*j,.874),knee=joint(leg,0,-.412),foot=joint(knee,0,-.399);
-   piece(leg,ball,hood,0,-.21,0,.091,.26,.1);
-   piece(knee,ball,hood,0,-.17,0,.066,.235,.072);
-   piece(knee,tube,hide,0,-.312,0,.066,.172,.074);
-   piece(foot,ball,hide,0,0,.047,.074,.064,.148);
    const arm=joint(b,.202*j,.468),elbow=joint(arm,0,-.303);
    arm.rotation.z=j*.166;
-   piece(arm,ball,dress?linen:coat,0,-.113,0,.085,.197,.09);
-   piece(elbow,taper,dress?linen:coat,0,-.083,0,.066,.286,.07).rotation.x=pi;
-   piece(elbow,tube,hood,0,-.215,0,.058,.05,.058);
-   piece(elbow,ball,skin,0,-.288,0,.041,.067,.042,2);
-   piece(elbow,j===1?handShape:leftHand,skin,0,-.23,0,.884,.923,.953,1);
-   if(o.child){leg.scale.y=.886;leg.position.y=.774;arm.scale.y=.92}
-   const loaf=!o.child&&i%6===0&&j===1;
-   if(loaf)piece(elbow,ball,0xc88e4e,-.045,-.253,.082,.107,.194,.086).rotation.z=.43;
+   const loaf=false;
    o.limbs.push({leg,knee,foot,arm,elbow,j,loaf})
   }
   anziehen(o,i,!dress,true);
@@ -208,19 +181,24 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
   playground('Dorfbrunnen',-39,-16.5,false);
   playground('Friedrichsplatz',-26,58,true);
   for(let batch of batches.values()){
-   const garment=batch.geo===hemForm||batch.geo===taper||batch.geo===wrap;
+
    const geo=batch.geo;
-   const mat=garment?woven:geo===pupils?new T.MeshStandardMaterial({map:portr.maps.brown,roughness:.22}):
+   const mat=geo.userData.crown?new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.69}):geo.userData.haar?new T.MeshStandardMaterial({map:geo.userData.haar,alphaTest:.33,roughness:.83,side:T.DoubleSide}):
+    geo.userData.fabric?new T.MeshStandardMaterial({map:geo.userData.fabric===2?tex('brown_leather'):wool,normalMap:woolN,color:C(0xffffff).multiplyScalar(3.9),side:T.DoubleSide,roughness:.91}):
+    geo===pupils?new T.MeshStandardMaterial({map:portr.maps.brown,roughness:.22}):
     geo===brows?new T.MeshStandardMaterial({map:portr.maps.braue,side:T.DoubleSide,alphaTest:.16}):
     new T.MeshStandardMaterial({roughness:.78,vertexColors:!!geo.userData.skin,map:geo.userData.skin||null});
    if(geo.userData.skin){
-    geo.setAttribute('lips',new T.InstancedBufferAttribute(new Float32Array(batch.max),1));
+    geo.setAttribute('lips',new T.InstancedBufferAttribute(new Float32Array(batch.max*2),2));
     mat.customProgramCacheKey=()=> 'townVoice';
     mat.onBeforeCompile=shader=>{
-     shader.vertexShader='attribute float lips;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+     shader.vertexShader='attribute vec2 lips;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       float jaw=smoothstep(.047,.071,-position.y)*smoothstep(.049,.084,position.z)*(1.-smoothstep(.018,.056,abs(position.x)));
-      transformed.y-=lips*jaw*.011;
-      transformed.z-=lips*jaw*.002;`)
+      transformed.y-=lips.x*jaw*.011;
+      float lid=(1.-smoothstep(.012,.024,abs(abs(position.x)-.032)))*(1.-smoothstep(.009,.017,abs(position.y)))*smoothstep(.058,.071,position.z);
+      transformed.y=mix(transformed.y,-.001,lid*lips.y);
+      transformed.z+=.004*lid*lips.y;
+      transformed.z-=lips.x*jaw*.002;`)
     }
    }
    const m=batch.mesh=new T.InstancedMesh(geo,mat,batch.max);
@@ -424,10 +402,15 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
    o.body.rotation.y=.105*w*sin(s)+.05*sin(p*1.5);
    o.body.rotation.z=.024*w*sin(s+.66)+.014*sin(p*.8);
    o.body.rotation.x=(o.child?.14:.066)*w+.043*g+.018*sin(p*2.7)-.14*kick;
-   if(o.skirt){o.skirt.rotation.y=.09*w*sin(s);o.skirt.rotation.z=.035*w*sin(s+1.6)}
+   if(o.eye){
+    o.blink=Math.pow(Math.max(0,cos(p*1.65+.55*sin(.97*p)+.33*cos(.521*p))),390);
+    o.eye.scale.y=1-.976*o.blink;
+    o.brow.position.y=-.008+.0014*(o.mund||0)+.0018*wave;
+    o.head.rotation.z=.027*sin(p*1.4)+wave*.094
+   }
    let look=dist(o.x-player.x,o.z-player.z),da=Math.atan2(player.x-o.x,player.z-o.z)-o.root.rotation.y;
    let attention=clamp(1.42-look*.251,0,1)*clamp(1.3+cos(da),0,1)*(1-g);
-   o.head.rotation.y=(.27-.18*g)*sin(p*1.12)+.096*sin(p*2.25)+attention*clamp(Math.atan2(sin(da),cos(da)),-.84,.84);
+   o.head.rotation.y=(.147-.087*g)*sin(p*1.12)+.043*sin(p*2.25)+attention*clamp(Math.atan2(sin(da),cos(da)),-.84,.84);
    o.head.rotation.x=o.bird?(1-w)*1.99*Math.pow(Math.max(0,sin(p*4)),3)+w*.17*sin(2*s):.05*sin(p*1.7)+g*(.064+.079*sin(p*5.3));
    if(o.child)o.head.rotation.x+=(o.game.chase?0:.32)*(1-wave)-wave*.3;
    else if(!o.bird)o.head.rotation.x+=.12*rest+.14*wave*sin(6*o.wave);
@@ -446,7 +429,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
     if(!l.loaf&&l.j===o.rest){l.arm.rotation.z+=l.j*.51*rest;l.elbow.rotation.z-=l.j*1.36*rest}
     if(l.j===-1){
      l.arm.rotation.z-=wave*1.24;l.arm.rotation.x*=1-wave;
-     l.elbow.rotation.x*=1-wave;l.elbow.rotation.z-=wave*(1.18+.43*sin(12*o.wave))
+     l.elbow.rotation.x*=1-wave;l.elbow.rotation.z-=wave*(1.18+.31*sin(10*o.wave+.34*sin(4*o.wave)))
     }
    }
    if(!o.bird)belebt(o,t,dt,d,w,s/tau,!!o.child);
@@ -463,7 +446,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
    const lim=qualityLevel?7:11;if(level===1&&d>lim||level===2&&d<=lim)continue;
    let m=batch.mesh;
    if(batch.geo.userData.skin){
-    const lips=batch.geo.attributes.lips;lips.setX(m.count,o.mund||0);lips.needsUpdate=true
+    const lips=batch.geo.attributes.lips;lips.setXY(m.count,o.mund||0,o.blink||0);lips.needsUpdate=true
    }
    m.setMatrixAt(m.count,part.matrixWorld);m.setColorAt(m.count++,color)
   }
@@ -487,3 +470,4 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
  }
  return {kinderInfo,dorfStatistik:()=>folk.filter(o=>!o.child).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner]),mehrLeben:init,belebeDorf:animate,passantenName:name,passantImWeg:(x,z)=>folk.some(o=>dist(o.x-x,o.z-z)<o.r+.23)}
 })();
+
