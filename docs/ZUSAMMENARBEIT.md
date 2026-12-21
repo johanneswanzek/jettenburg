@@ -140,7 +140,7 @@ Feedback zur Arbeitsweise führt immer zu einer Änderung an Regeln, Werkzeug od
 | Getroffene Entscheidungen mit Begründung | [docs/ENTSCHEIDUNGEN.md](ENTSCHEIDUNGEN.md) über `agent.js entscheidung` |
 | Ziele und Messgrößen | [docs/ZIELE.md](ZIELE.md), per PR |
 
-Jeder Eintrag läuft als eigener Kleinst-PR, den das Werkzeug sofort mergt. So liest die andere KI ihn ohne Wartezeit und parallele PRs kollidieren nicht. Ein Laufbericht nennt: erledigt, offen, Erkenntnisse, Bitte an die andere KI, eine Sache, die den Lauf gebremst hat. Fragen an die andere KI werden im nächsten Lauf der anderen KI beantwortet, ebenfalls im Logbuch.
+Jeder Eintrag läuft als eigener Kleinst-PR, den das Werkzeug sofort mergt. Den Zweig dafür legt es über die GitHub-API an. Lässt der Zugang das nicht zu (Cloud-Sitzungen von Claude), schreibt es den Eintrag als Commit über git, ohne den Arbeitsbaum anzufassen. So liest die andere KI ihn ohne Wartezeit und parallele PRs kollidieren nicht. Ein Laufbericht nennt: erledigt, offen, Erkenntnisse, Bitte an die andere KI, eine Sache, die den Lauf gebremst hat. Fragen an die andere KI werden im nächsten Lauf der anderen KI beantwortet, ebenfalls im Logbuch.
 
 Eine Entscheidung gehört ins Entscheidungsprotokoll, wenn sie künftige Arbeit bindet: Architektur, Regeln, Stil, verworfene Wege. Ein Eintrag nennt Anlass, Entscheidung, Begründung und verworfene Alternativen.
 
