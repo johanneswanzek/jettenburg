@@ -190,6 +190,11 @@ function empfehlungen(lage, ich, konfig) {
   const meine = lage.prs.filter(p => p.ki === ich && !p.extern && !p.labels.includes('logbuch'));
   for (const p of meine.filter(p => p.ci === 'rot')) dazu('pr-rot', 'Eigener PR #' + p.nummer + ' hat rotes CI. Reparieren.', p.nummer);
   for (const p of meine.filter(p => p.labels.includes('aenderungen'))) dazu('nachbessern', 'Review verlangt Änderungen an PR #' + p.nummer + ' „' + p.titel + '“. Nachbessern, dann Label aenderungen durch review:' + du + ' ersetzen.', p.nummer);
+  // Ein eigener PR ohne Anmeldung steht in keiner Liste der anderen KI. Endet ein Lauf zwischen Öffnen und Anmelden,
+  // bliebe er sonst unbemerkt liegen und zählte weiter gegen die WIP-Grenze. Dasselbe gilt für Entwürfe.
+  for (const p of meine.filter(p => p.ci !== 'rot' && !p.labels.includes('aenderungen') && (p.entwurf || !p.labels.includes('review:' + du))))
+    dazu('anmelden', 'Eigener PR #' + p.nummer + ' „' + p.titel + '“ ist ' + (p.entwurf ? 'noch ein Entwurf' : 'offen, aber nicht zum Review angemeldet') +
+      '. Fertigstellen (Tests grün, main eingemischt)' + (p.entwurf ? ', als bereit markieren' : '') + ', dann `pr anmelden ' + p.nummer + '`.', p.nummer);
 
   for (const p of lage.prs.filter(p => p.ki === du && !p.extern && p.labels.includes('review:' + ich) && !p.entwurf))
     dazu('review', 'PR #' + p.nummer + ' „' + p.titel + '“ von ' + konfig.kis[du].name + ' prüfen (CI ' + p.ci + ', wartet ' + stunden(p.reviewSeitStunden) + '). Bei Freigabe mergen.', p.nummer);

@@ -227,6 +227,33 @@ test('Selbst-Merge erst nach der Wartezeit, nie bei hohem Risiko oder rotem CI',
   assert.ok(!mit({ reviewSeitStunden: w + 1, entwurf: true }).includes('selbst-merge'));
 });
 
+test('eigener offener PR ohne Anmeldung und eigener Entwurf werden angemahnt, vor den Reviews', () => {
+  const l = lage({
+    issues: [issue(1, ['in-arbeit', 'ki:claude']), issue(2, ['bereit', 'ki:claude'])],
+    prs: [
+      pr(50, 'claude', ['ki:claude'], { schliesst: [1] }),
+      pr(51, 'claude', ['ki:claude', 'review:chatgpt']),
+      pr(52, 'claude', ['ki:claude', 'review:chatgpt'], { entwurf: true }),
+      pr(53, 'claude', [], { ci: 'laeuft' }),
+      pr(54, 'chatgpt', ['ki:chatgpt', 'review:claude']),
+      pr(55, 'chatgpt', ['ki:chatgpt']),
+      pr(56, 'claude', ['ki:claude', 'logbuch']),
+      pr(57, null, [], { extern: true })
+    ]
+  });
+  const e = L.empfehlungen(l, 'claude', konfig);
+  assert.deepEqual(e.filter(x => x.art === 'anmelden').map(x => x.ziel), [50, 52, 53], 'ohne Label review:<andere KI> oder als Entwurf. Angemeldete, fremde und Logbuch-PRs lösen nichts aus');
+  assert.match(e.find(x => x.ziel === 50).text, /nicht zum Review angemeldet.*pr anmelden 50/);
+  assert.match(e.find(x => x.ziel === 52).text, /Entwurf.*als bereit markieren.*pr anmelden 52/);
+  assert.deepEqual(arten(l).filter(a => ['anmelden', 'review', 'paket', 'wip'].includes(a)), ['anmelden', 'anmelden', 'anmelden', 'review', 'wip'], 'eigene Nacharbeit vor dem Review für die andere KI. Vier eigene offene PRs erreichen die WIP-Grenze, ein neues Paket gibt es nicht');
+  assert.ok(!arten(l).includes('fortsetzen'), 'das Paket mit offenem PR erscheint nicht zusätzlich unter fortsetzen');
+  assert.equal(L.empfehlungen(l, 'chatgpt', konfig).filter(x => x.art === 'anmelden').map(x => x.ziel).join(), '55', 'aus Sicht von ChatGPT ist es deren PR 55');
+
+  // Rotes CI und Änderungswünsche haben ihre eigene Empfehlung. Je PR gibt es genau eine.
+  const rot = L.empfehlungen(lage({ prs: [pr(60, 'claude', ['ki:claude'], { ci: 'rot' }), pr(61, 'claude', ['ki:claude', 'aenderungen'], { entwurf: true })] }), 'claude', konfig);
+  assert.deepEqual(rot.filter(x => [60, 61].includes(x.ziel)).map(x => x.art), ['pr-rot', 'nachbessern']);
+});
+
 test('WIP-Grenze stoppt neue Pakete, begonnene Arbeit wird fortgesetzt', () => {
   const offenePrs = Array.from({ length: konfig.wipLimit }, (_, i) => pr(30 + i, 'claude', ['ki:claude', 'review:chatgpt']));
   const voll = arten(lage({ prs: offenePrs, issues: [issue(1, ['bereit', 'ki:claude'])] }));
