@@ -148,6 +148,25 @@ test('der Abschluss übersteht das Neuladen, „Neu beginnen“ fragt nach und b
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
 
+test('„Neu beginnen“ steht mit einem Spielstand schon auf dem Titelbild bereit', async () => {
+  const { page } = spiel;
+  await spiel.pausieren();
+  await spiel.neuLaden();
+  assert.deepEqual(await page.evaluate(() => ({ stage, started })), { stage: 1, started: false }, 'der Stand nach dem Neubeginn wurde fortgeschrieben und geladen');
+  await page.click('#fresh');
+  await page.click('#reset');
+  await page.waitForFunction(() => playing && !document.getElementById('hud').hidden);
+  const z = await spiel.zustand();
+  assert.equal(z.stage, 0);
+  assert.ok(nah(z.spieler.x, ANFANG.x, .5) && nah(z.spieler.z, ANFANG.z, .5));
+  assert.match(z.aufgabe, /Agnes/);
+  assert.equal(await page.evaluate(() => !!document.getElementById('questScroll')), true, 'der erste Auftrag wird angekündigt');
+  assert.match(await page.evaluate(() => notice), /umsehen/, 'der Bedienhinweis des ersten Betretens erscheint');
+  assert.equal((await spiel.gespeichert()).progress.stage, 0);
+  assert.equal((await spiel.gespeichert()).settings.silent, true, 'die Einstellungen bleiben');
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});
+
 test('ein beschädigter Eintrag führt zu einem sauberen Neustart', async () => {
   const { page } = spiel;
   await spiel.pausieren();

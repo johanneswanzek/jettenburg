@@ -305,9 +305,10 @@ function openDialog(id){
  resize();d.showModal()
 }
 function closeDialog(d){d.close();if(d.id==='atlas'||d.id==='tagebuch')play()}
+const tipps=()=>hint(mobile?'Links gehen · rechts umsehen':'W A S D  gehen   ·   Maus  umsehen   ·   M  Karte   ·   Esc  Pause',6);
 $('start').onclick=()=>{
  const first=!started;
- if(first)hint(mobile?'Links gehen · rechts umsehen':'W A S D  gehen   ·   Maus  umsehen   ·   M  Karte   ·   Esc  Pause',6);
+ if(first)tipps();
  // A resumed village announces nothing anew. The mission line already names the goal.
  play();if(first){if(!fortgesetzt)questNotice(0);nextTalk=t+4.5}
 };
@@ -397,10 +398,13 @@ function setzeStand(f){
  const p=f?.player;
  Object.assign(player,p&&!intersects(p.x,p.z,.285)?p:anfang)
 }
+// Offered in the pause menu and, with a saved game, on the title screen before the village was entered.
 function neuBeginnen(){
+ const first=!started;
  afterLine=null;stopRuf();hush();endFilm(true);
- displayStage=null;ringCount=0;near=null;fortgesetzt=false;
+ displayStage=null;ringCount=0;near=null;tipEnd=0;fortgesetzt=false;
  setzeStand(null);$('neustart').close();
+ if(first)tipps();
  play();questNotice(0);nextTalk=t+4.5;sichern()
 }
 $('fresh').onclick=()=>openDialog('neustart');$('reset').onclick=neuBeginnen;

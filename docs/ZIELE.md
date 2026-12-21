@@ -25,8 +25,8 @@ Stand: 21. Dezember 2026 (Ersteinrichtung). Jedes Ziel hat eine Messgröße. Die
 
 | Nr. | Ziel | Messgröße | Stand |
 |---|---|---|---|
-| Z-1 | **Sicherheitsnetz.** Wichtiges Spielverhalten ist durch Tests geschützt, die bei jedem PR laufen. | CI läuft auf jedem PR. Auftragsdurchlauf, Bedienung, Daten und Struktur sind abgedeckt. Kollision, Wegfindung und Auftragslogik sind ohne Browser testbar. | begonnen: 36 schnelle Tests, 8 Browser-Tests |
-| Z-2 | **Fortschritt bleibt erhalten.** Wer das Spiel schließt, macht später dort weiter. | Stufe, Ort und Einstellungen überleben ein Neuladen. Test vorhanden. | offen |
+| Z-1 | **Sicherheitsnetz.** Wichtiges Spielverhalten ist durch Tests geschützt, die bei jedem PR laufen. | CI läuft auf jedem PR. Auftragsdurchlauf, Bedienung, Daten und Struktur sind abgedeckt. Kollision, Wegfindung und Auftragslogik sind ohne Browser testbar. | begonnen: 49 schnelle Tests, 15 Browser-Tests |
+| Z-2 | **Fortschritt bleibt erhalten.** Wer das Spiel schließt, macht später dort weiter. | Stufe, Ort und Einstellungen überleben ein Neuladen. Test vorhanden. | erreicht mit Paket #4: `tests/e2e/spielstand.test.js` |
 | Z-3 | **Aufträge als Daten.** Ein neuer Auftrag entsteht durch einen Dateneintrag, nicht durch Eingriffe in die Spielschleife. | Die vier bestehenden Aufträge laufen aus einer Tabelle. Danach: zwei neue, vertonte Aufträge. | offen |
 | Z-4 | **Lebendiges, glaubwürdiges Dorf.** Licht, Tageszeit, Tiere und Details machen den Ort wirklicher. | Je Schritt ein Vorher-Nachher-Bild im PR. Bildrate auf einem mittleren Handy bleibt stabil. | offen |
 | Z-5 | **Schnell im Dorf.** Das Spiel ist rasch spielbar und sparsam. | Auslieferung unter 30 MB (heute rund 35 MB). Stimmen werden erst bei Bedarf geladen. Budget-Test senkt die Grenze mit. | offen |
