@@ -2,6 +2,10 @@
 // Regeln der Zusammenarbeit als Tests. Wer docs/ZUSAMMENARBEIT.md ändert, passt diese Datei im selben PR an.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const L = require('../../tools/agent-logik.js');
 const konfig = require('../../tools/agent.config.json');
 
@@ -28,6 +32,7 @@ test('Aufrufzeile: Schalter verschlucken kein Wort, Angaben nehmen ihren Wert', 
   assert.deepEqual(L.leseAufruf(['pr', 'urteil', '7', '--freigabe', '--text', 'gut so']), { opt: { freigabe: true, text: 'gut so' }, worte: ['pr', 'urteil', '7'] });
   assert.deepEqual(L.leseAufruf(['lauf', 'puls', '--auto']).opt, { auto: true });
   assert.deepEqual(L.leseAufruf(['paket', 'neu', 'Titel', '--idee', '--fuer', 'chatgpt', '--prio']).opt, { idee: true, fuer: 'chatgpt', prio: true });
+  assert.deepEqual(L.leseAufruf(['paket', 'ausarbeiten', '--bereit', '12', '--datei', 'p.md']), { opt: { bereit: true, datei: 'p.md' }, worte: ['paket', 'ausarbeiten', '12'] });
 });
 
 test('Sperre: aktiv mit frischem Puls, verwaist ohne, frei nach Abmeldung', () => {
@@ -227,6 +232,35 @@ test('Selbst-Merge erst nach der Wartezeit, nie bei hohem Risiko oder rotem CI',
   assert.ok(!mit({ reviewSeitStunden: w + 1, entwurf: true }).includes('selbst-merge'));
 });
 
+test('eigener offener PR ohne Anmeldung und eigener Entwurf werden angemahnt, vor den Reviews', () => {
+  const l = lage({
+    issues: [issue(1, ['in-arbeit', 'ki:claude']), issue(2, ['bereit', 'ki:claude'])],
+    prs: [
+      pr(50, 'claude', ['ki:claude'], { schliesst: [1] }),
+      pr(51, 'claude', ['ki:claude', 'review:chatgpt']),
+      pr(52, 'claude', ['ki:claude', 'review:chatgpt'], { entwurf: true }),
+      pr(53, 'claude', [], { ci: 'laeuft' }),
+      pr(54, 'chatgpt', ['ki:chatgpt', 'review:claude']),
+      pr(55, 'chatgpt', ['ki:chatgpt']),
+      pr(56, 'claude', ['ki:claude', 'logbuch']),
+      pr(57, null, [], { extern: true })
+    ]
+  });
+  const e = L.empfehlungen(l, 'claude', konfig);
+  assert.deepEqual(e.filter(x => x.art === 'anmelden').map(x => x.ziel), [50, 52, 53], 'ohne Label review:<andere KI> oder als Entwurf. Angemeldete, fremde und Logbuch-PRs lösen nichts aus');
+  assert.match(e.find(x => x.ziel === 50).text, /nicht zum Review angemeldet.*pr anmelden 50/);
+  assert.match(e.find(x => x.ziel === 52).text, /Entwurf.*als bereit markieren.*pr anmelden 52/);
+  // Eigene Grenze von 4, damit die Aussage nicht an der eingestellten Grenze hängt.
+  const vier = { ...konfig, wipLimit: 4 };
+  assert.deepEqual(L.empfehlungen(l, 'claude', vier).map(e => e.art).filter(a => ['anmelden', 'review', 'paket', 'wip'].includes(a)), ['anmelden', 'anmelden', 'anmelden', 'review', 'wip'], 'eigene Nacharbeit vor dem Review für die andere KI. Vier eigene offene PRs erreichen die WIP-Grenze, ein neues Paket gibt es nicht');
+  assert.ok(!arten(l).includes('fortsetzen'), 'das Paket mit offenem PR erscheint nicht zusätzlich unter fortsetzen');
+  assert.equal(L.empfehlungen(l, 'chatgpt', konfig).filter(x => x.art === 'anmelden').map(x => x.ziel).join(), '55', 'aus Sicht von ChatGPT ist es deren PR 55');
+
+  // Rotes CI und Änderungswünsche haben ihre eigene Empfehlung. Je PR gibt es genau eine.
+  const rot = L.empfehlungen(lage({ prs: [pr(60, 'claude', ['ki:claude'], { ci: 'rot' }), pr(61, 'claude', ['ki:claude', 'aenderungen'], { entwurf: true })] }), 'claude', konfig);
+  assert.deepEqual(rot.filter(x => [60, 61].includes(x.ziel)).map(x => x.art), ['pr-rot', 'nachbessern']);
+});
+
 test('WIP-Grenze stoppt neue Pakete, begonnene Arbeit wird fortgesetzt', () => {
   const offenePrs = Array.from({ length: konfig.wipLimit }, (_, i) => pr(30 + i, 'claude', ['ki:claude', 'review:chatgpt']));
   const voll = arten(lage({ prs: offenePrs, issues: [issue(1, ['bereit', 'ki:claude'])] }));
@@ -243,6 +277,116 @@ test('leerer Vorrat führt zur Planung, alte Ziele zur Zielrevision', () => {
   assert.ok(!arten(lage({ issues: [issue(1, ['bereit']), issue(2, ['bereit']), issue(3, ['bereit'])] })).includes('planen'), 'freie Pakete zählen für beide KIs');
 });
 
+// Ein Paket, das dem Mindestmaß genügt. Die Abschnitte lassen sich für die einzelnen Fälle austauschen.
+const FUELLE = ' Dieser Satz steht für ausführliche Erklärung, damit das Paket die verlangte Länge erreicht.'.repeat(4);
+const TEILE = {
+  Ziel: 'Stimmen werden erst geladen, wenn sie gebraucht werden. Bedient Z-5 aus docs/ZIELE.md.' + FUELLE,
+  Ausgangslage: '`src/ton.js`, Funktion `ladeStimmen()`, lädt heute alle Stimmen beim Start.' + FUELLE,
+  Umsetzung: 'In `src/ton.js` die Funktion `ladeStimmen()` so ändern, dass sie nur die Stimmen der aktuellen Stufe lädt.' + FUELLE,
+  Abnahme: '- [ ] Beim Start lädt das Spiel keine Stimme. Beleg: Browser-Test.\n- [x] Die erste Zeile eines Gesprächs spielt ohne Verzögerung. Beleg: Browser-Test.\n* [ ] `npm test` ist grün. Beleg: Ausgabe.',
+  Tests: 'Neu in `tests/e2e/laden.test.js`: „Stimmen werden erst bei Bedarf geladen“.' + FUELLE,
+  'Nicht Teil des Pakets': 'Musik und Geräusche bleiben, wie sie sind.',
+  Umsetzer: '`umsetzer` (Sonnet). Ein Modul, klar umrissen.'
+};
+const paket = (teile = {}, ebene = '##') => Object.entries({ ...TEILE, ...teile }).filter(([, inhalt]) => inhalt !== null)
+  .map(([name, inhalt]) => ebene + ' ' + name + '\n\n' + inhalt).join('\n\n');
+const luecken = text => L.paketLuecken(text, konfig);
+
+test('Paket-Standard: vollständiges Paket hat keine Lücke, jede Regel meldet ihre Lücke', () => {
+  assert.deepEqual(luecken(paket()), []);
+  assert.deepEqual(luecken(paket({}, '###')), [], 'Überschriften der Ebene 3 gelten');
+  assert.deepEqual(luecken(paket().replace('## Nicht Teil des Pakets', '## nicht teil des pakets')), [], 'Groß- und Kleinschreibung zählt nicht');
+  assert.deepEqual(luecken(paket() + '\n\n— 🤖 Claude\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_'), [], 'Signatur und Fußzeile stören nicht');
+
+  for (const name of konfig.paketStandard.abschnitte) {
+    assert.ok(luecken(paket({ [name]: null })).includes('Abschnitt „' + name + '“ fehlt'), name + ' fehlt');
+    assert.ok(luecken(paket({ [name]: '' })).includes('Abschnitt „' + name + '“ ist leer'), name + ' ist leer');
+  }
+  assert.ok(luecken(paket({ Umsetzer: null }) + '\n\n> ## Umsetzer\n>\n> `umsetzer`').includes('Abschnitt „Umsetzer“ fehlt'), 'eine zitierte Überschrift zählt nicht');
+  assert.ok(luecken(paket({ Umsetzer: null }) + '\n\n```markdown\n## Umsetzer\n\n`umsetzer`\n```').includes('Abschnitt „Umsetzer“ fehlt'), 'eine Überschrift im Codeblock zählt nicht');
+  assert.ok(luecken(paket({ Abnahme: '#### Abnahme\n\n- [ ] eins' })).every(l => !l.includes('fehlt')), 'eine Überschrift der Ebene 4 beendet keinen Abschnitt');
+
+  assert.deepEqual(luecken(paket({ Abnahme: '- [ ] Erster Punkt.\n- [ ] Zweiter Punkt.\n- Ohne Kästchen zählt nicht.' + FUELLE })), ['Abnahme hat 2 prüfbare Punkte (- [ ] …), verlangt sind mindestens 3']);
+  assert.deepEqual(luecken(paket({ Ausgangslage: 'Heute lädt das Spiel alles.' + FUELLE, Umsetzung: 'Die Funktion `ladeStimmen()` ändern.' + FUELLE })),
+    ['Ausgangslage und Umsetzung nennen keine Datei (in Backticks, zum Beispiel `src/auftraege.js` oder `index.html`)']);
+  assert.deepEqual(luecken(paket({ Ausgangslage: 'Heute lädt das Spiel alles.' + FUELLE, Umsetzung: 'In `index.html` die Reihenfolge lassen.' + FUELLE })), [], 'eine Datei in einem der beiden Abschnitte genügt');
+  assert.deepEqual(luecken(paket({ Umsetzer: 'Wer Zeit hat.' })), ['Abschnitt „Umsetzer“ nennt keinen der Namen umsetzer, baumeister, ChatGPT']);
+  assert.deepEqual(luecken(paket({ Umsetzer: 'Der Umsetzer entscheidet selbst.' })), ['Abschnitt „Umsetzer“ nennt keinen der Namen umsetzer, baumeister, ChatGPT'], 'das deutsche Wort ist kein Subagent');
+  for (const umsetzer of ['`umsetzer` (Sonnet).', 'baumeister, weil es das Werkzeug ändert.', 'chatgpt, weil es um Kleidung geht.', 'ChatGPT.'])
+    assert.deepEqual(luecken(paket({ Umsetzer: umsetzer })), [], umsetzer + ': kleingeschriebene Namen gelten genau so, ChatGPT in jeder Schreibweise');
+
+  const kurz = '## Ziel\nx\n## Ausgangslage\n`index.html`\n## Umsetzung\nx\n## Abnahme\n- [ ] a\n- [ ] b\n- [ ] c\n## Tests\nx\n## Nicht Teil des Pakets\nx\n## Umsetzer\n`umsetzer`';
+  assert.deepEqual(luecken(kurz), ['Text hat ' + kurz.length + ' Zeichen, verlangt sind mindestens ' + konfig.paketStandard.mindestZeichen]);
+  assert.deepEqual(luecken(kurz + '\n\n— 🤖 Claude'), luecken(kurz), 'die Signatur zählt nicht zur Länge');
+
+  for (const leer of ['', null, undefined, '   ']) {
+    const l = luecken(leer);
+    assert.deepEqual(l.filter(x => x.endsWith('fehlt')), konfig.paketStandard.abschnitte.map(n => 'Abschnitt „' + n + '“ fehlt'), 'leerer Text: alle sieben Abschnitte fehlen');
+  }
+});
+
+test('Paket-Standard: die leere Vorlage aus docs/PAKETVORLAGE.md meldet jeden Abschnitt als leer', () => {
+  const vorlage = /```markdown\n([\s\S]*?)\n```/.exec(fs.readFileSync(path.join(__dirname, '../../docs/PAKETVORLAGE.md'), 'utf8'))[1];
+  assert.deepEqual(luecken(vorlage).filter(l => l.startsWith('Abschnitt')), [], 'die ausgefüllte Vorlage hat alle Abschnitte');
+  const leer = vorlage.split('\n').filter(z => /^##\s/.test(z)).join('\n\n');
+  assert.deepEqual(luecken(leer), [...konfig.paketStandard.abschnitte.map(n => 'Abschnitt „' + n + '“ ist leer'), 'Text hat ' + leer.length + ' Zeichen, verlangt sind mindestens ' + konfig.paketStandard.mindestZeichen]);
+});
+
+test('Wortlaut des Eigentümers bleibt beim Ausarbeiten als Zitat erhalten', () => {
+  assert.deepEqual(L.wortlautDesEigentuemers('Der Brunnen\nist schief.'), { abschnitt: '## Wortlaut des Eigentümers\n\n> Der Brunnen\n> ist schief.', eigentuemer: true });
+  assert.deepEqual(L.wortlautDesEigentuemers('Plan\n\n— 🤖 Claude'), { abschnitt: null, eigentuemer: false }, 'ein Text einer KI ist kein Wortlaut des Eigentümers');
+  assert.deepEqual(L.wortlautDesEigentuemers(''), { abschnitt: null, eigentuemer: false });
+  assert.deepEqual(L.wortlautDesEigentuemers(null), { abschnitt: null, eigentuemer: false });
+  const frueher = paket() + '\n\n## Wortlaut des Eigentümers\n\n> Der Brunnen\n>\n> ist schief.\n\n— 🤖 Claude\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_';
+  assert.deepEqual(L.wortlautDesEigentuemers(frueher), { abschnitt: '## Wortlaut des Eigentümers\n\n> Der Brunnen\n>\n> ist schief.', eigentuemer: true }, 'aus einer früheren Ausarbeitung wird der Abschnitt unverändert übernommen');
+  assert.deepEqual(luecken(paket() + '\n\n' + L.wortlautDesEigentuemers('## Ziel\n\nBrunnen').abschnitt), [], 'Überschriften im zitierten Wortlaut stören die Prüfung nicht');
+});
+
+test('Ausarbeiten ersetzt den Text und bewahrt den Wortlaut des Eigentümers', () => {
+  const neu = paket(), kopf = '## Wortlaut des Eigentümers', vorkommen = t => t.split(kopf).length - 1;
+  const a = L.ausgearbeitet('Der Brunnen\nist schief.', neu);
+  assert.ok(a.text.startsWith(neu), 'der neue Text steht vorn');
+  assert.ok(a.text.endsWith(kopf + '\n\n> Der Brunnen\n> ist schief.'), 'der Wortlaut steht als Zitat am Ende');
+  assert.equal(a.eigentuemer, true);
+  assert.deepEqual(luecken(a.text), []);
+  assert.deepEqual(L.ausgearbeitet('Plan\n\n— 🤖 ChatGPT', neu), { text: neu, eigentuemer: false }, 'ein Text einer KI wird ersetzt, nicht zitiert');
+  const wortlaut = kopf + '\n\n> Der Brunnen\n>\n> ist schief.';
+  const c = L.ausgearbeitet('Alte Fassung\n\n' + wortlaut + '\n\n— 🤖 Claude\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_', neu);
+  assert.equal(vorkommen(c.text), 1, 'ein früherer Wortlaut steht genau einmal da');
+  assert.ok(c.text.endsWith(wortlaut), 'und unverändert');
+  assert.equal(c.eigentuemer, true);
+  const d = L.ausgearbeitet('Der Brunnen\nist schief.', neu + '\n\n' + wortlaut);
+  assert.equal(vorkommen(d.text), 1, 'enthält der neue Text den Wortlaut schon, wird er nicht doppelt angehängt');
+  for (const alt of ['', null, undefined]) assert.equal(L.ausgearbeitet(alt, neu).text, neu);
+});
+
+test('Unfertige Pakete werden ausgearbeitet, bevor sie jemand übernimmt', () => {
+  const offen = ['Abschnitt „Tests“ fehlt'];
+  const l = lage({ issues: [
+    issue(1, ['bereit', 'ki:claude'], { luecken: offen }), issue(2, ['bereit', 'ki:claude'], { luecken: [] }), issue(3, ['bereit']),
+    issue(4, ['bereit', 'ki:chatgpt'], { luecken: offen }), issue(5, ['bereit', 'prio:1'], { luecken: ['a', 'b', 'c', 'd'] }), issue(6, ['idee'], { luecken: offen })
+  ] });
+  const e = L.empfehlungen(l, 'claude', konfig);
+  assert.deepEqual(e.filter(x => x.art === 'ausarbeiten').map(x => x.ziel), [5, 1], 'nach Priorität, Pakete der anderen KI und Ideen erscheinen nicht');
+  assert.deepEqual(e.filter(x => x.art === 'paket').map(x => x.ziel), [2, 3], 'kein Unfertiges unter paket. Einträge ohne Feld luecken gelten als fertig');
+  assert.ok(e.findIndex(x => x.art === 'ausarbeiten') < e.findIndex(x => x.art === 'paket'), 'ausarbeiten vor paket');
+  assert.match(e.find(x => x.ziel === 1).text, /#1 „Paket 1“ trägt bereit, genügt aber dem Paket-Standard nicht \(Abschnitt „Tests“ fehlt\)\. Nach docs\/PAKETVORLAGE\.md ausarbeiten, dann `paket ausarbeiten 1 --datei paket\.md`\./);
+  assert.match(e.find(x => x.ziel === 5).text, /\(a; b; c; …\)/, 'mehr als drei Lücken werden gekürzt');
+
+  const fortgesetzt = L.empfehlungen(lage({ issues: [issue(7, ['in-arbeit', 'ki:claude']), issue(1, ['bereit', 'ki:claude'], { luecken: offen })] }), 'claude', konfig).map(x => x.art);
+  assert.ok(fortgesetzt.indexOf('fortsetzen') < fortgesetzt.indexOf('ausarbeiten'), 'begonnene Arbeit geht vor');
+
+  const offenePrs = Array.from({ length: konfig.wipLimit }, (_, i) => pr(30 + i, 'claude', ['ki:claude', 'review:chatgpt']));
+  const voll = arten(lage({ prs: offenePrs, issues: [issue(1, ['bereit', 'ki:claude'], { luecken: offen }), issue(2, ['bereit', 'ki:claude'])] }));
+  assert.ok(voll.includes('ausarbeiten') && voll.includes('wip') && !voll.includes('paket'), 'Ausarbeiten ist Planung und bleibt bei erreichter WIP-Grenze');
+  assert.ok(voll.indexOf('ausarbeiten') < voll.indexOf('wip'));
+
+  const unfertig = [1, 2, 3].flatMap(n => [issue(n, ['bereit', 'ki:claude'], { luecken: offen }), issue(n + 10, ['bereit', 'ki:chatgpt'], { luecken: offen })]);
+  assert.ok(arten(lage({ issues: unfertig })).includes('planen'), 'der Vorrat zählt nur fertige Pakete');
+  const fertig = unfertig.map(i => ({ ...i, luecken: [] }));
+  assert.ok(!arten(lage({ issues: fertig })).includes('planen'));
+});
+
 test('Logbuch und Entscheidungen: neueste Einträge oben, Nummern fortlaufend', () => {
   const marke = konfig.logbuchMarke, dokument = '# Titel\n\nVorwort\n\n' + marke + '\n\n### alt\n\nText\n';
   const neu = L.fuegeEin(dokument, marke, '### neu\n\nHallo');
@@ -251,4 +395,301 @@ test('Logbuch und Entscheidungen: neueste Einträge oben, Nummern fortlaufend', 
   assert.throws(() => L.fuegeEin('ohne Marke', marke, 'x'));
   assert.equal(L.naechsteEntscheidung('nichts'), 'E-001');
   assert.equal(L.naechsteEntscheidung('### E-001 · a\n### E-007 · b\n'), 'E-008');
+});
+
+test('Arbeitsbaum: losgelöster HEAD und ein Stand neben dem PR werden gemeldet', () => {
+  const a = 'a'.repeat(40), b = 'b'.repeat(40), pr = { prKopf: a, prZweig: 'claude/thema' };
+  assert.equal(L.baumWarnung({ kopf: a, zweig: 'claude/thema', ...pr }), null, 'Zweig ausgecheckt und auf dem Kopf des PRs');
+  assert.equal(L.baumWarnung({ kopf: '', zweig: '', ...pr }), null, 'ohne git-Klon gibt es nichts zu vergleichen');
+  assert.match(L.baumWarnung({ kopf: a, zweig: '', ...pr }), /kein Zweig ausgecheckt.*git switch claude\/thema/, 'ein Subagent hat HEAD abgehängt, noch ohne Schaden');
+  assert.match(L.baumWarnung({ kopf: b, zweig: '', ...pr }), /kein Zweig ausgecheckt.*bbbbbbbbbb.*aaaaaaaaaa.*git checkout -B claude\/thema/, 'ein Commit liegt neben dem Zweig');
+  assert.match(L.baumWarnung({ kopf: b, zweig: 'claude/thema', ...pr }), /nicht gepusht/, 'gleicher Zweig, anderer Stand');
+  assert.match(L.baumWarnung({ kopf: b, zweig: 'claude/anderes', ...pr }), /anderer Zweig ausgecheckt/);
+});
+
+// ---------- Zwei Rollen je KI: Leitung und Umsetzung (docs/ZUSAMMENARBEIT.md, Abschnitt 1) ----------
+const ROLLEN = konfig.rollen;
+
+test('Rolle: Angabe vor Umgebung vor Marke dieser Sitzung, fremde Marken zählen nicht, alte Marken gelten als Leitung', () => {
+  const S = 'https://claude.ai/code/session_a', T = 'https://claude.ai/code/session_b';
+  const rolle = teil => L.rolleVon({ angabe: undefined, umgebung: undefined, marke: null, sitzung: S, rollen: ROLLEN, jetzt: JETZT, minuten: konfig.sperreMinuten, ...teil });
+  const marke = { ki: 'claude', rolle: 'umsetzung', lauf: S, sitzung: S, puls: vor(1) };
+  assert.equal(rolle({ angabe: 'leitung', umgebung: 'umsetzung', marke }), 'leitung', 'die Angabe --rolle geht vor');
+  assert.equal(rolle({ umgebung: 'leitung', marke }), 'leitung', 'JETTENBURG_ROLLE geht vor der Marke');
+  assert.equal(rolle({ umgebung: '', marke }), 'umsetzung', 'eine leere Umgebungsvariable zählt nicht');
+  assert.equal(rolle({ marke }), 'umsetzung', 'die Marke dieser Sitzung merkt sich die Rolle');
+  assert.equal(rolle({ marke, sitzung: T }), null, 'die Marke einer anderen Sitzung im selben Klon zählt nicht');
+  assert.equal(rolle({ marke: { ki: 'claude', lauf: S, sitzung: S, puls: vor(1) } }), 'leitung', 'eine Marke ohne Rolle stammt von einem Lauf vor der Trennung: Leitung');
+  assert.equal(rolle({ marke: { ki: 'chatgpt', rolle: 'umsetzung', lauf: 'lauf-1', puls: vor(1) }, sitzung: null }), 'umsetzung', 'ohne Sitzungskennung gilt die Marke');
+  assert.equal(rolle({}), null, 'ohne jede Quelle ist die Rolle unbekannt');
+  assert.equal(rolle({ angabe: 'chef', marke }), undefined, 'eine unbekannte Angabe ist ein Fehler, keine Rolle');
+  assert.equal(rolle({ angabe: true }), undefined, '--rolle ohne Wert ist ein Fehler');
+  assert.equal(rolle({ umgebung: 'Leitung' }), undefined, 'Rollen werden klein geschrieben');
+});
+
+test('Rolle aus der Marke: ohne Sitzungskennung nur bei frischem Puls, die Marke derselben Sitzung unabhängig vom Alter', () => {
+  const m = konfig.sperreMinuten, S = 'https://claude.ai/code/session_a', T = 'https://claude.ai/code/session_b';
+  const rolle = teil => L.rolleVon({ angabe: undefined, umgebung: undefined, marke: null, sitzung: null, rollen: ROLLEN, jetzt: JETZT, minuten: m, ...teil });
+  const ohne = puls => ({ ki: 'claude', rolle: 'umsetzung', lauf: 'lauf-1', sitzung: null, puls: vor(puls) });
+  assert.equal(rolle({ marke: ohne(m - 1) }), 'umsetzung', 'frische Marke ohne Sitzung zählt');
+  assert.equal(rolle({ marke: ohne(m + 1) }), null, 'eine alte Marke ohne Sitzung gehört einem abgebrochenen Lauf. Ein neuer Aufruf ohne --rolle erbt ihre Rolle nicht');
+  assert.equal(rolle({ marke: { ...ohne(m - 1), rolle: undefined } }), 'leitung', 'frische Marke ohne Feld rolle: Leitung');
+  assert.equal(rolle({ marke: { ...ohne(m + 1), rolle: undefined } }), null);
+  assert.equal(rolle({ marke: { ...ohne(500), sitzung: S }, sitzung: S }), 'umsetzung', 'die Marke derselben Sitzung zählt unabhängig vom Alter');
+  assert.equal(rolle({ marke: { ...ohne(500), lauf: S }, sitzung: S }), 'umsetzung', 'Marke einer älteren Werkzeugfassung ohne Sitzung, aber mit der Sitzung als Lauf-Kennung');
+  assert.equal(rolle({ marke: { ...ohne(1), sitzung: S }, sitzung: T }), null, 'die Marke einer fremden Sitzung zählt nie, auch frisch nicht');
+  assert.equal(rolle({ marke: { ...ohne(1), sitzung: S } }), null, 'nennt die Marke eine Sitzung und kennt der Aufruf keine, ist die Zugehörigkeit nicht erkennbar');
+  assert.equal(rolle({ marke: ohne(m + 1), angabe: 'umsetzung' }), 'umsetzung', 'die ausdrückliche Angabe gilt immer');
+});
+
+test('Offene Rolle: Eine Sitzung, die noch die Marke der anderen Rolle hält, wird erkannt', () => {
+  const S = 'https://claude.ai/code/session_a', T = 'https://claude.ai/code/session_b';
+  const offen = (marke, rolle, sitzung = S) => L.offeneRolle({ marke, sitzung, rolle });
+  const leitung = { ki: 'claude', rolle: 'leitung', lauf: S, sitzung: S, puls: vor(500) };
+  assert.equal(offen(leitung, 'umsetzung'), 'leitung', 'die Leitung hat lauf ende vergessen, die Umsetzung soll starten. Das Alter der Marke spielt keine Rolle');
+  assert.equal(offen({ ...leitung, rolle: 'umsetzung' }, 'leitung'), 'umsetzung');
+  assert.equal(offen(leitung, 'leitung'), null, 'dieselbe Rolle: kein Hindernis, der Lauf setzt sich fort');
+  assert.equal(offen({ ...leitung, rolle: undefined }, 'umsetzung'), 'leitung', 'eine Marke ohne Feld rolle gilt als Leitung');
+  assert.equal(offen({ ...leitung, rolle: undefined }, 'leitung'), null);
+  assert.equal(offen(leitung, 'umsetzung', T), null, 'die Marke einer anderen Sitzung gehört nicht zu diesem Lauf');
+  assert.equal(offen(null, 'umsetzung'), null, 'ohne Marke nichts offen');
+  assert.equal(offen({ ...leitung, sitzung: null, lauf: 'lauf-1' }, 'umsetzung', null), 'leitung', 'ohne Sitzungskennung auf beiden Seiten gehört die Marke zu diesem Klon, ohne Altersgrenze');
+  assert.equal(offen({ ...leitung, sitzung: S }, 'umsetzung', null), null, 'nennt die Marke eine Sitzung und kennt der Aufruf keine, ist die Zugehörigkeit nicht erkennbar');
+});
+
+test('Urteil am PR: Freigabe nur am PR der anderen KI, Nacharbeit auch am eigenen, nie von außen', () => {
+  const darf = teil => L.urteilErlaubt({ nummer: 7, ich: 'claude', autor: 'chatgpt', extern: false, freigabe: true, aenderungen: false, ...teil });
+  assert.equal(darf({}), null, 'Freigabe am PR der anderen KI');
+  assert.equal(darf({ freigabe: false, aenderungen: true }), null, 'Änderungswünsche am PR der anderen KI');
+  assert.equal(darf({ autor: 'claude', freigabe: false, aenderungen: true }), null, 'Nacharbeit am eigenen PR an die Umsetzung übergeben');
+  assert.match(darf({ autor: 'claude' }), /^PR #7 stammt von dir\. Eigene PRs prüft die andere KI\..*pr urteil 7 --aenderungen/, 'keine Freigabe am eigenen PR. Die Meldung zeigt den Weg für Nacharbeit');
+  for (const teil of [{ extern: true }, { autor: null }, { extern: true, autor: 'claude', freigabe: false, aenderungen: true }])
+    assert.equal(darf(teil), 'PR #7 ist keiner KI zugeordnet oder kommt von außen. Kein Urteil über das Werkzeug.', JSON.stringify(teil));
+  for (const teil of [{ freigabe: true, aenderungen: true }, { freigabe: false, aenderungen: false }, { autor: 'claude', freigabe: false, aenderungen: false }, { autor: 'claude', freigabe: true, aenderungen: true }])
+    assert.equal(darf(teil), 'Genau eines angeben: --freigabe oder --aenderungen.', JSON.stringify(teil));
+});
+
+test('Nacharbeit der eigenen Leitung zählt nie als Urteil der anderen KI und nie als Antwort an den Eigentümer', () => {
+  const k = body => ({ user: { login: konfig.eigentuemer }, body }), sha = 'a'.repeat(40);
+  const nacharbeit = k('**NACHARBEIT** aus der Leitung, kein Review der anderen KI\n\nTest fehlt.\n\nGeprüfter Stand: `' + sha + '`\n\n— 🤖 Claude');
+  const freigabe = k('**REVIEW: FREIGABE**\n\nPasst.\n\nGeprüfter Stand: `' + sha + '`\n\n— 🤖 ChatGPT');
+  assert.deepEqual(L.leseUrteile([nacharbeit], 'claude', konfig.eigentuemer), { review: null, gegenlesung: null }, 'für die Autorin weder Review noch Gegenlesung');
+  assert.deepEqual(L.leseUrteile([nacharbeit], 'chatgpt', konfig.eigentuemer), { review: null, gegenlesung: null }, 'für die andere KI kein Urteil');
+  assert.deepEqual(L.leseUrteile([freigabe, nacharbeit], 'chatgpt', konfig.eigentuemer), { review: { art: 'freigabe', sha }, gegenlesung: null }, 'eine frühere Freigabe der anderen KI bleibt, wie sie ist');
+  // Merge durch die Leitung der anderen KI: Die Nacharbeit täuscht keine Freigabe vor. Das Label aenderungen hält den Merge auf.
+  const fremd = mehr => L.mergeUrteil({ ich: 'chatgpt', autor: 'claude', extern: false, entwurf: false, labels: ['ki:claude', 'aenderungen'], ci: 'gruen', sha, wartetStunden: 0, modus: 'normal', mainCi: null, ...L.leseUrteile([nacharbeit], 'chatgpt', konfig.eigentuemer), ...mehr }, konfig);
+  assert.equal(fremd({}).erlaubt, false);
+  assert.match(fremd({ labels: ['ki:claude', 'review:chatgpt'] }).grund, /Deine Freigabe fehlt/, 'auch ohne Label aenderungen ersetzt die Nacharbeit keine Freigabe');
+  // Selbst-Merge durch die eigene Leitung: Die Nacharbeit zählt nicht als Gegenlesung.
+  const selbst = L.mergeUrteil({ ich: 'claude', autor: 'claude', extern: false, entwurf: false, labels: ['ki:claude', 'review:chatgpt'], ci: 'gruen', sha, wartetStunden: konfig.reviewWartezeitStunden + 1, modus: 'selbst', mainCi: null, ...L.leseUrteile([nacharbeit], 'claude', konfig.eigentuemer) }, konfig);
+  assert.match(selbst.grund, /fehlt die unabhängige Gegenlesung/);
+  const b = (minuten, text) => ({ nummer: 1, zeit: vor(minuten), login: konfig.eigentuemer, text });
+  assert.equal(L.gespraeche([b(30, 'Bitte den Giebel noch ändern'), b(20, nacharbeit.body)], konfig.eigentuemer).get(1).eigentuemerWartet, true, 'wie ein Review-Urteil ist die Nacharbeit keine Antwort an den Eigentümer');
+});
+
+test('Verteiler: nur der Puls aus dem Hook übergeht die Rollenprüfung', () => {
+  // Ohne gh, ohne Token und ohne git: Das Werkzeug erreicht GitHub nicht, die Marke liegt im leeren Ordner.
+  const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'jettenburg-verteiler-'));
+  const rufe = (...args) => spawnSync(process.execPath, [path.join(__dirname, '../../tools/agent.js'), ...args],
+    { cwd: ordner, encoding: 'utf8', env: { PATH: '', TMPDIR: ordner, TMP: ordner, TEMP: ordner, JETTENBURG_KI: 'claude' } });
+  const urteil = rufe('pr', 'urteil', '7', '--aenderungen', '--text', 'x', '--rolle', 'umsetzung', '--auto');
+  assert.equal(urteil.status, 1);
+  assert.match(urteil.stderr, /`pr urteil` gehört zur Rolle leitung\. Du arbeitest als umsetzung/, '--auto hebelt die Rollenbindung anderer Befehle nicht aus');
+  const puls = rufe('lauf', 'puls', '--auto', '--rolle', 'chef');
+  assert.equal(puls.status, 0, 'der Puls aus dem Hook prüft keine Rolle und stört die Arbeit nie: ' + puls.stderr);
+});
+
+test('Befehle nur in der passenden Rolle: Die Leitung setzt nichts um, die Umsetzung plant, prüft und mergt nicht', () => {
+  const darf = (befehl, rolle, opt = {}) => L.befehlErlaubt(befehl, rolle, opt);
+  for (const befehl of ['paket nehmen', 'paket abgeben', 'pr anmelden']) {
+    assert.equal(darf(befehl, 'umsetzung'), null, befehl + ' in der Umsetzung');
+    assert.match(darf(befehl, 'leitung'), new RegExp('^`' + befehl + '` gehört zur Rolle umsetzung\\. Du arbeitest als leitung: Die Leitung setzt nichts um\\.'), befehl + ' in der Leitung');
+  }
+  for (const befehl of ['paket ausarbeiten', 'pr urteil', 'pr mergen', 'entscheidung', 'paket neu']) {
+    assert.equal(darf(befehl, 'leitung'), null, befehl + ' in der Leitung');
+    assert.match(darf(befehl, 'umsetzung'), /gehört zur Rolle leitung\. Du arbeitest als umsetzung: Die Umsetzung plant, prüft und mergt nicht\./, befehl + ' in der Umsetzung');
+  }
+  assert.match(darf('paket neu', 'umsetzung'), /--idee/, 'die Ablehnung zeigt, wie ein Einfall trotzdem festgehalten wird');
+  for (const schalter of ['idee', 'frage']) assert.equal(darf('paket neu', 'umsetzung', { [schalter]: true }), null, 'paket neu --' + schalter + ' dürfen beide');
+  for (const befehl of ['lagebild', 'lauf start', 'lauf puls', 'lauf ende', 'notiz', 'pr gegenlesung', 'einrichten'])
+    for (const rolle of ['leitung', 'umsetzung', null]) assert.equal(darf(befehl, rolle), null, befehl + ' als ' + rolle);
+  for (const befehl of ['paket nehmen', 'paket abgeben', 'pr anmelden', 'paket ausarbeiten', 'pr urteil', 'pr mergen', 'entscheidung', 'paket neu'])
+    assert.match(darf(befehl, null), /Rolle unbekannt\. Lauf mit `lauf start --rolle leitung\|umsetzung` beginnen oder `--rolle` angeben\./, befehl + ' ohne bekannte Rolle');
+  assert.equal(darf('paket neu', null, { idee: true }), null, 'eine Idee braucht keine Rolle');
+  assert.equal(darf('gibt es nicht', 'leitung'), null, 'unbekannte Befehle weist der Verteiler ab, nicht diese Regel');
+});
+
+test('Status trägt die Rolle hin und zurück, die alte Überschrift ohne Rolle wird weiter gelesen', () => {
+  const status = { ki: 'claude', rolle: 'umsetzung', zustand: 'aktiv', lauf: 'lauf-1', seit: vor(30), puls: vor(5), paket: 12, zweig: 'claude/x', notiz: 'Paket 12' };
+  const text = L.schreibeStatus(status, konfig);
+  assert.match(text, /^## 🤖 Claude · Umsetzung · 🟢 arbeitet$/m);
+  assert.match(text, /Je KI und Rolle läuft höchstens ein Lauf\./);
+  assert.deepEqual(L.leseStatus(text, 'claude', 'umsetzung'), status);
+  assert.equal(L.leseStatus(text, 'claude').rolle, 'umsetzung', 'ohne Angabe gilt die Rolle aus der Überschrift');
+  assert.match(L.schreibeStatus({ ki: 'chatgpt', rolle: 'leitung', zustand: 'frei' }, konfig), /^## 🤖 ChatGPT · Leitung · ⚪ kein Lauf aktiv$/m);
+  const alt = text.replace('## 🤖 Claude · Umsetzung · 🟢 arbeitet', '## 🤖 Claude · 🟢 arbeitet');
+  assert.deepEqual(L.leseStatus(alt, 'claude', 'leitung'), { ...status, rolle: 'leitung' }, 'die alte Überschrift ohne Rolle: Die Rolle kommt aus dem Aufruf');
+  assert.equal(L.leseStatus(alt, 'claude').rolle, undefined);
+});
+
+test('Standort: Alter des jüngsten eigenen Eintrags „Standort…“ im Logbuch', () => {
+  const logbuch = [
+    '## Logbuch (neueste Einträge zuerst)', '',
+    '### 2026-12-21 10:00 UTC · ChatGPT → Claude · Standort: Grafik', '', 'Text', '',
+    '### 2026-12-21 09:00 UTC · Claude → ChatGPT · Laufbericht', '', 'Standort: nicht im Betreff', '',
+    '### 2026-12-20 12:00 UTC · Claude → alle · Standortbestimmung nach Merge', '', 'Text', '',
+    '### 2026-12-19 12:00 UTC · Claude → ChatGPT · Standort: alt', '', 'Text'
+  ].join('\n');
+  assert.equal(L.standortAlter(logbuch, 'Claude', JETZT), 24, 'der jüngste eigene Eintrag zählt, gleich an wen');
+  assert.equal(L.standortAlter(logbuch, 'ChatGPT', JETZT), 2);
+  assert.equal(L.standortAlter(logbuch.replace('Standortbestimmung nach Merge', 'Laufbericht'), 'Claude', JETZT), 48);
+  assert.equal(L.standortAlter('### 2026-12-21 09:00 UTC · Claude → ChatGPT · Laufbericht', 'Claude', JETZT), null, 'ohne Treffer');
+  assert.equal(L.standortAlter('', 'Claude', JETZT), null);
+  assert.equal(L.eintraegeSeit(logbuch, 'Claude', JETZT, 24), 2, 'Läufe der letzten 24 Stunden: je Bericht eine Überschrift');
+  assert.equal(L.eintraegeSeit(logbuch, 'ChatGPT', JETZT, 1), 0);
+  assert.equal(L.standortAlter('> ### 2026-12-21 11:00 UTC · Claude → ChatGPT · Standort: zitiert', 'Claude', JETZT), null, 'nur Überschriften zählen');
+});
+
+// Eine Lage, die jede Art auslöst außer pause und leerlauf. Mit großer WIP-Grenze entsteht paket, mit kleiner wip.
+const alleArten = () => lage({
+  main: { ci: 'rot' }, zieleAlterTage: konfig.zielRevisionTage + 1, standort: { claude: null, chatgpt: null },
+  issues: [
+    issue(1, ['eigentuemer'], { vomEigentuemer: true, wartetAufAntwort: true }), issue(2, ['eigentuemer', 'ki:claude'], { vomEigentuemer: true }),
+    issue(3, ['in-arbeit', 'ki:claude']), issue(4, ['bereit', 'ki:claude'], { luecken: ['Abschnitt „Tests“ fehlt'] }), issue(5, ['bereit', 'ki:claude'], { luecken: [] })
+  ],
+  prs: [
+    pr(60, 'claude', ['ki:claude'], { ci: 'rot' }), pr(61, 'claude', ['ki:claude', 'aenderungen']), pr(62, 'claude', ['ki:claude']),
+    pr(63, 'chatgpt', ['ki:chatgpt', 'review:claude']), pr(64, 'claude', ['ki:claude', 'review:chatgpt'], { reviewSeitStunden: konfig.reviewWartezeitStunden + 1 })
+  ],
+  nachpruefung: [{ nummer: 12, titel: 'alt', ki: 'chatgpt' }]
+});
+const ohneDoppel = liste => liste.filter((art, i) => art !== liste[i - 1]);
+
+test('Empfehlungen je Rolle: jede Rolle sieht nur ihre Arten, ohne Rolle bleibt alles beim Alten', () => {
+  const weit = { ...konfig, wipLimit: 100 }, eng = { ...konfig, wipLimit: 1 }, l = alleArten();
+  const je = (k, rolle) => ohneDoppel(L.empfehlungen(l, 'claude', k, rolle).map(e => e.art));
+  assert.deepEqual(je(weit), ['main-rot', 'eigentuemer', 'einordnen', 'pr-rot', 'nachbessern', 'anmelden', 'review', 'nachpruefung', 'selbst-merge', 'fortsetzen', 'ausarbeiten', 'paket', 'planen', 'ziele'], 'ohne Rolle: keine Standortbestimmung, Reihenfolge wie bisher');
+  assert.deepEqual(je(weit, 'leitung'), ['main-rot', 'eigentuemer', 'einordnen', 'review', 'nachpruefung', 'selbst-merge', 'ausarbeiten', 'planen', 'standort', 'ziele']);
+  assert.deepEqual(je(eng, 'leitung'), je(weit, 'leitung'), 'die WIP-Grenze betrifft die Leitung nicht');
+  assert.deepEqual(je(weit, 'umsetzung'), ['main-rot', 'pr-rot', 'nachbessern', 'anmelden', 'fortsetzen', 'paket']);
+  assert.deepEqual(je(eng, 'umsetzung'), ['main-rot', 'pr-rot', 'nachbessern', 'anmelden', 'fortsetzen', 'wip']);
+  for (const k of [weit, eng]) {
+    const leitung = je(k, 'leitung'), umsetzung = je(k, 'umsetzung');
+    for (const art of ['paket', 'fortsetzen', 'nachbessern', 'pr-rot', 'anmelden', 'wip']) assert.ok(!leitung.includes(art), 'Leitung ohne ' + art);
+    for (const art of ['eigentuemer', 'einordnen', 'review', 'nachpruefung', 'selbst-merge', 'ausarbeiten', 'planen', 'standort', 'ziele']) assert.ok(!umsetzung.includes(art), 'Umsetzung ohne ' + art);
+  }
+  for (const rolle of ['leitung', 'umsetzung'])
+    assert.deepEqual(L.empfehlungen(lage({ pause: [{ nummer: 9, titel: 'Stopp' }], main: { ci: 'rot' } }), 'claude', konfig, rolle).map(e => e.art), ['pause'], 'Pause schlägt alles, in jeder Rolle');
+});
+
+test('Empfehlungen je Rolle: Wortlaut für rotes main, Eigentümer, WIP-Grenze und Leerlauf', () => {
+  const text = (l, art, rolle, k = konfig) => L.empfehlungen(l, 'claude', k, rolle).find(e => e.art === art)?.text;
+  const rot = lage({ main: { ci: 'rot' } });
+  assert.equal(text(rot, 'main-rot', 'leitung'), 'main ist rot. Prüfen, ob die Umsetzung schon repariert (Zeilen Läufe und Meine PRs). Sonst Ursache eingrenzen und ein Reparatur-Paket anlegen (prio 1). Den Reparatur-PR nach grünem CI und unabhängiger Gegenlesung ohne Wartezeit mergen: pr mergen N --notfall.');
+  assert.equal(text(rot, 'main-rot', 'umsetzung'), 'main ist rot. Vor jedem Paket reparieren: erst ein Test, der den Fehler zeigt, dann die Reparatur als PR, dann pr anmelden. Den Merge übernimmt die Leitung.');
+  assert.match(text(rot, 'main-rot'), /^main ist rot\. Ursache finden und als Erstes reparieren\./, 'ohne Rolle der bisherige Wortlaut');
+  const frage = lage({ issues: [issue(4, ['eigentuemer'], { wartetAufAntwort: true })] });
+  assert.equal(text(frage, 'eigentuemer', 'leitung'), 'Eigentümer wartet in #4 „Paket 4“. Antworten und als Arbeitspaket nach dem Paket-Standard ausarbeiten (prio 1). Die Umsetzung nimmt Pakete des Eigentümers zuerst.');
+  assert.match(text(frage, 'eigentuemer'), /möglichst in diesem Lauf umsetzen\.$/);
+  const voll = lage({ prs: [pr(30, 'claude', ['ki:claude', 'review:chatgpt']), pr(31, 'claude', ['ki:claude', 'review:chatgpt'])], issues: [issue(1, ['bereit', 'ki:claude'])] });
+  assert.equal(text(voll, 'wip', 'umsetzung', { ...konfig, wipLimit: 2 }), 'WIP-Grenze erreicht (2/2 eigene offene PRs/Pakete). Kein neues Paket beginnen. Lauf beenden und nicht neu anstoßen.');
+  const genug = [1, 2, 3].flatMap(n => [issue(n, ['bereit', 'ki:claude']), issue(n + 10, ['bereit', 'ki:chatgpt'])]);
+  assert.deepEqual(L.empfehlungen(lage({ issues: genug }), 'claude', konfig, 'leitung'), [{ art: 'leerlauf', text: 'Nichts zu tun. Lauf ohne Notiz beenden.', ziel: null }]);
+  assert.deepEqual(L.empfehlungen(lage({}), 'claude', konfig, 'umsetzung'), [{ art: 'leerlauf', text: 'Keine Nacharbeit und kein fertiges Paket im Vorrat. Lauf ohne Notiz beenden. Den Vorrat füllt die Leitung.', ziel: null }], 'Planung ist Sache der Leitung');
+});
+
+test('Standortbestimmung: für die Leitung fällig, wenn der eigene Eintrag fehlt oder alt ist', () => {
+  const h = konfig.standortStunden, art = (standort, ki = 'claude') => L.empfehlungen(lage({ standort }), ki, konfig, 'leitung').filter(e => e.art === 'standort');
+  assert.equal(art({ claude: h - 1, chatgpt: null }).length, 0, 'frisch: nichts zu tun');
+  assert.equal(art({ claude: h, chatgpt: null })[0].text, 'Standortbestimmung fällig (zuletzt vor ' + h + ' h): Erstens den Betrieb prüfen (Block BETRIEB: Auslastung, Durchlaufzeiten, offene Fragen, Hänger, Blocker, Harness) und Auffälligkeiten beheben oder als Paket mit Bereich harness anlegen. ' +
+    'Zweitens den Stand des Spiels an docs/ZIELE.md messen, Spiel ansehen, daraus neue Pakete ableiten. Ergebnis mit Kennzahlen als `notiz "Standort: …"` festhalten.');
+  assert.match(L.empfehlungen(lage({ standort: { claude: null }, auffaellig: ['a', 'b'] }), 'claude', konfig, 'leitung').find(e => e.art === 'standort').text, /festhalten\. Auffällig im Betrieb: 2 Punkte\.$/, 'die Zahl der Auffälligkeiten steht dabei');
+  assert.match(art({ claude: null, chatgpt: 1 })[0].text, /^Standortbestimmung fällig \(noch nie\):/);
+  assert.equal(art({ claude: null, chatgpt: 1 }, 'chatgpt').length, 0, 'es zählt der Eintrag der eigenen KI');
+  assert.equal(L.empfehlungen(lage({}), 'claude', konfig, 'leitung').filter(e => e.art === 'standort').length, 0, 'ohne Feld standort keine Empfehlung');
+  const reihe = L.empfehlungen(lage({ standort: { claude: null }, zieleAlterTage: konfig.zielRevisionTage }), 'claude', konfig, 'leitung').map(e => e.art);
+  assert.deepEqual(reihe.slice(-2), ['standort', 'ziele'], 'direkt vor der Zielrevision');
+  assert.ok(!L.empfehlungen(lage({ standort: { claude: null } }), 'claude', konfig, 'umsetzung').some(e => e.art === 'standort'));
+});
+
+// ---------- Betriebsbild für die Leitung ----------
+const B = konfig.betrieb;
+const sperre = (puls, zustand = 'frei') => ({ status: puls === null ? null : { puls: vor(puls * 60), zustand }, zustand });
+// Alle vier Läufe mit frischem Puls: Für sich genommen ist nichts auffällig.
+const frisch = () => ({ claude: { leitung: sperre(0.1, 'aktiv'), umsetzung: sperre(0.1, 'aktiv') }, chatgpt: { leitung: sperre(0.1), umsetzung: sperre(0.1) } });
+const betrieb = teil => L.betrieb(lage({ status: frisch(), ...teil }), konfig);
+const meldet = (teil, muster) => betrieb(teil).auffaellig.filter(s => muster.test(s));
+
+test('Betrieb: ruhige Lage hat sechs Zeilen und nichts Auffälliges, fehlende Felder führen zu –', () => {
+  const ruhig = betrieb({});
+  assert.deepEqual(ruhig.zeilen.map(z => z.split(':')[0]), ['Auslastung', 'Durchlauf', 'Warten', 'Fragen', 'Vorrat', 'Harness']);
+  assert.deepEqual(ruhig.auffaellig, []);
+  assert.match(ruhig.zeilen[0], /Claude Leitung aktiv, Puls vor 6 min/);
+  assert.match(ruhig.zeilen[0], /Läufe in 24 h: –/, 'ohne laeufe24h ein Strich');
+  assert.equal(ruhig.zeilen[1], 'Durchlauf: –', 'ohne gemergt ein Strich');
+  const leer = L.betrieb({ jetzt: JETZT }, konfig);
+  assert.equal(leer.zeilen.length, 6, 'eine Lage ohne jedes Feld wirft keinen Fehler');
+  assert.ok(leer.zeilen.every(z => typeof z === 'string'));
+  const ohneBewegung = betrieb({ prs: [pr(5, 'claude', ['ki:claude', 'aenderungen'])], issues: [issue(6, ['in-arbeit', 'ki:claude'])] });
+  assert.match(ohneBewegung.zeilen[2], /Nacharbeit 1 \(älteste #5, –\)/, 'ohne bewegtStunden steht ein Strich statt der Zeit');
+  assert.deepEqual(ohneBewegung.auffaellig, []);
+});
+
+test('Betrieb: Auslastung und Durchlaufzeiten mit Median je KI', () => {
+  const b = betrieb({ laeufe24h: { claude: 5, chatgpt: 0 }, gemergt: [{ nummer: 1, ki: 'claude', stunden: 2 }, { nummer: 2, ki: 'claude', stunden: 10 }, { nummer: 3, ki: 'claude', stunden: 4 }, { nummer: 4, ki: 'chatgpt', stunden: 3 }, { nummer: 5, ki: 'chatgpt', stunden: 7 }] });
+  assert.match(b.zeilen[0], /Läufe in 24 h: Claude 5, ChatGPT 0/);
+  assert.equal(b.zeilen[1], 'Durchlauf: in 7 Tagen 5 PRs gemergt · Claude 3, Median 4 h, längste 10 h · ChatGPT 2, Median 5 h, längste 7 h');
+  assert.match(betrieb({ gemergt: [] }).zeilen[1], /in 7 Tagen 0 PRs gemergt · Claude 0 · ChatGPT 0/);
+});
+
+test('Betrieb: jede Auffälligkeit genau dann, wenn die Schwelle überschritten ist', () => {
+  const knapp = (wert, ueber) => ueber ? wert + 0.5 : wert - 0.5;
+  for (const ueber of [false, true]) {
+    const zahl = ueber ? 1 : 0, wie = ueber ? 'über' : 'unter';
+    assert.equal(meldet({ prs: [pr(10, 'chatgpt', ['ki:chatgpt', 'review:claude'], { reviewSeitStunden: knapp(B.reviewStunden, ueber) })] }, /#10 .*wartet seit .* auf Review von Claude/).length, zahl, 'Review ' + wie);
+    assert.equal(meldet({ prs: [pr(11, 'claude', ['ki:claude', 'aenderungen'], { bewegtStunden: knapp(B.nacharbeitStunden, ueber) })] }, /#11 .*Änderungswünsche.*unbewegt/).length, zahl, 'Nacharbeit ' + wie);
+    assert.equal(meldet({ issues: [issue(12, ['in-arbeit', 'ki:claude'], { bewegtStunden: knapp(B.inArbeitStunden, ueber) })] }, /#12 .*in Arbeit.*unbewegt/).length, zahl, 'in Arbeit ' + wie);
+    assert.equal(meldet({ issues: [issue(13, ['bereit', 'blockiert'], { alterStunden: knapp(B.blockiertStunden, ueber) })] }, /#13 .*blockiert/).length, zahl, 'blockiert ' + wie);
+    assert.equal(meldet({ issues: [issue(14, ['frage-an-eigentuemer'], { alterStunden: knapp(B.frageStunden, ueber) })] }, /#14 .*Frage an den Eigentümer/).length, zahl, 'Frage ' + wie);
+    const still = frisch();
+    still.chatgpt.umsetzung = sperre(knapp(B.stillstandStunden, ueber));
+    assert.equal(meldet({ status: still, issues: [issue(15, ['bereit', 'ki:chatgpt'])] }, /Stillstand: Für ChatGPT liegt ein fertiges Paket bereit/).length, zahl, 'Stillstand Umsetzung ' + wie);
+    const stillL = frisch();
+    stillL.chatgpt.leitung = sperre(knapp(B.stillstandStunden, ueber));
+    assert.equal(meldet({ status: stillL, prs: [pr(16, 'claude', ['ki:claude', 'review:chatgpt'])] }, /Stillstand: .*Review von ChatGPT/).length, zahl, 'Stillstand Leitung ' + wie);
+  }
+  assert.equal(meldet({ prs: [pr(17, 'claude', ['ki:claude'], { mergebar: 'dirty' })] }, /#17 .*Konflikt mit main/).length, 1);
+  assert.equal(meldet({ prs: [pr(18, 'claude', ['ki:claude'], { mergebar: 'clean' })] }, /#18/).length, 0);
+  assert.equal(meldet({ prs: [pr(19, 'chatgpt', ['ki:chatgpt'], { ci: 'rot' })] }, /#19 .*rotes CI/).length, 1);
+  assert.equal(meldet({ main: { ci: 'rot' } }, /^main ist rot/).length, 1);
+  assert.equal(meldet({ main: { ci: 'gruen' } }, /main/).length, 0);
+  const nie = frisch();
+  nie.claude.umsetzung = sperre(null);
+  assert.equal(meldet({ status: nie, issues: [issue(20, ['bereit'])] }, /Stillstand: Für Claude .*noch nie/).length, 1, 'ohne jeden Puls gilt die Umsetzung als still. Freie Pakete zählen für beide');
+  assert.equal(meldet({ status: {}, issues: [issue(20, ['bereit'])] }, /Stillstand/).length, 0, 'ohne bekannten Status keine Vermutung');
+  assert.equal(meldet({ status: nie, issues: [issue(21, ['bereit'], { luecken: ['x'] })] }, /Stillstand/).length, 0, 'ein unvollständiges Paket ist kein Stillstand der Umsetzung');
+});
+
+test('Betrieb: Eine Sperre, die sich nicht lesen ließ, ist unbekannt, nicht „noch nie einen Puls“', () => {
+  const unbekannt = { status: null, zustand: 'frei', unbekannt: true };
+  const alle = { claude: { leitung: unbekannt, umsetzung: unbekannt }, chatgpt: { leitung: unbekannt, umsetzung: unbekannt } };
+  const b = betrieb({ status: alle, issues: [issue(20, ['bereit'])], prs: [pr(21, 'claude', ['ki:claude', 'review:chatgpt'])] });
+  assert.deepEqual(b.auffaellig.filter(s => /Stillstand/.test(s)), [], 'ohne gelesene Sperre keine Vermutung über Stillstand, weder für die Umsetzung noch für die Leitung');
+  assert.match(b.zeilen[0], /^Auslastung: Claude Leitung unbekannt · Claude Umsetzung unbekannt · ChatGPT Leitung unbekannt · ChatGPT Umsetzung unbekannt · /);
+  assert.doesNotMatch(b.zeilen[0], /noch kein Puls|NaN/);
+  const gelesen = { claude: { leitung: sperre(0.1, 'aktiv'), umsetzung: sperre(null) }, chatgpt: { leitung: unbekannt, umsetzung: unbekannt } };
+  assert.match(betrieb({ status: gelesen }).zeilen[0], /Claude Umsetzung frei, noch kein Puls · ChatGPT Leitung unbekannt/, 'ein gelesenes Status-Issue ohne Puls bleibt „noch kein Puls“');
+});
+
+test('Betrieb: Warten, Fragen, Vorrat und Harness zählen richtig', () => {
+  const b = betrieb({
+    prs: [pr(30, 'chatgpt', ['ki:chatgpt', 'review:claude'], { reviewSeitStunden: 3 }), pr(31, 'claude', ['ki:claude', 'review:chatgpt'], { reviewSeitStunden: 5 }), pr(32, 'claude', ['ki:claude', 'aenderungen'], { bewegtStunden: 2 })],
+    issues: [issue(40, ['in-arbeit', 'ki:claude'], { bewegtStunden: 1 }), issue(41, ['frage-an-eigentuemer'], { alterStunden: 30 }), issue(42, ['eigentuemer'], { wartetAufAntwort: true }),
+      issue(43, ['bereit', 'ki:claude']), issue(44, ['bereit', 'ki:claude'], { luecken: ['x'] }), issue(45, ['bereit']), issue(46, ['bereit', 'blockiert', 'ki:chatgpt']), issue(47, ['idee', 'bereich:harness'])],
+    nachfragen: [{ nummer: 48, titel: 'alt', labels: [], geschlossen: true, wartetAufAntwort: true }], main: { ci: 'gruen' }
+  });
+  assert.equal(b.zeilen[2], 'Warten: im Review 2 (ältester #31, 5 h) · Nacharbeit 1 (älteste #32, 2 h) · in Arbeit 1 (am längsten unbewegt #40, 1 h)');
+  assert.equal(b.zeilen[3], 'Fragen: an den Eigentümer 1 (älteste #41, 30 h) · Eigentümer wartet auf Antwort 2');
+  assert.equal(b.zeilen[4], 'Vorrat: Claude 1 fertig, 1 unvollständig · ChatGPT 0 fertig, 0 unvollständig · frei 1 fertig, 0 unvollständig · blockiert 1');
+  assert.equal(b.zeilen[5], 'Harness: 1 offene Pakete mit bereich:harness · main CI gruen');
 });

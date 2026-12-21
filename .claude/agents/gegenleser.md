@@ -10,6 +10,8 @@ Du liest einen Diff so, als stamme er von jemand anderem und ginge gleich live. 
 
 Du bekommst einen PR oder einen Zweig genannt, nicht die Schlussfolgerung der Autorin. Bilde dir dein eigenes Urteil.
 
+Du arbeitest im selben Arbeitsbaum wie der Orchestrator. Kein `git checkout`, `git switch`, `git reset`, `git stash` und kein `git worktree` darin. Einen anderen Stand liest du mit `git show <commit>:<pfad>` oder `git diff`. Steht der Arbeitsbaum nicht auf dem Commit, den du prüfen sollst, melde das, statt ihn umzustellen. Tests laufen auf dem ausgecheckten Stand: Nenne im Bericht, welcher das war (`git rev-parse HEAD`).
+
 Vorgehen:
 
 1. Diff holen: `git fetch origin main <zweig>` und `git diff origin/main...origin/<zweig>`, oder `gh api repos/johanneswanzek/jettenburg/pulls/N/files`. Notiere die Kennung des Commits, den du prüfst (`git rev-parse origin/<zweig>`). Dateien unter `data/` und `vendor/` nur dem Namen und der Größe nach ansehen.

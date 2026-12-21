@@ -1,0 +1,48 @@
+# Werkstatt für Jettenburg
+
+Alle Befehle laufen vom Repo-Stamm aus. Ergebnisse gehören in einen neuen Ordner außerhalb des Arbeitsbaums. Die Werkstatt überschreibt keine vorhandenen Ausgaben. Übernimm geprüfte Änderungen gezielt in einem Arbeitszweig. Das Spiel selbst lädt nichts aus diesem Ordner.
+
+## Erster Nachbau
+
+Mit Python ab 3.10 und Git lässt sich das Dorf ohne Downloads nachbauen. Die beiden Git-Befehle müssen beim unveränderten Textbuch dieselbe Objektkennung ausgeben.
+
+```sh
+python werkstatt/dorf.py dorf ../nachbau
+git hash-object --no-filters ../nachbau/dorf.js
+git rev-parse HEAD:data/dorf.js
+```
+
+## Welche Datei entsteht wie?
+
+`QUELLE` steht für den Pfad zur ursprünglichen Werkstatt oder einen Ordner mit den beschriebenen externen Eingaben. Die gemessenen Zeiten stammen von einem Windows-Rechner mit Python 3.13 und Node 24. Der letzte Befehl erzeugt beide Kleidungsdateien in einem Durchgang und benötigt einen neuen Zielordner.
+
+| Datei | Befehl | Eingaben | Laufzeit |
+|---|---|---|---|
+| `data/dorf.js` | `python werkstatt/dorf.py dorf ../nachbau` | Textbuch, Sprachdauern und hm08 | ca. 1 s |
+| `data/hand.js` | `python werkstatt/dorf.py hand ../nachbau` | hm08, NumPy | ca. 1 s |
+| `data/kataster.js` | `python werkstatt/dorf.py kataster ../nachbau` | OSM-Auszug | ca. 1 s |
+| `data/formen.js` | `python werkstatt/modelle/formen.py QUELLE ../nachbau` | elf [Poly-Haven-Modelle](modelle/README.md) | ca. 4 s |
+| `data/koepfe.js` | `python werkstatt/modelle/koepfe.py QUELLE ../nachbau` | hm08, [MakeHuman-Targets und Systempaket](modelle/README.md) | ca. 2 s |
+| `data/schneider.js` | `python werkstatt/kleidung/bauen.py QUELLE ../kleidung` | drei [Grab3D-Figuren](kleidung/README.md) aus Figuren5 | zusammen ca. 6 s |
+| `data/kleider6.js` | `python werkstatt/kleidung/bauen.py QUELLE ../kleidung` | drei [Grab3D-Figuren](kleidung/README.md) aus Figuren6 | im selben Lauf |
+
+Alle sieben Dateien stimmten beim Nachbau aus den Originaleingaben bytegenau mit dem Git-Stand überein. Für die externe Werkstatt gelten die Pfade in den beiden Bauanleitungen. Die großen GLBs, glTF-Pakete und das MakeHuman-Archiv bleiben außerhalb des Repos. Spätere Änderungen an den Downloadquellen können zu Abweichungen führen. Für das Grundmodell lässt sich `quellen/form.obj` auch als `QUELLE/form.obj` verwenden. Für die Hand genügt `python -m pip install numpy==2.2.5`.
+
+## Quelldaten pflegen
+
+- [textbuch.json](quellen/textbuch.json) enthält Figuren, Dialoge, Aufgaben, Gespräche, Versätze und Dauern. Die Nummer einer Zeile entspricht dem Index in `lines`, dem Eintrag in `durations` in Sekunden und der Aufnahme `assets/audio/vN.mp3`. Die vier nachbearbeiteten Laufzeiten für v4, v10, v12 und v22 folgen der veröffentlichten Fassung. Weitere Auftragsstufen ergänzt das Spiel zur Laufzeit.
+- [ort.osm](quellen/ort.osm) bewahrt den verwendeten Kartenausschnitt mit der Reihenfolge der Wege. © OpenStreetMap-Mitwirkende, ODbL 1.0. Aus einem frischen OSM-XML-Export lässt sich mit `python werkstatt/auszug.py KARTE.osm ../ort.osm` ein neuer Auszug herstellen. Die Grenzen stehen im Element `bounds`. Prüfe vor einer Übernahme Grundstücke, Standorte und begehbare Wege im Spiel.
+- `quellen/form.obj` ist das MakeHuman-Grundmodell hm08. Die Nummern seiner Punkte bestimmen Gelenke und Gesichtsformen. Die Reihenfolge darf bei einer Bearbeitung nicht verloren gehen.
+- Für alle Vorlagen gilt [Quellen.txt](../Quellen.txt). Texturen, fertige Musik und Sprachaufnahmen werden hier als vorhandene Spieldateien verwendet. Die Werkstatt ruft keine kostenpflichtigen Dienste auf.
+
+## Einzeldatei
+
+```sh
+node werkstatt/offline.js ../Jettenburg.html
+```
+
+Der Export folgt den Verweisen in `index.html`. Er bettet klassische Skripte, CSS und Schriften ein. `window.bundle` enthält Texturen und Audio unter ihren Dateinamen. Das entspricht dem Zugriff durch `file()` in `src/welt.js`. Die Quellen- und Lizenztexte stehen im HTML-Element `offline-lizenzen`. Die Datei lässt sich ohne lokalen Server öffnen. Der Export dauert wenige Sekunden. Die HTML-Datei bleibt außerhalb des Repos.
+
+## Prüfen
+
+`npm test` prüft die Zuordnung aller Datendateien, das Offline-Paket an einem kleinen Beispiel und die Spieldaten. Vergleiche beim Nachbau die Git-Objektkennungen wie oben. Für einen Spieltest der Offline-Datei trenne die Netzwerkverbindung im Browser, betrete das Dorf und prüfe das erste Ziel und die Stimme von Agnes. Für Änderungen am Spiel läuft zusätzlich `npm run test:e2e`.

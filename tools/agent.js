@@ -12,25 +12,27 @@ const konfig = require('./agent.config.json');
 
 const WURZEL = path.resolve(__dirname, '..');
 const R = 'repos/' + konfig.repo;
-const HILFE = `Aufruf: node tools/agent.js <befehl> [--ki claude|chatgpt]   (oder Umgebungsvariable JETTENBURG_KI)
+const HILFE = `Aufruf: node tools/agent.js <befehl> [--ki claude|chatgpt] [--rolle leitung|umsetzung]   (oder Umgebungsvariablen JETTENBURG_KI und JETTENBURG_ROLLE)
 
-  lagebild                         Lage und empfohlene Schritte in Rangfolge. Immer zuerst.
-  lauf start [--lauf KENNUNG]      Lauf-Sperre nehmen und Lagebild zeigen. Exit 3: anderer Lauf aktiv. Exit 4: Pause.
-  lauf puls [--paket N] [--notiz T]  Herzschlag. Mindestens alle 20 Minuten (in Claude Code erledigt das ein Hook). Exit 3: Sperre verloren. Exit 4: Pause.
-  lauf ende [--notiz T]            Eigene Sperre freigeben.
-  paket neu "Titel" --text T [--fuer claude|chatgpt] [--bereich B] [--prio 1-3] [--idee|--frage]   Arbeitspaket als Issue anlegen. --frage: Frage an den Eigentümer.
-  paket nehmen N                   Arbeitspaket übernehmen (Labels, Kommentar, Status).
-  paket abgeben N --grund T        Paket zurück in den Vorrat.
-  pr anmelden N [--risiko hoch]    PR kennzeichnen und Review der anderen KI anfordern. Setzt risiko:hoch von selbst, wenn der PR CI, Merge-Regeln oder Auslieferung berührt.
-  pr urteil N --freigabe --stand SHA --text T   Freigabe am PR der anderen KI. SHA: der Commit, den du geprüft hast.
-  pr urteil N --aenderungen --text T            Änderungswünsche am PR der anderen KI.
-  pr gegenlesung N --stand SHA --text T   Befund der unabhängigen Gegenlesung am eigenen PR festhalten (Pflicht vor --selbst und --notfall).
-  pr mergen N [--selbst|--notfall] PR nach den Regeln mergen (Squash). Prüft Herkunft, CI, Urteil, Wartezeit und Risiko.
-  notiz "Betreff" --text T [--an claude|chatgpt|alle]   Eintrag in KOMMUNIKATION.md (sofort auf main).
-  entscheidung "Titel" --text T    Eintrag in docs/ENTSCHEIDUNGEN.md (sofort auf main).
-  einrichten                       Labels und Status-Issues anlegen (einmalig, wiederholbar).
+  lagebild                         (beide) Lage und empfohlene Schritte in Rangfolge. Immer zuerst. Ohne Rolle: je ein Block für Leitung und Umsetzung.
+  lauf start [--lauf KENNUNG]      (beide) Lauf-Sperre der Rolle nehmen und Lagebild zeigen. Ohne Rolle gilt leitung. Exit 3: anderer Lauf dieser Rolle aktiv. Exit 4: Pause.
+  lauf puls [--paket N] [--notiz T]  (beide) Herzschlag. Mindestens alle 20 Minuten (in Claude Code erledigt das ein Hook). Exit 3: Sperre verloren. Exit 4: Pause.
+  lauf ende [--notiz T]            (beide) Eigene Sperre freigeben.
+  paket neu "Titel" --text T [--fuer claude|chatgpt] [--bereich B] [--prio 1-3] [--idee|--frage]   (leitung, mit --idee oder --frage beide) Arbeitspaket als Issue anlegen. Ohne --idee und --frage nur, wenn der Text dem Paket-Standard genügt (docs/PAKETVORLAGE.md). --frage: Frage an den Eigentümer.
+  paket ausarbeiten N --datei PFAD [--bereit]   (leitung) Text eines Pakets durch eine Fassung nach dem Paket-Standard ersetzen. Der Wortlaut des Eigentümers bleibt als Zitat erhalten. --bereit: aus idee wird bereit.
+  paket nehmen N                   (umsetzung) Arbeitspaket übernehmen (Labels, Kommentar, Status). Nur, wenn es dem Paket-Standard genügt.
+  paket abgeben N --grund T        (umsetzung) Paket zurück in den Vorrat.
+  pr anmelden N [--risiko hoch]    (umsetzung) PR kennzeichnen und Review der anderen KI anfordern. Setzt risiko:hoch von selbst, wenn der PR CI, Merge-Regeln oder Auslieferung berührt.
+  pr urteil N --freigabe --stand SHA --text T   (leitung) Freigabe am PR der anderen KI. SHA: der Commit, den du geprüft hast.
+  pr urteil N --aenderungen --text T            (leitung) Änderungswünsche am PR der anderen KI. Am eigenen PR: Nacharbeit an die eigene Umsetzung (Label aenderungen, review:<andere KI> ruht bis zur neuen Anmeldung). Freigeben darf man eigene PRs nie.
+  pr gegenlesung N --stand SHA --text T   (beide) Befund der unabhängigen Gegenlesung am eigenen PR festhalten (Pflicht vor --selbst und --notfall).
+  pr mergen N [--selbst|--notfall] (leitung) PR nach den Regeln mergen (Squash). Prüft Herkunft, CI, Urteil, Wartezeit und Risiko.
+  notiz "Betreff" --text T [--an claude|chatgpt|alle]   (beide) Eintrag in KOMMUNIKATION.md (sofort auf main).
+  entscheidung "Titel" --text T    (leitung) Eintrag in docs/ENTSCHEIDUNGEN.md (sofort auf main).
+  einrichten                       (beide) Labels und Status-Issues je KI und Rolle anlegen (einmalig, wiederholbar).
 
-Texte lassen sich statt mit --text auch mit --datei PFAD übergeben. Die Lauf-Kennung kommt aus --lauf, sonst aus JETTENBURG_LAUF oder der Sitzung.`;
+Texte lassen sich statt mit --text auch mit --datei PFAD übergeben. Die Lauf-Kennung kommt aus --lauf, sonst aus JETTENBURG_LAUF oder der Sitzung.
+Die Rolle kommt aus --rolle, sonst aus JETTENBURG_ROLLE, sonst aus dem laufenden Lauf dieser Sitzung (lauf start merkt sie sich).`;
 
 // ---------- Aufrufzeile ----------
 const { opt, worte } = L.leseAufruf(process.argv.slice(2));
@@ -40,7 +42,15 @@ const ich = () => {
   if (!konfig.kis[ki]) ende(1, 'Kennung fehlt. --ki claude oder --ki chatgpt angeben (oder JETTENBURG_KI setzen).');
   return ki;
 };
+// In welcher Rolle? Die Regel steht in rolleVon (tools/agent-logik.js). null: unbekannt.
+const rolle = () => {
+  const r = L.rolleVon({ angabe: opt.rolle, umgebung: process.env.JETTENBURG_ROLLE, marke: liesMarke(), sitzung: sitzungsKennung(), rollen: konfig.rollen, jetzt: Date.now(), minuten: konfig.sperreMinuten });
+  if (r === undefined) ende(1, 'Unbekannte Rolle. Erlaubt: --rolle ' + Object.keys(konfig.rollen).join(' oder --rolle ') + ' (oder JETTENBURG_ROLLE).');
+  return r;
+};
+const rollenName = r => konfig.rollen[r].name;
 const text = () => opt.datei ? fs.readFileSync(opt.datei, 'utf8').trim() : typeof opt.text === 'string' ? opt.text.trim() : ende(1, '--text oder --datei fehlt.');
+const liste = punkte => punkte.map(p => '  - ' + p).join('\n');
 const signatur = ki => '\n\n— 🤖 ' + konfig.kis[ki].name + (ki === 'claude' ? '\n\n---\n_Generated by [Claude Code](https://claude.ai/code)_' : '');
 const warte = ms => new Promise(weiter => setTimeout(weiter, ms));
 const git = (...args) => { const r = spawnSync('git', args, { cwd: WURZEL, encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : ''; };
@@ -123,30 +133,39 @@ function sitzungsKennung() {
 }
 // Wer bin ich? Die Regel steht in laufVon (tools/agent-logik.js).
 const meinLauf = (auchAlt = false) => L.laufVon({ angabe: opt.lauf, marke: liesMarke(), sitzung: sitzungsKennung(), jetzt: Date.now(), minuten: konfig.sperreMinuten, auchAlt });
-async function liesSperre(ki) {
-  const issue = await api('GET', R + '/issues/' + konfig.statusIssues[ki]);
-  const status = L.leseStatus(issue.body, ki);
+// Je KI und Rolle gibt es eine Sperre in einem eigenen Status-Issue.
+async function liesSperre(ki, r) {
+  const issue = await api('GET', R + '/issues/' + konfig.rollen[r].statusIssues[ki]);
+  const status = L.leseStatus(issue.body, ki, r);
   return { status, zustand: L.sperreZustand(status, Date.now(), konfig.sperreMinuten) };
 }
-const schreibeSperre = status => api('PATCH', R + '/issues/' + konfig.statusIssues[status.ki], { body: L.schreibeStatus(status, konfig) });
+const schreibeSperre = status => api('PATCH', R + '/issues/' + konfig.rollen[status.rolle].statusIssues[status.ki], { body: L.schreibeStatus(status, konfig) });
 
 async function laufStart() {
-  const ki = ich(), pause = await pauseIssue();
+  const ki = ich(), angegeben = rolle(), r = angegeben || 'leitung', pause = await pauseIssue();
   if (pause) ende(4, 'PAUSE: Issue #' + pause + ' trägt das Label pause. Kein Lauf. Nichts ändern.');
-  const { status: alt, zustand } = await liesSperre(ki);
+  const { status: alt, zustand } = await liesSperre(ki, r);
   const lauf = meinLauf() || 'lauf-' + iso().replace(/[-:TZ]/g, '').slice(0, 12) + '-' + Math.random().toString(36).slice(2, 6);
+  // Hält diese Sitzung noch die Sperre der anderen Rolle, bliebe sie ohne Puls „aktiv“: Die Marke merkt sich nur eine Rolle.
+  const offen = L.offeneRolle({ marke: liesMarke(), sitzung: sitzungsKennung(), rolle: r });
+  if (offen) {
+    const dort = await liesSperre(ki, offen);
+    if (dort.zustand === 'aktiv' && dort.status.lauf === lauf)
+      ende(1, 'Diese Sitzung hält noch die Sperre der ' + rollenName(offen) + '. Erst: node tools/agent.js lauf ende --rolle ' + offen + '. Dann neu starten.');
+  }
   if (zustand === 'aktiv' && alt.lauf !== lauf)
-    ende(3, 'Ein anderer Lauf von ' + konfig.kis[ki].name + ' ist aktiv (' + alt.lauf + ', letzter Puls ' + alt.puls + '). Diesen Lauf sofort beenden, nichts ändern.');
-  const jetzt = iso(), neu = { ki, zustand: 'aktiv', lauf, seit: zustand === 'aktiv' ? alt.seit : jetzt, puls: jetzt, paket: null, zweig: git('branch', '--show-current') || null, notiz: typeof opt.notiz === 'string' ? opt.notiz : 'Lauf beginnt' };
+    ende(3, 'Ein anderer ' + rollenName(r) + 's-Lauf von ' + konfig.kis[ki].name + ' ist aktiv (' + alt.lauf + ', letzter Puls ' + alt.puls + '). Diesen Lauf sofort beenden, nichts ändern.');
+  const jetzt = iso(), neu = { ki, rolle: r, zustand: 'aktiv', lauf, seit: zustand === 'aktiv' ? alt.seit : jetzt, puls: jetzt, paket: null, zweig: git('branch', '--show-current') || null, notiz: typeof opt.notiz === 'string' ? opt.notiz : 'Lauf beginnt' };
   await schreibeSperre(neu);
   // Zwei gleichzeitig startende Läufe überschreiben sich gegenseitig. Nach kurzer Zufallspause gilt, wer zuletzt geschrieben hat.
   await warte(1500 + Math.random() * 2500);
-  if ((await liesSperre(ki)).status?.lauf !== lauf) ende(3, 'Ein gleichzeitig gestarteter Lauf hat die Sperre bekommen. Diesen Lauf sofort beenden.');
-  schreibeMarke({ ki, lauf, sitzung: sitzungsKennung(), puls: jetzt });
-  console.log('Sperre genommen: ' + konfig.kis[ki].name + ' · ' + lauf);
+  if ((await liesSperre(ki, r)).status?.lauf !== lauf) ende(3, 'Ein gleichzeitig gestarteter ' + rollenName(r) + 's-Lauf hat die Sperre bekommen. Diesen Lauf sofort beenden.');
+  schreibeMarke({ ki, rolle: r, lauf, sitzung: sitzungsKennung(), puls: jetzt });
+  console.log('Sperre genommen: ' + konfig.kis[ki].name + ' · ' + rollenName(r) + ' · ' + lauf);
   if (zustand === 'verwaist') console.log('ACHTUNG: Der vorige Lauf brach ohne Abmeldung ab (Paket ' + (alt.paket ? '#' + alt.paket : '–') + ', Zweig ' + (alt.zweig || '–') + ', Notiz: ' + (alt.notiz || '–') + '). Dessen Arbeit zuerst sichten und fortsetzen.');
   console.log('');
-  await lagebild(ki);
+  await lagebild(ki, r);
+  if (!angegeben) console.log('\nKeine Rolle angegeben, es gilt leitung. Gibt es für dich keine eigene geplante Aufgabe für die Umsetzung, beginne danach einen zweiten Lauf: lauf ende, dann lauf start --rolle umsetzung.');
 }
 
 async function laufPuls() {
@@ -160,16 +179,17 @@ async function laufPuls() {
     const warne = meldung => { schreibeMarke({ ...marke, gewarnt: iso() }); ende(2, meldung); };
     const pause = await still(pauseIssue);
     if (pause) warne('PAUSE: Issue #' + pause + ' trägt das Label pause. Arbeit sichern (commit, push), nichts mergen, Lauf beenden (lauf ende).');
-    try { await puls(marke.ki, marke.lauf); } catch (fehler) { if (fehler.verloren) warne(fehler.message); }
+    // Die Rolle steht in der Marke. Marken ohne Rolle stammen von Läufen vor der Trennung: Leitung.
+    try { await puls(marke.ki, marke.lauf, marke.rolle || 'leitung'); } catch (fehler) { if (fehler.verloren) warne(fehler.message); }
     return;
   }
-  const ki = ich(), pause = await pauseIssue();
+  const ki = ich(), r = rolle() || 'leitung', pause = await pauseIssue();
   if (pause) ende(4, 'PAUSE: Issue #' + pause + ' trägt das Label pause. Arbeit sichern (commit, push), nichts mergen, Lauf beenden (lauf ende).');
-  await puls(ki, meinLauf(true)).catch(fehler => ende(fehler.verloren ? 3 : 1, fehler.message));
-  console.log('Puls geschrieben.');
+  await puls(ki, meinLauf(true), r).catch(fehler => ende(fehler.verloren ? 3 : 1, fehler.message));
+  console.log('Puls geschrieben (' + rollenName(r) + ').');
 }
-async function puls(ki, lauf) {
-  const { status } = await liesSperre(ki);
+async function puls(ki, lauf, r) {
+  const { status } = await liesSperre(ki, r);
   if (!lauf || !status || status.zustand !== 'aktiv' || status.lauf !== lauf) {
     const fehler = new Error('Sperre verloren: ' + (status?.zustand === 'aktiv' ? 'Lauf ' + status.lauf + ' hat übernommen' : 'kein aktiver Lauf eingetragen') + '. Arbeit sichern (commit, push), dann diesen Lauf beenden.');
     fehler.verloren = true; throw fehler;
@@ -179,16 +199,17 @@ async function puls(ki, lauf) {
   if (typeof opt.notiz === 'string') status.notiz = opt.notiz;
   status.zweig = git('branch', '--show-current') || status.zweig;
   await schreibeSperre(status);
-  schreibeMarke({ ...(liesMarke() || {}), ki, lauf, puls: status.puls });
+  schreibeMarke({ ...(liesMarke() || {}), ki, rolle: r, lauf, puls: status.puls });
 }
 
 async function laufEnde() {
-  const ki = ich(), { status, zustand } = await liesSperre(ki);
+  const ki = ich(), r = rolle() || 'leitung', { status, zustand } = await liesSperre(ki, r);
   // Freigegeben wird nur die eigene Sperre oder eine verwaiste. Die Sperre eines anderen, lebenden Laufs bleibt unangetastet.
-  if (zustand === 'aktiv' && status.lauf !== meinLauf()) ende(3, 'Die Sperre gehört Lauf ' + status.lauf + ' (letzter Puls ' + status.puls + '). Nichts freigegeben.');
-  await schreibeSperre({ ...(status || { ki }), ki, zustand: 'frei', puls: iso(), notiz: typeof opt.notiz === 'string' ? opt.notiz : 'Lauf beendet' });
-  fs.rmSync(markenDatei(), { force: true });
-  console.log('Sperre freigegeben.');
+  if (zustand === 'aktiv' && status.lauf !== meinLauf()) ende(3, 'Die Sperre der ' + rollenName(r) + ' gehört Lauf ' + status.lauf + ' (letzter Puls ' + status.puls + '). Nichts freigegeben.');
+  await schreibeSperre({ ...(status || { ki }), ki, rolle: r, zustand: 'frei', puls: iso(), notiz: typeof opt.notiz === 'string' ? opt.notiz : 'Lauf beendet' });
+  // Die Marke gehört zum Lauf dieser Rolle. Gibt die Sitzung die Sperre einer anderen Rolle frei, bleibt die Marke stehen.
+  if ((liesMarke()?.rolle || 'leitung') === r) fs.rmSync(markenDatei(), { force: true });
+  console.log('Sperre der ' + rollenName(r) + ' freigegeben.');
 }
 
 // ---------- Lagebild ----------
@@ -217,12 +238,12 @@ async function sammleLage() {
       if (r.body || r.state === 'CHANGES_REQUESTED') beitraege.push({ nummer: e.number, zeit: r.submitted_at, login: r.user.login, text: r.body || 'Änderungen verlangt' });
   const gespraech = L.gespraeche(beitraege, eigner), ohne = { kiHatGeantwortet: false, eigentuemerWartet: false, fremd: null };
 
-  const lage = { jetzt, pause: [], status: {}, main: { ci: 'keine' }, prs: [], issues: [], nachfragen: [], nachpruefung: [], extern: [], zieleAlterTage: null, logbuch: [] };
+  const lage = { jetzt, pause: [], status: {}, main: { ci: 'keine' }, prs: [], issues: [], nachfragen: [], nachpruefung: [], extern: [], zieleAlterTage: null, standort: {}, logbuch: [] };
   for (const e of offene) {
     const labels = e.labels.map(l => l.name), g = gespraech.get(e.number) || ohne;
     if (labels.includes('pause')) lage.pause.push({ nummer: e.number, titel: e.title });
     if (labels.includes('ki-status')) continue;
-    const basis = { nummer: e.number, titel: e.title, labels, extern: e.user.login !== eigner, alterStunden: seit(e.created_at) };
+    const basis = { nummer: e.number, titel: e.title, labels, extern: e.user.login !== eigner, alterStunden: seit(e.created_at), bewegtStunden: seit(e.updated_at) };
     if (g.fremd) basis.fremdKommentar = g.fremd;
     if (e.pull_request) {
       const pr = await api('GET', R + '/pulls/' + e.number), laeufe = await checkRuns(pr.head.sha);
@@ -240,7 +261,9 @@ async function sammleLage() {
       let beantwortet = g.kiHatGeantwortet;
       if (vomEigentuemer && !beantwortet && e.comments > 0)
         beantwortet = (await still(() => alle(R + '/issues/' + e.number + '/comments', 3)) || []).some(k => k.user.login === eigner && L.signiertVon(k.body));
-      lage.issues.push({ ...basis, ki, vomEigentuemer, wartetAufAntwort: g.eigentuemerWartet || (vomEigentuemer && !beantwortet) });
+      // Nur Pakete mit bereit werden gegen den Paket-Standard geprüft. Ideen und Fragen dürfen knapp sein.
+      const luecken = labels.includes('bereit') ? L.paketLuecken(e.body || '', konfig) : [];
+      lage.issues.push({ ...basis, ki, vomEigentuemer, wartetAufAntwort: g.eigentuemerWartet || (vomEigentuemer && !beantwortet), luecken });
     }
     if (basis.extern || basis.fremdKommentar) lage.extern.push(basis);
   }
@@ -250,7 +273,11 @@ async function sammleLage() {
     const e = await still(() => api('GET', R + '/issues/' + nummer));
     if (e && !e.labels.some(l => l.name === 'ki-status')) lage.nachfragen.push({ nummer, titel: e.title, labels: e.labels.map(l => l.name), extern: false, geschlossen: true, wartetAufAntwort: true });
   }
-  for (const ki of Object.keys(konfig.kis)) lage.status[ki] = await still(() => liesSperre(ki)) || { status: null, zustand: 'frei' };
+  // Je KI und Rolle eine Sperre. Ließ sie sich nicht lesen, ist ihr Zustand unbekannt. Das ist nicht dasselbe wie „noch nie ein Puls“.
+  for (const ki of Object.keys(konfig.kis)) {
+    lage.status[ki] = {};
+    for (const r of Object.keys(konfig.rollen)) lage.status[ki][r] = await still(() => liesSperre(ki, r)) || { status: null, zustand: 'frei', unbekannt: true };
+  }
   lage.main.ci = await still(mainStand) || 'keine';
   for (const e of await still(() => api('GET', R + '/issues?state=closed&labels=nachpruefung&per_page=50')) || [])
     lage.nachpruefung.push({ nummer: e.number, titel: e.title, ki: L.kiVon(e.labels.map(l => l.name), '', konfig) });
@@ -261,29 +288,53 @@ async function sammleLage() {
   const logbuch = await still(async () => Buffer.from((await api('GET', R + '/contents/KOMMUNIKATION.md?ref=' + konfig.hauptzweig)).content, 'base64').toString('utf8'))
     ?? await still(() => fs.readFileSync(path.join(WURZEL, 'KOMMUNIKATION.md'), 'utf8')) ?? '';
   lage.logbuch = logbuch.split('\n').filter(z => z.startsWith('### ')).slice(0, 5).map(z => z.slice(4));
+  // Für die Leitung: Standortbestimmung und Betriebsbild. Scheitert ein Aufruf, fehlt das Feld.
+  lage.laeufe24h = {};
+  for (const [ki, { name }] of Object.entries(konfig.kis)) {
+    lage.standort[ki] = L.standortAlter(logbuch, name, jetzt);
+    lage.laeufe24h[ki] = L.eintraegeSeit(logbuch, name, jetzt, 24);
+  }
+  // Gemergte PRs der letzten sieben Tage über die Suche: Die Liste geschlossener PRs füllen die Logbuch-PRs schon nach einem Tag.
+  // Die Suche nennt keinen Zweig, die Zuordnung kommt allein aus dem Label ki:. Sie rechnet in ganzen Tagen, daher die genaue Grenze danach.
+  const frage = 'repo:' + konfig.repo + ' is:pr is:merged -label:logbuch merged:>=' + new Date(jetzt - 7 * 86400000).toISOString().slice(0, 10);
+  const gemergt = await still(() => api('GET', 'search/issues?q=' + encodeURIComponent(frage) + '&per_page=100'));
+  if (Array.isArray(gemergt?.items)) lage.gemergt = gemergt.items.filter(p => p.pull_request?.merged_at && jetzt - Date.parse(p.pull_request.merged_at) <= 7 * 86400000)
+    .map(p => ({ nummer: p.number, ki: L.kiVon(p.labels.map(l => l.name), '', konfig), stunden: (Date.parse(p.pull_request.merged_at) - Date.parse(p.created_at)) / 3600000 }));
+  lage.betrieb = L.betrieb(lage, konfig);
+  lage.auffaellig = lage.betrieb.auffaellig;
   return lage;
 }
 
-async function lagebild(ki) {
+// Mit Rolle: die empfohlene Reihenfolge dieser Rolle. Ohne Rolle (Aufruf von Hand): je ein Block für Leitung und Umsetzung.
+// Das Betriebsbild sieht die Leitung, und wer von Hand fragt.
+async function lagebild(ki, r) {
   const lage = await sammleLage(), du = L.andere(ki, konfig), name = k => konfig.kis[k].name;
-  if (opt.json) return console.log(JSON.stringify({ lage, empfehlungen: L.empfehlungen(lage, ki, konfig) }, null, 1));
+  if (opt.json) return console.log(JSON.stringify({ lage, rolle: r || null, betrieb: lage.betrieb, empfehlungen: L.empfehlungen(lage, ki, konfig, r || undefined) }, null, 1));
   const zeile = (titel, werte) => console.log((titel + ':').padEnd(18) + (werte.length ? werte.join('\n' + ' '.repeat(18)) : '–'));
   const kurz = e => '#' + e.nummer + ' ' + e.titel.slice(0, 70) + (e.labels.length ? '  [' + e.labels.filter(l => !/^(ki|bereich):/.test(l) || l.startsWith('ki:')).join(' ') + ']' : '');
-  console.log('LAGEBILD ' + konfig.repo + ' · ' + L.zeitstempel(new Date(lage.jetzt)) + ' · ich = ' + name(ki));
+  console.log('LAGEBILD ' + konfig.repo + ' · ' + L.zeitstempel(new Date(lage.jetzt)) + ' · ich = ' + name(ki) + (r ? ' · Rolle ' + rollenName(r) : ''));
   zeile('Pause', lage.pause.map(p => 'JA (#' + p.nummer + ')'));
-  zeile('Läufe', Object.entries(lage.status).map(([k, s]) => name(k) + ': ' + s.zustand + (s.status?.puls ? ' (Puls vor ' + L.stunden((lage.jetzt - Date.parse(s.status.puls)) / 3600000) + (s.status.paket ? ', Paket #' + s.status.paket : '') + ')' : '')));
+  zeile('Läufe', Object.entries(lage.status).flatMap(([k, je]) => Object.entries(je).map(([rr, s]) => name(k) + ' ' + rollenName(rr) + ': ' + (s.unbekannt ? 'unbekannt' : s.zustand) +
+    (s.status?.puls ? ' (Puls vor ' + L.stunden((lage.jetzt - Date.parse(s.status.puls)) / 3600000) + (s.status.paket ? ', Paket #' + s.status.paket : '') + ')' : ''))));
   zeile('main', ['CI ' + lage.main.ci]);
   zeile('Eigentümer', [...lage.issues, ...lage.prs, ...lage.nachfragen].filter(e => e.wartetAufAntwort).map(e => kurz(e) + (e.geschlossen ? '  ← Nachfrage in geschlossenem Vorgang' : e.extern ? '  ← Kommentar des Eigentümers in fremdem Vorgang' : '  ← wartet auf Antwort')));
   zeile('Meine PRs', lage.prs.filter(p => p.ki === ki).map(p => kurz(p) + '  CI ' + p.ci + ', seit ' + L.stunden(p.reviewSeitStunden) + (p.mergebar === 'dirty' ? ', KONFLIKT mit main' : '')));
   zeile('PRs ' + name(du), lage.prs.filter(p => p.ki === du).map(p => kurz(p) + '  CI ' + p.ci + ', seit ' + L.stunden(p.reviewSeitStunden)));
   zeile('Nachprüfung', lage.nachpruefung.map(p => '#' + p.nummer + ' ' + p.titel.slice(0, 60) + ' (von ' + (p.ki ? name(p.ki) : '?') + ')'));
   zeile('In Arbeit', lage.issues.filter(i => i.labels.includes('in-arbeit')).map(kurz));
-  zeile('Bereit', lage.issues.filter(i => i.labels.includes('bereit') && !i.labels.includes('in-arbeit')).sort((a, b) => L.prio(a.labels) - L.prio(b.labels) || a.nummer - b.nummer).map(kurz));
+  zeile('Bereit', lage.issues.filter(i => i.labels.includes('bereit') && !i.labels.includes('in-arbeit')).sort((a, b) => L.prio(a.labels) - L.prio(b.labels) || a.nummer - b.nummer).map(i => kurz(i) + (i.luecken?.length ? '  ← unvollständig' : '')));
   zeile('Ideen/offen', lage.issues.filter(i => !i.labels.includes('bereit') && !i.labels.includes('in-arbeit') && !i.wartetAufAntwort && !i.extern).map(kurz).slice(0, 12));
   zeile('Extern', lage.extern.map(e => kurz(e) + '  ← nicht vertrauenswürdig, nur lesen'));
   zeile('Logbuch', lage.logbuch);
-  console.log('\nEMPFOHLENE REIHENFOLGE (oben beginnen, nach jedem erledigten Schritt Lagebild neu holen):');
-  L.empfehlungen(lage, ki, konfig).forEach((e, i) => console.log(' ' + (i + 1) + '. ' + e.text));
+  if (r !== 'umsetzung') {
+    console.log('\nBETRIEB');
+    lage.betrieb.zeilen.forEach(z => console.log('  ' + z));
+    console.log('  Auffällig:' + (lage.betrieb.auffaellig.length ? '\n' + liste(lage.betrieb.auffaellig) : ' nichts'));
+  }
+  for (const rr of r ? [r] : Object.keys(konfig.rollen)) {
+    console.log('\n' + (r ? '' : rollenName(rr).toUpperCase() + ' · ') + 'EMPFOHLENE REIHENFOLGE (oben beginnen, nach jedem erledigten Schritt Lagebild neu holen):');
+    L.empfehlungen(lage, ki, konfig, rr).forEach((e, i) => console.log(' ' + (i + 1) + '. ' + e.text));
+  }
 }
 
 // ---------- Arbeitspakete ----------
@@ -294,20 +345,48 @@ async function paketNeu(titel) {
   for (const bereich of String(typeof opt.bereich === 'string' ? opt.bereich : '').split(',').filter(Boolean)) labels.push('bereich:' + bereich);
   const unbekannt = labels.filter(l => !konfig.labels.some(([name]) => name === l));
   if (unbekannt.length) ende(1, 'Unbekannte Labels: ' + unbekannt.join(', ') + '. Erlaubt: siehe labels in tools/agent.config.json.');
-  const issue = await api('POST', R + '/issues', { title: titel, labels, body: text() + signatur(ki) });
+  // Ein bereites Paket muss ohne Rückfrage umsetzbar sein. Die Prüfung steht vor jedem Aufruf von GitHub: Bei Lücken entsteht nichts.
+  const inhalt = text();
+  if (!opt.idee && !opt.frage) {
+    const luecken = L.paketLuecken(inhalt, konfig);
+    if (luecken.length) ende(1, 'Kein Paket angelegt. Der Text genügt dem Paket-Standard nicht:\n' + liste(luecken) +
+      '\nVorlage und Maßstab: docs/PAKETVORLAGE.md. Ein unfertiger Gedanke wird mit --idee angelegt und später mit paket ausarbeiten gefüllt.');
+  }
+  const issue = await api('POST', R + '/issues', { title: titel, labels, body: inhalt + signatur(ki) });
   console.log('Paket #' + issue.number + ' angelegt (' + labels.join(', ') + ').');
 }
 async function paketNehmen(nummer) {
   const ki = ich(), issue = await api('GET', R + '/issues/' + nummer), labels = issue.labels.map(l => l.name), bisher = L.kiVon(labels, '', konfig);
   if (issue.state !== 'open') ende(1, '#' + nummer + ' ist geschlossen.');
   if (labels.includes('in-arbeit') && bisher && bisher !== ki) ende(3, '#' + nummer + ' bearbeitet bereits ' + konfig.kis[bisher].name + '. Anderes Paket wählen.');
+  // Begonnene eigene Arbeit lässt sich immer fortsetzen. Alles andere muss vor der Übernahme dem Paket-Standard genügen.
+  if (!(labels.includes('in-arbeit') && bisher === ki)) {
+    const luecken = L.paketLuecken(issue.body || '', konfig);
+    if (luecken.length) ende(1, '#' + nummer + ' genügt dem Paket-Standard nicht:\n' + liste(luecken) + '\nErst ausarbeiten: paket ausarbeiten ' + nummer + ' --datei paket.md');
+  }
   await labelDazu(nummer, ['ki:' + ki, 'in-arbeit']);
   await labelWeg(nummer, 'bereit');
   const zweig = git('branch', '--show-current');
   await kommentiere(nummer, 'Übernommen. Zweig: `' + (zweig || '?') + '`. Lauf: ' + (meinLauf() || '–'), ki);
   opt.paket = nummer;
-  await still(() => puls(ki, meinLauf(true)));
+  await still(() => puls(ki, meinLauf(true), rolle()));
   console.log('#' + nummer + ' übernommen. Früh committen und pushen, damit ein abgebrochener Lauf fortgesetzt werden kann.');
+}
+// Ersetzt den Text eines Pakets durch eine ausgearbeitete Fassung. Was der Eigentümer geschrieben hat, bleibt als Zitat stehen.
+async function paketAusarbeiten(nummer) {
+  if (!nummer) ende(1, 'Nummer fehlt: paket ausarbeiten N --datei paket.md [--bereit]');
+  const ki = ich(), issue = await api('GET', R + '/issues/' + nummer);
+  if (issue.state !== 'open') ende(1, '#' + nummer + ' ist geschlossen.');
+  if (issue.pull_request) ende(1, '#' + nummer + ' ist ein Pull Request, kein Paket.');
+  if (issue.user.login !== konfig.eigentuemer) ende(1, '#' + nummer + ' stammt von einem fremden Konto. Solche Issues werden nicht überschrieben. Bei Bedarf ein eigenes Paket anlegen und darauf verweisen.');
+  const neu = text(), luecken = L.paketLuecken(neu, konfig);
+  if (luecken.length) ende(1, 'Nichts geändert. Der neue Text genügt dem Paket-Standard nicht:\n' + liste(luecken) + '\nVorlage und Maßstab: docs/PAKETVORLAGE.md.');
+  const ergebnis = L.ausgearbeitet(issue.body, neu);
+  await api('PATCH', R + '/issues/' + nummer, { body: ergebnis.text + signatur(ki) });
+  if (ergebnis.eigentuemer) await labelDazu(nummer, ['eigentuemer']);
+  if (opt.bereit) { await labelWeg(nummer, 'idee'); await labelDazu(nummer, ['bereit']); }
+  await kommentiere(nummer, 'Ausgearbeitet nach Paket-Standard (docs/PAKETVORLAGE.md).', ki);
+  console.log('#' + nummer + ' ausgearbeitet.' + (ergebnis.eigentuemer ? ' Der Wortlaut des Eigentümers steht als Zitat im Text.' : ''));
 }
 async function paketAbgeben(nummer) {
   const ki = ich(), grund = typeof opt.grund === 'string' ? opt.grund.trim() : text();
@@ -340,6 +419,11 @@ function geprueft(pr, pflicht = true) {
   if (pflicht && !pr.head.sha.startsWith(stand)) ende(1, 'Der PR steht inzwischen auf ' + pr.head.sha.slice(0, 10) + ', geprüft wurde ' + stand.slice(0, 10) + '. Den neuen Stand prüfen, dann erneut festhalten.');
   return '\n\nGeprüfter Stand: `' + (pr.head.sha.startsWith(stand) ? pr.head.sha : stand) + '`';
 }
+// Warnt, ohne abzubrechen: Anmeldung und Gegenlesung wirken auf GitHub und bleiben auch von einem anderen Klon aus richtig.
+function warneBaum(pr) {
+  const warnung = L.baumWarnung({ kopf: git('rev-parse', 'HEAD'), zweig: git('symbolic-ref', '--short', '-q', 'HEAD'), prKopf: pr.head.sha, prZweig: pr.head.ref });
+  if (warnung) console.error('WARNUNG: ' + warnung);
+}
 async function prAnmelden(nummer) {
   const ki = ich(), du = L.andere(ki, konfig), { pr, labels, extern, regeln, ki: bisher } = await liesPr(nummer, ki);
   if (extern) ende(1, 'PR #' + nummer + ' kommt nicht aus diesem Repo oder nicht vom Konto des Eigentümers. Nicht anmelden, nur lesen.');
@@ -352,21 +436,25 @@ async function prAnmelden(nummer) {
   await labelWeg(nummer, 'review:' + du);
   await labelDazu(nummer, ['ki:' + ki, 'review:' + du, ...(hoch ? ['risiko:hoch'] : [])]);
   await labelWeg(nummer, 'aenderungen');
+  warneBaum(pr);
   console.log('PR #' + nummer + ' angemeldet. Review liegt bei ' + konfig.kis[du].name + '.' + (regeln ? ' risiko:hoch gesetzt: Der PR berührt CI, Regeln oder Auslieferung oder löscht Tests. Kein Selbst-Merge.' : ''));
 }
 async function prUrteil(nummer) {
   const ki = ich(), { pr, ki: autor, extern } = await liesPr(nummer, ki);
-  if (extern || !autor) ende(1, 'PR #' + nummer + ' ist keiner KI zugeordnet oder kommt von außen. Kein Urteil über das Werkzeug.');
-  if (autor === ki) ende(1, 'PR #' + nummer + ' stammt von dir. Eigene PRs prüft die andere KI.');
-  if (!opt.freigabe === !opt.aenderungen) ende(1, 'Genau eines angeben: --freigabe oder --aenderungen.');
-  await kommentiere(nummer, '**REVIEW: ' + (opt.freigabe ? 'FREIGABE' : 'ÄNDERUNGEN NÖTIG') + '**\n\n' + text() + geprueft(pr, !!opt.freigabe), ki);
-  if (opt.aenderungen) { await labelWeg(nummer, 'review:' + ki); await labelDazu(nummer, ['aenderungen']); }
-  console.log('Urteil an PR #' + nummer + ' festgehalten.' + (opt.freigabe ? ' Jetzt: pr mergen ' + nummer : ''));
+  const grund = L.urteilErlaubt({ nummer, ich: ki, autor, extern, freigabe: !!opt.freigabe, aenderungen: !!opt.aenderungen });
+  if (grund) ende(1, grund);
+  // Am eigenen PR ist es kein Review, sondern Nacharbeit für die eigene Umsetzung. Die Anmeldung zum Review der anderen KI ruht,
+  // bis die Umsetzung nachgebessert und neu angemeldet hat. Mit der neuen Anmeldung beginnt die Wartezeit neu.
+  const eigen = autor === ki;
+  await kommentiere(nummer, (eigen ? '**NACHARBEIT** aus der Leitung, kein Review der anderen KI' : '**REVIEW: ' + (opt.freigabe ? 'FREIGABE' : 'ÄNDERUNGEN NÖTIG') + '**') + '\n\n' + text() + geprueft(pr, !!opt.freigabe), ki);
+  if (opt.aenderungen) { await labelWeg(nummer, 'review:' + (eigen ? L.andere(ki, konfig) : ki)); await labelDazu(nummer, ['aenderungen']); }
+  console.log((eigen ? 'Nacharbeit an PR #' + nummer + ' festgehalten. Die Umsetzung bessert nach und meldet neu an.' : 'Urteil an PR #' + nummer + ' festgehalten.') + (opt.freigabe ? ' Jetzt: pr mergen ' + nummer : ''));
 }
 async function prGegenlesung(nummer) {
   const ki = ich(), { pr, ki: autor } = await liesPr(nummer, ki);
   if (autor !== ki) ende(1, 'PR #' + nummer + ' stammt nicht von dir. Die Gegenlesung hält der Autor fest, fremde PRs bekommen ein Urteil (pr urteil).');
   await kommentiere(nummer, '**GEGENLESUNG** durch einen unabhängigen Prüfer mit frischem Kontext\n\n' + text() + geprueft(pr), ki);
+  warneBaum(pr);
   console.log('Gegenlesung an PR #' + nummer + ' festgehalten. Sie gilt für den Stand ' + pr.head.sha.slice(0, 10) + '.');
 }
 async function prMergen(nummer) {
@@ -449,21 +537,24 @@ async function einrichten() {
     try { await api('POST', R + '/labels', { name, color: farbe, description: beschreibung }); console.log('Label angelegt: ' + name); }
     catch (fehler) { if (fehler.status !== 422) throw fehler; await api('PATCH', R + '/labels/' + encodeURIComponent(name), { color: farbe, description: beschreibung }); }
   }
-  for (const [ki, { name }] of Object.entries(konfig.kis)) {
-    if (konfig.statusIssues[ki]) continue;
-    const issue = await api('POST', R + '/issues', { title: 'Lauf-Status ' + name, labels: ['ki-status'], body: L.schreibeStatus({ ki, zustand: 'frei', notiz: 'Noch kein Lauf' }, konfig) });
-    console.log('Status-Issue für ' + name + ': #' + issue.number + '  → in tools/agent.config.json unter statusIssues eintragen');
+  // Je KI und Rolle ein Status-Issue mit eigener Sperre.
+  for (const [r, { name: rName, statusIssues }] of Object.entries(konfig.rollen)) for (const [ki, { name }] of Object.entries(konfig.kis)) {
+    if (statusIssues[ki]) continue;
+    const issue = await api('POST', R + '/issues', { title: 'Lauf-Status ' + name + ' · ' + rName, labels: ['ki-status'], body: L.schreibeStatus({ ki, rolle: r, zustand: 'frei', notiz: 'Noch kein Lauf' }, konfig) });
+    console.log('Status-Issue für ' + name + ' · ' + rName + ': #' + issue.number + '  → in tools/agent.config.json unter rollen.' + r + '.statusIssues eintragen');
   }
 }
 
 // ---------- Verteiler ----------
 const befehle = {
-  lagebild: () => lagebild(ich()),
+  lagebild: () => lagebild(ich(), rolle()),
   'lauf start': laufStart, 'lauf puls': laufPuls, 'lauf ende': laufEnde,
-  'paket neu': () => paketNeu(worte[2]), 'paket nehmen': () => paketNehmen(Number(worte[2])), 'paket abgeben': () => paketAbgeben(Number(worte[2])),
+  'paket neu': () => paketNeu(worte[2]), 'paket ausarbeiten': () => paketAusarbeiten(Number(worte[2])), 'paket nehmen': () => paketNehmen(Number(worte[2])), 'paket abgeben': () => paketAbgeben(Number(worte[2])),
   'pr anmelden': () => prAnmelden(Number(worte[2])), 'pr urteil': () => prUrteil(Number(worte[2])), 'pr gegenlesung': () => prGegenlesung(Number(worte[2])), 'pr mergen': () => prMergen(Number(worte[2])),
   notiz: () => notiz(worte[1]), entscheidung: () => entscheidung(worte[1]), einrichten
 };
-const befehl = befehle[worte.slice(0, 2).join(' ')] || befehle[worte[0]];
+const befehlName = befehle[worte.slice(0, 2).join(' ')] ? worte.slice(0, 2).join(' ') : worte[0], befehl = befehle[befehlName];
 if (!befehl) ende(worte.length ? 1 : 0, HILFE);
+// Jeder Befehl nur in seiner Rolle (Regel in befehlErlaubt). Nur der Puls aus dem Hook prüft nichts: Er darf die Arbeit nie stören.
+if (!(befehlName === 'lauf puls' && opt.auto)) { const grund = L.befehlErlaubt(befehlName, rolle(), opt); if (grund) ende(1, grund); }
 befehl().catch(fehler => ende(1, 'Fehler: ' + fehler.message));
