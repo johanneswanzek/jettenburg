@@ -301,7 +301,7 @@ function mergeUrteil(e, konfig) {
   if (hoch && !fern) {
     if (weg) return nein('risiko:hoch: kein Selbst-Merge ' + (e.modus === 'notfall' ? 'mit --notfall' : 'ohne --selbst') + '. ' + ohneBeitrag(du, e.andereStillStunden) + ', nach der Abwesenheits-Regel (E-012) gilt nur --selbst.');
     if (!konfig.abwesenheit) return nein('risiko:hoch: kein Selbst-Merge. Review der anderen KI oder des Eigentümers abwarten.');
-    const zuletzt = Number.isFinite(e.andereStillStunden) ?'zuletzt vor ' + stunden(e.andereStillStunden) : 'letzter Beitrag unbekannt';
+    const zuletzt = Number.isFinite(e.andereStillStunden) ? 'zuletzt vor ' + stunden(e.andereStillStunden) : 'letzter Beitrag unbekannt';
     return nein('risiko:hoch: kein Selbst-Merge, solange von ' + du + ' Beiträge kommen (' + zuletzt + ', abwesend ab ' + konfig.abwesenheit.stunden + ' h). Review der anderen KI oder des Eigentümers abwarten.');
   }
   if (e.modus !== 'selbst' && e.modus !== 'notfall') return nein('Eigener PR. Erst nach abgelaufener Wartezeit und Gegenlesung mit --selbst, bei rotem main mit --notfall.');
