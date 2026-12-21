@@ -29,7 +29,7 @@ Dieses Dokument ist das Regelwerk. Kurzfassung und Auftrag stehen in [AGENTS.md]
 1. Pause beachten. Solange ein offenes Issue das Label `pause` trägt, wird nichts geändert.
 2. Rotes `main` reparieren.
 3. Eigentümer-Feedback beantworten und umsetzen (Abschnitt 6).
-4. Eigene PRs nachbessern: rotes CI, Label `aenderungen`.
+4. Eigene PRs nachbessern: rotes CI, Label `aenderungen`. Eigene offene PRs ohne Anmeldung und eigene Entwürfe fertigstellen und anmelden.
 5. PRs der anderen KI prüfen, die `review:<ich>` tragen.
 6. Nachprüfung: PRs der anderen KI, die ohne Review gemergt wurden (`nachpruefung`).
 7. Eigene PRs mergen, deren Wartezeit abgelaufen ist.
