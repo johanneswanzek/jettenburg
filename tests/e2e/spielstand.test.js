@@ -66,6 +66,10 @@ test('Neuladen setzt Stufe, Stationen, Ort, Blick, Auftragsbuch und Einstellunge
   await spiel.neuLaden();
   assert.equal(await page.evaluate(() => document.getElementById('label').textContent), 'Weitergehen', 'der Startknopf lädt zum Weitergehen ein');
   assert.equal(await page.evaluate(() => document.getElementById('fresh').hidden), false, '„Neu beginnen“ wird angeboten');
+  // Der Blick wird vor dem Betreten verglichen. Kopfloses Chromium meldet beim Erteilen der Zeigersperre
+  // gelegentlich eine Mausbewegung, die die Figur nach dem Klick auf den Startknopf dreht.
+  const geladen = await spiel.zustand();
+  assert.deepEqual({ yaw: geladen.spieler.yaw, pitch: geladen.spieler.pitch }, { yaw: 2.345, pitch: -.21 }, 'Blickrichtung bleibt');
   await spiel.betreten();
   const nachher = await spiel.zustand();
   assert.equal(nachher.stage, 4);
@@ -73,7 +77,6 @@ test('Neuladen setzt Stufe, Stationen, Ort, Blick, Auftragsbuch und Einstellunge
   assert.equal(nachher.aufgabe, vorher.aufgabe, 'die Zielzeile zählt die erledigte Station mit');
   assert.match(nachher.aufgabe, /1\/3/);
   for (const achse of ['x', 'z']) assert.ok(nah(nachher.spieler[achse], vorher.spieler[achse], .011), 'Ort ' + achse + ': ' + nachher.spieler[achse] + ' statt ' + vorher.spieler[achse]);
-  assert.ok(nah(nachher.spieler.yaw, 2.345, .0011) && nah(nachher.spieler.pitch, -.21, .0011), 'Blickrichtung bleibt');
   assert.equal(nachher.stumm, true, 'der Ton bleibt aus');
   assert.equal(await page.evaluate(() => document.getElementById('mute').classList.contains('silent')), true, 'der Tonknopf zeigt es an');
   assert.deepEqual(nachher.regler, vorher.regler);
