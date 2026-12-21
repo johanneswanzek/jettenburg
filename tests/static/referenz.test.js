@@ -31,3 +31,25 @@ test('Referenzansichten: jeder Eintrag hat genau eine Ortsangabe', () => {
     for (const k of ['yaw', 'pitch']) if (a[k] !== undefined) assert.ok(zahl(a[k]), a.name + ': ' + k + ' als Zahl');
   }
 });
+
+// Bilder gehören nicht ins Repo: Die Ordnerprüfung von --referenz endet vor dem Browserstart mit Exit 1 und legt nichts an.
+test('--referenz lehnt Ordner im Repo ab, ohne etwas anzulegen', () => {
+  const { spawnSync } = require('node:child_process');
+  const os = require('node:os');
+  const wurzel = path.resolve(__dirname, '../..');
+  const werkzeug = path.join(wurzel, 'tools/schnappschuss.js');
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'jettenburg-referenz-'));
+  try {
+    const link = path.join(temp, 'link');
+    let symlink = true;
+    try { fs.symlinkSync(wurzel, link, 'dir'); } catch { symlink = false; }
+    const faelle = ['.', '..bilder', 'neu-referenz-test/a', wurzel, path.join(wurzel, 'docs', 'neu-referenz-test')];
+    if (symlink) faelle.push(path.join(link, 'neu-referenz-test'));
+    for (const ordner of faelle) {
+      const r = spawnSync(process.execPath, [werkzeug, '--referenz', ordner], { cwd: wurzel, encoding: 'utf8', timeout: 20000 });
+      assert.equal(r.status, 1, ordner + ': Exit 1 erwartet, war ' + r.status + '\n' + r.stderr);
+      assert.match(r.stderr, /liegt im Repo/, ordner);
+    }
+    for (const spur of ['..bilder', 'neu-referenz-test', 'docs/neu-referenz-test']) assert.equal(fs.existsSync(path.join(wurzel, spur)), false, spur + ' wurde angelegt');
+  } finally { fs.rmSync(temp, { recursive: true, force: true }); }
+});

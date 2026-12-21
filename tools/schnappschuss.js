@@ -50,7 +50,11 @@ if (opt.referenz !== undefined) {
   referenz = path.resolve(opt.referenz);
   // Symlinks auflösen: vom nächsten vorhandenen Elternordner aus, denn der Zielordner kann noch fehlen.
   let vorhanden = referenz;
-  while (!fs.existsSync(vorhanden)) vorhanden = path.dirname(vorhanden);
+  while (!fs.existsSync(vorhanden)) {
+    const oben = path.dirname(vorhanden);
+    if (oben === vorhanden) scheitere('Der Ordner ' + referenz + ' ist nicht erreichbar.');
+    vorhanden = oben;
+  }
   const echt = path.join(fs.realpathSync(vorhanden), path.relative(vorhanden, referenz));
   const rel = path.relative(fs.realpathSync(WURZEL), echt);
   const draussen = rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel);
