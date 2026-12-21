@@ -48,8 +48,13 @@ let qualitaet = opt.qualitaet === undefined ? null : QUALITAET[opt.qualitaet];
 if (opt.referenz !== undefined) {
   if (typeof opt.referenz !== 'string') scheitere('--referenz braucht einen Ordner, zum Beispiel --referenz ../referenz.');
   referenz = path.resolve(opt.referenz);
-  const rel = path.relative(WURZEL, referenz);
-  if (rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))) scheitere('Der Ordner liegt im Repo. Bilder gehören nicht ins Repo, nimm einen Ordner außerhalb.');
+  // Symlinks auflösen: vom nächsten vorhandenen Elternordner aus, denn der Zielordner kann noch fehlen.
+  let vorhanden = referenz;
+  while (!fs.existsSync(vorhanden)) vorhanden = path.dirname(vorhanden);
+  const echt = path.join(fs.realpathSync(vorhanden), path.relative(vorhanden, referenz));
+  const rel = path.relative(fs.realpathSync(WURZEL), echt);
+  const draussen = rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel);
+  if (!draussen) scheitere('Der Ordner liegt im Repo. Bilder gehören nicht ins Repo, nimm einen Ordner außerhalb.');
   ansichten = JSON.parse(fs.readFileSync(path.join(__dirname, 'referenzansichten.json'), 'utf8'));
   if (opt.nur !== undefined) {
     const namen = String(opt.nur).split(',').filter(Boolean);
