@@ -1,5 +1,5 @@
 'use strict';
-const player={x:-36,z:-14,yaw:-.88,pitch:0},keys={},vel=new T.Vector2(),pad=new T.Vector2();
+const anfang={x:-36,z:-14,yaw:-.88,pitch:0},player={...anfang},keys={},vel=new T.Vector2(),pad=new T.Vector2();
 let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,nextTalk=0,tipEnd=0,silent=false;
 let factor=1,fps=60,measure=0,frames=0,good=0,lastShadow=[999,999],suppressLock=false,lockRequested=false;
 if(mobile)document.body.classList.add('finger');
@@ -296,7 +296,8 @@ function pause(){
  if(!playing)return;photograph(false);playing=false;clearInput();suppressLock=true;
  if(document.pointerLockElement)document.exitPointerLock();
  for(let tr of Object.values(tracks))tr.pause();context?.suspend();
- $('hud').hidden=true;$('menu').hidden=false;$('label').textContent='Weitergehen'
+ $('hud').hidden=true;$('menu').hidden=false;$('label').textContent='Weitergehen';$('fresh').hidden=false;
+ sichern()
 }
 function openDialog(id){
  let d=$(id);if(d.open)return;
@@ -304,19 +305,24 @@ function openDialog(id){
  resize();d.showModal()
 }
 function closeDialog(d){d.close();if(d.id==='atlas'||d.id==='tagebuch')play()}
+const tipps=()=>hint(mobile?'Links gehen · rechts umsehen':'W A S D  gehen   ·   Maus  umsehen   ·   M  Karte   ·   Esc  Pause',6);
 $('start').onclick=()=>{
  const first=!started;
- if(first)hint(mobile?'Links gehen · rechts umsehen':'W A S D  gehen   ·   Maus  umsehen   ·   M  Karte   ·   Esc  Pause',6);
- play();if(first){questNotice(0);nextTalk=t+4.5}
+ // The title may have waited while another tab played on. Enter the village where that one left off.
+ if(first&&standVeraltet()){ladeStand();resize()}
+ if(first)tipps();
+ // A resumed village announces nothing anew. The mission line already names the goal.
+ play();if(first){if(!fortgesetzt)questNotice(0);nextTalk=t+4.5}
 };
 $('use').onclick=use;$('stop').onclick=pause;$('map').onclick=()=>openDialog('atlas');
 $('help').onclick=()=>openDialog('settings');$('source').onclick=()=>openDialog('book');
 for(let b of document.querySelectorAll('.close'))b.onclick=()=>closeDialog(b.parentElement);
-$('mute').onclick=()=>{silent=!silent;$('mute').classList.toggle('silent',silent);volume()};
+$('mute').onclick=()=>{silent=!silent;$('mute').classList.toggle('silent',silent);volume();sichern()};
 $('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{})};
 if(!document.fullscreenEnabled)$('full').hidden=true;
 for(let id of ['music','voice','ambient'])$(id).oninput=volume;
 $('quality').onchange=resize;$('score').onchange=volume;
+$('settings').addEventListener('change',sichern);
 window.addEventListener('keydown',e=>{
  if(e.repeat)return;
  if(document.querySelector('dialog[open]')){if(e.code==='KeyM'&&$('atlas').open)closeDialog($('atlas'));if(e.code==='KeyJ'&&$('tagebuch').open)closeDialog($('tagebuch'));return}
@@ -360,12 +366,61 @@ function loop(now){
   if(direct&&activeLine>=0)wartezeit[D.lines[activeLine][0]>>1]+=dt;
   articulation(dt);for(let o of villagers)duty(o,started?t:sceneTime,dt);belebeDorf(sceneTime,dt);
   for(let fn of animated)fn(sceneTime);
-  if(playing){move(dt);dialogue();shoot();hud();miniKarte();volume()}
+  if(playing){move(dt);dialogue();shoot();hud();miniKarte();volume();if(t>=merkenAb)sichern()}
   else if(!started){cam.rotation.y+=sin(sceneTime*.43)*dt*.004}
   paint()
  }
- if(loaded>=jobs.length&&$('start').disabled){$('start').disabled=false;$('label').textContent='Dorf betreten';$('load').hidden=true}
+ if(loaded>=jobs.length&&$('start').disabled){$('start').disabled=false;$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten';$('load').hidden=true}
  requestAnimationFrame(loop)
 }
 objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();finishing();atmosphere();flush();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();
+// Saved game. Read once after the world stands, written on stage changes, on pause and at calm intervals.
+// Without localStorage (private window, policy) `speicher` stays empty and the game runs as before.
+const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:[-224,228,-184,347],wahl:{score:[...$('score').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value)}};
+// `gemerkt` is the record as this tab last read or wrote it.
+let speicher=null,gemerkt=null,merkenAb=0,fortgesetzt=false;
+try{speicher=window.localStorage}catch{}
+function sichern(){
+ merkenAb=t+12;
+ if(!speicher)return;
+ const einstellungen={silent};
+ for(const id of ['music','voice','ambient'])einstellungen[id]=+$(id).value;
+ for(const id in standWelt.wahl)einstellungen[id]=$(id).value;
+ // Progress is only worth a record once the village was entered. Sound settings count from the title screen on.
+ const text=packeStand({fortschritt:started||fortgesetzt?{stage,done:(errands[stage]||[]).map(o=>o.done),player}:null,einstellungen});
+ if(text===gemerkt)return;
+ // A tab that only shows the title must not overwrite what another tab has played since.
+ if(!started&&standVeraltet())return;
+ try{speicher.setItem(STAND_SCHLUESSEL,text);gemerkt=text}catch{}
+}
+// Puts the game into a saved progress, or back to the very beginning without one.
+function setzeStand(f){
+ stage=f?f.stage:0;
+ for(const [s,sites] of Object.entries(errands))sites.forEach((site,k)=>{
+  site.done=+s<stage||+s===stage&&!!f?.done[k];zeigeStation(site,+s)
+ });
+ // A spot that has since been built over would hold the player captive.
+ const p=f?.player;
+ Object.assign(player,p&&!intersects(p.x,p.z,.285)?p:anfang)
+}
+// Offered in the pause menu and, with a saved game, on the title screen before the village was entered.
+function neuBeginnen(){
+ const first=!started;
+ afterLine=null;stopRuf();hush();endFilm(true);
+ displayStage=null;ringCount=0;near=null;tipEnd=0;fortgesetzt=false;
+ setzeStand(null);$('neustart').close();
+ if(first)tipps();
+ play();questNotice(0);nextTalk=t+4.5;sichern()
+}
+$('fresh').onclick=()=>openDialog('neustart');$('reset').onclick=neuBeginnen;
+window.addEventListener('pagehide',sichern);
+function standVeraltet(){try{return !!speicher&&speicher.getItem(STAND_SCHLUESSEL)!==gemerkt}catch{return false}}
+function ladeStand(){
+ try{gemerkt=speicher?.getItem(STAND_SCHLUESSEL)??null}catch{}
+ const {fortschritt,einstellungen}=leseStand(gemerkt,standWelt);
+ if('silent' in einstellungen){silent=einstellungen.silent;$('mute').classList.toggle('silent',silent)}
+ for(const id of ['music','voice','ambient','score','quality'])if(id in einstellungen)$(id).value=einstellungen[id];
+ fortgesetzt=!!fortschritt;setzeStand(fortschritt);$('fresh').hidden=!fortgesetzt
+}
+ladeStand();
 resize();home();requestAnimationFrame(loop);

@@ -1,0 +1,103 @@
+'use strict';
+// Speicherform des Spielstands: packen, lesen, prüfen, migrieren. Dieselbe Datei läuft im Browser als klassisches Skript.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { STAND_SCHLUESSEL, STAND_UMZUEGE, packeStand, migriereStand, leseStand } = require('../../src/spielstand.js');
+
+// So beschreibt src/spiel.js die Welt: zehn Stufen, Stationen in den Stufen 4, 8 und 9.
+const welt = { finale: 10, stationen: { 4: 3, 8: 1, 9: 3 }, grenzen: [-224, 228, -184, 347], wahl: { score: ['Haerten', 'Laute'], quality: ['auto', 'high', 'low'] } };
+const einstellungen = { silent: true, music: 12, voice: 90, ambient: 0, score: 'Laute', quality: 'low' };
+const spieler = { x: -118.2, z: 95.75, yaw: 2.5, pitch: -.25 };
+const satz = (aenderung = {}) => JSON.stringify({ v: 1, progress: { stage: 4, done: [true, false, false], player: spieler }, settings: einstellungen, ...aenderung });
+const leer = { fortschritt: null, einstellungen: {} };
+
+test('der Schlüssel ist versioniert und die Formatversion folgt den Umzügen', () => {
+  assert.equal(STAND_SCHLUESSEL, 'jettenburg.v1');
+  assert.equal(JSON.parse(packeStand({ fortschritt: null, einstellungen: {} })).v, STAND_UMZUEGE.length + 1);
+});
+
+test('gepackt und gelesen ergibt denselben Stand', () => {
+  const text = packeStand({ fortschritt: { stage: 4, done: [true, false, false], player: spieler }, einstellungen });
+  assert.deepEqual(leseStand(text, welt), { fortschritt: { stage: 4, done: [true, false, false], player: spieler }, einstellungen });
+});
+
+test('Ort und Blick werden gerundet, damit Stillstand keinen neuen Eintrag erzeugt', () => {
+  const stand = spielerin => packeStand({ fortschritt: { stage: 0, done: [], player: spielerin }, einstellungen: {} });
+  assert.equal(stand({ x: 1.234567, z: -2.000001, yaw: .12345, pitch: 0 }), stand({ x: 1.2349, z: -2.0049, yaw: .1231, pitch: .0004 }));
+  assert.deepEqual(JSON.parse(stand({ x: 1.234567, z: -2.000001, yaw: .12345, pitch: 0 })).progress.player, { x: 1.23, z: -2, yaw: .123, pitch: 0 });
+});
+
+test('ohne Fortschritt bleiben nur die Einstellungen', () => {
+  const text = packeStand({ fortschritt: null, einstellungen });
+  assert.equal('progress' in JSON.parse(text), false);
+  assert.deepEqual(leseStand(text, welt), { fortschritt: null, einstellungen });
+});
+
+test('fehlender oder beschädigter Eintrag führt zum Neustart und wirft nie', () => {
+  for (const text of [null, undefined, 42, '', 'kein JSON', '{"v":1,', 'null', '[]', '"text"', '7', '{}', '{"v":"1"}', '{"v":1.5}'])
+    assert.deepEqual(leseStand(text, welt), leer, 'Eintrag: ' + String(text));
+});
+
+test('unbekannte Version führt zum Neustart', () => {
+  for (const v of [0, -1, 2, 99]) assert.deepEqual(leseStand(satz({ v }), welt), leer, 'Version ' + v);
+});
+
+test('unbrauchbare Stufe verwirft den Fortschritt, gültige Einstellungen bleiben', () => {
+  for (const stage of [-1, 11, 2.5, '3', null, NaN])
+    assert.deepEqual(leseStand(satz({ progress: { stage, done: [], player: spieler } }), welt), { fortschritt: null, einstellungen }, 'Stufe ' + stage);
+  for (const progress of [null, 'x', [], 7])
+    assert.deepEqual(leseStand(satz({ progress }), welt), { fortschritt: null, einstellungen });
+});
+
+test('die letzte Stufe und der Abschluss sind gültig', () => {
+  assert.equal(leseStand(satz({ progress: { stage: 10, done: [], player: spieler } }), welt).fortschritt.stage, 10);
+  assert.deepEqual(leseStand(satz({ progress: { stage: 9, done: [true, true, false], player: spieler } }), welt).fortschritt.done, [true, true, false]);
+});
+
+test('Stationen, die nicht zur Stufe passen, gelten als unerledigt', () => {
+  const stationen = (stage, done) => leseStand(satz({ progress: { stage, done, player: spieler } }), welt).fortschritt.done;
+  assert.deepEqual(stationen(4, [true, false]), [false, false, false], 'zu kurz');
+  assert.deepEqual(stationen(4, [true, 1, false]), [false, false, false], 'kein Wahrheitswert');
+  assert.deepEqual(stationen(4, 'ja'), [false, false, false], 'keine Liste');
+  assert.deepEqual(stationen(4, [true, true, true]), [false, false, false], 'alles erledigt wäre schon die nächste Stufe');
+  assert.deepEqual(stationen(8, undefined), [false]);
+  assert.deepEqual(stationen(3, [true, true]), [], 'Stufe ohne Stationen');
+});
+
+test('ein Ort außerhalb der Welt oder mit kaputten Zahlen fällt auf den Anfang zurück, die Stufe bleibt', () => {
+  const ort = player => leseStand(satz({ progress: { stage: 6, done: [], player } }), welt).fortschritt;
+  for (const player of [{ ...spieler, x: 229 }, { ...spieler, x: -225 }, { ...spieler, z: 348 }, { ...spieler, z: -185 }, { ...spieler, yaw: null }, { ...spieler, yaw: '1' }, { ...spieler, pitch: 3 }, { x: 1, z: 2 }, null, 'hier', [1, 2, 3, 4]])
+    assert.deepEqual(ort(player), { stage: 6, done: [], player: null }, JSON.stringify(player));
+  // JSON kennt weder NaN noch Infinity. Ein von Hand gesetztes 1e999 wird beim Lesen zu Infinity.
+  const text = satz().replace('"x":-118.2', '"x":1e999');
+  assert.equal(leseStand(text, welt).fortschritt.player, null);
+  assert.deepEqual(ort({ ...spieler, x: 228, z: -184 }).player, { ...spieler, x: 228, z: -184 }, 'der Rand selbst ist erlaubt, dorthin rundet das Packen');
+});
+
+test('ungültige Einstellungen fallen einzeln weg', () => {
+  const gelesen = leseStand(satz({ settings: { silent: 'ja', music: 101, voice: 55.4, ambient: -1, score: 'Orgel', quality: 'high', fremd: 1 } }), welt);
+  assert.deepEqual(gelesen.einstellungen, { voice: 55, quality: 'high' });
+  assert.equal(gelesen.fortschritt.stage, 4, 'der Fortschritt hängt nicht an den Einstellungen');
+  for (const settings of [null, 'x', [], undefined]) assert.deepEqual(leseStand(satz({ settings }), welt).einstellungen, {});
+});
+
+test('ein älteres Format wird Schritt für Schritt angehoben', () => {
+  // Gedachtes Altformat: Version 1 führte die Stufe als `stufe`, Version 2 den Ort als Liste. Version 3 ist die heutige Form.
+  const umzuege = [
+    alt => ({ v: 2, settings: alt.settings, progress: { stage: alt.stufe, done: alt.done, player: alt.ort } }),
+    alt => ({ ...alt, v: 3, progress: { ...alt.progress, player: { x: alt.progress.player[0], z: alt.progress.player[1], yaw: 0, pitch: 0 } } })
+  ];
+  const v1 = JSON.stringify({ v: 1, stufe: 4, done: [false, true, false], ort: [5, 6], settings: { silent: true } });
+  const erwartet = { fortschritt: { stage: 4, done: [false, true, false], player: { x: 5, z: 6, yaw: 0, pitch: 0 } }, einstellungen: { silent: true } };
+  assert.deepEqual(leseStand(v1, welt, umzuege), erwartet);
+  const v2 = JSON.stringify(umzuege[0](JSON.parse(v1)));
+  assert.deepEqual(leseStand(v2, welt, umzuege), erwartet, 'Version 2 braucht nur den zweiten Schritt');
+  assert.deepEqual(leseStand(JSON.stringify({ v: 4 }), welt, umzuege), leer, 'neuer als bekannt');
+  assert.equal(migriereStand({ v: 3, progress: 1 }, umzuege).progress, 1, 'der aktuelle Stand bleibt unverändert');
+});
+
+test('ein Umzug, der scheitert, führt zum Neustart statt zu einem Fehler', () => {
+  const wirft = [() => { throw new Error('kaputt'); }], liefertNichts = [() => null];
+  assert.deepEqual(leseStand('{"v":1}', welt, wirft), leer);
+  assert.deepEqual(leseStand('{"v":1}', welt, liefertNichts), leer);
+});

@@ -154,6 +154,7 @@ const errands={
  9:[[146.09,53.01],[151.64,49.12],[141.95,54.32]].map(([x,z])=>questSite('Zum Ochsen',x,z,1.63,'Minzwasser ausschenken'))
 };
 // A harvested sprig vanishes, a served table keeps its clay beaker.
+function zeigeStation(site,s){if(site.prop)site.prop.visible=site.done===(s===9)}
 const leafShape=new T.SphereGeometry(1,8,5),leafGreen=new T.MeshStandardMaterial({color:0x65942c});
 for(const site of errands[4]){
  const plant=site.prop=new T.Group();
@@ -199,9 +200,10 @@ function questObjects(){
 function interactSite(site){
  if(site.done||!errands[stage]?.includes(site))return;
  site.done=true;
- if(site.prop)site.prop.visible=stage===9;
+ zeigeStation(site,stage);
  $('questScroll')?.remove();
  if(errands[stage].every(o=>o.done)){
   stage++;displayStage=stage;questAt=t+.15;tipEnd=0
- }else hint(questGoal(stage),2)
+ }else hint(questGoal(stage),2);
+ sichern()
 }

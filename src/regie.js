@@ -63,6 +63,7 @@ function fulfill(){
  if(completed!==null){
   stage=completed;displayStage=completed;questAt=t+.49;
   if(stage===2){ringAt=t+.35;ringCount=3}
+  sichern()
  }
  endFilm()
 }
