@@ -58,6 +58,25 @@ test('Signaturen und Zuordnung zu einer KI', () => {
   assert.equal(L.kiVon([], 'codex/neue-quest', konfig), 'chatgpt');
   assert.equal(L.kiVon([], 'claude/loving-tesla', konfig), 'claude');
   assert.equal(L.kiVon([], 'feature/x', konfig), null);
+  assert.equal(L.kiVon(['ki:chatgpt', 'review:claude', 'ki:claude'], 'codex/x', konfig), null, 'tragen Labels beide KIs, gehört der PR niemandem und wird nicht gemergt');
+});
+
+test('Lauf-Kennung: Angabe vor Marke der Sitzung vor Sitzung, fremde und alte Marken zählen nicht', () => {
+  const m = konfig.sperreMinuten, S = 'https://claude.ai/code/session_a', T = 'https://claude.ai/code/session_b';
+  const lauf = teil => L.laufVon({ angabe: undefined, marke: null, sitzung: null, jetzt: JETZT, minuten: m, auchAlt: false, ...teil });
+  assert.equal(lauf({ angabe: 'mein | Lauf' }), 'mein Lauf', 'ausdrückliche Angabe, entschärft wie im Status-Issue');
+  assert.equal(lauf({ sitzung: S }), S, 'ohne Marke ist die Sitzung der Lauf');
+  assert.equal(lauf({ sitzung: S, marke: { lauf: 'X', sitzung: S, puls: vor(500) } }), 'X', 'mit --lauf gestartet: die Marke derselben Sitzung merkt sich die Kennung');
+  assert.equal(lauf({ sitzung: T, marke: { lauf: S, sitzung: S, puls: vor(1) } }), T, 'die Marke einer anderen Sitzung im selben Klon zählt nicht');
+  assert.equal(lauf({ sitzung: S, marke: { lauf: S, puls: vor(1) } }), S, 'Marke einer älteren Werkzeugfassung ohne Sitzung');
+  assert.equal(lauf({ sitzung: T, marke: { lauf: S, puls: vor(1) } }), T);
+  assert.equal(lauf({ marke: { lauf: 'lauf-1', sitzung: null, puls: vor(m - 1) } }), 'lauf-1', 'ohne Sitzung hält die frische Marke den Lauf zusammen');
+  assert.equal(lauf({ marke: { lauf: 'lauf-1', sitzung: null, puls: vor(m + 1) } }), null, 'eine alte Marke gehört einem abgebrochenen Lauf');
+  assert.equal(lauf({ marke: { lauf: 'lauf-1', sitzung: null, puls: vor(m + 1) }, auchAlt: true }), 'lauf-1', 'beim Puls erkennt sich ein Lauf auch an der alten Marke');
+  assert.equal(L.fremdeMarke({ lauf: S, sitzung: S }, T), true);
+  assert.equal(L.fremdeMarke({ lauf: S, sitzung: S }, S), false);
+  assert.equal(L.fremdeMarke({ lauf: S }, T), true, 'alte Marke einer anderen Sitzung: der Hook lässt sie in Ruhe');
+  assert.equal(L.fremdeMarke({ lauf: S, sitzung: S }, null), false, 'kennt der Hook seine Sitzung nicht, gilt die Marke');
 });
 
 test('Gespräche: Der Eigentümer wartet, bis eine KI nach ihm geschrieben hat', () => {

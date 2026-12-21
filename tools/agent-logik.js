@@ -53,6 +53,19 @@ function schreibeStatus(status, konfig) {
   ].join('\n');
 }
 
+// Gehört die Marke im Klon zu einer anderen Sitzung als der laufenden? Ältere Marken nennen keine Sitzung, dort entscheidet die Lauf-Kennung.
+const fremdeMarke = (marke, sitzung) => !!sitzung && (marke.sitzung ? marke.sitzung !== sitzung : marke.lauf !== sitzung);
+// Wer bin ich? Ausdrückliche Angabe, dann die Marke dieser Sitzung, dann die Sitzung selbst.
+// Die Marke einer anderen Sitzung im selben Klon zählt nie. Ohne Sitzungskennung zählt eine Marke nur, solange ihr Puls frisch ist:
+// Sonst erbte ein neuer Lauf im selben Klon die Kennung eines abgebrochenen und bekäme nie Exit 3.
+// auchAlt: Beim Puls erkennt sich ein Lauf auch an einer alten Marke wieder, solange die Sperre noch seinen Namen trägt.
+function laufVon({ angabe, marke, sitzung, jetzt, minuten, auchAlt }) {
+  if (typeof angabe === 'string') return sauber(angabe);
+  if (marke && sitzung && !fremdeMarke(marke, sitzung)) return marke.lauf;
+  if (marke && !sitzung && !marke.sitzung && (auchAlt || jetzt - Date.parse(marke.puls) < minuten * 60000)) return marke.lauf;
+  return sitzung || null;
+}
+
 // frei: niemand arbeitet. aktiv: ein Lauf hält die Sperre. verwaist: Lauf ohne Puls, darf übernommen werden.
 function sperreZustand(status, jetzt, minuten) {
   if (!status || status.zustand !== 'aktiv') return 'frei';
@@ -136,7 +149,8 @@ function mergeUrteil(e, konfig) {
   }
   if (e.labels.includes('risiko:hoch')) return nein('risiko:hoch: kein Selbst-Merge. Review der anderen KI oder des Eigentümers abwarten.');
   if (e.modus !== 'selbst' && e.modus !== 'notfall') return nein('Eigener PR. Erst nach abgelaufener Wartezeit und Gegenlesung mit --selbst, bei rotem main mit --notfall.');
-  if (e.modus === 'notfall' && e.mainCi !== 'rot') return nein('--notfall gilt nur, solange der neueste Stand von main rot ist (main: ' + e.mainCi + ').');
+  if (e.modus === 'notfall' && e.mainCi !== 'rot')
+    return nein('--notfall gilt nur, solange der neueste Stand von main rot ist (main: ' + e.mainCi + ').' + (e.mainCi === 'laeuft' ? ' Warten, bis das CI auf main fertig ist, dann erneut versuchen.' : ''));
   if (e.modus === 'selbst') {
     if (!e.labels.includes('review:' + andere(e.ich, konfig))) return nein('Der PR ist nicht zum Review angemeldet. Erst pr anmelden N, dann läuft die Wartezeit.');
     if (e.wartetStunden < konfig.reviewWartezeitStunden) return nein('Die Wartezeit läuft noch (' + stunden(e.wartetStunden) + ' von ' + konfig.reviewWartezeitStunden + ' h).');
@@ -145,8 +159,10 @@ function mergeUrteil(e, konfig) {
   return { erlaubt: true, grund: e.modus === 'notfall' ? 'Notfall: main ist rot, Gegenlesung liegt vor.' : 'Wartezeit abgelaufen, Gegenlesung liegt vor.', nachpruefung: true };
 }
 
+// Wem gehört ein Paket oder PR? Das Label geht vor dem Zweignamen. Tragen Labels beide KIs, ist nichts entschieden.
 function kiVon(labels, zweig, konfig) {
-  for (const ki of Object.keys(konfig.kis)) if (labels.includes('ki:' + ki)) return ki;
+  const benannt = Object.keys(konfig.kis).filter(ki => labels.includes('ki:' + ki));
+  if (benannt.length) return benannt.length === 1 ? benannt[0] : null;
   for (const [ki, { zweige }] of Object.entries(konfig.kis)) if (zweige.some(vorsatz => (zweig || '').startsWith(vorsatz))) return ki;
   return null;
 }
@@ -222,4 +238,4 @@ function naechsteEntscheidung(markdown) {
 
 const zeitstempel = d => d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
-module.exports = { leseAufruf, leseStatus, schreibeStatus, sperreZustand, signiertVon, gespraeche, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, mergeUrteil, kiVon, empfehlungen, fuegeEin, naechsteEntscheidung, zeitstempel, andere, stunden, prio, sauber };
+module.exports = { leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, sperreZustand, signiertVon, gespraeche, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, mergeUrteil, kiVon, empfehlungen, fuegeEin, naechsteEntscheidung, zeitstempel, andere, stunden, prio, sauber };

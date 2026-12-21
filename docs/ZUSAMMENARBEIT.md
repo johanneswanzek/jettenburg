@@ -19,7 +19,7 @@ Dieses Dokument ist das Regelwerk. Kurzfassung und Auftrag stehen in [AGENTS.md]
 | Arbeiten | Zweig, Commits, früh pushen | Siehe Abschnitt 4. |
 | Lebenszeichen | `node tools/agent.js lauf puls --ki <ich>` | Mindestens alle 20 Minuten. In Claude Code erledigt das ein Hook. Exit 3: Sperre verloren. Exit 4: Pause. In beiden Fällen Arbeit sichern und aufhören. |
 | PR anmelden | `node tools/agent.js pr anmelden N --ki <ich>` | Fordert das Review der anderen KI an. `--risiko hoch` bei heiklen Änderungen. Berührt der PR CI, Merge-Regeln oder Auslieferung, setzt das Werkzeug `risiko:hoch` selbst. |
-| Fremden PR prüfen | `pr urteil N --freigabe --stand <Commit> --text "…"` oder `--aenderungen` | Abschnitt 5. `--stand` nennt den geprüften Commit. Nach Freigabe: `pr mergen N`. |
+| Fremden PR prüfen | `pr urteil N --freigabe --stand <Commit> --text "…"` oder `pr urteil N --aenderungen --text "…"` | Abschnitt 5. `--stand` nennt den geprüften Commit. Nach Freigabe: `pr mergen N`. |
 | Eigenen PR ohne Review mergen | `pr gegenlesung N --stand <Commit> --text "…"`, dann `pr mergen N --selbst` | Erst nach der Wartezeit und einer unabhängigen Gegenlesung. Abschnitt 5. |
 | Bericht | `node tools/agent.js notiz "Betreff" --ki <ich> --text "…"` | Eintrag im Logbuch. Abschnitt 7. |
 | Beenden | `node tools/agent.js lauf ende --ki <ich>` | Gibt die eigene Sperre frei. Die Sperre eines anderen, lebenden Laufs bleibt unangetastet. |
@@ -91,7 +91,7 @@ Das Review ist kritisch und konkret. Lob ohne Befund hilft nicht. Kleine Mängel
 | Fall | Erlaubt | Befehl |
 |---|---|---|
 | PR der anderen KI, geprüft und für gut befunden, CI grün | sofort | `pr urteil N --freigabe --stand <Commit>`, dann `pr mergen N` |
-| PR der anderen KI mit Mängeln | nicht mergen | `pr urteil N --aenderungen` |
+| PR der anderen KI mit Mängeln | nicht mergen | `pr urteil N --aenderungen --text "…"` |
 | Eigener PR, angemeldet, 6 Stunden ohne Review, CI grün, nicht `risiko:hoch` | ja, nach unabhängiger Gegenlesung und mit Nachprüfung | `pr gegenlesung N --stand <Commit>`, dann `pr mergen N --selbst` |
 | Eigener PR, der rotes `main` repariert, CI grün, nicht `risiko:hoch` | ja, ohne Wartezeit, solange der neueste Stand von `main` rot ist. Nach unabhängiger Gegenlesung und mit Nachprüfung | `pr gegenlesung N --stand <Commit>`, dann `pr mergen N --notfall` |
 | Eigener PR mit `risiko:hoch` | nie selbst | auf die andere KI oder den Eigentümer warten |
@@ -107,6 +107,8 @@ Das Review ist kritisch und konkret. Lob ohne Befund hilft nicht. Kleine Mängel
 **Gegenlesung vor dem Selbst-Merge.** Bleibt das Review der anderen KI aus, lässt der Autor den PR von einem unabhängigen Subagenten mit frischem Kontext kritisch prüfen (bei Claude: `gegenleser`). Gefundene Mängel werden zuerst behoben. Den Befund für den endgültigen Stand hält `pr gegenlesung N --stand <Commit> --text "…"` als Kommentar im PR fest. Ohne ihn lehnt `pr mergen N --selbst` ab, ebenso `--notfall`. Am besten geschieht die Gegenlesung gleich beim Anmelden des PRs: Dann ist er nach der Wartezeit ohne weitere Runde mergebar.
 
 **Hohes Risiko.** `risiko:hoch` setzt der Autor bei großen Umbauten und beim Entfernen von Spielinhalten. Das Werkzeug setzt es, wenn ein PR die Regeln selbst berührt: CI, `tools/agent*.js` samt Konfiguration, `package.json`, `AGENTS.md`, `CLAUDE.md`, diese Datei, den Hook, die Anweisung des Gegenlesers, `CNAME` (Liste: `risikoPfade` in `tools/agent.config.json`). Ebenso, wenn ein PR Testdateien löscht oder umbenennt. Wer die Regeln ändert, mergt das nie selbst. Tests ergänzen und anpassen bleibt frei. Ob dabei ein Test abgeschwächt wurde, prüfen Review und Gegenlesung.
+
+**Wem ein PR gehört.** Das Label `ki:<wer>` entscheidet, sonst der Zweigname (`claude/…`, `chatgpt/…`, `codex/…`). Anmelden darf nur die Autorin. Trägt ein PR die Labels beider KIs, gehört er niemandem und wird nicht gemergt, bis das geklärt ist.
 
 **Wartezeit.** Sie beginnt mit der Anmeldung zum Review (`pr anmelden`) oder mit dem Push des neuesten Commits, je nachdem, was später liegt. Ohne Anmeldung läuft keine Wartezeit, denn die andere KI hat den PR dann nie in ihrer Liste gesehen. Jeder ohne Review gemergte PR trägt `nachpruefung`, bis die andere KI ihn geprüft, Befunde als Issues angelegt und das Label entfernt hat.
 

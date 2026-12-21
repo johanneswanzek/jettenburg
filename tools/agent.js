@@ -21,7 +21,8 @@ const HILFE = `Aufruf: node tools/agent.js <befehl> [--ki claude|chatgpt]   (ode
   paket nehmen N                   Arbeitspaket übernehmen (Labels, Kommentar, Status).
   paket abgeben N --grund T        Paket zurück in den Vorrat.
   pr anmelden N [--risiko hoch]    PR kennzeichnen und Review der anderen KI anfordern. Setzt risiko:hoch von selbst, wenn der PR CI, Merge-Regeln oder Auslieferung berührt.
-  pr urteil N --freigabe|--aenderungen --stand SHA --text T   Review-Ergebnis am PR der anderen KI festhalten. SHA: der Commit, den du geprüft hast.
+  pr urteil N --freigabe --stand SHA --text T   Freigabe am PR der anderen KI. SHA: der Commit, den du geprüft hast.
+  pr urteil N --aenderungen --text T            Änderungswünsche am PR der anderen KI.
   pr gegenlesung N --stand SHA --text T   Befund der unabhängigen Gegenlesung am eigenen PR festhalten (Pflicht vor --selbst und --notfall).
   pr mergen N [--selbst|--notfall] PR nach den Regeln mergen (Squash). Prüft Herkunft, CI, Urteil, Wartezeit und Risiko.
   notiz "Betreff" --text T [--an claude|chatgpt|alle]   Eintrag in KOMMUNIKATION.md (sofort auf main).
@@ -81,7 +82,8 @@ const kommentiere = (nummer, inhalt, ki) => api('POST', R + '/issues/' + nummer 
 const labelDazu = (nummer, labels) => api('POST', R + '/issues/' + nummer + '/labels', { labels });
 const labelWeg = (nummer, label) => still(() => api('DELETE', R + '/issues/' + nummer + '/labels/' + encodeURIComponent(label)));
 
-const checkRuns = async sha => (await api('GET', R + '/commits/' + sha + '/check-runs?per_page=100')).check_runs;
+// filter=all: auch frühere Versuche eines wiederholten Laufs. Sonst begänne die Wartezeit mit jeder Wiederholung neu.
+const checkRuns = async sha => (await api('GET', R + '/commits/' + sha + '/check-runs?per_page=100&filter=all')).check_runs;
 const ciStand = async sha => L.ciUrteil(await checkRuns(sha), konfig.ciPruefungen);
 // main gilt nach dem jüngsten Commit, dessen Prüfung abgeschlossen ist. So verdeckt ein gerade laufender oder ungeprüfter Stand kein rotes main.
 async function mainStand() {
@@ -107,17 +109,8 @@ function sitzungsKennung() {
   const sitzung = process.env.CLAUDE_CODE_REMOTE_SESSION_ID;
   return sitzung ? 'https://claude.ai/code/' + sitzung.replace(/^cse_/, 'session_') : null;
 }
-// Wer bin ich? Ausdrückliche Angabe, dann die Marke dieser Sitzung, dann die Sitzung selbst.
-// Die Marke einer anderen Sitzung im selben Klon zählt nie. Ohne Sitzungskennung zählt eine Marke nur, solange ihr Puls frisch ist:
-// Sonst erbte ein neuer Lauf im selben Klon die Kennung eines abgebrochenen und bekäme nie Exit 3.
-// auchAlt: Beim Puls erkennt sich ein Lauf auch an einer alten Marke wieder, solange die Sperre noch seinen Namen trägt.
-function meinLauf(auchAlt = false) {
-  if (typeof opt.lauf === 'string') return L.sauber(opt.lauf);
-  const marke = liesMarke(), sitzung = sitzungsKennung();
-  if (marke && sitzung && (marke.sitzung === sitzung || marke.lauf === sitzung)) return marke.lauf;
-  if (marke && !sitzung && !marke.sitzung && (auchAlt || Date.now() - Date.parse(marke.puls) < konfig.sperreMinuten * 60000)) return marke.lauf;
-  return sitzung;
-}
+// Wer bin ich? Die Regel steht in laufVon (tools/agent-logik.js).
+const meinLauf = (auchAlt = false) => L.laufVon({ angabe: opt.lauf, marke: liesMarke(), sitzung: sitzungsKennung(), jetzt: Date.now(), minuten: konfig.sperreMinuten, auchAlt });
 async function liesSperre(ki) {
   const issue = await api('GET', R + '/issues/' + konfig.statusIssues[ki]);
   const status = L.leseStatus(issue.body, ki);
@@ -149,8 +142,7 @@ async function laufPuls() {
   if (opt.auto) {
     // Aufruf aus dem Hook: nur für den Lauf dieser Sitzung, höchstens alle zehn Minuten. Fehler dürfen die Arbeit nicht stören.
     // Die Marke einer anderen Sitzung im selben Klon gehört nicht zu diesem Lauf.
-    const sitzung = sitzungsKennung();
-    if (!marke || (sitzung && marke.sitzung && marke.sitzung !== sitzung)) return;
+    if (!marke || L.fremdeMarke(marke, sitzungsKennung())) return;
     if (Date.now() - Math.max(Date.parse(marke.puls), Date.parse(marke.gewarnt || 0) || 0) < 10 * 60000) return;
     // Warnungen (Pause, verlorene Sperre) wiederholen sich höchstens alle zehn Minuten, nicht bei jedem Werkzeugaufruf.
     const warne = meldung => { schreibeMarke({ ...marke, gewarnt: iso() }); ende(2, meldung); };
@@ -328,16 +320,21 @@ async function liesPr(nummer, ki) {
   };
 }
 // Ein Urteil gilt für den Commit, den der Prüfer wirklich gelesen hat. Er nennt ihn selbst. Stimmt er nicht mehr mit dem PR überein, ist neu zu prüfen.
-function geprueft(pr) {
+// Änderungswünsche gelten auch dann, wenn inzwischen ein Commit dazukam. Sie brauchen keinen Stand.
+function geprueft(pr, pflicht = true) {
   const stand = typeof opt.stand === 'string' ? opt.stand.trim().toLowerCase() : '';
+  if (!stand && !pflicht) return '';
   if (!/^[0-9a-f]{7,40}$/.test(stand)) ende(1, '--stand fehlt: die Kennung des Commits, den du geprüft hast (git rev-parse HEAD im geprüften Zweig).');
-  if (!pr.head.sha.startsWith(stand)) ende(1, 'Der PR steht inzwischen auf ' + pr.head.sha.slice(0, 10) + ', geprüft wurde ' + stand.slice(0, 10) + '. Den neuen Stand prüfen, dann erneut festhalten.');
-  return '\n\nGeprüfter Stand: `' + pr.head.sha + '`';
+  if (pflicht && !pr.head.sha.startsWith(stand)) ende(1, 'Der PR steht inzwischen auf ' + pr.head.sha.slice(0, 10) + ', geprüft wurde ' + stand.slice(0, 10) + '. Den neuen Stand prüfen, dann erneut festhalten.');
+  return '\n\nGeprüfter Stand: `' + (pr.head.sha.startsWith(stand) ? pr.head.sha : stand) + '`';
 }
 async function prAnmelden(nummer) {
-  const ki = ich(), du = L.andere(ki, konfig), { pr, extern, regeln } = await liesPr(nummer, ki);
+  const ki = ich(), du = L.andere(ki, konfig), { pr, labels, extern, regeln, ki: bisher } = await liesPr(nummer, ki);
   if (extern) ende(1, 'PR #' + nummer + ' kommt nicht aus diesem Repo oder nicht vom Konto des Eigentümers. Nicht anmelden, nur lesen.');
   if (pr.state !== 'open') ende(1, 'PR #' + nummer + ' ist nicht offen.');
+  // Anmelden darf nur, wem der PR gehört. Sonst machte sich eine KI zur Autorin eines fremden PRs und könnte ihn selbst mergen.
+  if (bisher !== ki && (bisher || labels.some(l => l.startsWith('ki:'))))
+    ende(1, 'PR #' + nummer + ' gehört ' + (bisher ? konfig.kis[bisher].name : 'laut Labels beiden KIs') + ' (Label oder Zweigname). Nur die Autorin meldet an. Fremde PRs bekommen ein Urteil: pr urteil.');
   const hoch = opt.risiko === 'hoch' || regeln;
   // Erst abnehmen, dann setzen: Jede Anmeldung erzeugt so ein neues Ereignis, mit dem die Wartezeit beginnt.
   await labelWeg(nummer, 'review:' + du);
@@ -350,7 +347,7 @@ async function prUrteil(nummer) {
   if (extern || !autor) ende(1, 'PR #' + nummer + ' ist keiner KI zugeordnet oder kommt von außen. Kein Urteil über das Werkzeug.');
   if (autor === ki) ende(1, 'PR #' + nummer + ' stammt von dir. Eigene PRs prüft die andere KI.');
   if (!opt.freigabe === !opt.aenderungen) ende(1, 'Genau eines angeben: --freigabe oder --aenderungen.');
-  await kommentiere(nummer, '**REVIEW: ' + (opt.freigabe ? 'FREIGABE' : 'ÄNDERUNGEN NÖTIG') + '**\n\n' + text() + geprueft(pr), ki);
+  await kommentiere(nummer, '**REVIEW: ' + (opt.freigabe ? 'FREIGABE' : 'ÄNDERUNGEN NÖTIG') + '**\n\n' + text() + geprueft(pr, !!opt.freigabe), ki);
   if (opt.aenderungen) { await labelWeg(nummer, 'review:' + ki); await labelDazu(nummer, ['aenderungen']); }
   console.log('Urteil an PR #' + nummer + ' festgehalten.' + (opt.freigabe ? ' Jetzt: pr mergen ' + nummer : ''));
 }

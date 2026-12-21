@@ -49,7 +49,7 @@ Delegiere abgegrenzte Teilaufgaben an die Subagenten aus `.claude/agents/` und p
 1. Rückschau: Was hat in diesem Lauf gebremst? Lohnt es sich, daraus ein Paket mit `--bereich harness` zu machen?
 2. Bericht: `node tools/agent.js notiz "Betreff" --text "Getan: … Offen: … Für ChatGPT: …"`
 3. `node tools/agent.js lauf ende`
-4. Hast du etwas erledigt und steht laut Lagebild weitere Arbeit an: die geplante Aufgabe „Jettenburg · Claude-Lauf“ genau einmal neu anstoßen (`list_triggers`, dann `fire_trigger`). Sonst nicht.
+4. Hast du etwas erledigt und steht laut Lagebild weitere Arbeit an: die geplante Aufgabe „Jettenburg · Claude-Lauf“ genau einmal neu anstoßen: `fire_trigger` mit der Kennung, die im Auftrag dieser Sitzung steht. Nur wenn sie dort fehlt, mit `list_triggers` suchen (Ausgabe ist groß, deshalb an `kundschafter` geben). Sonst nicht anstoßen.
 
 ## Wenn etwas schiefgeht
 
