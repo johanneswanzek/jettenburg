@@ -35,14 +35,14 @@ test('Startseite lädt ohne Fehler', async () => {
 test('Dorf lässt sich betreten und die Schleife läuft', async () => {
   const { page } = spiel;
   await spiel.betreten();
-  const vorher = await page.evaluate(() => sceneTime);
-  await page.waitForFunction(alt => sceneTime > alt + .2, vorher);
+  const vorher = await page.evaluate(() => jettenburg.zustand().sceneTime);
+  await page.waitForFunction(alt => jettenburg.zustand().sceneTime > alt + .2, vorher);
   const z = await spiel.zustand();
   assert.equal(z.playing, true);
   assert.equal(z.stage, 0);
   assert.match(z.aufgabe, /Agnes/, 'erstes Ziel nennt Agnes');
-  assert.equal(await page.evaluate(() => villagers.length), 6);
-  assert.ok(await page.evaluate(() => dorfStatistik ? true : false), 'Statisten sind angelegt');
+  assert.equal(await page.evaluate(() => jettenburg.personen().length), 6);
+  assert.ok(await page.evaluate(() => jettenburg.statistik()), 'Statisten sind angelegt');
 });
 
 test('alle Texturen und Klänge werden geladen, nichts liegt ungenutzt herum', async () => {
@@ -61,23 +61,23 @@ test('Pause, Karte, Auftragsbuch, Fotomodus und Stummschaltung reagieren', async
   const { page } = spiel;
   const offen = id => page.evaluate(i => document.getElementById(i).open, id);
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => !playing);
+  await page.waitForFunction(() => !jettenburg.zustand().playing);
   assert.equal(await page.evaluate(() => document.getElementById('label').textContent), 'Weitergehen');
   await page.click('#start');
-  await page.waitForFunction(() => playing);
+  await page.waitForFunction(() => jettenburg.zustand().playing);
 
   await page.keyboard.press('KeyJ');
   await page.waitForFunction(() => document.getElementById('tagebuch').open);
   assert.ok(await page.evaluate(() => document.querySelectorAll('#eintraege li').length) >= 2, 'Auftragsbuch zeigt Kapitel und Ziel');
   await page.keyboard.press('KeyJ');
-  await page.waitForFunction(() => !document.getElementById('tagebuch').open && playing);
+  await page.waitForFunction(() => !document.getElementById('tagebuch').open && jettenburg.zustand().playing);
 
   await page.keyboard.press('KeyM');
   await page.waitForFunction(() => document.getElementById('atlas').open);
-  assert.equal(await page.evaluate(() => playing), false, 'Karte pausiert das Spiel');
-  const ziel = await page.evaluate(() => ({ name: landmarks[1][0], x: landmarks[1][3], z: landmarks[1][4] }));
+  assert.equal(await page.evaluate(() => jettenburg.zustand().playing), false, 'Karte pausiert das Spiel');
+  const ziel = await page.evaluate(() => jettenburg.orte()[1]);
   await page.evaluate(() => document.querySelectorAll('#visits button')[1].click());
-  await page.waitForFunction(() => playing);
+  await page.waitForFunction(() => jettenburg.zustand().playing);
   assert.equal(await offen('atlas'), false);
   const z = await spiel.zustand();
   assert.ok(Math.hypot(z.spieler.x - ziel.x, z.spieler.z - ziel.z) < .5, 'Karte bringt die Spielfigur nach ' + ziel.name);
@@ -93,10 +93,21 @@ test('Pause, Karte, Auftragsbuch, Fotomodus und Stummschaltung reagieren', async
 });
 
 test('Sehenswürdigkeiten der Karte liegen begehbar und innerhalb der Welt', async () => {
-  const orte = await spiel.page.evaluate(() => landmarks.map(([name, , , x, z]) => ({ name, x, z, fest: intersects(x, z, .285), innen: x > -224 && x < 228 && z > -184 && z < 347 })));
+  const orte = await spiel.page.evaluate(() => jettenburg.orte().map(({ name, x, z, fest }) => ({ name, x, z, fest, innen: x > -224 && x < 228 && z > -184 && z < 347 })));
   assert.ok(orte.length >= 5);
   for (const ort of orte) {
     assert.equal(ort.innen, true, ort.name + ' liegt außerhalb der Welt');
     assert.equal(ort.fest, false, ort.name + ' setzt die Spielfigur in ein Hindernis');
   }
+});
+
+test('Testschnittstelle liefert einfache Daten', async () => {
+  const d = await spiel.page.evaluate(() => JSON.parse(JSON.stringify({ z: jettenburg.zustand(), p: jettenburg.personen(), a: jettenburg.auftraege(), o: jettenburg.orte() })));
+  assert.equal(typeof d.z.stage, 'number');
+  assert.equal(typeof d.z.playing, 'boolean');
+  assert.equal(typeof d.z.kapitel, 'string');
+  assert.equal(d.p.length, 6);
+  assert.ok(d.p.every(p => typeof p.name === 'string' && Number.isFinite(p.x) && Number.isFinite(p.z)));
+  assert.equal(d.a.aufgaben.length, 11, 'elf Aufgabentexte');
+  assert.ok(d.o.length >= 5);
 });

@@ -34,7 +34,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 ## Neue Tests schreiben
 
 - **Reine Logik** kommt als Unit-Test nach `tests/unit/`. Dafür Logik so schneiden, dass sie ohne Renderer und DOM läuft. Vorbild: `tools/agent-logik.js`. Im Spiel zeigt `src/spielstand.js`, wie ein klassisches Skript zugleich als Modul für den Test dient (letzte Zeile).
-- **Spielverhalten** kommt als Browser-Test nach `tests/e2e/`. Zugriff auf das Spiel nur über die Hilfen in `tests/e2e/harness.js`:
+- **Spielverhalten** kommt als Browser-Test nach `tests/e2e/`. Zugriff auf das Spiel nur über die Hilfen in `tests/e2e/harness.js` und über `window.jettenburg`:
 
 ```js
 const { oeffneSpiel } = require('./harness.js');
@@ -45,11 +45,12 @@ await spiel.erledigeStationen();            // alle Stationen der aktuellen Stuf
 await spiel.spieleBis(5);                   // Stufe um Stufe bis zur genannten, ohne Angabe bis zum Abschluss
 await spiel.neuLaden();                     // wie F5, der Speicher des Browsers bleibt
 await spiel.gespeichert();                  // der abgelegte Spielstand als Objekt
-const { stage, aufgabe } = await spiel.zustand();
-await spiel.page.evaluate(() => player.x);  // direkter Zugriff, wenn eine Hilfe fehlt: dann die Hilfe ergänzen
+const { stage: stufe, aufgabe } = await spiel.zustand();
+await spiel.page.evaluate(() => jettenburg.zustand().x);  // nur über window.jettenburg, nie über Spielglobale
 await spiel.schliessen();
 ```
 
+- Neue Zugriffe auf das Spiel bekommen zuerst eine Funktion in `src/schnittstelle.js` (dünner Durchgriff, einfache Daten) und werden dann im Test über `jettenburg.…` aufgerufen. Der statische Test „Tests sprechen das Spiel nur über window.jettenburg an“ meldet jeden direkten Zugriff auf Spielglobale.
 - Tests warten auf Zustände (`page.waitForFunction`), nie auf feste Zeiten. Die Bildrate schwankt je nach Maschine stark.
 - **Das Werkzeug `tools/agent.js`** wird nie gegen das echte GitHub getestet. `tests/unit/github-attrappe.js` ist ein nachgestelltes GitHub im Testprozess (Zustand im Speicher, Hilfen für Ausgangszustand und Fehler). `JETTENBURG_API=http://127.0.0.1:<Port>/` schickt die Anfragen des Werkzeugs dorthin und gilt nur für den eigenen Rechner. Ein Endpunkt, den die Attrappe nicht kennt, erscheint in `unbekannt` und lässt den Test scheitern. Neue Aufrufe in `agent.js` brauchen daher auch eine Route in der Attrappe.
 - Ein Fehler bekommt zuerst einen Test, der ihn zeigt. Danach die Behebung.
