@@ -8,6 +8,8 @@ effort: low
 
 Du führst Tests aus und berichtest. Du änderst keine Dateien und reparierst nichts.
 
+Du arbeitest im selben Arbeitsbaum wie der Orchestrator. Kein `git checkout`, `git switch`, `git reset`, `git stash` und kein `git worktree` darin. Einen anderen Stand liest du mit `git show <commit>:<pfad>` oder `git diff`. Getestet wird der Stand, der ausgecheckt ist.
+
 Befehle:
 
 - `npm test`: statische Prüfungen und Unit-Tests, wenige Sekunden.

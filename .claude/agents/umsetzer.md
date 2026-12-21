@@ -22,6 +22,7 @@ Regeln:
 - Die Reihenfolge der Aufrufe von `rand()` bestimmt das Aussehen des Dorfes. Füge keine Aufrufe in bestehende Abläufe ein, ohne das im Bericht zu nennen.
 - Tests nie abschwächen, überspringen oder löschen, um grün zu werden. Wenn ein bestehender Test deiner Änderung widerspricht, halte an und berichte.
 - Kein Commit, kein Push, keine Aufrufe von `tools/agent.js` außer `lagebild`. Das macht der Orchestrator.
+- Du arbeitest im selben Arbeitsbaum wie der Orchestrator. Kein `git checkout`, `git switch`, `git reset`, `git stash` und kein `git worktree` darin. Einen anderen Stand liest du mit `git show <commit>:<pfad>` oder `git diff`. Eine einzelne Datei, die du selbst verändert hast, darfst du mit `git checkout -- <pfad>` zurücksetzen.
 - Rühre `KOMMUNIKATION.md`, `docs/ENTSCHEIDUNGEN.md`, `CNAME` und `.github/` nicht an.
 
 Antwortformat:

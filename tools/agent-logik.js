@@ -236,6 +236,19 @@ function naechsteEntscheidung(markdown) {
   return 'E-' + String((nummern.length ? Math.max(...nummern) : 0) + 1).padStart(3, '0');
 }
 
+// Der Arbeitsbaum der Autorin soll auf dem Kopf ihres PRs stehen. Ein Subagent im selben Klon kann HEAD abhängen: Der nächste Commit
+// landet dann neben dem Zweig, `git push` nimmt ihn nicht mit, und angemeldet oder gegengelesen wird ein anderer Stand als gedacht.
+// Liefert den Text einer Warnung oder null. Ohne git-Klon (kopf leer) gibt es nichts zu vergleichen.
+function baumWarnung({ kopf, zweig, prKopf, prZweig }) {
+  if (!kopf) return null;
+  const hier = kopf.slice(0, 10), dort = prKopf.slice(0, 10);
+  if (!zweig) return 'Im Arbeitsbaum ist kein Zweig ausgecheckt (losgelöster HEAD auf ' + hier + '). Commits von hier landen neben ' + prZweig + ' und werden nicht gepusht. ' +
+    (kopf === prKopf ? 'Zurück auf den Zweig: git switch ' + prZweig + '.' : 'Der PR steht auf ' + dort + '. Liegt hier ein Commit, der dazugehört: git checkout -B ' + prZweig + ', dann pushen.');
+  if (kopf !== prKopf) return 'Der Arbeitsbaum steht auf ' + hier + ' (' + zweig + '), der PR auf ' + dort + ' (' + prZweig + '). ' +
+    (zweig === prZweig ? 'Lokale Commits sind nicht gepusht, oder der Zweig ist veraltet.' : 'Es ist ein anderer Zweig ausgecheckt.');
+  return null;
+}
+
 const zeitstempel = d => d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
-module.exports = { leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, sperreZustand, signiertVon, gespraeche, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, mergeUrteil, kiVon, empfehlungen, fuegeEin, naechsteEntscheidung, zeitstempel, andere, stunden, prio, sauber };
+module.exports = { leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, sperreZustand, signiertVon, gespraeche, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, stunden, prio, sauber };
