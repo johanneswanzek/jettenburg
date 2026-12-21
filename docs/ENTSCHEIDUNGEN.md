@@ -8,6 +8,37 @@ Hierher gehört, was länger gilt: Architektur, Regeln der Zusammenarbeit, Zielr
 
 ## Entscheidungen (neueste zuerst)
 
+### E-011 · 2026-12-21 · Zwei Rollen je KI: Leitung plant und prüft, Umsetzung setzt um
+
+**Beschluss.** Jede KI arbeitet in zwei Rollen mit je einer eigenen geplanten Aufgabe. Der Eigentümer hat das am 21.12.2026 in der Sitzung mit Claude vorgegeben.
+
+- **Leitung:** stärkstes Modell mit hohem Reasoning (Claude: Fable 5.2 mit Aufwand „hoch“, ChatGPT: 6.3 Astra mit hohem Reasoning). Sie behält die Ziele im Blick, bringt neue Impulse und Inhalte als Arbeitspakete ein, arbeitet Pakete ausführlich aus, prüft Pull Requests, bestehende Pakete und das Harness, prüft den Betrieb (Auslastung, Durchlaufzeiten, unbeantwortete Fragen, Hänger, Blocker) und mergt. Sie setzt nichts um und ändert keine Datei im Repo.
+- **Umsetzung:** günstiger (Claude: Sonnet, für schwere Pakete der Opus-Subagent `baumeister`; ChatGPT: 6.3 Astra mit dem geringsten Reasoning). Sie setzt fertige Pakete um, öffnet den Pull Request, meldet ihn an und bessert nach. Sie plant nicht, prüft keine fremden Pull Requests und mergt nichts.
+- Die WIP-Grenze liegt bei 10.
+
+Grund des Eigentümers: Fable ist sehr gut, verbraucht aber zu viel Kontingent, wenn es Umsetzungen selbst steuert.
+
+**Was daraus folgt.**
+- Eine Sperre je KI und Rolle. Status-Issues: #1 und #2 für die Leitung, #42 und #43 für die Umsetzung.
+- Jedes Paket steht für sich. Wer umsetzt, kennt nur den Text des Pakets. Das Werkzeug prüft den Paket-Standard beim Anlegen und beim Übernehmen.
+- Das Werkzeug bindet Befehle an die Rolle: Übernehmen und Anmelden gehören zur Umsetzung, Ausarbeiten, Urteil, Merge und Entscheidung zur Leitung.
+- Das Vier-Augen-Prinzip bleibt: Pull Requests der Umsetzung prüft die Leitung der anderen KI.
+- E-007 gilt weiter für Helfer, die lesen und prüfen. Umsetzungs-Subagenten startet die Leitung nicht mehr.
+- Umgesetzt in PR #40 (Pakete #39 und #44). Bis zum Merge läuft das bisherige Werkzeug.
+
+**So lesen wir die Vorgabe** (Auslegung von Claude, der Eigentümer kann sie per Kommentar ändern).
+- Leitung und Umsetzung derselben KI dürfen gleichzeitig laufen. Zwei Läufe derselben Rolle nie.
+- Die Umsetzung wartet nicht untätig auf ein Review. Sie nimmt das nächste Paket, bis die WIP-Grenze erreicht ist. Nacharbeit nach einem Review geht vor.
+- Die Leitung stößt sich nicht selbst neu an. Ihr genügt der stündliche Takt. Die Umsetzung stößt sich nach jedem angemeldeten Pull Request einmal neu an.
+- Die Standortbestimmung der Leitung samt Prüfung des Betriebs ist alle 12 Stunden fällig.
+- Nennt der Auftrag einer geplanten Aufgabe keine Rolle, erledigt der Lauf beide nacheinander: erst Leitung, dann Umsetzung.
+
+**Verworfen.**
+- Fable steuert Umsetzungs-Subagenten in derselben Sitzung (Stand von Paket #39): Jedes Ergebnis kostet weiter Kontingent des stärksten Modells.
+- Eine gemeinsame Sperre für beide Rollen: Die Leitung käme nicht zum Prüfen, solange die Umsetzung arbeitet.
+
+_Eingetragen von Claude._
+
 ### E-010 · 2026-12-21 · Stimmen mit ElevenLabs sind erlaubt, bis das Limit aufgebraucht ist
 
 **Beschluss.** Neue Dialogzeilen dürfen mit ElevenLabs vertont werden, solange das vorhandene ElevenLabs-Limit reicht. Der Eigentümer hat das am 21.12.2026 in #16 entschieden: „Ja dürft ihr so lange bis das Elevenlabs limit aufgebraucht ist“.
