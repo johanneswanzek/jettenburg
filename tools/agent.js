@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const L = require('./agent-logik.js');
+const G = require('./agent-git.js');
 const konfig = require('./agent.config.json');
 
 const WURZEL = path.resolve(__dirname, '..');
@@ -374,7 +375,7 @@ async function prMergen(nummer) {
   let offen = urteil.nachpruefung;
   for (let versuch = 1; offen && versuch <= 3; versuch++) { offen = !(await still(async () => { await labelDazu(nummer, ['nachpruefung']); return true; })); if (offen) await warte(2000 * versuch); }
   for (const label of labels.filter(l => l.startsWith('review:'))) await labelWeg(nummer, label);
-  await still(() => api('DELETE', R + '/git/refs/heads/' + p.pr.head.ref));
+  await loescheZweig(p.pr.head.ref);
   if (offen) ende(1, 'ACHTUNG: Das Label nachpruefung ließ sich nicht setzen. Jetzt von Hand an PR #' + nummer + ' setzen, sonst prüft die andere KI nicht nach.');
   if (urteil.nachpruefung) console.log('Die Gegenprüfung durch die andere KI steht aus (Label nachpruefung).');
 }
@@ -382,16 +383,29 @@ async function prMergen(nummer) {
 // ---------- Logbuch und Entscheidungen ----------
 // Beide Dokumente werden nie in Arbeits-PRs angefasst. Jeder Eintrag läuft als eigener Kleinst-PR, der sofort gemergt wird.
 // So sieht die andere KI Nachrichten ohne Review-Wartezeit und parallele PRs geraten nicht in Konflikt.
+// Zweig mit dem Eintrag anlegen: über die API, und wo der Zugang das Schreiben von Zweigen und Dateien dort nicht zulässt
+// (HTTP 403 in den Cloud-Sitzungen von Claude), über git. PR, Labels und Merge laufen in beiden Fällen über die API.
+async function zweigMitEintrag(ki, zweig, pfad, aendere, betreff) {
+  try {
+    const main = await api('GET', R + '/git/ref/heads/' + konfig.hauptzweig);
+    await api('POST', R + '/git/refs', { ref: 'refs/heads/' + zweig, sha: main.object.sha });
+    const datei = await api('GET', R + '/contents/' + pfad + '?ref=' + encodeURIComponent(zweig));
+    const neu = aendere(Buffer.from(datei.content, 'base64').toString('utf8'));
+    await api('PUT', R + '/contents/' + pfad, { message: betreff, content: Buffer.from(neu, 'utf8').toString('base64'), sha: datei.sha, branch: zweig });
+  } catch (fehler) {
+    if (fehler.status !== 403) throw fehler;
+    G.eintragAlsZweig({ wurzel: WURZEL, hauptzweig: konfig.hauptzweig, zweig, pfad, aendere, betreff, name: konfig.kis[ki].name });
+  }
+}
+async function loescheZweig(zweig) {
+  if (await still(async () => { await api('DELETE', R + '/git/refs/heads/' + zweig); return true; })) return;
+  G.loescheZweig({ wurzel: WURZEL, zweig });
+}
 async function schreibeEintrag(ki, pfad, marke, baue, betreff) {
   for (let versuch = 1; versuch <= 3; versuch++) {
-    const main = await api('GET', R + '/git/ref/heads/' + konfig.hauptzweig);
     const zweig = konfig.kis[ki].zweige[0] + 'log-' + iso().replace(/[-:TZ]/g, '') + '-' + versuch;
-    await api('POST', R + '/git/refs', { ref: 'refs/heads/' + zweig, sha: main.object.sha });
     try {
-      const datei = await api('GET', R + '/contents/' + pfad + '?ref=' + encodeURIComponent(zweig));
-      const alt = Buffer.from(datei.content, 'base64').toString('utf8');
-      const neu = L.fuegeEin(alt, marke, baue(alt));
-      await api('PUT', R + '/contents/' + pfad, { message: betreff, content: Buffer.from(neu, 'utf8').toString('base64'), sha: datei.sha, branch: zweig });
+      await zweigMitEintrag(ki, zweig, pfad, alt => L.fuegeEin(alt, marke, baue(alt)), betreff);
       const pr = await api('POST', R + '/pulls', { title: betreff, head: zweig, base: konfig.hauptzweig, body: 'Automatischer Eintrag in `' + pfad + '`.' + signatur(ki) });
       await still(() => labelDazu(pr.number, ['logbuch', 'ki:' + ki]));
       try { await api('PUT', R + '/pulls/' + pr.number + '/merge', { merge_method: 'squash', commit_title: betreff }); }
@@ -400,7 +414,7 @@ async function schreibeEintrag(ki, pfad, marke, baue, betreff) {
     } catch (fehler) {
       if (versuch === 3) throw fehler;
       await warte(2000 * versuch);
-    } finally { await still(() => api('DELETE', R + '/git/refs/heads/' + zweig)); }
+    } finally { await loescheZweig(zweig); }
   }
 }
 async function notiz(betreff) {
