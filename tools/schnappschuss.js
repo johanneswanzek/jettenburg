@@ -6,7 +6,12 @@
 //   node tools/schnappschuss.js --x -36 --z -14 --yaw -0.9 --pitch 0.05 --ohne-anzeigen
 //   node tools/schnappschuss.js --menue                      Startbildschirm
 //   node tools/schnappschuss.js --person 0                   Nahaufnahme eines Bewohners (0 bis 5)
+//   node tools/schnappschuss.js --ort 7 --qualitaet hoch    Qualität setzen: hoch, auto (Vorgabe) oder niedrig
+//   node tools/schnappschuss.js --referenz ../referenz       alle festen Ansichten aus tools/referenzansichten.json in
+//                                                            voller Qualität, ein Bild je Ansicht (Ordner außerhalb des Repos)
+//   node tools/schnappschuss.js --referenz ../referenz --nur kirche,person-nah   nur diese Ansichten
 // Weitere Schalter: --breite 1280 --hoehe 720 --dpr 1 --mobil --warte 2 (Sekunden Spielzeit vor dem Bild)
+const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { oeffneSpiel } = require('../tests/e2e/harness.js');
@@ -17,6 +22,44 @@ for (let i = 2; i < process.argv.length; i++) {
   opt[name] = wert !== undefined && !/^--\D/.test(wert) ? process.argv[++i] : true;
 }
 const zahl = (name, sonst) => opt[name] === undefined ? sonst : Number(opt[name]);
+const QUALITAET = { hoch: 'high', auto: 'auto', niedrig: 'low' };
+const WURZEL = path.resolve(__dirname, '..');
+const scheitere = text => { console.error(text); process.exit(1); };
+
+// Stellt die Ansicht: Ort, Person oder Koordinaten. Gilt für den Einzelmodus und den Referenzlauf.
+async function stelleAnsicht(page, a) {
+  if (a.ort !== undefined) await page.evaluate(i => jettenburg.besuche(i), a.ort);
+  if (a.person !== undefined) await page.evaluate(i => {
+    const p = jettenburg.personen()[i], x = p.x + 1.5, z = p.z + 1.5;
+    jettenburg.versetze({ x, z, yaw: Math.atan2(p.x - x, z - p.z), pitch: -.05 });
+  }, a.person);
+  if (a.x !== undefined) await page.evaluate(o => jettenburg.versetze(o), { x: a.x, z: a.z ?? 0, yaw: a.yaw ?? 0, pitch: a.pitch ?? 0 });
+}
+const warteSpielzeit = async (page, sekunden) => {
+  const bis = await page.evaluate(s => jettenburg.zustand().t + s, sekunden);
+  await page.waitForFunction(ziel => jettenburg.zustand().t >= ziel, bis, { timeout: 120000 });
+};
+const stelleQualitaet = (page, wert) => page.evaluate(w => { const q = document.getElementById('quality'); q.value = w; q.onchange(); }, wert);
+
+// Eingaben prüfen, bevor das Spiel geöffnet wird.
+if (opt.qualitaet !== undefined && !Object.hasOwn(QUALITAET, opt.qualitaet)) scheitere('--qualitaet nimmt hoch, auto oder niedrig, nicht „' + opt.qualitaet + '“.');
+let referenz = null, ansichten = [];
+let qualitaet = opt.qualitaet === undefined ? null : QUALITAET[opt.qualitaet];
+if (opt.referenz !== undefined) {
+  if (typeof opt.referenz !== 'string') scheitere('--referenz braucht einen Ordner, zum Beispiel --referenz ../referenz.');
+  referenz = path.resolve(opt.referenz);
+  const rel = path.relative(WURZEL, referenz);
+  if (rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))) scheitere('Der Ordner liegt im Repo. Bilder gehören nicht ins Repo, nimm einen Ordner außerhalb.');
+  ansichten = JSON.parse(fs.readFileSync(path.join(__dirname, 'referenzansichten.json'), 'utf8'));
+  if (opt.nur !== undefined) {
+    const namen = String(opt.nur).split(',').filter(Boolean);
+    const unbekannt = namen.filter(n => !ansichten.some(a => a.name === n));
+    if (!namen.length || unbekannt.length) scheitere('Unbekannte Ansicht: ' + (unbekannt.join(', ') || '(leer)') + '. Bekannt: ' + ansichten.map(a => a.name).join(', '));
+    ansichten = ansichten.filter(a => namen.includes(a.name));
+  }
+  qualitaet = qualitaet || 'high';
+  fs.mkdirSync(referenz, { recursive: true });
+}
 
 (async () => {
   const spiel = await oeffneSpiel({ breite: zahl('breite', 1280), hoehe: zahl('hoehe', 720), dpr: zahl('dpr', 1), mobil: !!opt.mobil });
@@ -30,15 +73,25 @@ const zahl = (name, sonst) => opt[name] === undefined ? sonst : Number(opt[name]
     if (!opt.menue) {
       await spiel.betreten();
       await page.evaluate(() => document.getElementById('questScroll')?.remove());
-      if (opt.ort !== undefined) await page.evaluate(i => jettenburg.besuche(i), zahl('ort'));
-      if (opt.person !== undefined) await page.evaluate(i => {
-        const p = jettenburg.personen()[i], x = p.x + 1.5, z = p.z + 1.5;
-        jettenburg.versetze({ x, z, yaw: Math.atan2(p.x - x, z - p.z), pitch: -.05 });
-      }, zahl('person'));
-      if (opt.x !== undefined) await page.evaluate(o => jettenburg.versetze(o), { x: zahl('x'), z: zahl('z', 0), yaw: zahl('yaw', 0), pitch: zahl('pitch', 0) });
+      if (qualitaet) await stelleQualitaet(page, qualitaet);
+      if (referenz) {
+        const geschrieben = [];
+        for (const a of ansichten) {
+          await stelleAnsicht(page, a);
+          await page.evaluate(() => jettenburg.foto(true));
+          await warteSpielzeit(page, 1.5);
+          const datei = path.join(referenz, a.name + '.png');
+          await spiel.bild(datei);
+          geschrieben.push(datei);
+        }
+        console.log(geschrieben.join('\n'));
+        if (spiel.protokoll.fehler.length) console.error('Fehler im Spiel:\n' + spiel.protokoll.fehler.join('\n'));
+        return;
+      }
+      await stelleAnsicht(page, { ort: opt.ort === undefined ? undefined : zahl('ort'), person: opt.person === undefined ? undefined : zahl('person'),
+        x: opt.x === undefined ? undefined : zahl('x'), z: zahl('z', 0), yaw: zahl('yaw', 0), pitch: zahl('pitch', 0) });
       if (opt['ohne-anzeigen']) await page.evaluate(() => jettenburg.foto(true));
-      const bis = await page.evaluate(sekunden => jettenburg.zustand().t + sekunden, zahl('warte', 1));
-      await page.waitForFunction(ziel => jettenburg.zustand().t >= ziel, bis, { timeout: 120000 });
+      await warteSpielzeit(page, zahl('warte', 1));
     }
     const datei = path.resolve(typeof opt.out === 'string' ? opt.out : path.join(os.tmpdir(), 'jettenburg-' + Date.now() + '.png'));
     await spiel.bild(datei);

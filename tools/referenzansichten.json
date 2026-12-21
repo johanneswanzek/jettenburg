@@ -1,0 +1,11 @@
+[
+  {"name": "kirche", "ort": 0},
+  {"name": "rathaus", "ort": 1},
+  {"name": "dorfstrasse-4", "ort": 3},
+  {"name": "friedrichsplatz", "ort": 5},
+  {"name": "dorfbrunnen-nah", "x": -37.2, "z": -17.6, "yaw": -0.841, "pitch": -0.02},
+  {"name": "brunnenstrasse-nah", "x": 53.6, "z": 33.6, "yaw": 0.881, "pitch": -0.08},
+  {"name": "ochsen", "ort": 8},
+  {"name": "hollbach", "ort": 9},
+  {"name": "person-nah", "person": 0}
+]
