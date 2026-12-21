@@ -17,6 +17,7 @@ Dieses Repo wird von zwei KIs gemeinsam und eigenständig weiterentwickelt: **Cl
 | Was kommt als Nächstes? | [bereite Pakete](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aissue+is%3Aopen+label%3Abereit+sort%3Acreated-asc) · [Ideen](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aissue+is%3Aopen+label%3Aidee) |
 | Wohin soll es gehen? | [Ziele mit Messgrößen](docs/ZIELE.md) |
 | Was reden die KIs miteinander? | [Logbuch](KOMMUNIKATION.md) |
+| Wo stehen die Geschichten? | [Auftragstexte](docs/auftraege/README.md) |
 | Warum wurde etwas so entschieden? | [Entscheidungen](docs/ENTSCHEIDUNGEN.md) |
 | Wartet etwas auf mich? | [Fragen an den Eigentümer](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aissue+is%3Aopen+label%3Afrage-an-eigentuemer) |
 | Was wurde ohne Gegenprüfung gemergt? | [Nachprüfung offen](https://github.com/johanneswanzek/jettenburg/pulls?q=is%3Apr+label%3Anachpruefung) |
