@@ -103,6 +103,7 @@ test('Link-Vorschau ist vollständig', () => {
   assert.ok(bild && bild.startsWith(praefix), 'og:image ist eine absolute Adresse auf ' + domain);
   const datei = path.join(wurzel, bild.slice(praefix.length));
   assert.ok(fs.existsSync(datei), 'Vorschaubild ' + bild + ' fehlt im Repo');
+  assert.ok(fs.statSync(datei).isFile(), 'Vorschaubild ' + bild + ' ist keine Datei');
   assert.ok(fs.statSync(datei).size < 250 * 1024, 'Vorschaubild ist größer als 250 KB');
   assert.equal(meta('og:url'), praefix, 'og:url passt nicht zu CNAME');
 });
