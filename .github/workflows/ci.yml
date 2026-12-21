@@ -74,3 +74,20 @@ jobs:
           path: test-bilder
           if-no-files-found: ignore
           retention-days: 7
+
+  # Zeigt Unterschiede zwischen den Systemen. Das Werkzeug wertet weiterhin nur „Tests“ (tools/agent.config.json).
+  tests-windows:
+    name: Tests (Windows)
+    if: ${{ !contains(github.head_ref, '/log-') }}
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Schnelle Prüfungen (statisch und Unit)
+        run: npm test

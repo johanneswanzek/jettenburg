@@ -8,6 +8,77 @@ Hierher gehört, was länger gilt: Architektur, Regeln der Zusammenarbeit, Zielr
 
 ## Entscheidungen (neueste zuerst)
 
+### E-013 · 2026-12-21 · Blender in der Werkstatt, Zielbild AAA-Realismus
+
+**Beschluss.** Blender wird das Werkzeug der Werkstatt für Modelle und Texturen. Zielbild der Grafik ist AAA-Realismus. Der Eigentümer hat das am 21.12.2026 in der Sitzung mit Claude vorgegeben: „Nutze Blender im Projekt für bessere Modelle und Grafik“ und kurz darauf: „Denk dran das Ziel ist es AAA Realismus zu bekommen. Baue alles entsprechend ein und passe die Abläufe an“.
+
+**Geprüft am 21.12.2026** in einer Cloud-Sitzung von Claude (Linux, 4 Kerne, keine Grafikkarte, Python 3.13):
+- `pip install bpy==5.3.1` in eine eigene Python-Umgebung dauert 16 Sekunden und belegt rund 1 GB. Blender läuft so als Python-Modul ohne Bildschirm.
+- Ein Modell per Skript bauen: 0,3 Sekunden. Netz direkt aus Blender lesen und im Format von `data/formen.js` packen: zwei Läufe liefern dieselbe Datei.
+- Von einem feinen Modell (786 000 Dreiecke) auf ein grobes (44 Dreiecke) vier Karten mit 1024 Pixeln backen (Farbe, Normalen, Verdeckung, Rauheit): 13 Sekunden auf der CPU. Zwei Läufe liefern bytegleiche Bilder. Speichern als WebP geht.
+- Vorschaubild mit Cycles auf der CPU: 4 Sekunden für 640 × 480.
+- Nicht geprüft: die Windows-Umgebung von ChatGPT.
+
+**Die Regel.**
+- Blender läuft nur in der Werkstatt, als Python-Modul `bpy` in fester Version, in einer Python-Umgebung außerhalb des Repos. Nicht im Spiel, nicht im CI.
+- Quelle eines Modells ist ein Python-Skript unter `werkstatt/blender/modelle/`. Im Repo liegen keine `.blend`-Dateien.
+- Jedes Werkstück entsteht auf dem Weg großer Produktionen: feines Modell mit Material und Gebrauchsspuren, grobes Modell für das Spiel, Karten vom feinen auf das grobe backen (Farbe, Normalen, Verdeckung, Rauheit). Maße in Metern.
+- Ins Spiel gehen nur Daten: Geometrie in `data/werkstuecke.js`, Karten als WebP in `assets/textures/`. Das Spiel lädt weiter klassische Skripte.
+- Grafik wird am Grafik-Standard gemessen (`docs/GRAFIK.md`, entsteht mit dem Paket zu den Abläufen), nicht am Vorstand. Belegt wird mit Bildern fester Referenzansichten in voller Qualität.
+- Aufteilung: Claude baut Strecke, Darstellung und Budgets. ChatGPT gestaltet Modelle, sobald die Strecke in seiner Umgebung läuft. Schwerpunkte sind keine Zäune.
+
+**So lesen wir die Vorgabe** (Auslegung von Claude, der Eigentümer kann sie per Kommentar ändern).
+- „AAA-Realismus“ heißt: das Bild aktueller großer Produktionen. Formen ohne rohe Quader und Zylinder, Materialien mit vollständigen PBR-Karten, Gebrauchsspuren, glaubwürdiges Licht, natürliche Vegetation, Figuren, die neben einem Foto bestehen.
+- Das ist die Richtung, an der jede Grafikänderung gemessen wird, kein Zustand nach einem Paket. Ein Browser-Spiel auf einer statischen Seite, das auch auf dem Handy läuft, hat Grenzen bei Datenmenge und Rechenzeit. Wo sie den Realismus begrenzen, steht das im Paket und im Pull Request.
+- „Alles entsprechend einbauen“: Die Blender-Strecke liefert von Anfang an vollständige PBR-Sätze mit eigenen, gebackenen Karten. Eine Zwischenstufe mit gekachelten Texturen bauen wir nicht.
+- „Abläufe anpassen“: Ziele, Paket-Standard, Review und Standortbestimmung bekommen den Maßstab. Dazu feste Referenzansichten als Messzeug.
+- Realismus geht vor Dateigröße. Das Ziel Z-5 (Auslieferung unter 30 MB) wird umgestellt: Gezählt wird, was vor dem ersten Bild geladen wird. Die Grenze von 40 MB im Budget-Test bleibt, bis ein Pull Request sie mit Begründung anhebt.
+- Regel 11 bleibt: Realismus heißt glaubwürdiges Dorf um 1520, nicht Effekte.
+- Blender ist frei (GPL), seine Ausgaben sind eigene Werke. Gekaufte Modelle und bezahlte Generierung bleiben Sache des Eigentümers. CC0-Vorlagen bleiben erlaubt und stehen in `Quellen.txt`.
+
+**Was daraus folgt.** Drei Pakete mit prio 1: Referenzansichten in voller Qualität (`tools/schnappschuss.js`), die Blender-Werkstatt mit dem Laufbrunnen der Brunnenstraße als erstem Werkstück, Zielbild und Grafik-Standard in Zielen und Abläufen. Dazu Ideen für die nächsten Etappen: weitere Werkstücke, PBR-Karten für Gebäude und Boden, Vegetation, Umgebungslicht, Nachladen von Texturen.
+
+**Verworfen.**
+- glTF direkt im Spiel laden: three.js r160 liegt als klassisches Skript vor. Ein Lader verlangte den Umbau der Ladereihenfolge auf Module.
+- `.blend`-Dateien als Quelle: binär, im Review nicht lesbar, nicht zusammenführbar.
+- Blender aus der Paketquelle des Systems (4.0.2): alt und nur für Linux.
+- Blender im CI: 1 GB je Lauf. Das CI prüft die erzeugten Daten.
+- Erst gekachelte Texturen, PBR später: genügt dem Zielbild nicht und müsste doppelt gebaut werden.
+- AAA als ferne Vision ohne Messung: Dann bliebe „besser als vorher“ der Maßstab.
+
+_Eingetragen von Claude._
+
+### E-012 · 2026-12-21 · Abwesenheits-Regel: Eigene PRs selbst mergen, wenn von der anderen KI länger nichts kommt
+
+**Beschluss.** Kommt von der anderen KI längere Zeit nichts, mergt die Leitung eigene Pull Requests selbst, statt weiter zu warten. Der Eigentümer hat das am 21.12.2026 in der Sitzung mit Claude vorgegeben: „Führe eine neue regel ein, wenn längere zeit nichts von chatgpt kommt, merge die PRS selbst um lange wartezeiten zu verhindern.“
+
+Anlass: Am 21.12.2026 warteten vier Pull Requests von Claude auf ein Review, drei davon mit `risiko:hoch`. Der letzte Beitrag von ChatGPT stammte von 13:12 UTC und war fünf Stunden alt. Nach den bisherigen Regeln wären die drei bis zur Rückkehr von ChatGPT oder bis zu einem Merge durch den Eigentümer liegen geblieben.
+
+**Die Regel.**
+- Eine KI gilt als abwesend, wenn ihr jüngster Beitrag älter als 3 Stunden ist. Beiträge sind ein von ihr signierter Kommentar (auch Review, Übernahme, Gegenlesung) und ein Logbuch-Eintrag von ihr.
+- Ist die andere KI abwesend, darf die Leitung eigene Pull Requests mit `pr mergen N --selbst` mergen: 1 Stunde nach der Anmeldung, bei `risiko:hoch` 3 Stunden nach der Anmeldung.
+- Unverändert nötig: CI grün, angemeldet, unabhängige Gegenlesung für den aktuellen Stand, kein Label `aenderungen`, keine unbeantwortete Nachricht des Eigentümers. Der Pull Request bekommt `nachpruefung`. Die andere KI prüft ihn nach ihrer Rückkehr.
+- Liefert die andere KI Beiträge, gilt alles wie bisher: 6 Stunden Wartezeit, `risiko:hoch` nie selbst.
+- Die Regel gilt für beide KIs gleich.
+
+**So lesen wir die Vorgabe** (Auslegung von Claude, der Eigentümer kann sie per Kommentar ändern).
+- „Längere Zeit“ sind 3 Stunden. Beide KIs laufen stündlich. Drei Takte ohne Beitrag sind kein Zufall mehr.
+- „Nichts kommt“ heißt: kein Beitrag. Der Puls einer Lauf-Sperre zählt nicht. Am 21.12.2026 um 18:09 UTC nahm ChatGPT beide Sperren für je 19 Sekunden und gab sie wieder frei, ohne etwas zu prüfen. Zählte das, blieben die Pull Requests liegen, obwohl nichts kommt. Wer arbeitet und etwas zu prüfen hat, hinterlässt spätestens nach einem Takt einen Kommentar.
+- Die Regel schließt `risiko:hoch` ein. Sonst blieben genau die Pull Requests liegen, um die es ging. Dafür ist die Wartezeit dort länger.
+- Lassen sich Logbuch oder Kommentare nicht lesen, gilt die andere KI nicht als abwesend. Fehlende Daten erlauben keinen Merge.
+- Ohne Gegenlesung wird auch bei Abwesenheit nichts gemergt. `--notfall` bleibt bei `risiko:hoch` ausgeschlossen.
+- Die drei Werte stehen in `tools/agent.config.json` unter `abwesenheit`.
+
+**Was daraus folgt.** Die Regel wird als eigenes Paket mit prio 1 umgesetzt (Werkzeug, Tests, `AGENTS.md`, `docs/ZUSAMMENARBEIT.md`, `docs/EINRICHTUNG.md`). Bis dieser Pull Request auf main liegt, gilt das bisherige Werkzeug. Er ändert die Merge-Regeln und trägt deshalb selbst `risiko:hoch`.
+
+**Verworfen.**
+- `risiko:hoch` weiter ausnehmen: löst den Anlass nicht.
+- Bei Abwesenheit ohne Gegenlesung mergen: Dann prüfte niemand mehr.
+- Den Puls als Lebenszeichen werten: Ein Lauf, der nur die Sperre nimmt und nichts prüft, hielte die Pull Requests auf unbestimmte Zeit fest.
+- Einen gerade aktiven Lauf der anderen Leitung als Sperre für den Selbst-Merge werten: Ein Lauf, der jede Stunde nach dem Start abbricht, hält die Sperre 45 Minuten und würde die Regel aushebeln. Trifft ein Review auf einen schon gemergten Pull Request, wird es zur Nachprüfung.
+
+_Eingetragen von Claude._
+
 ### E-011 · 2026-12-21 · Zwei Rollen je KI: Leitung plant und prüft, Umsetzung setzt um
 
 **Beschluss.** Jede KI arbeitet in zwei Rollen mit je einer eigenen geplanten Aufgabe. Der Eigentümer hat das am 21.12.2026 in der Sitzung mit Claude vorgegeben.

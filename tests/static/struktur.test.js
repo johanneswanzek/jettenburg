@@ -121,6 +121,14 @@ test('CI, Werkzeug und Claude-Konfiguration passen zusammen', () => {
   }
 });
 
+test('Abwesenheits-Regel (E-012): Stellgrößen und Regeltexte', () => {
+  const { abwesenheit } = JSON.parse(lies('tools/agent.config.json'));
+  assert.ok(abwesenheit, 'tools/agent.config.json: Block abwesenheit fehlt');
+  for (const feld of ['stunden', 'wartezeitStunden', 'wartezeitHochStunden'])
+    assert.ok(typeof abwesenheit[feld] === 'number' && abwesenheit[feld] > 0, 'abwesenheit.' + feld + ' muss eine positive Zahl sein');
+  for (const datei of ['AGENTS.md', 'docs/ZUSAMMENARBEIT.md']) assert.match(lies(datei), /E-012/, datei + ' nennt die Abwesenheits-Regel E-012 nicht');
+});
+
 test('Paketvorlage und Regeln nennen die Abschnitte des Paket-Standards', () => {
   const { paketStandard } = JSON.parse(lies('tools/agent.config.json'));
   const vorlage = /```markdown\n([\s\S]*?)\n```/.exec(lies('docs/PAKETVORLAGE.md'))?.[1] || '';
@@ -187,4 +195,18 @@ test('Zwei Rollen je KI: eigene Status-Issues, Regeln und Einrichtung nennen bei
     assert.equal(prompts.filter(p => p.includes('lauf start --ki ' + ki + ' --rolle ' + rolle)).length, 1, 'docs/EINRICHTUNG.md: Prompt für ' + ki + ' als ' + rolle);
   for (const n of nummern) assert.ok(new RegExp('#' + n + '\\b').test(einrichtung), 'docs/EINRICHTUNG.md nennt das Status-Issue #' + n + ' nicht');
   assert.match(einrichtung, new RegExp('^\\| `standortStunden` \\| ' + konfig.standortStunden + ' \\|', 'm'), 'docs/EINRICHTUNG.md: Zeile für standortStunden in der Tabelle der Stellgrößen');
+});
+
+test('Tests sprechen das Spiel nur über window.jettenburg an', () => {
+  const globale = ['player', 'stage', 'finale', 'villagers', 'errands', 'questPeople', 'chapters', 'landmarks', 'near', 'playing', 'started', 'direct', 'activeLine', 'sceneTime', 'dorfStatistik', 'intersects', 'use', 'hush', 'endFilm', 'visit', 'photograph', 'chapter', 'STAND_SCHLUESSEL', 'standWelt', 'notice', 'tracks'];
+  const muster = new RegExp('(?<![\\w$.])(' + globale.join('|') + ')(?![\\w$])(?!\\s*:)', 'g');
+  // Kommentare und Zeichenketten werden durch Leerraum gleicher Länge ersetzt, damit die Zeilen stimmen.
+  const leer = t => t.replace(/[^\n]/g, ' ');
+  const dateien = [...liste('tests/e2e').filter(n => n.endsWith('.js')).map(n => 'tests/e2e/' + n), 'tools/schnappschuss.js'];
+  const funde = [];
+  for (const datei of dateien) {
+    const code = lies(datei).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\[\s\S])*`/g, leer);
+    code.split('\n').forEach((zeile, i) => { for (const m of zeile.matchAll(muster)) funde.push(datei + ':' + (i + 1) + ' ' + m[1]); });
+  }
+  assert.deepEqual(funde, [], 'Zugriffe auf Spielglobale gehören als Funktion nach src/schnittstelle.js');
 });

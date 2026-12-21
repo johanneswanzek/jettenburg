@@ -12,6 +12,7 @@
   },
   "sperreMinuten": 45,
   "reviewWartezeitStunden": 6,
+  "abwesenheit": { "stunden": 3, "wartezeitStunden": 1, "wartezeitHochStunden": 3 },
   "wipLimit": 10,
   "paketStandard": {
     "abschnitte": ["Ziel", "Ausgangslage", "Umsetzung", "Abnahme", "Tests", "Nicht Teil des Pakets", "Umsetzer"],
