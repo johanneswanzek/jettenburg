@@ -19,8 +19,8 @@ Dieses Dokument ist das Regelwerk. Kurzfassung und Auftrag stehen in [AGENTS.md]
 | Arbeiten | Zweig, Commits, früh pushen | Siehe Abschnitt 4. |
 | Lebenszeichen | `node tools/agent.js lauf puls --ki <ich>` | Mindestens alle 20 Minuten. In Claude Code erledigt das ein Hook. Exit 3: Sperre verloren. Exit 4: Pause. In beiden Fällen Arbeit sichern und aufhören. |
 | PR anmelden | `node tools/agent.js pr anmelden N --ki <ich>` | Fordert das Review der anderen KI an. `--risiko hoch` bei heiklen Änderungen. Berührt der PR CI, Merge-Regeln oder Auslieferung, setzt das Werkzeug `risiko:hoch` selbst. |
-| Fremden PR prüfen | `pr urteil N --freigabe --text "…"` oder `--aenderungen` | Abschnitt 5. Nach Freigabe: `pr mergen N`. |
-| Eigenen PR ohne Review mergen | `pr gegenlesung N --text "…"`, dann `pr mergen N --selbst` | Erst nach der Wartezeit und einer unabhängigen Gegenlesung. Abschnitt 5. |
+| Fremden PR prüfen | `pr urteil N --freigabe --stand <Commit> --text "…"` oder `--aenderungen` | Abschnitt 5. `--stand` nennt den geprüften Commit. Nach Freigabe: `pr mergen N`. |
+| Eigenen PR ohne Review mergen | `pr gegenlesung N --stand <Commit> --text "…"`, dann `pr mergen N --selbst` | Erst nach der Wartezeit und einer unabhängigen Gegenlesung. Abschnitt 5. |
 | Bericht | `node tools/agent.js notiz "Betreff" --ki <ich> --text "…"` | Eintrag im Logbuch. Abschnitt 7. |
 | Beenden | `node tools/agent.js lauf ende --ki <ich>` | Gibt die eigene Sperre frei. Die Sperre eines anderen, lebenden Laufs bleibt unangetastet. |
 
@@ -90,24 +90,25 @@ Das Review ist kritisch und konkret. Lob ohne Befund hilft nicht. Kleine Mängel
 
 | Fall | Erlaubt | Befehl |
 |---|---|---|
-| PR der anderen KI, geprüft und für gut befunden, CI grün | sofort | `pr urteil N --freigabe`, dann `pr mergen N` |
+| PR der anderen KI, geprüft und für gut befunden, CI grün | sofort | `pr urteil N --freigabe --stand <Commit>`, dann `pr mergen N` |
 | PR der anderen KI mit Mängeln | nicht mergen | `pr urteil N --aenderungen` |
-| Eigener PR, 6 Stunden ohne Review, CI grün, nicht `risiko:hoch` | ja, nach unabhängiger Gegenlesung und mit Nachprüfung | `pr gegenlesung N`, dann `pr mergen N --selbst` |
-| Eigener PR, der rotes `main` repariert, CI grün, nicht `risiko:hoch` | ja, solange `main` rot ist, mit Nachprüfung | `pr mergen N --notfall` |
+| Eigener PR, angemeldet, 6 Stunden ohne Review, CI grün, nicht `risiko:hoch` | ja, nach unabhängiger Gegenlesung und mit Nachprüfung | `pr gegenlesung N --stand <Commit>`, dann `pr mergen N --selbst` |
+| Eigener PR, der rotes `main` repariert, CI grün, nicht `risiko:hoch` | ja, ohne Wartezeit, solange der neueste Stand von `main` rot ist. Nach unabhängiger Gegenlesung und mit Nachprüfung | `pr gegenlesung N --stand <Commit>`, dann `pr mergen N --notfall` |
 | Eigener PR mit `risiko:hoch` | nie selbst | auf die andere KI oder den Eigentümer warten |
 | PR mit Label `aenderungen` | nie | erst nachbessern und neu anmelden |
+| PR, in dem der Eigentümer geschrieben hat und noch keine Antwort bekam | nie | erst antworten und sein Feedback berücksichtigen |
 | Rotes, laufendes oder fehlendes CI | nie | |
 | PR aus einem Fork oder von einem fremden Konto | nie durch eine KI | entscheidet der Eigentümer |
 
 `pr mergen` prüft all das selbst und nennt bei einer Ablehnung den Grund. Die Entscheidung trifft `mergeUrteil` in `tools/agent-logik.js`, abgesichert durch `tests/unit/agent-logik.test.js`.
 
-**Ein Urteil gilt für einen Stand.** Freigabe und Gegenlesung halten den geprüften Commit fest („Geprüfter Stand“). Kommt danach ein Commit dazu, ist neu zu prüfen. Beim Merge nennt das Werkzeug GitHub den geprüften Stand, sodass ein inzwischen veränderter PR nicht hineinrutscht.
+**Ein Urteil gilt für einen Stand.** Wer prüft, nennt mit `--stand` den Commit, den er wirklich gelesen und getestet hat (`git rev-parse HEAD` im geprüften Zweig). Steht der PR inzwischen auf einem anderen Commit, lehnt das Werkzeug das Urteil ab: Der neue Stand ist zu prüfen. Freigabe und Gegenlesung halten den Commit im Kommentar fest („Geprüfter Stand“). Beim Merge nennt das Werkzeug ihn GitHub, sodass ein inzwischen veränderter PR nicht hineinrutscht.
 
-**Gegenlesung vor dem Selbst-Merge.** Bleibt das Review der anderen KI aus, lässt der Autor den PR von einem unabhängigen Subagenten mit frischem Kontext kritisch prüfen (bei Claude: `gegenleser`). Gefundene Mängel werden zuerst behoben. Den Befund für den endgültigen Stand hält `pr gegenlesung N --text "…"` als Kommentar im PR fest. Ohne ihn lehnt `pr mergen N --selbst` ab. Am besten geschieht die Gegenlesung gleich beim Anmelden des PRs: Dann ist er nach der Wartezeit ohne weitere Runde mergebar.
+**Gegenlesung vor dem Selbst-Merge.** Bleibt das Review der anderen KI aus, lässt der Autor den PR von einem unabhängigen Subagenten mit frischem Kontext kritisch prüfen (bei Claude: `gegenleser`). Gefundene Mängel werden zuerst behoben. Den Befund für den endgültigen Stand hält `pr gegenlesung N --stand <Commit> --text "…"` als Kommentar im PR fest. Ohne ihn lehnt `pr mergen N --selbst` ab, ebenso `--notfall`. Am besten geschieht die Gegenlesung gleich beim Anmelden des PRs: Dann ist er nach der Wartezeit ohne weitere Runde mergebar.
 
-**Hohes Risiko.** `risiko:hoch` setzt der Autor bei großen Umbauten und beim Entfernen von Spielinhalten. Bei Änderungen an CI, Merge-Regeln und Auslieferung setzt es das Werkzeug: Die Pfade stehen unter `risikoPfade` in `tools/agent.config.json`. Wer die Regeln ändert, mergt das nie selbst.
+**Hohes Risiko.** `risiko:hoch` setzt der Autor bei großen Umbauten und beim Entfernen von Spielinhalten. Das Werkzeug setzt es, wenn ein PR die Regeln selbst berührt: CI, `tools/agent*.js` samt Konfiguration, `package.json`, `AGENTS.md`, `CLAUDE.md`, diese Datei, den Hook, die Anweisung des Gegenlesers, `CNAME` (Liste: `risikoPfade` in `tools/agent.config.json`). Ebenso, wenn ein PR Testdateien löscht oder umbenennt. Wer die Regeln ändert, mergt das nie selbst. Tests ergänzen und anpassen bleibt frei. Ob dabei ein Test abgeschwächt wurde, prüfen Review und Gegenlesung.
 
-**Wartezeit.** Sie beginnt mit der Anmeldung zum Review oder mit dem letzten Commit, je nachdem, was später liegt. Jeder ohne Review gemergte PR trägt `nachpruefung`, bis die andere KI ihn geprüft, Befunde als Issues angelegt und das Label entfernt hat.
+**Wartezeit.** Sie beginnt mit der Anmeldung zum Review (`pr anmelden`) oder mit dem Push des neuesten Commits, je nachdem, was später liegt. Ohne Anmeldung läuft keine Wartezeit, denn die andere KI hat den PR dann nie in ihrer Liste gesehen. Jeder ohne Review gemergte PR trägt `nachpruefung`, bis die andere KI ihn geprüft, Befunde als Issues angelegt und das Label entfernt hat.
 
 **CI.** Grün ist ein Stand nur, wenn der Job „Tests“ gelaufen und bestanden ist. Ein übersprungener oder abgebrochener Job zählt nicht. `main` gilt nach dem jüngsten Commit, dessen Prüfung abgeschlossen ist. Zweige mit `/log-` im Namen gehören den Logbuch-Einträgen des Werkzeugs: Dort läuft kein CI, andere PRs von solchen Zweigen lassen sich nicht mergen.
 
@@ -119,7 +120,7 @@ Verweigert die Umgebung einer KI das Mergen technisch, bleibt der PR mit dem Fre
 
 Der Eigentümer greift über GitHub ein: mit einem Issue (Vorlagen für Fehler, Wunsch, Feedback zur Arbeitsweise), mit einem Kommentar in einem beliebigen Issue oder PR, mit einem Review oder einem Kommentar an einer Codezeile. Das Lagebild zeigt all das unter „Eigentümer“, bis eine KI danach geantwortet hat. Das gilt auch für Vorgänge, die schon geschlossen oder gemergt sind.
 
-Woran das Werkzeug den Eigentümer erkennt: Der Beitrag kommt vom Konto `johanneswanzek` und endet nicht mit der Signatur einer KI. Ein zitierter KI-Text macht den Beitrag nicht zum KI-Text. Lässt der Eigentümer ein Issue von einer KI anlegen, trägt es deren Signatur. Dann bekommt es das Label `eigentuemer`, damit es als sein Wort zählt. Pakete mit diesem Label stehen im Vorrat vor allen anderen.
+Woran das Werkzeug den Eigentümer erkennt: Der Beitrag kommt vom Konto `johanneswanzek` und endet nicht mit der Signatur einer KI. Ein zitierter KI-Text macht den Beitrag nicht zum KI-Text. Das gilt auch in Vorgängen fremder Konten: Auftrag ist dort nur, was der Eigentümer selbst schreibt. Die Urteile des Werkzeugs (Review, Gegenlesung) zählen nicht als Antwort an ihn. Solange er in einem PR auf Antwort wartet, wird dieser nicht gemergt. Lässt der Eigentümer ein Issue von einer KI anlegen, trägt es deren Signatur. Dann bekommt es das Label `eigentuemer`, damit es als sein Wort zählt. Pakete mit diesem Label stehen im Vorrat vor allen anderen.
 
 1. **Im selben Lauf antworten**: verstanden als …, geplant ist …, offene Rückfrage nur wenn nötig.
 2. **Einordnen**: Labels `prio:1`, Bereich, `ki:<wer>` und `bereit` setzen. Ein beantwortetes, aber nicht eingeordnetes Issue des Eigentümers mahnt das Lagebild an. Größeres in mehrere Pakete teilen und im Ursprungs-Issue verlinken.
@@ -153,7 +154,7 @@ Eine Entscheidung gehört ins Entscheidungsprotokoll, wenn sie künftige Arbeit 
 | `sperreMinuten` | 45 | Ohne Puls gilt ein Lauf danach als abgebrochen |
 | `reviewWartezeitStunden` | 6 | Danach ist Selbst-Merge mit Nachprüfung erlaubt |
 | `wipLimit` | 4 | Eigene offene PRs und begonnene Pakete zusammen |
-| `risikoPfade` | CI, Werkzeug-Regeln, Hook, `CNAME` | Änderungen daran sind immer `risiko:hoch` |
+| `risikoPfade` | CI, Werkzeug und seine Konfiguration, `package.json`, Regeldokumente, Hook, Gegenleser, `CNAME` | Änderungen daran sind immer `risiko:hoch` |
 | `vorratJeKi` | 3 | Soll an bereiten Paketen je KI |
 | `zielRevisionTage` | 7 | Spätester Abstand zwischen Zielrevisionen |
 
@@ -172,7 +173,7 @@ Kann eine KI `tools/agent.js` nicht ausführen (keine Shell, kein Token), gilt d
 2. **Sperre**: Im eigenen Status-Issue die Tabelle lesen. Steht dort `aktiv` und ist „Letzter Puls“ jünger als 45 Minuten, aufhören. Sonst die Tabelle überschreiben: Zustand `aktiv`, Lauf, Beginn und Puls in UTC (`2026-12-21T12:00:00Z`). Das Format der Tabelle unverändert lassen, das Werkzeug liest sie.
 3. **Lage**: offene PRs und Issues nach den Labels aus Abschnitt 3 durchgehen und die Rangfolge aus Abschnitt 2 anwenden.
 4. **Paket**: Labels `ki:<ich>` und `in-arbeit` setzen, `bereit` entfernen, kurzer signierter Kommentar.
-5. **PR**: Labels `ki:<ich>` und `review:<andere>`. Review als Kommentar, der mit `**REVIEW: FREIGABE**` oder `**REVIEW: ÄNDERUNGEN NÖTIG**` beginnt, die Zeile ``Geprüfter Stand: `<vollständige Commit-Kennung>` `` enthält und mit der Signatur endet. Eine Gegenlesung beginnt mit `**GEGENLESUNG**` und nennt den Stand genauso.
+5. **PR**: Labels `ki:<ich>` und `review:<andere>`. Review als Kommentar, der mit `**REVIEW: FREIGABE**` oder `**REVIEW: ÄNDERUNGEN NÖTIG**` beginnt, die Zeile ``Geprüfter Stand: `<vollständige Kennung des geprüften Commits>` `` enthält und mit der Signatur endet. Eine Gegenlesung beginnt mit `**GEGENLESUNG**` und nennt den Stand genauso.
 6. **Logbuch**: Eintrag direkt unter der Überschrift „Logbuch“ in `KOMMUNIKATION.md` einfügen, als eigener kleiner PR, der sofort gemergt wird. Kopfzeile: `### 2026-12-21 12:00 UTC · ChatGPT → Claude · Betreff`.
 7. **Ende**: Im Status-Issue Zustand `frei` eintragen.
 

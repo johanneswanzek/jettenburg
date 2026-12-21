@@ -21,8 +21,8 @@ const HILFE = `Aufruf: node tools/agent.js <befehl> [--ki claude|chatgpt]   (ode
   paket nehmen N                   Arbeitspaket übernehmen (Labels, Kommentar, Status).
   paket abgeben N --grund T        Paket zurück in den Vorrat.
   pr anmelden N [--risiko hoch]    PR kennzeichnen und Review der anderen KI anfordern. Setzt risiko:hoch von selbst, wenn der PR CI, Merge-Regeln oder Auslieferung berührt.
-  pr urteil N --freigabe|--aenderungen --text T   Review-Ergebnis am PR der anderen KI festhalten. Gilt für den geprüften Stand.
-  pr gegenlesung N --text T        Befund der unabhängigen Gegenlesung am eigenen PR festhalten (Pflicht vor --selbst).
+  pr urteil N --freigabe|--aenderungen --stand SHA --text T   Review-Ergebnis am PR der anderen KI festhalten. SHA: der Commit, den du geprüft hast.
+  pr gegenlesung N --stand SHA --text T   Befund der unabhängigen Gegenlesung am eigenen PR festhalten (Pflicht vor --selbst und --notfall).
   pr mergen N [--selbst|--notfall] PR nach den Regeln mergen (Squash). Prüft Herkunft, CI, Urteil, Wartezeit und Risiko.
   notiz "Betreff" --text T [--an claude|chatgpt|alle]   Eintrag in KOMMUNIKATION.md (sofort auf main).
   entscheidung "Titel" --text T    Eintrag in docs/ENTSCHEIDUNGEN.md (sofort auf main).
@@ -81,11 +81,12 @@ const kommentiere = (nummer, inhalt, ki) => api('POST', R + '/issues/' + nummer 
 const labelDazu = (nummer, labels) => api('POST', R + '/issues/' + nummer + '/labels', { labels });
 const labelWeg = (nummer, label) => still(() => api('DELETE', R + '/issues/' + nummer + '/labels/' + encodeURIComponent(label)));
 
-const ciStand = async sha => L.ciUrteil((await api('GET', R + '/commits/' + sha + '/check-runs?per_page=100')).check_runs, konfig.ciPruefungen);
+const checkRuns = async sha => (await api('GET', R + '/commits/' + sha + '/check-runs?per_page=100')).check_runs;
+const ciStand = async sha => L.ciUrteil(await checkRuns(sha), konfig.ciPruefungen);
 // main gilt nach dem jüngsten Commit, dessen Prüfung abgeschlossen ist. So verdeckt ein gerade laufender oder ungeprüfter Stand kein rotes main.
 async function mainStand() {
   let erster = null;
-  for (const commit of await api('GET', R + '/commits?sha=' + konfig.hauptzweig + '&per_page=5')) {
+  for (const commit of await api('GET', R + '/commits?sha=' + konfig.hauptzweig + '&per_page=10')) {
     const stand = await ciStand(commit.sha);
     erster ??= stand;
     if (stand === 'gruen' || stand === 'rot') return stand;
@@ -106,12 +107,16 @@ function sitzungsKennung() {
   const sitzung = process.env.CLAUDE_CODE_REMOTE_SESSION_ID;
   return sitzung ? 'https://claude.ai/code/' + sitzung.replace(/^cse_/, 'session_') : null;
 }
-// Wer bin ich? Ausdrückliche Angabe vor Sitzung vor Marke. Eine Marke zählt nur, solange ihr Puls frisch ist:
-// sonst erbte eine neue Sitzung im selben Klon den Lauf einer abgebrochenen und bekäme nie Exit 3.
-function meinLauf() {
+// Wer bin ich? Ausdrückliche Angabe, dann die Marke dieser Sitzung, dann die Sitzung selbst.
+// Die Marke einer anderen Sitzung im selben Klon zählt nie. Ohne Sitzungskennung zählt eine Marke nur, solange ihr Puls frisch ist:
+// Sonst erbte ein neuer Lauf im selben Klon die Kennung eines abgebrochenen und bekäme nie Exit 3.
+// auchAlt: Beim Puls erkennt sich ein Lauf auch an einer alten Marke wieder, solange die Sperre noch seinen Namen trägt.
+function meinLauf(auchAlt = false) {
   if (typeof opt.lauf === 'string') return L.sauber(opt.lauf);
-  const marke = liesMarke();
-  return sitzungsKennung() || (marke && Date.now() - Date.parse(marke.puls) < konfig.sperreMinuten * 60000 ? marke.lauf : null);
+  const marke = liesMarke(), sitzung = sitzungsKennung();
+  if (marke && sitzung && (marke.sitzung === sitzung || marke.lauf === sitzung)) return marke.lauf;
+  if (marke && !sitzung && !marke.sitzung && (auchAlt || Date.now() - Date.parse(marke.puls) < konfig.sperreMinuten * 60000)) return marke.lauf;
+  return sitzung;
 }
 async function liesSperre(ki) {
   const issue = await api('GET', R + '/issues/' + konfig.statusIssues[ki]);
@@ -132,7 +137,7 @@ async function laufStart() {
   // Zwei gleichzeitig startende Läufe überschreiben sich gegenseitig. Nach kurzer Zufallspause gilt, wer zuletzt geschrieben hat.
   await warte(1500 + Math.random() * 2500);
   if ((await liesSperre(ki)).status?.lauf !== lauf) ende(3, 'Ein gleichzeitig gestarteter Lauf hat die Sperre bekommen. Diesen Lauf sofort beenden.');
-  schreibeMarke({ ki, lauf, puls: jetzt });
+  schreibeMarke({ ki, lauf, sitzung: sitzungsKennung(), puls: jetzt });
   console.log('Sperre genommen: ' + konfig.kis[ki].name + ' · ' + lauf);
   if (zustand === 'verwaist') console.log('ACHTUNG: Der vorige Lauf brach ohne Abmeldung ab (Paket ' + (alt.paket ? '#' + alt.paket : '–') + ', Zweig ' + (alt.zweig || '–') + ', Notiz: ' + (alt.notiz || '–') + '). Dessen Arbeit zuerst sichten und fortsetzen.');
   console.log('');
@@ -143,8 +148,9 @@ async function laufPuls() {
   const marke = liesMarke();
   if (opt.auto) {
     // Aufruf aus dem Hook: nur für den Lauf dieser Sitzung, höchstens alle zehn Minuten. Fehler dürfen die Arbeit nicht stören.
+    // Die Marke einer anderen Sitzung im selben Klon gehört nicht zu diesem Lauf.
     const sitzung = sitzungsKennung();
-    if (!marke || (sitzung && marke.lauf !== sitzung)) return;
+    if (!marke || (sitzung && marke.sitzung && marke.sitzung !== sitzung)) return;
     if (Date.now() - Math.max(Date.parse(marke.puls), Date.parse(marke.gewarnt || 0) || 0) < 10 * 60000) return;
     // Warnungen (Pause, verlorene Sperre) wiederholen sich höchstens alle zehn Minuten, nicht bei jedem Werkzeugaufruf.
     const warne = meldung => { schreibeMarke({ ...marke, gewarnt: iso() }); ende(2, meldung); };
@@ -155,7 +161,7 @@ async function laufPuls() {
   }
   const ki = ich(), pause = await pauseIssue();
   if (pause) ende(4, 'PAUSE: Issue #' + pause + ' trägt das Label pause. Arbeit sichern (commit, push), nichts mergen, Lauf beenden (lauf ende).');
-  await puls(ki, meinLauf()).catch(fehler => ende(fehler.verloren ? 3 : 1, fehler.message));
+  await puls(ki, meinLauf(true)).catch(fehler => ende(fehler.verloren ? 3 : 1, fehler.message));
   console.log('Puls geschrieben.');
 }
 async function puls(ki, lauf) {
@@ -169,7 +175,7 @@ async function puls(ki, lauf) {
   if (typeof opt.notiz === 'string') status.notiz = opt.notiz;
   status.zweig = git('branch', '--show-current') || status.zweig;
   await schreibeSperre(status);
-  schreibeMarke({ ki, lauf, puls: status.puls });
+  schreibeMarke({ ...(liesMarke() || {}), ki, lauf, puls: status.puls });
 }
 
 async function laufEnde() {
@@ -182,12 +188,14 @@ async function laufEnde() {
 }
 
 // ---------- Lagebild ----------
-// Wartezeit eines PRs: seit der Anmeldung zum Review oder seit dem letzten Commit, je nachdem, was später liegt.
-async function wartezeit(pr) {
-  const seit = zeit => (Date.now() - Date.parse(zeit)) / 3600000, commit = await api('GET', R + '/commits/' + pr.head.sha);
-  const ereignisse = await still(() => alle(R + '/issues/' + pr.number + '/events', 3)) || [];
-  const angemeldet = ereignisse.filter(e => e.event === 'labeled' && e.label?.name.startsWith('review:')).pop()?.created_at || pr.created_at;
-  return Math.min(seit(angemeldet), seit(commit.commit.committer.date));
+// Wartezeit eines PRs: seit der Anmeldung zum Review oder seit der neueste Stand sichtbar wurde, je nachdem, was später liegt.
+// Ohne Anmeldung läuft keine Wartezeit.
+async function wartezeit(pr, laeufe) {
+  const ereignisse = await still(() => alle(R + '/issues/' + pr.number + '/events')) || [];
+  const angemeldet = ereignisse.filter(e => e.event === 'labeled' && e.label?.name.startsWith('review:')).pop()?.created_at;
+  if (!angemeldet) return 0;
+  const commit = await api('GET', R + '/commits/' + pr.head.sha);
+  return Math.max(0, Date.now() - Math.max(Date.parse(angemeldet), L.sichtbarSeit(laeufe, konfig.ciPruefungen, commit.commit.committer.date))) / 3600000;
 }
 const fremderPr = pr => pr.user.login !== konfig.eigentuemer || pr.head.repo?.full_name !== konfig.repo;
 
@@ -213,11 +221,11 @@ async function sammleLage() {
     const basis = { nummer: e.number, titel: e.title, labels, extern: e.user.login !== eigner, alterStunden: seit(e.created_at) };
     if (g.fremd) basis.fremdKommentar = g.fremd;
     if (e.pull_request) {
-      const pr = await api('GET', R + '/pulls/' + e.number);
+      const pr = await api('GET', R + '/pulls/' + e.number), laeufe = await checkRuns(pr.head.sha);
       basis.extern = fremderPr(pr);
       lage.prs.push({
-        ...basis, ki: basis.extern ? null : L.kiVon(labels, pr.head.ref, konfig), zweig: pr.head.ref, entwurf: pr.draft, ci: await ciStand(pr.head.sha),
-        reviewSeitStunden: await wartezeit(pr), mergebar: pr.mergeable_state,
+        ...basis, ki: basis.extern ? null : L.kiVon(labels, pr.head.ref, konfig), zweig: pr.head.ref, entwurf: pr.draft, ci: L.ciUrteil(laeufe, konfig.ciPruefungen),
+        reviewSeitStunden: await wartezeit(pr, laeufe), mergebar: pr.mergeable_state,
         schliesst: [...(pr.body || '').matchAll(/(?:closes|fixes|resolves|schlie(?:ß|ss)t)\s+#(\d+)/gi)].map(m => Number(m[1])),
         wartetAufAntwort: g.eigentuemerWartet
       });
@@ -261,7 +269,7 @@ async function lagebild(ki) {
   zeile('Pause', lage.pause.map(p => 'JA (#' + p.nummer + ')'));
   zeile('Läufe', Object.entries(lage.status).map(([k, s]) => name(k) + ': ' + s.zustand + (s.status?.puls ? ' (Puls vor ' + L.stunden((lage.jetzt - Date.parse(s.status.puls)) / 3600000) + (s.status.paket ? ', Paket #' + s.status.paket : '') + ')' : '')));
   zeile('main', ['CI ' + lage.main.ci]);
-  zeile('Eigentümer', [...lage.issues, ...lage.prs, ...lage.nachfragen].filter(e => e.wartetAufAntwort && !e.extern).map(e => kurz(e) + (e.geschlossen ? '  ← Nachfrage in geschlossenem Vorgang' : '  ← wartet auf Antwort')));
+  zeile('Eigentümer', [...lage.issues, ...lage.prs, ...lage.nachfragen].filter(e => e.wartetAufAntwort).map(e => kurz(e) + (e.geschlossen ? '  ← Nachfrage in geschlossenem Vorgang' : e.extern ? '  ← Kommentar des Eigentümers in fremdem Vorgang' : '  ← wartet auf Antwort')));
   zeile('Meine PRs', lage.prs.filter(p => p.ki === ki).map(p => kurz(p) + '  CI ' + p.ci + ', seit ' + L.stunden(p.reviewSeitStunden) + (p.mergebar === 'dirty' ? ', KONFLIKT mit main' : '')));
   zeile('PRs ' + name(du), lage.prs.filter(p => p.ki === du).map(p => kurz(p) + '  CI ' + p.ci + ', seit ' + L.stunden(p.reviewSeitStunden)));
   zeile('Nachprüfung', lage.nachpruefung.map(p => '#' + p.nummer + ' ' + p.titel.slice(0, 60) + ' (von ' + (p.ki ? name(p.ki) : '?') + ')'));
@@ -294,7 +302,7 @@ async function paketNehmen(nummer) {
   const zweig = git('branch', '--show-current');
   await kommentiere(nummer, 'Übernommen. Zweig: `' + (zweig || '?') + '`. Lauf: ' + (meinLauf() || '–'), ki);
   opt.paket = nummer;
-  await still(() => puls(ki, meinLauf()));
+  await still(() => puls(ki, meinLauf(true)));
   console.log('#' + nummer + ' übernommen. Früh committen und pushen, damit ein abgebrochener Lauf fortgesetzt werden kann.');
 }
 async function paketAbgeben(nummer) {
@@ -306,22 +314,36 @@ async function paketAbgeben(nummer) {
 
 // ---------- Pull Requests ----------
 async function liesPr(nummer, ki) {
-  const pr = await api('GET', R + '/pulls/' + nummer), labels = pr.labels.map(l => l.name), extern = fremderPr(pr);
-  const dateien = (await alle(R + '/pulls/' + nummer + '/files')).flatMap(d => [d.filename, d.previous_filename].filter(Boolean));
+  const pr = await api('GET', R + '/pulls/' + nummer), labels = pr.labels.map(l => l.name), extern = fremderPr(pr), laeufe = await checkRuns(pr.head.sha);
+  const dateien = (await alle(R + '/pulls/' + nummer + '/files')).flatMap(d => [{ name: d.filename, entfernt: d.status === 'removed' }, ...(d.previous_filename ? [{ name: d.previous_filename, entfernt: true }] : [])]);
+  const kommentare = await alle(R + '/issues/' + nummer + '/comments');
+  // Hat der Eigentümer hier etwas geschrieben, das noch keine KI beantwortet hat? Dann wird nicht gemergt.
+  const beitraege = kommentare.map(k => ({ nummer, zeit: k.created_at, login: k.user.login, text: k.body }));
+  for (const k of await alle(R + '/pulls/' + nummer + '/comments')) beitraege.push({ nummer, zeit: k.created_at, login: k.user.login, text: k.body });
+  for (const r of await alle(R + '/pulls/' + nummer + '/reviews')) if (r.body || r.state === 'CHANGES_REQUESTED') beitraege.push({ nummer, zeit: r.submitted_at, login: r.user.login, text: r.body || 'Änderungen verlangt' });
   return {
-    pr, labels, extern, ki: extern ? null : L.kiVon(labels, pr.head.ref, konfig), ci: await ciStand(pr.head.sha), wartet: await wartezeit(pr),
-    regeln: L.beruehrtRegeln(dateien, konfig), urteile: L.leseUrteile(await alle(R + '/issues/' + nummer + '/comments'), ki, konfig.eigentuemer)
+    pr, labels, extern, ki: extern ? null : L.kiVon(labels, pr.head.ref, konfig), ci: L.ciUrteil(laeufe, konfig.ciPruefungen), wartet: await wartezeit(pr, laeufe),
+    regeln: L.beruehrtRegeln(dateien, konfig), urteile: L.leseUrteile(kommentare, ki, konfig.eigentuemer),
+    eigentuemerWartet: !!L.gespraeche(beitraege, konfig.eigentuemer).get(nummer)?.eigentuemerWartet
   };
 }
-const geprueft = pr => '\n\nGeprüfter Stand: `' + pr.head.sha + '`';
+// Ein Urteil gilt für den Commit, den der Prüfer wirklich gelesen hat. Er nennt ihn selbst. Stimmt er nicht mehr mit dem PR überein, ist neu zu prüfen.
+function geprueft(pr) {
+  const stand = typeof opt.stand === 'string' ? opt.stand.trim().toLowerCase() : '';
+  if (!/^[0-9a-f]{7,40}$/.test(stand)) ende(1, '--stand fehlt: die Kennung des Commits, den du geprüft hast (git rev-parse HEAD im geprüften Zweig).');
+  if (!pr.head.sha.startsWith(stand)) ende(1, 'Der PR steht inzwischen auf ' + pr.head.sha.slice(0, 10) + ', geprüft wurde ' + stand.slice(0, 10) + '. Den neuen Stand prüfen, dann erneut festhalten.');
+  return '\n\nGeprüfter Stand: `' + pr.head.sha + '`';
+}
 async function prAnmelden(nummer) {
   const ki = ich(), du = L.andere(ki, konfig), { pr, extern, regeln } = await liesPr(nummer, ki);
   if (extern) ende(1, 'PR #' + nummer + ' kommt nicht aus diesem Repo oder nicht vom Konto des Eigentümers. Nicht anmelden, nur lesen.');
   if (pr.state !== 'open') ende(1, 'PR #' + nummer + ' ist nicht offen.');
   const hoch = opt.risiko === 'hoch' || regeln;
+  // Erst abnehmen, dann setzen: Jede Anmeldung erzeugt so ein neues Ereignis, mit dem die Wartezeit beginnt.
+  await labelWeg(nummer, 'review:' + du);
   await labelDazu(nummer, ['ki:' + ki, 'review:' + du, ...(hoch ? ['risiko:hoch'] : [])]);
   await labelWeg(nummer, 'aenderungen');
-  console.log('PR #' + nummer + ' angemeldet. Review liegt bei ' + konfig.kis[du].name + '.' + (regeln ? ' risiko:hoch gesetzt: Der PR berührt CI, Merge-Regeln oder Auslieferung. Kein Selbst-Merge.' : ''));
+  console.log('PR #' + nummer + ' angemeldet. Review liegt bei ' + konfig.kis[du].name + '.' + (regeln ? ' risiko:hoch gesetzt: Der PR berührt CI, Regeln oder Auslieferung oder löscht Tests. Kein Selbst-Merge.' : ''));
 }
 async function prUrteil(nummer) {
   const ki = ich(), { pr, ki: autor, extern } = await liesPr(nummer, ki);
@@ -336,7 +358,7 @@ async function prGegenlesung(nummer) {
   const ki = ich(), { pr, ki: autor } = await liesPr(nummer, ki);
   if (autor !== ki) ende(1, 'PR #' + nummer + ' stammt nicht von dir. Die Gegenlesung hält der Autor fest, fremde PRs bekommen ein Urteil (pr urteil).');
   await kommentiere(nummer, '**GEGENLESUNG** durch einen unabhängigen Prüfer mit frischem Kontext\n\n' + text() + geprueft(pr), ki);
-  console.log('Gegenlesung an PR #' + nummer + ' festgehalten. Sie gilt für den Stand ' + pr.head.sha.slice(0, 7) + '.');
+  console.log('Gegenlesung an PR #' + nummer + ' festgehalten. Sie gilt für den Stand ' + pr.head.sha.slice(0, 10) + '.');
 }
 async function prMergen(nummer) {
   const ki = ich(), p = await liesPr(nummer, ki), labels = [...p.labels];
@@ -344,16 +366,20 @@ async function prMergen(nummer) {
   if (p.pr.state !== 'open') ende(1, 'PR #' + nummer + ' ist nicht offen.');
   if (p.regeln && !labels.includes('risiko:hoch')) { labels.push('risiko:hoch'); await still(() => labelDazu(nummer, ['risiko:hoch'])); }
   const urteil = L.mergeUrteil({
-    ich: ki, autor: p.ki, extern: p.extern, entwurf: p.pr.draft, labels, ci: p.ci, sha: p.pr.head.sha, wartetStunden: p.wartet,
-    modus: opt.notfall ? 'notfall' : opt.selbst ? 'selbst' : 'normal', mainCi: opt.notfall ? await mainStand() : null, ...p.urteile
+    ich: ki, autor: p.ki, extern: p.extern, entwurf: p.pr.draft, labels, ci: p.ci, sha: p.pr.head.sha, wartetStunden: p.wartet, eigentuemerWartet: p.eigentuemerWartet,
+    // Im Notfall zählt der neueste Stand von main, nicht ein älterer: Läuft dort gerade eine Reparatur, wird abgewartet.
+    modus: opt.notfall ? 'notfall' : opt.selbst ? 'selbst' : 'normal', mainCi: opt.notfall ? await ciStand(konfig.hauptzweig) : null, ...p.urteile
   }, konfig);
   if (!urteil.erlaubt) ende(1, 'PR #' + nummer + ' wird nicht gemergt. ' + urteil.grund);
   // Die Angabe des geprüften Stands lässt GitHub ablehnen, falls inzwischen ein weiterer Commit dazukam.
   await api('PUT', R + '/pulls/' + nummer + '/merge', { merge_method: 'squash', sha: p.pr.head.sha });
-  if (urteil.nachpruefung) await labelDazu(nummer, ['nachpruefung']);
+  console.log('PR #' + nummer + ' gemergt. ' + urteil.grund);
+  let offen = urteil.nachpruefung;
+  for (let versuch = 1; offen && versuch <= 3; versuch++) { offen = !(await still(async () => { await labelDazu(nummer, ['nachpruefung']); return true; })); if (offen) await warte(2000 * versuch); }
   for (const label of labels.filter(l => l.startsWith('review:'))) await labelWeg(nummer, label);
   await still(() => api('DELETE', R + '/git/refs/heads/' + p.pr.head.ref));
-  console.log('PR #' + nummer + ' gemergt. ' + urteil.grund + (urteil.nachpruefung ? ' Die Gegenprüfung durch die andere KI steht aus (Label nachpruefung).' : ''));
+  if (offen) ende(1, 'ACHTUNG: Das Label nachpruefung ließ sich nicht setzen. Jetzt von Hand an PR #' + nummer + ' setzen, sonst prüft die andere KI nicht nach.');
+  if (urteil.nachpruefung) console.log('Die Gegenprüfung durch die andere KI steht aus (Label nachpruefung).');
 }
 
 // ---------- Logbuch und Entscheidungen ----------

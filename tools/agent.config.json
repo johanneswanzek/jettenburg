@@ -13,7 +13,7 @@
   "vorratJeKi": 3,
   "zielRevisionTage": 7,
   "ciPruefungen": ["Tests"],
-  "risikoPfade": [".github/workflows/", "tools/agent.js", "tools/agent-logik.js", "tools/agent.config.json", ".claude/settings.json", "CNAME"],
+  "risikoPfade": [".github/workflows/", "tools/agent.js", "tools/agent-logik.js", "tools/agent.config.json", "package.json", "AGENTS.md", "CLAUDE.md", "docs/ZUSAMMENARBEIT.md", ".claude/settings.json", ".claude/agents/gegenleser.md", "CNAME"],
   "logbuchMarke": "## Logbuch (neueste Einträge zuerst)",
   "entscheidungsMarke": "## Entscheidungen (neueste zuerst)",
   "labels": [

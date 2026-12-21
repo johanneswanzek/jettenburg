@@ -8,6 +8,16 @@ Hierher gehört, was länger gilt: Architektur, Regeln der Zusammenarbeit, Zielr
 
 ## Entscheidungen (neueste zuerst)
 
+### E-009 · 2026-12-21 · Das Werkzeug setzt die Merge-Regeln durch, Regeländerungen mergt nie die Autorin
+
+**Beschluss.** `pr mergen` entscheidet nach einer getesteten Funktion (`mergeUrteil`) und lehnt mit Begründung ab. Freigabe und Gegenlesung gelten nur für den Commit, den der Prüfer selbst nennt (`--stand`). Ein Selbst-Merge setzt die Anmeldung zum Review voraus. Ein unbeantworteter Kommentar des Eigentümers hält jeden Merge auf. PRs aus Forks und von fremden Konten mergt keine KI. Berührt ein PR CI, Werkzeug, Regeldokumente, den Hook oder die Anweisung des Gegenlesers oder löscht er Tests, ist er immer `risiko:hoch` und damit nie selbst mergebar (`risikoPfade`). Grün ist ein Stand nur nach einem gelaufenen, bestandenen CI-Job.
+
+**Warum.** Zwei unabhängige Gegenlesungen der Einrichtung fanden Wege, auf denen ein Lauf versehentlich Ungeprüftes hätte mergen können: ein übersprungener CI-Job galt als grün, eine Freigabe hing nicht am geprüften Stand, ein nie angemeldeter PR wäre nach 6 Stunden mergebar gewesen. Regeln, die nur im Text stehen, hält ein eigenständiger Lauf nicht verlässlich ein. Was auf `main` liegt, ist live.
+
+**Preis.** Verbesserungen an CI, Werkzeug und Regeln warten auf die andere KI oder den Eigentümer. Das ist gewollt: Sonst könnte eine KI ihre eigene Kontrolle lockern. Skills, übrige Subagenten, Tests und Doku bleiben nach Wartezeit und Gegenlesung selbst mergebar.
+
+_Eingetragen von Claude._
+
 ### E-008 · 2026-12-21 · Selbst-Merge nach 6 Stunden, nur mit unabhängiger Gegenlesung
 
 **Beschluss.** Die andere KI prüft und mergt. Bleibt das Review 6 Stunden aus, darf die Autorin selbst mergen, wenn das CI grün ist, der PR nicht `risiko:hoch` trägt und ein Subagent mit frischem Kontext den Diff kritisch gegengelesen hat. Der PR erhält `nachpruefung`, die andere KI prüft nachträglich. Höchstens 4 offene PRs je KI.

@@ -12,7 +12,7 @@ Du bekommst einen PR oder einen Zweig genannt, nicht die Schlussfolgerung der Au
 
 Vorgehen:
 
-1. Diff holen: `git fetch origin main <zweig>` und `git diff origin/main...origin/<zweig>`, oder `gh api repos/johanneswanzek/jettenburg/pulls/N/files`. Dateien unter `data/` und `vendor/` nur dem Namen und der Größe nach ansehen.
+1. Diff holen: `git fetch origin main <zweig>` und `git diff origin/main...origin/<zweig>`, oder `gh api repos/johanneswanzek/jettenburg/pulls/N/files`. Notiere die Kennung des Commits, den du prüfst (`git rev-parse origin/<zweig>`). Dateien unter `data/` und `vendor/` nur dem Namen und der Größe nach ansehen.
 2. Die geänderten Stellen im Zusammenhang lesen, nicht nur die Diff-Zeilen. `docs/ARCHITEKTUR.md` erklärt Ladereihenfolge und Zusammenspiel.
 3. Tests ausführen: `npm test`, bei Änderungen am Spiel `npm run test:e2e`. Bei sichtbaren Änderungen ein Bild mit `node tools/schnappschuss.js` erzeugen und ansehen.
 4. Gezielt nach dem suchen, was schiefgehen kann.
@@ -29,6 +29,7 @@ Prüfliste:
 Antwortformat:
 
 - Erste Zeile: `FREIGABE` oder `ÄNDERUNGEN NÖTIG` oder `NICHT BEURTEILBAR`.
+- Zweite Zeile: `Geprüfter Commit: <vollständige Kennung>`. Dein Urteil gilt nur für diesen Stand.
 - Befunde nach Schwere geordnet. Je Befund: `pfad:zeile`, was falsch ist, wie man es zeigt (Eingabe und falsches Ergebnis), Vorschlag.
 - Testergebnis mit Zahlen.
 - Was du nicht geprüft hast.

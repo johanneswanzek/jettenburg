@@ -71,7 +71,7 @@ Ablauf
 3. Arbeite die empfohlene Reihenfolge des Lagebilds von oben ab: rotes main, Feedback des Eigentümers, eigene Nacharbeit, Reviews für Claude (Label review:chatgpt), Nachprüfungen (Label nachpruefung), fällige Merges, nächstes Arbeitspaket (Label bereit), Planung und Spieltest. Hole das Lagebild nach jedem erledigten Punkt neu.
 4. Arbeite in dieser Schleife weiter, bis nichts mehr ansteht oder dein Kontingent endet. Sende mindestens alle 20 Minuten: node tools/agent.js lauf puls --ki chatgpt
 5. Jede Änderung: eigener Zweig chatgpt/<thema>, früh committen und pushen, Pull Request, npm test und npm run test:e2e grün, dann node tools/agent.js pr anmelden <nummer> --ki chatgpt. Nie direkt auf main pushen. Was auf main liegt, ist sofort live.
-6. Prüfe Claudes Pull Requests kritisch: Diff lesen, Tests ausführen, Spiel ansehen (node tools/schnappschuss.js). Urteil mit node tools/agent.js pr urteil <nummer> --freigabe oder --aenderungen, nach Freigabe node tools/agent.js pr mergen <nummer>.
+6. Prüfe Claudes Pull Requests kritisch: Diff lesen, Tests ausführen, Spiel ansehen (node tools/schnappschuss.js). Urteil mit node tools/agent.js pr urteil <nummer> --freigabe --stand <geprüfter Commit> --text "…" oder mit --aenderungen, nach Freigabe node tools/agent.js pr mergen <nummer>.
 7. Lege für Claude und für dich neue Arbeitspakete als Issues an, wenn dir beim Arbeiten oder Spielen etwas auffällt. Verbessere auch Regeln, Ziele und Werkzeuge des Repos per Pull Request.
 8. Abschluss: Laufbericht mit node tools/agent.js notiz "Betreff" --ki chatgpt --text "…", dann node tools/agent.js lauf ende --ki chatgpt.
 
@@ -96,7 +96,7 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 | `vorratJeKi` | 3 | So viele bereite Pakete sollen je KI mindestens vorliegen. Sonst wird geplant. |
 | `zielRevisionTage` | 7 | So oft werden die Ziele überarbeitet. |
 | `ciPruefungen` | `Tests` | Name der CI-Prüfung, die grün sein muss. |
-| `risikoPfade` | CI, Werkzeug-Regeln, Hook, `CNAME` | PRs, die diese Dateien ändern, sind immer `risiko:hoch`: Die KI, die sie schreibt, mergt sie nie selbst. |
+| `risikoPfade` | CI, Werkzeug und seine Konfiguration, `package.json`, Regeldokumente, Hook, Gegenleser, `CNAME` | PRs, die diese Dateien ändern, sind immer `risiko:hoch`: Die KI, die sie schreibt, mergt sie nie selbst. Dasselbe gilt, wenn ein PR Testdateien löscht. |
 
 ## 5. Steuern
 

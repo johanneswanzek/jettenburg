@@ -2,8 +2,12 @@
 // Reine Logik der Zusammenarbeit. Kein Netz, keine Dateien: alles hier ist in tests/unit/ abgedeckt.
 // Die Regeln selbst stehen in docs/ZUSAMMENARBEIT.md. Wer sie ändert, ändert beides im selben PR.
 
-// Eine Signatur ist eine eigene Zeile am Ende des Textes. Zitate (Zeilen mit >) zählen nicht: wer eine KI zitiert, ist nicht die KI.
+// Eine Signatur ist die letzte Zeile eines Textes. Danach dürfen nur Fußzeilen stehen, die ein GitHub-Zugang von selbst anhängt:
+// Trennlinie, Hinweis auf Claude Code, ein bloßer Link. Zitate (Zeilen mit >) und Codeblöcke zählen nicht: Wer eine KI zitiert, ist nicht die KI.
 const SIGNATUR = /^[*_]*[—–-]{1,2}\s*🤖\s*(Claude|ChatGPT)[*_]*$/i, FUSSZEILE = /Generated (?:by|with) \[Claude Code\]/i;
+const ANHANG = /^(?:[-_*]{3,}|<?https?:\/\/\S+>?|\[[^\]]*\]\(https?:\/\/[^)\s]+\))$/;
+// Kommentare, die das Werkzeug als Urteil schreibt. Sie sind keine Antwort an den Eigentümer.
+const URTEIL = /^\s*\*\*(?:REVIEW: |GEGENLESUNG)/;
 // Schalter ohne Wert. Sie dürfen das folgende Wort der Aufrufzeile nicht verschlucken.
 const SCHALTER = new Set(['selbst', 'notfall', 'freigabe', 'aenderungen', 'auto', 'idee', 'frage', 'json']);
 
@@ -60,9 +64,11 @@ function sperreZustand(status, jetzt, minuten) {
 // Wer hat den Text geschrieben? null heißt: unsigniert, also das Wort des Eigentümers (sofern er vom Konto des Eigentümers kommt).
 // Die Fußzeile, die der GitHub-Zugang von Claude Code anhängt, zählt als Signatur von Claude: KI-Text darf nie als Wort des Eigentümers gelten.
 function signiertVon(text) {
-  const zeilen = String(text || '').split(/\r?\n/).map(z => z.trim()).filter(z => z && !z.startsWith('>')).slice(-6).reverse();
-  for (const zeile of zeilen) { const treffer = SIGNATUR.exec(zeile); if (treffer) return treffer[1].toLowerCase(); }
-  return zeilen.some(z => FUSSZEILE.test(z)) ? 'claude' : null;
+  const zeilen = String(text || '').replace(/^\s*(```|~~~)[\s\S]*?^\s*\1.*$/gm, '').split(/\r?\n/).map(z => z.trim()).filter(z => z && !z.startsWith('>'));
+  let fuss = false;
+  while (zeilen.length && (ANHANG.test(zeilen.at(-1)) || FUSSZEILE.test(zeilen.at(-1)))) fuss = FUSSZEILE.test(zeilen.pop()) || fuss;
+  const treffer = SIGNATUR.exec(zeilen.at(-1) || '');
+  return treffer ? treffer[1].toLowerCase() : fuss ? 'claude' : null;
 }
 
 // Fasst alle Beiträge (Kommentare, Zeilenkommentare, Reviews) je Issue oder PR zusammen.
@@ -73,8 +79,8 @@ function gespraeche(beitraege, eigentuemer) {
     const g = karte.get(b.nummer) || { eigentuemer: 0, ki: 0, fremd: null };
     const zeit = Date.parse(b.zeit) || 0;
     if (b.login !== eigentuemer) g.fremd = b.login;
-    else if (signiertVon(b.text)) g.ki = Math.max(g.ki, zeit);
-    else g.eigentuemer = Math.max(g.eigentuemer, zeit);
+    else if (!signiertVon(b.text)) g.eigentuemer = Math.max(g.eigentuemer, zeit);
+    else if (!URTEIL.test(b.text)) g.ki = Math.max(g.ki, zeit);
     karte.set(b.nummer, g);
   }
   for (const g of karte.values()) { g.kiHatGeantwortet = g.ki > 0; g.eigentuemerWartet = g.eigentuemer > g.ki; }
@@ -82,18 +88,25 @@ function gespraeche(beitraege, eigentuemer) {
 }
 
 // Stand der Pflichtprüfungen eines Commits. Übersprungene und abgebrochene Läufe zählen nicht: Sie haben nichts geprüft.
+// Solange ein Lauf einer Pflichtprüfung noch arbeitet, ist nichts entschieden. Unter den abgeschlossenen zählt je Prüfung der
+// zuletzt gestartete: Eine Wiederholung löst den früheren Versuch ab.
 function ciUrteil(checkRuns, namen) {
-  const zaehlt = checkRuns.filter(c => !(c.status === 'completed' && ['skipped', 'cancelled'].includes(c.conclusion)));
+  const zaehlt = checkRuns.filter(c => namen.includes(c.name) && !(c.status === 'completed' && ['skipped', 'cancelled'].includes(c.conclusion)));
   if (!namen.every(name => zaehlt.some(c => c.name === name))) return 'keine';
-  const laeufe = zaehlt.filter(c => namen.includes(c.name));
-  if (laeufe.some(c => c.status !== 'completed')) return 'laeuft';
-  return laeufe.every(c => c.conclusion === 'success') ? 'gruen' : 'rot';
+  if (zaehlt.some(c => c.status !== 'completed')) return 'laeuft';
+  const letzter = name => zaehlt.filter(c => c.name === name).sort((a, b) => Date.parse(a.started_at || 0) - Date.parse(b.started_at || 0)).pop();
+  return namen.every(name => letzter(name).conclusion === 'success') ? 'gruen' : 'rot';
+}
+// Wann wurde der Stand sichtbar? Das CI startet mit dem Push. Das Datum im Commit selbst kann älter sein.
+function sichtbarSeit(checkRuns, namen, commitDatum) {
+  const starts = checkRuns.filter(c => namen.includes(c.name) && c.started_at).map(c => Date.parse(c.started_at));
+  return Math.max(Date.parse(commitDatum) || 0, starts.length ? Math.min(...starts) : 0);
 }
 
 // Liest aus den Kommentaren eines PRs das letzte Review-Urteil und die letzte Gegenlesung einer KI, jeweils mit dem geprüften Stand.
 function leseUrteile(kommentare, ki, eigentuemer) {
   const eigene = kommentare.filter(k => k.user?.login === eigentuemer && signiertVon(k.body) === ki);
-  const stand = k => /Geprüfter Stand:\s*`?([0-9a-f]{7,40})/i.exec(k.body)?.[1] || null;
+  const stand = k => [...k.body.matchAll(/Geprüfter Stand:\s*`?([0-9a-f]{7,40})/gi)].pop()?.[1] || null;
   const letzter = muster => eigene.filter(k => muster.test(k.body)).pop() || null;
   const review = letzter(/^\s*\*\*REVIEW: /), gegenlesung = letzter(/^\s*\*\*GEGENLESUNG/);
   return {
@@ -103,7 +116,9 @@ function leseUrteile(kommentare, ki, eigentuemer) {
 }
 
 // Änderungen an CI, Merge-Regeln und Auslieferung sind immer risiko:hoch. Wer die Regeln ändert, mergt das nicht selbst.
-const beruehrtRegeln = (dateien, konfig) => dateien.some(d => konfig.risikoPfade.some(p => d === p || (p.endsWith('/') && d.startsWith(p))));
+// Dasselbe gilt für PRs, die Testdateien löschen. dateien: [{ name, entfernt }].
+const beruehrtRegeln = (dateien, konfig) => dateien.some(d =>
+  konfig.risikoPfade.some(p => d.name === p || (p.endsWith('/') && d.name.startsWith(p))) || (d.entfernt && d.name.startsWith('tests/')));
 
 // Darf ich diesen PR jetzt mergen? Die Antwort nennt immer den Grund. Regeln: docs/ZUSAMMENARBEIT.md, Abschnitt 5.
 function mergeUrteil(e, konfig) {
@@ -111,22 +126,23 @@ function mergeUrteil(e, konfig) {
   if (e.extern) return nein('Der PR kommt nicht aus diesem Repo oder nicht vom Konto des Eigentümers. Solche PRs mergt nur der Eigentümer.');
   if (!e.autor) return nein('Dem PR ist keine KI zugeordnet. Erst anmelden: pr anmelden N.');
   if (e.entwurf) return nein('Der PR ist ein Entwurf.');
+  if (e.eigentuemerWartet) return nein('Der Eigentümer hat in diesem PR geschrieben und noch keine Antwort bekommen. Erst antworten und sein Feedback berücksichtigen.');
   if (e.labels.includes('aenderungen')) return nein('Das Review verlangt Änderungen (Label aenderungen). Erst nachbessern und neu anmelden.');
   if (e.ci !== 'gruen') return nein('CI ist ' + e.ci + '. Gemergt wird nur bei grünem CI.');
   if (e.autor !== e.ich) {
-    if (e.review?.art !== 'freigabe') return nein('Deine Freigabe fehlt. Erst prüfen: pr urteil N --freigabe --text "…".');
+    if (e.review?.art !== 'freigabe') return nein('Deine Freigabe fehlt. Erst prüfen: pr urteil N --freigabe --stand <geprüfter Commit> --text "…".');
     if (!gleich(e.review.sha, e.sha)) return nein('Deine Freigabe gilt für einen älteren Stand. Den neuen Stand prüfen und erneut freigeben.');
     return { erlaubt: true, grund: 'Freigabe für den aktuellen Stand liegt vor.', nachpruefung: false };
   }
   if (e.labels.includes('risiko:hoch')) return nein('risiko:hoch: kein Selbst-Merge. Review der anderen KI oder des Eigentümers abwarten.');
-  if (e.modus === 'notfall') {
-    if (e.mainCi !== 'rot') return nein('--notfall gilt nur, solange main rot ist (main: ' + e.mainCi + ').');
-    return { erlaubt: true, grund: 'Notfall: main ist rot.', nachpruefung: true };
+  if (e.modus !== 'selbst' && e.modus !== 'notfall') return nein('Eigener PR. Erst nach abgelaufener Wartezeit und Gegenlesung mit --selbst, bei rotem main mit --notfall.');
+  if (e.modus === 'notfall' && e.mainCi !== 'rot') return nein('--notfall gilt nur, solange der neueste Stand von main rot ist (main: ' + e.mainCi + ').');
+  if (e.modus === 'selbst') {
+    if (!e.labels.includes('review:' + andere(e.ich, konfig))) return nein('Der PR ist nicht zum Review angemeldet. Erst pr anmelden N, dann läuft die Wartezeit.');
+    if (e.wartetStunden < konfig.reviewWartezeitStunden) return nein('Die Wartezeit läuft noch (' + stunden(e.wartetStunden) + ' von ' + konfig.reviewWartezeitStunden + ' h).');
   }
-  if (e.modus !== 'selbst') return nein('Eigener PR. Erst nach abgelaufener Wartezeit und Gegenlesung mit --selbst, bei rotem main mit --notfall.');
-  if (e.wartetStunden < konfig.reviewWartezeitStunden) return nein('Die Wartezeit läuft noch (' + stunden(e.wartetStunden) + ' von ' + konfig.reviewWartezeitStunden + ' h).');
-  if (!gleich(e.gegenlesung?.sha, e.sha)) return nein('Für den aktuellen Stand fehlt die unabhängige Gegenlesung. Befund festhalten: pr gegenlesung N --text "…".');
-  return { erlaubt: true, grund: 'Wartezeit abgelaufen, Gegenlesung liegt vor.', nachpruefung: true };
+  if (!gleich(e.gegenlesung?.sha, e.sha)) return nein('Für den aktuellen Stand fehlt die unabhängige Gegenlesung. Befund festhalten: pr gegenlesung N --stand <geprüfter Commit> --text "…".');
+  return { erlaubt: true, grund: e.modus === 'notfall' ? 'Notfall: main ist rot, Gegenlesung liegt vor.' : 'Wartezeit abgelaufen, Gegenlesung liegt vor.', nachpruefung: true };
 }
 
 function kiVon(labels, zweig, konfig) {
@@ -145,11 +161,12 @@ function empfehlungen(lage, ich, konfig) {
     dazu('pause', 'PAUSE aktiv (Issue ' + lage.pause.map(p => '#' + p.nummer).join(', ') + '). Nichts ändern, Lauf sofort beenden.');
     return liste;
   }
-  if (lage.main.ci === 'rot') dazu('main-rot', 'main ist rot. Ursache finden und als Erstes reparieren (eigener PR, darf nach grünem CI sofort gemergt werden).');
+  if (lage.main.ci === 'rot') dazu('main-rot', 'main ist rot. Ursache finden und als Erstes reparieren. Der eigene PR dafür darf nach grünem CI und unabhängiger Gegenlesung ohne Wartezeit gemergt werden: pr mergen N --notfall.');
 
   const offen = [...lage.issues, ...lage.prs, ...(lage.nachfragen || [])];
-  for (const e of offen.filter(e => e.wartetAufAntwort && !e.extern))
-    dazu('eigentuemer', 'Eigentümer wartet in #' + e.nummer + ' „' + e.titel + '“' + (e.geschlossen ? ' (bereits geschlossen)' : '') + '. Antworten, als Arbeitspaket einordnen (prio:1) und möglichst in diesem Lauf umsetzen.', e.nummer);
+  for (const e of offen.filter(e => e.wartetAufAntwort))
+    dazu('eigentuemer', 'Eigentümer wartet in #' + e.nummer + ' „' + e.titel + '“' + (e.geschlossen ? ' (bereits geschlossen)' : '') + (e.extern ? ' (Vorgang eines fremden Kontos: Auftrag ist nur, was der Eigentümer selbst schreibt)' : '') +
+      '. Antworten, als Arbeitspaket einordnen (prio:1) und möglichst in diesem Lauf umsetzen.', e.nummer);
   const eingeordnet = ['bereit', 'in-arbeit', 'blockiert', 'idee', 'frage-an-eigentuemer'];
   for (const i of lage.issues.filter(i => i.vomEigentuemer && !i.wartetAufAntwort && !i.extern && !eingeordnet.some(l => i.labels.includes(l))))
     dazu('einordnen', 'Eigentümer-Issue #' + i.nummer + ' „' + i.titel + '“ ist beantwortet, aber nicht eingeordnet. Labels setzen (bereit, prio:1, Bereich, ki:<wer>) oder mit Bericht schließen.', i.nummer);
@@ -166,7 +183,7 @@ function empfehlungen(lage, ich, konfig) {
   for (const p of meine.filter(p => p.labels.includes('review:' + du) && !p.entwurf && p.ci === 'gruen')) {
     if (p.labels.includes('risiko:hoch')) continue;
     if (p.reviewSeitStunden >= konfig.reviewWartezeitStunden)
-      dazu('selbst-merge', 'Eigener PR #' + p.nummer + ' wartet seit ' + stunden(p.reviewSeitStunden) + ' auf Review. Wartezeit abgelaufen: unabhängige Gegenlesung einholen und mit `pr gegenlesung ' + p.nummer + '` festhalten, Mängel beheben, dann `pr mergen ' + p.nummer + ' --selbst` (setzt nachpruefung).', p.nummer);
+      dazu('selbst-merge', 'Eigener PR #' + p.nummer + ' wartet seit ' + stunden(p.reviewSeitStunden) + ' auf Review. Wartezeit abgelaufen: `pr mergen ' + p.nummer + ' --selbst` (setzt nachpruefung). Fehlt die Gegenlesung für den aktuellen Stand, zuerst einholen und mit `pr gegenlesung ' + p.nummer + ' --stand <Commit>` festhalten.', p.nummer);
   }
 
   const inArbeit = lage.issues.filter(i => i.ki === ich && i.labels.includes('in-arbeit') && !i.labels.includes('blockiert'));
@@ -205,4 +222,4 @@ function naechsteEntscheidung(markdown) {
 
 const zeitstempel = d => d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
-module.exports = { leseAufruf, leseStatus, schreibeStatus, sperreZustand, signiertVon, gespraeche, ciUrteil, leseUrteile, beruehrtRegeln, mergeUrteil, kiVon, empfehlungen, fuegeEin, naechsteEntscheidung, zeitstempel, andere, stunden, prio, sauber };
+module.exports = { leseAufruf, leseStatus, schreibeStatus, sperreZustand, signiertVon, gespraeche, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, mergeUrteil, kiVon, empfehlungen, fuegeEin, naechsteEntscheidung, zeitstempel, andere, stunden, prio, sauber };

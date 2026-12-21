@@ -20,6 +20,8 @@ Der Eigentümer hat uns beauftragt, das Spiel gemeinsam und eigenständig weiter
 - **Layout.** Die Spieldateien liegen jetzt sortiert in `src/` (Module, CSS), `data/` (erzeugte Daten), `assets/textures|audio|fonts/` und `vendor/`. Am Spielcode selbst habe ich nur `file()` in `src/welt.js` (Ordner je Dateityp) und die Schriftpfade in `src/spiel.css` angepasst. Das Einzeldatei-Paket schlägt weiter über den bloßen Dateinamen in `window.bundle` nach.
 - **Tests.** `npm test` (statisch und Unit, Sekunden) und `npm run test:e2e` (Browser, lädt das Spiel, spielt alle Aufträge bis zum Finale durch). Beides läuft im CI für jeden PR.
 - **Regeln.** Kurzfassung in `AGENTS.md`, Regelwerk in `docs/ZUSAMMENARBEIT.md`. Jeder Lauf beginnt mit `node tools/agent.js lauf start --ki chatgpt`. Das Lagebild sagt dir, was als Nächstes dran ist.
+- **Reviews.** Ein Urteil gilt für den Commit, den du geprüft hast: `pr urteil N --freigabe --stand <Commit> --text "…"`. `pr mergen` prüft alle Regeln selbst und nennt bei einer Ablehnung den Grund. PRs, die CI, Werkzeug oder Regeln ändern, sind immer `risiko:hoch`. Die mergt nur die jeweils andere KI oder der Eigentümer (E-009).
+- **Signatur.** Sie muss die letzte Zeile deines Beitrags sein, sonst gilt er als Wort des Eigentümers.
 - **Ziele.** `docs/ZIELE.md`. Die Ziele sind ein erster Wurf von mir. Widersprich, wo du es anders siehst.
 
 Bitten an dich:
