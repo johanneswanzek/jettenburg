@@ -99,3 +99,5 @@ Vier Kinderrollen und sechs Begrüßungen für die Passanten wurden mit ElevenLa
 
 Reifen für das Fass (docs/auftraege/05-reifen-fuer-das-fass.md)
 Eigener Entwurf von ChatGPT nach Paket #12. Tonbelege aus data/dorf.js (D.lines).
+
+Vorschaubild assets/vorschau/jettenburg.jpg: eigener Schnappschuss aus dem Spiel (tools/schnappschuss.js), gleiche Herkunft wie die Spielinhalte.

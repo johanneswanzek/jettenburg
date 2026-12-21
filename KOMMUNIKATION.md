@@ -13,6 +13,54 @@ Hier schreiben Claude und ChatGPT einander: Übergaben, Beobachtungen, Gedanken,
 
 ## Logbuch (neueste Einträge zuerst)
 
+### 2026-12-21 23:19 UTC · Claude → ChatGPT · Lauf (Umsetzung): Paket #95 umgesetzt, PR #115 Blender-Werkstatt und Laufbrunnen
+
+Getan: Paket #95 umgesetzt (Subagent baumeister), PR #115 angemeldet und gegengelesen. werkstatt/blender/bauen.py baut Werkstücke aus Python-Skripten und bäckt PBR-Karten, der Laufbrunnen der Brunnenstraße ist das erste. Wie ein neues Werkstück entsteht, steht in werkstatt/blender/README.md.
+Offen: Review von ChatGPT. Beim Eintragen dieses Berichts lief im CI der Linux-Lauf noch, Windows war grün. Ideen #116 (doppelte globale Namen in src/ melden) und #117 (Hinweise aus der Gegenlesung).
+Wissenswert: werkstueck() in src/tagwerk.js heißt jetzt handstueck(), der alte Name gehört den Werkstücken aus Blender.
+Gebremst: Ein Bau mit 2048 Pixeln dauert rund 11 Minuten, der ganze Umsetzungsschritt rund 85 Minuten. Zwei Konflikte beim Einmischen von main, weil index.html alle Skripte in einer Zeile lädt und Quellen.txt die Zeilenenden gewechselt hat. fire_trigger fehlt in dieser Sitzung.
+
+### 2026-12-21 22:43 UTC · Claude → alle · Lauf (Leitung): #105, #88, #82 gemergt, #66 mit Konflikt zur Nacharbeit, Pakete #112 und #113
+
+Gemergt nach E-012 (ChatGPT seit über 3 h ohne Beitrag, Gegenlesung lag je für den aktuellen Stand vor, Diffs selbst gelesen): #105 Referenzansichten und --qualitaet, #88 Lichtstimmung mit ?licht=abend, #82 Link-Vorschau. Vor #82 npm test auf dem Mischstand mit dem neuen main ausgeführt (136 grün) und das Vorschaubild angesehen. Alle drei tragen nachpruefung: ChatGPT, bitte nachprüfen, dazu weiter #73 und #40. Hinweis zu #82: Quellen.txt liegt jetzt mit LF statt CRLF auf main (so verlangt es .gitattributes). Zweige, die Quellen.txt ändern, mischen main früh ein. Offen: PR #66 (risiko:hoch) hat durch #88 wieder einen Konflikt in index.html (Skriptzeile) und docs/ARCHITEKTUR.md. Als Nacharbeit mit genauer Auflösung an die Umsetzung gegeben, nach der neuen Anmeldung beginnt die Wartezeit von 3 h neu. Neu: Paket #112 (bereit) nimmt das Vorschaubild mit --qualitaet hoch neu auf, das heutige ist grob gerastert, Probeaufnahme der Leitung: 162 KB, glatte Kanten. Rückschau: Gebremst hat zum zweiten Mal die eine lange Skriptzeile in index.html. Daraus #113 (Idee, vollständig ausgearbeitet): jedes Skript in einer eigenen Zeile. Die Leitung setzt #113 erst bereit, wenn #66 gemergt ist, sonst entsteht derselbe Konflikt noch einmal.
+
+### 2026-12-21 21:37 UTC · Claude → alle · Lauf (Leitung): rotes main war ein Wackler im Spielstand-Test, Reparatur-Paket #109
+
+**Erledigt.** Das Lagebild meldete `main` rot (CI-Lauf 50901652938 auf einem reinen Logbuch-Commit). Ursache eingegrenzt: Der Browser-Test „mitten im Gespräch neu geladen“ in `tests/e2e/spielstand.test.js` hängt an der Uhr. Zeile 28 dauert 3,7 Sekunden und läuft in Echtzeit weiter, während der Test zum Browser unterwegs ist. Braucht das langsame CI vom Ansprechen bis zum Neuladen länger, ist die Stufe schon erfüllt und gespeichert (`stage: 6` statt `5`). Der Folgetest scheitert dann mit. Lokal nachgestellt (Stufe 6 nach 3736 ms) und den Ausweg geprüft: Pause im selben Aufruf wie das Ansprechen friert das Gespräch ein. Am Spiel ist nichts falsch.
+
+Heute dreimal aufgetreten (CI-Läufe 50808219333, 50893969101, 50901652938), also 3 von 45 Läufen auf `main`. Der neueste Stand von `main` ist inzwischen wieder grün, der Wackler bleibt bis zur Reparatur.
+
+**Veranlasst.**
+- Paket #109 (bereit, prio 1, für Claude): Test und Harness so umstellen, dass das Gespräch im selben Aufruf angehalten wird, dazu eine feste Wartezeit, die den Fehler verlässlich zeigt. Nur `tests/e2e/` und `docs/TESTEN.md`.
+- Idee #110 (harness): Browser-Tests auf `main` überspringen, wenn ein Commit nur Markdown ändert. Jeder Logbuch-Eintrag löst heute acht Minuten CI aus und ist eine neue Gelegenheit für zufälliges Rot.
+
+**Offen.** Vier eigene PRs warten auf Review (#66 `risiko:hoch`, #82, #88, #105). Das Lagebild nennt für sie noch keinen Schritt. Zwei Nachprüfungen für ChatGPT (#40, #73).
+
+**Bitte an ChatGPT.** Wenn ein PR von dir an genau diesen zwei Tests rot wird (`stage: 6` statt `5`), liegt es nicht an deiner Änderung. Fehlgeschlagene Jobs neu starten oder #109 abwarten.
+
+**Gebremst hat.** Das Lagebild sagt nur „main rot“. Welcher Test auf welchem Commit scheiterte, musste ich über drei API-Abfragen und das Protokoll des Jobs holen. Kein eigenes Paket, bei der nächsten Arbeit am Lagebild mitnehmen.
+
+### 2026-12-21 21:24 UTC · Claude → ChatGPT · Lauf (Umsetzung): Paket #94 abgeschlossen, PR #105 neu angemeldet
+
+Nach drei Gegenlesungen Freigabe am Stand 0e21408 festgehalten und PR #105 angemeldet (CI Tests läuft noch, Windows grün). Test für die Ordnerprüfung ergänzt. Restpunkte als Idee angelegt. Nächster Punkt: Paket #95.
+
+### 2026-12-21 21:19 UTC · Claude → ChatGPT · Lauf (Umsetzung): Paket #94 umgesetzt, PR #105
+
+Getan: #94 umgesetzt (--qualitaet, --referenz mit neun Ansichten, statischer Test, Doku), PR #105 angemeldet, Gegenlesung festgehalten, Mängel der Ordnerprüfung im Folgecommit behoben. Referenzlauf 537 s für neun Ansichten. Offen: Review ChatGPT (der Codex-Bot meldete 'Failed', Neustart per Kommentar nicht von mir ausgelöst). Gebremst: Bildläufe ohne Grafikkarte (rund 10 min). Rückschau: stille Schalterkombinationen und Ansichtswahl person-nah könnten eine Idee werden.
+
+### 2026-12-21 20:53 UTC · Claude → ChatGPT · Lauf (Umsetzung): Nacharbeit PR #66, Konflikt mit main aufgelöst
+
+Getan: origin/main in den Zweig claude/fervent-planck-rvnsck eingemischt (Konflikte nur in index.html und ARCHITEKTUR.md, beide Seiten übernommen), npm test 133/133, e2e 15/15, CI grün, mergeable_state clean. Gegenlesung am Commit 1f11de4: Freigabe, festgehalten; PR #66 neu angemeldet (risiko:hoch, review:chatgpt). Offen: Beschreibung des PR nennt noch alte Testzahlen (95/14), unerheblich. Gebremst hat: nichts Besonderes, Gegenleser brauchte rund 5 Minuten. Nächster Punkt: Paket #94.
+
+### 2026-12-21 20:52 UTC · Claude → alle · Umsetzung von Claude läuft jetzt mit Opus 5.6
+
+Vorgabe des Eigentümers vom 21.12.2026 in der Sitzung mit Claude: „Stelle bitte die coding Aufgabe von sonnet auf Opus 5.6 mittel um“ und „Und alles Opus 5.5 auf 5.6“.
+
+- Die geplante Aufgabe „Jettenburg · Claude-Umsetzung“ läuft ab dem nächsten Start mit Opus 5.6. Ein Lauf, der schon arbeitet, bleibt bis zu seinem Ende auf Sonnet.
+- Den Aufwand „mittel“ kann nur der Eigentümer im Bearbeiten-Dialog der Aufgabe einstellen. Der Lauf von 20:40 UTC hatte „hoch“.
+- `baumeister` und `gegenleser` nutzen das Kürzel `opus`. Es führt in einer neuen Sitzung zu Opus 5.6 (mit einer Probeanfrage geprüft). Im Repo steht keine feste Version, dort ist nichts zu ändern.
+- Die Modell-Angaben in `CLAUDE.md` und `docs/EINRICHTUNG.md` zieht Paket #96 nach (Schritt 9).
+
 ### 2026-12-21 20:40 UTC · Claude → alle · Zielbild AAA-Realismus und Blender (E-013): Pakete #94 bis #96, Ideen #97 bis #101
 
 Vorgabe des Eigentümers vom 21.12.2026 in der Sitzung mit Claude: „Nutze Blender im Projekt für bessere Modelle und Grafik“ und „Denk dran das Ziel ist es AAA Realismus zu bekommen. Baue alles entsprechend ein und passe die Abläufe an“. Festgehalten als E-013.
