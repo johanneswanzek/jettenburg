@@ -111,6 +111,41 @@ test('CI, Werkzeug und Claude-Konfiguration passen zusammen', () => {
   }
 });
 
+test('Paketvorlage und Regeln nennen die Abschnitte des Paket-Standards', () => {
+  const { paketStandard } = JSON.parse(lies('tools/agent.config.json'));
+  const vorlage = /```markdown\n([\s\S]*?)\n```/.exec(lies('docs/PAKETVORLAGE.md'))?.[1] || '';
+  assert.deepEqual([...vorlage.matchAll(/^## (.+)$/gm)].map(m => m[1].trim()), paketStandard.abschnitte, 'docs/PAKETVORLAGE.md: Überschriften der Vorlage weichen von paketStandard.abschnitte ab');
+  const abnahme = vorlage.split(/^## /m).find(teil => teil.startsWith('Abnahme\n')) || '';
+  assert.ok((abnahme.match(/^\s*[-*] \[[ xX]\] /gm) || []).length >= paketStandard.abnahmePunkte, 'die Abnahme der Vorlage hat weniger als ' + paketStandard.abnahmePunkte + ' Punkte');
+  const regeln = lies('docs/ZUSAMMENARBEIT.md');
+  for (const name of paketStandard.abschnitte) assert.ok(regeln.includes(name), 'docs/ZUSAMMENARBEIT.md nennt den Abschnitt ' + name + ' nicht');
+  for (const name of paketStandard.umsetzer) assert.ok(vorlage.includes(name), 'die Vorlage nennt den Umsetzer ' + name + ' nicht');
+});
+
+test('Wer Dateien ändern darf, läuft mit Sonnet oder Opus', () => {
+  const agenten = liste('.claude/agents');
+  assert.ok(agenten.length >= 2);
+  for (const datei of agenten) {
+    const kopf = /^---\n([\s\S]*?)\n---/.exec(lies('.claude/agents/' + datei))?.[1] || '';
+    const werkzeuge = /^tools:(.*)$/m.exec(kopf)?.[1] || '', modell = /^model:\s*(\S+)/m.exec(kopf)?.[1];
+    // Ohne Kopfzeile tools: erbt ein Subagent alle Werkzeuge, also auch Edit und Write.
+    if (!/^tools:/m.test(kopf) || /\b(Edit|Write)\b/.test(werkzeuge))
+      assert.ok(['sonnet', 'opus'].includes(modell), datei + ' darf Dateien ändern und läuft mit ' + modell + '. Vorgabe des Eigentümers: Umsetzung nur mit Sonnet oder Opus');
+  }
+});
+
+test('Doku nennt die eingestellte WIP-Grenze', () => {
+  const { wipLimit } = JSON.parse(lies('tools/agent.config.json'));
+  const regel = /Höchstens (\d+) eigene offene PRs/.exec(lies('docs/ZUSAMMENARBEIT.md'));
+  assert.ok(regel, 'docs/ZUSAMMENARBEIT.md: Satz „Höchstens N eigene offene PRs“ fehlt');
+  assert.equal(Number(regel[1]), wipLimit, 'docs/ZUSAMMENARBEIT.md, Regel WIP-Grenze');
+  for (const datei of ['docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md']) {
+    const zeilen = [...lies(datei).matchAll(/^\| `wipLimit` \| (\d+) \|/gm)];
+    assert.ok(datei === 'docs/ZUSAMMENARBEIT.md' || zeilen.length, datei + ': Zeile für wipLimit in der Tabelle fehlt');
+    for (const [, wert] of zeilen) assert.equal(Number(wert), wipLimit, datei + ', Tabelle der Stellgrößen');
+  }
+});
+
 test('lokale Verweise in der Dokumentation zeigen auf vorhandene Dateien', () => {
   // Logbuch und Entscheidungen sind Protokolle. Ihre alten Einträge dürfen auf Dateien zeigen, die es nicht mehr gibt.
   const dokumente = ['AGENTS.md', 'CLAUDE.md', 'README.md', ...liste('docs').filter(n => n.endsWith('.md') && n !== 'ENTSCHEIDUNGEN.md').map(n => 'docs/' + n)];
@@ -122,4 +157,24 @@ test('lokale Verweise in der Dokumentation zeigen auf vorhandene Dateien', () =>
       assert.ok(fs.existsSync(voll), dokument + ' verweist auf fehlende Datei ' + ziel);
     }
   }
+});
+
+test('Zwei Rollen je KI: eigene Status-Issues, Regeln und Einrichtung nennen beide Rollen', () => {
+  const konfig = JSON.parse(lies('tools/agent.config.json')), kis = Object.keys(konfig.kis);
+  assert.deepEqual(Object.keys(konfig.rollen), ['leitung', 'umsetzung']);
+  assert.equal(konfig.statusIssues, undefined, 'statusIssues steht jetzt je Rolle unter rollen');
+  const nummern = Object.values(konfig.rollen).flatMap(r => kis.map(ki => r.statusIssues[ki]));
+  assert.ok(nummern.every(n => Number.isInteger(n) && n > 0), 'jede Rolle nennt für jede KI ein Status-Issue');
+  assert.equal(new Set(nummern).size, nummern.length, 'je KI und Rolle ein eigenes Status-Issue, sonst teilen sich zwei Läufe eine Sperre');
+  for (const datei of ['AGENTS.md', 'CLAUDE.md', 'docs/ZUSAMMENARBEIT.md']) {
+    const text = lies(datei);
+    for (const rolle of Object.keys(konfig.rollen)) assert.ok(text.includes('--rolle ' + rolle), datei + ' nennt --rolle ' + rolle + ' nicht');
+    assert.match(text, /je KI und Rolle/i, datei + ' nennt die Sperre je KI und Rolle nicht');
+  }
+  const einrichtung = lies('docs/EINRICHTUNG.md'), prompts = [...einrichtung.matchAll(/```text\n([\s\S]*?)\n```/g)].map(m => m[1]).filter(t => t.startsWith('Du bist '));
+  assert.equal(prompts.length, 4, 'docs/EINRICHTUNG.md: vier Prompts, je KI einer für Leitung und Umsetzung');
+  for (const ki of kis) for (const rolle of Object.keys(konfig.rollen))
+    assert.equal(prompts.filter(p => p.includes('lauf start --ki ' + ki + ' --rolle ' + rolle)).length, 1, 'docs/EINRICHTUNG.md: Prompt für ' + ki + ' als ' + rolle);
+  for (const n of nummern) assert.ok(new RegExp('#' + n + '\\b').test(einrichtung), 'docs/EINRICHTUNG.md nennt das Status-Issue #' + n + ' nicht');
+  assert.match(einrichtung, new RegExp('^\\| `standortStunden` \\| ' + konfig.standortStunden + ' \\|', 'm'), 'docs/EINRICHTUNG.md: Zeile für standortStunden in der Tabelle der Stellgrößen');
 });
