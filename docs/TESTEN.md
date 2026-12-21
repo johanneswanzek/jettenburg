@@ -10,7 +10,7 @@ npm run test:e2e     # Browser-Tests im kopflosen Chromium, rund 90 Sekunden
 npm run test:all     # beides
 ```
 
-Die schnellen Tests brauchen nur Node 22. Die Browser-Tests brauchen Playwright mit Chromium:
+Die schnellen Tests brauchen nur Node 22. Git-Tests laufen mit einer leeren Konfigurationsdatei aus `tests/unit/git-umgebung.js`, das CI führt `npm test` zusätzlich unter Windows aus. Die Browser-Tests brauchen Playwright mit Chromium:
 
 - **Claude-Cloud-Sitzungen**: vorinstalliert. Kein `npm install`, kein `playwright install`.
 - **Anderswo und im CI**: `npm ci && npx playwright install chromium`.
