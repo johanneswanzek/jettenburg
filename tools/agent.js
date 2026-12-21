@@ -36,7 +36,7 @@ Die Rolle kommt aus --rolle, sonst aus JETTENBURG_ROLLE, sonst aus dem laufenden
 
 // ---------- Aufrufzeile ----------
 const { opt, worte } = L.leseAufruf(process.argv.slice(2));
-const ende = (code, text) => { if (text) (code ? console.error : console.log)(text); process.exit(code); };
+const ende = (code, text) => { if (text) (code ? console.error : console.log)(text); process.exitCode = code; process.exit(code); };
 const ich = () => {
   const ki = opt.ki || process.env.JETTENBURG_KI;
   if (!konfig.kis[ki]) ende(1, 'Kennung fehlt. --ki claude oder --ki chatgpt angeben (oder JETTENBURG_KI setzen).');
@@ -56,7 +56,18 @@ const warte = ms => new Promise(weiter => setTimeout(weiter, ms));
 const git = (...args) => { const r = spawnSync('git', args, { cwd: WURZEL, encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : ''; };
 
 // ---------- GitHub ----------
-let ghVorhanden = null;
+// Für Tests: JETTENBURG_API leitet alle Anfragen an eine Attrappe auf dem eigenen Rechner um (tests/unit/github-attrappe.js).
+// Andere Adressen werden abgewiesen, bevor etwas gesendet wird. So gehen weder Schreibzugriffe noch Zugangsdaten an einen fremden Server.
+const attrappe = (() => {
+  const roh = process.env.JETTENBURG_API;
+  if (!roh) return null;
+  let adresse = null;
+  try { adresse = new URL(roh); } catch { /* wird unten abgewiesen */ }
+  if (!adresse || !/^https?:$/.test(adresse.protocol) || !['127.0.0.1', 'localhost'].includes(adresse.hostname))
+    ende(1, 'JETTENBURG_API gilt nur für Adressen auf dem eigenen Rechner (127.0.0.1 oder localhost). Es wurde nichts gesendet.');
+  return adresse.href.replace(/\/?$/, '/');
+})();
+let ghVorhanden = attrappe ? false : null;
 async function api(methode, pfad, daten) {
   if (ghVorhanden === null) ghVorhanden = spawnSync('gh', ['--version']).status === 0;
   if (ghVorhanden) {
@@ -69,11 +80,11 @@ async function api(methode, pfad, daten) {
     }
     return r.stdout.trim() ? JSON.parse(r.stdout) : null;
   }
-  const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
-  if (!token) throw new Error('Weder die GitHub-CLI (gh) noch GH_TOKEN/GITHUB_TOKEN ist verfügbar. Ohne Werkzeug gilt der Handablauf in docs/ZUSAMMENARBEIT.md.');
-  const antwort = await fetch('https://api.github.com/' + pfad, {
+  const token = attrappe ? null : process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
+  if (!token && !attrappe) throw new Error('Weder die GitHub-CLI (gh) noch GH_TOKEN/GITHUB_TOKEN ist verfügbar. Ohne Werkzeug gilt der Handablauf in docs/ZUSAMMENARBEIT.md.');
+  const antwort = await fetch((attrappe || 'https://api.github.com/') + pfad, {
     method: methode, body: daten === undefined ? undefined : JSON.stringify(daten),
-    headers: { authorization: 'Bearer ' + token, accept: 'application/vnd.github+json', 'user-agent': 'jettenburg-agent' }
+    headers: { ...(token ? { authorization: 'Bearer ' + token } : {}), accept: 'application/vnd.github+json', 'user-agent': 'jettenburg-agent', ...(attrappe ? { connection: 'close' } : {}) }
   });
   const inhalt = await antwort.text();
   if (!antwort.ok) { const fehler = new Error(inhalt.slice(0, 500)); fehler.status = antwort.status; throw fehler; }
@@ -482,11 +493,13 @@ async function zweigMitEintrag(ki, zweig, pfad, aendere, betreff) {
     await api('PUT', R + '/contents/' + pfad, { message: betreff, content: Buffer.from(neu, 'utf8').toString('base64'), sha: datei.sha, branch: zweig });
   } catch (fehler) {
     if (fehler.status !== 403) throw fehler;
+    if (attrappe) throw new Error('Im Attrappenmodus kein Git-Zugriff auf origin. ' + fehler.message);
     G.eintragAlsZweig({ wurzel: WURZEL, hauptzweig: konfig.hauptzweig, zweig, pfad, aendere, betreff, name: konfig.kis[ki].name });
   }
 }
 async function loescheZweig(zweig) {
   if (await still(async () => { await api('DELETE', R + '/git/refs/heads/' + zweig); return true; })) return;
+  if (attrappe) return; // Im Attrappenmodus kein Git-Zugriff auf origin.
   G.loescheZweig({ wurzel: WURZEL, zweig });
 }
 async function schreibeEintrag(ki, pfad, marke, baue, betreff) {
