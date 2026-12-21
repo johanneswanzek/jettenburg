@@ -57,6 +57,17 @@ test('alle Texturen und Klänge werden geladen, nichts liegt ungenutzt herum', a
   pruefeAnfragen(protokoll);
 });
 
+test('jedes Werkstück aus Blender ist gebaut', async () => {
+  const { page, protokoll } = spiel;
+  const stand = await page.evaluate(() => jettenburg.werkstuecke());
+  assert.ok(stand.length >= 1, 'mindestens ein Werkstück');
+  for (const w of stand) {
+    assert.ok(w.teile >= 1, w.name + ' hat keinen Eintrag in assets');
+    assert.equal(w.karten, w.teile * 4, w.name + ': Farbe, Normalen, Verdeckung und Rauheit an jedem Teil');
+  }
+  assert.deepEqual(protokoll.fehler, []);
+});
+
 test('Pause, Karte, Auftragsbuch, Fotomodus und Stummschaltung reagieren', async () => {
   const { page } = spiel;
   const offen = id => page.evaluate(i => document.getElementById(i).open, id);

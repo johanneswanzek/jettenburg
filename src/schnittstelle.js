@@ -34,6 +34,8 @@ window.jettenburg={
   stationenSichtbar:()=>({minze:errands[4].map(o=>o.prop.visible),becher:errands[9].map(o=>o.prop.visible)}),
   orte:()=>landmarks.map(([name,,,x,z])=>({name,x,z,fest:intersects(x,z,.285)})),
   besuche:i=>visit(i),
+  werkstuecke:()=>Object.keys(WERKSTUECKE).map(name=>({name,teile:(assets[name]||[]).length,
+    karten:(assets[name]||[]).reduce((n,[,m])=>n+[m.map,m.normalMap,m.aoMap,m.roughnessMap].filter(Boolean).length,0)})),
   statistik:()=>!!dorfStatistik,
   foto:an=>photograph(an),
   standSchluessel:()=>STAND_SCHLUESSEL,

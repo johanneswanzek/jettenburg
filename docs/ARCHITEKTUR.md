@@ -10,7 +10,7 @@ Jettenburg ist eine statische Seite ohne Build-Schritt. `index.html` lädt three
 vendor/three.min.js
 data/dorf.js  data/kataster.js
 src/welt.js
-data/formen.js      src/details.js
+data/formen.js  data/werkstuecke.js   src/details.js
 data/hand.js  data/koepfe.js   src/mimik.js  src/leben.js  src/licht.js
 src/ort.js  src/siedlung.js  src/alltag.js
 data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/bewohner.js
@@ -23,7 +23,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | Datei | Aufgabe | Wichtige Namen |
 |---|---|---|
 | `welt.js` | Fundament: Kurzformen, Zufall, Szene, Licht, Texturen, Instanz-Zeichnen, Kollision, Gelände, Boden, Markt, Bewuchs | `T` `$` `V` `C` `rand` `tex` `file` `draw` `box` `here` `flush` `block` `intersects` `H` `onRoad` |
-| `details.js` | Gegenstände aus `MODELS` (Fass, Korb, Leiter), Atmosphäre, Feinschliff | `obj` `objects` `details` `atmosphere` |
+| `details.js` | Gegenstände aus `MODELS` (Fass, Korb, Leiter), Werkstücke aus `WERKSTUECKE` in eigenen Metern, Atmosphäre, Feinschliff | `obj` `werkstueck` `objects` `details` `atmosphere` |
 | `mimik.js` | Köpfe, Haare, Bärte, Gesichtsformen | `besetzeKopf` |
 | `leben.js` | Die sechs sprechenden Bewohner und ihr Tagesablauf | `resident` `duty` `villagers` |
 | `licht.js` | Bildausgabe mit Kontaktschatten | `paint` `cull` |
@@ -42,13 +42,14 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 
 ## Daten in `data/`
 
-Die [Werkstatt](../werkstatt/README.md) erzeugt alle sieben Dateien aus dem Textbuch, dem Kartenausschnitt und den Modellvorlagen. Der Offline-Export folgt der Ladereihenfolge in `index.html`. **Nie vollständig lesen**: einzelne Dateien sind mehrere Megabyte groß. Für einen Blick genügt `head -c 600 data/dorf.js`. Der Nachbau lässt sich über Git-Objektkennungen vergleichen.
+Die [Werkstatt](../werkstatt/README.md) erzeugt alle acht Dateien aus dem Textbuch, dem Kartenausschnitt, den Modellvorlagen und den Blender-Skripten. Der Offline-Export folgt der Ladereihenfolge in `index.html`. **Nie vollständig lesen**: einzelne Dateien sind mehrere Megabyte groß. Für einen Blick genügt `head -c 600 data/dorf.js`. Der Nachbau lässt sich über Git-Objektkennungen vergleichen.
 
 | Datei | Name | Inhalt |
 |---|---|---|
 | `dorf.js` | `D` | `people` (Bewohner mit Standorten), `lines` (Dialogzeilen als `[Sprecher, Text]`), `durations`, `talks` (Zwiegespräche), `tasks` (Auftragstexte), Kopfgeometrie |
 | `kataster.js` | `KAT` | Gebäudeumrisse, Wege, Bäume, Bachläufe aus OpenStreetMap (ODbL) |
 | `formen.js` | `MODELS` | Gegenstände und Laub von Poly Haven |
+| `werkstuecke.js` | `WERKSTUECKE` | Werkstücke aus Blender mit eigenen PBR-Karten `werk_<key>_farbe`, `_normal` und `_orm` ([Bauanleitung](../werkstatt/blender/README.md)) |
 | `schneider.js` · `kleider6.js` | `KLEID` | Körper, Kleidung, Skelette, Bewegungsdaten |
 | `koepfe.js` · `hand.js` | `MH` · `HAND` | Kopf- und Handgeometrie nach MakeHuman |
 
