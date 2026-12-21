@@ -15,7 +15,7 @@ const WURZEL_ERLAUBT = new Set([
   '.claude', '.editorconfig', '.git', '.gitattributes', '.github', '.gitignore', '.nojekyll',
   'AGENTS.md', 'CLAUDE.md', 'CNAME', 'KOMMUNIKATION.md', 'Quellen.txt', 'README.md',
   'assets', 'data', 'docs', 'index.html', 'node_modules', 'package-lock.json', 'package.json',
-  'src', 'tests', 'tools', 'vendor'
+  'src', 'tests', 'tools', 'vendor', 'werkstatt'
 ]);
 // Entsteht lokal beim Testen und steht in .gitignore.
 const WURZEL_LOKAL = new Set(['test-bilder']);
@@ -50,8 +50,18 @@ test('index.html lädt nur vorhandene Dateien in tragfähiger Reihenfolge', () =
     assert.ok(skripte.includes(ordner + '/' + name), ordner + '/' + name + ' ist nicht in index.html eingebunden');
 });
 
+test('Jede Datendatei hat einen dokumentierten Erzeuger in der Werkstatt', () => {
+  const zeilen = lies('werkstatt/README.md').split('\n');
+  for (const datei of liste('data').filter(name => name.endsWith('.js'))) {
+    const zeile = zeilen.find(z => z.startsWith('| `data/' + datei + '` |'));
+    assert.ok(zeile, 'Bauanleitung fehlt für ' + datei);
+    const skript = /python (werkstatt\/[\w/]+\.py) /.exec(zeile)?.[1];
+    assert.ok(skript && fs.existsSync(path.join(wurzel, skript)), 'Erzeuger fehlt für ' + datei);
+  }
+});
+
 test('alle Skripte sind syntaktisch gültig', () => {
-  for (const ordner of ['src', 'data', 'tools', 'tests/static', 'tests/unit', 'tests/e2e']) {
+  for (const ordner of ['src', 'data', 'tools', 'werkstatt', 'tests/static', 'tests/unit', 'tests/e2e']) {
     if (!fs.existsSync(path.join(wurzel, ordner))) continue;
     for (const name of liste(ordner).filter(n => n.endsWith('.js'))) {
       const code = lies(ordner + '/' + name).replace(/^#!.*/, '');

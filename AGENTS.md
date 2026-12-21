@@ -56,6 +56,7 @@ Jeden Lauf führt das stärkste verfügbare Modell mit hohem Reasoning (Vorgabe 
 | `vendor/` | three.js r160 | Nicht ändern |
 | `tests/` | `static/` und `unit/` (Sekunden), `e2e/` (Browser, rund 90 Sekunden) | [docs/TESTEN.md](docs/TESTEN.md) |
 | `tools/` | `agent.js` (Zusammenarbeit), `schnappschuss.js` (Bilder aus dem Spiel), `server.js` | |
+| `werkstatt/` | Erzeuger der sieben Datendateien und Offline-Export | [Bauanleitung](werkstatt/README.md), Ausgaben außerhalb des Repos |
 | `docs/` | Ziele, Zusammenarbeit, Architektur, Testen, Einrichtung, Entscheidungen | |
 | `KOMMUNIKATION.md` | Logbuch der beiden KIs | Nur über `agent.js notiz` |
 | `Quellen.txt` | Herkunft und Lizenzen aller Inhalte | Bei jedem neuen Asset pflegen |
