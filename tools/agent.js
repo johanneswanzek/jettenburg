@@ -329,6 +329,11 @@ function geprueft(pr, pflicht = true) {
   if (pflicht && !pr.head.sha.startsWith(stand)) ende(1, 'Der PR steht inzwischen auf ' + pr.head.sha.slice(0, 10) + ', geprüft wurde ' + stand.slice(0, 10) + '. Den neuen Stand prüfen, dann erneut festhalten.');
   return '\n\nGeprüfter Stand: `' + (pr.head.sha.startsWith(stand) ? pr.head.sha : stand) + '`';
 }
+// Warnt, ohne abzubrechen: Anmeldung und Gegenlesung wirken auf GitHub und bleiben auch von einem anderen Klon aus richtig.
+function warneBaum(pr) {
+  const warnung = L.baumWarnung({ kopf: git('rev-parse', 'HEAD'), zweig: git('symbolic-ref', '--short', '-q', 'HEAD'), prKopf: pr.head.sha, prZweig: pr.head.ref });
+  if (warnung) console.error('WARNUNG: ' + warnung);
+}
 async function prAnmelden(nummer) {
   const ki = ich(), du = L.andere(ki, konfig), { pr, labels, extern, regeln, ki: bisher } = await liesPr(nummer, ki);
   if (extern) ende(1, 'PR #' + nummer + ' kommt nicht aus diesem Repo oder nicht vom Konto des Eigentümers. Nicht anmelden, nur lesen.');
@@ -341,6 +346,7 @@ async function prAnmelden(nummer) {
   await labelWeg(nummer, 'review:' + du);
   await labelDazu(nummer, ['ki:' + ki, 'review:' + du, ...(hoch ? ['risiko:hoch'] : [])]);
   await labelWeg(nummer, 'aenderungen');
+  warneBaum(pr);
   console.log('PR #' + nummer + ' angemeldet. Review liegt bei ' + konfig.kis[du].name + '.' + (regeln ? ' risiko:hoch gesetzt: Der PR berührt CI, Regeln oder Auslieferung oder löscht Tests. Kein Selbst-Merge.' : ''));
 }
 async function prUrteil(nummer) {
@@ -356,6 +362,7 @@ async function prGegenlesung(nummer) {
   const ki = ich(), { pr, ki: autor } = await liesPr(nummer, ki);
   if (autor !== ki) ende(1, 'PR #' + nummer + ' stammt nicht von dir. Die Gegenlesung hält der Autor fest, fremde PRs bekommen ein Urteil (pr urteil).');
   await kommentiere(nummer, '**GEGENLESUNG** durch einen unabhängigen Prüfer mit frischem Kontext\n\n' + text() + geprueft(pr), ki);
+  warneBaum(pr);
   console.log('Gegenlesung an PR #' + nummer + ' festgehalten. Sie gilt für den Stand ' + pr.head.sha.slice(0, 10) + '.');
 }
 async function prMergen(nummer) {

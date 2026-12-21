@@ -252,3 +252,13 @@ test('Logbuch und Entscheidungen: neueste Einträge oben, Nummern fortlaufend', 
   assert.equal(L.naechsteEntscheidung('nichts'), 'E-001');
   assert.equal(L.naechsteEntscheidung('### E-001 · a\n### E-007 · b\n'), 'E-008');
 });
+
+test('Arbeitsbaum: losgelöster HEAD und ein Stand neben dem PR werden gemeldet', () => {
+  const a = 'a'.repeat(40), b = 'b'.repeat(40), pr = { prKopf: a, prZweig: 'claude/thema' };
+  assert.equal(L.baumWarnung({ kopf: a, zweig: 'claude/thema', ...pr }), null, 'Zweig ausgecheckt und auf dem Kopf des PRs');
+  assert.equal(L.baumWarnung({ kopf: '', zweig: '', ...pr }), null, 'ohne git-Klon gibt es nichts zu vergleichen');
+  assert.match(L.baumWarnung({ kopf: a, zweig: '', ...pr }), /kein Zweig ausgecheckt.*git switch claude\/thema/, 'ein Subagent hat HEAD abgehängt, noch ohne Schaden');
+  assert.match(L.baumWarnung({ kopf: b, zweig: '', ...pr }), /kein Zweig ausgecheckt.*bbbbbbbbbb.*aaaaaaaaaa.*git checkout -B claude\/thema/, 'ein Commit liegt neben dem Zweig');
+  assert.match(L.baumWarnung({ kopf: b, zweig: 'claude/thema', ...pr }), /nicht gepusht/, 'gleicher Zweig, anderer Stand');
+  assert.match(L.baumWarnung({ kopf: b, zweig: 'claude/anderes', ...pr }), /anderer Zweig ausgecheckt/);
+});

@@ -106,6 +106,8 @@ test('CI, Werkzeug und Claude-Konfiguration passen zusammen', () => {
     assert.match(kopf, new RegExp('^name: ' + name + '$', 'm'), datei + ': name passt nicht zum Dateinamen');
     for (const feld of ['description', 'model', 'effort']) assert.match(kopf, new RegExp('^' + feld + ': \\S', 'm'), datei + ': ' + feld + ' fehlt');
     assert.ok(lies('CLAUDE.md').includes('`' + name + '`'), 'CLAUDE.md nennt den Subagenten ' + name + ' nicht');
+    // Wer eine Shell hat, teilt sich den Arbeitsbaum mit dem Orchestrator und darf ihn nicht umstellen.
+    if (/^tools:.*\bBash\b/m.test(kopf)) assert.match(lies('.claude/agents/' + datei), /Kein `git checkout`, `git switch`, `git reset`/, datei + ': Regel zum gemeinsamen Arbeitsbaum fehlt');
   }
 });
 

@@ -22,7 +22,7 @@ Fehlt dir das Werkzeug `fire_trigger`, arbeitest du in derselben Sitzung weiter:
 | `umsetzer` | Sonnet · mittel | Eine fest umrissene Änderung mit Abnahmekriterien umsetzen. |
 | `gegenleser` | Opus · hoch | Unabhängige kritische Durchsicht eines Diffs mit frischem Kontext. Pflicht vor jedem Selbst-Merge. |
 
-Schreibe jede Übergabe vollständig: Ziel, Dateien, Abnahmekriterien, Antwortformat. Prüfe jedes Ergebnis selbst nach. Kleine Dinge erledigst du selbst, statt sie zu delegieren.
+Schreibe jede Übergabe vollständig: Ziel, Dateien, Abnahmekriterien, Antwortformat. Subagenten arbeiten in deinem Arbeitsbaum und wechseln dort keinen Zweig. Sieh trotzdem vor jedem Commit nach (`git status -sb`), dass dein Zweig ausgecheckt ist: Ein Commit auf losgelöstem HEAD wird von `git push` nicht mitgenommen, ohne dass es auffällt. Prüfe jedes Ergebnis selbst nach. Kleine Dinge erledigst du selbst, statt sie zu delegieren.
 
 **Cloud-Sitzungen.**
 
