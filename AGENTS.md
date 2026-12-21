@@ -45,6 +45,8 @@ Den vollständigen Ablauf mit allen Befehlen und dem Handablauf ohne Werkzeug be
 
 Jeden Lauf führt das stärkste verfügbare Modell mit hohem Reasoning (Vorgabe des Eigentümers, Einstellung in [docs/EINRICHTUNG.md](docs/EINRICHTUNG.md)). Dieser Orchestrator plant, entscheidet, prüft und verantwortet Reviews und Merges selbst. Klar abgegrenzte Teilaufgaben gibt er an Subagenten mit kleinerem Modell und passendem Aufwand: Suche im Code, Testläufe auswerten, Spieltest, eine fest umrissene Umsetzung. Jede Übergabe nennt Ziel, betroffene Dateien, Abnahmekriterien und das erwartete Antwortformat. Der Orchestrator prüft jedes Ergebnis selbst nach, bevor es in einen PR geht.
 
+Wo Subagenten verfügbar sind (Claude), setzt der Orchestrator Pakete nicht selbst um. Er legt Pakete an, arbeitet sie nach dem Paket-Standard aus und prüft. Die Umsetzung übernimmt ein Subagent mit mittlerem Modell (Vorgabe des Eigentümers, Einzelheiten in `CLAUDE.md`). Deshalb muss jedes Paket für sich stehen: Wer es umsetzt, kennt nur den Text des Pakets.
+
 ## Repo-Karte
 
 | Pfad | Inhalt | Hinweis |

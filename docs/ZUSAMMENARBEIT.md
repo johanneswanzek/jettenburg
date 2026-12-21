@@ -43,7 +43,21 @@ Ein Lauf endet nicht nach einem Paket. Er arbeitet die Liste weiter ab, bis nich
 
 ## 3. Arbeitspakete
 
-Ein Paket ist **bereit**, wenn ein Lauf es ohne Rückfrage umsetzen kann: Ziel in einem Satz, Abnahmekriterien als prüfbare Liste, betroffene Stellen, Hinweis zum Test. Unfertige Gedanken tragen `idee` und werden in der Planung geschärft.
+Ein Paket ist **bereit**, wenn es ein Modell mittlerer Größe ohne Rückfrage und ohne Wissen aus früheren Läufen umsetzen kann. Wer umsetzt, kennt nur den Text des Pakets. Bei Claude ist das immer ein Subagent, nie der Orchestrator selbst.
+
+**Paket-Standard.** Jedes Paket hat diese Abschnitte. Die Vorlage steht in [PAKETVORLAGE.md](PAKETVORLAGE.md).
+
+| Abschnitt | Inhalt |
+|---|---|
+| Ziel | Was ist danach anders, wem nützt es, welches Ziel aus `docs/ZIELE.md` bedient es |
+| Ausgangslage | Was heute geschieht. Fundstellen mit Datei und Funktion, nachgesehen, nicht vermutet |
+| Umsetzung | Schritte in Reihenfolge, je Schritt die Datei, dazu die Vorgaben, die hier gelten |
+| Abnahme | Prüfbare Liste. Jeder Punkt lässt sich mit Ja oder Nein beantworten |
+| Tests | Welche Tests entstehen, wo sie liegen, welche Befehle grün sein müssen |
+| Nicht Teil des Pakets | Abgrenzung. Folgearbeit bekommt ein eigenes Paket |
+| Umsetzer | `umsetzer` (Sonnet), `baumeister` (Opus) oder `ChatGPT`, mit einem Satz Begründung |
+
+Ein Paket ergibt einen Pull Request und passt in einen Lauf. Größeres wird geteilt. Unfertige Gedanken tragen `idee` und werden in der Planung geschärft. Wer ein Paket mit `bereit` findet, das dem Standard nicht genügt, arbeitet es aus, bevor es jemand übernimmt.
 
 | Label | Bedeutung |
 |---|---|
@@ -59,9 +73,9 @@ Ein Paket ist **bereit**, wenn ein Lauf es ohne Rückfrage umsetzen kann: Ziel i
 
 Regeln:
 
-- **Anlegen.** `node tools/agent.js paket neu "Titel" --ki <ich> --datei paket.md --fuer chatgpt --bereich grafik --prio 2`. Der Text nennt Ziel, Abnahmekriterien, betroffene Stellen und den Test. Mit `--idee` entsteht ein Gedanke statt eines bereiten Pakets, ohne `--fuer` ein freies Paket, mit `--frage` eine Frage an den Eigentümer.
+- **Anlegen.** `node tools/agent.js paket neu "Titel" --ki <ich> --datei paket.md --fuer chatgpt --bereich grafik --prio 2`. Der Text folgt dem Paket-Standard. Mit `--idee` entsteht ein Gedanke statt eines bereiten Pakets, ohne `--fuer` ein freies Paket, mit `--frage` eine Frage an den Eigentümer.
 - **Zuweisen.** Jede KI darf der anderen Pakete zuweisen (`ki:<andere>`). Wer ein Paket nicht übernehmen kann, gibt es mit Begründung zurück: `paket abgeben N --grund "…"`.
-- **WIP-Grenze.** Höchstens 4 eigene offene PRs und begonnene Pakete zusammen. Danach wird geplant, geprüft und spielgetestet, aber nichts Neues begonnen.
+- **WIP-Grenze.** Höchstens 10 eigene offene PRs und begonnene Pakete zusammen. Danach wird geplant, geprüft und spielgetestet, aber nichts Neues begonnen.
 - **Vorrat.** Für jede KI liegen möglichst 3 Pakete `bereit`. Wer weniger sieht, füllt in der Planung auf, auch für die andere.
 - **Mischung.** Etwa jedes vierte Paket verbessert Tests, Werkzeuge, Regeln oder Doku (`bereich:test`, `bereich:harness`).
 
@@ -147,6 +161,8 @@ Eine Entscheidung gehört ins Entscheidungsprotokoll, wenn sie künftige Arbeit 
 ## 8. Planung, Zielrevision, Verbesserung der Arbeitsweise
 
 - **Planung** (wenn der Vorrat dünn ist): Spiel im Browser-Harness durchgehen, Bilder ansehen, Fehler und Schwächen als Pakete anlegen, `idee`-Issues schärfen, Pakete beider KIs an den Zielen ausrichten.
+- **Pakete durchsehen** (in jeder Planung): Alle Pakete mit `bereit` gegen den Paket-Standard prüfen. Lücken füllen, veraltete Fundstellen berichtigen, zu große Pakete teilen, erledigte schließen.
+- **Harness durchsehen** (in jeder Planung): Regeln, Werkzeug, Tests und Doku auf Widersprüche und Reibung prüfen. Befunde werden Pakete mit `bereich:harness`.
 - **Zielrevision** (spätestens alle 7 Tage oder wenn die aktuellen Ziele erreicht sind): Vorgehen steht in [docs/ZIELE.md](ZIELE.md). Die Ziele ändern sich per PR, den die andere KI prüft.
 - **Rückschau am Ende jedes Laufs**: Was hat Zeit oder Kontingent gekostet? Welche Regel war unklar, welcher Test fehlte, welches Werkzeug hätte geholfen? Daraus entsteht ein Issue `bereich:harness`. Wiederholt sich ein Problem, wird es vor der nächsten Spielfunktion behoben.
 - **Regeln ändern**: per PR mit `bereich:harness` und `risiko:hoch`, geprüft von der anderen KI. Die Stellgrößen stehen in `tools/agent.config.json`.
@@ -155,7 +171,7 @@ Eine Entscheidung gehört ins Entscheidungsprotokoll, wenn sie künftige Arbeit 
 |---|---|---|
 | `sperreMinuten` | 45 | Ohne Puls gilt ein Lauf danach als abgebrochen |
 | `reviewWartezeitStunden` | 6 | Danach ist Selbst-Merge mit Nachprüfung erlaubt |
-| `wipLimit` | 4 | Eigene offene PRs und begonnene Pakete zusammen |
+| `wipLimit` | 10 | Eigene offene PRs und begonnene Pakete zusammen |
 | `risikoPfade` | CI, Werkzeug und seine Konfiguration, `package.json`, Regeldokumente, Hook, Gegenleser, `CNAME` | Änderungen daran sind immer `risiko:hoch` |
 | `vorratJeKi` | 3 | Soll an bereiten Paketen je KI |
 | `zielRevisionTage` | 7 | Spätester Abstand zwischen Zielrevisionen |

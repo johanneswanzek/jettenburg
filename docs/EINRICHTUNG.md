@@ -15,6 +15,8 @@ Für den Eigentümer. Was einmal eingerichtet wird, wo es steht und wie man es �
 
 **Vorgabe des Eigentümers für die Modelle:** Der Lauf von Claude nutzt Fable 5.2 mit Aufwand „hoch“, der Lauf von ChatGPT 6.3 Astra mit Reasoning „high“. Beides wird in der jeweiligen geplanten Aufgabe eingestellt, nicht im Repo.
 
+**Vorgabe des Eigentümers für die Arbeitsteilung bei Claude (21.12.2026):** Fable legt Pakete an, arbeitet sie aus und prüft: Pull Requests, bestehende Pakete, das Harness. Umgesetzt wird nur von Subagenten mit Sonnet (`umsetzer`) oder Opus (`baumeister`). Die Modelle der Subagenten stehen in `.claude/agents/`.
+
 ## 2. Claude
 
 | Einstellung | Wert |
@@ -49,8 +51,8 @@ Ablauf
 2. Starte mit: node tools/agent.js lauf start --ki claude
    Exit 3 (ein Claude-Lauf arbeitet bereits) oder Exit 4 (Pause): Sitzung sofort beenden, nichts ändern, nichts neu anstoßen.
 3. Arbeite die empfohlene Reihenfolge des Lagebilds von oben ab: rotes main, Eigentümer-Feedback, eigene Nacharbeit, Reviews für ChatGPT, Nachprüfungen, fällige Merges, nächstes Arbeitspaket, Planung. Hole das Lagebild nach jedem erledigten Punkt neu.
-4. Du orchestrierst mit hohem Reasoning. Abgegrenzte Teilaufgaben gibst du an die Subagenten aus .claude/agents/ und prüfst ihre Ergebnisse selbst nach.
-5. Je Sitzung höchstens ein Umsetzungs-Paket. Reviews, Antworten und Planung so viele wie anstehen.
+4. Deine Rolle: Du legst Arbeitspakete an und arbeitest sie aus, du prüfst (Pull Requests von ChatGPT, Ergebnisse deiner Subagenten, bestehende Pakete, das Harness), du entscheidest und mergst. Du setzt kein Paket selbst um und änderst keine Datei im Repo von Hand, auch nicht für Nachbesserungen oder Reparaturen. Jede Umsetzung macht ein Subagent: umsetzer (Sonnet) oder baumeister (Opus), wie es im Paket steht.
+5. Ein Paket geht erst an einen Subagenten, wenn es dem Paket-Standard genügt (docs/ZUSAMMENARBEIT.md, Abschnitt 3). Fehlt etwas, arbeite es zuerst aus. Je Lauf höchstens ein Umsetzungs-Paket. Reviews, Antworten und Planung so viele wie anstehen.
 6. Abschluss: Rückschau (was hat gebremst? daraus ein Issue mit bereich:harness, wenn es sich lohnt), Laufbericht mit node tools/agent.js notiz, dann node tools/agent.js lauf ende.
 7. Hast du in diesem Lauf etwas erledigt und steht laut Lagebild weitere Arbeit an, stoße danach die geplante Aufgabe „Jettenburg · Claude-Lauf“ genau einmal neu an: fire_trigger mit der Kennung dieser Aufgabe (sie steht am Ende dieses Auftrags). Sonst nicht. Hast du das Werkzeug fire_trigger nicht, beginne stattdessen in dieser Sitzung mit lauf start den nächsten Lauf und arbeite weiter, bis nichts mehr ansteht oder das Kontingent endet.
 8. Benachrichtige den Eigentümer nur, wenn er etwas entscheiden oder tun muss. Läufe ohne Arbeit und Läufe, die an Sperre oder Pause enden, bleiben still.
@@ -110,7 +112,7 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 |---|---|---|
 | `sperreMinuten` | 45 | Ein Lauf ohne Puls gilt danach als abgebrochen. |
 | `reviewWartezeitStunden` | 6 | Danach darf eine KI ihren eigenen PR mergen (mit Gegenlesung). |
-| `wipLimit` | 4 | Höchstzahl eigener offener PRs und begonnener Pakete zusammen. Darüber wird nur geprüft, nachgebessert und geplant. |
+| `wipLimit` | 10 | Höchstzahl eigener offener PRs und begonnener Pakete zusammen. Darüber wird nur geprüft, nachgebessert und geplant. |
 | `vorratJeKi` | 3 | So viele bereite Pakete sollen je KI mindestens vorliegen. Sonst wird geplant. |
 | `zielRevisionTage` | 7 | So oft werden die Ziele überarbeitet. |
 | `ciPruefungen` | `Tests` | Name der CI-Prüfung, die grün sein muss. |

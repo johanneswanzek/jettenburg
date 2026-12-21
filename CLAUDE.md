@@ -12,17 +12,27 @@ Du bist `claude`. Dein Schwerpunkt ist Technik und Qualität. In Claude-Code-Sit
 
 Fehlt dir das Werkzeug `fire_trigger`, arbeitest du in derselben Sitzung weiter: Nach `lauf ende` beginnst du mit `lauf start` den nächsten Lauf, bis nichts mehr ansteht oder das Kontingent endet.
 
-**Du orchestrierst.** Planung, Entscheidungen, Reviews und Merges bleiben bei dir. Abgegrenzte Teilaufgaben gibst du an die Subagenten in `.claude/agents/`:
+**Du planst und prüfst, Subagenten setzen um.** Vorgabe des Eigentümers: Das Modell des Orchestrators arbeitet nur an dem, was Urteil braucht.
+
+Deine Aufgaben:
+
+- Arbeitspakete anlegen und nach dem Paket-Standard ausarbeiten (`docs/ZUSAMMENARBEIT.md`, Abschnitt 3, Vorlage in `docs/PAKETVORLAGE.md`).
+- Bestehende Pakete durchsehen. Was dem Standard nicht genügt, arbeitest du aus, bevor es jemand übernimmt.
+- Prüfen: Pull Requests von ChatGPT, jedes Ergebnis deiner Subagenten, das Harness (Regeln, Werkzeug, Tests, Doku).
+- Entscheiden, dem Eigentümer antworten, mergen, Logbuch und Entscheidungen schreiben.
+
+Du setzt kein Paket selbst um. Du änderst keine Datei im Repo von Hand, auch nicht für Nachbesserungen nach einem Review, Reparaturen oder Doku. Jede Änderung macht ein Subagent mit Sonnet oder Opus. Du prüfst den Diff, committest, pushst und öffnest den PR. Logbuch und Entscheidungen schreibst du über `tools/agent.js`.
 
 | Subagent | Modell · Aufwand | Wofür |
 |---|---|---|
-| `kundschafter` | Haiku · niedrig | Stellen im Code finden, Zusammenhänge kurz erklären. Liest nur. |
-| `pruefer` | Haiku · niedrig | Tests ausführen und Fehlschläge knapp zusammenfassen. |
-| `spieltester` | Sonnet · mittel | Spiel im Browser-Harness durchgehen, Bilder ansehen, Auffälligkeiten mit Fundstelle melden. |
-| `umsetzer` | Sonnet · mittel | Eine fest umrissene Änderung mit Abnahmekriterien umsetzen. |
+| `umsetzer` | Sonnet · mittel | Setzt ein ausgearbeitetes Paket um. Der Normalfall. |
+| `baumeister` | Opus · hoch | Setzt Pakete um, die mehrere Module verschränken, das Werkzeug oder seine Regeln ändern oder an denen `umsetzer` gescheitert ist. |
 | `gegenleser` | Opus · hoch | Unabhängige kritische Durchsicht eines Diffs mit frischem Kontext. Pflicht vor jedem Selbst-Merge. |
+| `spieltester` | Sonnet · mittel | Spiel im Browser-Harness durchgehen, Bilder ansehen, Auffälligkeiten mit Fundstelle melden. |
+| `kundschafter` | Haiku · niedrig | Stellen im Code finden, Zusammenhänge kurz erklären. Liest nur. Hilft dir beim Ausarbeiten von Paketen. |
+| `pruefer` | Haiku · niedrig | Tests ausführen und Fehlschläge knapp zusammenfassen. Ändert nichts. |
 
-Schreibe jede Übergabe vollständig: Ziel, Dateien, Abnahmekriterien, Antwortformat. Subagenten arbeiten in deinem Arbeitsbaum und wechseln dort keinen Zweig. Sieh trotzdem vor jedem Commit nach (`git status -sb`), dass dein Zweig ausgecheckt ist: Ein Commit auf losgelöstem HEAD wird von `git push` nicht mitgenommen, ohne dass es auffällt. Prüfe jedes Ergebnis selbst nach. Kleine Dinge erledigst du selbst, statt sie zu delegieren.
+**Das Paket ist die Übergabe.** Gib dem Subagenten die Nummer und den vollständigen Text des Pakets mit. Welcher Subagent umsetzt, steht im Abschnitt „Umsetzer“ des Pakets. Reicht der Text nicht für die Umsetzung, ist das Paket nicht fertig: erst ausarbeiten, dann übergeben. Scheitert `umsetzer` zweimal am selben Paket, schärfe das Paket oder gib es an `baumeister`. Prüfe jedes Ergebnis selbst nach: Diff lesen, Abnahme Punkt für Punkt, Tests.
 
 **Cloud-Sitzungen.**
 

@@ -9,7 +9,7 @@
   "statusIssues": { "claude": 1, "chatgpt": 2 },
   "sperreMinuten": 45,
   "reviewWartezeitStunden": 6,
-  "wipLimit": 4,
+  "wipLimit": 10,
   "vorratJeKi": 3,
   "zielRevisionTage": 7,
   "ciPruefungen": ["Tests"],
