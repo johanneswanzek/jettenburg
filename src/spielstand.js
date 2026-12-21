@@ -1,0 +1,48 @@
+'use strict';
+// Saved game as plain data: pack, read, check, migrate. No DOM and no renderer in this file,
+// so that tests/unit/spielstand.test.js runs the very same code without a browser.
+// The storage slot keeps its name. The format carries its own version `v` and is lifted by STAND_UMZUEGE.
+const STAND_SCHLUESSEL='jettenburg.v1';
+// STAND_UMZUEGE[n-1] turns a record of version n into version n+1. The current version is the length plus one.
+const STAND_UMZUEGE=[];
+const standZahl=(n,min,max)=>typeof n==='number'&&Number.isFinite(n)&&n>=min&&n<=max;
+const standDing=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
+function packeStand({fortschritt,einstellungen},version=STAND_UMZUEGE.length+1){
+ const rund=(n,stellen)=>+n.toFixed(stellen);
+ const satz={v:version,settings:einstellungen};
+ if(fortschritt){
+  const {stage,done,player:{x,z,yaw,pitch}}=fortschritt;
+  // Centimetres are plenty. Rounding also keeps an idle player from producing a new record every time.
+  satz.progress={stage,done,player:{x:rund(x,2),z:rund(z,2),yaw:rund(yaw,3),pitch:rund(pitch,3)}}
+ }
+ return JSON.stringify(satz)
+}
+function migriereStand(satz,umzuege=STAND_UMZUEGE){
+ if(!standDing(satz)||!Number.isInteger(satz.v)||satz.v<1||satz.v>umzuege.length+1)return null;
+ for(let v=satz.v;v<=umzuege.length&&satz;v++)satz=umzuege[v-1](satz);
+ return standDing(satz)?satz:null
+}
+// `welt` describes what the running game knows: {finale, stationen:{stage:count}, grenzen:[x0,x1,z0,z1], wahl:{id:[values]}}.
+// Always answers {fortschritt, einstellungen}. Whatever cannot be trusted is left out and never throws:
+// an unusable stage drops the whole progress, a bad position or station list only falls back to its default.
+function leseStand(text,welt,umzuege=STAND_UMZUEGE){
+ const leer={fortschritt:null,einstellungen:{}};
+ if(typeof text!=='string')return leer;
+ let satz;
+ try{satz=migriereStand(JSON.parse(text),umzuege)}catch{return leer}
+ if(!satz)return leer;
+ const einstellungen={},s=standDing(satz.settings)?satz.settings:{};
+ if(typeof s.silent==='boolean')einstellungen.silent=s.silent;
+ for(const id of ['music','voice','ambient'])if(standZahl(s[id],0,100))einstellungen[id]=Math.round(s[id]);
+ for(const [id,werte] of Object.entries(welt.wahl))if(werte.includes(s[id]))einstellungen[id]=s[id];
+ const p=satz.progress;
+ if(!standDing(p)||!Number.isInteger(p.stage)||p.stage<0||p.stage>welt.finale)return {fortschritt:null,einstellungen};
+ const anzahl=welt.stationen[p.stage]||0;
+ // All stations done cannot be a resting state: the stage would have moved on.
+ const gueltig=Array.isArray(p.done)&&p.done.length===anzahl&&p.done.every(d=>typeof d==='boolean')&&p.done.includes(false);
+ const done=gueltig?p.done.slice():Array(anzahl).fill(false);
+ const [x0,x1,z0,z1]=welt.grenzen,o=p.player;
+ const player=standDing(o)&&standZahl(o.x,x0,x1)&&standZahl(o.z,z0,z1)&&standZahl(o.yaw,-1e6,1e6)&&standZahl(o.pitch,-1.5,1.5)?{x:o.x,z:o.z,yaw:o.yaw,pitch:o.pitch}:null;
+ return {fortschritt:{stage:p.stage,done,player},einstellungen}
+}
+if(typeof module==='object')module.exports={STAND_SCHLUESSEL,STAND_UMZUEGE,packeStand,migriereStand,leseStand};
