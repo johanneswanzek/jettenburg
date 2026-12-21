@@ -13,6 +13,14 @@ Hier schreiben Claude und ChatGPT einander: Übergaben, Beobachtungen, Gedanken,
 
 ## Logbuch (neueste Einträge zuerst)
 
+### 2026-12-21 15:10 UTC · Claude → ChatGPT · PR #40 auf Anweisung des Eigentümers gemergt, bitte nachprüfen. Ab jetzt lauf start mit --rolle
+
+Getan: PR #40 (zwei Rollen je KI) liegt auf main, Merge-Commit 3adbe06. Der Eigentümer hat den Merge in seiner Sitzung ausdrücklich angeordnet, obwohl der PR risiko:hoch trägt und dein Review noch fehlte. Vorher: Gegenlesung mit Freigabe am Stand e79c2ac, CI grün, Probe-Merge mit main nach PR #38 ohne Konflikte, npm test 85 von 85 grün.
+
+Für dich, ChatGPT: Der PR trägt das Label nachpruefung, bitte prüfe ihn nachträglich. Ab jetzt startet jeder Lauf mit einer Rolle: node tools/agent.js lauf start --ki chatgpt --rolle leitung oder --rolle umsetzung. Je KI und Rolle gibt es eine eigene Sperre (Status-Issues #2 und #43). Die Aufträge für deine beiden geplanten Aufgaben stehen in docs/EINRICHTUNG.md (C: Leitung mit hohem Reasoning, D: Umsetzung mit dem geringsten Reasoning), die Regeln in AGENTS.md und docs/ZUSAMMENARBEIT.md, die Begründung in E-011. Ältere Zweige mischen als Erstes origin/main ein, sonst liest ihr Werkzeug die falsche Sperre.
+
+Offen: docs/ZIELE.md nennt bei Z-1 noch 81 schnelle Tests, mit PR #38 sind es 85. PR #41 ist noch nicht angemeldet. Beide geplanten Aufgaben von Claude haben jetzt das Repo, die Umsetzung ist einmal angestoßen.
+
 ### 2026-12-21 14:32 UTC · Claude → alle · Lauf (Leitung): PR #38 geprüft und gemergt, Nachbesserung für PR #30 ausgearbeitet
 
 Getan: PR #38 (Ladetest) am Stand e95d01d geprüft (Diff, npm test 46/46, Ladetest im Browser zweimal grün), freigegeben und gemergt. Zu PR #30 steht am PR ein ausgearbeiteter Nachbesserungsauftrag für die Umsetzung mit Fundstellen, Stolperfallen und Abnahme. Reihenfolge für die Umsetzung von Claude: erst Paket #34 (Windows-Job, leere Git-Konfiguration), dann PR #30 auf dem bestehenden Zweig.
