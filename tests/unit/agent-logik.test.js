@@ -3,7 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const L = require('../../tools/agent-logik.js');
 const konfig = require('../../tools/agent.config.json');
 
@@ -410,7 +412,7 @@ const ROLLEN = konfig.rollen;
 
 test('Rolle: Angabe vor Umgebung vor Marke dieser Sitzung, fremde Marken zählen nicht, alte Marken gelten als Leitung', () => {
   const S = 'https://claude.ai/code/session_a', T = 'https://claude.ai/code/session_b';
-  const rolle = teil => L.rolleVon({ angabe: undefined, umgebung: undefined, marke: null, sitzung: S, rollen: ROLLEN, ...teil });
+  const rolle = teil => L.rolleVon({ angabe: undefined, umgebung: undefined, marke: null, sitzung: S, rollen: ROLLEN, jetzt: JETZT, minuten: konfig.sperreMinuten, ...teil });
   const marke = { ki: 'claude', rolle: 'umsetzung', lauf: S, sitzung: S, puls: vor(1) };
   assert.equal(rolle({ angabe: 'leitung', umgebung: 'umsetzung', marke }), 'leitung', 'die Angabe --rolle geht vor');
   assert.equal(rolle({ umgebung: 'leitung', marke }), 'leitung', 'JETTENBURG_ROLLE geht vor der Marke');
@@ -423,6 +425,78 @@ test('Rolle: Angabe vor Umgebung vor Marke dieser Sitzung, fremde Marken zählen
   assert.equal(rolle({ angabe: 'chef', marke }), undefined, 'eine unbekannte Angabe ist ein Fehler, keine Rolle');
   assert.equal(rolle({ angabe: true }), undefined, '--rolle ohne Wert ist ein Fehler');
   assert.equal(rolle({ umgebung: 'Leitung' }), undefined, 'Rollen werden klein geschrieben');
+});
+
+test('Rolle aus der Marke: ohne Sitzungskennung nur bei frischem Puls, die Marke derselben Sitzung unabhängig vom Alter', () => {
+  const m = konfig.sperreMinuten, S = 'https://claude.ai/code/session_a', T = 'https://claude.ai/code/session_b';
+  const rolle = teil => L.rolleVon({ angabe: undefined, umgebung: undefined, marke: null, sitzung: null, rollen: ROLLEN, jetzt: JETZT, minuten: m, ...teil });
+  const ohne = puls => ({ ki: 'claude', rolle: 'umsetzung', lauf: 'lauf-1', sitzung: null, puls: vor(puls) });
+  assert.equal(rolle({ marke: ohne(m - 1) }), 'umsetzung', 'frische Marke ohne Sitzung zählt');
+  assert.equal(rolle({ marke: ohne(m + 1) }), null, 'eine alte Marke ohne Sitzung gehört einem abgebrochenen Lauf. Ein neuer Aufruf ohne --rolle erbt ihre Rolle nicht');
+  assert.equal(rolle({ marke: { ...ohne(m - 1), rolle: undefined } }), 'leitung', 'frische Marke ohne Feld rolle: Leitung');
+  assert.equal(rolle({ marke: { ...ohne(m + 1), rolle: undefined } }), null);
+  assert.equal(rolle({ marke: { ...ohne(500), sitzung: S }, sitzung: S }), 'umsetzung', 'die Marke derselben Sitzung zählt unabhängig vom Alter');
+  assert.equal(rolle({ marke: { ...ohne(500), lauf: S }, sitzung: S }), 'umsetzung', 'Marke einer älteren Werkzeugfassung ohne Sitzung, aber mit der Sitzung als Lauf-Kennung');
+  assert.equal(rolle({ marke: { ...ohne(1), sitzung: S }, sitzung: T }), null, 'die Marke einer fremden Sitzung zählt nie, auch frisch nicht');
+  assert.equal(rolle({ marke: { ...ohne(1), sitzung: S } }), null, 'nennt die Marke eine Sitzung und kennt der Aufruf keine, ist die Zugehörigkeit nicht erkennbar');
+  assert.equal(rolle({ marke: ohne(m + 1), angabe: 'umsetzung' }), 'umsetzung', 'die ausdrückliche Angabe gilt immer');
+});
+
+test('Offene Rolle: Eine Sitzung, die noch die Marke der anderen Rolle hält, wird erkannt', () => {
+  const S = 'https://claude.ai/code/session_a', T = 'https://claude.ai/code/session_b';
+  const offen = (marke, rolle, sitzung = S) => L.offeneRolle({ marke, sitzung, rolle });
+  const leitung = { ki: 'claude', rolle: 'leitung', lauf: S, sitzung: S, puls: vor(500) };
+  assert.equal(offen(leitung, 'umsetzung'), 'leitung', 'die Leitung hat lauf ende vergessen, die Umsetzung soll starten. Das Alter der Marke spielt keine Rolle');
+  assert.equal(offen({ ...leitung, rolle: 'umsetzung' }, 'leitung'), 'umsetzung');
+  assert.equal(offen(leitung, 'leitung'), null, 'dieselbe Rolle: kein Hindernis, der Lauf setzt sich fort');
+  assert.equal(offen({ ...leitung, rolle: undefined }, 'umsetzung'), 'leitung', 'eine Marke ohne Feld rolle gilt als Leitung');
+  assert.equal(offen({ ...leitung, rolle: undefined }, 'leitung'), null);
+  assert.equal(offen(leitung, 'umsetzung', T), null, 'die Marke einer anderen Sitzung gehört nicht zu diesem Lauf');
+  assert.equal(offen(null, 'umsetzung'), null, 'ohne Marke nichts offen');
+  assert.equal(offen({ ...leitung, sitzung: null, lauf: 'lauf-1' }, 'umsetzung', null), 'leitung', 'ohne Sitzungskennung auf beiden Seiten gehört die Marke zu diesem Klon, ohne Altersgrenze');
+  assert.equal(offen({ ...leitung, sitzung: S }, 'umsetzung', null), null, 'nennt die Marke eine Sitzung und kennt der Aufruf keine, ist die Zugehörigkeit nicht erkennbar');
+});
+
+test('Urteil am PR: Freigabe nur am PR der anderen KI, Nacharbeit auch am eigenen, nie von außen', () => {
+  const darf = teil => L.urteilErlaubt({ nummer: 7, ich: 'claude', autor: 'chatgpt', extern: false, freigabe: true, aenderungen: false, ...teil });
+  assert.equal(darf({}), null, 'Freigabe am PR der anderen KI');
+  assert.equal(darf({ freigabe: false, aenderungen: true }), null, 'Änderungswünsche am PR der anderen KI');
+  assert.equal(darf({ autor: 'claude', freigabe: false, aenderungen: true }), null, 'Nacharbeit am eigenen PR an die Umsetzung übergeben');
+  assert.match(darf({ autor: 'claude' }), /^PR #7 stammt von dir\. Eigene PRs prüft die andere KI\..*pr urteil 7 --aenderungen/, 'keine Freigabe am eigenen PR. Die Meldung zeigt den Weg für Nacharbeit');
+  for (const teil of [{ extern: true }, { autor: null }, { extern: true, autor: 'claude', freigabe: false, aenderungen: true }])
+    assert.equal(darf(teil), 'PR #7 ist keiner KI zugeordnet oder kommt von außen. Kein Urteil über das Werkzeug.', JSON.stringify(teil));
+  for (const teil of [{ freigabe: true, aenderungen: true }, { freigabe: false, aenderungen: false }, { autor: 'claude', freigabe: false, aenderungen: false }, { autor: 'claude', freigabe: true, aenderungen: true }])
+    assert.equal(darf(teil), 'Genau eines angeben: --freigabe oder --aenderungen.', JSON.stringify(teil));
+});
+
+test('Nacharbeit der eigenen Leitung zählt nie als Urteil der anderen KI und nie als Antwort an den Eigentümer', () => {
+  const k = body => ({ user: { login: konfig.eigentuemer }, body }), sha = 'a'.repeat(40);
+  const nacharbeit = k('**NACHARBEIT** aus der Leitung, kein Review der anderen KI\n\nTest fehlt.\n\nGeprüfter Stand: `' + sha + '`\n\n— 🤖 Claude');
+  const freigabe = k('**REVIEW: FREIGABE**\n\nPasst.\n\nGeprüfter Stand: `' + sha + '`\n\n— 🤖 ChatGPT');
+  assert.deepEqual(L.leseUrteile([nacharbeit], 'claude', konfig.eigentuemer), { review: null, gegenlesung: null }, 'für die Autorin weder Review noch Gegenlesung');
+  assert.deepEqual(L.leseUrteile([nacharbeit], 'chatgpt', konfig.eigentuemer), { review: null, gegenlesung: null }, 'für die andere KI kein Urteil');
+  assert.deepEqual(L.leseUrteile([freigabe, nacharbeit], 'chatgpt', konfig.eigentuemer), { review: { art: 'freigabe', sha }, gegenlesung: null }, 'eine frühere Freigabe der anderen KI bleibt, wie sie ist');
+  // Merge durch die Leitung der anderen KI: Die Nacharbeit täuscht keine Freigabe vor. Das Label aenderungen hält den Merge auf.
+  const fremd = mehr => L.mergeUrteil({ ich: 'chatgpt', autor: 'claude', extern: false, entwurf: false, labels: ['ki:claude', 'aenderungen'], ci: 'gruen', sha, wartetStunden: 0, modus: 'normal', mainCi: null, ...L.leseUrteile([nacharbeit], 'chatgpt', konfig.eigentuemer), ...mehr }, konfig);
+  assert.equal(fremd({}).erlaubt, false);
+  assert.match(fremd({ labels: ['ki:claude', 'review:chatgpt'] }).grund, /Deine Freigabe fehlt/, 'auch ohne Label aenderungen ersetzt die Nacharbeit keine Freigabe');
+  // Selbst-Merge durch die eigene Leitung: Die Nacharbeit zählt nicht als Gegenlesung.
+  const selbst = L.mergeUrteil({ ich: 'claude', autor: 'claude', extern: false, entwurf: false, labels: ['ki:claude', 'review:chatgpt'], ci: 'gruen', sha, wartetStunden: konfig.reviewWartezeitStunden + 1, modus: 'selbst', mainCi: null, ...L.leseUrteile([nacharbeit], 'claude', konfig.eigentuemer) }, konfig);
+  assert.match(selbst.grund, /fehlt die unabhängige Gegenlesung/);
+  const b = (minuten, text) => ({ nummer: 1, zeit: vor(minuten), login: konfig.eigentuemer, text });
+  assert.equal(L.gespraeche([b(30, 'Bitte den Giebel noch ändern'), b(20, nacharbeit.body)], konfig.eigentuemer).get(1).eigentuemerWartet, true, 'wie ein Review-Urteil ist die Nacharbeit keine Antwort an den Eigentümer');
+});
+
+test('Verteiler: nur der Puls aus dem Hook übergeht die Rollenprüfung', () => {
+  // Ohne gh, ohne Token und ohne git: Das Werkzeug erreicht GitHub nicht, die Marke liegt im leeren Ordner.
+  const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'jettenburg-verteiler-'));
+  const rufe = (...args) => spawnSync(process.execPath, [path.join(__dirname, '../../tools/agent.js'), ...args],
+    { cwd: ordner, encoding: 'utf8', env: { PATH: '', TMPDIR: ordner, TMP: ordner, TEMP: ordner, JETTENBURG_KI: 'claude' } });
+  const urteil = rufe('pr', 'urteil', '7', '--aenderungen', '--text', 'x', '--rolle', 'umsetzung', '--auto');
+  assert.equal(urteil.status, 1);
+  assert.match(urteil.stderr, /`pr urteil` gehört zur Rolle leitung\. Du arbeitest als umsetzung/, '--auto hebelt die Rollenbindung anderer Befehle nicht aus');
+  const puls = rufe('lauf', 'puls', '--auto', '--rolle', 'chef');
+  assert.equal(puls.status, 0, 'der Puls aus dem Hook prüft keine Rolle und stört die Arbeit nie: ' + puls.stderr);
 });
 
 test('Befehle nur in der passenden Rolle: Die Leitung setzt nichts um, die Umsetzung plant, prüft und mergt nicht', () => {
@@ -594,6 +668,17 @@ test('Betrieb: jede Auffälligkeit genau dann, wenn die Schwelle überschritten 
   assert.equal(meldet({ status: nie, issues: [issue(20, ['bereit'])] }, /Stillstand: Für Claude .*noch nie/).length, 1, 'ohne jeden Puls gilt die Umsetzung als still. Freie Pakete zählen für beide');
   assert.equal(meldet({ status: {}, issues: [issue(20, ['bereit'])] }, /Stillstand/).length, 0, 'ohne bekannten Status keine Vermutung');
   assert.equal(meldet({ status: nie, issues: [issue(21, ['bereit'], { luecken: ['x'] })] }, /Stillstand/).length, 0, 'ein unvollständiges Paket ist kein Stillstand der Umsetzung');
+});
+
+test('Betrieb: Eine Sperre, die sich nicht lesen ließ, ist unbekannt, nicht „noch nie einen Puls“', () => {
+  const unbekannt = { status: null, zustand: 'frei', unbekannt: true };
+  const alle = { claude: { leitung: unbekannt, umsetzung: unbekannt }, chatgpt: { leitung: unbekannt, umsetzung: unbekannt } };
+  const b = betrieb({ status: alle, issues: [issue(20, ['bereit'])], prs: [pr(21, 'claude', ['ki:claude', 'review:chatgpt'])] });
+  assert.deepEqual(b.auffaellig.filter(s => /Stillstand/.test(s)), [], 'ohne gelesene Sperre keine Vermutung über Stillstand, weder für die Umsetzung noch für die Leitung');
+  assert.match(b.zeilen[0], /^Auslastung: Claude Leitung unbekannt · Claude Umsetzung unbekannt · ChatGPT Leitung unbekannt · ChatGPT Umsetzung unbekannt · /);
+  assert.doesNotMatch(b.zeilen[0], /noch kein Puls|NaN/);
+  const gelesen = { claude: { leitung: sperre(0.1, 'aktiv'), umsetzung: sperre(null) }, chatgpt: { leitung: unbekannt, umsetzung: unbekannt } };
+  assert.match(betrieb({ status: gelesen }).zeilen[0], /Claude Umsetzung frei, noch kein Puls · ChatGPT Leitung unbekannt/, 'ein gelesenes Status-Issue ohne Puls bleibt „noch kein Puls“');
 });
 
 test('Betrieb: Warten, Fragen, Vorrat und Harness zählen richtig', () => {

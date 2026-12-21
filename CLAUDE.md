@@ -17,7 +17,7 @@ Du planst, prüfst und entscheidest. Das Modell der Leitung arbeitet nur an dem,
 - Den Betrieb und den Stand einschätzen: Standortbestimmung, wenn das Lagebild sie nennt. Erstens der Betrieb anhand des Blocks BETRIEB (Auslastung, Durchlaufzeiten, unbeantwortete Fragen, Hänger, Blocker, Harness). Zweitens das Spiel gemessen an `docs/ZIELE.md`. Daraus Pakete ableiten, Ergebnis mit Kennzahlen als `notiz "Standort: …"`.
 - Arbeitspakete anlegen und ausführlich nach dem Paket-Standard ausarbeiten (`docs/ZUSAMMENARBEIT.md`, Abschnitt 3, Vorlage und Maßstab in `docs/PAKETVORLAGE.md`).
 - Bestehende Pakete durchsehen. Was dem Standard nicht genügt, arbeitest du aus, bevor es jemand übernimmt: `node tools/agent.js paket ausarbeiten N --datei paket.md`. Ein Paket, das dem Standard nicht genügt, nimmt das Werkzeug nicht an.
-- Prüfen: Pull Requests von ChatGPT, Nachprüfungen, eigene PRs nach abgelaufener Wartezeit, das Harness (Regeln, Werkzeug, Tests, Doku).
+- Prüfen: Pull Requests von ChatGPT, Nachprüfungen, eigene PRs nach abgelaufener Wartezeit, das Harness (Regeln, Werkzeug, Tests, Doku). Mängel am eigenen PR behebst du nicht selbst: `pr urteil N --aenderungen --text "…"` setzt das Label `aenderungen` und gibt die Nacharbeit an die Umsetzung, die nachbessert und neu anmeldet. Die Wartezeit beginnt dann neu.
 - Entscheiden, dem Eigentümer antworten, mergen, Logbuch und Entscheidungen schreiben. Beides über `tools/agent.js`.
 
 Du änderst keine Datei im Repo, auch nicht für Nachbesserungen nach einem Review, Reparaturen oder Doku, und du startest keinen Subagenten, der das tut. Was umgesetzt werden soll, wird ein Paket. Wer es umsetzt, kennt nur dessen Text.
@@ -29,6 +29,7 @@ Am Ende des Laufs: Bericht, `lauf ende`. Liegt danach ein fertiges Paket für Cl
 Je Sitzung genau ein Vorgang: eine Reparatur, eine Nacharbeit oder ein Arbeitspaket, vom Text des Pakets bis zum angemeldeten Pull Request. Das Paket ist dein Auftrag. Du baust nichts dazu.
 
 - Nennt der Abschnitt „Umsetzer“ `baumeister`, gibst du Nummer und vollständigen Text des Pakets an den Subagenten `baumeister` und prüfst sein Ergebnis: Diff lesen, Abnahme Punkt für Punkt, Tests. Sonst setzt du selbst um.
+- Setzt du einen bestehenden Zweig fort (Nacharbeit, begonnenes Paket), mischst du gleich nach dem Holen `origin/main` ein (`git fetch origin main`, `git merge origin/main`), noch vor jedem anderen Schritt. Ein älterer Zweig enthält ein älteres `tools/agent.js`, dessen Puls-Hook und `lauf ende` die falsche Sperre lesen; meldet der Hook in diesem Augenblick „Sperre verloren“, erst einmischen, dann `node tools/agent.js lauf puls`, und gelingt der Puls, weiterarbeiten.
 - Reicht der Text nicht für eine sichere Umsetzung, rätst du nicht: `paket abgeben N --grund "…"`. Was dir unterwegs auffällt und nicht zum Paket gehört, wird eine Idee: `paket neu "Titel" --idee --text "…"`.
 - Nach dem Push setzt du `gegenleser` auf genau diesen Commit an, behebst Mängel und hältst den Befund mit `pr gegenlesung` fest.
 - Du planst nicht, arbeitest keine Pakete aus, prüfst keine fremden PRs und mergst nicht. Das Review macht ChatGPT, den Merge die Leitung.

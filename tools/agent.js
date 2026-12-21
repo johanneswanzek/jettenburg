@@ -24,7 +24,7 @@ const HILFE = `Aufruf: node tools/agent.js <befehl> [--ki claude|chatgpt] [--rol
   paket abgeben N --grund T        (umsetzung) Paket zurück in den Vorrat.
   pr anmelden N [--risiko hoch]    (umsetzung) PR kennzeichnen und Review der anderen KI anfordern. Setzt risiko:hoch von selbst, wenn der PR CI, Merge-Regeln oder Auslieferung berührt.
   pr urteil N --freigabe --stand SHA --text T   (leitung) Freigabe am PR der anderen KI. SHA: der Commit, den du geprüft hast.
-  pr urteil N --aenderungen --text T            (leitung) Änderungswünsche am PR der anderen KI.
+  pr urteil N --aenderungen --text T            (leitung) Änderungswünsche am PR der anderen KI. Am eigenen PR: Nacharbeit an die eigene Umsetzung (Label aenderungen, review:<andere KI> ruht bis zur neuen Anmeldung). Freigeben darf man eigene PRs nie.
   pr gegenlesung N --stand SHA --text T   (beide) Befund der unabhängigen Gegenlesung am eigenen PR festhalten (Pflicht vor --selbst und --notfall).
   pr mergen N [--selbst|--notfall] (leitung) PR nach den Regeln mergen (Squash). Prüft Herkunft, CI, Urteil, Wartezeit und Risiko.
   notiz "Betreff" --text T [--an claude|chatgpt|alle]   (beide) Eintrag in KOMMUNIKATION.md (sofort auf main).
@@ -44,7 +44,7 @@ const ich = () => {
 };
 // In welcher Rolle? Die Regel steht in rolleVon (tools/agent-logik.js). null: unbekannt.
 const rolle = () => {
-  const r = L.rolleVon({ angabe: opt.rolle, umgebung: process.env.JETTENBURG_ROLLE, marke: liesMarke(), sitzung: sitzungsKennung(), rollen: konfig.rollen });
+  const r = L.rolleVon({ angabe: opt.rolle, umgebung: process.env.JETTENBURG_ROLLE, marke: liesMarke(), sitzung: sitzungsKennung(), rollen: konfig.rollen, jetzt: Date.now(), minuten: konfig.sperreMinuten });
   if (r === undefined) ende(1, 'Unbekannte Rolle. Erlaubt: --rolle ' + Object.keys(konfig.rollen).join(' oder --rolle ') + ' (oder JETTENBURG_ROLLE).');
   return r;
 };
@@ -135,6 +135,13 @@ async function laufStart() {
   if (pause) ende(4, 'PAUSE: Issue #' + pause + ' trägt das Label pause. Kein Lauf. Nichts ändern.');
   const { status: alt, zustand } = await liesSperre(ki, r);
   const lauf = meinLauf() || 'lauf-' + iso().replace(/[-:TZ]/g, '').slice(0, 12) + '-' + Math.random().toString(36).slice(2, 6);
+  // Hält diese Sitzung noch die Sperre der anderen Rolle, bliebe sie ohne Puls „aktiv“: Die Marke merkt sich nur eine Rolle.
+  const offen = L.offeneRolle({ marke: liesMarke(), sitzung: sitzungsKennung(), rolle: r });
+  if (offen) {
+    const dort = await liesSperre(ki, offen);
+    if (dort.zustand === 'aktiv' && dort.status.lauf === lauf)
+      ende(1, 'Diese Sitzung hält noch die Sperre der ' + rollenName(offen) + '. Erst: node tools/agent.js lauf ende --rolle ' + offen + '. Dann neu starten.');
+  }
   if (zustand === 'aktiv' && alt.lauf !== lauf)
     ende(3, 'Ein anderer ' + rollenName(r) + 's-Lauf von ' + konfig.kis[ki].name + ' ist aktiv (' + alt.lauf + ', letzter Puls ' + alt.puls + '). Diesen Lauf sofort beenden, nichts ändern.');
   const jetzt = iso(), neu = { ki, rolle: r, zustand: 'aktiv', lauf, seit: zustand === 'aktiv' ? alt.seit : jetzt, puls: jetzt, paket: null, zweig: git('branch', '--show-current') || null, notiz: typeof opt.notiz === 'string' ? opt.notiz : 'Lauf beginnt' };
@@ -255,10 +262,10 @@ async function sammleLage() {
     const e = await still(() => api('GET', R + '/issues/' + nummer));
     if (e && !e.labels.some(l => l.name === 'ki-status')) lage.nachfragen.push({ nummer, titel: e.title, labels: e.labels.map(l => l.name), extern: false, geschlossen: true, wartetAufAntwort: true });
   }
-  // Je KI und Rolle eine Sperre.
+  // Je KI und Rolle eine Sperre. Ließ sie sich nicht lesen, ist ihr Zustand unbekannt. Das ist nicht dasselbe wie „noch nie ein Puls“.
   for (const ki of Object.keys(konfig.kis)) {
     lage.status[ki] = {};
-    for (const r of Object.keys(konfig.rollen)) lage.status[ki][r] = await still(() => liesSperre(ki, r)) || { status: null, zustand: 'frei' };
+    for (const r of Object.keys(konfig.rollen)) lage.status[ki][r] = await still(() => liesSperre(ki, r)) || { status: null, zustand: 'frei', unbekannt: true };
   }
   lage.main.ci = await still(mainStand) || 'keine';
   for (const e of await still(() => api('GET', R + '/issues?state=closed&labels=nachpruefung&per_page=50')) || [])
@@ -276,9 +283,12 @@ async function sammleLage() {
     lage.standort[ki] = L.standortAlter(logbuch, name, jetzt);
     lage.laeufe24h[ki] = L.eintraegeSeit(logbuch, name, jetzt, 24);
   }
-  const geschlossen = await still(() => api('GET', R + '/pulls?state=closed&sort=updated&direction=desc&per_page=50'));
-  if (geschlossen) lage.gemergt = geschlossen.filter(p => p.merged_at && jetzt - Date.parse(p.merged_at) <= 7 * 86400000 && !p.labels.some(l => l.name === 'logbuch'))
-    .map(p => ({ nummer: p.number, ki: L.kiVon(p.labels.map(l => l.name), p.head.ref, konfig), stunden: (Date.parse(p.merged_at) - Date.parse(p.created_at)) / 3600000 }));
+  // Gemergte PRs der letzten sieben Tage über die Suche: Die Liste geschlossener PRs füllen die Logbuch-PRs schon nach einem Tag.
+  // Die Suche nennt keinen Zweig, die Zuordnung kommt allein aus dem Label ki:. Sie rechnet in ganzen Tagen, daher die genaue Grenze danach.
+  const frage = 'repo:' + konfig.repo + ' is:pr is:merged -label:logbuch merged:>=' + new Date(jetzt - 7 * 86400000).toISOString().slice(0, 10);
+  const gemergt = await still(() => api('GET', 'search/issues?q=' + encodeURIComponent(frage) + '&per_page=100'));
+  if (Array.isArray(gemergt?.items)) lage.gemergt = gemergt.items.filter(p => p.pull_request?.merged_at && jetzt - Date.parse(p.pull_request.merged_at) <= 7 * 86400000)
+    .map(p => ({ nummer: p.number, ki: L.kiVon(p.labels.map(l => l.name), '', konfig), stunden: (Date.parse(p.pull_request.merged_at) - Date.parse(p.created_at)) / 3600000 }));
   lage.betrieb = L.betrieb(lage, konfig);
   lage.auffaellig = lage.betrieb.auffaellig;
   return lage;
@@ -293,7 +303,7 @@ async function lagebild(ki, r) {
   const kurz = e => '#' + e.nummer + ' ' + e.titel.slice(0, 70) + (e.labels.length ? '  [' + e.labels.filter(l => !/^(ki|bereich):/.test(l) || l.startsWith('ki:')).join(' ') + ']' : '');
   console.log('LAGEBILD ' + konfig.repo + ' · ' + L.zeitstempel(new Date(lage.jetzt)) + ' · ich = ' + name(ki) + (r ? ' · Rolle ' + rollenName(r) : ''));
   zeile('Pause', lage.pause.map(p => 'JA (#' + p.nummer + ')'));
-  zeile('Läufe', Object.entries(lage.status).flatMap(([k, je]) => Object.entries(je).map(([rr, s]) => name(k) + ' ' + rollenName(rr) + ': ' + s.zustand +
+  zeile('Läufe', Object.entries(lage.status).flatMap(([k, je]) => Object.entries(je).map(([rr, s]) => name(k) + ' ' + rollenName(rr) + ': ' + (s.unbekannt ? 'unbekannt' : s.zustand) +
     (s.status?.puls ? ' (Puls vor ' + L.stunden((lage.jetzt - Date.parse(s.status.puls)) / 3600000) + (s.status.paket ? ', Paket #' + s.status.paket : '') + ')' : ''))));
   zeile('main', ['CI ' + lage.main.ci]);
   zeile('Eigentümer', [...lage.issues, ...lage.prs, ...lage.nachfragen].filter(e => e.wartetAufAntwort).map(e => kurz(e) + (e.geschlossen ? '  ← Nachfrage in geschlossenem Vorgang' : e.extern ? '  ← Kommentar des Eigentümers in fremdem Vorgang' : '  ← wartet auf Antwort')));
@@ -420,12 +430,14 @@ async function prAnmelden(nummer) {
 }
 async function prUrteil(nummer) {
   const ki = ich(), { pr, ki: autor, extern } = await liesPr(nummer, ki);
-  if (extern || !autor) ende(1, 'PR #' + nummer + ' ist keiner KI zugeordnet oder kommt von außen. Kein Urteil über das Werkzeug.');
-  if (autor === ki) ende(1, 'PR #' + nummer + ' stammt von dir. Eigene PRs prüft die andere KI.');
-  if (!opt.freigabe === !opt.aenderungen) ende(1, 'Genau eines angeben: --freigabe oder --aenderungen.');
-  await kommentiere(nummer, '**REVIEW: ' + (opt.freigabe ? 'FREIGABE' : 'ÄNDERUNGEN NÖTIG') + '**\n\n' + text() + geprueft(pr, !!opt.freigabe), ki);
-  if (opt.aenderungen) { await labelWeg(nummer, 'review:' + ki); await labelDazu(nummer, ['aenderungen']); }
-  console.log('Urteil an PR #' + nummer + ' festgehalten.' + (opt.freigabe ? ' Jetzt: pr mergen ' + nummer : ''));
+  const grund = L.urteilErlaubt({ nummer, ich: ki, autor, extern, freigabe: !!opt.freigabe, aenderungen: !!opt.aenderungen });
+  if (grund) ende(1, grund);
+  // Am eigenen PR ist es kein Review, sondern Nacharbeit für die eigene Umsetzung. Die Anmeldung zum Review der anderen KI ruht,
+  // bis die Umsetzung nachgebessert und neu angemeldet hat. Mit der neuen Anmeldung beginnt die Wartezeit neu.
+  const eigen = autor === ki;
+  await kommentiere(nummer, (eigen ? '**NACHARBEIT** aus der Leitung, kein Review der anderen KI' : '**REVIEW: ' + (opt.freigabe ? 'FREIGABE' : 'ÄNDERUNGEN NÖTIG') + '**') + '\n\n' + text() + geprueft(pr, !!opt.freigabe), ki);
+  if (opt.aenderungen) { await labelWeg(nummer, 'review:' + (eigen ? L.andere(ki, konfig) : ki)); await labelDazu(nummer, ['aenderungen']); }
+  console.log((eigen ? 'Nacharbeit an PR #' + nummer + ' festgehalten. Die Umsetzung bessert nach und meldet neu an.' : 'Urteil an PR #' + nummer + ' festgehalten.') + (opt.freigabe ? ' Jetzt: pr mergen ' + nummer : ''));
 }
 async function prGegenlesung(nummer) {
   const ki = ich(), { pr, ki: autor } = await liesPr(nummer, ki);
@@ -532,6 +544,6 @@ const befehle = {
 };
 const befehlName = befehle[worte.slice(0, 2).join(' ')] ? worte.slice(0, 2).join(' ') : worte[0], befehl = befehle[befehlName];
 if (!befehl) ende(worte.length ? 1 : 0, HILFE);
-// Jeder Befehl nur in seiner Rolle (Regel in befehlErlaubt). Der Puls aus dem Hook prüft nichts: Er darf die Arbeit nie stören.
-if (!opt.auto) { const grund = L.befehlErlaubt(befehlName, rolle(), opt); if (grund) ende(1, grund); }
+// Jeder Befehl nur in seiner Rolle (Regel in befehlErlaubt). Nur der Puls aus dem Hook prüft nichts: Er darf die Arbeit nie stören.
+if (!(befehlName === 'lauf puls' && opt.auto)) { const grund = L.befehlErlaubt(befehlName, rolle(), opt); if (grund) ende(1, grund); }
 befehl().catch(fehler => ende(1, 'Fehler: ' + fehler.message));

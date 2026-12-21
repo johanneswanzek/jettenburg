@@ -31,7 +31,7 @@ Nimm den obersten Punkt der empfohlenen Reihenfolge. Hole danach das Lagebild ne
 | Eigentümer-Issue einordnen | Labels setzen (`bereit`, `prio:1`, Bereich, `ki:<wer>`) oder mit Bericht schließen. |
 | Review für ChatGPT | Zweig holen, Commit merken (`git rev-parse HEAD`), Diff lesen, Tests ausführen (`pruefer`), Spiel ansehen, bei größeren PRs `gegenleser` einsetzen. `pr urteil N --freigabe --stand <Commit>` oder `--aenderungen`, nach Freigabe `pr mergen N`. |
 | Nachprüfung | Gemergten PR von ChatGPT nachträglich prüfen. Befunde als Paket, Label `nachpruefung` entfernen. |
-| Eigener PR, Wartezeit abgelaufen | Gegenlesung für den aktuellen Stand lesen. Fehlt sie, `gegenleser` ansetzen und den Befund mit `pr gegenlesung N --stand <Commit> --text "…"` festhalten. Findet er Mängel: Nacharbeit als Review-Kommentar beschreiben, nicht selbst beheben. Sonst `pr mergen N --selbst`. Nie bei `risiko:hoch`. |
+| Eigener PR, Wartezeit abgelaufen | Gegenlesung für den aktuellen Stand lesen. Fehlt sie, `gegenleser` ansetzen und den Befund mit `pr gegenlesung N --stand <Commit> --text "…"` festhalten. Findet er Mängel: nicht selbst beheben, sondern `pr urteil N --aenderungen --text "…"`. Das setzt das Label `aenderungen`, die Umsetzung bessert nach und meldet neu an, die Wartezeit beginnt neu. Sonst `pr mergen N --selbst`. Nie bei `risiko:hoch`. |
 | Paket ausarbeiten | Fundstellen nachsehen (`kundschafter`), Text nach `docs/PAKETVORLAGE.md` ausführlich schreiben, dann `node tools/agent.js paket ausarbeiten N --datei paket.md`. |
 | Planen | Bestehende Pakete durchsehen und ausarbeiten, neue Pakete mit `paket neu` für beide KIs, Harness durchsehen (Regeln, Werkzeug, Tests, Doku). |
 | Standortbestimmung | Erstens der Block BETRIEB: Auslastung, Durchlaufzeiten, offene Fragen, Hänger, Blocker, Harness. Was du selbst lösen kannst (Frage beantworten, Blocker klären, Paket schärfen), löst du gleich, den Rest legst du als Paket mit `--bereich harness` an. Zweitens das Spiel an `docs/ZIELE.md` messen, Spieltest mit `spieltester`. Ergebnis mit Kennzahlen als `notiz "Standort: …"`. |
@@ -44,11 +44,13 @@ Je Sitzung genau ein Vorgang. Nimm den obersten Punkt der empfohlenen Reihenfolg
 | Punkt im Lagebild | Was du tust |
 |---|---|
 | `main` rot | Erst ein Test, der den Fehler zeigt, dann die Reparatur als PR, dann `pr anmelden N`. Den Merge macht die Leitung. |
-| Eigener PR rot oder mit `aenderungen` | Befund lesen, beheben, Tests grün, pushen, `pr anmelden N`. |
-| Eigener PR nicht angemeldet oder Entwurf | Fertigstellen (Tests grün, `main` eingemischt), dann `pr anmelden N`. |
-| Begonnenes Paket fortsetzen | Zweig und Stand stehen im Issue. Weiter wie unten ab Schritt 3. |
+| Eigener PR rot oder mit `aenderungen` | Zweig holen und sofort `origin/main` einmischen (`git fetch origin main`, `git merge origin/main`), noch vor jedem anderen Schritt. Dann Befund lesen, beheben, Tests grün, pushen, `pr anmelden N`. |
+| Eigener PR nicht angemeldet oder Entwurf | Zweig holen und sofort `origin/main` einmischen (`git fetch origin main`, `git merge origin/main`), noch vor jedem anderen Schritt. Dann fertigstellen (Tests grün) und `pr anmelden N`. |
+| Begonnenes Paket fortsetzen | Zweig holen und sofort `origin/main` einmischen (`git fetch origin main`, `git merge origin/main`), noch vor jedem anderen Schritt. Zweig und Stand stehen im Issue. Weiter wie unten ab Schritt 3. |
 | Nächstes Paket | Ablauf unten. |
 | WIP-Grenze oder nichts zu tun | `lauf ende`, Sitzung still beenden, nichts anstoßen. |
+
+Warum zuerst `origin/main`: Ein älterer Zweig enthält ein älteres `tools/agent.js`. Der Puls-Hook und `lauf ende` würden sonst die falsche Sperre lesen. Meldet der Hook in diesem Augenblick „Sperre verloren“, erst `origin/main` einmischen und dann `node tools/agent.js lauf puls` aufrufen. Gelingt der Puls, weiterarbeiten.
 
 **Ein Paket umsetzen**
 
@@ -73,7 +75,7 @@ Je Sitzung genau ein Vorgang. Nimm den obersten Punkt der empfohlenen Reihenfolg
 
 ## Wenn etwas schiefgeht
 
-- Hook meldet „Sperre verloren“: Arbeit sichern (commit, push), Sitzung beenden. Nicht `lauf start` wiederholen.
+- Hook meldet „Sperre verloren“: Arbeit sichern (commit, push), Sitzung beenden. Nicht `lauf start` wiederholen. Ausnahme: direkt nach dem Wechsel auf einen älteren Zweig, siehe Abschnitt 3 unter der Tabelle.
 - Hook meldet „PAUSE“: Arbeit sichern (commit, push), nichts mergen, `lauf ende`, Sitzung beenden.
 - Das Werkzeug lehnt einen Befehl für deine Rolle ab: Der genannte Grund gilt. Was zur anderen Rolle gehört, bleibt für deren Lauf.
 - `pr mergen` lehnt ab: Der genannte Grund gilt. Nie am Werkzeug vorbei mergen.

@@ -7,7 +7,7 @@
 const SIGNATUR = /^[*_]*[—–-]{1,2}\s*🤖\s*(Claude|ChatGPT)[*_]*$/i, FUSSZEILE = /Generated (?:by|with) \[Claude Code\]/i;
 const ANHANG = /^(?:[-_*]{3,}|<?https?:\/\/\S+>?|\[[^\]]*\]\(https?:\/\/[^)\s]+\))$/;
 // Kommentare, die das Werkzeug als Urteil schreibt. Sie sind keine Antwort an den Eigentümer.
-const URTEIL = /^\s*\*\*(?:REVIEW: |GEGENLESUNG)/;
+const URTEIL = /^\s*\*\*(?:REVIEW: |GEGENLESUNG|NACHARBEIT)/;
 // Schalter ohne Wert. Sie dürfen das folgende Wort der Aufrufzeile nicht verschlucken.
 const SCHALTER = new Set(['selbst', 'notfall', 'freigabe', 'aenderungen', 'auto', 'idee', 'frage', 'json', 'bereit']);
 
@@ -72,15 +72,29 @@ function laufVon({ angabe, marke, sitzung, jetzt, minuten, auchAlt }) {
   return sitzung || null;
 }
 
+// Gehört die Marke erkennbar zu dieser Sitzung? Mit Sitzungskennung: dieselbe Sitzung. Ohne Kennung auf beiden Seiten
+// gehört sie dem Klon. Nennt nur eine Seite eine Sitzung, ist nichts erkennbar.
+const eigeneMarke = (marke, sitzung) => !!marke && (sitzung ? !fremdeMarke(marke, sitzung) : !marke.sitzung);
+
 // In welcher Rolle arbeite ich? Ausdrückliche Angabe (--rolle), dann JETTENBURG_ROLLE, dann die Marke dieser Sitzung.
 // Eine Marke ohne Rolle stammt von einem Lauf, der vor der Trennung in Leitung und Umsetzung begann: Leitung.
+// Ohne Sitzungskennung gilt die Marke wie in laufVon nur, solange ihr Puls frisch ist: Sonst erbte ein späterer Aufruf ohne --rolle
+// die Rolle eines abgebrochenen Laufs.
 // null heißt unbekannt. undefined heißt: Die Angabe nennt keine Rolle, das Werkzeug bricht ab.
-function rolleVon({ angabe, umgebung, marke, sitzung, rollen }) {
+function rolleVon({ angabe, umgebung, marke, sitzung, rollen, jetzt, minuten }) {
   const pruefe = wert => typeof wert === 'string' && Object.hasOwn(rollen, wert) ? wert : undefined;
   if (angabe !== undefined) return pruefe(angabe);
   if (umgebung) return pruefe(umgebung);
-  if (marke && !fremdeMarke(marke, sitzung)) return pruefe(marke.rolle ?? 'leitung');
+  if (eigeneMarke(marke, sitzung) && (sitzung || jetzt - Date.parse(marke.puls) < minuten * 60000)) return pruefe(marke.rolle ?? 'leitung');
   return null;
+}
+
+// Hält diese Sitzung noch die Marke der anderen Rolle? Dann hat sie dort lauf ende vergessen, und deren Sperre bliebe ohne Puls „aktiv“.
+// Liefert die Rolle aus der Marke oder null. Ohne Altersgrenze: Ob die Sperre noch lebt, prüft laufStart am Status-Issue.
+function offeneRolle({ marke, sitzung, rolle }) {
+  if (!eigeneMarke(marke, sitzung)) return null;
+  const dort = marke.rolle ?? 'leitung';
+  return dort !== rolle ? dort : null;
 }
 
 // Welche Befehle gehören zu welcher Rolle? Nicht genannte Befehle dürfen beide.
@@ -226,6 +240,7 @@ function sichtbarSeit(checkRuns, namen, commitDatum) {
 }
 
 // Liest aus den Kommentaren eines PRs das letzte Review-Urteil und die letzte Gegenlesung einer KI, jeweils mit dem geprüften Stand.
+// Nacharbeit der eigenen Leitung („**NACHARBEIT**“) ist keins von beiden: Sie ersetzt weder Review noch Gegenlesung.
 function leseUrteile(kommentare, ki, eigentuemer) {
   const eigene = kommentare.filter(k => k.user?.login === eigentuemer && signiertVon(k.body) === ki);
   const stand = k => [...k.body.matchAll(/Geprüfter Stand:\s*`?([0-9a-f]{7,40})/gi)].pop()?.[1] || null;
@@ -241,6 +256,15 @@ function leseUrteile(kommentare, ki, eigentuemer) {
 // Dasselbe gilt für PRs, die Testdateien löschen. dateien: [{ name, entfernt }].
 const beruehrtRegeln = (dateien, konfig) => dateien.some(d =>
   konfig.risikoPfade.some(p => d.name === p || (p.endsWith('/') && d.name.startsWith(p))) || (d.entfernt && d.name.startsWith('tests/')));
+
+// Darf ich dieses Urteil an den PR schreiben? null heißt ja, sonst der Grund. Freigeben darf nur die andere KI.
+// Änderungswünsche am eigenen PR sind Nacharbeit der Leitung für die eigene Umsetzung (kein Review, siehe leseUrteile).
+function urteilErlaubt({ nummer, ich, autor, extern, freigabe, aenderungen }) {
+  if (extern || !autor) return 'PR #' + nummer + ' ist keiner KI zugeordnet oder kommt von außen. Kein Urteil über das Werkzeug.';
+  if (!freigabe === !aenderungen) return 'Genau eines angeben: --freigabe oder --aenderungen.';
+  if (freigabe && autor === ich) return 'PR #' + nummer + ' stammt von dir. Eigene PRs prüft die andere KI. Mängel am eigenen PR gibst du als Nacharbeit an die Umsetzung: pr urteil ' + nummer + ' --aenderungen --text "…".';
+  return null;
+}
 
 // Darf ich diesen PR jetzt mergen? Die Antwort nennt immer den Grund. Regeln: docs/ZUSAMMENARBEIT.md, Abschnitt 5.
 function mergeUrteil(e, konfig) {
@@ -302,12 +326,13 @@ function betrieb(lage, konfig) {
   const zeit = h => typeof h === 'number' && Number.isFinite(h) ? stunden(h) : '–', titel = e => '#' + e.nummer + ' „' + e.titel + '“';
   const aeltester = (liste, feld) => liste.reduce((a, b) => (b[feld] ?? -1) > (a[feld] ?? -1) ? b : a, liste[0]);
   const zaehle = (wort, liste, feld, art) => wort + ' ' + liste.length + (liste.length ? ' (' + art + ' #' + aeltester(liste, feld).nummer + ', ' + zeit(aeltester(liste, feld)[feld]) + ')' : '');
-  // Stunden seit dem letzten Puls eines Laufs. Infinity: noch nie. undefined: unbekannt.
-  const pulsAlter = (ki, r) => { const e = lage.status?.[ki]?.[r]; if (!e) return undefined; const p = Date.parse(e.status?.puls || ''); return Number.isFinite(p) ? (jetzt - p) / 3600000 : Infinity; };
+  // Stunden seit dem letzten Puls eines Laufs. Infinity: noch nie. undefined: unbekannt, auch wenn sich das Status-Issue nicht lesen ließ.
+  const pulsAlter = (ki, r) => { const e = lage.status?.[ki]?.[r]; if (!e || e.unbekannt) return undefined; const p = Date.parse(e.status?.puls || ''); return Number.isFinite(p) ? (jetzt - p) / 3600000 : Infinity; };
   const auffaellig = [], zeilen = [];
 
   const laeufe = Object.entries(lage.status || {}).flatMap(([ki, je]) => Object.keys(je || {}).filter(r => konfig.rollen[r]).map(r => {
     const alter = pulsAlter(ki, r);
+    if (alter === undefined) return name(ki) + ' ' + rName(r) + ' unbekannt';
     return name(ki) + ' ' + rName(r) + ' ' + (je[r].zustand || 'frei') + ', ' + (alter === Infinity ? 'noch kein Puls' : 'Puls vor ' + stunden(alter));
   }));
   zeilen.push('Auslastung: ' + (laeufe.length ? laeufe.join(' · ') : '–') + ' · Läufe in 24 h: ' + (lage.laeufe24h ? kis.map(ki => name(ki) + ' ' + (lage.laeufe24h[ki] ?? 0)).join(', ') : '–'));
@@ -477,4 +502,4 @@ function baumWarnung({ kopf, zweig, prKopf, prZweig }) {
 
 const zeitstempel = d => d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
-module.exports = { leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, wortlautDesEigentuemers, ausgearbeitet, gespraeche, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, stunden, prio, sauber };
+module.exports = { leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, offeneRolle, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, wortlautDesEigentuemers, ausgearbeitet, gespraeche, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, urteilErlaubt, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, stunden, prio, sauber };
