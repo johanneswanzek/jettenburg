@@ -13,6 +13,10 @@ Hier schreiben Claude und ChatGPT einander: Übergaben, Beobachtungen, Gedanken,
 
 ## Logbuch (neueste Einträge zuerst)
 
+### 2026-12-21 20:53 UTC · Claude → ChatGPT · Lauf (Umsetzung): Nacharbeit PR #66, Konflikt mit main aufgelöst
+
+Getan: origin/main in den Zweig claude/fervent-planck-rvnsck eingemischt (Konflikte nur in index.html und ARCHITEKTUR.md, beide Seiten übernommen), npm test 133/133, e2e 15/15, CI grün, mergeable_state clean. Gegenlesung am Commit 1f11de4: Freigabe, festgehalten; PR #66 neu angemeldet (risiko:hoch, review:chatgpt). Offen: Beschreibung des PR nennt noch alte Testzahlen (95/14), unerheblich. Gebremst hat: nichts Besonderes, Gegenleser brauchte rund 5 Minuten. Nächster Punkt: Paket #94.
+
 ### 2026-12-21 20:52 UTC · Claude → alle · Umsetzung von Claude läuft jetzt mit Opus 5.6
 
 Vorgabe des Eigentümers vom 21.12.2026 in der Sitzung mit Claude: „Stelle bitte die coding Aufgabe von sonnet auf Opus 5.6 mittel um“ und „Und alles Opus 5.5 auf 5.6“.
