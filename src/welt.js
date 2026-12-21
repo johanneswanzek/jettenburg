@@ -7,13 +7,15 @@ const range=(a,b)=>a+(b-a)*rand(),pick=l=>l[Math.floor(rand()*l.length)],sin=Mat
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(65,1,.045,620);
 const renderer=new T.WebGLRenderer({canvas:$('game'),powerPreference:'high-performance',antialias:!small,alpha:false});
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
-renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.02;
-scene.fog=new T.FogExp2(0xe9dfc6,.0071);
-const sun=new T.DirectionalLight(0xffdfa1,3.85), hemi=new T.HemisphereLight(0xd3e0ff,0xe3c7b2,1.42);
+renderer.toneMapping=T.ACESFilmicToneMapping;
+// Alle Lichtwerte stehen in src/lichtstimmung.js. setzeStimmung() überträgt eine Stimmung auf Belichtung, Nebel und Lichter.
+const stimmung0=STIMMUNGEN[stimmungAus(location.search)];
+scene.fog=new T.FogExp2(stimmung0.nebelFarbe,stimmung0.nebelDichte);
+const sun=new T.DirectionalLight(stimmung0.sonneFarbe,stimmung0.sonneStaerke), hemi=new T.HemisphereLight(stimmung0.himmelOben,stimmung0.himmelUnten,stimmung0.himmelStaerke);
 sun.castShadow=true;sun.shadow.mapSize.setScalar(small?1536:Math.min(4096,renderer.capabilities.maxTextureSize));
-Object.assign(sun.shadow.camera,{left:-38,right:38,top:38,bottom:-38,near:1,far:170});
+Object.assign(sun.shadow.camera,{left:-stimmung0.schattenWeite,right:stimmung0.schattenWeite,top:stimmung0.schattenWeite,bottom:-stimmung0.schattenWeite,near:1,far:170});
 sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.026;sun.shadow.bias=-.00015;sun.shadow.radius=2;
-const bounce=new T.DirectionalLight(0xffefd2,.83);bounce.position.set(1,1.4,.48);
+const bounce=new T.DirectionalLight(stimmung0.aufhellerFarbe,stimmung0.aufhellerStaerke);bounce.position.set(1,1.4,.48);
 scene.add(hemi,sun,sun.target,bounce);
 const loader=new T.TextureLoader(),jobs=[];
 // Assets liegen nach Typ sortiert unter assets/. Das Einzeldatei-Paket (window.bundle) schlägt weiter über den bloßen Dateinamen nach.
@@ -31,8 +33,25 @@ function tex(n,normal=false){
  if(!normal)t.colorSpace=T.SRGBColorSpace;
  t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;jobs.push(t);return t
 }
-const sky=new T.Mesh(new T.SphereGeometry(505,48,30),new T.MeshBasicMaterial({map:tex('himmel'),side:T.BackSide,fog:false,toneMapped:false,color:0xfff7ea}));
+const sky=new T.Mesh(new T.SphereGeometry(505,48,30),new T.MeshBasicMaterial({map:tex('himmel'),side:T.BackSide,fog:false,toneMapped:false,color:stimmung0.himmelToenung}));
 sky.rotation.y=-2.44;sky.scale.y=.74;sky.scale.x=-1;sky.material.side=T.BackSide;scene.add(sky);
+// Farbfaktor der Himmelsspiegelung in Wasser und Fensterglas (Shader lesen ihn) und Stoffe des Rauchs (details.js trägt sie ein).
+const spiegelToenung={value:new T.Color(stimmung0.spiegelToenung)},rauchStoffe=[];
+let stimmungName=stimmungAus(location.search),sonneVersatz=stimmung0.sonneVersatz.slice();
+function setzeStimmung(name){
+ const st=STIMMUNGEN[name];if(!st)return false;
+ stimmungName=name;sonneVersatz=st.sonneVersatz.slice();
+ renderer.toneMappingExposure=st.belichtung;
+ scene.fog.color.setHex(st.nebelFarbe);scene.fog.density=st.nebelDichte;
+ sun.color.setHex(st.sonneFarbe);sun.intensity=st.sonneStaerke;
+ hemi.color.setHex(st.himmelOben);hemi.groundColor.setHex(st.himmelUnten);hemi.intensity=st.himmelStaerke;
+ bounce.color.setHex(st.aufhellerFarbe);bounce.intensity=st.aufhellerStaerke;
+ sky.material.color.setHex(st.himmelToenung);spiegelToenung.value.setHex(st.spiegelToenung);
+ for(const m of rauchStoffe)m.color.setHex(st.rauchFarbe);
+ const w=st.schattenWeite;Object.assign(sun.shadow.camera,{left:-w,right:w,top:w,bottom:-w});sun.shadow.camera.updateProjectionMatrix();
+ return true
+}
+setzeStimmung(stimmungName);
 const up=V(0,1,0), right=V(1,0,0), Z=V(0,0,1);
 const cube=new T.BoxGeometry(),cyl=new T.CylinderGeometry(1,1,1,12),orb=new T.SphereGeometry(1,12,9),round=new T.SphereGeometry(1,small?6:7,small?4:5),plane=new T.PlaneGeometry(),rock=new T.IcosahedronGeometry(1,0);
 const plain=new T.MeshStandardMaterial({roughness:.9}),metal=new T.MeshStandardMaterial({roughness:.47,metalness:.43}),glass=new T.MeshStandardMaterial({roughness:.28,metalness:.29,emissive:0x160e03});

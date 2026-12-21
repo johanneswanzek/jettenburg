@@ -249,15 +249,15 @@ function wirtschaft(){
 // Visible sections of the Hollbach. Moving sky reflections and ripples follow the channel.
 const wasserGlanz=new T.MeshStandardMaterial({color:0x586752,roughness:.27,metalness:.1});
 wasserGlanz.onBeforeCompile=s=>{
- s.uniforms.himmel={value:sky.material.map};s.uniforms.seconds=tickUniform;
+ s.uniforms.himmel={value:sky.material.map};s.uniforms.seconds=tickUniform;s.uniforms.spiegelToenung=spiegelToenung;
  s.vertexShader='varying vec3 worldPos;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nworldPos=(instanceMatrix*vec4(transformed,1.)).xyz;');
- s.fragmentShader='varying vec3 worldPos;uniform float seconds;uniform sampler2D himmel;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+ s.fragmentShader='varying vec3 worldPos;uniform float seconds;uniform sampler2D himmel;uniform vec3 spiegelToenung;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
   vec2 p=worldPos.xz;
   float phase=seconds*2.7;
   vec3 n=normalize(vec3(.065*sin(15.*p.x+phase+sin(p.y*6.)),1.,.092*cos(27.*p.y+phase*1.6+sin(8.*p.x-phase))));
   vec3 v=normalize(worldPos-cameraPosition),r=reflect(v,n);
   vec2 u=vec2(atan(r.z,r.x)*.159+.12,.49+max(0.,r.y)*.39);
-  vec3 s=texture2D(himmel,u).rgb;
+  vec3 s=texture2D(himmel,u).rgb*spiegelToenung;
   float f=.057+.83*pow(1.-clamp(-dot(v,n),0.,1.),4.);
   outgoingLight=mix(outgoingLight*.63,s*vec3(.69,.8,.86),f);
   outgoingLight+=vec3(.85,.76,.53)*pow(max(0.,dot(r,normalize(vec3(.84,.9,-.74)))),124.);

@@ -4,6 +4,7 @@
 //   node tools/schnappschuss.js --liste                      Orte der Karte mit Nummern
 //   node tools/schnappschuss.js --ort 2 --out /tmp/kirche.png
 //   node tools/schnappschuss.js --x -36 --z -14 --yaw -0.9 --pitch 0.05 --ohne-anzeigen
+//   node tools/schnappschuss.js --ort 2 --licht abend        zweite Lichtstimmung (Vorgabe: nachmittag)
 //   node tools/schnappschuss.js --menue                      Startbildschirm
 //   node tools/schnappschuss.js --person 0                   Nahaufnahme eines Bewohners (0 bis 5)
 //   node tools/schnappschuss.js --ort 7 --qualitaet hoch    Qualität setzen: hoch, auto (Vorgabe) oder niedrig
@@ -71,7 +72,7 @@ if (opt.referenz !== undefined) {
 }
 
 (async () => {
-  const spiel = await oeffneSpiel({ breite: zahl('breite', 1280), hoehe: zahl('hoehe', 720), dpr: zahl('dpr', 1), mobil: !!opt.mobil });
+  const spiel = await oeffneSpiel({ breite: zahl('breite', 1280), hoehe: zahl('hoehe', 720), dpr: zahl('dpr', 1), mobil: !!opt.mobil, abfrage: typeof opt.licht === 'string' ? '?licht=' + encodeURIComponent(opt.licht) : '' });
   try {
     const { page } = spiel;
     if (opt.liste) {

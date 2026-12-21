@@ -44,6 +44,7 @@ test('index.html lädt nur vorhandene Dateien in tragfähiger Reihenfolge', () =
   assert.equal(platz('vendor/three.min.js'), 0, 'three.js zuerst');
   assert.equal(platz('src/spiel.js'), skripte.length - 1, 'spiel.js startet die Schleife und steht zuletzt');
   for (const daten of ['data/dorf.js', 'data/kataster.js']) assert.ok(platz(daten) < platz('src/welt.js'), daten + ' vor welt.js');
+  assert.ok(platz('src/lichtstimmung.js') < platz('src/welt.js'), 'lichtstimmung.js vor welt.js');
   assert.ok(platz('src/welt.js') < platz('src/details.js'), 'welt.js vor den übrigen Modulen');
   // Jede Datei aus src/ und data/ muss eingebunden sein, sonst ist sie toter Code oder wurde vergessen.
   for (const ordner of ['src', 'data']) for (const name of liste(ordner).filter(n => n.endsWith('.js')))

@@ -9,6 +9,7 @@ Jettenburg ist eine statische Seite ohne Build-Schritt. `index.html` lädt three
 ```
 vendor/three.min.js
 data/dorf.js  data/kataster.js
+src/lichtstimmung.js
 src/welt.js
 data/formen.js      src/details.js
 data/hand.js  data/koepfe.js   src/mimik.js  src/leben.js  src/licht.js
@@ -22,6 +23,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 
 | Datei | Aufgabe | Wichtige Namen |
 |---|---|---|
+| `lichtstimmung.js` | Lichtstimmungen als reine Daten, ohne DOM und three.js (auch im Unit-Test geladen) | `STIMMUNGEN` `stimmungAus` |
 | `welt.js` | Fundament: Kurzformen, Zufall, Szene, Licht, Texturen, Instanz-Zeichnen, Kollision, Gelände, Boden, Markt, Bewuchs | `T` `$` `V` `C` `rand` `tex` `file` `draw` `box` `here` `flush` `block` `intersects` `H` `onRoad` |
 | `details.js` | Gegenstände aus `MODELS` (Fass, Korb, Leiter), Atmosphäre, Feinschliff | `obj` `objects` `details` `atmosphere` |
 | `mimik.js` | Köpfe, Haare, Bärte, Gesichtsformen | `besetzeKopf` |
@@ -91,6 +93,15 @@ So greift es ineinander: `use()` in `spiel.js` wählt die Dialogzeile und merkt 
 - Die Zuordnung von Stufe zu Dialogzeile steht fest verdrahtet in `use()`. Die Auftragstexte werden in `auftrag.js` nachträglich in `D.tasks` eingefügt. Ein neuer Auftrag braucht heute Eingriffe an vier Stellen (Ziel Z-3).
 - Spiellogik hängt an Renderer und DOM und ist deshalb nur im Browser testbar (Ziel Z-1).
 - three.js r160 wird als klassisches Skript geladen. Diese Bauform ist abgekündigt.
+
+## Licht
+
+Alle Lichtwerte stehen an einer Stelle: `STIMMUNGEN` in `src/lichtstimmung.js`. Jede Stimmung hat dieselben Felder (Belichtung, Nebel, Sonne mit Farbe, Stärke und Versatz zum Spieler, Himmelslicht, Aufheller, Tönung der Himmelskugel und der Spiegelungen, Rauchfarbe, Weite der Schattenkamera). Der Versatz der Sonne bestimmt die Länge der Schatten, `spiel.js` führt die Sonne damit dem Spieler nach.
+
+- **Wählen:** `?licht=abend` an der Adresse. Ohne Angabe, bei Unbekanntem und bei leerem Wert gilt `nachmittag`, die Stimmung vor der Einführung. `stimmungAus(location.search)` entscheidet beim Start. Es gibt zwei feste Stimmungen, keine Nacht und keinen Verlauf im Spiel. Der Spielstand speichert die Stimmung nicht.
+- **Anwenden:** `setzeStimmung(name)` in `welt.js` überträgt eine Stimmung auf Renderer, Nebel, Sonne, Himmelslicht, Aufheller, Himmelskugel, die gemeinsame Spiegelungs-Tönung (`spiegelToenung`, gelesen von den Shadern für Wasser in `alltag.js` und Fensterglas in `ort.js`) und die Rauchstoffe (`rauchStoffe`, eingetragen in `details.js`).
+- **Ergänzen:** einen Eintrag in `STIMMUNGEN` mit allen Feldern anlegen und die Liste der Namen in `tests/unit/lichtstimmung.test.js` ergänzen. Der Test verlangt dieselben Felder und sichert die Werte des Standards einzeln zu.
+- **Ansehen:** `node tools/schnappschuss.js --ort 2 --licht abend`. Browser-Test: `tests/e2e/licht.test.js`.
 
 ## Spielstand
 

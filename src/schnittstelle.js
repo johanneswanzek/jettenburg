@@ -36,6 +36,8 @@ window.jettenburg={
   besuche:i=>visit(i),
   statistik:()=>!!dorfStatistik,
   foto:an=>photograph(an),
+  licht:()=>({name:stimmungName,sonneFarbe:sun.color.getHex(),sonneStaerke:sun.intensity,sonne:sun.position.toArray().map((v,i)=>v-[sun.target.position.x,0,sun.target.position.z][i]),belichtung:renderer.toneMappingExposure,nebelDichte:scene.fog.density}),
+  setzeLicht:name=>setzeStimmung(name),
   standSchluessel:()=>STAND_SCHLUESSEL,
   standWelt:()=>standWelt,
   tonspuren:()=>Object.values(tracks)
