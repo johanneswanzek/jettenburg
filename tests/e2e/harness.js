@@ -4,6 +4,7 @@
 // an der Tests in diese Interna greifen. Ändert sich die Spiellogik, wird hier angepasst und nicht in jedem Test.
 const fs = require('node:fs');
 const { starte } = require('../../tools/server.js');
+const { verfolgeDateien } = require('./ladestand.js');
 
 function ladePlaywright() {
   try { return require('playwright'); } catch {
@@ -28,6 +29,7 @@ async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1 }
     ...(mobil ? { hasTouch: true, isMobile: true } : {})
   });
   const page = await context.newPage();
+  const warteAufDateien = verfolgeDateien(page);
   const protokoll = { fehler: [], antworten: [], fehlgeschlagen: [] };
   page.on('pageerror', e => protokoll.fehler.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error') protokoll.fehler.push('console.error: ' + m.text()); });
@@ -36,7 +38,7 @@ async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1 }
   await page.goto(web.url, { waitUntil: 'load' });
   await page.waitForFunction(() => !document.getElementById('start').disabled, null, { timeout: 180000 });
   const spiel = {
-    page, protokoll,
+    page, protokoll, warteAufDateien,
     // Mit JETTENBURG_BILDER=<Ordner> bleibt vom Ende jedes Tests ein Bild zurück. Das CI lädt es bei Fehlschlägen hoch.
     async schliessen() {
       const ordner = process.env.JETTENBURG_BILDER;

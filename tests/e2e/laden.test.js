@@ -37,14 +37,15 @@ test('Dorf lässt sich betreten und die Schleife läuft', async () => {
 });
 
 test('alle Texturen und Klänge werden geladen, nichts liegt ungenutzt herum', async () => {
-  const { page, protokoll } = spiel;
-  await page.waitForLoadState('networkidle');
+  const { warteAufDateien, protokoll } = spiel;
+  const erwartet = ['assets/textures', 'assets/audio'].flatMap(ordner =>
+    fs.readdirSync(path.join(wurzel, ordner)).map(name => ordner + '/' + name)
+  ).filter(pfad => !BEKANNT_UNGENUTZT.has(pfad));
+  await warteAufDateien(erwartet);
   const geladen = new Set(protokoll.antworten.map(a => a.pfad.replace(/^\//, '')));
-  const ungenutzt = [];
-  for (const ordner of ['assets/textures', 'assets/audio'])
-    for (const name of fs.readdirSync(path.join(wurzel, ordner)))
-      if (!geladen.has(ordner + '/' + name) && !BEKANNT_UNGENUTZT.has(ordner + '/' + name)) ungenutzt.push(ordner + '/' + name);
+  const ungenutzt = erwartet.filter(pfad => !geladen.has(pfad));
   assert.deepEqual(ungenutzt, [], 'Dateien ohne Verwendung. Einbinden oder löschen');
+  assert.deepEqual(protokoll.antworten.filter(a => a.status !== 200 && a.status !== 206), [], 'auch späte Antworten sind erfolgreich');
   const abbrueche = protokoll.fehlgeschlagen.filter(f => !(f.grund === 'net::ERR_ABORTED' && f.pfad.endsWith('.mp3')));
   assert.deepEqual(abbrueche, [], 'keine fehlgeschlagenen Anfragen');
 });
