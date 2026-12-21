@@ -45,6 +45,13 @@ https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
 Die abgeleitete Datenbank mit Straßen, Gebäudeumrissen, Bäumen, Brunnen, Bänken und offenen Bachabschnitten ist als KAT in data/kataster.js enthalten und steht unter ODbL 1.0. In Jettenburg.html ist sie im Quelltext eingebettet. Lokale Meterkoordinaten ab 9.1264° Ost, 48.502° Nord. X nach Osten, Z nach Süden.
 
+Quelldaten der Werkstatt
+
+werkstatt/quellen/ort.osm ist ein Auszug der oben genannten OpenStreetMap-Daten (© OpenStreetMap-Mitwirkende, ODbL 1.0). Das Skript werkstatt/auszug.py reduziert den Kartenausschnitt auf die verwendeten Objektarten, Koordinaten, Wege und Merkmale. Bearbeitungsmetadaten sind entfernt.
+werkstatt/quellen/form.obj ist das MakeHuman-Grundmodell hm08 (CC0, Urhebervermerk im Dateikopf). Es dient als Vorlage für Hand und Köpfe. Quelle https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj
+werkstatt/quellen/textbuch.json enthält das für Jettenburg geschriebene Textbuch, die Aufstellung der Figuren und die Laufzeiten der veröffentlichten Sprachaufnahmen. Die Dauerwerte folgen dem Spielstand der Daten in data/dorf.js.
+Die Erzeuger sind für Jettenburg geschriebene und aus der lokalen Werkstatt übernommene Programme. Die externen Modelldateien stammen aus den unten genannten Beständen von Poly Haven, MakeHuman und Grab3D. Die Zuordnung steht in werkstatt/README.md und den dort verlinkten Bauanleitungen.
+
 Modelle, Material und Ton
 
 Powered by Poly Haven – CC0

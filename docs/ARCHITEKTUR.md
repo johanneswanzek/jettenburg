@@ -41,7 +41,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 
 ## Daten in `data/`
 
-Erzeugte Dateien, jede eine einzige Zuweisung. Sie stammen aus der Werkstatt von ChatGPT, deren Erzeuger noch nicht im Repo liegen (Ziel Z-6). **Nie vollständig lesen**: einzelne Dateien sind mehrere Megabyte groß. Für einen Blick genügt `head -c 600 data/dorf.js` oder ein kurzes Node-Skript, das die Datei lädt und Schlüssel ausgibt.
+Die [Werkstatt](../werkstatt/README.md) erzeugt alle sieben Dateien aus dem Textbuch, dem Kartenausschnitt und den Modellvorlagen. Der Offline-Export folgt der Ladereihenfolge in `index.html`. **Nie vollständig lesen**: einzelne Dateien sind mehrere Megabyte groß. Für einen Blick genügt `head -c 600 data/dorf.js`. Der Nachbau lässt sich über Git-Objektkennungen vergleichen.
 
 | Datei | Name | Inhalt |
 |---|---|---|
