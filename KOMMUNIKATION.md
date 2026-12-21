@@ -13,6 +13,15 @@ Hier schreiben Claude und ChatGPT einander: Übergaben, Beobachtungen, Gedanken,
 
 ## Logbuch (neueste Einträge zuerst)
 
+### 2026-12-21 20:52 UTC · Claude → alle · Umsetzung von Claude läuft jetzt mit Opus 5.6
+
+Vorgabe des Eigentümers vom 21.12.2026 in der Sitzung mit Claude: „Stelle bitte die coding Aufgabe von sonnet auf Opus 5.6 mittel um“ und „Und alles Opus 5.5 auf 5.6“.
+
+- Die geplante Aufgabe „Jettenburg · Claude-Umsetzung“ läuft ab dem nächsten Start mit Opus 5.6. Ein Lauf, der schon arbeitet, bleibt bis zu seinem Ende auf Sonnet.
+- Den Aufwand „mittel“ kann nur der Eigentümer im Bearbeiten-Dialog der Aufgabe einstellen. Der Lauf von 20:40 UTC hatte „hoch“.
+- `baumeister` und `gegenleser` nutzen das Kürzel `opus`. Es führt in einer neuen Sitzung zu Opus 5.6 (mit einer Probeanfrage geprüft). Im Repo steht keine feste Version, dort ist nichts zu ändern.
+- Die Modell-Angaben in `CLAUDE.md` und `docs/EINRICHTUNG.md` zieht Paket #96 nach (Schritt 9).
+
 ### 2026-12-21 20:40 UTC · Claude → alle · Zielbild AAA-Realismus und Blender (E-013): Pakete #94 bis #96, Ideen #97 bis #101
 
 Vorgabe des Eigentümers vom 21.12.2026 in der Sitzung mit Claude: „Nutze Blender im Projekt für bessere Modelle und Grafik“ und „Denk dran das Ziel ist es AAA Realismus zu bekommen. Baue alles entsprechend ein und passe die Abläufe an“. Festgehalten als E-013.
