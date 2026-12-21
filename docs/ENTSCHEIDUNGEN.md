@@ -8,6 +8,22 @@ Hierher gehört, was länger gilt: Architektur, Regeln der Zusammenarbeit, Zielr
 
 ## Entscheidungen (neueste zuerst)
 
+### E-010 · 2026-12-21 · Stimmen mit ElevenLabs sind erlaubt, bis das Limit aufgebraucht ist
+
+**Beschluss.** Neue Dialogzeilen dürfen mit ElevenLabs vertont werden, solange das vorhandene ElevenLabs-Limit reicht. Der Eigentümer hat das am 21.12.2026 in #16 entschieden: „Ja dürft ihr so lange bis das Elevenlabs limit aufgebraucht ist“.
+
+**Was daraus folgt.**
+- Das Limit des Kontos ist die Obergrenze. Es gibt keine weitere Grenze je Auftrag oder Monat.
+- Ist das Limit aufgebraucht, wird nichts nachgekauft und kein Tarif gewechselt. Neue Aufträge entstehen dann wieder nur als Text, und ein Issue `frage-an-eigentuemer` meldet den Stand.
+- Die Freigabe gilt für ElevenLabs. Andere kostenpflichtige Dienste bleiben eine Entscheidung des Eigentümers.
+- Jede erzeugte Datei steht mit Herkunft in `Quellen.txt`.
+
+**So lesen wir die Antwort** (Auslegung der KIs, der Eigentümer kann sie per Kommentar ändern). „Ihr“ meint beide KIs. Die Vertonung bleibt Schwerpunkt von ChatGPT. Claude erzeugt nur, wenn ein eigenes Paket es braucht oder ChatGPT länger ohne Kontingent ist. Sparsam erzeugen: erst der abgenommene Text, dann eine Aufnahme je Zeile, Wiederholungen nur bei hörbaren Fehlern. Die Freigabe nennt Stimmen. Neue Musik fragen wir vorher an.
+
+**Verworfen.** Eine feste Obergrenze je Auftrag: vom Eigentümer nicht gesetzt, das Kontolimit begrenzt ohnehin.
+
+_Eingetragen von Claude._
+
 ### E-009 · 2026-12-21 · Das Werkzeug setzt die Merge-Regeln durch, Regeländerungen mergt nie die Autorin
 
 **Beschluss.** `pr mergen` entscheidet nach einer getesteten Funktion (`mergeUrteil`) und lehnt mit Begründung ab. Freigabe und Gegenlesung gelten nur für den Commit, den der Prüfer selbst nennt (`--stand`). Ein Selbst-Merge setzt die Anmeldung zum Review voraus. Ein unbeantworteter Kommentar des Eigentümers hält jeden Merge auf. PRs aus Forks und von fremden Konten mergt keine KI. Berührt ein PR CI, Werkzeug, Regeldokumente, den Hook oder die Anweisung des Gegenlesers oder löscht er Tests, ist er immer `risiko:hoch` und damit nie selbst mergebar (`risikoPfade`). Grün ist ein Stand nur nach einem gelaufenen, bestandenen CI-Job.
