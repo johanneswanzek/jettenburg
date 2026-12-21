@@ -1,12 +1,13 @@
 'use strict';
-// Spielstand: Wer neu lädt, macht dort weiter, wo er war. Ein Browser, eine Seite, vier Neuladungen.
+// Spielstand: Wer neu lädt, macht dort weiter, wo er war. Ein Browser, eine Seite, fünf Neuladungen.
 // Die Prüfungen bauen aufeinander auf und laufen in dieser Reihenfolge. Jedes Neuladen kostet im CI rund eine halbe Minute,
 // deshalb teilen sich mehrere Fragen einen Ladevorgang. Das kleine Fenster hält die Bildzeit unter SwiftShader niedrig.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { oeffneSpiel } = require('./harness.js');
 
-const BESCHAEDIGT = '{"v":1,"progress":{"stage":7,"done":[],"pl';
+// Abgeschnitten mitten im Eintrag. Die Einstellung davor wäre für sich lesbar und darf trotzdem nicht gelten.
+const BESCHAEDIGT = '{"v":1,"settings":{"silent":true},"progress":{"stage":7,"done":[],"pl';
 // Schiebt dem allerersten Laden einen beschädigten Eintrag unter. Die Marke verhindert, dass spätere Neuladungen ihn erneut setzen.
 const UNTERSCHIEBEN = `try{if(!localStorage.getItem('jettenburg.test')){localStorage.setItem('jettenburg.test','1');localStorage.setItem('jettenburg.v1',${JSON.stringify(BESCHAEDIGT)})}}catch{}`;
 
@@ -52,7 +53,7 @@ test('ein beschädigter Eintrag führt zu einem sauberen Neustart', async () => 
   const z = await spiel.zustand();
   assert.equal(z.stage, 0);
   assert.ok(nah(z.spieler.x, ANFANG.x, .5) && nah(z.spieler.z, ANFANG.z, .5));
-  assert.equal(z.stumm, false);
+  assert.equal(z.stumm, false, 'auch die Einstellungen aus dem beschädigten Eintrag gelten nicht');
   assert.match(await rolle(), /Agnes/, 'der erste Auftrag wird angekündigt wie beim ersten Besuch');
   await page.waitForFunction(() => window.schreibvorgaenge === 1);
   assert.equal((await spiel.gespeichert()).progress.stage, 0, 'nach dem Betreten ersetzt ein gültiger Eintrag den beschädigten');
@@ -107,32 +108,37 @@ test('Neuladen setzt Stufe, Stationen, Ort, Blick, Auftragsbuch und Einstellunge
   // gelegentlich eine Mausbewegung, die die Figur nach dem Klick auf den Startknopf dreht.
   const geladen = await spiel.zustand();
   assert.deepEqual({ yaw: geladen.spieler.yaw, pitch: geladen.spieler.pitch }, { yaw: 2.345, pitch: -.21 }, 'Blickrichtung bleibt');
+  assert.deepEqual({ stage: geladen.stage, stationen: geladen.stationen }, { stage: 4, stationen: [true, false, false] });
+  // Die gepflückte Minze bleibt weg, die übrigen Stauden stehen noch.
+  assert.deepEqual((await stationenImBild()).minze, [false, true, true]);
 
-  // Ein zweiter Tab hat inzwischen weitergespielt. Dieser hier zeigt nur das Titelbild und wird verlassen.
+  // Ein zweiter Tab hat inzwischen gespeichert. Dieser hier zeigt nur das Titelbild und wird verlassen.
   const eigener = await roh(), fremder = eigener.replace('"stage":4', '"stage":3').replace(/"done":\[[^\]]*\]/, '"done":[]');
   assert.notEqual(fremder, eigener);
   await spiel.speichere(fremder);
   await spiel.stelle('music', 13);
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   assert.equal(await roh(), fremder, 'ein Tab auf dem Titelbild überschreibt den Stand eines anderen nicht');
-  await spiel.stelle('music', 12);
-  await spiel.speichere(eigener);
 
+  // Der andere Tab hat weitergespielt: eine Staude mehr, die Musik lauter. Wer jetzt hier „Weitergehen“ drückt, steht dort.
+  const neuerer = eigener.replace('"done":[true,false,false]', '"done":[true,true,false]').replace('"music":12', '"music":21');
+  assert.notEqual(neuerer, eigener);
+  await spiel.speichere(neuerer);
   await beobachteRolle();
   await spiel.betreten();
   const nachher = await spiel.zustand();
   assert.equal(nachher.stage, 4);
-  assert.deepEqual(nachher.stationen, vorher.stationen);
-  assert.equal(nachher.aufgabe, vorher.aufgabe, 'die Zielzeile zählt die erledigte Station mit');
-  assert.match(nachher.aufgabe, /1\/3/);
+  assert.deepEqual(nachher.stationen, [true, true, false], 'der Stand des anderen Tabs gilt');
+  assert.match(nachher.aufgabe, /2\/3/, 'die Zielzeile zählt die erledigten Stationen mit');
+  assert.deepEqual((await stationenImBild()).minze, [false, false, true]);
   for (const achse of ['x', 'z']) assert.ok(nah(nachher.spieler[achse], vorher.spieler[achse], .011), 'Ort ' + achse + ': ' + nachher.spieler[achse] + ' statt ' + vorher.spieler[achse]);
   assert.equal(nachher.stumm, true, 'der Ton bleibt aus');
   assert.equal(await page.evaluate(() => document.getElementById('mute').classList.contains('silent')), true, 'der Tonknopf zeigt es an');
-  assert.deepEqual(nachher.regler, vorher.regler);
-  assert.deepEqual({ music: nachher.regler.music, score: nachher.regler.score, quality: nachher.regler.quality }, { music: '12', score: 'Laute', quality: 'low' });
+  assert.deepEqual(nachher.regler, { ...vorher.regler, music: '21' });
+  assert.deepEqual({ score: nachher.regler.score, quality: nachher.regler.quality }, { score: 'Laute', quality: 'low' });
   assert.equal(await rolle(), null, 'ein fortgesetztes Spiel kündigt keinen neuen Auftrag an');
-  // Die gepflückte Minze bleibt weg, die übrigen Stauden stehen noch.
-  assert.deepEqual((await stationenImBild()).minze, vorher.stationen.map(erledigt => !erledigt));
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  assert.equal(JSON.parse(await roh()).progress.done.filter(Boolean).length, 2, 'der übernommene Stand wird fortgeschrieben, nicht der alte');
 
   await page.keyboard.press('KeyJ');
   await page.waitForFunction(() => document.getElementById('tagebuch').open);
@@ -142,7 +148,7 @@ test('Neuladen setzt Stufe, Stationen, Ort, Blick, Auftragsbuch und Einstellunge
     kapitel: document.querySelectorAll('#eintraege .chapterEntry').length
   }));
   assert.deepEqual({ erledigt: buch.erledigt, kapitel: buch.kapitel }, { erledigt: 4, kapitel: 2 }, 'das Auftragsbuch führt vier erledigte Stufen in zwei Kapiteln');
-  assert.match(buch.offen, /1\/3/);
+  assert.match(buch.offen, /2\/3/);
   await page.keyboard.press('KeyJ');
   await page.waitForFunction(() => !document.getElementById('tagebuch').open && playing);
   assert.deepEqual(spiel.protokoll.fehler, []);
@@ -183,7 +189,7 @@ test('der Abschluss übersteht das Neuladen, „Neu beginnen“ fragt nach und b
     assert.equal(await page.evaluate(() => Object.values(errands).flat().filter(o => o.done).length), 0, 'alle Stationen sind wieder offen');
     const eintrag = await spiel.gespeichert();
     assert.equal(eintrag.progress.stage, 0, 'der Neubeginn steht sofort im Speicher');
-    assert.deepEqual({ silent: eintrag.settings.silent, music: eintrag.settings.music, score: eintrag.settings.score }, { silent: true, music: 12, score: 'Laute' }, 'die Einstellungen bleiben');
+    assert.deepEqual({ silent: eintrag.settings.silent, music: eintrag.settings.music, score: eintrag.settings.score }, { silent: true, music: 21, score: 'Laute' }, 'die Einstellungen bleiben');
   };
 
   await spiel.pausieren();
@@ -191,8 +197,12 @@ test('der Abschluss übersteht das Neuladen, „Neu beginnen“ fragt nach und b
   const ende = await page.evaluate(() => ({ stage, finale, started }));
   assert.deepEqual(ende, { stage: ende.finale, finale: ende.finale, started: false });
   assert.deepEqual(await stationenImBild(), { minze: [false, false, false], becher: [true, true, true] }, 'gepflückt bleibt gepflückt, ausgeschenkt bleibt ausgeschenkt');
+  await spiel.betreten();
+  await page.waitForFunction(() => document.getElementById('goal').textContent === D.tasks[finale]);
+  assert.equal(await page.evaluate(() => document.getElementById('pointer').textContent), '', 'nach dem Abschluss zeigt kein Wegweiser mehr');
 
-  // Vom Titelbild aus, bevor das Dorf in dieser Sitzung betreten wurde.
+  // Aus dem Pausenmenü: erst „Zurück“, dann wirklich.
+  await spiel.pausieren();
   await page.click('#fresh');
   await page.waitForFunction(() => document.getElementById('neustart').open);
   await page.click('#neustart .close');
@@ -200,7 +210,6 @@ test('der Abschluss übersteht das Neuladen, „Neu beginnen“ fragt nach und b
   assert.deepEqual(await page.evaluate(() => ({ stage, playing })), { stage: ende.finale, playing: false }, '„Zurück“ ändert nichts');
   assert.equal((await spiel.gespeichert()).progress.stage, ende.finale);
   await neustart();
-  assert.match(await page.evaluate(() => notice), /umsehen/, 'der Bedienhinweis des ersten Betretens erscheint');
 
   // Ein voller Speicher hält das Spiel nicht auf. Sobald wieder Platz ist, wird nachgetragen.
   await page.evaluate(() => {
@@ -214,8 +223,11 @@ test('der Abschluss übersteht das Neuladen, „Neu beginnen“ fragt nach und b
   await spiel.pausieren();
   assert.equal((await spiel.gespeichert()).progress.stage, 1);
 
-  // Aus dem Pausenmenü.
+  // Vom Titelbild aus, bevor das Dorf in dieser Sitzung betreten wurde.
+  await spiel.neuLaden();
+  assert.deepEqual(await page.evaluate(() => ({ stage, started })), { stage: 1, started: false });
   await neustart();
+  assert.match(await page.evaluate(() => notice), /umsehen/, 'der Bedienhinweis des ersten Betretens erscheint');
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
 

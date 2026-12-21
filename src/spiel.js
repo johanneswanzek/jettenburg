@@ -308,6 +308,8 @@ function closeDialog(d){d.close();if(d.id==='atlas'||d.id==='tagebuch')play()}
 const tipps=()=>hint(mobile?'Links gehen · rechts umsehen':'W A S D  gehen   ·   Maus  umsehen   ·   M  Karte   ·   Esc  Pause',6);
 $('start').onclick=()=>{
  const first=!started;
+ // The title may have waited while another tab played on. Enter the village where that one left off.
+ if(first&&standVeraltet()){ladeStand();resize()}
  if(first)tipps();
  // A resumed village announces nothing anew. The mission line already names the goal.
  play();if(first){if(!fortgesetzt)questNotice(0);nextTalk=t+4.5}
@@ -387,11 +389,9 @@ function sichern(){
  // Progress is only worth a record once the village was entered. Sound settings count from the title screen on.
  const text=packeStand({fortschritt:started||fortgesetzt?{stage,done:(errands[stage]||[]).map(o=>o.done),player}:null,einstellungen});
  if(text===gemerkt)return;
- try{
-  // A tab that only shows the title must not overwrite what another tab has played since.
-  if(!started&&speicher.getItem(STAND_SCHLUESSEL)!==gemerkt)return;
-  speicher.setItem(STAND_SCHLUESSEL,text);gemerkt=text
- }catch{}
+ // A tab that only shows the title must not overwrite what another tab has played since.
+ if(!started&&standVeraltet())return;
+ try{speicher.setItem(STAND_SCHLUESSEL,text);gemerkt=text}catch{}
 }
 // Puts the game into a saved progress, or back to the very beginning without one.
 function setzeStand(f){
@@ -414,11 +414,13 @@ function neuBeginnen(){
 }
 $('fresh').onclick=()=>openDialog('neustart');$('reset').onclick=neuBeginnen;
 window.addEventListener('pagehide',sichern);
-{
+function standVeraltet(){try{return !!speicher&&speicher.getItem(STAND_SCHLUESSEL)!==gemerkt}catch{return false}}
+function ladeStand(){
  try{gemerkt=speicher?.getItem(STAND_SCHLUESSEL)??null}catch{}
  const {fortschritt,einstellungen}=leseStand(gemerkt,standWelt);
  if('silent' in einstellungen){silent=einstellungen.silent;$('mute').classList.toggle('silent',silent)}
  for(const id of ['music','voice','ambient','score','quality'])if(id in einstellungen)$(id).value=einstellungen[id];
- if(fortschritt){fortgesetzt=true;setzeStand(fortschritt);$('fresh').hidden=false}
+ fortgesetzt=!!fortschritt;setzeStand(fortschritt);$('fresh').hidden=!fortgesetzt
 }
+ladeStand();
 resize();home();requestAnimationFrame(loop);
