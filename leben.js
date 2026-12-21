@@ -250,13 +250,7 @@ function resident(person,i){
   const wrist=piece(elbow,handShape,handMat,0,-.231,0,j*.93,.94,.98);
   arms.push({arm,elbow,wrist})
  }
- const tool=group(arms[0].elbow,0,-.307,.06);
- if(i===1||i===4){
-  piece(tool,cyl,0x91663f,0,0,.086,.019,.36,.019).rotation.x=pi/2;
-  piece(tool,cube,0x604631,0,0,.239,.088,.161,.093)
- }else if(i===0)piece(tool,orb,0xcf873f,.12,0,.06,.153,.083,.086);
- else if(i===2){piece(tool,cyl,0x825c37,0,.02,0,.02,.92,.02).rotation.x=.67;piece(tool,orb,0xa98354,0,-.38,-.24,.088,.14,.071)}
- else piece(tool,orb,i===3?0x6e8d2b:0xc9ae8b,.06,0,.04,.086,.064,.11);
+ const tool=i===0||i===3?new T.Group():arbeitsgeraet(i);
  const path=[person[3],person[7],person[5]],lens=path.slice(1).map(([x,z],k)=>dist(x-path[k][0],z-path[k][1]));
  villagers.push({waist,root,face,eyes,brows,head,body,arms,legs,tool,person,path,lens,phase:0,i,name,trade,angle:person[4]*pi/180})
 }
@@ -377,7 +371,7 @@ function duty(o,t,dt){
  
  for(const eye of o.eyes)eye.position.x=.00078*sin(1.33*t+i)+.00031*sin(3.1*t);
  tool.visible=w>.45;
- tool.rotation.x=hammer?.24*beat:i===2?1.03+.16*beat:.78+.13*beat;
+ tool.rotation.x=hammer?.16*beat:i===2?.29+.22*beat:.07*beat;
  for(let k=0;k<2;k++){
   const s=k?1:-1,{arm,elbow}=arms[k],{leg,knee,foot}=legs[k];
   // Constant world contact during stance, smooth recovery during swing.

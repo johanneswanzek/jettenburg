@@ -55,7 +55,7 @@ Für das Spiel bearbeitete Modelle
 island_tree_01 (Laub), tree_small_02, shrub_02, grass_medium_01, wooden_barrels_01, wooden_lantern_01, wooden_bucket_01, wicker_basket_01, wooden_ladder, wooden_crate_01, jug_01, ceramic_pot.
 Jedes Asset ist über https://polyhaven.com/a/ und den jeweiligen Namen zu finden.
 
-MakeHuman Community, CC0. Aus dem Grundmodell hm08 wurden Köpfe abgeleitet. Die sechs Gesprächsfiguren verwenden unterschiedliche Mischungen aus Formparametern. Aus dem Systempaket stammen Hauttexturen, Augen, Augenbrauen und Haare. Die Mimik und die Gesten wurden für das Spiel gestaltet.
+MakeHuman Community, CC0. Aus dem Grundmodell hm08 wurden Köpfe und die Handgeometrie für Nahaufnahmen abgeleitet. Die sechs Gesprächsfiguren verwenden unterschiedliche Mischungen aus Formparametern. Aus dem Systempaket stammen Hauttexturen, Augen, Augenbrauen und Haare. Mimik, Gesten, Fingerbewegungen und Handwerksgegenstände wurden für das Spiel gestaltet.
 https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
 https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data/targets
 https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md
@@ -88,3 +88,4 @@ Three.js r160, MIT. Siehe THREE-LICENSE.txt.
 Schriften Cinzel und Alegreya, SIL Open Font License. Siehe cinzel-OFL.txt und alegreya-OFL.txt.
 
 Vier Kinderrollen und sechs Begrüßungen für die Passanten wurden mit ElevenLabs v4 aus eigens geschriebenen Texten erzeugt, lokal bearbeitet und im Spiel räumlich abgemischt. Für Hänschen Beck wurde die Stimme Manni verwendet.
+

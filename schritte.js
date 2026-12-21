@@ -138,60 +138,115 @@ function anziehen(o,id,man,extra){
   for(const l of o.limbs)o.root.remove(l.leg)
  }else{
   o.root.remove(o.body,o.waist);for(const l of o.legs)o.root.remove(l.leg);
-  const pivot=group(by.RightHand,0,-.055,.019);pivot.scale.set(1/x,1/y,1/z);
+  const palm=feineHaende(o,by,id,man);
+  const pivot=group(palm,.044,-.075,.008);pivot.scale.set(1/x,1/y,1/z);
   pivot.add(o.gift);o.gift.position.set(0,0,.025);
-  const t=group(by.RightHand,0,-.047,.031);t.add(o.tool);o.tool.position.set(0,0,0)
+  const t=group(palm,.034,-.077,.011);t.add(o.tool);o.tool.position.set(0,0,0);
+  if(id===0||id===3){
+   const workpiece=o.gift.children[0].clone();workpiece.position.x=.027;
+   o.tool.add(workpiece)
+  }
  }
  anchor.add(head);head.position.set(0,0,0);
  // A folded linen band at the cut neckline closes the opening when looking up.
  const collar=group(by.neck);collar.scale.set(1/x,1/y,1/z);
  collar.position.z=typ==='wams'?.063:typ==='leinen'?.029:.003;
  if(typ==="wirt")collar.position.y=-.042;
- const cut=typ==='leinen'?1:typ==='kaufmann'?2:typ==='wirt'?3:extra?id%3:([1,0,3,2,0,1][id]);
- const scarf=new T.MeshStandardMaterial({map:wool,normalMap:linen,normalScale:new T.Vector2(.47,.47),side:T.DoubleSide,roughness:.98,
-  color:C([0xe5cc9d,0x624936,0x9b865d,0xdfd5bd,0x55403a,0xc0ad87][id%6]).multiplyScalar(3.55)});
- const width=masse[typ][4]*(1+build*.56);
- const neck=[[-.074,.12],[-.045,.195],[-.03,.205],[-.021,.191],[-.017,.196],[.002,.188],[.004,.17],[.012,.179],[.032,.164],[.035,.137],[.05,.146],[.063,.128],[.066,.099],[.074,.103],[.084,.086],[.083,.058],[.046,.049]];
- const g=new T.LatheGeometry(neck.map(([y,r])=>new T.Vector2(r,y)),56);
- const pos=g.attributes.position;
+ // Measurements from the neck joint in mm. Side, front and back radii,
+ // shoulder and chest hem levels, fullness of gathers, cloth and selvedge.
+ const rounded=extra?id%2:id===3;
+ const style=typ==='tracht'?(rounded?'round':'kerchief'):typ;
+ const [span,front,back,sideY,chest,fold,dye,thread]={
+  kerchief:[181,156,146,-14,-132,6,0xe9d8b8,0x964639],
+  round:   [186,168,155,-33,-102,8,0xcac1a3,0x575842],
+  leinen:  [212,176,151,-19,-128,7,0x687d97,0xe2c895],
+  kittel:  [169,130,187, 20, -32,2,0x826145,0xe0bb81],
+  wams:    [178,140,157, 11, -62,4,0x60413b,0xbe9061],
+  wirt:    [155,143,131, 18, -25,3,0xc8b992,0x604334],
+  kaufmann:[186,140,159,  6, -30,3,0x563947,0xdaba74]
+ }[style];
+ const tint=extra?[0xb3a081,0x806848,0x736759,0x9e785a,0xd4c59e,0x665549][id%6]:dye;
+ const scarf=new T.MeshStandardMaterial({map:wool,normalMap:linen,normalScale:new T.Vector2(.29,.29),
+  vertexColors:true,side:T.DoubleSide,roughness:.98});
+ // Work the coloured thread into the wool, without extra geometry or draws.
+ scarf.customProgramCacheKey=()=>'saum';
+ scarf.onBeforeCompile=s=>{
+  s.uniforms.trimDye={value:C(extra?0xb7a682:thread).multiplyScalar(3.55)};
+  s.uniforms.braid={value:style==='leinen'||style==='kaufmann'||style==='round'?1:style==='wirt'||style==='kittel'?-1:0};
+  s.fragmentShader='uniform vec3 trimDye;uniform float braid;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  vec2 stitch=vec2(vMapUv.x*20.,(vMapUv.y-.29)*16.);
+  float aa=clamp(fwidth(stitch.y),.035,.49);
+  float row=abs(stitch.y);
+  float lozenge=abs(fract(stitch.x)-.5);
+  float motif=abs(lozenge+row-.42);
+  float hem=abs(row-.61);
+  float seam=1.-smoothstep(.043,.043+aa,hem);
+  float crossStitch=1.-smoothstep(.038,.038+aa,motif);
+  float dash=1.-smoothstep(.06,.06+aa,row);
+  float detail=braid>0.?crossStitch:dash*step(.23,fract(stitch.x*3.));
+  if(braid<0.) seam=0.;
+  float fade=1.-smoothstep(.14,.55,max(fwidth(stitch.x),aa));
+  diffuseColor.rgb=mix(diffuseColor.rgb,trimDye*sampledDiffuseColor.rgb,max(seam,detail)*fade*.93);`)
+ };
+ // A rolled inner edge, a single bias-cut panel and a doubled, turned hem.
+ // Each row is [distance to hem, lift, radial offset, occlusion].
+ const rows=[ [0,-38,-44,.37],[0,0,-38,.58],[0,4,-18,.93],[0,1,-4,1],
+  [.05,0,0,.92],[.13,-3,0,.74],[.21,0,0,.95],[.34,0,0,1],[.48,0,0,1],
+  [.62,0,0,1],[.74,0,0,1],[.84,0,0,1],[.94,1,1,1],[.97,0,1,.81],
+  [1,0,2,1],[1,-4,0,.77],[1,-8,-7,.45],[1,-40,-55,.38] ];
+ const count=extra?32:56;
+ const g=new T.LatheGeometry(rows.map(([t])=>new T.Vector2(2-t,1-t)),count);
+ const {position:pos,uv}=g.attributes,colors=[],cloth=C(tint).multiplyScalar(3.55);
+ const width=1+build*.73;
  for(let i=0;i<pos.count;i++){
-  const k=i%neck.length,a=2*pi*Math.floor(i/neck.length)/56;
-  const [v,r]=neck[k],p=sin(a),q=cos(a),edge=clamp((r-.078)*8,0,1);
-  const fall=.014*sin(3*a+id)+.007*cos(6*a+v*22)+.003*sin(11*a);
-  const radius=(r+fall*.27)*(1-edge*(cut===1?.061:cut===2?.014:cut===3?.092:0));
-  const dip=cut===1?-.036*q*q-.007:cut===2?-.018+.031*p:cut===3?-.054*Math.max(0,q)**3+.013*p:0;
-  pos.setXYZ(i,p*radius*(1+(width-1)*edge),v+edge*(dip+.047*p*p-.034*q+.006*sin(a)+fall)+.004*sin(a+v*25),q*radius*(.83-.124*q)+.006)
+  const k=i%rows.length,[t,lift,offset,shade]=rows[k],u=Math.floor(i/rows.length)/count,a=-tau*u;
+  const p=sin(a),q=cos(a),f=Math.max(0,q),r=Math.max(0,-q);
+  const bias=style==='leinen'?24*p:style==='wams'?-7*p:style==='round'?13*p:4*p;
+  const point=style==='kerchief'?1-Math.abs(p):style==='wams'?f**4:f*f;
+  const hem=sideY+(chest-sideY)*(q>0?point:0)-r*r*22+bias+4*sin(3*a+id);
+  const top=(style==='kittel'?87:man?77:67)-f*f*(style==='leinen'?23:12)+3*sin(2*a+id);
+  const ripple=sin(9*a+id+t*.89)+.42*cos(15*a-2*t)+.64*sin(4*a+id);
+  const gather=fold*ripple*(.25+.75*t);
+  const drop=top+(hem-top)*t+lift+gather*(1-t*.58);
+  const dx=91+(span*width-91)*t+offset+gather;
+  const dz=83+((q>0?front:back)*width-83)*t+offset+gather;
+  pos.setXYZ(i,p*dx*.001,drop*.001,q*dz*.001);
+  uv.setXY(i,u*2,.29+(.84-t)*.48+(k<3?(3-k)*.039:k>14?(14-k)*.03:0));
+  const occlusion=shade*(.91+.083*ripple);
+  colors.push(cloth.r*occlusion,cloth.g*occlusion,cloth.b*occlusion)
  }
-
+ g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
  g.computeVertexNormals();
  const nm=g.attributes.normal;
- for(let i=0;i<neck.length;i++){
-  const j=pos.count-neck.length+i;
+ for(let i=0;i<rows.length;i++){
+  const j=pos.count-rows.length+i;
   const n=V().fromBufferAttribute(nm,i).add(V().fromBufferAttribute(nm,j)).normalize();
   nm.setXYZ(i,n.x,n.y,n.z);nm.setXYZ(j,n.x,n.y,n.z)
  }
  const band=new T.Mesh(g,scarf);band.castShadow=band.receiveShadow=true;collar.add(band);
- if(!extra&&id!==1&&id!==3){
-  const brooch=new T.Group();
-  brooch.position.fromBufferAttribute(pos,(id===2?51:5)*neck.length+7);
-  brooch.position.z+=.008;
-  brooch.rotation.set(-.37,id===2?-.4:.4,-.14*id);
+ if(!extra&&(id===0||id===4||id===5)){
+  const brooch=new T.Group(),index=(id===5?6:id===4?55:52)*rows.length+8;
+  const normal=V().fromBufferAttribute(nm,index);
+  brooch.position.fromBufferAttribute(pos,index).addScaledVector(normal,.005);
+  brooch.quaternion.setFromUnitVectors(V(0,0,1),normal);
+  brooch.rotateZ(-.14*id);
   collar.add(brooch);
   const brass=new T.MeshStandardMaterial({color:id===4?0xb3ada0:0xc99750,metalness:.48,roughness:.36});
-  const pin=new T.Mesh(new T.TorusGeometry(.023,.0037,8,36),brass);
-  const bar=new T.Mesh(new T.CylinderGeometry(.001,.0023,.059,10),brass);
-  bar.rotation.z=1.1;bar.position.z=.003;
+  const pin=new T.Mesh(new T.TorusGeometry(.018,.0027,8,32),brass);
+  const bar=new T.Mesh(new T.CylinderGeometry(.001,.002,.046,8),brass);
+  bar.rotation.z=1.1;bar.position.z=.002;
   brooch.add(pin,bar)
  }
  if(extra&&o.child)head.scale.set(1.19,1.14,1.2);
  o.root.add(puppet);
- o.puppe={mesh,nah,fern,joints,by,rest,puppet,data,extra,man,id,age:0};
+ o.puppe={mesh,nah:extra?nah:nahOhneHaende(nah,data),fern,joints,by,rest,puppet,data,extra,man,id,age:0};
 }
 const poseA=new T.Quaternion(),poseB=new T.Quaternion(),poseV=new T.Vector3(),poseE=new T.Euler();
 function belebt(o,t,dt,d,walk,phase,run=false){
  const {mesh,nah,fern,joints:b,by,rest,puppet,data,extra,man,id}=o.puppe;
  mesh.geometry=d<(small?5.7:9.5)?nah:fern;
  mesh.castShadow=d<(small?10:21);
+ if(!extra)mitHaenden(o,t,d);
  const a=data.tracks[run?'run':'walk'],n=a.r.length-1,at=((phase%1)+1)%1*n,i=Math.floor(at),f=at-i;
  const h=b[0],s=sin(t*1.95+id),q=o.settle??sin(t*.76+id*2.7);
  const set=(bone,x,y,z)=>bone.quaternion.setFromEuler(poseE.set(x,y,z,'XYZ'));
@@ -217,6 +272,10 @@ function belebt(o,t,dt,d,walk,phase,run=false){
   set(fore,e.x*.85,e.y,e.z-j*lower);
   set(hand,-.045+.023*s,j*.09,-.073*j);
   if(!extra)hand.quaternion.multiply(action.wrist.quaternion);
+  if(!extra&&!k){
+   hand.rotation.y+=.51*(o.grip||0);
+   hand.rotation.x-=.33*(o.grip||0)*(1-advance)
+  }
   if(!extra&&!k&&o.offer>0){
    hand.rotation.x-=.52*o.offer;
    hand.rotation.z+=.25*o.offer
