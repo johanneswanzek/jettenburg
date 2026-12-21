@@ -12,7 +12,16 @@ const BEKANNT_UNGENUTZT = new Set(['assets/textures/cobblestone_floor_05_n.webp'
 
 let spiel;
 before(async () => { spiel = await oeffneSpiel(); });
-after(async () => { await spiel?.schliessen(); });
+after(async () => {
+  if (!spiel) return;
+  try { pruefeAnfragen(spiel.protokoll); } finally { await spiel.schliessen(); }
+});
+
+function pruefeAnfragen(protokoll) {
+  assert.deepEqual(protokoll.antworten.filter(a => a.status !== 200 && a.status !== 206), [], 'auch späte Antworten sind erfolgreich');
+  const abbrueche = protokoll.fehlgeschlagen.filter(f => !(f.grund === 'net::ERR_ABORTED' && f.pfad.endsWith('.mp3')));
+  assert.deepEqual(abbrueche, [], 'keine fehlgeschlagenen Anfragen');
+}
 
 test('Startseite lädt ohne Fehler', async () => {
   const { page, protokoll } = spiel;
@@ -41,13 +50,12 @@ test('alle Texturen und Klänge werden geladen, nichts liegt ungenutzt herum', a
   const erwartet = ['assets/textures', 'assets/audio'].flatMap(ordner =>
     fs.readdirSync(path.join(wurzel, ordner)).map(name => ordner + '/' + name)
   ).filter(pfad => !BEKANNT_UNGENUTZT.has(pfad));
-  await warteAufDateien(erwartet);
+  const tonspuren = new Set(await spiel.geladeneTonspuren());
+  await warteAufDateien(erwartet.filter(pfad => !tonspuren.has(pfad)));
   const geladen = new Set(protokoll.antworten.map(a => a.pfad.replace(/^\//, '')));
   const ungenutzt = erwartet.filter(pfad => !geladen.has(pfad));
   assert.deepEqual(ungenutzt, [], 'Dateien ohne Verwendung. Einbinden oder löschen');
-  assert.deepEqual(protokoll.antworten.filter(a => a.status !== 200 && a.status !== 206), [], 'auch späte Antworten sind erfolgreich');
-  const abbrueche = protokoll.fehlgeschlagen.filter(f => !(f.grund === 'net::ERR_ABORTED' && f.pfad.endsWith('.mp3')));
-  assert.deepEqual(abbrueche, [], 'keine fehlgeschlagenen Anfragen');
+  pruefeAnfragen(protokoll);
 });
 
 test('Pause, Karte, Auftragsbuch, Fotomodus und Stummschaltung reagieren', async () => {

@@ -35,9 +35,9 @@ test('Ladetest nennt fehlende und fehlerhafte Dateien trotz anderer erfolgreiche
     /fehlen: dach\.webp, wand\.webp, v2\.mp3$/);
 });
 
-test('Ein abgebrochener MP3-Bereich zählt nur mit erfolgreicher Antwort', async () => {
+test('Abgebrochene MP3-Abrufe gelten auch mit HTTP 206 nicht als fertiger Transfer', async () => {
   const page = new EventEmitter(), warte = verfolgeDateien(page);
   page.emit('requestfailed', anfrage(page, 'gut.mp3', 206));
   page.emit('requestfailed', anfrage(page, 'fehler.mp3', 500));
-  await assert.rejects(warte(['gut.mp3', 'fehler.mp3'], 5), /fehlen: fehler\.mp3$/);
+  await assert.rejects(warte(['gut.mp3', 'fehler.mp3'], 5), /fehlen: gut\.mp3, fehler\.mp3$/);
 });

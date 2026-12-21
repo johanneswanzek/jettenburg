@@ -39,6 +39,14 @@ async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1 }
   await page.waitForFunction(() => !document.getElementById('start').disabled, null, { timeout: 180000 });
   const spiel = {
     page, protokoll, warteAufDateien,
+    // Bei Audio-Streams darf der Browser laufende Bereichsanfragen wechseln.
+    // Abspielbare Daten im Audioelement belegen hier den erfolgreichen Empfang.
+    async geladeneTonspuren() {
+      await page.waitForFunction(() => Object.values(tracks).every(el =>
+        !el.error && el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA));
+      return page.evaluate(() => Object.values(tracks).map(el =>
+        decodeURIComponent(new URL(el.currentSrc).pathname.slice(1))));
+    },
     // Mit JETTENBURG_BILDER=<Ordner> bleibt vom Ende jedes Tests ein Bild zurück. Das CI lädt es bei Fehlschlägen hoch.
     async schliessen() {
       const ordner = process.env.JETTENBURG_BILDER;

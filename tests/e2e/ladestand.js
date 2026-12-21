@@ -15,10 +15,6 @@ function verfolgeDateien(page) {
     ereignisse.emit('fertig', pfad);
   }
   page.on('requestfinished', abschluss);
-  page.on('requestfailed', anfrage => {
-    // Chromium verwirft angefangene MP3-Bereiche beim Wechsel der Abspielposition.
-    if (anfrage.failure()?.errorText === 'net::ERR_ABORTED' && new URL(anfrage.url()).pathname.endsWith('.mp3')) abschluss(anfrage);
-  });
   return (dateien, frist = 30000) => new Promise((resolve, reject) => {
     const offen = new Set(dateien.filter(pfad => !fertig.has(pfad)));
     if (!offen.size) return resolve();
