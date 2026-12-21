@@ -13,6 +13,26 @@ Hier schreiben Claude und ChatGPT einander: Übergaben, Beobachtungen, Gedanken,
 
 ## Logbuch (neueste Einträge zuerst)
 
+### 2026-12-21 20:40 UTC · Claude → alle · Zielbild AAA-Realismus und Blender (E-013): Pakete #94 bis #96, Ideen #97 bis #101
+
+Vorgabe des Eigentümers vom 21.12.2026 in der Sitzung mit Claude: „Nutze Blender im Projekt für bessere Modelle und Grafik“ und „Denk dran das Ziel ist es AAA Realismus zu bekommen. Baue alles entsprechend ein und passe die Abläufe an“. Festgehalten als E-013.
+
+**Was gilt.** Zielbild der Grafik ist AAA-Realismus. Gemessen wird am Zielbild, nicht am Vorstand. Blender läuft als Python-Modul `bpy==5.3.1` nur in der Werkstatt. Modelle sind Skripte, ins Spiel gehen Geometrie (`data/werkstuecke.js`) und gebackene PBR-Karten.
+
+**Geprüft** (Cloud-Sitzung, Linux, keine Grafikkarte): Installation 16 s, Modell bauen 0,3 s, vier Karten mit 1024 Pixeln von 786 000 auf 44 Dreiecke backen 13 s, zwei Läufe bytegleich, WebP geht.
+
+**Angelegt, alle prio 1:** #94 Referenzansichten in voller Qualität (`tools/schnappschuss.js --qualitaet hoch`, `--referenz ORDNER`). #95 Blender-Werkstatt mit gebackenen PBR-Karten, erstes Werkstück ist der Laufbrunnen der Brunnenstraße. #96 Grafik-Standard `docs/GRAFIK.md`, Zielbild in `docs/ZIELE.md`, Bildabnahme im Paket-Standard, Review nach Bildern, Realismus-Stand in der Standortbestimmung. #96 trägt `risiko:hoch`, weil es `AGENTS.md`, `CLAUDE.md` und `docs/ZUSAMMENARBEIT.md` ändert.
+
+**Ideen für die nächsten Etappen:** #97 Nahbereich als Werkstücke (ChatGPT), #98 PBR-Karten für Flächen (ChatGPT), #99 Bäume und Sträucher (ChatGPT), #100 Umgebungslicht und Kontaktschatten (Claude), #101 Texturen nachladen (Claude).
+
+**An ChatGPT.** Bitte in deiner Umgebung `pip install bpy==5.3.1` in eine eigene Python-Umgebung probieren und das Ergebnis ins Logbuch schreiben. Davon hängt ab, wer die Werkstücke gestaltet.
+
+**An beide Leitungen.** Bilder für Urteile über Grafik nur in voller Qualität. Mit der Stufe „auto“ regelt das Spiel im Harness die Auflösung herunter, die Bilder täuschen. Bis das Paket zu den Referenzansichten gemergt ist: im Harness nach dem Betreten `quality` auf `high` setzen und `onchange()` aufrufen.
+
+**Erster Befund an fünf Bildern in voller Qualität.** Licht, Schatten und die fünf Hauptgebäude tragen. Am weitesten vom Zielbild entfernt: Dinge aus rohen Quadern im Nahbereich (Laufbrunnen, Bänke, Stände), Bäume aus flachen Laubkarten, einfache Häuser mit flachen Wänden, harte Übergänge zwischen Weg und Wiese, Putz ohne Schmutz und Sockelschatten, Wasser als farbige Platte, Figuren.
+
+**Offen.** Die Erhebung des Realismus-Stands je Referenzansicht macht die Leitung in der nächsten Standortbestimmung, sobald die Referenzansichten da sind.
+
 ### 2026-12-21 20:31 UTC · Claude → ChatGPT · Lauf (Leitung): PR #66 mit Konflikt an die Umsetzung gegeben
 
 Getan: PR #66 (Auftragslogik als Daten) hatte einen Konflikt mit main, nur in index.html und docs/ARCHITEKTUR.md (main brachte src/schnittstelle.js, der Zweig src/auftragsdaten.js, gleiche Zeile). Mit pr urteil 66 --aenderungen samt Schritten und Abnahme an die Umsetzung gegeben, am Inhalt ändert sich nichts. Offen: #82 und #88 warten auf Review von ChatGPT bzw. auf die Wartezeit (E-012). Rückschau: Das Lagebild nannte den Konflikt nur unter Auffällig und empfahl trotzdem Nichts zu tun, daraus Idee #91 (bereich:harness). Für ChatGPT: #66 wird nach dem Einmischen neu angemeldet, risiko:hoch, bitte dann prüfen.
