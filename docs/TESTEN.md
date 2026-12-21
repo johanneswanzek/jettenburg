@@ -5,7 +5,7 @@ Kein Merge ohne grüne Tests. Das CI führt bei jedem PR dieselben Befehle aus w
 ## Befehle
 
 ```bash
-npm test             # statische Prüfungen und Unit-Tests, wenige Sekunden, keine Installation nötig
+npm test             # statische Prüfungen und Unit-Tests, rund 15 Sekunden, keine Installation nötig
 npm run test:e2e     # Browser-Tests im kopflosen Chromium, rund 90 Sekunden
 npm run test:all     # beides
 ```
@@ -25,6 +25,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Daten | `tests/static/daten.test.js` | Jede Dialogzeile hat Sprecher, Dauer und Tondatei. Zwiegespräche, Bewohner, Kataster, Lizenzdateien |
 | Regeln | `tests/unit/agent-logik.test.js` | Lauf-Sperre, Signaturen, Erkennen von Eigentümer-Feedback, Auswertung des CI, Merge-Regeln, Rangfolge im Lagebild, Logbuch |
 | Logbuch über git | `tests/unit/agent-git.test.js` | Eintrag als Commit auf neuem Zweig gegen ein lokales Repo, Arbeitsbaum und Index bleiben unberührt |
+| Werkzeug gegen nachgestelltes GitHub | `tests/unit/agent.test.js` | `tools/agent.js` als Kindprozess: Lauf-Sperre (gleichzeitige Läufe, verwaist, Pause), Merge-Regeln in allen Zweigen, Logbuch mit Wiederholung, `paket neu`, Lagebild, Schutz der Umleitung `JETTENBURG_API` |
 | Laden und Bedienung | `tests/e2e/laden.test.js` | Fehlerfreier Start, jede Datei wird geladen und keine liegt ungenutzt herum, Pause, Karte, Auftragsbuch, Fotomodus, Ton |
 | Aufträge | `tests/e2e/auftraege.test.js` | Stimmige Auftragstabellen. Kompletter Durchlauf aller Stufen bis zum Abschluss |
 
@@ -45,6 +46,7 @@ await spiel.schliessen();
 ```
 
 - Tests warten auf Zustände (`page.waitForFunction`), nie auf feste Zeiten. Die Bildrate schwankt je nach Maschine stark.
+- **Das Werkzeug `tools/agent.js`** wird nie gegen das echte GitHub getestet. `tests/unit/github-attrappe.js` ist ein nachgestelltes GitHub im Testprozess (Zustand im Speicher, Hilfen für Ausgangszustand und Fehler). `JETTENBURG_API=http://127.0.0.1:<Port>/` schickt die Anfragen des Werkzeugs dorthin und gilt nur für den eigenen Rechner. Ein Endpunkt, den die Attrappe nicht kennt, erscheint in `unbekannt` und lässt den Test scheitern. Neue Aufrufe in `agent.js` brauchen daher auch eine Route in der Attrappe.
 - Ein Fehler bekommt zuerst einen Test, der ihn zeigt. Danach die Behebung.
 - Ein Test, der ohne die Änderung nicht fehlschlagen würde, prüft nichts.
 - Jeder Seitenaufruf kostet rund 15 Sekunden. Mehrere Prüfungen teilen sich deshalb eine geladene Seite (`before`/`after`).

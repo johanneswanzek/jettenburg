@@ -46,7 +46,18 @@ const warte = ms => new Promise(weiter => setTimeout(weiter, ms));
 const git = (...args) => { const r = spawnSync('git', args, { cwd: WURZEL, encoding: 'utf8' }); return r.status === 0 ? r.stdout.trim() : ''; };
 
 // ---------- GitHub ----------
-let ghVorhanden = null;
+// Für Tests: JETTENBURG_API leitet alle Anfragen an eine Attrappe auf dem eigenen Rechner um (tests/unit/github-attrappe.js).
+// Andere Adressen werden abgewiesen, bevor etwas gesendet wird. So gehen weder Schreibzugriffe noch Zugangsdaten an einen fremden Server.
+const attrappe = (() => {
+  const roh = process.env.JETTENBURG_API;
+  if (!roh) return null;
+  let adresse = null;
+  try { adresse = new URL(roh); } catch { /* wird unten abgewiesen */ }
+  if (!adresse || !/^https?:$/.test(adresse.protocol) || !['127.0.0.1', 'localhost'].includes(adresse.hostname))
+    ende(1, 'JETTENBURG_API gilt nur für Adressen auf dem eigenen Rechner (127.0.0.1 oder localhost). Es wurde nichts gesendet.');
+  return adresse.href.replace(/\/?$/, '/');
+})();
+let ghVorhanden = attrappe ? false : null;
 async function api(methode, pfad, daten) {
   if (ghVorhanden === null) ghVorhanden = spawnSync('gh', ['--version']).status === 0;
   if (ghVorhanden) {
@@ -59,11 +70,11 @@ async function api(methode, pfad, daten) {
     }
     return r.stdout.trim() ? JSON.parse(r.stdout) : null;
   }
-  const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
-  if (!token) throw new Error('Weder die GitHub-CLI (gh) noch GH_TOKEN/GITHUB_TOKEN ist verfügbar. Ohne Werkzeug gilt der Handablauf in docs/ZUSAMMENARBEIT.md.');
-  const antwort = await fetch('https://api.github.com/' + pfad, {
+  const token = attrappe ? null : process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
+  if (!token && !attrappe) throw new Error('Weder die GitHub-CLI (gh) noch GH_TOKEN/GITHUB_TOKEN ist verfügbar. Ohne Werkzeug gilt der Handablauf in docs/ZUSAMMENARBEIT.md.');
+  const antwort = await fetch((attrappe || 'https://api.github.com/') + pfad, {
     method: methode, body: daten === undefined ? undefined : JSON.stringify(daten),
-    headers: { authorization: 'Bearer ' + token, accept: 'application/vnd.github+json', 'user-agent': 'jettenburg-agent' }
+    headers: { ...(token ? { authorization: 'Bearer ' + token } : {}), accept: 'application/vnd.github+json', 'user-agent': 'jettenburg-agent' }
   });
   const inhalt = await antwort.text();
   if (!antwort.ok) { const fehler = new Error(inhalt.slice(0, 500)); fehler.status = antwort.status; throw fehler; }
