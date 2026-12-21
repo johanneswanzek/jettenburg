@@ -14,7 +14,7 @@ data/formen.js      src/details.js
 data/hand.js  data/koepfe.js   src/mimik.js  src/leben.js  src/licht.js
 src/ort.js  src/siedlung.js  src/alltag.js
 data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/bewohner.js
-src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js
+src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js  src/schnittstelle.js
 src/spiel.js        ← baut die Welt auf und startet die Schleife
 ```
 
@@ -37,6 +37,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `tagwerk.js` | Werkzeuge und Werkstücke, Wegfindung der Bewohner | `bereiteWege` `weg` `beiseite` |
 | `regie.js` | Gesprächskamera, Weiterschalten der Aufträge, Auftragsbuch, Schritt der Spielfigur | `startFilm` `fulfill` `journal` `walkStep` |
 | `spielstand.js` | Speicherform des Spielstands als reine Funktionen ohne DOM: packen, lesen, prüfen, migrieren | `STAND_SCHLUESSEL` `packeStand` `leseStand` `migriereStand` |
+| `schnittstelle.js` | `window.jettenburg`: dünne Durchgriffe für Browser-Tests und `tools/schnappschuss.js`, nur zu deren Gebrauch, das Spiel ruft sie nie | `jettenburg.zustand()` `versetze` `personen` `auftraege` `orte` |
 | `spiel.js` | Spielzustand, Klang, Dialoge, Anzeige, Eingabe, Schleife, Aufbau der Welt, Sichern und Fortsetzen | `player` `stage` `use` `line` `hud` `loop` `sichern` `setzeStand` |
 
 ## Daten in `data/`
@@ -118,4 +119,13 @@ Der Fortschritt liegt im `localStorage` des Browsers unter dem Schlüssel `jette
 
 ## Tests greifen so zu
 
-Die Browser-Tests lesen und setzen globale Namen des Spiels (`player`, `stage`, `near`, `use()`). Das geschieht nur in `tests/e2e/harness.js`. Wer Spiellogik umbaut, passt diese eine Datei an. Mehr dazu in [TESTEN.md](TESTEN.md).
+Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg` (`src/schnittstelle.js`) ins Spiel, nie über dessen globale Namen. Die Schnittstelle ist nur für Tests und Werkzeuge da, liest die Namen erst beim Aufruf und liefert einfache Daten. Ein statischer Test in `tests/static/struktur.test.js` meldet jeden direkten Zugriff. Mehr dazu in [TESTEN.md](TESTEN.md). Die Funktionen:
+
+- `zustand()`: flacher Überblick (Stufe, Gespräch, Kamerafahrt, Kapitel, Ort und Blick, Spielzeit, stumm, Hinweis, Stationen, Schlusstext).
+- `versetze({x,z,yaw,pitch})`: setzt die übergebenen Felder der Spielfigur. `spule(s)`: lässt Spielzeit verstreichen.
+- `personen()`: Name und Ort der Bewohner. `nah()`: das aktuelle Gegenüber oder `null`. `gegenueber(i)`: ob Person `i` das Gegenüber ist.
+- `stelleVorPerson(i)`, `stelleVorStation()`: stellen die Figur vor eine Person oder die nächste offene Station. `offeneStationen()`, `stationBereit()`: Stand der Stationen.
+- `benutze()`: wie die Aktionstaste. `ueberspringe()`: beendet Vertonung und Kamerafahrt. `gespraech()`: Gesprächsstand.
+- `auftraege()`: Aufgabentexte, Personen, Kapitel und Stationen je Stufe. `stationenSichtbar()`: Sichtbarkeit der Werkstücke.
+- `orte()`: Sehenswürdigkeiten mit Ort und Hindernis-Prüfung. `besuche(i)`: springt zu einem Ort. `foto(an)`: Fotomodus. `statistik()`: ob Statisten angelegt sind.
+- `standSchluessel()`, `standWelt()`: Schlüssel und Weltangaben des Spielstands. `tonspuren()`: die Audioelemente.

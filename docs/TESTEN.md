@@ -45,10 +45,11 @@ await spiel.spieleBis(5);                   // Stufe um Stufe bis zur genannten,
 await spiel.neuLaden();                     // wie F5, der Speicher des Browsers bleibt
 await spiel.gespeichert();                  // der abgelegte Spielstand als Objekt
 const { stage, aufgabe } = await spiel.zustand();
-await spiel.page.evaluate(() => player.x);  // direkter Zugriff, wenn eine Hilfe fehlt: dann die Hilfe ergänzen
+await spiel.page.evaluate(() => jettenburg.zustand().x);  // nur über window.jettenburg, nie über Spielglobale
 await spiel.schliessen();
 ```
 
+- Neue Zugriffe auf das Spiel bekommen zuerst eine Funktion in `src/schnittstelle.js` (dünner Durchgriff, einfache Daten) und werden dann im Test über `jettenburg.…` aufgerufen. Der statische Test „Tests sprechen das Spiel nur über window.jettenburg an“ meldet jeden direkten Zugriff auf Spielglobale.
 - Tests warten auf Zustände (`page.waitForFunction`), nie auf feste Zeiten. Die Bildrate schwankt je nach Maschine stark.
 - Ein Fehler bekommt zuerst einen Test, der ihn zeigt. Danach die Behebung.
 - Ein Test, der ohne die Änderung nicht fehlschlagen würde, prüft nichts.
