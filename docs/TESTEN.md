@@ -21,16 +21,18 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 
 | Ebene | Ort | Inhalt |
 |---|---|---|
-| Struktur | `tests/static/struktur.test.js` | Erlaubte Dateien im Wurzelverzeichnis, Dateitypen je Ordner, Ladereihenfolge, Syntax aller Skripte, Größenbudget, Pflichtdokumente, tote Verweise in der Doku, Paketvorlage, Modelle der Subagenten, WIP-Grenze in der Doku |
+| Struktur | `tests/static/struktur.test.js` | Erlaubte Dateien im Wurzelverzeichnis, Dateitypen je Ordner, Ladereihenfolge, Syntax aller Skripte, Größenbudget, Pflichtdokumente, tote Verweise in der Doku, Paketvorlage, Modelle der Subagenten, WIP-Grenze in der Doku, Status-Issues und Prompts je KI und Rolle |
 | Daten | `tests/static/daten.test.js` | Jede Dialogzeile hat Sprecher, Dauer und Tondatei. Zwiegespräche, Bewohner, Kataster, Lizenzdateien |
-| Regeln | `tests/unit/agent-logik.test.js` | Lauf-Sperre, Signaturen, Erkennen von Eigentümer-Feedback, Auswertung des CI, Merge-Regeln, Rangfolge im Lagebild, Paket-Standard, Logbuch |
+| Spielstand | `tests/unit/spielstand.test.js` | Speicherform: Hin und zurück, beschädigte Einträge, unbekannte Version, Grenzen von Stufe, Ort und Einstellungen, Umzug älterer Formate |
+| Regeln | `tests/unit/agent-logik.test.js` | Lauf-Sperre, Rollen und erlaubte Befehle je Rolle, Signaturen, Erkennen von Eigentümer-Feedback, Auswertung des CI, Merge-Regeln, Rangfolge im Lagebild je Rolle, Standortbestimmung, Betriebsbild, Paket-Standard, Logbuch |
 | Logbuch über git | `tests/unit/agent-git.test.js` | Eintrag als Commit auf neuem Zweig gegen ein lokales Repo, Arbeitsbaum und Index bleiben unberührt |
 | Laden und Bedienung | `tests/e2e/laden.test.js` | Fehlerfreier Start, jede Datei wird geladen und keine liegt ungenutzt herum, Pause, Karte, Auftragsbuch, Fotomodus, Ton |
 | Aufträge | `tests/e2e/auftraege.test.js` | Stimmige Auftragstabellen. Kompletter Durchlauf aller Stufen bis zum Abschluss |
+| Speichern und Fortsetzen | `tests/e2e/spielstand.test.js` | Beschädigter Eintrag, Schreiben bei Stufenwechsel und in Abständen, Fortsetzen nach dem Neuladen, zweiter Tab, Neuladen mitten im Gespräch, „Neu beginnen“ vom Titelbild und aus der Pause, voller und gesperrter Speicher |
 
 ## Neue Tests schreiben
 
-- **Reine Logik** kommt als Unit-Test nach `tests/unit/`. Dafür Logik so schneiden, dass sie ohne Renderer und DOM läuft. Vorbild: `tools/agent-logik.js`.
+- **Reine Logik** kommt als Unit-Test nach `tests/unit/`. Dafür Logik so schneiden, dass sie ohne Renderer und DOM läuft. Vorbild: `tools/agent-logik.js`. Im Spiel zeigt `src/spielstand.js`, wie ein klassisches Skript zugleich als Modul für den Test dient (letzte Zeile).
 - **Spielverhalten** kommt als Browser-Test nach `tests/e2e/`. Zugriff auf das Spiel nur über die Hilfen in `tests/e2e/harness.js`:
 
 ```js
@@ -39,6 +41,9 @@ const spiel = await oeffneSpiel();          // lädt das Spiel, wartet auf „Do
 await spiel.betreten();
 await spiel.sprichMit(0);                   // stellt die Figur vor Agnes, spricht sie an, überspringt die Vertonung
 await spiel.erledigeStationen();            // alle Stationen der aktuellen Stufe
+await spiel.spieleBis(5);                   // Stufe um Stufe bis zur genannten, ohne Angabe bis zum Abschluss
+await spiel.neuLaden();                     // wie F5, der Speicher des Browsers bleibt
+await spiel.gespeichert();                  // der abgelegte Spielstand als Objekt
 const { stage, aufgabe } = await spiel.zustand();
 await spiel.page.evaluate(() => player.x);  // direkter Zugriff, wenn eine Hilfe fehlt: dann die Hilfe ergänzen
 await spiel.schliessen();
@@ -47,7 +52,9 @@ await spiel.schliessen();
 - Tests warten auf Zustände (`page.waitForFunction`), nie auf feste Zeiten. Die Bildrate schwankt je nach Maschine stark.
 - Ein Fehler bekommt zuerst einen Test, der ihn zeigt. Danach die Behebung.
 - Ein Test, der ohne die Änderung nicht fehlschlagen würde, prüft nichts.
-- Jeder Seitenaufruf kostet rund 15 Sekunden. Mehrere Prüfungen teilen sich deshalb eine geladene Seite (`before`/`after`).
+- Jeder Seitenaufruf kostet rund 15 Sekunden, im CI bis zu 35. Mehrere Prüfungen teilen sich deshalb eine geladene Seite (`before`/`after`). Wer einen Zustand vor dem ersten Laden braucht, gibt `oeffneSpiel({ vorab })` ein Skript mit, statt dafür neu zu laden.
+- Ein Bild dauert unter SwiftShader rund eine halbe Sekunde, im CI länger. Tests, denen das Aussehen gleich ist, öffnen ein kleines Fenster (`oeffneSpiel({ breite: 640, hoehe: 360 })`).
+- Nach `betreten()` ist die Blickrichtung nicht verlässlich: Kopfloses Chromium meldet beim Erteilen der Zeigersperre gelegentlich eine Mausbewegung. Blick vorher vergleichen oder danach selbst setzen.
 
 ## Selbst hinsehen
 

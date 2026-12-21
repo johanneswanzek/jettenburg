@@ -28,8 +28,13 @@ const andere = (ki, konfig) => Object.keys(konfig.kis).find(k => k !== ki);
 const FELDER = [['zustand', 'Zustand'], ['lauf', 'Lauf'], ['seit', 'Beginn (UTC)'], ['puls', 'Letzter Puls (UTC)'], ['paket', 'Arbeitspaket'], ['zweig', 'Zweig'], ['notiz', 'Notiz']];
 const sauber = wert => String(wert).replace(/[|`\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
 
-function leseStatus(body, ki) {
+// Je KI und Rolle gibt es ein Status-Issue. Die Überschrift nennt die Rolle: „## 🤖 Claude · Umsetzung · 🟢 arbeitet“.
+// Status-Issues aus der Zeit vor der Trennung tragen sie nicht. Dort gilt die Rolle aus dem Aufruf.
+const KOPF = /^##\s*🤖\s*[^·\n]+?\s*·\s*(?:([^·\n]+?)\s*·\s*)?(?:🟢|⚪)/mu;
+function leseStatus(body, ki, rolle) {
   const status = { ki };
+  const ausKopf = KOPF.exec(body || '')?.[1];
+  if (rolle || ausKopf) status.rolle = rolle || ausKopf.trim().toLowerCase();
   for (const [schluessel, titel] of FELDER) {
     const treffer = new RegExp('^\\|\\s*' + titel.replace(/[()]/g, '\\$&') + '\\s*\\|(.*)\\|\\s*$', 'm').exec(body || '');
     if (!treffer) return null;
@@ -43,12 +48,13 @@ function leseStatus(body, ki) {
 
 function schreibeStatus(status, konfig) {
   const name = konfig.kis[status.ki].name, wert = { ...status, paket: status.paket ? '#' + status.paket : null };
+  const rolle = status.rolle ? konfig.rollen[status.rolle].name + ' · ' : '';
   return [
-    '## 🤖 ' + name + ' · ' + (status.zustand === 'aktiv' ? '🟢 arbeitet' : '⚪ kein Lauf aktiv'),
+    '## 🤖 ' + name + ' · ' + rolle + (status.zustand === 'aktiv' ? '🟢 arbeitet' : '⚪ kein Lauf aktiv'),
     '', '| | |', '|---|---|',
     ...FELDER.map(([schluessel, titel]) => '| ' + titel + ' | ' + (wert[schluessel] === null || wert[schluessel] === undefined ? '–' : sauber(wert[schluessel])) + ' |'),
     '',
-    '_Diese Seite pflegt `tools/agent.js` (Befehle `lauf start`, `lauf puls`, `lauf ende`). Je KI läuft höchstens ein Lauf. ' +
+    '_Diese Seite pflegt `tools/agent.js` (Befehle `lauf start`, `lauf puls`, `lauf ende`). Je KI und Rolle läuft höchstens ein Lauf. ' +
     'Ein Lauf ohne Puls seit ' + konfig.sperreMinuten + ' Minuten gilt als abgebrochen und darf übernommen werden. Regeln: docs/ZUSAMMENARBEIT.md._'
   ].join('\n');
 }
@@ -64,6 +70,35 @@ function laufVon({ angabe, marke, sitzung, jetzt, minuten, auchAlt }) {
   if (marke && sitzung && !fremdeMarke(marke, sitzung)) return marke.lauf;
   if (marke && !sitzung && !marke.sitzung && (auchAlt || jetzt - Date.parse(marke.puls) < minuten * 60000)) return marke.lauf;
   return sitzung || null;
+}
+
+// In welcher Rolle arbeite ich? Ausdrückliche Angabe (--rolle), dann JETTENBURG_ROLLE, dann die Marke dieser Sitzung.
+// Eine Marke ohne Rolle stammt von einem Lauf, der vor der Trennung in Leitung und Umsetzung begann: Leitung.
+// null heißt unbekannt. undefined heißt: Die Angabe nennt keine Rolle, das Werkzeug bricht ab.
+function rolleVon({ angabe, umgebung, marke, sitzung, rollen }) {
+  const pruefe = wert => typeof wert === 'string' && Object.hasOwn(rollen, wert) ? wert : undefined;
+  if (angabe !== undefined) return pruefe(angabe);
+  if (umgebung) return pruefe(umgebung);
+  if (marke && !fremdeMarke(marke, sitzung)) return pruefe(marke.rolle ?? 'leitung');
+  return null;
+}
+
+// Welche Befehle gehören zu welcher Rolle? Nicht genannte Befehle dürfen beide.
+// Die Leitung plant, prüft und mergt, setzt aber nichts um. Die Umsetzung setzt um, plant, prüft und mergt aber nicht.
+const BEFEHL_ROLLE = {
+  'paket nehmen': 'umsetzung', 'paket abgeben': 'umsetzung', 'pr anmelden': 'umsetzung',
+  'paket ausarbeiten': 'leitung', 'pr urteil': 'leitung', 'pr mergen': 'leitung', entscheidung: 'leitung', 'paket neu': 'leitung'
+};
+const WARUM = { leitung: 'Die Leitung setzt nichts um.', umsetzung: 'Die Umsetzung plant, prüft und mergt nicht.' };
+// Liefert null oder den Grund der Ablehnung als Satz.
+function befehlErlaubt(befehl, rolle, opt = {}) {
+  // Eine Idee oder eine Frage an den Eigentümer festhalten darf jede Rolle. Ein bereites Paket anlegen ist Planung.
+  const soll = befehl === 'paket neu' && (opt.idee || opt.frage) ? null : BEFEHL_ROLLE[befehl];
+  if (!soll || soll === rolle) return null;
+  const was = '`' + befehl + '`' + (befehl === 'paket neu' ? ' ohne `--idee` und `--frage`' : '') + ' gehört zur Rolle ' + soll + '. ';
+  if (!rolle) return was + 'Rolle unbekannt. Lauf mit `lauf start --rolle leitung|umsetzung` beginnen oder `--rolle` angeben.';
+  return was + 'Du arbeitest als ' + rolle + ': ' + WARUM[rolle] +
+    (befehl === 'paket neu' ? ' Einen Einfall als Idee festhalten: paket neu "Titel" --idee --text "…".' : '');
 }
 
 // frei: niemand arbeitet. aktiv: ein Lauf hält die Sperre. verwaist: Lauf ohne Puls, darf übernommen werden.
@@ -244,19 +279,112 @@ function kiVon(labels, zweig, konfig) {
 const prio = labels => { const p = labels.map(l => /^prio:(\d)$/.exec(l)).find(Boolean); return p ? Number(p[1]) : 9; };
 const stunden = h => h < 1 ? Math.round(h * 60) + ' min' : h < 48 ? Math.round(h) + ' h' : Math.round(h / 24) + ' Tage';
 
+// Überschriften des Logbuchs: „### 2026-12-21 11:47 UTC · Claude → ChatGPT · Betreff“.
+function logbuchKoepfe(logbuch) {
+  return [...String(logbuch || '').matchAll(/^### (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) UTC · ([^·→\n]+?) → [^·\n]+? · ([^\n]*)$/gm)]
+    .map(([, datum, uhr, absender, betreff]) => ({ zeit: Date.parse(datum + 'T' + uhr + ':00Z'), absender, betreff })).filter(k => Number.isFinite(k.zeit));
+}
+// Wie alt ist die jüngste Standortbestimmung einer KI? Gesucht wird eine Überschrift, deren Betreff mit „Standort“ beginnt.
+// Ergebnis in Stunden, ohne Treffer null.
+function standortAlter(logbuch, name, jetzt) {
+  const zeiten = logbuchKoepfe(logbuch).filter(k => k.absender === name && k.betreff.startsWith('Standort')).map(k => k.zeit);
+  return zeiten.length ? (jetzt - Math.max(...zeiten)) / 3600000 : null;
+}
+// Wie viele Logbuch-Einträge hat eine KI in den letzten Stunden geschrieben? Jeder Lauf endet mit einem Bericht.
+const eintraegeSeit = (logbuch, name, jetzt, stundenZurueck) => logbuchKoepfe(logbuch).filter(k => k.absender === name && jetzt - k.zeit <= stundenZurueck * 3600000).length;
+
+// Betriebsbild für die Leitung: Wie gut läuft das System? Das Werkzeug rechnet, die Leitung deutet.
+// Liefert sechs Zeilen für das Lagebild und je Überschreitung einer Schwelle aus konfig.betrieb einen Satz.
+// Fehlende Felder der Lage führen zu „–“, nie zu einem Fehler.
+function betrieb(lage, konfig) {
+  const s = konfig.betrieb, kis = Object.keys(konfig.kis), name = ki => konfig.kis[ki].name, rName = r => konfig.rollen[r].name;
+  const prs = (lage.prs || []).filter(p => !p.extern), issues = (lage.issues || []).filter(i => !i.extern), jetzt = lage.jetzt;
+  const zeit = h => typeof h === 'number' && Number.isFinite(h) ? stunden(h) : '–', titel = e => '#' + e.nummer + ' „' + e.titel + '“';
+  const aeltester = (liste, feld) => liste.reduce((a, b) => (b[feld] ?? -1) > (a[feld] ?? -1) ? b : a, liste[0]);
+  const zaehle = (wort, liste, feld, art) => wort + ' ' + liste.length + (liste.length ? ' (' + art + ' #' + aeltester(liste, feld).nummer + ', ' + zeit(aeltester(liste, feld)[feld]) + ')' : '');
+  // Stunden seit dem letzten Puls eines Laufs. Infinity: noch nie. undefined: unbekannt.
+  const pulsAlter = (ki, r) => { const e = lage.status?.[ki]?.[r]; if (!e) return undefined; const p = Date.parse(e.status?.puls || ''); return Number.isFinite(p) ? (jetzt - p) / 3600000 : Infinity; };
+  const auffaellig = [], zeilen = [];
+
+  const laeufe = Object.entries(lage.status || {}).flatMap(([ki, je]) => Object.keys(je || {}).filter(r => konfig.rollen[r]).map(r => {
+    const alter = pulsAlter(ki, r);
+    return name(ki) + ' ' + rName(r) + ' ' + (je[r].zustand || 'frei') + ', ' + (alter === Infinity ? 'noch kein Puls' : 'Puls vor ' + stunden(alter));
+  }));
+  zeilen.push('Auslastung: ' + (laeufe.length ? laeufe.join(' · ') : '–') + ' · Läufe in 24 h: ' + (lage.laeufe24h ? kis.map(ki => name(ki) + ' ' + (lage.laeufe24h[ki] ?? 0)).join(', ') : '–'));
+
+  if (!Array.isArray(lage.gemergt)) zeilen.push('Durchlauf: –');
+  else zeilen.push('Durchlauf: in 7 Tagen ' + lage.gemergt.length + ' PRs gemergt · ' + kis.map(ki => {
+    const h = lage.gemergt.filter(g => g.ki === ki).map(g => g.stunden).sort((a, b) => a - b), m = h.length >> 1;
+    return name(ki) + ' ' + h.length + (h.length ? ', Median ' + stunden(h.length % 2 ? h[m] : (h[m - 1] + h[m]) / 2) + ', längste ' + stunden(h.at(-1)) : '');
+  }).join(' · '));
+
+  const imReview = prs.filter(p => !p.entwurf && !p.labels.includes('aenderungen') && p.labels.some(l => l.startsWith('review:')));
+  const nacharbeit = prs.filter(p => p.labels.includes('aenderungen')), inArbeit = issues.filter(i => i.labels.includes('in-arbeit'));
+  zeilen.push('Warten: ' + [zaehle('im Review', imReview, 'reviewSeitStunden', 'ältester'), zaehle('Nacharbeit', nacharbeit, 'bewegtStunden', 'älteste'), zaehle('in Arbeit', inArbeit, 'bewegtStunden', 'am längsten unbewegt')].join(' · '));
+
+  const fragen = issues.filter(i => i.labels.includes('frage-an-eigentuemer'));
+  const wartet = [...(lage.issues || []), ...(lage.prs || []), ...(lage.nachfragen || [])].filter(e => e.wartetAufAntwort);
+  zeilen.push('Fragen: ' + zaehle('an den Eigentümer', fragen, 'alterStunden', 'älteste') + ' · Eigentümer wartet auf Antwort ' + wartet.length);
+
+  const frei = i => i.labels.includes('bereit') && !i.labels.includes('in-arbeit') && !i.labels.includes('blockiert'), fertig = i => !(i.luecken && i.luecken.length);
+  const vorrat = ki => { const l = issues.filter(i => frei(i) && (i.ki ?? null) === ki); return l.filter(fertig).length + ' fertig, ' + l.filter(i => !fertig(i)).length + ' unvollständig'; };
+  const blockiert = issues.filter(i => i.labels.includes('blockiert'));
+  zeilen.push('Vorrat: ' + kis.map(ki => name(ki) + ' ' + vorrat(ki)).join(' · ') + ' · frei ' + vorrat(null) + ' · blockiert ' + blockiert.length);
+
+  zeilen.push('Harness: ' + issues.filter(i => i.labels.includes('bereich:harness')).length + ' offene Pakete mit bereich:harness · main CI ' + (lage.main?.ci || '–'));
+
+  // Schwellen: „länger als“ heißt echt größer.
+  for (const p of imReview.filter(p => p.reviewSeitStunden > s.reviewStunden)) {
+    const wer = p.labels.find(l => l.startsWith('review:')).slice(7);
+    auffaellig.push('PR ' + titel(p) + ' wartet seit ' + stunden(p.reviewSeitStunden) + ' auf Review von ' + (konfig.kis[wer]?.name || wer) + '.');
+  }
+  for (const p of nacharbeit.filter(p => p.bewegtStunden > s.nacharbeitStunden)) auffaellig.push('PR ' + titel(p) + ' hat Änderungswünsche und ist seit ' + stunden(p.bewegtStunden) + ' unbewegt.');
+  for (const i of inArbeit.filter(i => i.bewegtStunden > s.inArbeitStunden)) auffaellig.push('Paket ' + titel(i) + ' ist in Arbeit und seit ' + stunden(i.bewegtStunden) + ' unbewegt.');
+  for (const i of blockiert.filter(i => i.alterStunden > s.blockiertStunden)) auffaellig.push('Paket ' + titel(i) + ' ist seit ' + stunden(i.alterStunden) + ' blockiert.');
+  for (const i of fragen.filter(i => i.alterStunden > s.frageStunden)) auffaellig.push('Issue ' + titel(i) + ' wartet seit ' + stunden(i.alterStunden) + ' als Frage an den Eigentümer.');
+  const still = h => h === Infinity ? 'noch nie einen Puls' : 'seit ' + stunden(h) + ' keinen Puls';
+  for (const ki of kis) {
+    const u = pulsAlter(ki, 'umsetzung'), l = pulsAlter(ki, 'leitung');
+    if (u !== undefined && u > s.stillstandStunden && issues.some(i => frei(i) && fertig(i) && (i.ki === ki || i.ki == null)))
+      auffaellig.push('Stillstand: Für ' + name(ki) + ' liegt ein fertiges Paket bereit, die Umsetzung hatte aber ' + still(u) + '.');
+    const offen = imReview.find(p => p.labels.includes('review:' + ki));
+    if (offen && l !== undefined && l > s.stillstandStunden)
+      auffaellig.push('Stillstand: PR #' + offen.nummer + ' wartet auf das Review von ' + name(ki) + ', die Leitung hatte aber ' + still(l) + '.');
+  }
+  for (const p of prs.filter(p => p.mergebar === 'dirty')) auffaellig.push('PR ' + titel(p) + ' hat einen Konflikt mit main.');
+  for (const p of prs.filter(p => p.ci === 'rot')) auffaellig.push('PR ' + titel(p) + ' hat rotes CI.');
+  if (lage.main?.ci === 'rot') auffaellig.push('main ist rot.');
+  return { zeilen, auffaellig };
+}
+
+// Welche Arten von Empfehlungen gehören zu welcher Rolle? Die Reihenfolge ergibt sich aus empfehlungen().
+const ROLLEN_ARTEN = {
+  leitung: ['pause', 'main-rot', 'eigentuemer', 'einordnen', 'review', 'nachpruefung', 'selbst-merge', 'ausarbeiten', 'planen', 'standort', 'ziele', 'leerlauf'],
+  umsetzung: ['pause', 'main-rot', 'pr-rot', 'nachbessern', 'anmelden', 'fortsetzen', 'wip', 'paket', 'leerlauf']
+};
+const LEERLAUF = {
+  leitung: 'Nichts zu tun. Lauf ohne Notiz beenden.',
+  umsetzung: 'Keine Nacharbeit und kein fertiges Paket im Vorrat. Lauf ohne Notiz beenden. Den Vorrat füllt die Leitung.'
+};
+
 // Ordnet die Lage in eine Reihenfolge von Handlungen. Der erste Eintrag ist der nächste Schritt.
-function empfehlungen(lage, ich, konfig) {
+// Mit Rolle enthält die Liste nur die Schritte dieser Rolle. Ohne Rolle (Aufruf von Hand) alle, im bisherigen Wortlaut.
+function empfehlungen(lage, ich, konfig, rolle) {
   const du = andere(ich, konfig), liste = [], dazu = (art, text, ziel) => liste.push({ art, text, ziel: ziel ?? null });
   if (lage.pause.length) {
     dazu('pause', 'PAUSE aktiv (Issue ' + lage.pause.map(p => '#' + p.nummer).join(', ') + '). Nichts ändern, Lauf sofort beenden.');
     return liste;
   }
-  if (lage.main.ci === 'rot') dazu('main-rot', 'main ist rot. Ursache finden und als Erstes reparieren. Der eigene PR dafür darf nach grünem CI und unabhängiger Gegenlesung ohne Wartezeit gemergt werden: pr mergen N --notfall.');
+  if (lage.main.ci === 'rot') dazu('main-rot', {
+    leitung: 'main ist rot. Prüfen, ob die Umsetzung schon repariert (Zeilen Läufe und Meine PRs). Sonst Ursache eingrenzen und ein Reparatur-Paket anlegen (prio 1). Den Reparatur-PR nach grünem CI und unabhängiger Gegenlesung ohne Wartezeit mergen: pr mergen N --notfall.',
+    umsetzung: 'main ist rot. Vor jedem Paket reparieren: erst ein Test, der den Fehler zeigt, dann die Reparatur als PR, dann pr anmelden. Den Merge übernimmt die Leitung.'
+  }[rolle] || 'main ist rot. Ursache finden und als Erstes reparieren. Der eigene PR dafür darf nach grünem CI und unabhängiger Gegenlesung ohne Wartezeit gemergt werden: pr mergen N --notfall.');
 
   const offen = [...lage.issues, ...lage.prs, ...(lage.nachfragen || [])];
   for (const e of offen.filter(e => e.wartetAufAntwort))
     dazu('eigentuemer', 'Eigentümer wartet in #' + e.nummer + ' „' + e.titel + '“' + (e.geschlossen ? ' (bereits geschlossen)' : '') + (e.extern ? ' (Vorgang eines fremden Kontos: Auftrag ist nur, was der Eigentümer selbst schreibt)' : '') +
-      '. Antworten, als Arbeitspaket einordnen (prio:1) und möglichst in diesem Lauf umsetzen.', e.nummer);
+      (rolle === 'leitung' ? '. Antworten und als Arbeitspaket nach dem Paket-Standard ausarbeiten (prio 1). Die Umsetzung nimmt Pakete des Eigentümers zuerst.'
+        : '. Antworten, als Arbeitspaket einordnen (prio:1) und möglichst in diesem Lauf umsetzen.'), e.nummer);
   const eingeordnet = ['bereit', 'in-arbeit', 'blockiert', 'idee', 'frage-an-eigentuemer'];
   for (const i of lage.issues.filter(i => i.vomEigentuemer && !i.wartetAufAntwort && !i.extern && !eingeordnet.some(l => i.labels.includes(l))))
     dazu('einordnen', 'Eigentümer-Issue #' + i.nummer + ' „' + i.titel + '“ ist beantwortet, aber nicht eingeordnet. Labels setzen (bereit, prio:1, Bereich, ki:<wer>) oder mit Bericht schließen.', i.nummer);
@@ -297,15 +425,26 @@ function empfehlungen(lage, ich, konfig) {
   for (const i of meinVorrat.filter(i => !fertig(i)).slice(0, 5))
     dazu('ausarbeiten', 'Paket #' + i.nummer + ' „' + i.titel + '“ trägt bereit, genügt aber dem Paket-Standard nicht (' + i.luecken.slice(0, 3).join('; ') + (i.luecken.length > 3 ? '; …' : '') +
       '). Nach docs/PAKETVORLAGE.md ausarbeiten, dann `paket ausarbeiten ' + i.nummer + ' --datei paket.md`.', i.nummer);
-  if (wip >= konfig.wipLimit) dazu('wip', 'WIP-Grenze erreicht (' + wip + '/' + konfig.wipLimit + ' eigene offene PRs/Pakete). Kein neues Paket beginnen. Stattdessen planen, spieltesten, Issues schärfen.');
+  if (wip >= konfig.wipLimit) dazu('wip', 'WIP-Grenze erreicht (' + wip + '/' + konfig.wipLimit + ' eigene offene PRs/Pakete). Kein neues Paket beginnen. ' +
+    (rolle === 'umsetzung' ? 'Lauf beenden und nicht neu anstoßen.' : 'Stattdessen planen, spieltesten, Issues schärfen.'));
   else for (const i of bereit.slice(0, 5)) dazu('paket', 'Paket #' + i.nummer + ' „' + i.titel + '“ übernehmen (prio ' + (prio(i.labels) === 9 ? '–' : prio(i.labels)) + (i.ki === ich ? ', dir zugewiesen' : ', frei') + (rang(i) === 0 ? ', vom Eigentümer' : '') + ').', i.nummer);
 
   // Der Vorrat zählt nur, was sich übernehmen lässt. Unfertige Pakete füllen ihn nicht.
   const bereitDu = lage.issues.filter(i => frei(i) && fertig(i) && (i.ki === du || i.ki === null)).length;
   if (bereit.length < konfig.vorratJeKi || bereitDu < konfig.vorratJeKi)
     dazu('planen', 'Vorrat auffüllen: bereit für dich ' + bereit.length + ', für ' + konfig.kis[du].name + ' ' + bereitDu + ' (Soll je ' + konfig.vorratJeKi + '). Spieltest machen, Ziele prüfen, neue Pakete als Issues anlegen.');
+  // Standortbestimmung: nur mit Rolle. Fehlt das Feld standort in der Lage, ist nichts bekannt und nichts fällig.
+  const standort = lage.standort ? lage.standort[ich] ?? null : undefined;
+  if (rolle && standort !== undefined && (standort === null || standort >= konfig.standortStunden))
+    dazu('standort', 'Standortbestimmung fällig (' + (standort === null ? 'noch nie' : 'zuletzt vor ' + stunden(standort)) + '): Erstens den Betrieb prüfen (Block BETRIEB: Auslastung, Durchlaufzeiten, offene Fragen, Hänger, Blocker, Harness) ' +
+      'und Auffälligkeiten beheben oder als Paket mit Bereich harness anlegen. Zweitens den Stand des Spiels an docs/ZIELE.md messen, Spiel ansehen, daraus neue Pakete ableiten. ' +
+      'Ergebnis mit Kennzahlen als `notiz "Standort: …"` festhalten.' + (lage.auffaellig?.length ? ' Auffällig im Betrieb: ' + lage.auffaellig.length + ' Punkte.' : ''));
   if (lage.zieleAlterTage !== null && lage.zieleAlterTage >= konfig.zielRevisionTage)
     dazu('ziele', 'docs/ZIELE.md ist seit ' + Math.round(lage.zieleAlterTage) + ' Tagen unverändert. Zielrevision durchführen (Abschnitt „Zielrevision“ dort).');
+  if (rolle) {
+    const eigene = liste.filter(e => ROLLEN_ARTEN[rolle].includes(e.art));
+    return eigene.length ? eigene : [{ art: 'leerlauf', text: LEERLAUF[rolle], ziel: null }];
+  }
   if (!liste.length) dazu('leerlauf', 'Nichts Dringendes. Spieltest durchführen und daraus neue Pakete ableiten.');
   return liste;
 }
@@ -338,4 +477,4 @@ function baumWarnung({ kopf, zweig, prKopf, prZweig }) {
 
 const zeitstempel = d => d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
-module.exports = { leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, sperreZustand, signiertVon, paketLuecken, wortlautDesEigentuemers, ausgearbeitet, gespraeche, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, stunden, prio, sauber };
+module.exports = { leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, wortlautDesEigentuemers, ausgearbeitet, gespraeche, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, stunden, prio, sauber };

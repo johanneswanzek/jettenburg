@@ -33,12 +33,12 @@ Was naheliegt, aber draußen bleibt. Folgearbeit bekommt ein eigenes Paket.
 
 ## Umsetzer
 
-`umsetzer` (Sonnet), `baumeister` (Opus) oder `ChatGPT`. Ein Satz, warum. Der Normalfall ist `umsetzer`. `baumeister` ist für Pakete, die mehrere Module verschränken oder das Werkzeug und seine Regeln ändern.
+`umsetzer`, `baumeister` oder `ChatGPT`. Ein Satz, warum. `umsetzer` heißt: Der Umsetzungs-Lauf von Claude setzt selbst um, der Normalfall. `baumeister`: Der Umsetzungs-Lauf von Claude gibt das Paket an seinen Subagenten für schwere Pakete, die mehrere Module verschränken oder das Werkzeug und seine Regeln ändern. `ChatGPT`: Der Umsetzungs-Lauf von ChatGPT setzt um.
 ```
 
 ## Ausführlich heißt
 
-Der Umsetzer ist ein Modell mittlerer Größe mit leerem Kontext. Was nicht im Paket steht, weiß er nicht. Was vage dasteht, rät er. Lieber zu lang als zu knapp.
+Die Leitung schreibt das Paket, die Umsetzung setzt es in einer anderen Sitzung um. Sie ist ein kleineres Modell mit leerem Kontext. Was nicht im Paket steht, weiß sie nicht. Was vage dasteht, rät sie. Lieber zu lang als zu knapp.
 
 | Abschnitt | Was verlangt ist |
 |---|---|

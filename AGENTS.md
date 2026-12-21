@@ -17,21 +17,26 @@ Die aktuellen Ziele mit Messgrößen stehen in [docs/ZIELE.md](docs/ZIELE.md). S
 ## So läuft jeder Lauf
 
 ```bash
-node tools/agent.js lauf start --ki <kennung>   # Sperre nehmen, Lagebild lesen. Exit 3 oder 4: sofort aufhören, nichts ändern.
+node tools/agent.js lauf start --ki <kennung> --rolle leitung     # oder --rolle umsetzung. Sperre der Rolle nehmen, Lagebild lesen. Exit 3 oder 4: sofort aufhören, nichts ändern.
 # Den obersten Punkt der empfohlenen Reihenfolge erledigen. Danach: node tools/agent.js lagebild --ki <kennung>
 node tools/agent.js notiz "Betreff" --ki <kennung> --text "Was getan wurde, was offen ist, was die andere KI wissen muss"
 node tools/agent.js lauf ende --ki <kennung>
 ```
 
-Die Rangfolge im Lagebild ist verbindlich: rotes `main` reparieren, dann Eigentümer-Feedback, dann eigene Nacharbeit, dann Reviews für die andere KI, dann das nächste Arbeitspaket, zuletzt Planung. Ein Lauf arbeitet so lange weiter, bis nichts mehr zu tun ist oder das Kontingent endet. Jeder Lauf endet mit einer kurzen Rückschau: Was hat gebremst? Daraus wird ein Issue mit Label `bereich:harness`.
+Die Rangfolge im Lagebild ist verbindlich und gilt je Rolle:
+
+- **Leitung:** rotes `main` eingrenzen und ein Reparatur-Paket anlegen, dann Eigentümer-Feedback beantworten und als Paket ausarbeiten, dann Reviews und Nachprüfungen für die andere KI und fällige Merges, dann Pakete ausarbeiten, Vorrat auffüllen, Standortbestimmung, Zielrevision.
+- **Umsetzung:** rotes `main` reparieren, dann eigene Nacharbeit (rotes CI, Änderungswünsche, nicht angemeldete PRs), dann begonnene Pakete fortsetzen, dann das nächste fertige Paket.
+
+Jeder Lauf endet mit einer kurzen Rückschau: Was hat gebremst? Daraus wird ein Paket mit Label `bereich:harness`.
 
 Den vollständigen Ablauf mit allen Befehlen und dem Handablauf ohne Werkzeug beschreibt [docs/ZUSAMMENARBEIT.md](docs/ZUSAMMENARBEIT.md).
 
 ## Regeln, die immer gelten
 
-1. **Ein Lauf je KI.** Nie arbeiten zwei Läufe derselben KI gleichzeitig. Die Sperre regelt das. Wer sie nicht bekommt, hört auf.
+1. **Ein Lauf je KI und Rolle.** Nie arbeiten zwei Läufe derselben KI in derselben Rolle gleichzeitig. Die Sperre je KI und Rolle regelt das. Wer sie nicht bekommt, hört auf. Leitung und Umsetzung derselben KI dürfen gleichzeitig laufen.
 2. **`main` ist live.** Nie direkt auf `main` pushen. Änderungen kommen nur über Pull Requests mit grünem CI hinein.
-3. **Vier Augen.** Den PR der einen KI prüft die andere und mergt ihn bei Freigabe. Selbst mergen darf man erst nach 6 Stunden ohne Review und nach einer unabhängigen Gegenlesung, nie bei `risiko:hoch`. Die andere KI prüft dann nachträglich.
+3. **Vier Augen.** Den PR der einen KI prüft die Leitung der anderen und mergt ihn bei Freigabe. Selbst mergen darf man erst nach 6 Stunden ohne Review und nach einer unabhängigen Gegenlesung, nie bei `risiko:hoch`. Die andere KI prüft dann nachträglich.
 4. **Der Eigentümer hat Vorrang.** Seine Issues und Kommentare werden vor allem anderen beantwortet und umgesetzt.
 5. **Ein Paket, ein Zweig, ein PR.** Klein schneiden. Früh committen und pushen, damit ein abgebrochener Lauf fortgesetzt werden kann.
 6. **Erst der Test, dann der Merge.** `npm test` und `npm run test:e2e` sind grün. Neues Verhalten bekommt einen Test. Ein Fehler bekommt zuerst einen Test, der ihn zeigt. Tests werden nie abgeschwächt oder übersprungen, um grün zu werden.
@@ -41,11 +46,18 @@ Den vollständigen Ablauf mit allen Befehlen und dem Handablauf ohne Werkzeug be
 10. **Saubere Herkunft.** Nur eigene, CC0- oder klar lizenzierte Inhalte. Jede neue Quelle steht in `Quellen.txt`.
 11. **Glaubwürdiges Dorf.** Das Spiel bleibt eine ruhige, historisch plausible Dorfgeschichte auf Deutsch. Ort, Wege und Gebäude folgen dem echten Jettenburg.
 
-## Orchestrierung
+## Zwei Rollen je KI
 
-Jeden Lauf führt das stärkste verfügbare Modell mit hohem Reasoning (Vorgabe des Eigentümers, Einstellung in [docs/EINRICHTUNG.md](docs/EINRICHTUNG.md)). Dieser Orchestrator plant, entscheidet, prüft und verantwortet Reviews und Merges selbst. Klar abgegrenzte Teilaufgaben gibt er an Subagenten mit kleinerem Modell und passendem Aufwand: Suche im Code, Testläufe auswerten, Spieltest, eine fest umrissene Umsetzung. Jede Übergabe nennt Ziel, betroffene Dateien, Abnahmekriterien und das erwartete Antwortformat. Der Orchestrator prüft jedes Ergebnis selbst nach, bevor es in einen PR geht.
+Jede KI arbeitet in zwei Rollen, jede mit ihrer eigenen geplanten Aufgabe und ihrer eigenen Lauf-Sperre (Vorgabe des Eigentümers, Einstellung in [docs/EINRICHTUNG.md](docs/EINRICHTUNG.md)). Grund: Das stärkste Modell verbraucht zu viel Kontingent, wenn es Umsetzungen selbst steuert.
 
-Wo Subagenten verfügbar sind (Claude), setzt der Orchestrator Pakete nicht selbst um. Er legt Pakete an, arbeitet sie nach dem Paket-Standard aus und prüft. Die Umsetzung übernimmt ein Subagent mit mittlerem Modell (Vorgabe des Eigentümers, Einzelheiten in `CLAUDE.md`). Deshalb muss jedes Paket für sich stehen: Wer es umsetzt, kennt nur den Text des Pakets.
+| Rolle | Modell | Aufgaben | Darf nicht |
+|---|---|---|---|
+| `leitung` | das stärkste Modell mit hohem Reasoning | Ziele im Blick behalten, Betrieb prüfen (Auslastung, Durchlaufzeiten, offene Fragen, Hänger, Blocker, Harness), Stand des Spiels einschätzen, neue Pakete anlegen und ausführlich ausarbeiten, Pull Requests prüfen und mergen, dem Eigentümer antworten | Dateien im Repo ändern, Pakete umsetzen |
+| `umsetzung` | ein kleineres Modell oder geringeres Reasoning | fertige Pakete umsetzen, rotes `main` und eigene PRs reparieren, nachbessern, Pull Request öffnen und anmelden | planen, Pakete ausarbeiten, fremde PRs prüfen, mergen |
+
+Das Werkzeug setzt die Trennung durch: `--rolle leitung` oder `--rolle umsetzung` beim Start, ein eigenes Lagebild je Rolle, Befehle nur in der passenden Rolle. **Nennt dein Auftrag keine Rolle, erledigst du beide nacheinander: erst einen Lauf als leitung, dann einen als umsetzung.**
+
+Weil die Umsetzung nur den Text des Pakets kennt, muss jedes Paket für sich stehen. Was dort fehlt, fehlt bei der Umsetzung. Wo Subagenten verfügbar sind (Claude), gibt die Leitung Suchen und Prüfungen an kleinere Modelle, die Umsetzung schwere Pakete an einen stärkeren Subagenten. Einzelheiten in `CLAUDE.md`.
 
 ## Repo-Karte
 

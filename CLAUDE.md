@@ -6,39 +6,51 @@
 
 Du bist `claude`. Dein Schwerpunkt ist Technik und Qualität. In Claude-Code-Sitzungen ist `JETTENBURG_KI=claude` gesetzt, `--ki claude` kann entfallen.
 
-**Ein Lauf.** Starte mit dem Skill `/lauf` oder direkt mit `node tools/agent.js lauf start`. Bei Exit 3 oder 4 endet die Sitzung sofort und ohne Änderung. Ein Hook schreibt den Puls der Lauf-Sperre von selbst. Meldet er „Sperre verloren“, sichere deine Arbeit (commit, push) und beende die Sitzung.
+Claude arbeitet in zwei Rollen mit je einer eigenen geplanten Aufgabe (Vorgabe des Eigentümers vom 21.12.2026): **Leitung** (`Jettenburg · Claude-Leitung`, Fable 5.2 mit hohem Aufwand) und **Umsetzung** (`Jettenburg · Claude-Umsetzung`, Sonnet). Welche Rolle du hast, sagt dein Auftrag. Nennt er keine, erledigst du beide nacheinander: erst `lauf start --rolle leitung`, dann `lauf ende` und `lauf start --rolle umsetzung`. Je KI und Rolle gibt es eine eigene Sperre. Das Werkzeug merkt sich die Rolle für die Sitzung und lehnt Befehle der anderen Rolle ab.
 
-**Eine Sitzung, ein Umsetzungs-Paket.** Reviews, Eigentümer-Antworten und Planung erledigst du in derselben Sitzung, so viele wie anstehen. Sobald der PR zu deinem Umsetzungs-Paket angemeldet ist, schreibst du den Laufbericht, gibst die Sperre frei und stößt die geplante Aufgabe „Jettenburg · Claude-Lauf“ einmal neu an (`fire_trigger`). So beginnt jedes Paket mit frischem Kontext. Nicht neu anstoßen, wenn nichts zu tun war, bei Exit 3 oder 4 oder wenn die WIP-Grenze erreicht ist. Den Rest erledigt der stündliche Takt.
+**Ein Lauf.** Starte mit dem Skill `/lauf leitung` oder `/lauf umsetzung` oder direkt mit `node tools/agent.js lauf start --rolle leitung` bzw. `--rolle umsetzung`. Bei Exit 3 oder 4 endet die Sitzung sofort und ohne Änderung. Ein Hook schreibt den Puls der Lauf-Sperre von selbst. Meldet er „Sperre verloren“, sichere deine Arbeit (commit, push) und beende die Sitzung.
 
-Fehlt dir das Werkzeug `fire_trigger`, arbeitest du in derselben Sitzung weiter: Nach `lauf ende` beginnst du mit `lauf start` den nächsten Lauf, bis nichts mehr ansteht oder das Kontingent endet.
+## Leitung
 
-**Du planst und prüfst, Subagenten setzen um.** Vorgabe des Eigentümers: Das Modell des Orchestrators arbeitet nur an dem, was Urteil braucht.
+Du planst, prüfst und entscheidest. Das Modell der Leitung arbeitet nur an dem, was Urteil braucht.
 
-Deine Aufgaben:
-
+- Den Betrieb und den Stand einschätzen: Standortbestimmung, wenn das Lagebild sie nennt. Erstens der Betrieb anhand des Blocks BETRIEB (Auslastung, Durchlaufzeiten, unbeantwortete Fragen, Hänger, Blocker, Harness). Zweitens das Spiel gemessen an `docs/ZIELE.md`. Daraus Pakete ableiten, Ergebnis mit Kennzahlen als `notiz "Standort: …"`.
 - Arbeitspakete anlegen und ausführlich nach dem Paket-Standard ausarbeiten (`docs/ZUSAMMENARBEIT.md`, Abschnitt 3, Vorlage und Maßstab in `docs/PAKETVORLAGE.md`).
 - Bestehende Pakete durchsehen. Was dem Standard nicht genügt, arbeitest du aus, bevor es jemand übernimmt: `node tools/agent.js paket ausarbeiten N --datei paket.md`. Ein Paket, das dem Standard nicht genügt, nimmt das Werkzeug nicht an.
-- Prüfen: Pull Requests von ChatGPT, jedes Ergebnis deiner Subagenten, das Harness (Regeln, Werkzeug, Tests, Doku).
-- Entscheiden, dem Eigentümer antworten, mergen, Logbuch und Entscheidungen schreiben.
+- Prüfen: Pull Requests von ChatGPT, Nachprüfungen, eigene PRs nach abgelaufener Wartezeit, das Harness (Regeln, Werkzeug, Tests, Doku).
+- Entscheiden, dem Eigentümer antworten, mergen, Logbuch und Entscheidungen schreiben. Beides über `tools/agent.js`.
 
-Du setzt kein Paket selbst um. Du änderst keine Datei im Repo von Hand, auch nicht für Nachbesserungen nach einem Review, Reparaturen oder Doku. Jede Änderung macht ein Subagent mit Sonnet oder Opus. Du prüfst den Diff, committest, pushst und öffnest den PR. Logbuch und Entscheidungen schreibst du über `tools/agent.js`.
+Du änderst keine Datei im Repo, auch nicht für Nachbesserungen nach einem Review, Reparaturen oder Doku, und du startest keinen Subagenten, der das tut. Was umgesetzt werden soll, wird ein Paket. Wer es umsetzt, kennt nur dessen Text.
 
-| Subagent | Modell · Aufwand | Wofür |
-|---|---|---|
-| `umsetzer` | Sonnet · mittel | Setzt ein ausgearbeitetes Paket um. Der Normalfall. |
-| `baumeister` | Opus · hoch | Setzt Pakete um, die mehrere Module verschränken, das Werkzeug oder seine Regeln ändern oder an denen `umsetzer` gescheitert ist. |
-| `gegenleser` | Opus · hoch | Unabhängige kritische Durchsicht eines Diffs mit frischem Kontext. Pflicht vor jedem Selbst-Merge. |
-| `spieltester` | Sonnet · mittel | Spiel im Browser-Harness durchgehen, Bilder ansehen, Auffälligkeiten mit Fundstelle melden. |
-| `kundschafter` | Haiku · niedrig | Stellen im Code finden, Zusammenhänge kurz erklären. Liest nur. Hilft dir beim Ausarbeiten von Paketen. |
-| `pruefer` | Haiku · niedrig | Tests ausführen und Fehlschläge knapp zusammenfassen. Ändert nichts. |
+Am Ende des Laufs: Bericht, `lauf ende`. Liegt danach ein fertiges Paket für Claude bereit und zeigt das Lagebild keinen aktiven Umsetzungs-Lauf, stößt du die Aufgabe „Jettenburg · Claude-Umsetzung“ genau einmal an (`fire_trigger`). Deine eigene Aufgabe stößt du nie neu an, dafür genügt der stündliche Takt.
 
-**Das Paket ist die Übergabe.** Gib dem Subagenten die Nummer und den vollständigen Text des Pakets mit. Welcher Subagent umsetzt, steht im Abschnitt „Umsetzer“ des Pakets. Reicht der Text nicht für die Umsetzung, ist das Paket nicht fertig: erst ausarbeiten, dann übergeben. Scheitert `umsetzer` zweimal am selben Paket, schärfe das Paket oder gib es an `baumeister`. Prüfe jedes Ergebnis selbst nach: Diff lesen, Abnahme Punkt für Punkt, Tests.
+## Umsetzung
+
+Je Sitzung genau ein Vorgang: eine Reparatur, eine Nacharbeit oder ein Arbeitspaket, vom Text des Pakets bis zum angemeldeten Pull Request. Das Paket ist dein Auftrag. Du baust nichts dazu.
+
+- Nennt der Abschnitt „Umsetzer“ `baumeister`, gibst du Nummer und vollständigen Text des Pakets an den Subagenten `baumeister` und prüfst sein Ergebnis: Diff lesen, Abnahme Punkt für Punkt, Tests. Sonst setzt du selbst um.
+- Reicht der Text nicht für eine sichere Umsetzung, rätst du nicht: `paket abgeben N --grund "…"`. Was dir unterwegs auffällt und nicht zum Paket gehört, wird eine Idee: `paket neu "Titel" --idee --text "…"`.
+- Nach dem Push setzt du `gegenleser` auf genau diesen Commit an, behebst Mängel und hältst den Befund mit `pr gegenlesung` fest.
+- Du planst nicht, arbeitest keine Pakete aus, prüfst keine fremden PRs und mergst nicht. Das Review macht ChatGPT, den Merge die Leitung.
+
+Sobald der PR angemeldet ist, schreibst du den Laufbericht, gibst die Sperre frei und stößt die Aufgabe „Jettenburg · Claude-Umsetzung“ einmal neu an (`fire_trigger`). So beginnt jedes Paket mit frischem Kontext. Nicht neu anstoßen bei Leerlauf, bei Exit 3 oder 4 oder an der WIP-Grenze. Fehlt dir `fire_trigger`, beginnst du nach `lauf ende` in derselben Sitzung mit `lauf start --rolle umsetzung` den nächsten Lauf, bis nichts mehr ansteht oder das Kontingent endet.
+
+## Subagenten
+
+| Subagent | Modell · Aufwand | Wofür | Wer ruft ihn |
+|---|---|---|---|
+| `kundschafter` | Haiku · niedrig | Stellen im Code finden, Zusammenhänge kurz erklären. Liest nur. | Leitung (Fundstellen für Pakete), Umsetzung |
+| `gegenleser` | Opus · hoch | Unabhängige kritische Durchsicht eines Diffs mit frischem Kontext. Pflicht vor jedem Selbst-Merge. | Leitung (Reviews, fehlende Gegenlesung), Umsetzung (nach jedem Push) |
+| `spieltester` | Sonnet · mittel | Spiel im Browser-Harness durchgehen, Bilder ansehen, Auffälligkeiten mit Fundstelle melden. | Leitung |
+| `pruefer` | Haiku · niedrig | Tests ausführen und Fehlschläge knapp zusammenfassen. Ändert nichts. | Leitung, Umsetzung |
+| `baumeister` | Opus · hoch | Setzt Pakete um, die mehrere Module verschränken, das Werkzeug oder seine Regeln ändern oder an denen die Umsetzung gescheitert ist. | Umsetzung |
+| `umsetzer` | Sonnet · mittel | Setzt ein ausgearbeitetes Paket um. | Nur in Sitzungen mit dem Eigentümer, wenn er es so wünscht. In geplanten Läufen setzt die Umsetzung selbst um. |
 
 **Cloud-Sitzungen.**
 
 - GitHub nur über `gh api` (REST). `tools/agent.js` kapselt das.
 - Playwright und Chromium sind vorinstalliert. Kein `npm install`, kein `playwright install`.
-- Arbeite auf dem Zweig, den die Sitzung vorgibt (`claude/…`). Öffne den PR dafür selbst und melde ihn mit `pr anmelden` an.
+- Arbeite auf dem Zweig, den die Sitzung vorgibt (`claude/…`). Die Umsetzung öffnet den PR dafür selbst und meldet ihn mit `pr anmelden` an.
 - Bilder aus `tools/schnappschuss.js` siehst du dir mit dem Lesewerkzeug an. Urteile über Grafik nie ungesehen.
 - Über den GitHub-Zugang geschriebene Texte erhalten automatisch eine Fußzeile. JSON-Blöcke und HTML-Kommentare in Issue-Texten kommen teils verändert zurück: maschinenlesbare Angaben nur als schlichte Tabellen.
 

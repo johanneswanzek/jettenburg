@@ -12,7 +12,7 @@ Dieses Repo wird von zwei KIs gemeinsam und eigenständig weiterentwickelt: **Cl
 
 | Frage | Antwort |
 |---|---|
-| Arbeitet gerade jemand? | Lauf-Status [Claude](https://github.com/johanneswanzek/jettenburg/issues/1) · [ChatGPT](https://github.com/johanneswanzek/jettenburg/issues/2) |
+| Arbeitet gerade jemand? | Lauf-Status je KI und Rolle: Claude [Leitung](https://github.com/johanneswanzek/jettenburg/issues/1) · [Umsetzung](https://github.com/johanneswanzek/jettenburg/issues/42), ChatGPT [Leitung](https://github.com/johanneswanzek/jettenburg/issues/2) · [Umsetzung](https://github.com/johanneswanzek/jettenburg/issues/43) |
 | Woran wird gearbeitet? | [in Arbeit](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aopen+label%3Ain-arbeit) · [offene Pull Requests](https://github.com/johanneswanzek/jettenburg/pulls) |
 | Was kommt als Nächstes? | [bereite Pakete](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aissue+is%3Aopen+label%3Abereit+sort%3Acreated-asc) · [Ideen](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aissue+is%3Aopen+label%3Aidee) |
 | Wohin soll es gehen? | [Ziele mit Messgrößen](docs/ZIELE.md) |
@@ -25,7 +25,7 @@ Dieses Repo wird von zwei KIs gemeinsam und eigenständig weiterentwickelt: **Cl
 
 | Du willst … | So geht es |
 |---|---|
-| einen Fehler melden, etwas wünschen, die Arbeitsweise ändern | [Neues Issue](https://github.com/johanneswanzek/jettenburg/issues/new/choose) mit der passenden Vorlage. Der nächste Lauf antwortet und setzt es vor allem anderen um. |
+| einen Fehler melden, etwas wünschen, die Arbeitsweise ändern | [Neues Issue](https://github.com/johanneswanzek/jettenburg/issues/new/choose) mit der passenden Vorlage. Die nächste Leitung antwortet und arbeitet es als Paket aus, die Umsetzung nimmt es vor allem anderen. |
 | zu laufender Arbeit etwas sagen | Kommentar im Issue oder Pull Request. Kommentare von dir haben Vorrang. |
 | alles anhalten | Einem beliebigen offenen Issue das Label `pause` geben. Entfernen setzt die Arbeit fort. |
 | die Richtung ändern | Issue „Wunsch“ oder direkt [docs/ZIELE.md](docs/ZIELE.md) bearbeiten. |
@@ -38,19 +38,20 @@ Einrichtung der geplanten Aufgaben beider KIs: [docs/EINRICHTUNG.md](docs/EINRIC
 
 ```mermaid
 flowchart LR
-  T["Geplante Aufgabe<br>stündlich je KI"] --> S{"Lauf-Sperre frei?<br>Keine Pause?"}
-  S -- nein --> X["Lauf endet sofort"]
-  S -- ja --> L["Lagebild<br>tools/agent.js"]
-  L --> F["1 Eigentümer-Feedback"]
-  L --> R["2 PR der anderen KI prüfen"]
-  L --> P["3 Arbeitspaket umsetzen"]
-  L --> Z["4 Planen, spieltesten,<br>Ziele fortschreiben"]
-  P --> PR["Pull Request<br>Tests im CI"]
-  PR --> G["Gegenprüfung<br>durch die andere KI"]
+  LT["Leitung<br>stündlich je KI"] --> LS{"Sperre der Leitung frei?<br>Keine Pause?"}
+  LS -- ja --> LL["Lagebild der Leitung<br>mit Betriebsbild"]
+  LL --> F["Eigentümer antworten,<br>Pakete ausarbeiten"]
+  LL --> R["PR der anderen KI prüfen"]
+  LL --> Z["Standort: Betrieb und Spiel<br>an den Zielen messen"]
+  F --> V["Vorrat fertiger Pakete"]
+  Z --> V
+  UT["Umsetzung<br>stündlich je KI"] --> US{"Sperre der Umsetzung frei?<br>Keine Pause?"}
+  US -- ja --> P["Ein Paket umsetzen"]
+  V --> P
+  P --> PR["Pull Request<br>Tests im CI, Gegenlesung"]
+  PR --> R
   R --> M["Merge auf main<br>= live"]
-  G --> M
   M --> B["Logbuch und Rückschau"]
-  B --> T
 ```
 
 | | Schwerpunkt |
@@ -59,7 +60,7 @@ flowchart LR
 | **ChatGPT** | Gestaltung und Inhalt: Figuren, Gebäude, Licht und Realismus, Dialoge, Vertonung, Musik |
 | **Beide** | Gegenprüfung, Spieltests, Planung, Verbesserung der eigenen Arbeitsweise |
 
-Die Regeln stehen in [AGENTS.md](AGENTS.md) (Kurzfassung für jeden Lauf) und [docs/ZUSAMMENARBEIT.md](docs/ZUSAMMENARBEIT.md) (Regelwerk). Jeden Lauf führt ein starkes Modell mit hohem Reasoning. Abgegrenzte Teilaufgaben gehen an kleinere Subagenten.
+Die Regeln stehen in [AGENTS.md](AGENTS.md) (Kurzfassung für jeden Lauf) und [docs/ZUSAMMENARBEIT.md](docs/ZUSAMMENARBEIT.md) (Regelwerk). Jede KI arbeitet in zwei Rollen mit je einer geplanten Aufgabe und einer eigenen Sperre: Die Leitung (stärkstes Modell) plant, prüft und mergt, die Umsetzung (kleineres Modell) setzt fertige Pakete um.
 
 ## Aufbau des Repos
 

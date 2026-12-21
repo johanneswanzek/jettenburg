@@ -14,7 +14,7 @@ data/formen.js      src/details.js
 data/hand.js  data/koepfe.js   src/mimik.js  src/leben.js  src/licht.js
 src/ort.js  src/siedlung.js  src/alltag.js
 data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/bewohner.js
-src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js
+src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js
 src/spiel.js        ← baut die Welt auf und startet die Schleife
 ```
 
@@ -36,7 +36,8 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `gruen.js` · `wegweiser.js` | Baumkronen, Wegweiser an Kreuzungen | `begruenen` `wegweiser` |
 | `tagwerk.js` | Werkzeuge und Werkstücke, Wegfindung der Bewohner | `bereiteWege` `weg` `beiseite` |
 | `regie.js` | Gesprächskamera, Weiterschalten der Aufträge, Auftragsbuch, Schritt der Spielfigur | `startFilm` `fulfill` `journal` `walkStep` |
-| `spiel.js` | Spielzustand, Klang, Dialoge, Anzeige, Eingabe, Schleife, Aufbau der Welt | `player` `stage` `use` `line` `hud` `loop` |
+| `spielstand.js` | Speicherform des Spielstands als reine Funktionen ohne DOM: packen, lesen, prüfen, migrieren | `STAND_SCHLUESSEL` `packeStand` `leseStand` `migriereStand` |
+| `spiel.js` | Spielzustand, Klang, Dialoge, Anzeige, Eingabe, Schleife, Aufbau der Welt, Sichern und Fortsetzen | `player` `stage` `use` `line` `hud` `loop` `sichern` `setzeStand` |
 
 ## Daten in `data/`
 
@@ -87,9 +88,26 @@ So greift es ineinander: `use()` in `spiel.js` wählt die Dialogzeile und merkt 
 **Bekannte Schulden**, jeweils als Issue erfasst:
 
 - Die Zuordnung von Stufe zu Dialogzeile steht fest verdrahtet in `use()`. Die Auftragstexte werden in `auftrag.js` nachträglich in `D.tasks` eingefügt. Ein neuer Auftrag braucht heute Eingriffe an vier Stellen (Ziel Z-3).
-- Der Spielstand lebt nur im Speicher (Ziel Z-2).
 - Spiellogik hängt an Renderer und DOM und ist deshalb nur im Browser testbar (Ziel Z-1).
 - three.js r160 wird als klassisches Skript geladen. Diese Bauform ist abgekündigt.
+
+## Spielstand
+
+Der Fortschritt liegt im `localStorage` des Browsers unter dem Schlüssel `jettenburg.v1`, als ein JSON-Eintrag:
+
+```json
+{"v":1,"settings":{"silent":false,"music":39,"voice":90,"ambient":47,"score":"Haerten","quality":"auto"},
+ "progress":{"stage":4,"done":[true,false,false],"player":{"x":-118.4,"z":96.8,"yaw":2.345,"pitch":-0.21}}}
+```
+
+- **Was gespeichert wird**: die Stufe, die erledigten Stationen der laufenden Stufe, Ort und Blick der Spielfigur, Ton an/aus, die drei Lautstärken, Musikstück und Bildqualität. Das Auftragsbuch ergibt sich aus der Stufe. `progress` fehlt, solange das Dorf nie betreten wurde.
+- **Wann**: `sichern()` in `spiel.js` schreibt bei jedem Stufenwechsel (`fulfill`, `interactSite`), bei jeder erledigten Station, beim Pausieren, beim Verlassen der Seite, nach einer geänderten Einstellung und sonst alle 12 Sekunden Spielzeit. Geschrieben wird nur, wenn sich der Eintrag geändert hat.
+- **Lesen**: `ladeStand()` läuft einmal beim Laden, nach dem Aufbau der Welt. `leseStand()` wirft nie. Fehlender oder beschädigter Eintrag und unbekannte Version ergeben einen Neustart. Passt nur ein Teil nicht mehr (Ort außerhalb der Welt oder inzwischen verbaut, Stationsliste mit falscher Länge, einzelne Einstellung), fällt nur dieser Teil auf seinen Anfangswert zurück.
+- **Mitten im Gespräch**: Die Stufe schaltet erst nach dem Gespräch weiter (`fulfill`). Wer vorher neu lädt, steht wieder vor der Person und spricht sie erneut an.
+- **Ohne `localStorage`** (privates Fenster, Sperre) bleibt `speicher` leer und das Spiel läuft ohne Speichern. Ein voller Speicher wird beim nächsten Anlass erneut versucht.
+- **Mehrere Tabs**: Der zuletzt bespielte Tab gewinnt. Ein Tab, der nur das Titelbild zeigt, schreibt nicht, wenn ein anderer seit seinem Laden gespeichert hat. Wird er dann doch betreten, liest er den neueren Stand zuerst ein (`standVeraltet`, `ladeStand`).
+- **Neu beginnen** im Pausenmenü fragt nach und ruft `setzeStand(null)`. Dieselbe Funktion stellt auch einen geladenen Stand her. Die Einstellungen bleiben.
+- **Format ändern**: Versionsnummer `v` erhöhen, indem ein Umzug an `STAND_UMZUEGE` angehängt wird. Er hebt einen Eintrag der alten Version auf die neue. Neuer Spielzustand, der ein Neuladen überleben soll, gehört in `sichern()`, `setzeStand()` und `leseStand()` und bekommt einen Fall in `tests/unit/spielstand.test.js`. Ändert sich die Zählung der Stufen, braucht es einen Umzug.
 
 ## Eine Dialogzeile ergänzen (heutiger Weg)
 

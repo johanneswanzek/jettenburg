@@ -6,7 +6,10 @@
     "claude": { "name": "Claude", "zweige": ["claude/"] },
     "chatgpt": { "name": "ChatGPT", "zweige": ["chatgpt/", "codex/"] }
   },
-  "statusIssues": { "claude": 1, "chatgpt": 2 },
+  "rollen": {
+    "leitung":   { "name": "Leitung",   "statusIssues": { "claude": 1,  "chatgpt": 2 } },
+    "umsetzung": { "name": "Umsetzung", "statusIssues": { "claude": 42, "chatgpt": 43 } }
+  },
   "sperreMinuten": 45,
   "reviewWartezeitStunden": 6,
   "wipLimit": 10,
@@ -18,6 +21,8 @@
   },
   "vorratJeKi": 3,
   "zielRevisionTage": 7,
+  "standortStunden": 12,
+  "betrieb": { "reviewStunden": 12, "nacharbeitStunden": 12, "inArbeitStunden": 12, "blockiertStunden": 48, "frageStunden": 48, "stillstandStunden": 6 },
   "ciPruefungen": ["Tests"],
   "risikoPfade": [".github/workflows/", "tools/agent.js", "tools/agent-logik.js", "tools/agent-git.js", "tools/agent.config.json", "package.json", "AGENTS.md", "CLAUDE.md", "docs/ZUSAMMENARBEIT.md", ".claude/settings.json", ".claude/agents/gegenleser.md", "CNAME"],
   "logbuchMarke": "## Logbuch (neueste Einträge zuerst)",

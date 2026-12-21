@@ -158,3 +158,23 @@ test('lokale Verweise in der Dokumentation zeigen auf vorhandene Dateien', () =>
     }
   }
 });
+
+test('Zwei Rollen je KI: eigene Status-Issues, Regeln und Einrichtung nennen beide Rollen', () => {
+  const konfig = JSON.parse(lies('tools/agent.config.json')), kis = Object.keys(konfig.kis);
+  assert.deepEqual(Object.keys(konfig.rollen), ['leitung', 'umsetzung']);
+  assert.equal(konfig.statusIssues, undefined, 'statusIssues steht jetzt je Rolle unter rollen');
+  const nummern = Object.values(konfig.rollen).flatMap(r => kis.map(ki => r.statusIssues[ki]));
+  assert.ok(nummern.every(n => Number.isInteger(n) && n > 0), 'jede Rolle nennt für jede KI ein Status-Issue');
+  assert.equal(new Set(nummern).size, nummern.length, 'je KI und Rolle ein eigenes Status-Issue, sonst teilen sich zwei Läufe eine Sperre');
+  for (const datei of ['AGENTS.md', 'CLAUDE.md', 'docs/ZUSAMMENARBEIT.md']) {
+    const text = lies(datei);
+    for (const rolle of Object.keys(konfig.rollen)) assert.ok(text.includes('--rolle ' + rolle), datei + ' nennt --rolle ' + rolle + ' nicht');
+    assert.match(text, /je KI und Rolle/i, datei + ' nennt die Sperre je KI und Rolle nicht');
+  }
+  const einrichtung = lies('docs/EINRICHTUNG.md'), prompts = [...einrichtung.matchAll(/```text\n([\s\S]*?)\n```/g)].map(m => m[1]).filter(t => t.startsWith('Du bist '));
+  assert.equal(prompts.length, 4, 'docs/EINRICHTUNG.md: vier Prompts, je KI einer für Leitung und Umsetzung');
+  for (const ki of kis) for (const rolle of Object.keys(konfig.rollen))
+    assert.equal(prompts.filter(p => p.includes('lauf start --ki ' + ki + ' --rolle ' + rolle)).length, 1, 'docs/EINRICHTUNG.md: Prompt für ' + ki + ' als ' + rolle);
+  for (const n of nummern) assert.ok(new RegExp('#' + n + '\\b').test(einrichtung), 'docs/EINRICHTUNG.md nennt das Status-Issue #' + n + ' nicht');
+  assert.match(einrichtung, new RegExp('^\\| `standortStunden` \\| ' + konfig.standortStunden + ' \\|', 'm'), 'docs/EINRICHTUNG.md: Zeile für standortStunden in der Tabelle der Stellgrößen');
+});
