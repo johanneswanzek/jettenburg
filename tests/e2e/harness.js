@@ -29,7 +29,8 @@ async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1 }
     ...(mobil ? { hasTouch: true, isMobile: true } : {})
   });
   const page = await context.newPage();
-  const warteAufDateien = verfolgeDateien(page);
+  const ladestand = verfolgeDateien(page);
+  let verbindung;
   const protokoll = { fehler: [], antworten: [], fehlgeschlagen: [] };
   page.on('pageerror', e => protokoll.fehler.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error') protokoll.fehler.push('console.error: ' + m.text()); });
@@ -38,14 +39,22 @@ async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1 }
   await page.goto(web.url, { waitUntil: 'load' });
   await page.waitForFunction(() => !document.getElementById('start').disabled, null, { timeout: 180000 });
   const spiel = {
-    page, protokoll, warteAufDateien,
+    page, protokoll,
     // Bei Audio-Streams darf der Browser laufende Bereichsanfragen wechseln.
     // Abspielbare Daten im Audioelement belegen hier den erfolgreichen Empfang.
-    async geladeneTonspuren() {
-      await page.waitForFunction(() => Object.values(tracks).every(el =>
-        !el.error && el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA));
-      return page.evaluate(() => Object.values(tracks).map(el =>
-        decodeURIComponent(new URL(el.currentSrc).pathname.slice(1))));
+    async warteAufDateien(pfade) {
+      await (verbindung ??= page.exposeFunction('meldeTonspur', ladestand.abspielbar));
+      await page.evaluate(() => {
+        for (const el of Object.values(tracks)) {
+          const melde = () => {
+            if (!el.error && el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA)
+              window.meldeTonspur(decodeURIComponent(new URL(el.currentSrc).pathname.slice(1)));
+          };
+          if (el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) melde();
+          else el.addEventListener('loadeddata', melde, { once: true });
+        }
+      });
+      await ladestand.warte(pfade);
     },
     // Mit JETTENBURG_BILDER=<Ordner> bleibt vom Ende jedes Tests ein Bild zurück. Das CI lädt es bei Fehlschlägen hoch.
     async schliessen() {

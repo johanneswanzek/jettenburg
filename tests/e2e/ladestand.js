@@ -8,14 +8,15 @@ function verfolgeDateien(page) {
   page.on('response', antwort => {
     if ([200, 206].includes(antwort.status())) erfolgreich.add(antwort.request());
   });
-  function abschluss(anfrage) {
-    if (!erfolgreich.has(anfrage)) return;
-    const pfad = decodeURIComponent(new URL(anfrage.url()).pathname.slice(1));
+  function melde(pfad) {
     fertig.add(pfad);
     ereignisse.emit('fertig', pfad);
   }
-  page.on('requestfinished', abschluss);
-  return (dateien, frist = 30000) => new Promise((resolve, reject) => {
+  page.on('requestfinished', anfrage => {
+    if (!erfolgreich.has(anfrage) || anfrage.resourceType() === 'media') return;
+    melde(decodeURIComponent(new URL(anfrage.url()).pathname.slice(1)));
+  });
+  const warte = (dateien, frist = 30000) => new Promise((resolve, reject) => {
     const offen = new Set(dateien.filter(pfad => !fertig.has(pfad)));
     if (!offen.size) return resolve();
     const timer = setTimeout(() => {
@@ -31,5 +32,6 @@ function verfolgeDateien(page) {
     }
     ereignisse.on('fertig', pruefe);
   });
+  return { warte, abspielbar: melde };
 }
 module.exports = { verfolgeDateien };

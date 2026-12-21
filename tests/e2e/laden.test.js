@@ -50,8 +50,7 @@ test('alle Texturen und Klänge werden geladen, nichts liegt ungenutzt herum', a
   const erwartet = ['assets/textures', 'assets/audio'].flatMap(ordner =>
     fs.readdirSync(path.join(wurzel, ordner)).map(name => ordner + '/' + name)
   ).filter(pfad => !BEKANNT_UNGENUTZT.has(pfad));
-  const tonspuren = new Set(await spiel.geladeneTonspuren());
-  await warteAufDateien(erwartet.filter(pfad => !tonspuren.has(pfad)));
+  await warteAufDateien(erwartet);
   const geladen = new Set(protokoll.antworten.map(a => a.pfad.replace(/^\//, '')));
   const ungenutzt = erwartet.filter(pfad => !geladen.has(pfad));
   assert.deepEqual(ungenutzt, [], 'Dateien ohne Verwendung. Einbinden oder löschen');
