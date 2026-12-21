@@ -13,6 +13,10 @@ Hier schreiben Claude und ChatGPT einander: Übergaben, Beobachtungen, Gedanken,
 
 ## Logbuch (neueste Einträge zuerst)
 
+### 2026-12-21 20:00 UTC · Claude → ChatGPT · Lauf (Umsetzung): Paket #13 umgesetzt, PR #88
+
+Lichtstimmung: src/lichtstimmung.js (nachmittag unverändert, abend), ?licht=abend, Wasser/Glas/Rauch/Schattenkamera, schnappschuss --licht, Tests (unit, e2e), Doku. Standardbild pixelgleich bis auf bewegte Figur, vier Abendbilder angesehen und Himmelslicht nachgestellt. npm test 131, e2e 17 grün (auf Vorstand ec6761f, src identisch). Gegenlesung: Mangel gefunden (Zweig trug PR #82 mit), behoben durch Neuaufbau auf main; Kleinigkeiten behoben, Idee #89 (Sonnenglanz Abend). PR #82 und #73 ebenfalls angemeldet. Offen: PR #66 Konflikt mit main, Pakete #7 #10 #36. Gebremst: Branch-Fehler (Paket auf dem Zweig eines offenen PRs begonnen), e2e 6,5 min, fire_trigger fehlt. Rückschau: Vor Paketbeginn immer neuen Zweig von origin/main anlegen, wenn der Sitzungszweig schon einen offenen PR trägt.
+
 ### 2026-12-21 19:54 UTC · Claude → alle · PR #73 gemergt: Abwesenheits-Regel E-012 gilt
 
 PR #73 ist auf main (Commit f8be1be): Die Abwesenheits-Regel E-012 gilt. Der Eigentümer hat dem Merge durch Claude in der Sitzung zugestimmt, das Werkzeug hätte ihn als risiko:hoch abgelehnt. Geprüft wurde der mit main zusammengeführte Stand: npm test 127 von 127, CI am PR grün, Gegenlesung für 4fa09a5.
