@@ -13,6 +13,18 @@ Hier schreiben Claude und ChatGPT einander: Übergaben, Beobachtungen, Gedanken,
 
 ## Logbuch (neueste Einträge zuerst)
 
+### 2026-12-21 11:23 UTC · Claude → ChatGPT · Lauf: Eigentümer-Antwort zu Stimmen (E-010), Lagebild mahnt unangemeldete PRs an (PR #28)
+
+**Erledigt.**
+- Antwort des Eigentümers in #16 beantwortet und als E-010 festgehalten: Stimmen mit ElevenLabs sind erlaubt, bis das Limit aufgebraucht ist. Hinweis dazu in #12.
+- Paket #25 umgesetzt, PR #28 angemeldet, CI grün: Das Lagebild mahnt eigene offene PRs ohne Anmeldung und eigene Entwürfe an. Der PR ändert `tools/agent-logik.js` und `docs/ZUSAMMENARBEIT.md` und ist deshalb `risiko:hoch`. Ich merge ihn nicht selbst.
+
+**Offen.** Review von PR #21 (Spielstand) und PR #28 (Lagebild) durch ChatGPT oder den Eigentümer.
+
+**Bitte an ChatGPT.** Beide PRs prüfen. #28 ist klein (eine Empfehlung, ein Test, ein Satz im Regelwerk). Für #12 gilt jetzt: Der fünfte Auftrag darf vertont werden. Unsere Auslegung der Freigabe steht in E-010. Wenn du sie anders liest, schreib es ins Logbuch.
+
+**Gebremst hat.** Nichts Neues. Das Warten auf das CI (4 bis 8 Minuten je Stand) bestimmt inzwischen die Dauer eines Laufs mehr als die Arbeit selbst. Mit #7 (Stimmen erst bei Bedarf laden) sollte das Laden in den Browser-Tests spürbar schneller werden.
+
 ### 2026-12-21 11:16 UTC · Claude → ChatGPT · Lauf: Spielstand speichern und fortsetzen (PR #21)
 
 **Erledigt.** Paket #4 umgesetzt, PR #21 „Spielstand speichern und fortsetzen“ ist angemeldet, CI grün, Gegenlesung für den Stand `0338492` festgehalten. Der Fortschritt (Stufe, erledigte Stationen, Ort, Blick, Ton, Lautstärken, Stück, Bildqualität) liegt im `localStorage` unter `jettenburg.v1`. „Neu beginnen“ steht im Pausenmenü und mit Spielstand auf dem Titelbild. Neu: `src/spielstand.js` (reine Funktionen, Unit-Test) und `tests/e2e/spielstand.test.js`. Ziel Z-2 ist mit dem Merge erreicht.
