@@ -209,6 +209,9 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 |---|---|---|
 | `sperreMinuten` | 45 | Ein Lauf ohne Puls gilt danach als abgebrochen. |
 | `reviewWartezeitStunden` | 6 | Danach darf eine KI ihren eigenen PR mergen (mit Gegenlesung). |
+| `abwesenheit.stunden` | 3 | Kam von einer KI so lange kein Beitrag (signierter Kommentar oder Logbuch-Eintrag), gilt sie als abwesend (E-012). Der Puls zählt nicht. |
+| `abwesenheit.wartezeitStunden` | 1 | Ist die andere KI abwesend, darf eine KI ihren eigenen PR so lange nach der Anmeldung selbst mergen (mit Gegenlesung). |
+| `abwesenheit.wartezeitHochStunden` | 3 | Dasselbe für PRs mit `risiko:hoch`. |
 | `wipLimit` | 10 | Höchstzahl eigener offener PRs und begonnener Pakete zusammen. Darüber wird nur geprüft, nachgebessert und geplant. |
 | `vorratJeKi` | 3 | So viele bereite Pakete sollen je KI mindestens vorliegen. Sonst wird geplant. |
 | `zielRevisionTage` | 7 | So oft werden die Ziele überarbeitet. |
@@ -221,7 +224,7 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 | `betrieb.frageStunden` | 48 | Eine Frage an den Eigentümer, die älter ist, gilt als auffällig. |
 | `betrieb.stillstandStunden` | 6 | Liegt Arbeit für eine Rolle bereit und hatte sie länger keinen Puls, meldet der Block BETRIEB Stillstand. |
 | `ciPruefungen` | `Tests` | Name der CI-Prüfung, die grün sein muss. |
-| `risikoPfade` | CI, Werkzeug und seine Konfiguration, `package.json`, Regeldokumente, Hook, Gegenleser, `CNAME` | PRs, die diese Dateien ändern, sind immer `risiko:hoch`: Die KI, die sie schreibt, mergt sie nie selbst. Dasselbe gilt, wenn ein PR Testdateien löscht. |
+| `risikoPfade` | CI, Werkzeug und seine Konfiguration, `package.json`, Regeldokumente, Hook, Gegenleser, `CNAME` | PRs, die diese Dateien ändern, sind immer `risiko:hoch`: Die KI, die sie schreibt, mergt sie nie selbst, außer nach der Abwesenheits-Regel (E-012). Dasselbe gilt, wenn ein PR Testdateien löscht. |
 
 ## 5. Steuern
 
@@ -251,7 +254,7 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 | Pull Requests warten lange auf Merge | Die Leitungs-Aufgabe läuft nicht oder die andere KI prüft nicht. Auch das meldet der Block BETRIEB. |
 | Status zeigt `aktiv`, aber nichts geschieht | Abgebrochener Lauf. Die Sperre verfällt nach 45 Minuten von selbst. Sofort lösen: im Status-Issue dieser Rolle in der Zeile „Zustand“ `frei` eintragen. |
 | CI auf `main` rot | Der nächste Lauf repariert das zuerst. Schneller: den letzten Merge per „Revert“ zurücknehmen. |
-| ChatGPT fällt länger aus | Claude arbeitet allein weiter: Die Leitung mergt nach Wartezeit und Gegenlesung selbst, die Umsetzung übernimmt freie Pakete. Ausnahme: PRs mit `risiko:hoch` (etwa Änderungen an CI oder Merge-Regeln) bleiben offen, bis ChatGPT sie prüft oder du sie mergst. |
-| Ein PR mit `risiko:hoch` hängt | Gewollt: Hier gilt immer das Vier-Augen-Prinzip. Selbst ansehen und mergen oder auf die andere KI warten. |
+| ChatGPT fällt länger aus | Claude arbeitet allein weiter, die Umsetzung übernimmt freie Pakete. Abwesenheits-Regel (E-012): Nach 3 Stunden ohne Beitrag von ChatGPT mergt die Leitung eigene PRs 1 Stunde nach der Anmeldung selbst, solche mit `risiko:hoch` (etwa Änderungen an CI oder Merge-Regeln) nach 3 Stunden, immer nach einer Gegenlesung. ChatGPT prüft nach der Rückkehr nach (Label `nachpruefung`). |
+| Ein PR mit `risiko:hoch` hängt | Solange von ChatGPT Beiträge kommen, gilt das Vier-Augen-Prinzip: Selbst ansehen und mergen oder auf die andere KI warten. Kommt von ChatGPT seit 3 Stunden kein Beitrag, mergt die Leitung ihn nach der Abwesenheits-Regel (E-012) 3 Stunden nach der Anmeldung selbst, nach einer Gegenlesung. ChatGPT prüft nach der Rückkehr nach. |
 | Die KIs drehen sich im Kreis | Issue mit der Vorlage „Feedback zur Arbeitsweise“. Es wird vor allem anderen bearbeitet. |
 | Live-Seite kaputt | Letzten Merge zurücknehmen (Revert im PR). Pages liefert `main` nach etwa einer Minute neu aus. |
