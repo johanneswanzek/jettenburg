@@ -70,7 +70,12 @@ node tools/schnappschuss.js --ort 0 --ohne-anzeigen --out /tmp/kirche.png
 node tools/schnappschuss.js --person 3                           # Nahaufnahme einer Bewohnerin
 node tools/schnappschuss.js --x -36 --z -14 --yaw -0.9 --warte 3 # freie Position
 node tools/schnappschuss.js --mobil --breite 390 --hoehe 844     # Handy-Hochformat
+node tools/schnappschuss.js --ort 7 --qualitaet hoch --ohne-anzeigen --out ../bilder/hoch.png   # Qualität: hoch, auto (Vorgabe), niedrig
+node tools/schnappschuss.js --referenz ../referenz               # alle festen Ansichten aus tools/referenzansichten.json in voller Qualität
+node tools/schnappschuss.js --referenz ../referenz --nur kirche,person-nah   # nur diese Ansichten
 ```
+
+Ohne Grafikkarte regelt das Spiel bei `auto` die Auflösung weit herunter, die Bilder sind dann grob gerastert. Über Kanten, Material und Licht urteilst du nur an Bildern mit `--qualitaet hoch`. Der Referenzlauf schreibt `ORDNER/<name>.png` je Eintrag, blendet die Anzeigen aus und braucht ohne Grafikkarte rund eine Minute je Ansicht. Der Ordner muss außerhalb des Repos liegen, sonst bricht der Befehl ab. Neue Ansichten kommen in `tools/referenzansichten.json` (`name` und genau eine Ortsangabe: `ort`, `person` oder `x` und `z` mit `yaw` und `pitch`), ein statischer Test prüft die Liste.
 
 Bei sichtbaren Änderungen gehört ein Vorher-Nachher-Paar in den PR. Bilder werden nicht ins Repo eingecheckt, sondern im PR beschrieben oder dort hochgeladen. Einzige Ausnahme ist das Titelbild der README in `docs/bilder/`.
 

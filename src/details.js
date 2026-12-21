@@ -101,9 +101,9 @@ function contactMap(){
 }
 function atmosphere(){
  let png=canvas(128,128,g=>{let grad=g.createRadialGradient(64,64,0,64,64,63);grad.addColorStop(0,'#fff');grad.addColorStop(.4,'#ffffff90');grad.addColorStop(1,'#ffffff00');g.fillStyle=grad;g.fillRect(0,0,128,128)});
- const haze=new T.SpriteMaterial({map:png,color:0xdbd6c6,opacity:.08,transparent:true,depthWrite:false});
+ const haze=new T.SpriteMaterial({map:png,color:STIMMUNGEN[stimmungName].rauchFarbe,opacity:.08,transparent:true,depthWrite:false});
  for(let o of smoke.sort((a,b)=>a.lengthSq()-b.lengthSq()).slice(0,9))for(let k=0;k<5;k++){
-  const m=new T.Sprite(haze.clone());scene.add(m);animated.push(t=>{
+  const m=new T.Sprite(haze.clone());rauchStoffe.push(m.material);scene.add(m);animated.push(t=>{
    let f=(t*.081+k/5)%1;m.position.copy(o).add(V(f*f*6+.34*sin(f*7),f*7,-f*1.3));
    m.scale.setScalar(.6+f*4);m.material.opacity=.19*(1-f)
   })

@@ -14,8 +14,9 @@ function ladePlaywright() {
 // WebGL 2 ohne Grafikkarte über SwiftShader. Autoplay erlaubt, damit der Klang wie nach einem Klick startet.
 const ARGUMENTE = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
 
+// `abfrage` hängt einen Abfrageteil an die Adresse, etwa '?licht=abend'.
 // `vorab` ist ein Skript, das vor jedem Laden der Seite im Browser läuft, etwa um einen Spielstand unterzuschieben.
-async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1, vorab = null } = {}) {
+async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1, vorab = null, abfrage = '' } = {}) {
   const { chromium } = ladePlaywright();
   const web = await starte();
   let browser;
@@ -39,7 +40,7 @@ async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1, 
   page.on('requestfailed', r => protokoll.fehlgeschlagen.push({ pfad: decodeURIComponent(new URL(r.url()).pathname), grund: r.failure()?.errorText || '' }));
   const bereit = () => page.waitForFunction(() => !document.getElementById('start').disabled, null, { timeout: 180000 });
   // Im CI braucht der Aufbau des Dorfs mitunter länger als die 30 Sekunden, die Playwright einer Navigation sonst gibt.
-  await page.goto(web.url, { waitUntil: 'load', timeout: 180000 });
+  await page.goto(web.url + abfrage, { waitUntil: 'load', timeout: 180000 });
   await bereit();
   const spiel = {
     page, protokoll,
