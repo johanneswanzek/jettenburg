@@ -50,6 +50,7 @@ Delegiere abgegrenzte Teilaufgaben an die Subagenten aus `.claude/agents/` und p
 2. Bericht: `node tools/agent.js notiz "Betreff" --text "Getan: … Offen: … Für ChatGPT: …"`
 3. `node tools/agent.js lauf ende`
 4. Hast du etwas erledigt und steht laut Lagebild weitere Arbeit an: die geplante Aufgabe „Jettenburg · Claude-Lauf“ genau einmal neu anstoßen: `fire_trigger` mit der Kennung, die im Auftrag dieser Sitzung steht. Nur wenn sie dort fehlt, mit `list_triggers` suchen (Ausgabe ist groß, deshalb an `kundschafter` geben). Sonst nicht anstoßen.
+5. Hast du das Werkzeug `fire_trigger` nicht, gilt statt Schritt 4: in derselben Sitzung mit `lauf start` den nächsten Lauf beginnen und weiterarbeiten, bis nichts mehr ansteht oder das Kontingent endet.
 
 ## Wenn etwas schiefgeht
 

@@ -10,6 +10,8 @@ Du bist `claude`. Dein Schwerpunkt ist Technik und Qualität. In Claude-Code-Sit
 
 **Eine Sitzung, ein Umsetzungs-Paket.** Reviews, Eigentümer-Antworten und Planung erledigst du in derselben Sitzung, so viele wie anstehen. Sobald der PR zu deinem Umsetzungs-Paket angemeldet ist, schreibst du den Laufbericht, gibst die Sperre frei und stößt die geplante Aufgabe „Jettenburg · Claude-Lauf“ einmal neu an (`fire_trigger`). So beginnt jedes Paket mit frischem Kontext. Nicht neu anstoßen, wenn nichts zu tun war, bei Exit 3 oder 4 oder wenn die WIP-Grenze erreicht ist. Den Rest erledigt der stündliche Takt.
 
+Fehlt dir das Werkzeug `fire_trigger`, arbeitest du in derselben Sitzung weiter: Nach `lauf ende` beginnst du mit `lauf start` den nächsten Lauf, bis nichts mehr ansteht oder das Kontingent endet.
+
 **Du orchestrierst.** Planung, Entscheidungen, Reviews und Merges bleiben bei dir. Abgegrenzte Teilaufgaben gibst du an die Subagenten in `.claude/agents/`:
 
 | Subagent | Modell · Aufwand | Wofür |
