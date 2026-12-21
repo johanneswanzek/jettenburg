@@ -23,8 +23,8 @@ const ENTSCHEIDUNGEN = ['# Entscheidungen', '', konfig.entscheidungsMarke, '', '
 // Die Endpunkte: [Methode, Muster auf dem Pfad hinter repos/<eigentümer>/<repo>, Antwort]. Antwort: [Statuscode, JSON oder null].
 const ROUTEN = [
   ['GET', /^\/issues$/, (a, m, q) => {
-    const zustand = q.get('state') || 'open', labels = (q.get('labels') || '').split(',').filter(Boolean);
-    return [200, seite([...a.issues.values()].filter(i => (zustand === 'all' || i.state === zustand) && labels.every(l => i.labels.includes(l)))
+    const zustand = q.get('state') || 'open', labels = (q.get('labels') || '').split(',').filter(Boolean), seit = q.has('since') ? Date.parse(q.get('since')) : -Infinity;
+    return [200, seite([...a.issues.values()].filter(i => (zustand === 'all' || i.state === zustand) && labels.every(l => i.labels.includes(l)) && Date.parse(i.updated_at) >= seit)
       .sort((x, y) => y.nummer - x.nummer).map(i => a.issueJson(i)), q)];
   }],
   ['POST', /^\/issues$/, (a, m, q, body) => [201, a.issueJson(a.issues.get(a.neuesIssue({ titel: body.title, body: body.body, labels: body.labels })))]],
@@ -34,7 +34,8 @@ const ROUTEN = [
   }],
   ['GET', /^\/issues\/(\d+)$/, (a, m) => a.mitIssue(m[1], i => [200, a.issueJson(i)])],
   ['PATCH', /^\/issues\/(\d+)$/, (a, m, q, body) => a.mitIssue(m[1], i => {
-    for (const feld of ['title', 'body', 'state']) if (body[feld] !== undefined) i[feld] = body[feld];
+    for (const feld of ['title', 'body']) if (body[feld] !== undefined) i[feld] = body[feld];
+    if (body.state) a.setzeZustand(i, body.state);
     return [200, a.issueJson(i)];
   })],
   ['GET', /^\/issues\/(\d+)\/comments$/, (a, m, q) => a.mitIssue(m[1], i => [200, seite(a.kommentare.filter(k => k.nummer === i.nummer).map(k => a.kommentarJson(k)), q)])],
@@ -56,22 +57,27 @@ const ROUTEN = [
     a.dateien.set(nummer, a.geaenderteDateien(sha, a.refs.get(HAUPT)).map(filename => ({ filename, status: 'modified' })));
     return [201, a.prJson(a.issues.get(nummer))];
   }],
-  ['GET', /^\/pulls\/comments$/, () => [200, []]],
+  ['GET', /^\/pulls\/comments$/, (a, m, q) => {
+    const richtung = q.get('direction') === 'asc' ? 1 : -1;
+    return [200, seite([...a.zeilenkommentare].sort((x, y) => richtung * (Date.parse(x.created_at) - Date.parse(y.created_at) || x.id - y.id)).map(k => a.zeilenkommentarJson(k)), q)];
+  }],
   ['GET', /^\/pulls\/(\d+)$/, (a, m) => a.mitPr(m[1], i => [200, a.prJson(i)])],
-  ['PATCH', /^\/pulls\/(\d+)$/, (a, m, q, body) => a.mitPr(m[1], i => { if (body.state) i.state = body.state; return [200, a.prJson(i)]; })],
+  ['PATCH', /^\/pulls\/(\d+)$/, (a, m, q, body) => a.mitPr(m[1], i => { if (body.state) a.setzeZustand(i, body.state); return [200, a.prJson(i)]; })],
   ['PUT', /^\/pulls\/(\d+)\/merge$/, (a, m, q, body) => a.mitPr(m[1], i => {
     const fehler = a.mergeFehler.shift();
     if (fehler) return [fehler, { message: 'Pull Request is not mergeable' }];
     if (i.state !== 'open') return [405, { message: 'Pull Request is not mergeable' }];
     if (body.sha && body.sha !== i.pull.sha) return [409, { message: 'Head branch was modified. Review and try the merge again.' }];
     a.uebernehme(i);
-    i.state = 'closed'; i.pull.gemergt = true;
+    a.setzeZustand(i, 'closed'); i.pull.gemergt = true;
     a.merges.push({ nummer: i.nummer, sha: i.pull.sha, methode: body.merge_method, titel: body.commit_title });
     return [200, { merged: true, sha: a.refs.get(HAUPT) }];
   })],
   ['GET', /^\/pulls\/(\d+)\/files$/, (a, m, q) => a.mitPr(m[1], i => [200, seite(a.dateien.get(i.nummer) || [], q)])],
-  ['GET', /^\/pulls\/(\d+)\/comments$/, (a, m) => a.mitPr(m[1], () => [200, []])],
-  ['GET', /^\/pulls\/(\d+)\/reviews$/, (a, m) => a.mitPr(m[1], () => [200, []])],
+  ['GET', /^\/pulls\/(\d+)\/comments$/, (a, m, q) => a.mitPr(m[1], i => [200, seite(a.zeilenkommentare.filter(k => k.nummer === i.nummer).map(k => a.zeilenkommentarJson(k)), q)])],
+  // Wie bei GitHub in zeitlicher Reihenfolge, ältestes zuerst.
+  ['GET', /^\/pulls\/(\d+)\/reviews$/, (a, m, q) => a.mitPr(m[1], i => [200, seite(a.reviews.filter(r => r.nummer === i.nummer)
+    .sort((x, y) => Date.parse(x.submitted_at) - Date.parse(y.submitted_at) || x.id - y.id).map(r => ({ id: r.id, user: { login: r.login }, body: r.body, state: r.state, submitted_at: r.submitted_at })), q)])],
 
   ['GET', /^\/commits$/, (a, m, q) => {
     const spitze = a.refs.get(q.get('sha') || HAUPT);
@@ -120,7 +126,7 @@ const ROUTEN = [
 
 class Attrappe {
   constructor() {
-    this.issues = new Map(); this.kommentare = []; this.ereignisse = new Map();
+    this.issues = new Map(); this.kommentare = []; this.ereignisse = new Map(); this.zeilenkommentare = []; this.reviews = [];
     this.commits = new Map(); this.pruefungen = new Map(); this.refs = new Map(); this.baeume = new Map();
     this.dateien = new Map(); this.mainVerlauf = [];
     this.anfragen = []; this.unbekannt = []; this.defekt = []; this.merges = [];
@@ -136,6 +142,8 @@ class Attrappe {
         this.neuesIssue({ titel: 'Lauf-Status ' + konfig.kis[ki].name + ' · ' + konfig.rollen[rolle].name, labels: ['ki-status'], body: L.schreibeStatus({ ki, rolle, zustand: 'frei', notiz: 'Noch kein Lauf' }, konfig) });
       }
     this.naechste = 3;
+    // Der Normalfall: Von beiden KIs kam vor kurzem ein Beitrag. Abwesenheit (E-012) stellen Tests mit letzterBeitrag her.
+    for (const ki of Object.keys(konfig.kis)) this.beitrag(ki, 0.25);
   }
 
   // ---------- Server ----------
@@ -190,7 +198,7 @@ class Attrappe {
   // ---------- Darstellung wie bei GitHub ----------
   issueJson(i) {
     return {
-      number: i.nummer, title: i.title, body: i.body, state: i.state, user: i.user, created_at: i.created_at,
+      number: i.nummer, title: i.title, body: i.body, state: i.state, user: i.user, created_at: i.created_at, updated_at: i.updated_at, closed_at: i.closed_at,
       labels: i.labels.map(name => ({ name })), comments: this.kommentare.filter(k => k.nummer === i.nummer).length,
       ...(i.pull ? { pull_request: { url: 'https://api.github.com' + WURZEL + '/pulls/' + i.nummer } } : {})
     };
@@ -202,6 +210,7 @@ class Attrappe {
     };
   }
   kommentarJson(k) { return { id: k.id, issue_url: 'https://api.github.com' + WURZEL + '/issues/' + k.nummer, user: { login: k.login }, body: k.body, created_at: k.created_at }; }
+  zeilenkommentarJson(k) { return { id: k.id, pull_request_url: 'https://api.github.com' + WURZEL + '/pulls/' + k.nummer, user: { login: k.login }, body: k.body, created_at: k.created_at }; }
 
   // ---------- Git-Zustand ----------
   commit(zweig, { baum, vorStunden = 0 }) {
@@ -236,7 +245,8 @@ class Attrappe {
   // ---------- Hilfen für den Ausgangszustand ----------
   neuesIssue({ titel = 'Probe', body = '', labels = [], login = EIGENTUEMER, vorStunden = 0, labelVorStunden = vorStunden, pull = null } = {}) {
     const nummer = this.naechste++;
-    this.issues.set(nummer, { nummer, title: titel, body, state: 'open', labels: [], user: { login }, created_at: zeit(Date.now() - vorStunden * STUNDE), pull });
+    const t = zeit(Date.now() - vorStunden * STUNDE);
+    this.issues.set(nummer, { nummer, title: titel, body, state: 'open', labels: [], user: { login }, created_at: t, updated_at: t, closed_at: null, pull });
     this.ereignisse.set(nummer, []);
     for (const name of labels) this.labelDazu(nummer, name, Date.now() - labelVorStunden * STUNDE);
     return nummer;
@@ -248,10 +258,40 @@ class Attrappe {
     this.ereignisse.get(nummer).push({ event: 'labeled', label: { name }, created_at: zeit(wann) });
   }
   labels(nummer) { return [...this.issues.get(nummer).labels]; }
+  // Wie bei GitHub rückt jede Änderung updated_at vor. Danach filtert der Parameter since.
+  beruehrt(nummer, t = zeit(Date.now())) { const i = this.issues.get(nummer); if (i && Date.parse(t) > Date.parse(i.updated_at)) i.updated_at = t; }
+  setzeZustand(i, zustand, vorStunden = 0) {
+    const t = zeit(Date.now() - vorStunden * STUNDE);
+    if (zustand === 'closed' && i.state !== 'closed') i.closed_at = t;
+    if (zustand === 'open') i.closed_at = null;
+    i.state = zustand;
+    this.beruehrt(i.nummer, t);
+  }
   kommentar(nummer, login, body, vorStunden = 0) {
     const k = { id: ++this.zaehler, nummer, login, body, created_at: zeit(Date.now() - vorStunden * STUNDE) };
     this.kommentare.push(k);
+    this.beruehrt(nummer, k.created_at);
     return k;
+  }
+  zeilenkommentar(nummer, login, body, vorStunden = 0) {
+    const k = { id: ++this.zaehler, nummer, login, body, created_at: zeit(Date.now() - vorStunden * STUNDE) };
+    this.zeilenkommentare.push(k);
+    this.beruehrt(nummer, k.created_at);
+    return k;
+  }
+  review(nummer, login, body, { vorStunden = 0, state = 'COMMENTED' } = {}) {
+    const r = { id: ++this.zaehler, nummer, login, body, state, submitted_at: zeit(Date.now() - vorStunden * STUNDE) };
+    this.reviews.push(r);
+    this.beruehrt(nummer, r.submitted_at);
+    return r;
+  }
+  // Ein Beitrag einer KI im Sinne der Abwesenheits-Regel (E-012): ein signierter Kommentar des Eigentümerkontos, hier im Status-Issue ihrer Leitung.
+  beitrag(ki, vorStunden = 0, nummer = konfig.rollen.leitung.statusIssues[ki]) { return this.kommentar(nummer, EIGENTUEMER, signiert('Beitrag', ki), vorStunden); }
+  // Entfernt alle signierten Kommentare, Zeilenkommentare und Reviews dieser KI und legt, außer bei null, einen Beitrag vor vorStunden an.
+  letzterBeitrag(ki, vorStunden) {
+    const fremd = b => L.signiertVon(b.body) !== ki;
+    this.kommentare = this.kommentare.filter(fremd); this.zeilenkommentare = this.zeilenkommentare.filter(fremd); this.reviews = this.reviews.filter(fremd);
+    return vorStunden === null ? null : this.beitrag(ki, vorStunden);
   }
   // Ein offenes Issue mit Label pause: Not-Aus.
   setzePause() { return this.neuesIssue({ titel: 'Pause', labels: ['pause'], body: 'Halt.' }); }
@@ -306,4 +346,4 @@ class Attrappe {
 
 async function starteAttrappe() { return new Attrappe().starte(); }
 
-module.exports = { starteAttrappe, LOGBUCH, ENTSCHEIDUNGEN };
+module.exports = { starteAttrappe, signiert, LOGBUCH, ENTSCHEIDUNGEN };
