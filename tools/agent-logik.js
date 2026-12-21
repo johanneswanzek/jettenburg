@@ -9,7 +9,7 @@ const ANHANG = /^(?:[-_*]{3,}|<?https?:\/\/\S+>?|\[[^\]]*\]\(https?:\/\/[^)\s]+\
 // Kommentare, die das Werkzeug als Urteil schreibt. Sie sind keine Antwort an den Eigentümer.
 const URTEIL = /^\s*\*\*(?:REVIEW: |GEGENLESUNG)/;
 // Schalter ohne Wert. Sie dürfen das folgende Wort der Aufrufzeile nicht verschlucken.
-const SCHALTER = new Set(['selbst', 'notfall', 'freigabe', 'aenderungen', 'auto', 'idee', 'frage', 'json']);
+const SCHALTER = new Set(['selbst', 'notfall', 'freigabe', 'aenderungen', 'auto', 'idee', 'frage', 'json', 'bereit']);
 
 function leseAufruf(roh) {
   const opt = {}, worte = [];
@@ -82,6 +82,80 @@ function signiertVon(text) {
   while (zeilen.length && (ANHANG.test(zeilen.at(-1)) || FUSSZEILE.test(zeilen.at(-1)))) fuss = FUSSZEILE.test(zeilen.pop()) || fuss;
   const treffer = SIGNATUR.exec(zeilen.at(-1) || '');
   return treffer ? treffer[1].toLowerCase() : fuss ? 'claude' : null;
+}
+
+// ---------- Paket-Standard (docs/ZUSAMMENARBEIT.md, Abschnitt 3, Vorlage docs/PAKETVORLAGE.md) ----------
+// Schneidet Signatur und die vom GitHub-Zugang angehängte Fußzeile ab. Sie gehören nicht zum Paket und zählen nicht zur Länge.
+function ohneSignatur(text) {
+  const zeilen = String(text || '').split(/\r?\n/), leer = () => { while (zeilen.length && !zeilen.at(-1).trim()) zeilen.pop(); };
+  leer();
+  while (zeilen.length && (FUSSZEILE.test(zeilen.at(-1).trim()) || ANHANG.test(zeilen.at(-1).trim()))) { zeilen.pop(); leer(); }
+  if (zeilen.length && SIGNATUR.test(zeilen.at(-1).trim())) zeilen.pop();
+  return zeilen.join('\n').trim();
+}
+
+// Zerlegt Markdown an den Überschriften der Ebene 2 und 3. Zitate (> ## …) und Codeblöcke beenden keinen Abschnitt:
+// So bleibt ein angehängter Wortlaut des Eigentümers oder eine zitierte Vorlage ohne Einfluss auf die Prüfung.
+// Ergebnis: Name in Kleinbuchstaben → Inhalt. Kommt ein Name doppelt vor, gilt der erste.
+function abschnitte(text) {
+  const karte = new Map();
+  let aktuell = null, zaun = null;
+  for (const zeile of String(text || '').split(/\r?\n/)) {
+    const zaunZeile = /^\s*(```|~~~)/.exec(zeile)?.[1];
+    if (zaunZeile && (!zaun || zaunZeile === zaun)) zaun = zaun ? null : zaunZeile;
+    const kopf = !zaun && !zaunZeile && /^ {0,3}#{2,3}\s+(.+?)(?:\s+#+)?\s*$/.exec(zeile);
+    if (kopf) {
+      const name = kopf[1].trim().toLowerCase();
+      aktuell = [];
+      if (!karte.has(name)) karte.set(name, aktuell);
+    } else if (aktuell) aktuell.push(zeile);
+  }
+  return new Map([...karte].map(([name, zeilen]) => [name, zeilen.join('\n').trim()]));
+}
+
+const PRUEFPUNKT = /^\s*[-*]\s+\[[ xX]\]\s+\S/gm;
+// Eine Datei des Repos in Backticks: Pfad mit Endung. Bezeichner wie `e.body` oder Befehle mit Leerzeichen zählen nicht.
+const DATEI = /^(?:[\w.-]+\/)*[\w-][\w.-]*\.(?:js|mjs|cjs|json|md|html|css|ya?ml|txt|webp|png|jpe?g|mp3|woff2|sh)$/i;
+
+// Genügt ein Paket dem Mindestmaß? Liefert je Lücke einen Satz, eine leere Liste heißt ja.
+// Geprüft wird nur die Form. Ob der Inhalt trägt, bleibt ein Urteil (docs/PAKETVORLAGE.md, „Ausführlich heißt“).
+function paketLuecken(text, konfig) {
+  const std = konfig.paketStandard, rein = ohneSignatur(text), teile = abschnitte(rein), luecken = [];
+  const inhalt = name => teile.get(name.toLowerCase());
+  for (const name of std.abschnitte)
+    if (inhalt(name) === undefined) luecken.push('Abschnitt „' + name + '“ fehlt');
+    else if (!inhalt(name)) luecken.push('Abschnitt „' + name + '“ ist leer');
+  // Die Regeln für einzelne Abschnitte greifen erst, wenn es den Abschnitt gibt. Sonst stünde dieselbe Lücke doppelt da.
+  const punkte = (inhalt('Abnahme')?.match(PRUEFPUNKT) || []).length;
+  if (inhalt('Abnahme') && punkte < std.abnahmePunkte) luecken.push('Abnahme hat ' + punkte + ' prüfbare Punkte (- [ ] …), verlangt sind mindestens ' + std.abnahmePunkte);
+  const fundstellen = [inhalt('Ausgangslage'), inhalt('Umsetzung')].filter(Boolean);
+  if (fundstellen.length && !fundstellen.some(t => [...t.matchAll(/`([^`\s]+)`/g)].some(m => DATEI.test(m[1]))))
+    luecken.push('Ausgangslage und Umsetzung nennen keine Datei (in Backticks, zum Beispiel `src/auftraege.js` oder `index.html`)');
+  const umsetzer = inhalt('Umsetzer');
+  // Kleingeschriebene Namen sind Subagenten und gelten nur genau so. Sonst erfüllte das deutsche Wort „Umsetzer“ die Regel.
+  const nennt = name => new RegExp('(^|[^\\wäöüß])' + name + '(?![\\wäöüß])', name === name.toLowerCase() ? '' : 'i').test(umsetzer);
+  if (umsetzer && !std.umsetzer.some(nennt))
+    luecken.push('Abschnitt „Umsetzer“ nennt keinen der Namen ' + std.umsetzer.join(', '));
+  if (rein.length < std.mindestZeichen) luecken.push('Text hat ' + rein.length + ' Zeichen, verlangt sind mindestens ' + std.mindestZeichen);
+  return luecken;
+}
+
+// Beim Ausarbeiten wird der Text eines Issues ersetzt. Was der Eigentümer selbst geschrieben hat, darf dabei nicht verloren gehen:
+// Ein unsignierter Text wird als Zitat angehängt, ein schon früher angehängter Wortlaut wird unverändert übernommen.
+const WORTLAUT = 'Wortlaut des Eigentümers';
+function wortlautDesEigentuemers(alt) {
+  const text = String(alt || '').trim(), frueher = abschnitte(ohneSignatur(text)).get(WORTLAUT.toLowerCase());
+  if (frueher) return { abschnitt: '## ' + WORTLAUT + '\n\n' + frueher, eigentuemer: true };
+  if (!text || signiertVon(text)) return { abschnitt: null, eigentuemer: false };
+  return { abschnitt: '## ' + WORTLAUT + '\n\n' + text.split(/\r?\n/).map(z => z.trim() ? '> ' + z : '>').join('\n'), eigentuemer: true };
+}
+
+// Neuer Text eines Pakets beim Ausarbeiten, ohne Signatur. Der Wortlaut des Eigentümers aus dem alten Text kommt ans Ende,
+// es sei denn, der neue Text enthält den Abschnitt schon selbst.
+function ausgearbeitet(alt, neu) {
+  const text = String(neu || '').trim(), wortlaut = wortlautDesEigentuemers(alt);
+  const schonDa = abschnitte(text).has(WORTLAUT.toLowerCase());
+  return { text: wortlaut.abschnitt && !schonDa ? text + '\n\n' + wortlaut.abschnitt : text, eigentuemer: wortlaut.eigentuemer };
 }
 
 // Fasst alle Beiträge (Kommentare, Zeilenkommentare, Reviews) je Issue oder PR zusammen.
@@ -213,13 +287,21 @@ function empfehlungen(lage, ich, konfig) {
 
   const wip = meine.length + inArbeit.filter(i => !mitPr.has(i.nummer)).length;
   const frei = i => i.labels.includes('bereit') && !i.labels.includes('in-arbeit') && !i.labels.includes('blockiert') && !i.extern;
+  // Unfertig ist ein Paket, das dem Paket-Standard nicht genügt. Ohne Feld luecken gilt es als fertig.
+  const fertig = i => !(i.luecken && i.luecken.length);
   const rang = i => i.labels.includes('eigentuemer') ? 0 : 1;
-  const bereit = lage.issues.filter(i => frei(i) && (i.ki === ich || i.ki === null))
+  const meinVorrat = lage.issues.filter(i => frei(i) && (i.ki === ich || i.ki === null))
     .sort((a, b) => rang(a) - rang(b) || prio(a.labels) - prio(b.labels) || (a.ki === ich ? 0 : 1) - (b.ki === ich ? 0 : 1) || a.nummer - b.nummer);
+  const bereit = meinVorrat.filter(fertig);
+  // Ausarbeiten ist Planung, keine Umsetzung. Es steht deshalb vor der WIP-Grenze und bleibt auch bei erreichter Grenze stehen.
+  for (const i of meinVorrat.filter(i => !fertig(i)).slice(0, 5))
+    dazu('ausarbeiten', 'Paket #' + i.nummer + ' „' + i.titel + '“ trägt bereit, genügt aber dem Paket-Standard nicht (' + i.luecken.slice(0, 3).join('; ') + (i.luecken.length > 3 ? '; …' : '') +
+      '). Nach docs/PAKETVORLAGE.md ausarbeiten, dann `paket ausarbeiten ' + i.nummer + ' --datei paket.md`.', i.nummer);
   if (wip >= konfig.wipLimit) dazu('wip', 'WIP-Grenze erreicht (' + wip + '/' + konfig.wipLimit + ' eigene offene PRs/Pakete). Kein neues Paket beginnen. Stattdessen planen, spieltesten, Issues schärfen.');
   else for (const i of bereit.slice(0, 5)) dazu('paket', 'Paket #' + i.nummer + ' „' + i.titel + '“ übernehmen (prio ' + (prio(i.labels) === 9 ? '–' : prio(i.labels)) + (i.ki === ich ? ', dir zugewiesen' : ', frei') + (rang(i) === 0 ? ', vom Eigentümer' : '') + ').', i.nummer);
 
-  const bereitDu = lage.issues.filter(i => frei(i) && (i.ki === du || i.ki === null)).length;
+  // Der Vorrat zählt nur, was sich übernehmen lässt. Unfertige Pakete füllen ihn nicht.
+  const bereitDu = lage.issues.filter(i => frei(i) && fertig(i) && (i.ki === du || i.ki === null)).length;
   if (bereit.length < konfig.vorratJeKi || bereitDu < konfig.vorratJeKi)
     dazu('planen', 'Vorrat auffüllen: bereit für dich ' + bereit.length + ', für ' + konfig.kis[du].name + ' ' + bereitDu + ' (Soll je ' + konfig.vorratJeKi + '). Spieltest machen, Ziele prüfen, neue Pakete als Issues anlegen.');
   if (lage.zieleAlterTage !== null && lage.zieleAlterTage >= konfig.zielRevisionTage)
@@ -256,4 +338,4 @@ function baumWarnung({ kopf, zweig, prKopf, prZweig }) {
 
 const zeitstempel = d => d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
-module.exports = { leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, sperreZustand, signiertVon, gespraeche, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, stunden, prio, sauber };
+module.exports = { leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, sperreZustand, signiertVon, paketLuecken, wortlautDesEigentuemers, ausgearbeitet, gespraeche, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, stunden, prio, sauber };

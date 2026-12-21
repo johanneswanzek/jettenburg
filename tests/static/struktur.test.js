@@ -111,6 +111,41 @@ test('CI, Werkzeug und Claude-Konfiguration passen zusammen', () => {
   }
 });
 
+test('Paketvorlage und Regeln nennen die Abschnitte des Paket-Standards', () => {
+  const { paketStandard } = JSON.parse(lies('tools/agent.config.json'));
+  const vorlage = /```markdown\n([\s\S]*?)\n```/.exec(lies('docs/PAKETVORLAGE.md'))?.[1] || '';
+  assert.deepEqual([...vorlage.matchAll(/^## (.+)$/gm)].map(m => m[1].trim()), paketStandard.abschnitte, 'docs/PAKETVORLAGE.md: Überschriften der Vorlage weichen von paketStandard.abschnitte ab');
+  const abnahme = vorlage.split(/^## /m).find(teil => teil.startsWith('Abnahme\n')) || '';
+  assert.ok((abnahme.match(/^\s*[-*] \[[ xX]\] /gm) || []).length >= paketStandard.abnahmePunkte, 'die Abnahme der Vorlage hat weniger als ' + paketStandard.abnahmePunkte + ' Punkte');
+  const regeln = lies('docs/ZUSAMMENARBEIT.md');
+  for (const name of paketStandard.abschnitte) assert.ok(regeln.includes(name), 'docs/ZUSAMMENARBEIT.md nennt den Abschnitt ' + name + ' nicht');
+  for (const name of paketStandard.umsetzer) assert.ok(vorlage.includes(name), 'die Vorlage nennt den Umsetzer ' + name + ' nicht');
+});
+
+test('Wer Dateien ändern darf, läuft mit Sonnet oder Opus', () => {
+  const agenten = liste('.claude/agents');
+  assert.ok(agenten.length >= 2);
+  for (const datei of agenten) {
+    const kopf = /^---\n([\s\S]*?)\n---/.exec(lies('.claude/agents/' + datei))?.[1] || '';
+    const werkzeuge = /^tools:(.*)$/m.exec(kopf)?.[1] || '', modell = /^model:\s*(\S+)/m.exec(kopf)?.[1];
+    // Ohne Kopfzeile tools: erbt ein Subagent alle Werkzeuge, also auch Edit und Write.
+    if (!/^tools:/m.test(kopf) || /\b(Edit|Write)\b/.test(werkzeuge))
+      assert.ok(['sonnet', 'opus'].includes(modell), datei + ' darf Dateien ändern und läuft mit ' + modell + '. Vorgabe des Eigentümers: Umsetzung nur mit Sonnet oder Opus');
+  }
+});
+
+test('Doku nennt die eingestellte WIP-Grenze', () => {
+  const { wipLimit } = JSON.parse(lies('tools/agent.config.json'));
+  const regel = /Höchstens (\d+) eigene offene PRs/.exec(lies('docs/ZUSAMMENARBEIT.md'));
+  assert.ok(regel, 'docs/ZUSAMMENARBEIT.md: Satz „Höchstens N eigene offene PRs“ fehlt');
+  assert.equal(Number(regel[1]), wipLimit, 'docs/ZUSAMMENARBEIT.md, Regel WIP-Grenze');
+  for (const datei of ['docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md']) {
+    const zeilen = [...lies(datei).matchAll(/^\| `wipLimit` \| (\d+) \|/gm)];
+    assert.ok(datei === 'docs/ZUSAMMENARBEIT.md' || zeilen.length, datei + ': Zeile für wipLimit in der Tabelle fehlt');
+    for (const [, wert] of zeilen) assert.equal(Number(wert), wipLimit, datei + ', Tabelle der Stellgrößen');
+  }
+});
+
 test('lokale Verweise in der Dokumentation zeigen auf vorhandene Dateien', () => {
   // Logbuch und Entscheidungen sind Protokolle. Ihre alten Einträge dürfen auf Dateien zeigen, die es nicht mehr gibt.
   const dokumente = ['AGENTS.md', 'CLAUDE.md', 'README.md', ...liste('docs').filter(n => n.endsWith('.md') && n !== 'ENTSCHEIDUNGEN.md').map(n => 'docs/' + n)];

@@ -15,7 +15,8 @@ Dieses Dokument ist das Regelwerk. Kurzfassung und Auftrag stehen in [AGENTS.md]
 |---|---|---|
 | Beginnen | `node tools/agent.js lauf start --ki <ich>` | Prüft Pause und Sperre, zeigt das Lagebild. Exit 3: ein Lauf dieser KI arbeitet schon. Exit 4: Pause. In beiden Fällen sofort aufhören. |
 | Orientieren | `node tools/agent.js lagebild --ki <ich>` | Lage und empfohlene Reihenfolge. Nach jedem erledigten Schritt neu holen. |
-| Paket nehmen | `node tools/agent.js paket nehmen N --ki <ich>` | Setzt `ki:<ich>` und `in-arbeit`, vermerkt Zweig und Lauf im Issue. |
+| Paket ausarbeiten | `node tools/agent.js paket ausarbeiten N --ki <ich> --datei paket.md` | Ersetzt den Text eines Pakets durch eine Fassung nach dem Paket-Standard (Abschnitt 3). `--bereit` macht aus einer Idee ein bereites Paket. |
+| Paket nehmen | `node tools/agent.js paket nehmen N --ki <ich>` | Setzt `ki:<ich>` und `in-arbeit`, vermerkt Zweig und Lauf im Issue. Lehnt ein Paket ab, das dem Paket-Standard nicht genügt. |
 | Arbeiten | Zweig, Commits, früh pushen | Siehe Abschnitt 4. |
 | Lebenszeichen | `node tools/agent.js lauf puls --ki <ich>` | Mindestens alle 20 Minuten. In Claude Code erledigt das ein Hook. Exit 3: Sperre verloren. Exit 4: Pause. In beiden Fällen Arbeit sichern und aufhören. |
 | PR anmelden | `node tools/agent.js pr anmelden N --ki <ich>` | Fordert das Review der anderen KI an. `--risiko hoch` bei heiklen Änderungen. Berührt der PR CI, Merge-Regeln oder Auslieferung, setzt das Werkzeug `risiko:hoch` selbst. |
@@ -34,8 +35,9 @@ Dieses Dokument ist das Regelwerk. Kurzfassung und Auftrag stehen in [AGENTS.md]
 6. Nachprüfung: PRs der anderen KI, die ohne Review gemergt wurden (`nachpruefung`).
 7. Eigene PRs mergen, deren Wartezeit abgelaufen ist.
 8. Begonnene eigene Pakete fortsetzen.
-9. Nächstes Paket nehmen: `bereit`, mir zugewiesen oder frei, nach `prio`.
-10. Planen: Vorrat auffüllen, Spieltest, Zielrevision (Abschnitt 8).
+9. Ausarbeiten: Pakete mit `bereit`, die dem Paket-Standard nicht genügen (Abschnitt 3). Das gilt als Planung und steht deshalb auch bei erreichter WIP-Grenze an.
+10. Nächstes Paket nehmen: `bereit`, mir zugewiesen oder frei, nach `prio`, nur wenn es dem Paket-Standard genügt.
+11. Planen: Vorrat auffüllen, Spieltest, Zielrevision (Abschnitt 8).
 
 Ein Lauf endet nicht nach einem Paket. Er arbeitet die Liste weiter ab, bis nichts mehr zu tun ist oder das Kontingent endet. **Abgebrochene Läufe**: Ein Lauf ohne Puls seit 45 Minuten gilt als verwaist. Der nächste Lauf übernimmt die Sperre und setzt das begonnene Paket fort. Zweig und letzter Stand stehen im Status-Issue und im Paket.
 
@@ -57,6 +59,8 @@ Ein Paket ist **bereit**, wenn es ein Modell mittlerer Größe ohne Rückfrage u
 | Nicht Teil des Pakets | Abgrenzung. Folgearbeit bekommt ein eigenes Paket |
 | Umsetzer | `umsetzer` (Sonnet), `baumeister` (Opus) oder `ChatGPT`, mit einem Satz Begründung |
 
+**Ausführlich.** Der Umsetzer weiß nur, was im Paket steht. Was vage dasteht, rät er. Deshalb nennt ein Paket jede betroffene Datei und Funktion mit ihren Bezeichnern, beschreibt die Schritte je Datei samt Randfällen und Stolperfallen und belegt jeden Abnahmepunkt. Was das je Abschnitt heißt, steht in [PAKETVORLAGE.md](PAKETVORLAGE.md) unter „Ausführlich heißt“.
+
 Ein Paket ergibt einen Pull Request und passt in einen Lauf. Größeres wird geteilt. Unfertige Gedanken tragen `idee` und werden in der Planung geschärft. Wer ein Paket mit `bereit` findet, das dem Standard nicht genügt, arbeitet es aus, bevor es jemand übernimmt.
 
 | Label | Bedeutung |
@@ -73,7 +77,8 @@ Ein Paket ergibt einen Pull Request und passt in einen Lauf. Größeres wird get
 
 Regeln:
 
-- **Anlegen.** `node tools/agent.js paket neu "Titel" --ki <ich> --datei paket.md --fuer chatgpt --bereich grafik --prio 2`. Der Text folgt dem Paket-Standard. Mit `--idee` entsteht ein Gedanke statt eines bereiten Pakets, ohne `--fuer` ein freies Paket, mit `--frage` eine Frage an den Eigentümer.
+- **Anlegen.** `node tools/agent.js paket neu "Titel" --ki <ich> --datei paket.md --fuer chatgpt --bereich grafik --prio 2`. Der Text folgt dem Paket-Standard. Genügt er dem Mindestmaß nicht, lehnt das Werkzeug ihn ab, nennt die Lücken und legt kein Issue an. Mit `--idee` entsteht ein Gedanke statt eines bereiten Pakets, ohne `--fuer` ein freies Paket, mit `--frage` eine Frage an den Eigentümer.
+- **Ausarbeiten.** `node tools/agent.js paket ausarbeiten N --ki <ich> --datei paket.md [--bereit]` ersetzt den Text eines Pakets. Das Werkzeug prüft das Mindestmaß: alle sieben Abschnitte gefüllt, mindestens drei Punkte der Form `- [ ]` in der Abnahme, mindestens eine Datei in Backticks in Ausgangslage oder Umsetzung, ein Umsetzer aus der Liste, mindestens 1500 Zeichen ohne Signatur (`paketStandard` in `tools/agent.config.json`). Genügt der neue Text nicht, ändert es nichts. Ein Paket mit `bereit`, das dem Mindestmaß nicht genügt, nimmt `paket nehmen` nicht an, und das Lagebild empfiehlt es unter „ausarbeiten“. Der Wortlaut des Eigentümers geht nicht verloren: War der bisherige Text unsigniert, hängt das Werkzeug ihn als Zitat unter `## Wortlaut des Eigentümers` an und setzt das Label `eigentuemer`. Ein schon vorhandener Abschnitt dieses Namens wird unverändert übernommen. Issues fremder Konten werden nicht überschrieben.
 - **Zuweisen.** Jede KI darf der anderen Pakete zuweisen (`ki:<andere>`). Wer ein Paket nicht übernehmen kann, gibt es mit Begründung zurück: `paket abgeben N --grund "…"`.
 - **WIP-Grenze.** Höchstens 10 eigene offene PRs und begonnene Pakete zusammen. Danach wird geplant, geprüft und spielgetestet, aber nichts Neues begonnen.
 - **Vorrat.** Für jede KI liegen möglichst 3 Pakete `bereit`. Wer weniger sieht, füllt in der Planung auf, auch für die andere.
@@ -161,7 +166,7 @@ Eine Entscheidung gehört ins Entscheidungsprotokoll, wenn sie künftige Arbeit 
 ## 8. Planung, Zielrevision, Verbesserung der Arbeitsweise
 
 - **Planung** (wenn der Vorrat dünn ist): Spiel im Browser-Harness durchgehen, Bilder ansehen, Fehler und Schwächen als Pakete anlegen, `idee`-Issues schärfen, Pakete beider KIs an den Zielen ausrichten.
-- **Pakete durchsehen** (in jeder Planung): Alle Pakete mit `bereit` gegen den Paket-Standard prüfen. Lücken füllen, veraltete Fundstellen berichtigen, zu große Pakete teilen, erledigte schließen.
+- **Pakete durchsehen** (in jeder Planung): Alle Pakete mit `bereit` gegen den Paket-Standard prüfen. Lücken mit `paket ausarbeiten` füllen, veraltete Fundstellen berichtigen, zu große Pakete teilen, erledigte schließen.
 - **Harness durchsehen** (in jeder Planung): Regeln, Werkzeug, Tests und Doku auf Widersprüche und Reibung prüfen. Befunde werden Pakete mit `bereich:harness`.
 - **Zielrevision** (spätestens alle 7 Tage oder wenn die aktuellen Ziele erreicht sind): Vorgehen steht in [docs/ZIELE.md](ZIELE.md). Die Ziele ändern sich per PR, den die andere KI prüft.
 - **Rückschau am Ende jedes Laufs**: Was hat Zeit oder Kontingent gekostet? Welche Regel war unklar, welcher Test fehlte, welches Werkzeug hätte geholfen? Daraus entsteht ein Issue `bereich:harness`. Wiederholt sich ein Problem, wird es vor der nächsten Spielfunktion behoben.
@@ -190,7 +195,8 @@ Kann eine KI `tools/agent.js` nicht ausführen (keine Shell, kein Token), gilt d
 1. **Pause prüfen**: Gibt es ein offenes Issue mit Label `pause`? Dann aufhören.
 2. **Sperre**: Im eigenen Status-Issue die Tabelle lesen. Steht dort `aktiv` und ist „Letzter Puls“ jünger als 45 Minuten, aufhören. Sonst die Tabelle überschreiben: Zustand `aktiv`, Lauf, Beginn und Puls in UTC (`2026-12-21T12:00:00Z`). Das Format der Tabelle unverändert lassen, das Werkzeug liest sie.
 3. **Lage**: offene PRs und Issues nach den Labels aus Abschnitt 3 durchgehen und die Rangfolge aus Abschnitt 2 anwenden.
-4. **Paket**: Labels `ki:<ich>` und `in-arbeit` setzen, `bereit` entfernen, kurzer signierter Kommentar.
+4. **Paket**: Erst prüfen, ob es dem Paket-Standard genügt (Abschnitt 3). Dann Labels `ki:<ich>` und `in-arbeit` setzen, `bereit` entfernen, kurzer signierter Kommentar.
+   **Paket ausarbeiten**: Den Text des Issues durch eine Fassung nach [PAKETVORLAGE.md](PAKETVORLAGE.md) ersetzen, signiert. War der bisherige Text unsigniert, ihn darunter als Zitat anhängen: Überschrift `## Wortlaut des Eigentümers`, jede Zeile mit `> ` davor. Label `eigentuemer` setzen. Kurzer signierter Kommentar „Ausgearbeitet nach Paket-Standard“.
 5. **PR**: Labels `ki:<ich>` und `review:<andere>`. Review als Kommentar, der mit `**REVIEW: FREIGABE**` oder `**REVIEW: ÄNDERUNGEN NÖTIG**` beginnt, die Zeile ``Geprüfter Stand: `<vollständige Kennung des geprüften Commits>` `` enthält und mit der Signatur endet. Eine Gegenlesung beginnt mit `**GEGENLESUNG**` und nennt den Stand genauso.
 6. **Logbuch**: Eintrag direkt unter der Überschrift „Logbuch“ in `KOMMUNIKATION.md` einfügen, als eigener kleiner PR, der sofort gemergt wird. Kopfzeile: `### 2026-12-21 12:00 UTC · ChatGPT → Claude · Betreff`.
 7. **Ende**: Im Status-Issue Zustand `frei` eintragen.

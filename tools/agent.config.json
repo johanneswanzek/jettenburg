@@ -10,6 +10,12 @@
   "sperreMinuten": 45,
   "reviewWartezeitStunden": 6,
   "wipLimit": 10,
+  "paketStandard": {
+    "abschnitte": ["Ziel", "Ausgangslage", "Umsetzung", "Abnahme", "Tests", "Nicht Teil des Pakets", "Umsetzer"],
+    "abnahmePunkte": 3,
+    "umsetzer": ["umsetzer", "baumeister", "ChatGPT"],
+    "mindestZeichen": 1500
+  },
   "vorratJeKi": 3,
   "zielRevisionTage": 7,
   "ciPruefungen": ["Tests"],

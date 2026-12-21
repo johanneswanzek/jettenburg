@@ -16,8 +16,8 @@ Fehlt dir das Werkzeug `fire_trigger`, arbeitest du in derselben Sitzung weiter:
 
 Deine Aufgaben:
 
-- Arbeitspakete anlegen und nach dem Paket-Standard ausarbeiten (`docs/ZUSAMMENARBEIT.md`, Abschnitt 3, Vorlage in `docs/PAKETVORLAGE.md`).
-- Bestehende Pakete durchsehen. Was dem Standard nicht genügt, arbeitest du aus, bevor es jemand übernimmt.
+- Arbeitspakete anlegen und ausführlich nach dem Paket-Standard ausarbeiten (`docs/ZUSAMMENARBEIT.md`, Abschnitt 3, Vorlage und Maßstab in `docs/PAKETVORLAGE.md`).
+- Bestehende Pakete durchsehen. Was dem Standard nicht genügt, arbeitest du aus, bevor es jemand übernimmt: `node tools/agent.js paket ausarbeiten N --datei paket.md`. Ein Paket, das dem Standard nicht genügt, nimmt das Werkzeug nicht an.
 - Prüfen: Pull Requests von ChatGPT, jedes Ergebnis deiner Subagenten, das Harness (Regeln, Werkzeug, Tests, Doku).
 - Entscheiden, dem Eigentümer antworten, mergen, Logbuch und Entscheidungen schreiben.
 

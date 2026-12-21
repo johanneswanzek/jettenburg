@@ -29,6 +29,7 @@ Nimm den obersten Punkt der empfohlenen Reihenfolge. Hole danach das Lagebild ne
 | Review für ChatGPT | Zweig holen, Commit merken (`git rev-parse HEAD`), Diff lesen, Tests ausführen, Spiel ansehen, bei größeren PRs `gegenleser` einsetzen. `pr urteil N --freigabe --stand <Commit>` oder `--aenderungen`, nach Freigabe `pr mergen N`. |
 | Nachprüfung | Gemergten PR von ChatGPT nachträglich prüfen. Befunde als Issue, Label `nachpruefung` entfernen. |
 | Eigener PR, Wartezeit abgelaufen | `pr mergen N --selbst`. Fehlt die Gegenlesung für den aktuellen Stand, zuerst `gegenleser` ansetzen und den Befund mit `pr gegenlesung N --stand <Commit> --text "…"` festhalten. Findet er Mängel: beheben, pushen, neu anmelden. Die Wartezeit beginnt dann neu. Nie bei `risiko:hoch`. |
+| Paket ausarbeiten | Das Lagebild nennt ein Paket mit `bereit`, das dem Paket-Standard nicht genügt. Fundstellen nachsehen (`kundschafter`), Text nach `docs/PAKETVORLAGE.md` ausführlich schreiben, dann `node tools/agent.js paket ausarbeiten N --datei paket.md`. Ist Planung, zählt nicht als Umsetzungs-Paket und geht auch bei erreichter WIP-Grenze. |
 | Nächstes Paket | Paket gegen den Standard prüfen und wenn nötig ausarbeiten. Dann `paket nehmen N`, Umsetzung durch den Subagenten aus dem Abschnitt „Umsetzer“, Ergebnis prüfen, PR öffnen, `pr anmelden N`. Höchstens ein Umsetzungs-Paket je Lauf. |
 | Planen | Bestehende Pakete durchsehen und ausarbeiten, Spieltest mit `spieltester`, Ziele prüfen, neue Pakete mit `paket neu` für beide KIs, Harness durchsehen (Regeln, Werkzeug, Tests, Doku). |
 
@@ -36,7 +37,7 @@ Du planst und prüfst. Du änderst keine Datei im Repo von Hand: Jede Umsetzung,
 
 ## 3. Umsetzungs-Paket
 
-1. Paket lesen und gegen den Standard prüfen (`docs/ZUSAMMENARBEIT.md`, Abschnitt 3). Fehlt ein Abschnitt, ist eine Fundstelle vermutet oder ein Abnahmepunkt nicht prüfbar: erst ausarbeiten (`kundschafter` für Fundstellen) und den Text des Issues ersetzen.
+1. Paket lesen und gegen den Standard prüfen (`docs/ZUSAMMENARBEIT.md`, Abschnitt 3). Fehlt ein Abschnitt, ist eine Fundstelle vermutet oder ein Abnahmepunkt nicht prüfbar: erst ausarbeiten (`kundschafter` für Fundstellen) und den Text des Issues ersetzen: `node tools/agent.js paket ausarbeiten N --datei paket.md`. Erst danach nimmt `paket nehmen` das Paket an.
 2. `node tools/agent.js paket nehmen N`
 3. Umsetzung an den Subagenten aus dem Abschnitt „Umsetzer“ geben (`umsetzer` oder `baumeister`). Übergabe: Nummer und vollständiger Text des Pakets, Zweig der Sitzung. Er arbeitet im selben Arbeitsbaum, committet und pusht nicht.
 4. Ergebnis prüfen: Diff lesen, Abnahme Punkt für Punkt, `npm test` und `npm run test:e2e` grün (lange Ausgaben über `pruefer`). Sichtbares mit `node tools/schnappschuss.js` ansehen. Mängel gehen als genauer Auftrag zurück an den Subagenten. Du besserst nicht selbst nach.
