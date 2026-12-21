@@ -44,12 +44,12 @@ const oak=scan('rough_wood',1.18,2.1,.65,true),lime=scan('plastered_wall_04',2.4
 const whitewash=0xfff9eb,ashlar=0xe6d6c3,oxblood=0xda6e64,walnut=0x886354,bottle=0x38504a;
 const panes=new T.MeshStandardMaterial({roughness:.22,metalness:.18});
 panes.onBeforeCompile=s=>{
- s.uniforms.reflection={value:sky.material.map};
- s.fragmentShader='uniform sampler2D reflection;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+ s.uniforms.reflection={value:sky.material.map};s.uniforms.spiegelToenung=spiegelToenung;
+ s.fragmentShader='uniform sampler2D reflection;uniform vec3 spiegelToenung;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
   vec3 refl=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
   vec2 uvSky=vec2(atan(refl.z,refl.x)*.159155+.12,clamp(.507+refl.y*.42,.462,.98));
   float fres=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
-  vec3 reflected=texture2D(reflection,uvSky).rgb*(.024+.28*smoothstep(-.04,.37,refl.y)+.185*fres);
+  vec3 reflected=texture2D(reflection,uvSky).rgb*spiegelToenung*(.024+.28*smoothstep(-.04,.37,refl.y)+.185*fres);
   outgoingLight=outgoingLight*.34+reflected*vec3(.78,.89,1.);
   #include <opaque_fragment>`)
 };
