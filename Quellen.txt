@@ -43,7 +43,7 @@ Die Gaststube wird von außen als frei gestaltetes historisches Wirtshaus gezeig
 Geodaten © OpenStreetMap-Mitwirkende, ODbL 1.0
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
-Die abgeleitete Datenbank mit Straßen, Gebäudeumrissen, Bäumen, Brunnen, Bänken und offenen Bachabschnitten ist als KAT in kataster.js enthalten und steht unter ODbL 1.0. In Jettenburg.html ist sie im Quelltext eingebettet. Lokale Meterkoordinaten ab 9.1264° Ost, 48.502° Nord. X nach Osten, Z nach Süden.
+Die abgeleitete Datenbank mit Straßen, Gebäudeumrissen, Bäumen, Brunnen, Bänken und offenen Bachabschnitten ist als KAT in data/kataster.js enthalten und steht unter ODbL 1.0. In Jettenburg.html ist sie im Quelltext eingebettet. Lokale Meterkoordinaten ab 9.1264° Ost, 48.502° Nord. X nach Osten, Z nach Süden.
 
 Modelle, Material und Ton
 
@@ -84,8 +84,8 @@ Vogelstimmen, Wind und fließendes Wasser, Thimras, Park Ambiences, CC0. Die Nat
 https://opengameart.org/content/park-ambiences
 Glocken, Handwerksgeräusche und musikalische Signale für den Auftrag wurden lokal synthetisiert.
 
-Three.js r160, MIT. Siehe THREE-LICENSE.txt.
-Schriften Cinzel und Alegreya, SIL Open Font License. Siehe cinzel-OFL.txt und alegreya-OFL.txt.
+Three.js r160, MIT. Siehe vendor/THREE-LICENSE.txt.
+Schriften Cinzel und Alegreya, SIL Open Font License. Siehe assets/fonts/cinzel-OFL.txt und assets/fonts/alegreya-OFL.txt.
 
 Vier Kinderrollen und sechs Begrüßungen für die Passanten wurden mit ElevenLabs v4 aus eigens geschriebenen Texten erzeugt, lokal bearbeitet und im Spiel räumlich abgemischt. Für Hänschen Beck wurde die Stimme Manni verwendet.
 

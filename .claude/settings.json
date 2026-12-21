@@ -1,0 +1,29 @@
+{
+  "env": {
+    "JETTENBURG_KI": "claude"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(npm test *)",
+      "Bash(npm run test:e2e *)",
+      "Bash(npm run test:all *)",
+      "Bash(node --test *)",
+      "Bash(node tools/agent.js lagebild *)",
+      "Bash(node tools/agent.js lauf *)",
+      "Bash(node tools/schnappschuss.js *)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/agent.js\" lauf puls --auto",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

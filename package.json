@@ -1,0 +1,21 @@
+{
+  "name": "jettenburg",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Jettenburg · Der erste Laib. Historischer Dorfrundgang durch Kusterdingen-Jettenburg als WebGL-Spiel.",
+  "homepage": "https://jettenburg.johannes-wanzek.de",
+  "scripts": {
+    "start": "node tools/server.js",
+    "test": "node --test \"tests/static/*.test.js\" \"tests/unit/*.test.js\"",
+    "test:e2e": "node --test --test-concurrency=1 --test-timeout=600000 \"tests/e2e/*.test.js\"",
+    "test:all": "npm test && npm run test:e2e",
+    "lagebild": "node tools/agent.js lagebild",
+    "bild": "node tools/schnappschuss.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

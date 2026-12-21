@@ -1,0 +1,103 @@
+# Architektur
+
+Jettenburg ist eine statische Seite ohne Build-Schritt. `index.html` lädt three.js und danach klassische Skripte, die sich einen globalen Namensraum teilen. Es gibt keine Module und keine Abhängigkeiten zur Laufzeit. GitHub Pages liefert das Wurzelverzeichnis von `main` aus.
+
+## Ladereihenfolge
+
+`index.html` bindet die Skripte in dieser Reihenfolge ein. Spätere Dateien benutzen Namen aus früheren. `tests/static/struktur.test.js` wacht darüber.
+
+```
+vendor/three.min.js
+data/dorf.js  data/kataster.js
+src/welt.js
+data/formen.js      src/details.js
+data/hand.js  data/koepfe.js   src/mimik.js  src/leben.js  src/licht.js
+src/ort.js  src/siedlung.js  src/alltag.js
+data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/bewohner.js
+src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js
+src/spiel.js        ← baut die Welt auf und startet die Schleife
+```
+
+## Module in `src/`
+
+| Datei | Aufgabe | Wichtige Namen |
+|---|---|---|
+| `welt.js` | Fundament: Kurzformen, Zufall, Szene, Licht, Texturen, Instanz-Zeichnen, Kollision, Gelände, Boden, Markt, Bewuchs | `T` `$` `V` `C` `rand` `tex` `file` `draw` `box` `here` `flush` `block` `intersects` `H` `onRoad` |
+| `details.js` | Gegenstände aus `MODELS` (Fass, Korb, Leiter), Atmosphäre, Feinschliff | `obj` `objects` `details` `atmosphere` |
+| `mimik.js` | Köpfe, Haare, Bärte, Gesichtsformen | `besetzeKopf` |
+| `leben.js` | Die sechs sprechenden Bewohner und ihr Tagesablauf | `resident` `duty` `villagers` |
+| `licht.js` | Bildausgabe mit Kontaktschatten | `paint` `cull` |
+| `ort.js` | Karte der Sehenswürdigkeiten, Fassaden-Baukasten, die fünf Einzelbauten | `landmarks` `ortskern` `streetscape` |
+| `siedlung.js` | Übrige Häuser aus Kataster-Umrissen samt Kollision | `siedlung` `hausTest` `einzelbau` |
+| `alltag.js` | Dorfplan, Wasser, Wirtshaus, Waschtag, Handwerk, Schwalben | `plot` `waterAt` `wirtschaft` |
+| `griffe.js` · `schritte.js` | Hände für Nahaufnahmen, Kleidung am Skelett, Gangarten | `anziehen` `belebt` |
+| `bewohner.js` | Passanten und Kinder ohne Sprechrolle | `mehrLeben` `belebeDorf` `passantImWeg` |
+| `auftrag.js` | Auftragssystem, Hinweisrolle, Minikarte | `chapters` `questPeople` `errands` `questGoal` `interactSite` |
+| `gruen.js` · `wegweiser.js` | Baumkronen, Wegweiser an Kreuzungen | `begruenen` `wegweiser` |
+| `tagwerk.js` | Werkzeuge und Werkstücke, Wegfindung der Bewohner | `bereiteWege` `weg` `beiseite` |
+| `regie.js` | Gesprächskamera, Weiterschalten der Aufträge, Auftragsbuch, Schritt der Spielfigur | `startFilm` `fulfill` `journal` `walkStep` |
+| `spiel.js` | Spielzustand, Klang, Dialoge, Anzeige, Eingabe, Schleife, Aufbau der Welt | `player` `stage` `use` `line` `hud` `loop` |
+
+## Daten in `data/`
+
+Erzeugte Dateien, jede eine einzige Zuweisung. Sie stammen aus der Werkstatt von ChatGPT, deren Erzeuger noch nicht im Repo liegen (Ziel Z-6). **Nie vollständig lesen**: einzelne Dateien sind mehrere Megabyte groß. Für einen Blick genügt `head -c 600 data/dorf.js` oder ein kurzes Node-Skript, das die Datei lädt und Schlüssel ausgibt.
+
+| Datei | Name | Inhalt |
+|---|---|---|
+| `dorf.js` | `D` | `people` (Bewohner mit Standorten), `lines` (Dialogzeilen als `[Sprecher, Text]`), `durations`, `talks` (Zwiegespräche), `tasks` (Auftragstexte), Kopfgeometrie |
+| `kataster.js` | `KAT` | Gebäudeumrisse, Wege, Bäume, Bachläufe aus OpenStreetMap (ODbL) |
+| `formen.js` | `MODELS` | Gegenstände und Laub von Poly Haven |
+| `schneider.js` · `kleider6.js` | `KLEID` | Körper, Kleidung, Skelette, Bewegungsdaten |
+| `koepfe.js` · `hand.js` | `MH` · `HAND` | Kopf- und Handgeometrie nach MakeHuman |
+
+## Regeln des Codes
+
+- **Koordinaten**: X nach Osten, Z nach Süden, Y nach oben, Einheit Meter. Ursprung bei 9,1264° Ost und 48,502° Nord. Die Geländehöhe liefert `H(x, z)`. Begehbar ist der Bereich −224 < x < 228 und −184 < z < 347.
+- **Zufall mit festem Startwert**: `rand()` in `welt.js` erzeugt bei jedem Start dieselbe Folge. Die Reihenfolge der Aufrufe bestimmt das Aussehen des ganzen Dorfs. Wer beim Aufbau einen `rand()`-Aufruf einfügt, verschiebt alles, was danach entsteht. Neue Inhalte bringen deshalb einen eigenen kleinen Generator mit (Beispiel am Anfang von `bewohner.js`) oder rechnen mit festen Formeln.
+- **Zeichnen in Stapeln**: `draw`, `box`, `pole` und `beam` sammeln Instanzen je Geometrie und Material. `flush()` macht daraus wenige Draw Calls. Einzelne `Mesh`-Objekte nur, wo sich etwas bewegt.
+- **Kollision**: `block()` meldet ein Hindernis an, `intersects(x, z, radius)` prüft dagegen und gegen die Häuser (`hausTest`).
+- **Assets**: Texturen lädt `tex('name')`, Klänge `sound('name')` und `effect('name')`. Den Ordner ergänzt `file()` nach Dateityp. Das Einzeldatei-Paket der Werkstatt (`window.bundle`) schlägt weiter über den bloßen Dateinamen nach.
+- **Leistungsstufen**: `small` gilt für Handys und Rechner mit wenig Kernen und senkt Details. `adapt()` regelt die Auflösung nach der Bildrate. Jede neue Schönheit braucht eine sparsame Fassung für `small`.
+- **Stil**: dichte, klassische Skripte mit `'use strict'`. Neue Dateien folgen dem Stil ihrer Nachbarn. Kommentare erklären das Warum.
+
+## Ablauf eines Bildes
+
+`loop()` in `spiel.js`: Zeit fortschreiben → Bewohner (`duty`) und Passanten (`belebeDorf`) → Bewegung der Spielfigur (`move`, `walkStep`) → Dialoge (`dialogue`) → Kamera im Gespräch (`shoot`) → Anzeige (`hud`, `miniKarte`) → Lautstärken (`volume`) → Bild (`paint`).
+
+## Aufträge heute
+
+Der Fortschritt ist eine Zahl: `stage` von 0 bis `finale`. Je Stufe gibt es entweder eine Person (`questPeople[stage]`) oder Stationen (`errands[stage]`).
+
+| Stufe | Kapitel | Ziel | Auslöser |
+|---|---|---|---|
+| 0 | Der erste Laib | Agnes ansprechen | Gespräch |
+| 1 | | Konrad das Brot bringen | Gespräch |
+| 2 | | zu Agnes zurück | Gespräch |
+| 3 | Minze am Hollbach | Elsbeth fragen | Gespräch |
+| 4 | | drei Zweige pflücken | 3 Stationen |
+| 5 | Der lose Keil | Lene fragen | Gespräch |
+| 6 | | Veit um den Keil bitten | Gespräch |
+| 7 | | Lene den Keil bringen | Gespräch |
+| 8 | Durst im Ochsen | Krug füllen | 1 Station |
+| 9 | | an drei Tischen ausschenken | 3 Stationen |
+| 10 | | alles erfüllt | |
+
+So greift es ineinander: `use()` in `spiel.js` wählt die Dialogzeile und merkt die nächste Stufe vor. `fulfill()` in `regie.js` schaltet nach dem Gespräch weiter. `interactSite()` in `auftrag.js` erledigt Stationen. `questNotice()` zeigt die Hinweisrolle.
+
+**Bekannte Schulden**, jeweils als Issue erfasst:
+
+- Die Zuordnung von Stufe zu Dialogzeile steht fest verdrahtet in `use()`. Die Auftragstexte werden in `auftrag.js` nachträglich in `D.tasks` eingefügt. Ein neuer Auftrag braucht heute Eingriffe an vier Stellen (Ziel Z-3).
+- Der Spielstand lebt nur im Speicher (Ziel Z-2).
+- Spiellogik hängt an Renderer und DOM und ist deshalb nur im Browser testbar (Ziel Z-1).
+- three.js r160 wird als klassisches Skript geladen. Diese Bauform ist abgekündigt.
+
+## Eine Dialogzeile ergänzen (heutiger Weg)
+
+1. Zeile an `D.lines` und Dauer in Sekunden an `D.durations` anhängen (`data/dorf.js`, am Dateiende).
+2. Tondatei als `assets/audio/v<Index>.mp3` ablegen. Der Index ist die Position in `D.lines`.
+3. Verwendung in `use()` oder `D.talks` eintragen.
+4. `npm test` prüft, dass Sprecher, Dauer und Tondatei zueinander passen.
+
+## Tests greifen so zu
+
+Die Browser-Tests lesen und setzen globale Namen des Spiels (`player`, `stage`, `near`, `use()`). Das geschieht nur in `tests/e2e/harness.js`. Wer Spiellogik umbaut, passt diese eine Datei an. Mehr dazu in [TESTEN.md](TESTEN.md).

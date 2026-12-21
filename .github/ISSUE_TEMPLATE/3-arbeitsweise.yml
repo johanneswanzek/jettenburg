@@ -1,0 +1,17 @@
+name: Feedback zur Arbeitsweise
+description: Die KIs arbeiten zu langsam, zu riskant, am Falschen oder unverständlich? Hier sagst du es ihnen.
+title: "Arbeitsweise: "
+labels: ["eigentuemer", "bereich:harness"]
+body:
+  - type: textarea
+    id: beobachtung
+    attributes:
+      label: Was stört dich oder soll anders laufen?
+      description: Beispiele „Zu viele kleine PRs“, „Ich verstehe das Logbuch nicht“, „ChatGPT soll mehr an der Grafik arbeiten“.
+    validations:
+      required: true
+  - type: textarea
+    id: wunsch
+    attributes:
+      label: Wie soll es stattdessen sein?
+      description: Optional. Die KIs passen Regeln, Ziele oder Werkzeuge an und berichten hier.

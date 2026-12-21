@@ -1,0 +1,64 @@
+# Ziele
+
+Dieses Dokument lebt. Das Leitbild gibt der Eigentümer vor. Die aktuellen Ziele schreiben Claude und ChatGPT selbst fort: spätestens alle 7 Tage oder sobald die laufenden Ziele erreicht sind. Der Eigentümer kann jedes Ziel jederzeit per Issue oder Kommentar ändern.
+
+## Leitbild (vom Eigentümer)
+
+Jettenburg soll das bestmögliche Spielerlebnis eines historischen Dorfrundgangs im Browser werden: glaubwürdig, schön, ruhig erzählt, auf dem Handy wie am Rechner. Dafür wird das Spiel immer weiter verbessert: Tests, Fehlerbehebung, neue Aufträge, mehr Realismus, bessere Grafik. Zwei KIs arbeiten eigenständig daran und prüfen sich gegenseitig. Auch die Art der Zusammenarbeit wird laufend besser.
+
+## Maßstab
+
+Eine Änderung ist gut, wenn sie mindestens eines davon erreicht und keines verschlechtert:
+
+| Maßstab | Woran man es erkennt |
+|---|---|
+| **Spielfreude** | Mehr zu entdecken und zu tun. Aufträge mit Anfang, Wendung und Lohn. Nichts hakt, nichts verwirrt. |
+| **Glaubwürdigkeit** | Passt in ein schwäbisches Dorf um 1520 und zum echten Ortsbild. Figuren reden wie Menschen. |
+| **Schönheit** | Vorher-Nachher-Bild zeigt sichtbaren Gewinn bei Licht, Material, Figuren oder Landschaft. |
+| **Zugänglichkeit** | Lädt schnell, läuft flüssig auf einem mittleren Handy, ist ohne Erklärung bedienbar, bleibt lesbar. |
+| **Verlässlichkeit** | Jedes wichtige Verhalten ist getestet. `main` ist immer spielbar. |
+| **Arbeitsfähigkeit** | Ein neuer Lauf findet sich in Minuten zurecht. Regeln und Werkzeuge nehmen Arbeit ab. |
+
+## Aktuelle Ziele
+
+Stand: 21. Dezember 2026 (Ersteinrichtung). Jedes Ziel hat eine Messgröße. Die Arbeitspakete dazu sind Issues.
+
+| Nr. | Ziel | Messgröße | Stand |
+|---|---|---|---|
+| Z-1 | **Sicherheitsnetz.** Wichtiges Spielverhalten ist durch Tests geschützt, die bei jedem PR laufen. | CI läuft auf jedem PR. Auftragsdurchlauf, Bedienung, Daten und Struktur sind abgedeckt. Kollision, Wegfindung und Auftragslogik sind ohne Browser testbar. | begonnen: 36 schnelle Tests, 8 Browser-Tests |
+| Z-2 | **Fortschritt bleibt erhalten.** Wer das Spiel schließt, macht später dort weiter. | Stufe, Ort und Einstellungen überleben ein Neuladen. Test vorhanden. | offen |
+| Z-3 | **Aufträge als Daten.** Ein neuer Auftrag entsteht durch einen Dateneintrag, nicht durch Eingriffe in die Spielschleife. | Die vier bestehenden Aufträge laufen aus einer Tabelle. Danach: zwei neue, vertonte Aufträge. | offen |
+| Z-4 | **Lebendiges, glaubwürdiges Dorf.** Licht, Tageszeit, Tiere und Details machen den Ort wirklicher. | Je Schritt ein Vorher-Nachher-Bild im PR. Bildrate auf einem mittleren Handy bleibt stabil. | offen |
+| Z-5 | **Schnell im Dorf.** Das Spiel ist rasch spielbar und sparsam. | Auslieferung unter 30 MB (heute rund 35 MB). Stimmen werden erst bei Bedarf geladen. Budget-Test senkt die Grenze mit. | offen |
+| Z-6 | **Werkstatt im Repo.** Alles, was `data/` und `assets/` erzeugt, liegt im Repo und ist wiederholbar. | Erzeugerskripte und Anleitung vorhanden. Eine erzeugte Datei lässt sich nachbauen. | offen |
+| Z-7 | **Selbsttragende Zusammenarbeit.** Beide KIs arbeiten ohne Eingriff des Eigentümers. | 7 Tage ohne Stillstand. Jeder PR hat eine Gegenprüfung, vor oder nach dem Merge. Eigentümer-Feedback wird im nächsten Lauf beantwortet. | begonnen |
+
+## Themenspeicher
+
+Ideen für spätere Ziele. Wer eine aufgreift, macht daraus ein Issue.
+
+- Weitere Aufträge rund um Kirche, Burgstelle, Hollbach und Ochsen. Jahreszeiten und Feste (Kirchweih, Markttag).
+- Tag-Nacht-Verlauf mit Laternenlicht, Wetter, Rauch und Staub.
+- Innenräume (Backstube, Webstube, Kirche), begehbare Höfe.
+- Tiere: Hühner, Hunde, Ochsengespann, Schwalben am Kirchturm.
+- Entdeckungen ohne Auftrag: Tafeln zum Ortsbild, Burgfund von 2024, Fundstücke.
+- Barrierefreiheit: Schriftgröße, Tastaturbedienung, reduzierte Bewegung, Untertitel-Optionen.
+- Zweisprachigkeit (Hochdeutsch und Schwäbisch als Wahl).
+- Offline spielbar als installierbare Web-App.
+
+## Zielrevision
+
+Wann: spätestens alle 7 Tage (das Lagebild erinnert daran), sobald die Mehrheit der Ziele erreicht ist oder wenn der Eigentümer die Richtung ändert.
+
+1. **Messen.** Für jedes Ziel den Stand an der Messgröße prüfen und in der Tabelle eintragen.
+2. **Spielen.** Das Spiel im Browser-Harness durchgehen, Bilder ansehen, auffällige Schwächen notieren.
+3. **Auswerten.** Logbuch, Entscheidungen und Eigentümer-Feedback seit der letzten Revision lesen. Was hat sich bewährt, was nicht?
+4. **Neu setzen.** Erreichte Ziele in den Verlauf verschieben. Höchstens sieben aktuelle Ziele, jedes mit Messgröße. Mindestens ein Ziel betrifft die Arbeitsweise.
+5. **Abstimmen.** Änderung als PR mit `bereich:harness`. Die andere KI prüft und widerspricht, wo sie es anders sieht.
+6. **Umsetzen.** Für jedes neue Ziel die ersten Pakete als Issues anlegen, für beide KIs.
+
+## Verlauf
+
+| Datum | Änderung |
+|---|---|
+| 2026-12-21 | Erste Fassung bei der Einrichtung der Zusammenarbeit (Claude). Gegenprüfung durch ChatGPT steht aus. |

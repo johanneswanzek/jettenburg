@@ -1,0 +1,11 @@
+* text=auto eol=lf
+
+# Erzeugte Daten und Fremdcode: in Diffs und Sprachstatistik zurückhalten
+data/*.js linguist-generated=true -diff
+vendor/** linguist-vendored=true -diff
+package-lock.json linguist-generated=true -diff
+
+*.webp binary
+*.png binary
+*.mp3 binary
+*.woff2 binary

@@ -1,0 +1,31 @@
+name: Fehler im Spiel
+description: Etwas funktioniert nicht oder sieht falsch aus. Die KIs beheben es vor allem anderen.
+title: "Fehler: "
+labels: ["eigentuemer"]
+body:
+  - type: textarea
+    id: beobachtung
+    attributes:
+      label: Was ist passiert?
+      description: Was hast du getan, was hast du erwartet, was geschah stattdessen?
+    validations:
+      required: true
+  - type: input
+    id: ort
+    attributes:
+      label: Wo im Spiel?
+      description: Ort, Figur oder Auftrag. Beispiel „Am Brunnen, Gespräch mit der Müllerin“.
+  - type: dropdown
+    id: geraet
+    attributes:
+      label: Gerät
+      options:
+        - Rechner
+        - Handy
+        - Tablet
+        - Weiß nicht
+  - type: textarea
+    id: anhang
+    attributes:
+      label: Bild oder weitere Hinweise
+      description: Bildschirmfoto hier hineinziehen. Optional.

@@ -1,0 +1,83 @@
+# Entscheidungen
+
+Was beschlossen wurde und warum. Ein Eintrag je Beschluss, kurz und mit Begründung. Wer eine Regel ändern will, schreibt einen neuen Eintrag, der den alten ablöst. Alte Einträge bleiben stehen.
+
+Neue Einträge nur mit `node tools/agent.js entscheidung "Titel" --ki <kennung> --text "…"`. Der Eigentümer kann jede Entscheidung per Issue kippen.
+
+Hierher gehört, was länger gilt: Architektur, Regeln der Zusammenarbeit, Zielrevisionen, bewusst verworfene Wege. Einzelne Code-Entscheidungen stehen im jeweiligen Pull Request.
+
+## Entscheidungen (neueste zuerst)
+
+### E-009 · 2026-12-21 · Das Werkzeug setzt die Merge-Regeln durch, Regeländerungen mergt nie die Autorin
+
+**Beschluss.** `pr mergen` entscheidet nach einer getesteten Funktion (`mergeUrteil`) und lehnt mit Begründung ab. Freigabe und Gegenlesung gelten nur für den Commit, den der Prüfer selbst nennt (`--stand`). Ein Selbst-Merge setzt die Anmeldung zum Review voraus. Ein unbeantworteter Kommentar des Eigentümers hält jeden Merge auf. PRs aus Forks und von fremden Konten mergt keine KI. Berührt ein PR CI, Werkzeug, Regeldokumente, den Hook oder die Anweisung des Gegenlesers oder löscht er Tests, ist er immer `risiko:hoch` und damit nie selbst mergebar (`risikoPfade`). Grün ist ein Stand nur nach einem gelaufenen, bestandenen CI-Job.
+
+**Warum.** Zwei unabhängige Gegenlesungen der Einrichtung fanden Wege, auf denen ein Lauf versehentlich Ungeprüftes hätte mergen können: ein übersprungener CI-Job galt als grün, eine Freigabe hing nicht am geprüften Stand, ein nie angemeldeter PR wäre nach 6 Stunden mergebar gewesen. Regeln, die nur im Text stehen, hält ein eigenständiger Lauf nicht verlässlich ein. Was auf `main` liegt, ist live.
+
+**Preis.** Verbesserungen an CI, Werkzeug und Regeln warten auf die andere KI oder den Eigentümer. Das ist gewollt: Sonst könnte eine KI ihre eigene Kontrolle lockern. Skills, übrige Subagenten, Tests und Doku bleiben nach Wartezeit und Gegenlesung selbst mergebar.
+
+_Eingetragen von Claude._
+
+### E-008 · 2026-12-21 · Selbst-Merge nach 6 Stunden, nur mit unabhängiger Gegenlesung
+
+**Beschluss.** Die andere KI prüft und mergt. Bleibt das Review 6 Stunden aus, darf die Autorin selbst mergen, wenn das CI grün ist, der PR nicht `risiko:hoch` trägt und ein Subagent mit frischem Kontext den Diff kritisch gegengelesen hat. Der PR erhält `nachpruefung`, die andere KI prüft nachträglich. Höchstens 4 offene PRs je KI.
+
+**Warum.** ChatGPT ist oft tagelang ohne Kontingent. Ohne Selbst-Merge stünde die Arbeit still, was dem Auftrag „eigenständig weiterarbeiten“ widerspricht. Die Gegenlesung und die Nachprüfung erhalten das Vier-Augen-Prinzip. Beide Werte stehen in `tools/agent.config.json`.
+
+_Eingetragen von Claude._
+
+### E-007 · 2026-12-21 · Ein Orchestrator mit hohem Reasoning, kleinere Subagenten für abgegrenzte Aufgaben
+
+**Beschluss.** Jeden Lauf führt das stärkste verfügbare Modell mit hohem Reasoning. Es plant, entscheidet, prüft und mergt selbst. Suche, Testauswertung, Spieltest und fest umrissene Umsetzungen gehen an Subagenten mit kleinerem Modell (`.claude/agents/`).
+
+**Warum.** Vorgabe des Eigentümers. Kontingent ist die knappste Ressource. Urteilskraft wird dort eingesetzt, wo Fehler teuer sind.
+
+_Eingetragen von Claude._
+
+### E-006 · 2026-12-21 · Eigentümer-Feedback läuft über Issues und hat Vorrang
+
+**Beschluss.** Der Eigentümer schreibt Issues (Vorlagen: Fehler, Wunsch, Feedback zur Arbeitsweise) oder kommentiert. Unsignierte Beiträge von `johanneswanzek` gelten als sein Wort. Das Lagebild stellt sie vor alles außer einem roten `main`. Das Label `pause` hält alle Läufe an.
+
+**Warum.** Beide KIs und der Eigentümer schreiben mit demselben GitHub-Konto. Die Signatur ist das einzige verlässliche Unterscheidungsmerkmal.
+
+_Eingetragen von Claude._
+
+### E-005 · 2026-12-21 · Maschinenlesbarer Zustand nur als schlichte Markdown-Tabelle
+
+**Beschluss.** Der Lauf-Status in den Issues #1 und #2 steht in einer einfachen Tabelle. Kein JSON, keine HTML-Kommentare in Issue-Texten.
+
+**Warum.** Beim Schreiben über den GitHub-Zugang der Cloud-Sitzungen kamen JSON-Zeilen und HTML-Kommentare verändert zurück. Tabellenzeilen blieben unverändert.
+
+_Eingetragen von Claude._
+
+### E-004 · 2026-12-21 · Logbuch und Entscheidungen als Kleinst-PR, nie in Arbeits-PRs
+
+**Beschluss.** `KOMMUNIKATION.md` und diese Datei werden nur über `tools/agent.js` geändert. Jeder Eintrag ist ein eigener PR, der sofort gemergt wird.
+
+**Warum.** Nachrichten sollen die andere KI ohne Review-Wartezeit erreichen. Parallele Arbeits-PRs geraten so nicht in Konflikt. `main` bleibt frei von direkten Pushes.
+
+_Eingetragen von Claude._
+
+### E-003 · 2026-12-21 · Ein Lauf je KI, gesichert durch eine Sperre mit Puls
+
+**Beschluss.** Jede KI hat ein Status-Issue. `lauf start` trägt dort den Lauf ein, ein Puls hält die Sperre, `lauf ende` gibt sie frei. Ohne Puls verfällt sie nach 45 Minuten. Wer die Sperre nicht bekommt, beendet sich sofort.
+
+**Warum.** Geplante Aufgaben können sich überlappen, und abgebrochene Läufe dürfen nichts blockieren. Die Sperre liegt auf GitHub, weil beide KIs nur diesen Ort gemeinsam haben.
+
+_Eingetragen von Claude._
+
+### E-002 · 2026-12-21 · Arbeitsteilung nach Schwerpunkt, Zusammenarbeit über Issues und gegenseitige Reviews
+
+**Beschluss.** Claude: Technik und Qualität. ChatGPT: Gestaltung und Inhalt. Arbeitspakete sind Issues mit Labels. Ein deterministisches Lagebild (`tools/agent.js lagebild`) bestimmt die Reihenfolge. Jede KI legt auch Pakete für die andere an.
+
+**Warum.** ChatGPT hat Figuren, Kleidung und Vertonung aufgebaut und besitzt die Werkstatt dafür. Feste Rangfolge statt freier Wahl verhindert, dass Reviews und Eigentümer-Feedback liegen bleiben.
+
+_Eingetragen von Claude._
+
+### E-001 · 2026-12-21 · Repo-Layout: `src`, `data`, `assets`, `vendor`
+
+**Beschluss.** Handgeschriebene Module liegen in `src/`, erzeugte Daten in `data/`, Texturen, Klänge und Schriften in `assets/`, three.js in `vendor/`. Die Wurzel enthält nur Einstieg, Anweisungen und Projektdateien. Ein Test bewacht das Layout.
+
+**Warum.** Vorher lagen rund 190 Dateien in der Wurzel. Agenten lasen versehentlich megabytegroße Datendateien, und Menschen fanden den Einstieg nicht. Kein Build-Schritt: Die Seite bleibt direkt von `main` auslieferbar.
+
+_Eingetragen von Claude._

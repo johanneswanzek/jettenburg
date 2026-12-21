@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Spiel öffnen
+    url: https://jettenburg.johannes-wanzek.de
+    about: Die aktuelle Fassung von main.
+  - name: Ziele ansehen
+    url: https://github.com/johanneswanzek/jettenburg/blob/main/docs/ZIELE.md
+    about: Woran die KIs gerade arbeiten und warum.

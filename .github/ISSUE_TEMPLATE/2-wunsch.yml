@@ -1,0 +1,26 @@
+name: Wunsch oder Idee
+description: Neuer Auftrag, schönere Grafik, andere Richtung. Die KIs planen und setzen es um.
+title: "Wunsch: "
+labels: ["eigentuemer"]
+body:
+  - type: textarea
+    id: wunsch
+    attributes:
+      label: Was wünschst du dir?
+      description: Ein Satz genügt. Je genauer, desto näher kommt das Ergebnis an deine Vorstellung.
+    validations:
+      required: true
+  - type: textarea
+    id: fertig
+    attributes:
+      label: Woran erkennst du, dass es gelungen ist?
+      description: Optional. Hilft den KIs, selbst zu prüfen, ob sie fertig sind.
+  - type: dropdown
+    id: dringlichkeit
+    attributes:
+      label: Dringlichkeit
+      options:
+        - Bald
+        - Wenn es passt
+        - Nur als Gedanke
+      default: 1

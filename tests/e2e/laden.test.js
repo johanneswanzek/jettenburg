@@ -1,0 +1,94 @@
+'use strict';
+// Rauchtest: Das Dorf lädt fehlerfrei, alle Dateien kommen an und die Bedienung reagiert.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { oeffneSpiel } = require('./harness.js');
+
+const wurzel = path.resolve(__dirname, '../..');
+// Dateien, die derzeit kein Modul lädt. Nicht erweitern: Ungenutztes löschen oder einbinden (siehe Issue „Ungenutzte Texturen“).
+const BEKANNT_UNGENUTZT = new Set(['assets/textures/cobblestone_floor_05_n.webp', 'assets/textures/worn_plaster_wall.webp', 'assets/textures/worn_plaster_wall_n.webp']);
+
+let spiel;
+before(async () => { spiel = await oeffneSpiel(); });
+after(async () => { await spiel?.schliessen(); });
+
+test('Startseite lädt ohne Fehler', async () => {
+  const { page, protokoll } = spiel;
+  assert.equal(await page.title(), 'Jettenburg · Der erste Laib');
+  assert.equal(await page.evaluate(() => document.getElementById('error').hidden), true, 'WebGL-Fehlerhinweis bleibt verborgen');
+  assert.equal(await page.evaluate(() => document.getElementById('label').textContent), 'Dorf betreten');
+  assert.deepEqual(protokoll.fehler, []);
+  assert.deepEqual(protokoll.antworten.filter(a => a.status !== 200 && a.status !== 206), [], 'jede Anfrage wird beantwortet');
+});
+
+test('Dorf lässt sich betreten und die Schleife läuft', async () => {
+  const { page } = spiel;
+  await spiel.betreten();
+  const vorher = await page.evaluate(() => sceneTime);
+  await page.waitForFunction(alt => sceneTime > alt + .2, vorher);
+  const z = await spiel.zustand();
+  assert.equal(z.playing, true);
+  assert.equal(z.stage, 0);
+  assert.match(z.aufgabe, /Agnes/, 'erstes Ziel nennt Agnes');
+  assert.equal(await page.evaluate(() => villagers.length), 6);
+  assert.ok(await page.evaluate(() => dorfStatistik ? true : false), 'Statisten sind angelegt');
+});
+
+test('alle Texturen und Klänge werden geladen, nichts liegt ungenutzt herum', async () => {
+  const { page, protokoll } = spiel;
+  await page.waitForLoadState('networkidle');
+  const geladen = new Set(protokoll.antworten.map(a => a.pfad.replace(/^\//, '')));
+  const ungenutzt = [];
+  for (const ordner of ['assets/textures', 'assets/audio'])
+    for (const name of fs.readdirSync(path.join(wurzel, ordner)))
+      if (!geladen.has(ordner + '/' + name) && !BEKANNT_UNGENUTZT.has(ordner + '/' + name)) ungenutzt.push(ordner + '/' + name);
+  assert.deepEqual(ungenutzt, [], 'Dateien ohne Verwendung. Einbinden oder löschen');
+  const abbrueche = protokoll.fehlgeschlagen.filter(f => !(f.grund === 'net::ERR_ABORTED' && f.pfad.endsWith('.mp3')));
+  assert.deepEqual(abbrueche, [], 'keine fehlgeschlagenen Anfragen');
+});
+
+test('Pause, Karte, Auftragsbuch, Fotomodus und Stummschaltung reagieren', async () => {
+  const { page } = spiel;
+  const offen = id => page.evaluate(i => document.getElementById(i).open, id);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !playing);
+  assert.equal(await page.evaluate(() => document.getElementById('label').textContent), 'Weitergehen');
+  await page.click('#start');
+  await page.waitForFunction(() => playing);
+
+  await page.keyboard.press('KeyJ');
+  await page.waitForFunction(() => document.getElementById('tagebuch').open);
+  assert.ok(await page.evaluate(() => document.querySelectorAll('#eintraege li').length) >= 2, 'Auftragsbuch zeigt Kapitel und Ziel');
+  await page.keyboard.press('KeyJ');
+  await page.waitForFunction(() => !document.getElementById('tagebuch').open && playing);
+
+  await page.keyboard.press('KeyM');
+  await page.waitForFunction(() => document.getElementById('atlas').open);
+  assert.equal(await page.evaluate(() => playing), false, 'Karte pausiert das Spiel');
+  const ziel = await page.evaluate(() => ({ name: landmarks[1][0], x: landmarks[1][3], z: landmarks[1][4] }));
+  await page.evaluate(() => document.querySelectorAll('#visits button')[1].click());
+  await page.waitForFunction(() => playing);
+  assert.equal(await offen('atlas'), false);
+  const z = await spiel.zustand();
+  assert.ok(Math.hypot(z.spieler.x - ziel.x, z.spieler.z - ziel.z) < .5, 'Karte bringt die Spielfigur nach ' + ziel.name);
+
+  await page.keyboard.press('KeyF');
+  assert.equal(await page.evaluate(() => document.body.classList.contains('photo')), true);
+  await page.keyboard.press('KeyF');
+  assert.equal(await page.evaluate(() => document.body.classList.contains('photo')), false);
+  await page.keyboard.press('KeyQ');
+  assert.equal(await page.evaluate(() => document.getElementById('mute').classList.contains('silent')), true);
+  await page.keyboard.press('KeyQ');
+  assert.deepEqual(spiel.protokoll.fehler, [], 'keine Fehler während der Bedienung');
+});
+
+test('Sehenswürdigkeiten der Karte liegen begehbar und innerhalb der Welt', async () => {
+  const orte = await spiel.page.evaluate(() => landmarks.map(([name, , , x, z]) => ({ name, x, z, fest: intersects(x, z, .285), innen: x > -224 && x < 228 && z > -184 && z < 347 })));
+  assert.ok(orte.length >= 5);
+  for (const ort of orte) {
+    assert.equal(ort.innen, true, ort.name + ' liegt außerhalb der Welt');
+    assert.equal(ort.fest, false, ort.name + ' setzt die Spielfigur in ein Hindernis');
+  }
+});

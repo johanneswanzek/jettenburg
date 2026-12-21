@@ -1,0 +1,123 @@
+'use strict';
+// Wächter für den Repo-Aufbau. Schlägt fehl, wenn Dateien am falschen Ort landen oder index.html ins Leere zeigt.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const wurzel = path.resolve(__dirname, '../..');
+const lies = datei => fs.readFileSync(path.join(wurzel, datei), 'utf8');
+const liste = ordner => fs.readdirSync(path.join(wurzel, ordner));
+
+// Alles, was im Wurzelverzeichnis liegen darf. Neue Einträge nur mit Begründung im PR ergänzen.
+const WURZEL_ERLAUBT = new Set([
+  '.claude', '.editorconfig', '.git', '.gitattributes', '.github', '.gitignore', '.nojekyll',
+  'AGENTS.md', 'CLAUDE.md', 'CNAME', 'KOMMUNIKATION.md', 'Quellen.txt', 'README.md',
+  'assets', 'data', 'docs', 'index.html', 'node_modules', 'package-lock.json', 'package.json',
+  'src', 'tests', 'tools', 'vendor'
+]);
+// Entsteht lokal beim Testen und steht in .gitignore.
+const WURZEL_LOKAL = new Set(['test-bilder']);
+
+test('Wurzelverzeichnis enthält nur vorgesehene Einträge', () => {
+  const fremd = liste('.').filter(name => !WURZEL_ERLAUBT.has(name) && !WURZEL_LOKAL.has(name) && !name.endsWith('.log'));
+  assert.deepEqual(fremd, [], 'Spieldateien gehören nach src/, data/, assets/ oder vendor/ (siehe docs/ARCHITEKTUR.md)');
+});
+
+test('Ordner enthalten nur ihre Dateitypen', () => {
+  const regeln = { src: /\.(js|css)$/, data: /\.js$/, 'assets/textures': /\.webp$/, 'assets/audio': /\.mp3$/, 'assets/fonts': /\.(woff2|txt)$/, vendor: /\.(js|txt)$/ };
+  for (const [ordner, muster] of Object.entries(regeln)) {
+    const fremd = liste(ordner).filter(name => !muster.test(name));
+    assert.deepEqual(fremd, [], ordner + ' enthält unerwartete Dateien');
+  }
+});
+
+test('index.html lädt nur vorhandene Dateien in tragfähiger Reihenfolge', () => {
+  const html = lies('index.html');
+  const skripte = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
+  const stile = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]);
+  assert.ok(skripte.length >= 20, 'Skriptliste gefunden');
+  for (const datei of [...skripte, ...stile]) assert.ok(fs.existsSync(path.join(wurzel, datei)), datei + ' fehlt');
+  assert.equal(new Set(skripte).size, skripte.length, 'kein Skript doppelt eingebunden');
+  const platz = name => skripte.indexOf(name);
+  assert.equal(platz('vendor/three.min.js'), 0, 'three.js zuerst');
+  assert.equal(platz('src/spiel.js'), skripte.length - 1, 'spiel.js startet die Schleife und steht zuletzt');
+  for (const daten of ['data/dorf.js', 'data/kataster.js']) assert.ok(platz(daten) < platz('src/welt.js'), daten + ' vor welt.js');
+  assert.ok(platz('src/welt.js') < platz('src/details.js'), 'welt.js vor den übrigen Modulen');
+  // Jede Datei aus src/ und data/ muss eingebunden sein, sonst ist sie toter Code oder wurde vergessen.
+  for (const ordner of ['src', 'data']) for (const name of liste(ordner).filter(n => n.endsWith('.js')))
+    assert.ok(skripte.includes(ordner + '/' + name), ordner + '/' + name + ' ist nicht in index.html eingebunden');
+});
+
+test('alle Skripte sind syntaktisch gültig', () => {
+  for (const ordner of ['src', 'data', 'tools', 'tests/static', 'tests/unit', 'tests/e2e']) {
+    if (!fs.existsSync(path.join(wurzel, ordner))) continue;
+    for (const name of liste(ordner).filter(n => n.endsWith('.js'))) {
+      const code = lies(ordner + '/' + name).replace(/^#!.*/, '');
+      assert.doesNotThrow(() => new vm.Script(code, { filename: ordner + '/' + name }), ordner + '/' + name);
+    }
+  }
+});
+
+test('handgeschriebene Module laufen im Strict Mode', () => {
+  for (const name of liste('src').filter(n => n.endsWith('.js')))
+    assert.match(lies('src/' + name), /^'use strict';/, 'src/' + name + ' beginnt mit \'use strict\'');
+});
+
+test('Schriften aus dem Stylesheet sind vorhanden', () => {
+  const css = lies('src/spiel.css');
+  const quellen = [...css.matchAll(/url\(([^)]+)\)/g)].map(m => m[1].replace(/["']/g, '')).filter(u => !u.startsWith('data:'));
+  assert.ok(quellen.length >= 2);
+  for (const quelle of quellen) assert.ok(fs.existsSync(path.join(wurzel, 'src', quelle)), quelle + ' fehlt');
+});
+
+test('Auslieferung bleibt im Größenbudget', () => {
+  // Budget bewusst knapp über dem Ist-Stand (Dezember 2026: rund 35 MB). Anheben nur mit Begründung im PR.
+  const MB = 1024 * 1024, groesse = ordner => liste(ordner).reduce((summe, name) => {
+    const voll = path.join(wurzel, ordner, name), stat = fs.statSync(voll);
+    return summe + (stat.isDirectory() ? groesse(ordner + '/' + name) : stat.size);
+  }, 0);
+  const gesamt = ['src', 'data', 'assets', 'vendor'].reduce((s, o) => s + groesse(o), 0) + fs.statSync(path.join(wurzel, 'index.html')).size;
+  assert.ok(gesamt < 40 * MB, 'Auslieferung ' + (gesamt / MB).toFixed(1) + ' MB überschreitet 40 MB');
+  assert.ok(groesse('src') < 0.6 * MB, 'src/ ist unerwartet groß. Erzeugte Daten gehören nach data/');
+});
+
+test('Pflichtdokumente für die Zusammenarbeit sind vorhanden', () => {
+  for (const datei of ['AGENTS.md', 'CLAUDE.md', 'README.md', 'KOMMUNIKATION.md', 'docs/ZIELE.md', 'docs/ZUSAMMENARBEIT.md', 'docs/ARCHITEKTUR.md', 'docs/TESTEN.md', 'docs/EINRICHTUNG.md'])
+    assert.ok(fs.existsSync(path.join(wurzel, datei)), datei + ' fehlt');
+  assert.match(lies('CLAUDE.md'), /@AGENTS\.md/, 'CLAUDE.md bindet AGENTS.md ein');
+});
+
+test('CI, Werkzeug und Claude-Konfiguration passen zusammen', () => {
+  const konfig = JSON.parse(lies('tools/agent.config.json')), ci = lies('.github/workflows/ci.yml');
+  for (const name of konfig.ciPruefungen) assert.ok(ci.includes('name: ' + name), 'ci.yml enthält keinen Job mit dem Namen ' + name + ' (tools/agent.config.json, ciPruefungen)');
+  assert.match(ci, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/, 'auf main darf kein Lauf abgebrochen werden, sonst bleibt ein roter Stand unbemerkt');
+  assert.match(ci, /github\.event_name \}\}" != "pull_request"/, 'auf main laufen die Browser-Tests immer');
+  assert.ok(lies('KOMMUNIKATION.md').includes('\n' + konfig.logbuchMarke + '\n'), 'KOMMUNIKATION.md: Marke für neue Einträge fehlt (tools/agent.config.json, logbuchMarke)');
+  assert.ok(lies('docs/ENTSCHEIDUNGEN.md').includes('\n' + konfig.entscheidungsMarke + '\n'), 'docs/ENTSCHEIDUNGEN.md: Marke für neue Einträge fehlt (entscheidungsMarke)');
+  for (const pfad of konfig.risikoPfade) assert.ok(fs.existsSync(path.join(wurzel, pfad)), 'risikoPfade nennt ' + pfad + ', das es nicht gibt');
+  assert.doesNotMatch(lies('.github/pull_request_template.md'), /^[—–-]+\s*🤖/m, 'die PR-Vorlage darf keine Signatur enthalten, sonst gilt jeder PR als KI-Text');
+  const einstellungen = JSON.parse(lies('.claude/settings.json'));
+  assert.equal(einstellungen.env.JETTENBURG_KI, 'claude');
+  assert.ok(JSON.stringify(einstellungen.hooks.PostToolUse).includes('lauf puls --auto'), 'Der Puls-Hook fehlt');
+  for (const datei of liste('.claude/agents')) {
+    const kopf = /^---\n([\s\S]*?)\n---/.exec(lies('.claude/agents/' + datei))?.[1] || '', name = datei.replace(/\.md$/, '');
+    assert.match(kopf, new RegExp('^name: ' + name + '$', 'm'), datei + ': name passt nicht zum Dateinamen');
+    for (const feld of ['description', 'model', 'effort']) assert.match(kopf, new RegExp('^' + feld + ': \\S', 'm'), datei + ': ' + feld + ' fehlt');
+    assert.ok(lies('CLAUDE.md').includes('`' + name + '`'), 'CLAUDE.md nennt den Subagenten ' + name + ' nicht');
+  }
+});
+
+test('lokale Verweise in der Dokumentation zeigen auf vorhandene Dateien', () => {
+  // Logbuch und Entscheidungen sind Protokolle. Ihre alten Einträge dürfen auf Dateien zeigen, die es nicht mehr gibt.
+  const dokumente = ['AGENTS.md', 'CLAUDE.md', 'README.md', ...liste('docs').filter(n => n.endsWith('.md') && n !== 'ENTSCHEIDUNGEN.md').map(n => 'docs/' + n)];
+  for (const dokument of dokumente) {
+    if (!fs.existsSync(path.join(wurzel, dokument))) continue;
+    for (const [, ziel] of lies(dokument).matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)/g)) {
+      if (/^[a-z]+:/i.test(ziel)) continue;
+      const voll = path.resolve(wurzel, path.dirname(dokument), ziel);
+      assert.ok(fs.existsSync(voll), dokument + ' verweist auf fehlende Datei ' + ziel);
+    }
+  }
+});
