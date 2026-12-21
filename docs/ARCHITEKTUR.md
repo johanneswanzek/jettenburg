@@ -14,7 +14,7 @@ data/formen.js      src/details.js
 data/hand.js  data/koepfe.js   src/mimik.js  src/leben.js  src/licht.js
 src/ort.js  src/siedlung.js  src/alltag.js
 data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/bewohner.js
-src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js
+src/auftragsdaten.js  src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js
 src/spiel.js        ← baut die Welt auf und startet die Schleife
 ```
 
@@ -32,6 +32,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `alltag.js` | Dorfplan, Wasser, Wirtshaus, Waschtag, Handwerk, Schwalben | `plot` `waterAt` `wirtschaft` |
 | `griffe.js` · `schritte.js` | Hände für Nahaufnahmen, Kleidung am Skelett, Gangarten | `anziehen` `belebt` |
 | `bewohner.js` | Passanten und Kinder ohne Sprechrolle | `mehrLeben` `belebeDorf` `passantImWeg` |
+| `auftragsdaten.js` | Die Aufträge als Tabelle und die Gesprächsregel als reine Funktion ohne DOM | `AUFTRAEGE` `STUFEN` `PLAUDERN` `gespraechsSchritt` |
 | `auftrag.js` | Auftragssystem, Hinweisrolle, Minikarte | `chapters` `questPeople` `errands` `questGoal` `interactSite` |
 | `gruen.js` · `wegweiser.js` | Baumkronen, Wegweiser an Kreuzungen | `begruenen` `wegweiser` |
 | `tagwerk.js` | Werkzeuge und Werkstücke, Wegfindung der Bewohner | `bereiteWege` `weg` `beiseite` |
@@ -83,13 +84,19 @@ Der Fortschritt ist eine Zahl: `stage` von 0 bis `finale`. Je Stufe gibt es entw
 | 9 | | an drei Tischen ausschenken | 3 Stationen |
 | 10 | | alles erfüllt | |
 
-So greift es ineinander: `use()` in `spiel.js` wählt die Dialogzeile und merkt die nächste Stufe vor. `fulfill()` in `regie.js` schaltet nach dem Gespräch weiter. `interactSite()` in `auftrag.js` erledigt Stationen. `questNotice()` zeigt die Hinweisrolle.
+So greift es ineinander: Welche Person in welcher Stufe welche Zeile spricht und welche Stufe folgt, steht in der Tabelle `AUFTRAEGE` in `src/auftragsdaten.js`. `gespraechsSchritt()` entscheidet daraus, `use()` in `spiel.js` spricht die Zeile und merkt die nächste Stufe vor. `auftrag.js` leitet `chapters`, `questPeople`, `finale` und `D.tasks` aus der Tabelle ab. `fulfill()` in `regie.js` schaltet nach dem Gespräch weiter. `interactSite()` in `auftrag.js` erledigt Stationen. `questNotice()` zeigt die Hinweisrolle.
 
 **Bekannte Schulden**, jeweils als Issue erfasst:
 
-- Die Zuordnung von Stufe zu Dialogzeile steht fest verdrahtet in `use()`. Die Auftragstexte werden in `auftrag.js` nachträglich in `D.tasks` eingefügt. Ein neuer Auftrag braucht heute Eingriffe an vier Stellen (Ziel Z-3).
+- Gespräche laufen aus der Tabelle, Stationen (`errands`) und Lohntexte (`questNotice()`) noch nicht (Ziel Z-3).
 - Spiellogik hängt an Renderer und DOM und ist deshalb nur im Browser testbar (Ziel Z-1).
 - three.js r160 wird als klassisches Skript geladen. Diese Bauform ist abgekündigt.
+
+## Ein Gespräch in einem Auftrag ändern
+
+1. In `AUFTRAEGE` (`src/auftragsdaten.js`) bei der Stufe `person` und `zeile` eintragen. Die Zeile muss in `D.lines` stehen und von dieser Person gesprochen werden.
+2. `npm test` prüft Sprecher und Tondatei und vergleicht die Gesprächsregel mit der Vorgabe in `tests/unit/auftragsdaten.test.js`. Eine gewollte Änderung dort mit nachtragen.
+3. `npm run test:e2e` spielt alle Aufträge durch.
 
 ## Spielstand
 
@@ -113,7 +120,7 @@ Der Fortschritt liegt im `localStorage` des Browsers unter dem Schlüssel `jette
 
 1. Zeile an `D.lines` und Dauer in Sekunden an `D.durations` anhängen (`data/dorf.js`, am Dateiende).
 2. Tondatei als `assets/audio/v<Index>.mp3` ablegen. Der Index ist die Position in `D.lines`.
-3. Verwendung in `use()` oder `D.talks` eintragen.
+3. Verwendung in `AUFTRAEGE` (`src/auftragsdaten.js`) oder `D.talks` eintragen.
 4. `npm test` prüft, dass Sprecher, Dauer und Tondatei zueinander passen.
 
 ## Tests greifen so zu
