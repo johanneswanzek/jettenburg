@@ -23,22 +23,22 @@ const zahl = (name, sonst) => opt[name] === undefined ? sonst : Number(opt[name]
   try {
     const { page } = spiel;
     if (opt.liste) {
-      const orte = await page.evaluate(() => landmarks.map(([name, , , x, z], i) => i + '  ' + name + '  (' + x + ', ' + z + ')'));
+      const orte = await page.evaluate(() => jettenburg.orte().map(({ name, x, z }, i) => i + '  ' + name + '  (' + x + ', ' + z + ')'));
       console.log(orte.join('\n'));
       return;
     }
     if (!opt.menue) {
       await spiel.betreten();
       await page.evaluate(() => document.getElementById('questScroll')?.remove());
-      if (opt.ort !== undefined) await page.evaluate(i => visit(i), zahl('ort'));
+      if (opt.ort !== undefined) await page.evaluate(i => jettenburg.besuche(i), zahl('ort'));
       if (opt.person !== undefined) await page.evaluate(i => {
-        const p = villagers[i].root.position;
-        player.x = p.x + 1.5; player.z = p.z + 1.5; player.yaw = Math.atan2(p.x - player.x, player.z - p.z); player.pitch = -.05;
+        const p = jettenburg.personen()[i], x = p.x + 1.5, z = p.z + 1.5;
+        jettenburg.versetze({ x, z, yaw: Math.atan2(p.x - x, z - p.z), pitch: -.05 });
       }, zahl('person'));
-      if (opt.x !== undefined) await page.evaluate(([x, z, yaw, pitch]) => Object.assign(player, { x, z, yaw, pitch }), [zahl('x'), zahl('z', 0), zahl('yaw', 0), zahl('pitch', 0)]);
-      if (opt['ohne-anzeigen']) await page.evaluate(() => photograph(true));
-      const bis = await page.evaluate(sekunden => t + sekunden, zahl('warte', 1));
-      await page.waitForFunction(ziel => t >= ziel, bis, { timeout: 120000 });
+      if (opt.x !== undefined) await page.evaluate(o => jettenburg.versetze(o), { x: zahl('x'), z: zahl('z', 0), yaw: zahl('yaw', 0), pitch: zahl('pitch', 0) });
+      if (opt['ohne-anzeigen']) await page.evaluate(() => jettenburg.foto(true));
+      const bis = await page.evaluate(sekunden => jettenburg.zustand().t + sekunden, zahl('warte', 1));
+      await page.waitForFunction(ziel => jettenburg.zustand().t >= ziel, bis, { timeout: 120000 });
     }
     const datei = path.resolve(typeof opt.out === 'string' ? opt.out : path.join(os.tmpdir(), 'jettenburg-' + Date.now() + '.png'));
     await spiel.bild(datei);

@@ -9,7 +9,7 @@ const path = require('node:path');
 const G = require('../../tools/agent-git.js');
 
 // Eigene, leere git-Konfiguration: Der Test hängt nicht an der Maschine, auf der er läuft.
-const LEER = { GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1' };
+const { LEER } = require('./git-umgebung.js');
 const WER = { GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@jettenburg.invalid', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 'test@jettenburg.invalid' };
 function git(cwd, args, env = {}) {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, ...LEER, ...env } });

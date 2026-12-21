@@ -9,12 +9,8 @@ before(async () => { spiel = await oeffneSpiel(); await spiel.betreten(); });
 after(async () => { await spiel?.schliessen(); });
 
 test('Auftragstabellen sind in sich stimmig', async () => {
-  const t = await spiel.page.evaluate(() => ({
-    finale, aufgaben: D.tasks.length, personen: questPeople,
-    kapitel: chapters.map(([erste, titel, lohn]) => ({ erste, titel, lohn })),
-    stationen: Object.fromEntries(Object.entries(errands).map(([stufe, orte]) => [stufe, orte.map(o => ({ name: o.name, aktion: o.action, x: o.root.position.x, z: o.root.position.z }))])),
-    bewohner: villagers.length
-  }));
+  const t = await spiel.page.evaluate(() => jettenburg.auftraege());
+  t.aufgaben = t.aufgaben.length;
   assert.equal(t.aufgaben, t.finale + 1, 'ein Aufgabentext je Stufe plus Abschlusstext');
   for (let stufe = 0; stufe < t.finale; stufe++) {
     const orte = t.stationen[stufe];
@@ -36,7 +32,7 @@ test('alle Aufträge lassen sich der Reihe nach erfüllen', async () => {
   for (let schritt = 0; schritt < 40; schritt++) {
     const vorher = await spiel.zustand();
     if (vorher.stage === vorher.finale) break;
-    const person = await page.evaluate(() => errands[stage] ? null : questPeople[stage]);
+    const person = await page.evaluate(() => jettenburg.zustand().stationen.length ? null : jettenburg.auftraege().personen[jettenburg.zustand().stage]);
     if (person === null) {
       const erledigt = await spiel.erledigeStationen();
       assert.ok(erledigt > 0, 'Stufe ' + vorher.stage + ': Stationen erledigt');
@@ -52,21 +48,21 @@ test('alle Aufträge lassen sich der Reihe nach erfüllen', async () => {
   }
   const ende = await spiel.zustand();
   assert.equal(ende.stage, ende.finale, 'Abschluss erreicht');
-  await page.waitForFunction(() => document.getElementById('goal').textContent === D.tasks[finale]);
+  await page.waitForFunction(() => document.getElementById('goal').textContent === jettenburg.zustand().aufgabenText);
   assert.equal(await page.evaluate(() => document.getElementById('pointer').textContent), '', 'nach dem Abschluss zeigt kein Wegweiser mehr');
   assert.deepEqual(spiel.protokoll.fehler, [], 'keine Fehler während des Durchlaufs');
 });
 
 test('Auftragsbuch führt nach dem Abschluss alle Stufen als erledigt', async () => {
   const { page } = spiel;
-  await page.evaluate(() => { hush(); endFilm(true); });
+  await page.evaluate(() => jettenburg.ueberspringe());
   await page.keyboard.press('KeyJ');
   await page.waitForFunction(() => document.getElementById('tagebuch').open);
   const buch = await page.evaluate(() => ({
     kapitel: document.querySelectorAll('#eintraege .chapterEntry').length,
     erledigt: document.querySelectorAll('#eintraege .done').length,
     offen: document.querySelectorAll('#eintraege .current').length,
-    erwartet: { kapitel: chapters.length, stufen: finale }
+    erwartet: { kapitel: jettenburg.auftraege().kapitel.length, stufen: jettenburg.zustand().finale }
   }));
   assert.equal(buch.kapitel, buch.erwartet.kapitel);
   assert.equal(buch.erledigt, buch.erwartet.stufen);

@@ -196,3 +196,17 @@ test('Zwei Rollen je KI: eigene Status-Issues, Regeln und Einrichtung nennen bei
   for (const n of nummern) assert.ok(new RegExp('#' + n + '\\b').test(einrichtung), 'docs/EINRICHTUNG.md nennt das Status-Issue #' + n + ' nicht');
   assert.match(einrichtung, new RegExp('^\\| `standortStunden` \\| ' + konfig.standortStunden + ' \\|', 'm'), 'docs/EINRICHTUNG.md: Zeile für standortStunden in der Tabelle der Stellgrößen');
 });
+
+test('Tests sprechen das Spiel nur über window.jettenburg an', () => {
+  const globale = ['player', 'stage', 'finale', 'villagers', 'errands', 'questPeople', 'chapters', 'landmarks', 'near', 'playing', 'started', 'direct', 'activeLine', 'sceneTime', 'dorfStatistik', 'intersects', 'use', 'hush', 'endFilm', 'visit', 'photograph', 'chapter', 'STAND_SCHLUESSEL', 'standWelt', 'notice', 'tracks'];
+  const muster = new RegExp('(?<![\\w$.])(' + globale.join('|') + ')(?![\\w$])(?!\\s*:)', 'g');
+  // Kommentare und Zeichenketten werden durch Leerraum gleicher Länge ersetzt, damit die Zeilen stimmen.
+  const leer = t => t.replace(/[^\n]/g, ' ');
+  const dateien = [...liste('tests/e2e').filter(n => n.endsWith('.js')).map(n => 'tests/e2e/' + n), 'tools/schnappschuss.js'];
+  const funde = [];
+  for (const datei of dateien) {
+    const code = lies(datei).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\[\s\S])*`/g, leer);
+    code.split('\n').forEach((zeile, i) => { for (const m of zeile.matchAll(muster)) funde.push(datei + ':' + (i + 1) + ' ' + m[1]); });
+  }
+  assert.deepEqual(funde, [], 'Zugriffe auf Spielglobale gehören als Funktion nach src/schnittstelle.js');
+});

@@ -5,12 +5,12 @@ Kein Merge ohne grüne Tests. Das CI führt bei jedem PR dieselben Befehle aus w
 ## Befehle
 
 ```bash
-npm test             # statische Prüfungen und Unit-Tests, wenige Sekunden, keine Installation nötig
+npm test             # statische Prüfungen und Unit-Tests, rund 15 Sekunden, keine Installation nötig
 npm run test:e2e     # Browser-Tests im kopflosen Chromium, rund 90 Sekunden
 npm run test:all     # beides
 ```
 
-Die schnellen Tests brauchen nur Node 22. Die Browser-Tests brauchen Playwright mit Chromium:
+Die schnellen Tests brauchen nur Node 22. Git-Tests laufen mit einer leeren Konfigurationsdatei aus `tests/unit/git-umgebung.js`, das CI führt `npm test` zusätzlich unter Windows aus. Die Browser-Tests brauchen Playwright mit Chromium:
 
 - **Claude-Cloud-Sitzungen**: vorinstalliert. Kein `npm install`, kein `playwright install`.
 - **Anderswo und im CI**: `npm ci && npx playwright install chromium`.
@@ -26,6 +26,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Spielstand | `tests/unit/spielstand.test.js` | Speicherform: Hin und zurück, beschädigte Einträge, unbekannte Version, Grenzen von Stufe, Ort und Einstellungen, Umzug älterer Formate |
 | Regeln | `tests/unit/agent-logik.test.js` | Lauf-Sperre, Rollen und erlaubte Befehle je Rolle, Signaturen, Erkennen von Eigentümer-Feedback, Auswertung des CI, Merge-Regeln, Rangfolge im Lagebild je Rolle, Standortbestimmung, Betriebsbild, Paket-Standard, Logbuch |
 | Logbuch über git | `tests/unit/agent-git.test.js` | Eintrag als Commit auf neuem Zweig gegen ein lokales Repo, Arbeitsbaum und Index bleiben unberührt |
+| Werkzeug gegen nachgestelltes GitHub | `tests/unit/agent.test.js` | `tools/agent.js` als Kindprozess: Lauf-Sperre (gleichzeitige Läufe, verwaist, Pause), Merge-Regeln in allen Zweigen, Logbuch mit Wiederholung, `paket neu`, Lagebild, Schutz der Umleitung `JETTENBURG_API` |
 | Laden und Bedienung | `tests/e2e/laden.test.js` | Fehlerfreier Start, jede Datei wird geladen und keine liegt ungenutzt herum, Pause, Karte, Auftragsbuch, Fotomodus, Ton |
 | Aufträge | `tests/e2e/auftraege.test.js` | Stimmige Auftragstabellen. Kompletter Durchlauf aller Stufen bis zum Abschluss |
 | Speichern und Fortsetzen | `tests/e2e/spielstand.test.js` | Beschädigter Eintrag, Schreiben bei Stufenwechsel und in Abständen, Fortsetzen nach dem Neuladen, zweiter Tab, Neuladen mitten im Gespräch, „Neu beginnen“ vom Titelbild und aus der Pause, voller und gesperrter Speicher |
@@ -33,7 +34,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 ## Neue Tests schreiben
 
 - **Reine Logik** kommt als Unit-Test nach `tests/unit/`. Dafür Logik so schneiden, dass sie ohne Renderer und DOM läuft. Vorbild: `tools/agent-logik.js`. Im Spiel zeigt `src/spielstand.js`, wie ein klassisches Skript zugleich als Modul für den Test dient (letzte Zeile).
-- **Spielverhalten** kommt als Browser-Test nach `tests/e2e/`. Zugriff auf das Spiel nur über die Hilfen in `tests/e2e/harness.js`:
+- **Spielverhalten** kommt als Browser-Test nach `tests/e2e/`. Zugriff auf das Spiel nur über die Hilfen in `tests/e2e/harness.js` und über `window.jettenburg`:
 
 ```js
 const { oeffneSpiel } = require('./harness.js');
@@ -44,12 +45,14 @@ await spiel.erledigeStationen();            // alle Stationen der aktuellen Stuf
 await spiel.spieleBis(5);                   // Stufe um Stufe bis zur genannten, ohne Angabe bis zum Abschluss
 await spiel.neuLaden();                     // wie F5, der Speicher des Browsers bleibt
 await spiel.gespeichert();                  // der abgelegte Spielstand als Objekt
-const { stage, aufgabe } = await spiel.zustand();
-await spiel.page.evaluate(() => player.x);  // direkter Zugriff, wenn eine Hilfe fehlt: dann die Hilfe ergänzen
+const { stage: stufe, aufgabe } = await spiel.zustand();
+await spiel.page.evaluate(() => jettenburg.zustand().x);  // nur über window.jettenburg, nie über Spielglobale
 await spiel.schliessen();
 ```
 
+- Neue Zugriffe auf das Spiel bekommen zuerst eine Funktion in `src/schnittstelle.js` (dünner Durchgriff, einfache Daten) und werden dann im Test über `jettenburg.…` aufgerufen. Der statische Test „Tests sprechen das Spiel nur über window.jettenburg an“ meldet jeden direkten Zugriff auf Spielglobale.
 - Tests warten auf Zustände (`page.waitForFunction`), nie auf feste Zeiten. Die Bildrate schwankt je nach Maschine stark.
+- **Das Werkzeug `tools/agent.js`** wird nie gegen das echte GitHub getestet. `tests/unit/github-attrappe.js` ist ein nachgestelltes GitHub im Testprozess (Zustand im Speicher, Hilfen für Ausgangszustand und Fehler). `JETTENBURG_API=http://127.0.0.1:<Port>/` schickt die Anfragen des Werkzeugs dorthin und gilt nur für den eigenen Rechner. Ein Endpunkt, den die Attrappe nicht kennt, erscheint in `unbekannt` und lässt den Test scheitern. Neue Aufrufe in `agent.js` brauchen daher auch eine Route in der Attrappe.
 - Ein Fehler bekommt zuerst einen Test, der ihn zeigt. Danach die Behebung.
 - Ein Test, der ohne die Änderung nicht fehlschlagen würde, prüft nichts.
 - Jeder Seitenaufruf kostet rund 15 Sekunden, im CI bis zu 35. Mehrere Prüfungen teilen sich deshalb eine geladene Seite (`before`/`after`). Wer einen Zustand vor dem ersten Laden braucht, gibt `oeffneSpiel({ vorab })` ein Skript mit, statt dafür neu zu laden.
