@@ -33,8 +33,9 @@ async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1 }
   page.on('console', m => { if (m.type() === 'error') protokoll.fehler.push('console.error: ' + m.text()); });
   page.on('response', r => protokoll.antworten.push({ status: r.status(), pfad: decodeURIComponent(new URL(r.url()).pathname) }));
   page.on('requestfailed', r => protokoll.fehlgeschlagen.push({ pfad: decodeURIComponent(new URL(r.url()).pathname), grund: r.failure()?.errorText || '' }));
+  const bereit = () => page.waitForFunction(() => !document.getElementById('start').disabled, null, { timeout: 180000 });
   await page.goto(web.url, { waitUntil: 'load' });
-  await page.waitForFunction(() => !document.getElementById('start').disabled, null, { timeout: 180000 });
+  await bereit();
   const spiel = {
     page, protokoll,
     // Mit JETTENBURG_BILDER=<Ordner> bleibt vom Ende jedes Tests ein Bild zurück. Das CI lädt es bei Fehlschlägen hoch.
@@ -48,14 +49,38 @@ async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1 }
       await page.click('#start');
       await page.waitForFunction(() => playing && !document.getElementById('hud').hidden);
     },
+    // Lädt die Seite neu wie ein Druck auf F5. Der Speicher des Browsers bleibt erhalten.
+    async neuLaden() {
+      await page.reload({ waitUntil: 'load' });
+      await bereit();
+    },
+    async pausieren() {
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !playing);
+    },
     zustand: () => page.evaluate(() => ({
       playing, started, stage, finale, direct, film: !!film, activeLine,
       aufgabe: document.getElementById('goal').textContent,
       kapitel: chapter(Math.min(stage, finale - 1))[1],
-      spieler: { x: player.x, z: player.z, yaw: player.yaw }
+      spieler: { x: player.x, z: player.z, yaw: player.yaw, pitch: player.pitch },
+      stationen: (errands[stage] || []).map(o => o.done),
+      stumm: silent,
+      regler: Object.fromEntries(['music', 'voice', 'ambient', 'score', 'quality'].map(id => [id, document.getElementById(id).value]))
     })),
-    // Stellt die Spielfigur vor einen Dorfbewohner, spricht ihn an und überspringt die vertonte Zeile.
-    async sprichMit(index) {
+    // Der Eintrag im Speicher des Browsers, so wie ihn das Spiel abgelegt hat. Ohne Eintrag null.
+    gespeichert: () => page.evaluate(() => JSON.parse(localStorage.getItem(STAND_SCHLUESSEL))),
+    // Legt einen beliebigen Text als Spielstand ab, etwa einen beschädigten.
+    speichere: text => page.evaluate(roh => localStorage.setItem(STAND_SCHLUESSEL, roh), text),
+    // Lässt Spielzeit verstreichen, ohne zu warten. So lassen sich Abläufe prüfen, die an der Uhr hängen.
+    spule: sekunden => page.evaluate(s => { t += s; }, sekunden),
+    // Stellt einen Regler oder eine Auswahl aus „Steuerung & Klang“ so, wie es eine Eingabe im Dialog täte.
+    stelle: (id, wert) => page.evaluate(([i, w]) => {
+      const feld = document.getElementById(i);
+      feld.value = w;
+      for (const art of ['input', 'change']) feld.dispatchEvent(new Event(art, { bubbles: true }));
+    }, [id, wert]),
+    // Stellt die Spielfigur vor einen Dorfbewohner und spricht ihn an. Gespräch und Kamerafahrt laufen danach weiter.
+    async beginneGespraech(index) {
       // Die Bewohner gehen umher. Deshalb wird bei jedem Bild neu ausgerichtet, bis das Spiel die Person als Gegenüber erkennt.
       // Der Standpunkt liegt auf der Seite, die am weitesten von den übrigen Bewohnern entfernt ist.
       await page.waitForFunction(i => {
@@ -73,13 +98,17 @@ async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1 }
         return false;
       }, index, { timeout: 90000 });
       await page.evaluate(() => use());
-      const gesprochen = await page.evaluate(() => ({ direct, zeile: activeLine, text: document.getElementById('sub').textContent, sprecher: document.getElementById('speaker').textContent }));
+      return page.evaluate(() => ({ direct, zeile: activeLine, text: document.getElementById('sub').textContent, sprecher: document.getElementById('speaker').textContent }));
+    },
+    // Wie beginneGespraech, überspringt danach aber die vertonte Zeile.
+    async sprichMit(index) {
+      const gesprochen = await spiel.beginneGespraech(index);
       await page.evaluate(() => { hush(); endFilm(true); });
       return gesprochen;
     },
-    // Erledigt alle offenen Stationen des aktuellen Botengangs (Minze, Krug, Tische).
-    async erledigeStationen() {
-      const anzahl = await page.evaluate(() => (errands[stage] || []).filter(o => !o.done).length);
+    // Erledigt die offenen Stationen des aktuellen Botengangs (Minze, Krug, Tische), auf Wunsch nur die ersten.
+    async erledigeStationen(hoechstens = Infinity) {
+      const anzahl = Math.min(hoechstens, await page.evaluate(() => (errands[stage] || []).filter(o => !o.done).length));
       for (let k = 0; k < anzahl; k++) {
         await page.evaluate(() => {
           const ziel = errands[stage].find(o => !o.done).root.position;
@@ -89,6 +118,16 @@ async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1 }
         await page.evaluate(() => use());
       }
       return anzahl;
+    },
+    // Spielt Stufe um Stufe, bis die genannte erreicht ist. Ohne Angabe bis zum Abschluss.
+    async spieleBis(ziel = Infinity) {
+      for (;;) {
+        const { stufe, ende, person } = await page.evaluate(() => ({ stufe: stage, ende: finale, person: errands[stage] ? null : questPeople[stage] }));
+        if (stufe >= Math.min(ziel, ende)) return stufe;
+        if (person === null) await spiel.erledigeStationen(); else await spiel.sprichMit(person);
+        const danach = await page.evaluate(() => stage);
+        if (danach !== stufe + 1) throw new Error('Stufe ' + stufe + ' schaltet nicht weiter, sondern steht auf ' + danach);
+      }
     },
     async bild(datei) { await page.screenshot({ path: datei }); return datei; }
   };
