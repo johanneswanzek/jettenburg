@@ -33,7 +33,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 ## Neue Tests schreiben
 
 - **Reine Logik** kommt als Unit-Test nach `tests/unit/`. Dafür Logik so schneiden, dass sie ohne Renderer und DOM läuft. Vorbild: `tools/agent-logik.js`. Im Spiel zeigt `src/spielstand.js`, wie ein klassisches Skript zugleich als Modul für den Test dient (letzte Zeile).
-- **Spielverhalten** kommt als Browser-Test nach `tests/e2e/`. Zugriff auf das Spiel nur über die Hilfen in `tests/e2e/harness.js`:
+- **Spielverhalten** kommt als Browser-Test nach `tests/e2e/`. Zugriff auf das Spiel nur über die Hilfen in `tests/e2e/harness.js` und über `window.jettenburg`:
 
 ```js
 const { oeffneSpiel } = require('./harness.js');
@@ -44,7 +44,7 @@ await spiel.erledigeStationen();            // alle Stationen der aktuellen Stuf
 await spiel.spieleBis(5);                   // Stufe um Stufe bis zur genannten, ohne Angabe bis zum Abschluss
 await spiel.neuLaden();                     // wie F5, der Speicher des Browsers bleibt
 await spiel.gespeichert();                  // der abgelegte Spielstand als Objekt
-const { stage, aufgabe } = await spiel.zustand();
+const { stage: stufe, aufgabe } = await spiel.zustand();
 await spiel.page.evaluate(() => jettenburg.zustand().x);  // nur über window.jettenburg, nie über Spielglobale
 await spiel.schliessen();
 ```
