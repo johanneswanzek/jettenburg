@@ -14,7 +14,8 @@ function ladePlaywright() {
 // WebGL 2 ohne Grafikkarte über SwiftShader. Autoplay erlaubt, damit der Klang wie nach einem Klick startet.
 const ARGUMENTE = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
 
-async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1 } = {}) {
+// `vorab` ist ein Skript, das vor jedem Laden der Seite im Browser läuft, etwa um einen Spielstand unterzuschieben.
+async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1, vorab = null } = {}) {
   const { chromium } = ladePlaywright();
   const web = await starte();
   let browser;
@@ -27,6 +28,7 @@ async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1 }
     viewport: { width: breite, height: hoehe }, deviceScaleFactor: dpr,
     ...(mobil ? { hasTouch: true, isMobile: true } : {})
   });
+  if (vorab) await context.addInitScript(vorab);
   const page = await context.newPage();
   const protokoll = { fehler: [], antworten: [], fehlgeschlagen: [] };
   page.on('pageerror', e => protokoll.fehler.push('pageerror: ' + e.message));
@@ -34,7 +36,8 @@ async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1 }
   page.on('response', r => protokoll.antworten.push({ status: r.status(), pfad: decodeURIComponent(new URL(r.url()).pathname) }));
   page.on('requestfailed', r => protokoll.fehlgeschlagen.push({ pfad: decodeURIComponent(new URL(r.url()).pathname), grund: r.failure()?.errorText || '' }));
   const bereit = () => page.waitForFunction(() => !document.getElementById('start').disabled, null, { timeout: 180000 });
-  await page.goto(web.url, { waitUntil: 'load' });
+  // Im CI braucht der Aufbau des Dorfs mitunter länger als die 30 Sekunden, die Playwright einer Navigation sonst gibt.
+  await page.goto(web.url, { waitUntil: 'load', timeout: 180000 });
   await bereit();
   const spiel = {
     page, protokoll,
@@ -51,7 +54,7 @@ async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1 }
     },
     // Lädt die Seite neu wie ein Druck auf F5. Der Speicher des Browsers bleibt erhalten.
     async neuLaden() {
-      await page.reload({ waitUntil: 'load' });
+      await page.reload({ waitUntil: 'load', timeout: 180000 });
       await bereit();
     },
     async pausieren() {

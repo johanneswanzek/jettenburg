@@ -28,7 +28,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Logbuch über git | `tests/unit/agent-git.test.js` | Eintrag als Commit auf neuem Zweig gegen ein lokales Repo, Arbeitsbaum und Index bleiben unberührt |
 | Laden und Bedienung | `tests/e2e/laden.test.js` | Fehlerfreier Start, jede Datei wird geladen und keine liegt ungenutzt herum, Pause, Karte, Auftragsbuch, Fotomodus, Ton |
 | Aufträge | `tests/e2e/auftraege.test.js` | Stimmige Auftragstabellen. Kompletter Durchlauf aller Stufen bis zum Abschluss |
-| Speichern und Fortsetzen | `tests/e2e/spielstand.test.js` | Schreiben bei Stufenwechsel und in Abständen, Fortsetzen nach dem Neuladen, Neuladen mitten im Gespräch, „Neu beginnen“, beschädigter Eintrag, gesperrter Speicher |
+| Speichern und Fortsetzen | `tests/e2e/spielstand.test.js` | Beschädigter Eintrag, Schreiben bei Stufenwechsel und in Abständen, Fortsetzen nach dem Neuladen, zweiter Tab, Neuladen mitten im Gespräch, „Neu beginnen“ vom Titelbild und aus der Pause, voller und gesperrter Speicher |
 
 ## Neue Tests schreiben
 
@@ -52,7 +52,9 @@ await spiel.schliessen();
 - Tests warten auf Zustände (`page.waitForFunction`), nie auf feste Zeiten. Die Bildrate schwankt je nach Maschine stark.
 - Ein Fehler bekommt zuerst einen Test, der ihn zeigt. Danach die Behebung.
 - Ein Test, der ohne die Änderung nicht fehlschlagen würde, prüft nichts.
-- Jeder Seitenaufruf kostet rund 15 Sekunden. Mehrere Prüfungen teilen sich deshalb eine geladene Seite (`before`/`after`).
+- Jeder Seitenaufruf kostet rund 15 Sekunden, im CI bis zu 35. Mehrere Prüfungen teilen sich deshalb eine geladene Seite (`before`/`after`). Wer einen Zustand vor dem ersten Laden braucht, gibt `oeffneSpiel({ vorab })` ein Skript mit, statt dafür neu zu laden.
+- Ein Bild dauert unter SwiftShader rund eine halbe Sekunde, im CI länger. Tests, denen das Aussehen gleich ist, öffnen ein kleines Fenster (`oeffneSpiel({ breite: 640, hoehe: 360 })`).
+- Nach `betreten()` ist die Blickrichtung nicht verlässlich: Kopfloses Chromium meldet beim Erteilen der Zeigersperre gelegentlich eine Mausbewegung. Blick vorher vergleichen oder danach selbst setzen.
 
 ## Selbst hinsehen
 

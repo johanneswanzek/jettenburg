@@ -104,7 +104,8 @@ Der Fortschritt liegt im `localStorage` des Browsers unter dem Schlüssel `jette
 - **Wann**: `sichern()` in `spiel.js` schreibt bei jedem Stufenwechsel (`fulfill`, `interactSite`), bei jeder erledigten Station, beim Pausieren, beim Verlassen der Seite, nach einer geänderten Einstellung und sonst alle 12 Sekunden Spielzeit. Geschrieben wird nur, wenn sich der Eintrag geändert hat.
 - **Lesen**: einmal beim Laden, nach dem Aufbau der Welt. `leseStand()` wirft nie. Fehlender oder beschädigter Eintrag und unbekannte Version ergeben einen Neustart. Passt nur ein Teil nicht mehr (Ort außerhalb der Welt oder inzwischen verbaut, Stationsliste mit falscher Länge, einzelne Einstellung), fällt nur dieser Teil auf seinen Anfangswert zurück.
 - **Mitten im Gespräch**: Die Stufe schaltet erst nach dem Gespräch weiter (`fulfill`). Wer vorher neu lädt, steht wieder vor der Person und spricht sie erneut an.
-- **Ohne `localStorage`** (privates Fenster, Sperre) bleibt `speicher` leer und das Spiel läuft ohne Speichern.
+- **Ohne `localStorage`** (privates Fenster, Sperre) bleibt `speicher` leer und das Spiel läuft ohne Speichern. Ein voller Speicher wird beim nächsten Anlass erneut versucht.
+- **Mehrere Tabs**: Der zuletzt bespielte Tab gewinnt. Ein Tab, der nur das Titelbild zeigt, schreibt nicht, wenn ein anderer seit seinem Laden gespeichert hat.
 - **Neu beginnen** im Pausenmenü fragt nach und ruft `setzeStand(null)`. Dieselbe Funktion stellt auch einen geladenen Stand her. Die Einstellungen bleiben.
 - **Format ändern**: Versionsnummer `v` erhöhen, indem ein Umzug an `STAND_UMZUEGE` angehängt wird. Er hebt einen Eintrag der alten Version auf die neue. Neuer Spielzustand, der ein Neuladen überleben soll, gehört in `sichern()`, `setzeStand()` und `leseStand()` und bekommt einen Fall in `tests/unit/spielstand.test.js`. Ändert sich die Zählung der Stufen, braucht es einen Umzug.
 

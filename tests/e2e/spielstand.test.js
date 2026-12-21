@@ -1,38 +1,74 @@
 'use strict';
-// Spielstand: Wer neu lädt, macht dort weiter, wo er war. Ein Browser, eine Seite, mehrere Neuladungen.
-// Die Prüfungen bauen aufeinander auf und laufen in dieser Reihenfolge.
+// Spielstand: Wer neu lädt, macht dort weiter, wo er war. Ein Browser, eine Seite, vier Neuladungen.
+// Die Prüfungen bauen aufeinander auf und laufen in dieser Reihenfolge. Jedes Neuladen kostet im CI rund eine halbe Minute,
+// deshalb teilen sich mehrere Fragen einen Ladevorgang. Das kleine Fenster hält die Bildzeit unter SwiftShader niedrig.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { oeffneSpiel } = require('./harness.js');
 
+const BESCHAEDIGT = '{"v":1,"progress":{"stage":7,"done":[],"pl';
+// Schiebt dem allerersten Laden einen beschädigten Eintrag unter. Die Marke verhindert, dass spätere Neuladungen ihn erneut setzen.
+const UNTERSCHIEBEN = `try{if(!localStorage.getItem('jettenburg.test')){localStorage.setItem('jettenburg.test','1');localStorage.setItem('jettenburg.v1',${JSON.stringify(BESCHAEDIGT)})}}catch{}`;
+
 let spiel;
-before(async () => { spiel = await oeffneSpiel(); });
+before(async () => { spiel = await oeffneSpiel({ breite: 640, hoehe: 360, vorab: UNTERSCHIEBEN }); });
 after(async () => { await spiel?.schliessen(); });
 
 const nah = (a, b, toleranz) => Math.abs(a - b) <= toleranz;
 const ANFANG = { x: -36, z: -14 };
+const roh = () => spiel.page.evaluate(() => localStorage.getItem(STAND_SCHLUESSEL));
+const knopf = id => spiel.page.evaluate(i => !document.getElementById(i).hidden, id);
+const stationenImBild = () => spiel.page.evaluate(() => ({ minze: errands[4].map(o => o.prop.visible), becher: errands[9].map(o => o.prop.visible) }));
+// Die Hinweisrolle blendet sich nach gut vier Sekunden selbst aus. Wer nur nachsieht, ob sie gerade da ist, kommt unter
+// SwiftShader leicht zu spät. Deshalb hält ein Beobachter fest, welche Rolle seit seinem Start erschienen ist.
+const beobachteRolle = () => spiel.page.evaluate(() => {
+  window.rolle = null;
+  window.rollenwache?.disconnect();
+  window.rollenwache = new MutationObserver(liste => {
+    for (const eintrag of liste) for (const knoten of eintrag.addedNodes)
+      if (knoten.id === 'questScroll') window.rolle = knoten.querySelector('.questTitle').textContent;
+  });
+  window.rollenwache.observe(document.getElementById('hud'), { childList: true });
+});
+const rolle = () => spiel.page.evaluate(() => window.rolle);
+// Zählt Schreibvorgänge in den Speicher. Gilt bis zum nächsten Neuladen.
+const zaehleSchreiben = () => spiel.page.evaluate(() => {
+  window.schreibvorgaenge = 0;
+  const setItem = Storage.prototype.setItem;
+  Storage.prototype.setItem = function (...a) { window.schreibvorgaenge++; return setItem.apply(this, a); };
+});
+
+test('ein beschädigter Eintrag führt zu einem sauberen Neustart', async () => {
+  const { page } = spiel;
+  assert.equal(await roh(), BESCHAEDIGT, 'der beschädigte Eintrag lag beim Laden vor und wurde nicht angefasst');
+  assert.equal(await page.evaluate(() => document.getElementById('label').textContent), 'Dorf betreten');
+  assert.equal(await knopf('fresh'), false, 'ohne brauchbaren Spielstand kein „Neu beginnen“');
+  assert.equal(await knopf('error'), false);
+  // Was das Spiel über seine Welt weiß, muss zu dem passen, womit tests/unit/spielstand.test.js rechnet.
+  assert.deepEqual(await page.evaluate(() => standWelt), { finale: 10, stationen: { 4: 3, 8: 1, 9: 3 }, grenzen: [-224, 228, -184, 347], wahl: { score: ['Haerten', 'Laute'], quality: ['auto', 'high', 'low'] } });
+  await zaehleSchreiben();
+  await beobachteRolle();
+  await spiel.betreten();
+  const z = await spiel.zustand();
+  assert.equal(z.stage, 0);
+  assert.ok(nah(z.spieler.x, ANFANG.x, .5) && nah(z.spieler.z, ANFANG.z, .5));
+  assert.equal(z.stumm, false);
+  assert.match(await rolle(), /Agnes/, 'der erste Auftrag wird angekündigt wie beim ersten Besuch');
+  await page.waitForFunction(() => window.schreibvorgaenge === 1);
+  assert.equal((await spiel.gespeichert()).progress.stage, 0, 'nach dem Betreten ersetzt ein gültiger Eintrag den beschädigten');
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});
 
 test('gespeichert wird beim Stufenwechsel und in ruhigen Abständen, nicht in jedem Bild', async () => {
   const { page } = spiel;
-  assert.equal(await spiel.gespeichert(), null, 'vor dem Betreten liegt kein Eintrag vor');
-  assert.equal(await page.evaluate(() => document.getElementById('fresh').hidden), true, 'ohne Spielstand kein „Neu beginnen“');
-  await page.evaluate(() => {
-    window.schreibvorgaenge = 0;
-    const setItem = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (...a) { window.schreibvorgaenge++; return setItem.apply(this, a); };
-  });
-  await spiel.betreten();
-  await page.waitForFunction(() => window.schreibvorgaenge === 1);
-  assert.equal((await spiel.gespeichert()).progress.stage, 0);
-
-  // Die Figur bewegt sich über viele Bilder. Geschrieben wird trotzdem nicht.
+  // Die Figur bewegt sich über mehrere Bilder. Geschrieben wird trotzdem nicht.
   const bilder = await page.evaluate(() => new Promise(fertig => {
     let n = 0;
-    const schritt = () => { player.x += .02; if (++n < 12) requestAnimationFrame(schritt); else fertig(n); };
+    const schritt = () => { player.x += .02; if (++n < 6) requestAnimationFrame(schritt); else fertig(n); };
     requestAnimationFrame(schritt);
   }));
-  assert.equal(bilder, 12);
-  assert.equal(await page.evaluate(() => window.schreibvorgaenge), 1, 'zwölf Bilder mit Bewegung, kein weiterer Schreibvorgang');
+  assert.equal(bilder, 6);
+  assert.equal(await page.evaluate(() => window.schreibvorgaenge), 1, 'sechs Bilder mit Bewegung, kein weiterer Schreibvorgang');
   assert.ok(nah((await spiel.gespeichert()).progress.player.x, ANFANG.x, .011), 'im Speicher steht noch der Ort des ersten Bildes');
 
   // Nach einer ruhigen Weile folgt der Ort von selbst.
@@ -47,8 +83,9 @@ test('gespeichert wird beim Stufenwechsel und in ruhigen Abständen, nicht in je
     assert.equal((await spiel.gespeichert()).progress.stage, k + 1, 'Stufe ' + (k + 1) + ' steht sofort im Speicher');
   }
   assert.equal(await spiel.erledigeStationen(1), 1);
-  assert.deepEqual((await spiel.gespeichert()).progress, { ...(await spiel.gespeichert()).progress, stage: 4, done: (await spiel.zustand()).stationen });
-  assert.equal((await spiel.zustand()).stationen.filter(Boolean).length, 1, 'eine von drei Stationen ist erledigt');
+  const { stage, done } = (await spiel.gespeichert()).progress;
+  assert.deepEqual({ stage, done }, { stage: 4, done: (await spiel.zustand()).stationen }, 'auch die erledigte Station steht sofort im Speicher');
+  assert.equal(done.filter(Boolean).length, 1, 'eine von drei Stationen ist erledigt');
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
 
@@ -65,11 +102,23 @@ test('Neuladen setzt Stufe, Stationen, Ort, Blick, Auftragsbuch und Einstellunge
 
   await spiel.neuLaden();
   assert.equal(await page.evaluate(() => document.getElementById('label').textContent), 'Weitergehen', 'der Startknopf lädt zum Weitergehen ein');
-  assert.equal(await page.evaluate(() => document.getElementById('fresh').hidden), false, '„Neu beginnen“ wird angeboten');
+  assert.equal(await knopf('fresh'), true, '„Neu beginnen“ wird angeboten');
   // Der Blick wird vor dem Betreten verglichen. Kopfloses Chromium meldet beim Erteilen der Zeigersperre
   // gelegentlich eine Mausbewegung, die die Figur nach dem Klick auf den Startknopf dreht.
   const geladen = await spiel.zustand();
   assert.deepEqual({ yaw: geladen.spieler.yaw, pitch: geladen.spieler.pitch }, { yaw: 2.345, pitch: -.21 }, 'Blickrichtung bleibt');
+
+  // Ein zweiter Tab hat inzwischen weitergespielt. Dieser hier zeigt nur das Titelbild und wird verlassen.
+  const eigener = await roh(), fremder = eigener.replace('"stage":4', '"stage":3').replace(/"done":\[[^\]]*\]/, '"done":[]');
+  assert.notEqual(fremder, eigener);
+  await spiel.speichere(fremder);
+  await spiel.stelle('music', 13);
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  assert.equal(await roh(), fremder, 'ein Tab auf dem Titelbild überschreibt den Stand eines anderen nicht');
+  await spiel.stelle('music', 12);
+  await spiel.speichere(eigener);
+
+  await beobachteRolle();
   await spiel.betreten();
   const nachher = await spiel.zustand();
   assert.equal(nachher.stage, 4);
@@ -81,9 +130,9 @@ test('Neuladen setzt Stufe, Stationen, Ort, Blick, Auftragsbuch und Einstellunge
   assert.equal(await page.evaluate(() => document.getElementById('mute').classList.contains('silent')), true, 'der Tonknopf zeigt es an');
   assert.deepEqual(nachher.regler, vorher.regler);
   assert.deepEqual({ music: nachher.regler.music, score: nachher.regler.score, quality: nachher.regler.quality }, { music: '12', score: 'Laute', quality: 'low' });
-  assert.equal(await page.evaluate(() => !!document.getElementById('questScroll')), false, 'ein fortgesetztes Spiel kündigt keinen neuen Auftrag an');
+  assert.equal(await rolle(), null, 'ein fortgesetztes Spiel kündigt keinen neuen Auftrag an');
   // Die gepflückte Minze bleibt weg, die übrigen Stauden stehen noch.
-  assert.deepEqual(await page.evaluate(() => errands[4].map(o => o.prop.visible)), vorher.stationen.map(erledigt => !erledigt));
+  assert.deepEqual((await stationenImBild()).minze, vorher.stationen.map(erledigt => !erledigt));
 
   await page.keyboard.press('KeyJ');
   await page.waitForFunction(() => document.getElementById('tagebuch').open);
@@ -118,76 +167,55 @@ test('mitten im Gespräch neu geladen: der Auftrag bleibt lösbar bis zum Abschl
 
 test('der Abschluss übersteht das Neuladen, „Neu beginnen“ fragt nach und beginnt von vorn', async () => {
   const { page } = spiel;
-  await spiel.neuLaden();
-  await spiel.betreten();
-  const ende = await spiel.zustand();
-  assert.equal(ende.stage, ende.finale);
-  await page.waitForFunction(() => document.getElementById('goal').textContent === D.tasks[finale]);
-  assert.deepEqual(await page.evaluate(() => ({ minze: errands[4].map(o => o.prop.visible), becher: errands[9].map(o => o.prop.visible) })),
-    { minze: [false, false, false], becher: [true, true, true] }, 'gepflückt bleibt gepflückt, ausgeschenkt bleibt ausgeschenkt');
+  const neustart = async () => {
+    await page.click('#fresh');
+    await page.waitForFunction(() => document.getElementById('neustart').open);
+    await beobachteRolle();
+    await page.click('#reset');
+    await page.waitForFunction(() => playing && !document.getElementById('hud').hidden);
+    const z = await spiel.zustand();
+    assert.equal(z.stage, 0);
+    assert.ok(nah(z.spieler.x, ANFANG.x, .5) && nah(z.spieler.z, ANFANG.z, .5), 'die Figur steht wieder am Anfang');
+    assert.match(z.aufgabe, /Agnes/);
+    assert.equal(await page.evaluate(() => document.getElementById('neustart').open), false);
+    assert.match(await rolle(), /Agnes/, 'der erste Auftrag wird neu angekündigt');
+    assert.deepEqual(await stationenImBild(), { minze: [true, true, true], becher: [false, false, false] }, 'Minze und Tische sehen aus wie am Anfang');
+    assert.equal(await page.evaluate(() => Object.values(errands).flat().filter(o => o.done).length), 0, 'alle Stationen sind wieder offen');
+    const eintrag = await spiel.gespeichert();
+    assert.equal(eintrag.progress.stage, 0, 'der Neubeginn steht sofort im Speicher');
+    assert.deepEqual({ silent: eintrag.settings.silent, music: eintrag.settings.music, score: eintrag.settings.score }, { silent: true, music: 12, score: 'Laute' }, 'die Einstellungen bleiben');
+  };
 
   await spiel.pausieren();
+  await spiel.neuLaden();
+  const ende = await page.evaluate(() => ({ stage, finale, started }));
+  assert.deepEqual(ende, { stage: ende.finale, finale: ende.finale, started: false });
+  assert.deepEqual(await stationenImBild(), { minze: [false, false, false], becher: [true, true, true] }, 'gepflückt bleibt gepflückt, ausgeschenkt bleibt ausgeschenkt');
+
+  // Vom Titelbild aus, bevor das Dorf in dieser Sitzung betreten wurde.
   await page.click('#fresh');
   await page.waitForFunction(() => document.getElementById('neustart').open);
   await page.click('#neustart .close');
   assert.equal(await page.evaluate(() => document.getElementById('neustart').open), false);
   assert.deepEqual(await page.evaluate(() => ({ stage, playing })), { stage: ende.finale, playing: false }, '„Zurück“ ändert nichts');
+  assert.equal((await spiel.gespeichert()).progress.stage, ende.finale);
+  await neustart();
+  assert.match(await page.evaluate(() => notice), /umsehen/, 'der Bedienhinweis des ersten Betretens erscheint');
 
-  await page.click('#fresh');
-  await page.click('#reset');
-  await page.waitForFunction(() => playing && !document.getElementById('hud').hidden);
-  const neu = await spiel.zustand();
-  assert.equal(neu.stage, 0);
-  assert.ok(nah(neu.spieler.x, ANFANG.x, .5) && nah(neu.spieler.z, ANFANG.z, .5), 'die Figur steht wieder am Anfang');
-  assert.equal(await page.evaluate(() => document.getElementById('neustart').open), false);
-  assert.equal(await page.evaluate(() => !!document.getElementById('questScroll')), true, 'der erste Auftrag wird neu angekündigt');
-  assert.deepEqual(await page.evaluate(() => ({ minze: errands[4].map(o => o.prop.visible), becher: errands[9].map(o => o.prop.visible), erledigt: Object.values(errands).flat().filter(o => o.done).length })),
-    { minze: [true, true, true], becher: [false, false, false], erledigt: 0 }, 'alle Stationen sind wieder offen');
-  const eintrag = await spiel.gespeichert();
-  assert.equal(eintrag.progress.stage, 0, 'der Neubeginn steht sofort im Speicher');
-  assert.deepEqual({ silent: eintrag.settings.silent, music: eintrag.settings.music, score: eintrag.settings.score }, { silent: true, music: 12, score: 'Laute' }, 'die Einstellungen bleiben');
+  // Ein voller Speicher hält das Spiel nicht auf. Sobald wieder Platz ist, wird nachgetragen.
+  await page.evaluate(() => {
+    window.echtesSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => { throw new DOMException('Speicher voll', 'QuotaExceededError'); };
+  });
   await spiel.sprichMit(0);
   assert.equal((await spiel.zustand()).stage, 1, 'nach dem Neubeginn lässt sich der erste Auftrag wieder annehmen');
-  assert.deepEqual(spiel.protokoll.fehler, []);
-});
-
-test('„Neu beginnen“ steht mit einem Spielstand schon auf dem Titelbild bereit', async () => {
-  const { page } = spiel;
-  await spiel.pausieren();
-  await spiel.neuLaden();
-  assert.deepEqual(await page.evaluate(() => ({ stage, started })), { stage: 1, started: false }, 'der Stand nach dem Neubeginn wurde fortgeschrieben und geladen');
-  await page.click('#fresh');
-  await page.click('#reset');
-  await page.waitForFunction(() => playing && !document.getElementById('hud').hidden);
-  const z = await spiel.zustand();
-  assert.equal(z.stage, 0);
-  assert.ok(nah(z.spieler.x, ANFANG.x, .5) && nah(z.spieler.z, ANFANG.z, .5));
-  assert.match(z.aufgabe, /Agnes/);
-  assert.equal(await page.evaluate(() => !!document.getElementById('questScroll')), true, 'der erste Auftrag wird angekündigt');
-  assert.match(await page.evaluate(() => notice), /umsehen/, 'der Bedienhinweis des ersten Betretens erscheint');
   assert.equal((await spiel.gespeichert()).progress.stage, 0);
-  assert.equal((await spiel.gespeichert()).settings.silent, true, 'die Einstellungen bleiben');
-  assert.deepEqual(spiel.protokoll.fehler, []);
-});
-
-test('ein beschädigter Eintrag führt zu einem sauberen Neustart', async () => {
-  const { page } = spiel;
+  await page.evaluate(() => { Storage.prototype.setItem = window.echtesSetItem; });
   await spiel.pausieren();
-  await spiel.speichere('{"v":1,"progress":{"stage":7,"done":[],"pl');
-  // Sonst überschriebe das Spiel den beschädigten Eintrag beim Verlassen der Seite mit dem laufenden Stand.
-  await page.evaluate(() => { Storage.prototype.setItem = () => {}; });
-  await spiel.neuLaden();
-  assert.equal(await page.evaluate(() => localStorage.getItem(STAND_SCHLUESSEL)), '{"v":1,"progress":{"stage":7,"done":[],"pl', 'der beschädigte Eintrag lag beim Laden wirklich vor');
-  assert.equal(await page.evaluate(() => document.getElementById('label').textContent), 'Dorf betreten');
-  assert.equal(await page.evaluate(() => document.getElementById('fresh').hidden), true);
-  assert.equal(await page.evaluate(() => document.getElementById('error').hidden), true);
-  await spiel.betreten();
-  const z = await spiel.zustand();
-  assert.equal(z.stage, 0);
-  assert.ok(nah(z.spieler.x, ANFANG.x, .5) && nah(z.spieler.z, ANFANG.z, .5));
-  assert.equal(z.stumm, false, 'auch die Einstellungen stehen wieder auf Anfang');
-  assert.equal(await page.evaluate(() => !!document.getElementById('questScroll')), true, 'der erste Auftrag wird angekündigt wie beim ersten Besuch');
-  await page.waitForFunction(k => { try { return JSON.parse(localStorage.getItem(k)).progress.stage === 0; } catch { return false; } }, await page.evaluate(() => STAND_SCHLUESSEL));
+  assert.equal((await spiel.gespeichert()).progress.stage, 1);
+
+  // Aus dem Pausenmenü.
+  await neustart();
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
 
@@ -198,6 +226,7 @@ test('ohne localStorage läuft das Spiel wie bisher, nur ohne Speichern', async 
   await spiel.neuLaden();
   assert.equal(await page.evaluate(() => { try { return window.localStorage ? 'offen' : 'leer'; } catch (e) { return e.name; } }), 'SecurityError', 'der Speicher ist in diesem Durchgang wirklich gesperrt');
   assert.equal(await page.evaluate(() => document.getElementById('label').textContent), 'Dorf betreten');
+  assert.equal(await knopf('fresh'), false);
   await spiel.betreten();
   await spiel.sprichMit(0);
   assert.equal((await spiel.zustand()).stage, 1);
@@ -206,6 +235,6 @@ test('ohne localStorage läuft das Spiel wie bisher, nur ohne Speichern', async 
   await spiel.pausieren();
   await page.click('#start');
   await page.waitForFunction(() => playing);
-  assert.equal(await page.evaluate(() => document.getElementById('error').hidden), true);
+  assert.equal(await knopf('error'), false);
   assert.deepEqual(spiel.protokoll.fehler, []);
 });

@@ -375,7 +375,8 @@ objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegw
 // Saved game. Read once after the world stands, written on stage changes, on pause and at calm intervals.
 // Without localStorage (private window, policy) `speicher` stays empty and the game runs as before.
 const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:[-224,228,-184,347],wahl:{score:[...$('score').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value)}};
-let speicher=null,gemerkt='',merkenAb=0,fortgesetzt=false;
+// `gemerkt` is the record as this tab last read or wrote it.
+let speicher=null,gemerkt=null,merkenAb=0,fortgesetzt=false;
 try{speicher=window.localStorage}catch{}
 function sichern(){
  merkenAb=t+12;
@@ -386,7 +387,11 @@ function sichern(){
  // Progress is only worth a record once the village was entered. Sound settings count from the title screen on.
  const text=packeStand({fortschritt:started||fortgesetzt?{stage,done:(errands[stage]||[]).map(o=>o.done),player}:null,einstellungen});
  if(text===gemerkt)return;
- try{speicher.setItem(STAND_SCHLUESSEL,text);gemerkt=text}catch{}
+ try{
+  // A tab that only shows the title must not overwrite what another tab has played since.
+  if(!started&&speicher.getItem(STAND_SCHLUESSEL)!==gemerkt)return;
+  speicher.setItem(STAND_SCHLUESSEL,text);gemerkt=text
+ }catch{}
 }
 // Puts the game into a saved progress, or back to the very beginning without one.
 function setzeStand(f){
@@ -410,9 +415,8 @@ function neuBeginnen(){
 $('fresh').onclick=()=>openDialog('neustart');$('reset').onclick=neuBeginnen;
 window.addEventListener('pagehide',sichern);
 {
- let text=null;
- try{text=speicher?.getItem(STAND_SCHLUESSEL)??null}catch{}
- const {fortschritt,einstellungen}=leseStand(text,standWelt);
+ try{gemerkt=speicher?.getItem(STAND_SCHLUESSEL)??null}catch{}
+ const {fortschritt,einstellungen}=leseStand(gemerkt,standWelt);
  if('silent' in einstellungen){silent=einstellungen.silent;$('mute').classList.toggle('silent',silent)}
  for(const id of ['music','voice','ambient','score','quality'])if(id in einstellungen)$(id).value=einstellungen[id];
  if(fortschritt){fortgesetzt=true;setzeStand(fortschritt);$('fresh').hidden=false}
