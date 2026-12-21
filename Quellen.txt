@@ -96,3 +96,4 @@ Schriften Cinzel und Alegreya, SIL Open Font License. Siehe assets/fonts/cinzel-
 
 Vier Kinderrollen und sechs Begrüßungen für die Passanten wurden mit ElevenLabs v4 aus eigens geschriebenen Texten erzeugt, lokal bearbeitet und im Spiel räumlich abgemischt. Für Hänschen Beck wurde die Stimme Manni verwendet.
 
+Vorschaubild assets/vorschau/jettenburg.jpg: eigener Schnappschuss aus dem Spiel (tools/schnappschuss.js), gleiche Herkunft wie die Spielinhalte.

@@ -26,7 +26,7 @@ test('Wurzelverzeichnis enthält nur vorgesehene Einträge', () => {
 });
 
 test('Ordner enthalten nur ihre Dateitypen', () => {
-  const regeln = { src: /\.(js|css)$/, data: /\.js$/, 'assets/textures': /\.webp$/, 'assets/audio': /\.mp3$/, 'assets/fonts': /\.(woff2|txt)$/, vendor: /\.(js|txt)$/ };
+  const regeln = { src: /\.(js|css)$/, data: /\.js$/, 'assets/textures': /\.webp$/, 'assets/audio': /\.mp3$/, 'assets/fonts': /\.(woff2|txt)$/, 'assets/vorschau': /\.jpg$/, vendor: /\.(js|txt)$/ };
   for (const [ordner, muster] of Object.entries(regeln)) {
     const fremd = liste(ordner).filter(name => !muster.test(name));
     assert.deepEqual(fremd, [], ordner + ' enthält unerwartete Dateien');
@@ -91,6 +91,20 @@ test('Auslieferung bleibt im Größenbudget', () => {
   const gesamt = ['src', 'data', 'assets', 'vendor'].reduce((s, o) => s + groesse(o), 0) + fs.statSync(path.join(wurzel, 'index.html')).size;
   assert.ok(gesamt < 40 * MB, 'Auslieferung ' + (gesamt / MB).toFixed(1) + ' MB überschreitet 40 MB');
   assert.ok(groesse('src') < 0.6 * MB, 'src/ ist unerwartet groß. Erzeugte Daten gehören nach data/');
+});
+
+test('Link-Vorschau ist vollständig', () => {
+  const html = lies('index.html');
+  for (const angabe of ['og:title', 'og:description', 'og:image', 'og:url', 'twitter:card', 'name="description"'])
+    assert.ok(html.includes(angabe), 'index.html enthält ' + angabe + ' nicht');
+  const meta = name => (html.match(new RegExp('<meta property="' + name + '" content="([^"]+)"')) || [])[1];
+  const domain = lies('CNAME').trim(), praefix = 'https://' + domain + '/';
+  const bild = meta('og:image');
+  assert.ok(bild && bild.startsWith(praefix), 'og:image ist eine absolute Adresse auf ' + domain);
+  const datei = path.join(wurzel, bild.slice(praefix.length));
+  assert.ok(fs.existsSync(datei), 'Vorschaubild ' + bild + ' fehlt im Repo');
+  assert.ok(fs.statSync(datei).size < 250 * 1024, 'Vorschaubild ist größer als 250 KB');
+  assert.equal(meta('og:url'), praefix, 'og:url passt nicht zu CNAME');
 });
 
 test('Pflichtdokumente für die Zusammenarbeit sind vorhanden', () => {
