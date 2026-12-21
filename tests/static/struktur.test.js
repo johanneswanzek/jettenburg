@@ -121,6 +121,14 @@ test('CI, Werkzeug und Claude-Konfiguration passen zusammen', () => {
   }
 });
 
+test('Abwesenheits-Regel (E-012): Stellgrößen und Regeltexte', () => {
+  const { abwesenheit } = JSON.parse(lies('tools/agent.config.json'));
+  assert.ok(abwesenheit, 'tools/agent.config.json: Block abwesenheit fehlt');
+  for (const feld of ['stunden', 'wartezeitStunden', 'wartezeitHochStunden'])
+    assert.ok(typeof abwesenheit[feld] === 'number' && abwesenheit[feld] > 0, 'abwesenheit.' + feld + ' muss eine positive Zahl sein');
+  for (const datei of ['AGENTS.md', 'docs/ZUSAMMENARBEIT.md']) assert.match(lies(datei), /E-012/, datei + ' nennt die Abwesenheits-Regel E-012 nicht');
+});
+
 test('Paketvorlage und Regeln nennen die Abschnitte des Paket-Standards', () => {
   const { paketStandard } = JSON.parse(lies('tools/agent.config.json'));
   const vorlage = /```markdown\n([\s\S]*?)\n```/.exec(lies('docs/PAKETVORLAGE.md'))?.[1] || '';

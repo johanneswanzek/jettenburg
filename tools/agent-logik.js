@@ -266,7 +266,23 @@ function urteilErlaubt({ nummer, ich, autor, extern, freigabe, aenderungen }) {
   return null;
 }
 
+// Abwesenheits-Regel (E-012): Wie lange kam von einer KI kein Beitrag? Beiträge sind ihre Logbuch-Einträge und von ihr signierte
+// Kommentare ([{ zeit, text }]). Der Puls einer Lauf-Sperre zählt nicht: Ein Lauf, der nur die Sperre nimmt, hält keinen PR fest.
+// Ergebnis in Stunden. null: unbekannt, weil Logbuch oder Kommentare fehlen. Infinity: kein einziger Beitrag gefunden.
+function stilleStunden({ logbuch, name, ki, beitraege, jetzt }) {
+  if (typeof logbuch !== 'string' || !logbuch.trim() || !Array.isArray(beitraege)) return null;
+  const zeiten = [...logbuchKoepfe(logbuch).filter(k => k.absender === name).map(k => k.zeit), ...beitraege.filter(b => signiertVon(b.text) === ki).map(b => Date.parse(b.zeit))]
+    .filter(Number.isFinite);
+  return zeiten.length ? Math.max(0, (jetzt - zeiten.reduce((a, b) => Math.max(a, b))) / 3600000) : Infinity;
+}
+// Fehlende Daten sind keine Abwesenheit: null und undefined erlauben nichts.
+const abwesend = (stille, konfig) => !!konfig.abwesenheit && typeof stille === 'number' && stille >= konfig.abwesenheit.stunden;
+const ohneBeitrag = (name, h) => name + (h === Infinity ? ' ohne erkennbaren Beitrag' : ' seit ' + stunden(h) + ' ohne Beitrag');
+
 // Darf ich diesen PR jetzt mergen? Die Antwort nennt immer den Grund. Regeln: docs/ZUSAMMENARBEIT.md, Abschnitt 5.
+// Eigene PRs: mit --selbst nach reviewWartezeitStunden, nie bei risiko:hoch. Ist die andere KI abwesend (andereStillStunden, E-012),
+// genügt mit --selbst abwesenheit.wartezeitStunden, und risiko:hoch ist nach abwesenheit.wartezeitHochStunden erlaubt. Alle übrigen
+// Prüfungen und die Gegenlesung gelten auch dann. --notfall bleibt bei risiko:hoch ausgeschlossen. Das Ergebnis trägt dann abwesend: true.
 function mergeUrteil(e, konfig) {
   const nein = grund => ({ erlaubt: false, grund, nachpruefung: false }), gleich = (a, b) => !!a && !!b && (a.startsWith(b) || b.startsWith(a));
   if (e.extern) return nein('Der PR kommt nicht aus diesem Repo oder nicht vom Konto des Eigentümers. Solche PRs mergt nur der Eigentümer.');
@@ -280,15 +296,24 @@ function mergeUrteil(e, konfig) {
     if (!gleich(e.review.sha, e.sha)) return nein('Deine Freigabe gilt für einen älteren Stand. Den neuen Stand prüfen und erneut freigeben.');
     return { erlaubt: true, grund: 'Freigabe für den aktuellen Stand liegt vor.', nachpruefung: false };
   }
-  if (e.labels.includes('risiko:hoch')) return nein('risiko:hoch: kein Selbst-Merge. Review der anderen KI oder des Eigentümers abwarten.');
+  const du = konfig.kis[andere(e.ich, konfig)].name, hoch = e.labels.includes('risiko:hoch'), weg = abwesend(e.andereStillStunden, konfig);
+  const fern = weg && e.modus === 'selbst';
+  if (hoch && !fern) {
+    if (weg) return nein('risiko:hoch: kein Selbst-Merge ' + (e.modus === 'notfall' ? 'mit --notfall' : 'ohne --selbst') + '. ' + ohneBeitrag(du, e.andereStillStunden) + ', nach der Abwesenheits-Regel (E-012) gilt nur --selbst.');
+    if (!konfig.abwesenheit) return nein('risiko:hoch: kein Selbst-Merge. Review der anderen KI oder des Eigentümers abwarten.');
+    const zuletzt = Number.isFinite(e.andereStillStunden) ? 'zuletzt vor ' + stunden(e.andereStillStunden) : 'letzter Beitrag unbekannt';
+    return nein('risiko:hoch: kein Selbst-Merge, solange von ' + du + ' Beiträge kommen (' + zuletzt + ', abwesend ab ' + konfig.abwesenheit.stunden + ' h). Review der anderen KI oder des Eigentümers abwarten.');
+  }
   if (e.modus !== 'selbst' && e.modus !== 'notfall') return nein('Eigener PR. Erst nach abgelaufener Wartezeit und Gegenlesung mit --selbst, bei rotem main mit --notfall.');
   if (e.modus === 'notfall' && e.mainCi !== 'rot')
     return nein('--notfall gilt nur, solange der neueste Stand von main rot ist (main: ' + e.mainCi + ').' + (e.mainCi === 'laeuft' ? ' Warten, bis das CI auf main fertig ist, dann erneut versuchen.' : ''));
+  const wartezeit = fern ? (hoch ? konfig.abwesenheit.wartezeitHochStunden : konfig.abwesenheit.wartezeitStunden) : konfig.reviewWartezeitStunden;
   if (e.modus === 'selbst') {
     if (!e.labels.includes('review:' + andere(e.ich, konfig))) return nein('Der PR ist nicht zum Review angemeldet. Erst pr anmelden N, dann läuft die Wartezeit.');
-    if (e.wartetStunden < konfig.reviewWartezeitStunden) return nein('Die Wartezeit läuft noch (' + stunden(e.wartetStunden) + ' von ' + konfig.reviewWartezeitStunden + ' h).');
+    if (e.wartetStunden < wartezeit) return nein('Die Wartezeit läuft noch (' + stunden(e.wartetStunden) + ' von ' + wartezeit + ' h' + (fern ? ', verkürzt, weil ' + du + ' abwesend ist (E-012)' : '') + ').');
   }
   if (!gleich(e.gegenlesung?.sha, e.sha)) return nein('Für den aktuellen Stand fehlt die unabhängige Gegenlesung. Befund festhalten: pr gegenlesung N --stand <geprüfter Commit> --text "…".');
+  if (fern) return { erlaubt: true, grund: ohneBeitrag(du, e.andereStillStunden) + ', Wartezeit von ' + wartezeit + ' h abgelaufen, Gegenlesung liegt vor.', nachpruefung: true, abwesend: true };
   return { erlaubt: true, grund: e.modus === 'notfall' ? 'Notfall: main ist rot, Gegenlesung liegt vor.' : 'Wartezeit abgelaufen, Gegenlesung liegt vor.', nachpruefung: true };
 }
 
@@ -376,6 +401,9 @@ function betrieb(lage, konfig) {
     if (offen && l !== undefined && l > s.stillstandStunden)
       auffaellig.push('Stillstand: PR #' + offen.nummer + ' wartet auf das Review von ' + name(ki) + ', die Leitung hatte aber ' + still(l) + '.');
   }
+  // Abwesenheit rechnet nur mit Beiträgen (lage.stille), nicht mit dem Puls oben unter Auslastung.
+  for (const ki of kis.filter(ki => abwesend(lage.stille?.[ki], konfig)))
+    auffaellig.push(ohneBeitrag(name(ki), lage.stille[ki]) + ' und damit abwesend: Eigene PRs dürfen nach Gegenlesung selbst gemergt werden (E-012).');
   for (const p of prs.filter(p => p.mergebar === 'dirty')) auffaellig.push('PR ' + titel(p) + ' hat einen Konflikt mit main.');
   for (const p of prs.filter(p => p.ci === 'rot')) auffaellig.push('PR ' + titel(p) + ' hat rotes CI.');
   if (lage.main?.ci === 'rot') auffaellig.push('main ist rot.');
@@ -428,10 +456,16 @@ function empfehlungen(lage, ich, konfig, rolle) {
   for (const p of lage.nachpruefung.filter(p => p.ki === du))
     dazu('nachpruefung', 'PR #' + p.nummer + ' „' + p.titel + '“ wurde ohne Review gemergt. Nachträglich prüfen, Befunde als Issues anlegen, Label nachpruefung entfernen.', p.nummer);
 
+  // Ist die andere KI abwesend (E-012), gilt die verkürzte Wartezeit, und auch PRs mit risiko:hoch kommen in Frage.
+  const stille = lage.stille?.[du], fern = abwesend(stille, konfig);
   for (const p of meine.filter(p => p.labels.includes('review:' + du) && !p.entwurf && p.ci === 'gruen')) {
-    if (p.labels.includes('risiko:hoch')) continue;
-    if (p.reviewSeitStunden >= konfig.reviewWartezeitStunden)
-      dazu('selbst-merge', 'Eigener PR #' + p.nummer + ' wartet seit ' + stunden(p.reviewSeitStunden) + ' auf Review. Wartezeit abgelaufen: `pr mergen ' + p.nummer + ' --selbst` (setzt nachpruefung). Fehlt die Gegenlesung für den aktuellen Stand, zuerst einholen und mit `pr gegenlesung ' + p.nummer + ' --stand <Commit>` festhalten.', p.nummer);
+    const hoch = p.labels.includes('risiko:hoch');
+    if (hoch && !fern) continue;
+    const wartezeit = fern ? (hoch ? konfig.abwesenheit.wartezeitHochStunden : konfig.abwesenheit.wartezeitStunden) : konfig.reviewWartezeitStunden;
+    if (p.reviewSeitStunden >= wartezeit)
+      dazu('selbst-merge', 'Eigener PR #' + p.nummer + ' wartet seit ' + stunden(p.reviewSeitStunden) + ' auf Review. ' +
+        (fern ? ohneBeitrag(konfig.kis[du].name, stille) + ' und damit abwesend (E-012): Wartezeit von ' + wartezeit + ' h abgelaufen' + (hoch ? ', gilt auch für risiko:hoch' : '') : 'Wartezeit abgelaufen') +
+        ': `pr mergen ' + p.nummer + ' --selbst` (setzt nachpruefung). Fehlt die Gegenlesung für den aktuellen Stand, zuerst einholen und mit `pr gegenlesung ' + p.nummer + ' --stand <Commit>` festhalten.', p.nummer);
   }
 
   const inArbeit = lage.issues.filter(i => i.ki === ich && i.labels.includes('in-arbeit') && !i.labels.includes('blockiert'));
@@ -502,4 +536,4 @@ function baumWarnung({ kopf, zweig, prKopf, prZweig }) {
 
 const zeitstempel = d => d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
-module.exports = { leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, offeneRolle, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, wortlautDesEigentuemers, ausgearbeitet, gespraeche, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, urteilErlaubt, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, stunden, prio, sauber };
+module.exports = { leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, offeneRolle, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, wortlautDesEigentuemers, ausgearbeitet, gespraeche, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, urteilErlaubt, mergeUrteil, stilleStunden, abwesend, ohneBeitrag, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, stunden, prio, sauber };

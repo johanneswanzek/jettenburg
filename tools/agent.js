@@ -26,7 +26,7 @@ const HILFE = `Aufruf: node tools/agent.js <befehl> [--ki claude|chatgpt] [--rol
   pr urteil N --freigabe --stand SHA --text T   (leitung) Freigabe am PR der anderen KI. SHA: der Commit, den du geprüft hast.
   pr urteil N --aenderungen --text T            (leitung) Änderungswünsche am PR der anderen KI. Am eigenen PR: Nacharbeit an die eigene Umsetzung (Label aenderungen, review:<andere KI> ruht bis zur neuen Anmeldung). Freigeben darf man eigene PRs nie.
   pr gegenlesung N --stand SHA --text T   (beide) Befund der unabhängigen Gegenlesung am eigenen PR festhalten (Pflicht vor --selbst und --notfall).
-  pr mergen N [--selbst|--notfall] (leitung) PR nach den Regeln mergen (Squash). Prüft Herkunft, CI, Urteil, Wartezeit und Risiko.
+  pr mergen N [--selbst|--notfall] (leitung) PR nach den Regeln mergen (Squash). Prüft Herkunft, CI, Urteil, Wartezeit und Risiko. Ist die andere KI abwesend (E-012), gilt --selbst früher und auch für risiko:hoch.
   notiz "Betreff" --text T [--an claude|chatgpt|alle]   (beide) Eintrag in KOMMUNIKATION.md (sofort auf main).
   entscheidung "Titel" --text T    (leitung) Eintrag in docs/ENTSCHEIDUNGEN.md (sofort auf main).
   einrichten                       (beide) Labels und Status-Issues je KI und Rolle anlegen (einmalig, wiederholbar).
@@ -223,19 +223,36 @@ async function wartezeit(pr, laeufe) {
   return Math.max(0, Date.now() - Math.max(Date.parse(angemeldet), L.sichtbarSeit(laeufe, konfig.ciPruefungen, commit.commit.committer.date))) / 3600000;
 }
 const fremderPr = pr => pr.user.login !== konfig.eigentuemer || pr.head.repo?.full_name !== konfig.repo;
+// Das Logbuch gilt so, wie es auf main steht. Nur wenn GitHub nicht antwortet, die Datei im Arbeitsbaum, außer bei nurMain (Merge-Entscheidung:
+// ein älterer Arbeitsbaum würde eine Abwesenheit vortäuschen). Leer heißt unbekannt.
+const liesLogbuch = async ({ nurMain = false } = {}) => await still(async () => Buffer.from((await api('GET', R + '/contents/KOMMUNIKATION.md?ref=' + konfig.hauptzweig)).content, 'base64').toString('utf8'))
+  ?? (nurMain ? '' : await still(() => fs.readFileSync(path.join(WURZEL, 'KOMMUNIKATION.md'), 'utf8'))) ?? '';
+
+// Alles, was jemand geschrieben hat: Kommentare an Issues und PRs, Zeilenkommentare und Reviews an den übergebenen PRs.
+// Nachsichtig (Lagebild) fehlen Zeilenkommentare oder Reviews, die sich nicht lesen lassen. Streng (Merge nach E-012) wirft dann
+// das Ganze, ebenso wenn eine Liste an der Seitengrenze endet, bevor sie bis seit (ms) zurückreicht. Der Aufrufer macht daraus „unbekannt“.
+async function sammleBeitraege(issues, { streng = false, seit = 0 } = {}) {
+  const lies = streng ? versuch => versuch() : async versuch => await still(versuch) || [];
+  const ganz = (liste, seiten, aeltestes) => {
+    if (streng && liste.length >= seiten * 100 && !(Date.parse(aeltestes(liste)) <= seit)) throw new Error('Liste abgeschnitten, Beiträge unvollständig');
+    return liste;
+  };
+  const beitraege = [];
+  for (const k of ganz(await alle(R + '/issues/comments?sort=created&direction=desc', 3), 3, l => l.at(-1).created_at))
+    beitraege.push({ nummer: Number(k.issue_url.split('/').pop()), zeit: k.created_at, login: k.user.login, text: k.body });
+  for (const k of await lies(async () => ganz(await alle(R + '/pulls/comments?sort=created&direction=desc', 2), 2, l => l.at(-1).created_at)))
+    beitraege.push({ nummer: Number(k.pull_request_url.split('/').pop()), zeit: k.created_at, login: k.user.login, text: k.body });
+  // Reviews kommen ältestes zuerst: Endet die Liste an der Seitengrenze, fehlen die neuesten.
+  for (const e of issues.filter(e => e.pull_request))
+    for (const r of await lies(async () => ganz(await alle(R + '/pulls/' + e.number + '/reviews', 2), 2, () => null)))
+      if (r.body || r.state === 'CHANGES_REQUESTED') beitraege.push({ nummer: e.number, zeit: r.submitted_at, login: r.user.login, text: r.body || 'Änderungen verlangt' });
+  return beitraege;
+}
 
 async function sammleLage() {
   const jetzt = Date.now(), seit = zeit => (jetzt - Date.parse(zeit)) / 3600000, eigner = konfig.eigentuemer;
   const offene = await alle(R + '/issues?state=open');
-  // Alles, was jemand geschrieben hat: Kommentare an Issues und PRs, Zeilenkommentare und Reviews an offenen PRs.
-  const beitraege = [];
-  for (const k of await alle(R + '/issues/comments?sort=created&direction=desc', 3))
-    beitraege.push({ nummer: Number(k.issue_url.split('/').pop()), zeit: k.created_at, login: k.user.login, text: k.body });
-  for (const k of await still(() => alle(R + '/pulls/comments?sort=created&direction=desc', 2)) || [])
-    beitraege.push({ nummer: Number(k.pull_request_url.split('/').pop()), zeit: k.created_at, login: k.user.login, text: k.body });
-  for (const e of offene.filter(e => e.pull_request))
-    for (const r of await still(() => alle(R + '/pulls/' + e.number + '/reviews', 2)) || [])
-      if (r.body || r.state === 'CHANGES_REQUESTED') beitraege.push({ nummer: e.number, zeit: r.submitted_at, login: r.user.login, text: r.body || 'Änderungen verlangt' });
+  const beitraege = await sammleBeitraege(offene);
   const gespraech = L.gespraeche(beitraege, eigner), ohne = { kiHatGeantwortet: false, eigentuemerWartet: false, fremd: null };
 
   const lage = { jetzt, pause: [], status: {}, main: { ci: 'keine' }, prs: [], issues: [], nachfragen: [], nachpruefung: [], extern: [], zieleAlterTage: null, standort: {}, logbuch: [] };
@@ -285,14 +302,15 @@ async function sammleLage() {
   const ziele = await still(() => api('GET', R + '/commits?sha=' + konfig.hauptzweig + '&path=docs/ZIELE.md&per_page=1'));
   const stand = ziele?.[0] ? Date.parse(ziele[0].commit.committer.date) / 1000 : Number(git('log', '-1', '--format=%ct', '--', 'docs/ZIELE.md'));
   if (stand) lage.zieleAlterTage = (jetzt / 1000 - stand) / 86400;
-  const logbuch = await still(async () => Buffer.from((await api('GET', R + '/contents/KOMMUNIKATION.md?ref=' + konfig.hauptzweig)).content, 'base64').toString('utf8'))
-    ?? await still(() => fs.readFileSync(path.join(WURZEL, 'KOMMUNIKATION.md'), 'utf8')) ?? '';
+  const logbuch = await liesLogbuch();
   lage.logbuch = logbuch.split('\n').filter(z => z.startsWith('### ')).slice(0, 5).map(z => z.slice(4));
   // Für die Leitung: Standortbestimmung und Betriebsbild. Scheitert ein Aufruf, fehlt das Feld.
   lage.laeufe24h = {};
+  lage.stille = {};
   for (const [ki, { name }] of Object.entries(konfig.kis)) {
     lage.standort[ki] = L.standortAlter(logbuch, name, jetzt);
     lage.laeufe24h[ki] = L.eintraegeSeit(logbuch, name, jetzt, 24);
+    lage.stille[ki] = L.stilleStunden({ logbuch, name, ki, beitraege: beitraege.filter(b => b.login === eigner), jetzt });
   }
   // Gemergte PRs der letzten sieben Tage über die Suche: Die Liste geschlossener PRs füllen die Logbuch-PRs schon nach einem Tag.
   // Die Suche nennt keinen Zweig, die Zuordnung kommt allein aus dem Label ki:. Sie rechnet in ganzen Tagen, daher die genaue Grenze danach.
@@ -316,6 +334,8 @@ async function lagebild(ki, r) {
   zeile('Pause', lage.pause.map(p => 'JA (#' + p.nummer + ')'));
   zeile('Läufe', Object.entries(lage.status).flatMap(([k, je]) => Object.entries(je).map(([rr, s]) => name(k) + ' ' + rollenName(rr) + ': ' + (s.unbekannt ? 'unbekannt' : s.zustand) +
     (s.status?.puls ? ' (Puls vor ' + L.stunden((lage.jetzt - Date.parse(s.status.puls)) / 3600000) + (s.status.paket ? ', Paket #' + s.status.paket : '') + ')' : ''))));
+  const weg = Object.entries(lage.stille).filter(([, h]) => L.abwesend(h, konfig)).map(([k, h]) => L.ohneBeitrag(name(k), h) + ' (E-012)');
+  if (weg.length) zeile('Abwesend', weg);
   zeile('main', ['CI ' + lage.main.ci]);
   zeile('Eigentümer', [...lage.issues, ...lage.prs, ...lage.nachfragen].filter(e => e.wartetAufAntwort).map(e => kurz(e) + (e.geschlossen ? '  ← Nachfrage in geschlossenem Vorgang' : e.extern ? '  ← Kommentar des Eigentümers in fremdem Vorgang' : '  ← wartet auf Antwort')));
   zeile('Meine PRs', lage.prs.filter(p => p.ki === ki).map(p => kurz(p) + '  CI ' + p.ci + ', seit ' + L.stunden(p.reviewSeitStunden) + (p.mergebar === 'dirty' ? ', KONFLIKT mit main' : '')));
@@ -437,7 +457,7 @@ async function prAnmelden(nummer) {
   await labelDazu(nummer, ['ki:' + ki, 'review:' + du, ...(hoch ? ['risiko:hoch'] : [])]);
   await labelWeg(nummer, 'aenderungen');
   warneBaum(pr);
-  console.log('PR #' + nummer + ' angemeldet. Review liegt bei ' + konfig.kis[du].name + '.' + (regeln ? ' risiko:hoch gesetzt: Der PR berührt CI, Regeln oder Auslieferung oder löscht Tests. Kein Selbst-Merge.' : ''));
+  console.log('PR #' + nummer + ' angemeldet. Review liegt bei ' + konfig.kis[du].name + '.' + (regeln ? ' risiko:hoch gesetzt: Der PR berührt CI, Regeln oder Auslieferung oder löscht Tests. Kein Selbst-Merge, solange von der anderen KI Beiträge kommen (E-012).' : ''));
 }
 async function prUrteil(nummer) {
   const ki = ich(), { pr, ki: autor, extern } = await liesPr(nummer, ki);
@@ -462,12 +482,31 @@ async function prMergen(nummer) {
   if (await pauseIssue()) ende(4, 'PAUSE: Es wird nichts gemergt.');
   if (p.pr.state !== 'open') ende(1, 'PR #' + nummer + ' ist nicht offen.');
   if (p.regeln && !labels.includes('risiko:hoch')) { labels.push('risiko:hoch'); await still(() => labelDazu(nummer, ['risiko:hoch'])); }
+  // Abwesenheits-Regel (E-012): Bei eigenen PRs zählt, wie lange von der anderen KI nichts kam. Lässt sich das nicht vollständig lesen, ist sie nicht abwesend.
+  const du = L.andere(ki, konfig);
+  let andereStillStunden = null;
+  if (p.ki === ki) {
+    // Dieselben Quellen wie im Lagebild, dazu Reviews an PRs, die im Zeitfenster der Regel geschlossen wurden. Streng: Fehlt eine Quelle, ist alles
+    // unbekannt. Es zählt nur, was das Konto des Eigentümers schrieb (beide KIs nutzen es), das Logbuch nur von main.
+    const seit = Date.now() - (konfig.abwesenheit?.stunden || 0) * 3600000;
+    const beitraege = await still(async () => {
+      const offene = await alle(R + '/issues?state=open'), geschlossen = await alle(R + '/issues?state=closed&since=' + new Date(seit).toISOString(), 3);
+      if (geschlossen.length >= 300) throw new Error('Zu viele geschlossene Vorgänge im Zeitfenster');
+      return await sammleBeitraege([...offene, ...geschlossen], { streng: true, seit });
+    });
+    andereStillStunden = L.stilleStunden({ logbuch: await liesLogbuch({ nurMain: true }), name: konfig.kis[du].name, ki: du,
+      beitraege: beitraege?.filter(b => b.login === konfig.eigentuemer).map(b => ({ zeit: b.zeit, text: b.text })), jetzt: Date.now() });
+  }
   const urteil = L.mergeUrteil({
-    ich: ki, autor: p.ki, extern: p.extern, entwurf: p.pr.draft, labels, ci: p.ci, sha: p.pr.head.sha, wartetStunden: p.wartet, eigentuemerWartet: p.eigentuemerWartet,
+    ich: ki, autor: p.ki, extern: p.extern, entwurf: p.pr.draft, labels, ci: p.ci, sha: p.pr.head.sha, wartetStunden: p.wartet, eigentuemerWartet: p.eigentuemerWartet, andereStillStunden,
     // Im Notfall zählt der neueste Stand von main, nicht ein älterer: Läuft dort gerade eine Reparatur, wird abgewartet.
     modus: opt.notfall ? 'notfall' : opt.selbst ? 'selbst' : 'normal', mainCi: opt.notfall ? await ciStand(konfig.hauptzweig) : null, ...p.urteile
   }, konfig);
   if (!urteil.erlaubt) ende(1, 'PR #' + nummer + ' wird nicht gemergt. ' + urteil.grund);
+  if (urteil.abwesend)
+    await kommentiere(nummer, '**SELBST-MERGE nach der Abwesenheits-Regel (E-012).** Von ' + konfig.kis[du].name + ' kam ' +
+      (andereStillStunden === Infinity ? 'im Logbuch und in den jüngsten Kommentaren' : 'seit ' + L.stunden(andereStillStunden)) + ' kein Beitrag. ' +
+      'Die Gegenlesung für den Stand `' + p.pr.head.sha + '` liegt vor. Bitte nachträglich prüfen (Label `nachpruefung`).', ki);
   // Die Angabe des geprüften Stands lässt GitHub ablehnen, falls inzwischen ein weiterer Commit dazukam.
   await api('PUT', R + '/pulls/' + nummer + '/merge', { merge_method: 'squash', sha: p.pr.head.sha });
   console.log('PR #' + nummer + ' gemergt. ' + urteil.grund);

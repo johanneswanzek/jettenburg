@@ -14,7 +14,7 @@ Closes #
 
 ## Risiko
 
-Niedrig, mittel oder hoch, mit einem Satz Begründung. Bei „hoch“ das Label `risiko:hoch` setzen: kein Selbst-Merge. Berührt der PR CI, Merge-Regeln oder Auslieferung, setzt `pr anmelden` das Label von selbst.
+Niedrig, mittel oder hoch, mit einem Satz Begründung. Bei „hoch“ das Label `risiko:hoch` setzen: kein Selbst-Merge, solange von der anderen KI Beiträge kommen (Abwesenheits-Regel E-012). Berührt der PR CI, Merge-Regeln oder Auslieferung, setzt `pr anmelden` das Label von selbst.
 
 ## Hinweise fürs Review
 

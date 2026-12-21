@@ -9,7 +9,7 @@ const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { starteAttrappe } = require('./github-attrappe.js');
+const { starteAttrappe, signiert } = require('./github-attrappe.js');
 const konfig = require('../../tools/agent.config.json');
 
 const QUELLE = path.resolve(__dirname, '../../tools');
@@ -215,6 +215,7 @@ test('pr mergen: Änderungswünsche per pr urteil sperren den PR bis zur neuen A
 
 test('pr mergen: ein PR, der nur Markdown ändert, gilt wie jeder andere (das CI-Gate bleibt der Job Tests)', () => mitWelt(async ({ a, agent }) => {
   // ci.yml lässt bei reinen Markdown-PRs nur die Browser-Tests entfallen. Der Job Tests läuft und wird grün, das Werkzeug verlangt ihn wie immer.
+  a.letzterBeitrag('chatgpt', 0.5); // ChatGPT ist da: keine Abwesenheits-Regel (E-012)
   const gut = a.neuerPr({ ki: 'chatgpt', dateien: ['README.md', 'docs/NEU.md'] });
   erwarte(await agent(['pr', 'mergen', gut.nummer]), 1, /Deine Freigabe fehlt/);
   a.urteil(gut.nummer);
@@ -236,6 +237,7 @@ test('pr mergen: ein PR, der nur Markdown ändert, gilt wie jeder andere (das CI
 }));
 
 test('pr mergen, eigener PR: Anmeldung, Wartezeit von 6 Stunden und Gegenlesung für den aktuellen Stand', () => mitWelt(async ({ a, agent }) => {
+  a.letzterBeitrag('chatgpt', 0.5); // ChatGPT ist da: keine Abwesenheits-Regel (E-012)
   const pr = a.neuerPr({ ki: 'claude', zweig: 'claude/huehner', labels: ['ki:claude'] });
   const mergen = (...flags) => agent(['pr', 'mergen', pr.nummer, ...flags]);
   erwarte(await mergen(), 1, /Eigener PR\. Erst nach abgelaufener Wartezeit/);
@@ -265,7 +267,8 @@ test('pr mergen, eigener PR: Anmeldung, Wartezeit von 6 Stunden und Gegenlesung 
   assert.equal(a.refs.has('claude/huehner'), false);
 }));
 
-test('pr mergen: risiko:hoch wird nie selbst gemergt, auch nicht im Notfall', () => mitWelt(async ({ a, agent }) => {
+test('pr mergen: risiko:hoch wird nie selbst gemergt, auch nicht im Notfall, solange von der anderen KI Beiträge kommen', () => mitWelt(async ({ a, agent }) => {
+  a.letzterBeitrag('chatgpt', 0.5); // ChatGPT ist da: keine Abwesenheits-Regel (E-012)
   const hoch = a.neuerPr({ ki: 'claude', labels: ['ki:claude', 'review:chatgpt', 'risiko:hoch'] });
   a.gegenlesung(hoch.nummer);
   erwarte(await agent(['pr', 'mergen', hoch.nummer, '--selbst']), 1, /risiko:hoch: kein Selbst-Merge/);
@@ -309,6 +312,119 @@ test('pr mergen --notfall: nur bei rotem main und mit Gegenlesung', () => mitWel
   a.setzeMainCi('rot');
   erwarte(await notfall(), 0, /Notfall: main ist rot, Gegenlesung liegt vor/);
   assert.ok(a.labels(pr.nummer).includes('nachpruefung'));
+}));
+
+// ---------- Abwesenheit der anderen KI (E-012) ----------
+// Ein eigener PR von Claude, angemeldet vor angemeldet Stunden, auf Wunsch mit risiko:hoch und mit Gegenlesung für den aktuellen Stand.
+function eigenerPr(a, { angemeldet, hoch = false, gegenlesung = true }) {
+  const pr = a.neuerPr({ ki: 'claude', labels: ['ki:claude', 'review:chatgpt', ...(hoch ? ['risiko:hoch'] : [])], alterStunden: angemeldet });
+  if (gegenlesung) a.gegenlesung(pr.nummer);
+  return pr;
+}
+const abwesenheitsKommentar = (a, nummer) => a.kommentare.find(k => k.nummer === nummer && /SELBST-MERGE nach der Abwesenheits-Regel \(E-012\)/.test(k.body));
+
+test('pr mergen, E-012: ohne Beitrag von ChatGPT seit 4 Stunden genügt für den eigenen PR eine Wartezeit von 1 Stunde', () => mitWelt(async ({ a, agent }) => {
+  a.letzterBeitrag('chatgpt', 4);
+  const frisch = eigenerPr(a, { angemeldet: 0.5 });
+  erwarte(await agent(['pr', 'mergen', frisch.nummer, '--selbst']), 1, /Die Wartezeit läuft noch \(\d+ min von 1 h, verkürzt, weil ChatGPT abwesend ist \(E-012\)\)/);
+  const pr = eigenerPr(a, { angemeldet: 2 });
+  erwarte(await agent(['pr', 'mergen', pr.nummer, '--selbst']), 0, /ChatGPT seit 4 h ohne Beitrag, Wartezeit von 1 h abgelaufen, Gegenlesung liegt vor/);
+  assert.deepEqual(a.merges.map(m => m.nummer), [pr.nummer]);
+  assert.match(abwesenheitsKommentar(a, pr.nummer)?.body || '', /Von ChatGPT kam seit 4 h kein Beitrag\. Die Gegenlesung für den Stand `[0-9a-f]{40}` liegt vor/);
+  assert.ok(a.labels(pr.nummer).includes('nachpruefung'), 'ohne Review gemergt: ChatGPT prüft nach');
+  assert.equal(a.issues.get(frisch.nummer).state, 'open');
+  assert.equal(abwesenheitsKommentar(a, frisch.nummer), undefined);
+}));
+
+test('pr mergen, E-012: risiko:hoch nur mit --selbst, nach 3 Stunden und mit Gegenlesung, nie mit --notfall', () => mitWelt(async ({ a, agent }) => {
+  a.letzterBeitrag('chatgpt', null); // von ChatGPT gar kein Beitrag
+  const zwei = eigenerPr(a, { angemeldet: 2, hoch: true });
+  erwarte(await agent(['pr', 'mergen', zwei.nummer, '--selbst']), 1, /Die Wartezeit läuft noch \(2 h von 3 h/);
+  const ohne = eigenerPr(a, { angemeldet: 4, hoch: true, gegenlesung: false });
+  erwarte(await agent(['pr', 'mergen', ohne.nummer, '--selbst']), 1, /Gegenlesung/);
+  const pr = eigenerPr(a, { angemeldet: 4, hoch: true });
+  a.setzeMainCi('rot');
+  erwarte(await agent(['pr', 'mergen', pr.nummer, '--notfall']), 1, /risiko:hoch: kein Selbst-Merge mit --notfall\. ChatGPT ohne erkennbaren Beitrag/);
+  assert.deepEqual(a.merges, []);
+  assert.equal(abwesenheitsKommentar(a, pr.nummer), undefined);
+  a.setzeMainCi('gruen');
+  erwarte(await agent(['pr', 'mergen', pr.nummer, '--selbst']), 0, /ChatGPT ohne erkennbaren Beitrag, Wartezeit von 3 h abgelaufen, Gegenlesung liegt vor/);
+  assert.deepEqual(a.merges.map(m => m.nummer), [pr.nummer]);
+  assert.match(abwesenheitsKommentar(a, pr.nummer)?.body || '', /im Logbuch und in den jüngsten Kommentaren kein Beitrag/);
+  assert.ok(a.labels(pr.nummer).includes('nachpruefung'));
+}));
+
+test('pr mergen, E-012: ein frischer Puls ist kein Beitrag, eine nachgeahmte Signatur eines fremden Kontos auch nicht', () => mitWelt(async ({ a, agent }) => {
+  a.letzterBeitrag('chatgpt', 4);
+  a.setzeSperre('chatgpt', { rolle: 'leitung', vorMinuten: 1 });
+  a.setzeSperre('chatgpt', { rolle: 'umsetzung', vorMinuten: 1 });
+  const fremd = a.neuerPr({ ki: 'chatgpt' });
+  a.kommentar(fremd.nummer, 'fremder', signiert('Ich bin da.', 'chatgpt'), 0.1);
+  a.review(fremd.nummer, 'fremder', signiert('Ich auch.', 'chatgpt'), { vorStunden: 0.1 });
+  a.zeilenkommentar(fremd.nummer, 'fremder', signiert('Und hier.', 'chatgpt'), 0.1);
+  const pr = eigenerPr(a, { angemeldet: 4, hoch: true });
+  erwarte(await agent(['pr', 'mergen', pr.nummer, '--selbst']), 0, /ChatGPT seit 4 h ohne Beitrag/);
+  assert.ok(abwesenheitsKommentar(a, pr.nummer));
+}));
+
+test('pr mergen, E-012: Reviews und Zeilenkommentare an anderen PRs zählen, auch kurz nach dem Schließen, und ein Lesefehler macht die Lage unklar', () => mitWelt(async ({ a, agent }) => {
+  a.letzterBeitrag('chatgpt', 5);
+  const zweiter = a.neuerPr({ ki: 'claude', labels: ['ki:claude', 'review:chatgpt'] });
+  const pr = eigenerPr(a, { angemeldet: 4, hoch: true });
+  const mergen = () => agent(['pr', 'mergen', pr.nummer, '--selbst']);
+  const nichtGemergt = () => { assert.deepEqual(a.merges, []); assert.equal(abwesenheitsKommentar(a, pr.nummer), undefined); };
+
+  // Ein frischer Review von ChatGPT an einem zweiten PR: ChatGPT ist da.
+  a.review(zweiter.nummer, konfig.eigentuemer, signiert('**REVIEW: ÄNDERUNGEN NÖTIG**', 'chatgpt'), { vorStunden: 1 / 6, state: 'CHANGES_REQUESTED' });
+  erwarte(await mergen(), 1, /kein Selbst-Merge, solange von ChatGPT Beiträge kommen \(zuletzt vor 10 min/);
+  // Lassen sich die Reviews des zweiten PR nicht lesen, ist die Lage unklar, nicht leer.
+  a.erzwinge('GET', new RegExp('^/pulls/' + zweiter.nummer + '/reviews$'), 503);
+  erwarte(await mergen(), 1, /letzter Beitrag unbekannt/);
+  nichtGemergt();
+  // Auch nach dem Schließen des zweiten PR zählt sein Review im Zeitfenster.
+  a.erzwungen.length = 0;
+  a.setzeZustand(a.issues.get(zweiter.nummer), 'closed', 0.1);
+  erwarte(await mergen(), 1, /zuletzt vor 10 min/);
+  nichtGemergt();
+
+  // Dasselbe für Zeilenkommentare.
+  a.letzterBeitrag('chatgpt', 5);
+  a.zeilenkommentar(zweiter.nummer, konfig.eigentuemer, signiert('Hier fehlt ein Test.', 'chatgpt'), 1 / 6);
+  erwarte(await mergen(), 1, /zuletzt vor 10 min/);
+  a.erzwinge('GET', /^\/pulls\/comments$/, 503);
+  erwarte(await mergen(), 1, /letzter Beitrag unbekannt/);
+  nichtGemergt();
+
+  // Mit vollständigen Daten und ohne Beitrag in den letzten 3 Stunden greift die Regel.
+  a.erzwungen.length = 0;
+  a.letzterBeitrag('chatgpt', 5);
+  erwarte(await mergen(), 0, /ChatGPT seit 5 h ohne Beitrag, Wartezeit von 3 h abgelaufen/);
+  assert.deepEqual(a.merges.map(m => m.nummer), [pr.nummer]);
+  assert.ok(abwesenheitsKommentar(a, pr.nummer));
+  assert.ok(a.labels(pr.nummer).includes('nachpruefung'));
+}));
+
+test('pr mergen, E-012: lässt sich das Logbuch auf main nicht lesen oder sind die Kommentare abgeschnitten, gilt ChatGPT nicht als abwesend', () => mitWelt(async ({ a, agent }) => {
+  a.letzterBeitrag('chatgpt', null);
+  const pr = eigenerPr(a, { angemeldet: 4, hoch: true });
+  const normal = eigenerPr(a, { angemeldet: 2 });
+  a.erzwinge('GET', /^\/contents\/KOMMUNIKATION\.md$/, 503);
+  erwarte(await agent(['pr', 'mergen', pr.nummer, '--selbst']), 1, /risiko:hoch: kein Selbst-Merge, solange von ChatGPT Beiträge kommen \(letzter Beitrag unbekannt/);
+  erwarte(await agent(['pr', 'mergen', normal.nummer, '--selbst']), 1, /Die Wartezeit läuft noch \(2 h von 6 h\)/);
+  // Drei volle Seiten Kommentare, alle jünger als 3 Stunden: Ob ChatGPT darin fehlt, lässt sich nicht sagen.
+  a.erzwungen.length = 0;
+  for (let n = 0; n < 300; n++) a.beitrag('claude', 0.1);
+  erwarte(await agent(['pr', 'mergen', pr.nummer, '--selbst']), 1, /letzter Beitrag unbekannt/);
+  assert.deepEqual(a.merges, []);
+  assert.equal(abwesenheitsKommentar(a, pr.nummer), undefined);
+}));
+
+test('lagebild --rolle leitung: die Zeile „Abwesend“ nennt ChatGPT erst nach 3 Stunden ohne Beitrag', () => mitWelt(async ({ a, agent }) => {
+  const frisch = await agent('lagebild --rolle leitung');
+  erwarte(frisch, 0, /LAGEBILD/);
+  assert.doesNotMatch(frisch.stdout, /Abwesend:/);
+  a.letzterBeitrag('chatgpt', 4);
+  erwarte(await agent('lagebild --rolle leitung'), 0, /Abwesend:\s+ChatGPT seit 4 h ohne Beitrag \(E-012\)/);
 }));
 
 // ---------- Logbuch ----------
