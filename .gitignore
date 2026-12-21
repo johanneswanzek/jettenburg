@@ -1,0 +1,7 @@
+node_modules/
+test-bilder/
+*.log
+.DS_Store
+Thumbs.db
+.claude/settings.local.json
+.claude/worktrees/
