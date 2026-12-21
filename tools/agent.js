@@ -212,14 +212,13 @@ async function wartezeit(pr, laeufe) {
   return Math.max(0, Date.now() - Math.max(Date.parse(angemeldet), L.sichtbarSeit(laeufe, konfig.ciPruefungen, commit.commit.committer.date))) / 3600000;
 }
 const fremderPr = pr => pr.user.login !== konfig.eigentuemer || pr.head.repo?.full_name !== konfig.repo;
-// Das Logbuch gilt so, wie es auf main steht. Nur wenn GitHub nicht antwortet, die Datei im Arbeitsbaum. Leer heißt unbekannt.
-const liesLogbuch = async () => await still(async () => Buffer.from((await api('GET', R + '/contents/KOMMUNIKATION.md?ref=' + konfig.hauptzweig)).content, 'base64').toString('utf8'))
-  ?? await still(() => fs.readFileSync(path.join(WURZEL, 'KOMMUNIKATION.md'), 'utf8')) ?? '';
+// Das Logbuch gilt so, wie es auf main steht. Nur wenn GitHub nicht antwortet, die Datei im Arbeitsbaum, außer bei nurMain (Merge-Entscheidung:
+// ein älterer Arbeitsbaum würde eine Abwesenheit vortäuschen). Leer heißt unbekannt.
+const liesLogbuch = async ({ nurMain = false } = {}) => await still(async () => Buffer.from((await api('GET', R + '/contents/KOMMUNIKATION.md?ref=' + konfig.hauptzweig)).content, 'base64').toString('utf8'))
+  ?? (nurMain ? '' : await still(() => fs.readFileSync(path.join(WURZEL, 'KOMMUNIKATION.md'), 'utf8'))) ?? '';
 
-async function sammleLage() {
-  const jetzt = Date.now(), seit = zeit => (jetzt - Date.parse(zeit)) / 3600000, eigner = konfig.eigentuemer;
-  const offene = await alle(R + '/issues?state=open');
-  // Alles, was jemand geschrieben hat: Kommentare an Issues und PRs, Zeilenkommentare und Reviews an offenen PRs.
+// Alles, was jemand geschrieben hat: Kommentare an Issues und PRs, Zeilenkommentare und Reviews an offenen PRs.
+async function sammleBeitraege(offene) {
   const beitraege = [];
   for (const k of await alle(R + '/issues/comments?sort=created&direction=desc', 3))
     beitraege.push({ nummer: Number(k.issue_url.split('/').pop()), zeit: k.created_at, login: k.user.login, text: k.body });
@@ -228,6 +227,13 @@ async function sammleLage() {
   for (const e of offene.filter(e => e.pull_request))
     for (const r of await still(() => alle(R + '/pulls/' + e.number + '/reviews', 2)) || [])
       if (r.body || r.state === 'CHANGES_REQUESTED') beitraege.push({ nummer: e.number, zeit: r.submitted_at, login: r.user.login, text: r.body || 'Änderungen verlangt' });
+  return beitraege;
+}
+
+async function sammleLage() {
+  const jetzt = Date.now(), seit = zeit => (jetzt - Date.parse(zeit)) / 3600000, eigner = konfig.eigentuemer;
+  const offene = await alle(R + '/issues?state=open');
+  const beitraege = await sammleBeitraege(offene);
   const gespraech = L.gespraeche(beitraege, eigner), ohne = { kiHatGeantwortet: false, eigentuemerWartet: false, fremd: null };
 
   const lage = { jetzt, pause: [], status: {}, main: { ci: 'keine' }, prs: [], issues: [], nachfragen: [], nachpruefung: [], extern: [], zieleAlterTage: null, standort: {}, logbuch: [] };
@@ -461,8 +467,9 @@ async function prMergen(nummer) {
   const du = L.andere(ki, konfig);
   let andereStillStunden = null;
   if (p.ki === ki) {
-    const kommentare = await still(() => alle(R + '/issues/comments?sort=created&direction=desc', 3));
-    andereStillStunden = L.stilleStunden({ logbuch: await liesLogbuch(), name: konfig.kis[du].name, ki: du, beitraege: kommentare?.map(k => ({ zeit: k.created_at, text: k.body })), jetzt: Date.now() });
+    // Dieselben Quellen wie im Lagebild (auch Reviews und Zeilenkommentare), das Logbuch nur von main.
+    const beitraege = await still(async () => await sammleBeitraege(await alle(R + '/issues?state=open')));
+    andereStillStunden = L.stilleStunden({ logbuch: await liesLogbuch({ nurMain: true }), name: konfig.kis[du].name, ki: du, beitraege: beitraege?.map(k => ({ zeit: k.zeit, text: k.text })), jetzt: Date.now() });
   }
   const urteil = L.mergeUrteil({
     ich: ki, autor: p.ki, extern: p.extern, entwurf: p.pr.draft, labels, ci: p.ci, sha: p.pr.head.sha, wartetStunden: p.wartet, eigentuemerWartet: p.eigentuemerWartet, andereStillStunden,
