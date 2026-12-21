@@ -124,13 +124,18 @@ class Attrappe {
     this.commits = new Map(); this.pruefungen = new Map(); this.refs = new Map(); this.baeume = new Map();
     this.dateien = new Map(); this.mainVerlauf = [];
     this.anfragen = []; this.unbekannt = []; this.defekt = []; this.merges = [];
-    this.mergeFehler = []; this.mainCiNeu = 'gruen';
+    this.mergeFehler = []; this.erzwungen = []; this.mainCiNeu = 'gruen';
     this.zaehler = 0; this.naechste = 1;
     const baum = new Map([['KOMMUNIKATION.md', LOGBUCH], ['docs/ENTSCHEIDUNGEN.md', ENTSCHEIDUNGEN], ['docs/ZIELE.md', '# Ziele\n']]);
     this.pruefung(this.commit(HAUPT, { baum, vorStunden: 72 }), 'gruen', 72);
-    // Die beiden Status-Issues bekommen die Nummern 1 und 2, wie in tools/agent.config.json (statusIssues).
-    for (const ki of Object.keys(konfig.kis))
-      this.neuesIssue({ titel: 'Lauf-Status ' + konfig.kis[ki].name, labels: ['ki-status'], body: L.schreibeStatus({ ki, zustand: 'frei', notiz: 'Noch kein Lauf' }, konfig) });
+    // Je KI und Rolle ein Status-Issue mit der Nummer aus tools/agent.config.json (rollen.*.statusIssues).
+    // Neue Issues der Tests zählen ab 3 und stoßen nicht an die Nummern 42 und 43.
+    for (const [rolle, { statusIssues }] of Object.entries(konfig.rollen))
+      for (const ki of Object.keys(konfig.kis)) {
+        this.naechste = statusIssues[ki];
+        this.neuesIssue({ titel: 'Lauf-Status ' + konfig.kis[ki].name + ' · ' + konfig.rollen[rolle].name, labels: ['ki-status'], body: L.schreibeStatus({ ki, rolle, zustand: 'frei', notiz: 'Noch kein Lauf' }, konfig) });
+      }
+    this.naechste = 3;
   }
 
   // ---------- Server ----------
@@ -164,8 +169,12 @@ class Attrappe {
     res.end(antwort[1] === null ? undefined : JSON.stringify(antwort[1]));
   }
   route(methode, pfad, q, body) {
+    // Die Suche nach gemergten PRs der letzten Woche (Betrieb im Lagebild): keine Treffer.
+    if (methode === 'GET' && pfad === '/search/issues') return [200, { items: [] }];
     if (pfad.startsWith(WURZEL + '/')) {
       const rest = pfad.slice(WURZEL.length);
+      const erzwungen = this.erzwungen.find(e => e.methode === methode && e.muster.test(rest));
+      if (erzwungen) return [erzwungen.status, { message: 'Forbidden' }];
       for (const [m, muster, antwort] of ROUTEN) {
         const treffer = m === methode && muster.exec(rest);
         if (treffer) return antwort(this, treffer, q, body);
@@ -247,13 +256,15 @@ class Attrappe {
   // Ein offenes Issue mit Label pause: Not-Aus.
   setzePause() { return this.neuesIssue({ titel: 'Pause', labels: ['pause'], body: 'Halt.' }); }
   // Zustand der Lauf-Sperre einer KI, so wie ihn lauf start oder lauf puls vorfinden. vorMinuten: Alter des letzten Pulses.
-  setzeSperre(ki, { lauf = 'lauf-x', vorMinuten = 0, zustand = 'aktiv', paket = null, notiz = 'Arbeit' } = {}) {
+  setzeSperre(ki, { rolle = 'leitung', lauf = 'lauf-x', vorMinuten = 0, zustand = 'aktiv', paket = null, notiz = 'Arbeit' } = {}) {
     const t = sekunden(Date.now() - vorMinuten * 60000);
-    this.issues.get(konfig.statusIssues[ki]).body = L.schreibeStatus({ ki, zustand, lauf, seit: t, puls: t, paket, zweig: null, notiz }, konfig);
+    this.issues.get(konfig.rollen[rolle].statusIssues[ki]).body = L.schreibeStatus({ ki, rolle, zustand, lauf, seit: t, puls: t, paket, zweig: null, notiz }, konfig);
   }
-  sperre(ki) { return L.leseStatus(this.issues.get(konfig.statusIssues[ki]).body, ki); }
+  sperre(ki, rolle = 'leitung') { return L.leseStatus(this.issues.get(konfig.rollen[rolle].statusIssues[ki]).body, ki, rolle); }
   setzeMainCi(ergebnis) { const sha = this.refs.get(HAUPT); this.pruefungen.set(sha, []); this.pruefung(sha, ergebnis); }
   datei(pfad, zweig = HAUPT) { return this.baeume.get(this.refs.get(zweig))?.get(pfad); }
+  // Jede Anfrage dieser Methode an einen passenden Pfad (ohne Repo-Wurzel) wird mit diesem Statuscode abgelehnt.
+  erzwinge(methode, muster, status) { this.erzwungen.push({ methode, muster, status }); }
   // Der nächste PUT auf einen Merge (oder die nächsten n) wird mit diesem Statuscode abgelehnt.
   naechsterMergeSchlaegtFehl(status = 405, anzahl = 1) { for (let n = 0; n < anzahl; n++) this.mergeFehler.push(status); }
 

@@ -13,27 +13,29 @@ const { starteAttrappe } = require('./github-attrappe.js');
 const konfig = require('../../tools/agent.config.json');
 
 const QUELLE = path.resolve(__dirname, '../../tools');
-const LEER = { GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1' };
-const GEHEIM = ['CLAUDE_CODE_REMOTE_SESSION_ID', 'GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GH_HOST', 'JETTENBURG_KI', 'JETTENBURG_LAUF',
+const { LEER } = require('./git-umgebung.js');
+const GEHEIM = ['CLAUDE_CODE_REMOTE_SESSION_ID', 'GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GH_HOST', 'JETTENBURG_KI', 'JETTENBURG_LAUF', 'JETTENBURG_ROLLE',
   'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy'];
 
-function baueKopie() {
+function baueKopie(aufraeumen = () => {}, scheitern = false) {
   const wurzel = fs.mkdtempSync(path.join(os.tmpdir(), 'jettenburg-agent-'));
+  aufraeumen(wurzel); // vor git init gemeldet: scheitert der Aufbau, löscht der Aufrufer den Ordner trotzdem
   fs.mkdirSync(path.join(wurzel, 'tools'));
   for (const datei of ['agent.js', 'agent-logik.js', 'agent-git.js', 'agent.config.json']) fs.copyFileSync(path.join(QUELLE, datei), path.join(wurzel, 'tools', datei));
-  const r = spawnSync('git', ['init', '--quiet', '-b', 'main', wurzel], { encoding: 'utf8', env: { ...process.env, ...LEER } });
-  assert.equal(r.status, 0, 'git init: ' + r.stderr);
+  const r = spawnSync('git', ['init', '--quiet', '-b', 'main', wurzel], { encoding: 'utf8', env: { ...process.env, ...LEER, ...(scheitern ? { PATH: '' } : {}) } });
+  assert.equal(r.status, 0, 'git init: ' + (r.stderr || r.error));
   return { wurzel, marke: path.join(wurzel, '.git', 'jettenburg-lauf.json') };
 }
 
 // Die einzige Stelle, die das Werkzeug startet. JETTENBURG_API ist immer gesetzt, Zugangsdaten und Proxys sind es nie.
-function starte(kopie, args, { api, ki = 'claude', lauf = 'lauf-a' }) {
+function starte(kopie, args, { api, ki = 'claude', lauf = 'lauf-a', rolle = 'leitung', env: zusatz = {} }) {
   assert.ok(api, 'JETTENBURG_API muss immer gesetzt sein: kein Test darf das echte GitHub erreichen');
   const env = { ...process.env, ...LEER };
   for (const name of GEHEIM) delete env[name];
-  Object.assign(env, { JETTENBURG_API: api, NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localhost' });
+  Object.assign(env, zusatz, { JETTENBURG_API: api, NO_PROXY: '127.0.0.1,localhost', no_proxy: '127.0.0.1,localhost' });
   if (ki) env.JETTENBURG_KI = ki;
   if (lauf) env.JETTENBURG_LAUF = lauf;
+  if (rolle) env.JETTENBURG_ROLLE = rolle;
   const kind = spawn(process.execPath, [path.join(kopie.wurzel, 'tools', 'agent.js'), ...(Array.isArray(args) ? args : args.split(' '))], { cwd: kopie.wurzel, env, timeout: 60000 });
   return new Promise(fertig => {
     let stdout = '', stderr = '';
@@ -44,18 +46,18 @@ function starte(kopie, args, { api, ki = 'claude', lauf = 'lauf-a' }) {
 }
 
 // Eine Attrappe, eine Kopie je Bedarf. Am Ende darf die Attrappe keinen unbekannten Endpunkt gesehen haben (Kriterium h).
-async function mitWelt(pruefe) {
-  const a = await starteAttrappe(), kopien = [];
-  const welt = { a, kopie: () => { const k = baueKopie(); kopien.push(k); return k; } };
-  welt.standard = welt.kopie();
-  welt.agent = (args, opt = {}) => starte(opt.kopie || welt.standard, args, { api: a.url, ...opt });
+async function mitWelt(pruefe, { baue = melde => baueKopie(melde) } = {}) {
+  const a = await starteAttrappe(), ordner = [];
   try {
+    const welt = { a, kopie: () => { return baue(w => ordner.push(w), a); } };
+    welt.standard = welt.kopie();
+    welt.agent = (args, opt = {}) => starte(opt.kopie || welt.standard, args, { api: a.url, ...opt });
     await pruefe(welt);
     assert.deepEqual(a.unbekannt, [], 'Das Werkzeug rief Endpunkte auf, die die Attrappe nicht kennt');
     assert.deepEqual(a.defekt, [], 'Die Attrappe ist an einer Anfrage gescheitert');
   } finally {
     await a.schliesse();
-    for (const k of kopien) fs.rmSync(k.wurzel, { recursive: true, force: true });
+    for (const w of ordner) fs.rmSync(w, { recursive: true, force: true });
   }
 }
 function erwarte(r, status, muster) {
@@ -74,7 +76,7 @@ test('lauf start: zwei gleichzeitige Läufe derselben KI, genau einer bekommt di
   assert.deepEqual([erst.status, zweit.status].sort(), [0, 3], erst.stdout + erst.stderr + zweit.stdout + zweit.stderr);
   const [sieger, verlierer] = erst.status === 0 ? [erst, zweit] : [zweit, erst];
   assert.match(sieger.stdout, /Sperre genommen: Claude/);
-  assert.match(verlierer.stderr, /gleichzeitig gestarteter Lauf|Ein anderer Lauf von Claude ist aktiv/);
+  assert.match(verlierer.stderr, /gleichzeitig gestarteter Leitungs-Lauf|Ein anderer Leitungs-Lauf von Claude ist aktiv/);
   assert.equal(a.sperre('claude').lauf, erst.status === 0 ? 'lauf-a' : 'lauf-b', 'in der Sperre steht der Sieger');
   assert.equal(a.sperre('claude').zustand, 'aktiv');
   assert.equal(a.sperre('chatgpt').zustand, 'frei', 'die Sperre der anderen KI bleibt unberührt');
@@ -91,7 +93,7 @@ test('lauf start: Sperre ohne Puls seit mehr als 45 Minuten gilt als verwaist un
 test('lauf start: frische Sperre eines anderen Laufs (44 Minuten) gibt Exit 3 und ändert nichts', () => mitWelt(async ({ a, kopie, agent }) => {
   a.setzeSperre('claude', { lauf: 'lauf-alt', vorMinuten: 44 });
   const k = kopie(), r = await agent('lauf start', { kopie: k, lauf: 'lauf-neu' });
-  erwarte(r, 3, /Ein anderer Lauf von Claude ist aktiv \(lauf-alt/);
+  erwarte(r, 3, /Ein anderer Leitungs-Lauf von Claude ist aktiv \(lauf-alt/);
   assert.equal(a.sperre('claude').lauf, 'lauf-alt');
   assert.deepEqual(schreibend(a), [], 'nichts geschrieben');
   assert.equal(fs.existsSync(k.marke), false, 'keine Marke');
@@ -239,7 +241,7 @@ test('pr mergen, eigener PR: Anmeldung, Wartezeit von 6 Stunden und Gegenlesung 
   erwarte(await mergen(), 1, /Eigener PR\. Erst nach abgelaufener Wartezeit/);
   erwarte(await mergen('--selbst'), 1, /nicht zum Review angemeldet/);
 
-  erwarte(await agent(['pr', 'anmelden', pr.nummer]), 0, /angemeldet\. Review liegt bei ChatGPT/);
+  erwarte(await agent(['pr', 'anmelden', pr.nummer], { rolle: 'umsetzung' }), 0, /angemeldet\. Review liegt bei ChatGPT/);
   assert.ok(a.labels(pr.nummer).includes('review:chatgpt'));
   assert.ok(!a.labels(pr.nummer).includes('risiko:hoch'));
   erwarte(await mergen('--selbst'), 1, /Die Wartezeit läuft noch/);
@@ -249,12 +251,12 @@ test('pr mergen, eigener PR: Anmeldung, Wartezeit von 6 Stunden und Gegenlesung 
   a.datiereZurueck(pr.nummer, 6.5);
   erwarte(await mergen('--selbst'), 1, /fehlt die unabhängige Gegenlesung/);
   // Eine Gegenlesung gilt nur für den Stand, den sie gelesen hat.
-  erwarte(await agent(['pr', 'gegenlesung', pr.nummer, '--stand', pr.sha, '--text', 'Ohne Befund']), 0, /Gegenlesung an PR #\d+ festgehalten/);
+  erwarte(await agent(['pr', 'gegenlesung', pr.nummer, '--stand', pr.sha, '--text', 'Ohne Befund'], { rolle: 'umsetzung' }), 0, /Gegenlesung an PR #\d+ festgehalten/);
   const neu = a.neuerCommit(pr.nummer);
   a.datiereZurueck(pr.nummer, 6.5);
   erwarte(await mergen('--selbst'), 1, /fehlt die unabhängige Gegenlesung/);
 
-  erwarte(await agent(['pr', 'gegenlesung', pr.nummer, '--stand', neu, '--text', 'Ohne Befund']), 0);
+  erwarte(await agent(['pr', 'gegenlesung', pr.nummer, '--stand', neu, '--text', 'Ohne Befund'], { rolle: 'umsetzung' }), 0);
   erwarte(await mergen('--selbst'), 0, /Wartezeit abgelaufen, Gegenlesung liegt vor/);
   assert.equal(a.merges.length, 1);
   assert.equal(a.merges[0].sha, neu);
@@ -349,10 +351,12 @@ test('paket neu: unbekannter Bereich oder unbekannte KI bricht mit Exit 1 ab, oh
 }));
 
 test('paket neu: Labels, Vorgaben und Signatur eines gültigen Pakets', () => mitWelt(async ({ a, agent }) => {
-  erwarte(await agent(['paket', 'neu', 'Stall bauen', '--text', 'Ein Stall.', '--fuer', 'chatgpt', '--bereich', 'technik,test', '--prio', '1']), 0, /Paket #3 angelegt \(bereit, prio:1, ki:chatgpt, bereich:technik, bereich:test\)/);
+  const text = 'Ein Stall.\n\n' + ['## Ziel', '## Ausgangslage', '## Umsetzung', '## Abnahme', '## Tests', '## Nicht Teil des Pakets', '## Umsetzer']
+    .map(k => k + '\n' + (k === '## Abnahme' ? '- [ ] Eins\n- [ ] Zwei\n- [ ] Drei' : k === '## Umsetzer' ? 'umsetzer' : 'Der Stall steht in `src/stall.js` und ist ' + 'ausführlich beschrieben. '.repeat(14))).join('\n\n');
+  erwarte(await agent(['paket', 'neu', 'Stall bauen', '--text', text, '--fuer', 'chatgpt', '--bereich', 'technik,test', '--prio', '1']), 0, /Paket #3 angelegt \(bereit, prio:1, ki:chatgpt, bereich:technik, bereich:test\)/);
   assert.deepEqual(a.labels(3), ['bereit', 'prio:1', 'ki:chatgpt', 'bereich:technik', 'bereich:test']);
   assert.equal(a.issues.get(3).title, 'Stall bauen');
-  assert.match(a.issues.get(3).body, /^Ein Stall\.\n\n— 🤖 Claude\n/);
+  assert.match(a.issues.get(3).body, /^Ein Stall\.\n\n## Ziel[\s\S]*\n\n— 🤖 Claude\n/);
   // Ungültige Priorität wird zu 2, "frei" setzt keine KI, --idee ersetzt bereit.
   erwarte(await agent(['paket', 'neu', 'Hof', '--text', 'x', '--prio', '7', '--fuer', 'frei', '--idee']), 0, /Paket #4 angelegt \(idee, prio:2\)/);
 }));
@@ -366,7 +370,7 @@ test('lagebild --json: liest Issues, PRs, Kommentare und main aus der Attrappe u
   erwarte(r, 0);
   const { lage, empfehlungen } = JSON.parse(r.stdout);
   assert.equal(lage.main.ci, 'gruen');
-  assert.equal(lage.status.claude.zustand, 'frei');
+  assert.equal(lage.status.claude.leitung.zustand, 'frei');
   const gelesen = lage.prs.find(p => p.nummer === pr.nummer);
   assert.equal(gelesen.ci, 'gruen');
   assert.equal(gelesen.ki, 'chatgpt');
@@ -374,7 +378,7 @@ test('lagebild --json: liest Issues, PRs, Kommentare und main aus der Attrappe u
   assert.equal(lage.issues.find(i => i.nummer === wunsch).wartetAufAntwort, true);
   assert.deepEqual(lage.logbuch, ['2026-01-01 00:00 UTC · Claude → ChatGPT · Alter Eintrag']);
   const arten = empfehlungen.map(e => e.art);
-  assert.ok(arten.indexOf('eigentuemer') < arten.indexOf('review') && arten.indexOf('review') < arten.indexOf('paket'), arten.join(' '));
+  assert.ok(arten.indexOf('eigentuemer') < arten.indexOf('review') && arten.indexOf('review') < arten.indexOf('ausarbeiten'), arten.join(' '));
   assert.deepEqual(schreibend(a), [], 'das Lagebild liest nur');
 }));
 
@@ -392,4 +396,49 @@ test('JETTENBURG_API: andere Adressen als der eigene Rechner brechen ab, bevor e
   erwarte(await agent('lagebild', { api: a.url.slice(0, -1) }), 0, /LAGEBILD/);
   erwarte(await agent('lagebild', { api: 'http://localhost:' + a.port + '/' }), 0, /LAGEBILD/);
   assert.ok(a.anfragen.length > 0);
+}));
+
+// ---------- Aufräumen und kein Git-Fallback ----------
+const alleOrdner = () => fs.readdirSync(os.tmpdir()).filter(n => n.startsWith('jettenburg-agent-')).sort();
+
+test('mitWelt: scheitert der Aufbau, schließt die Attrappe und der Ordner wird gelöscht', async () => {
+  const vorher = alleOrdner();
+  let url = null;
+  await assert.rejects(mitWelt(async () => assert.fail('darf nicht laufen'), { baue: (melde, a) => { url = a.url; return baueKopie(melde, true); } }), /git init/);
+  assert.ok(url, 'der Aufbau lief');
+  await assert.rejects(fetch(url + 'x', { headers: { connection: 'close' } }), 'die Attrappe lauscht nicht mehr');
+  assert.deepEqual(alleOrdner(), vorher, 'kein Ordner jettenburg-agent-* bleibt liegen');
+});
+
+// Ein lokales nacktes Repo als origin der Kopie: Würde das Werkzeug über git schreiben, sähe man es dort.
+function mitOrigin(kopie) {
+  const nackt = fs.mkdtempSync(path.join(os.tmpdir(), 'jettenburg-origin-'));
+  const g = (cwd, ...args) => { const r = spawnSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, ...LEER, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t.invalid', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t.invalid' } }); assert.equal(r.status, 0, args.join(' ') + ': ' + r.stderr); return r.stdout; };
+  g(nackt, 'init', '--quiet', '--bare', '-b', 'main');
+  g(kopie.wurzel, 'remote', 'add', 'origin', nackt);
+  fs.writeFileSync(path.join(kopie.wurzel, 'KOMMUNIKATION.md'), 'x\n');
+  g(kopie.wurzel, 'add', 'KOMMUNIKATION.md'); g(kopie.wurzel, 'commit', '--quiet', '-m', 'start'); g(kopie.wurzel, 'push', '--quiet', 'origin', 'main');
+  // GIT_TRACE hält jeden git-Aufruf des Werkzeugs fest, auch einen Löschversuch für einen Zweig, den es im Remote nicht gibt.
+  const protokoll = path.join(nackt, 'git-trace.txt');
+  return { nackt, trace: { GIT_TRACE: protokoll }, schreibversuche: () => (fs.existsSync(protokoll) ? fs.readFileSync(protokoll, 'utf8') : '').split('\n').filter(z => /\bgit\b.*\b(push|fetch)\b/.test(z)).join('\n'), zweige: () => g(nackt, 'for-each-ref', '--format=%(refname:short)', 'refs/heads').trim().split('\n').filter(Boolean).sort(), g };
+}
+
+test('notiz: HTTP 403 beim Anlegen des Zweigs führt im Attrappenmodus nicht zu git push nach origin', () => mitWelt(async ({ a, agent, standard }) => {
+  const o = mitOrigin(standard);
+  try {
+    a.erzwinge('POST', /^\/git\/refs$/, 403);
+    const r = await agent(['notiz', 'Probe', '--text', 'Text', '--an', 'alle'], { env: o.trace });
+    erwarte(r, 1, /Im Attrappenmodus kein Git-Zugriff auf origin/);
+    assert.deepEqual(o.zweige(), ['main'], 'im Remote entstand kein Zweig');
+    assert.equal(o.schreibversuche(), '', 'das Werkzeug schrieb nicht über git ins Remote');
+  } finally { fs.rmSync(o.nackt, { recursive: true, force: true }); }
+}));
+
+test('notiz: scheitert das Löschen des Zweigs über die API, löscht das Werkzeug im Attrappenmodus nicht über git', () => mitWelt(async ({ a, agent, standard }) => {
+  const o = mitOrigin(standard);
+  try {
+    a.erzwinge('DELETE', /^\/git\/refs\/heads\//, 403);
+    erwarte(await agent(['notiz', 'Probe', '--text', 'Text', '--an', 'alle'], { env: o.trace }), 0);
+    assert.equal(o.schreibversuche(), '', 'das Werkzeug schrieb nicht über git ins Remote (kein Löschen des Zweigs)');
+  } finally { fs.rmSync(o.nackt, { recursive: true, force: true }); }
 }));

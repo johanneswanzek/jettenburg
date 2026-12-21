@@ -36,7 +36,7 @@ Die Rolle kommt aus --rolle, sonst aus JETTENBURG_ROLLE, sonst aus dem laufenden
 
 // ---------- Aufrufzeile ----------
 const { opt, worte } = L.leseAufruf(process.argv.slice(2));
-const ende = (code, text) => { if (text) (code ? console.error : console.log)(text); process.exit(code); };
+const ende = (code, text) => { if (text) (code ? console.error : console.log)(text); process.exitCode = code; process.exit(code); };
 const ich = () => {
   const ki = opt.ki || process.env.JETTENBURG_KI;
   if (!konfig.kis[ki]) ende(1, 'Kennung fehlt. --ki claude oder --ki chatgpt angeben (oder JETTENBURG_KI setzen).');
@@ -84,7 +84,7 @@ async function api(methode, pfad, daten) {
   if (!token && !attrappe) throw new Error('Weder die GitHub-CLI (gh) noch GH_TOKEN/GITHUB_TOKEN ist verfügbar. Ohne Werkzeug gilt der Handablauf in docs/ZUSAMMENARBEIT.md.');
   const antwort = await fetch((attrappe || 'https://api.github.com/') + pfad, {
     method: methode, body: daten === undefined ? undefined : JSON.stringify(daten),
-    headers: { ...(token ? { authorization: 'Bearer ' + token } : {}), accept: 'application/vnd.github+json', 'user-agent': 'jettenburg-agent' }
+    headers: { ...(token ? { authorization: 'Bearer ' + token } : {}), accept: 'application/vnd.github+json', 'user-agent': 'jettenburg-agent', ...(attrappe ? { connection: 'close' } : {}) }
   });
   const inhalt = await antwort.text();
   if (!antwort.ok) { const fehler = new Error(inhalt.slice(0, 500)); fehler.status = antwort.status; throw fehler; }
@@ -493,11 +493,13 @@ async function zweigMitEintrag(ki, zweig, pfad, aendere, betreff) {
     await api('PUT', R + '/contents/' + pfad, { message: betreff, content: Buffer.from(neu, 'utf8').toString('base64'), sha: datei.sha, branch: zweig });
   } catch (fehler) {
     if (fehler.status !== 403) throw fehler;
+    if (attrappe) throw new Error('Im Attrappenmodus kein Git-Zugriff auf origin. ' + fehler.message);
     G.eintragAlsZweig({ wurzel: WURZEL, hauptzweig: konfig.hauptzweig, zweig, pfad, aendere, betreff, name: konfig.kis[ki].name });
   }
 }
 async function loescheZweig(zweig) {
   if (await still(async () => { await api('DELETE', R + '/git/refs/heads/' + zweig); return true; })) return;
+  if (attrappe) return; // Im Attrappenmodus kein Git-Zugriff auf origin.
   G.loescheZweig({ wurzel: WURZEL, zweig });
 }
 async function schreibeEintrag(ki, pfad, marke, baue, betreff) {
