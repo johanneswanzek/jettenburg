@@ -100,7 +100,7 @@ Alle Lichtwerte stehen an einer Stelle: `STIMMUNGEN` in `src/lichtstimmung.js`. 
 
 - **Wählen:** `?licht=abend` an der Adresse. Ohne Angabe, bei Unbekanntem und bei leerem Wert gilt `nachmittag`, die Stimmung vor der Einführung. `stimmungAus(location.search)` entscheidet beim Start. Es gibt zwei feste Stimmungen, keine Nacht und keinen Verlauf im Spiel. Der Spielstand speichert die Stimmung nicht.
 - **Anwenden:** `setzeStimmung(name)` in `welt.js` überträgt eine Stimmung auf Renderer, Nebel, Sonne, Himmelslicht, Aufheller, Himmelskugel, die gemeinsame Spiegelungs-Tönung (`spiegelToenung`, gelesen von den Shadern für Wasser in `alltag.js` und Fensterglas in `ort.js`) und die Rauchstoffe (`rauchStoffe`, eingetragen in `details.js`).
-- **Ergänzen:** einen Eintrag in `STIMMUNGEN` mit allen Feldern anlegen. `tests/unit/lichtstimmung.test.js` verlangt dieselben Felder und sichert die Werte des Standards einzeln zu.
+- **Ergänzen:** einen Eintrag in `STIMMUNGEN` mit allen Feldern anlegen und die Liste der Namen in `tests/unit/lichtstimmung.test.js` ergänzen. Der Test verlangt dieselben Felder und sichert die Werte des Standards einzeln zu.
 - **Ansehen:** `node tools/schnappschuss.js --ort 2 --licht abend`. Browser-Test: `tests/e2e/licht.test.js`.
 
 ## Spielstand
