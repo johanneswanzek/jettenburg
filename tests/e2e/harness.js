@@ -4,6 +4,7 @@
 // an der Tests in diese Interna greifen. Ändert sich die Spiellogik, wird hier angepasst und nicht in jedem Test.
 const fs = require('node:fs');
 const { starte } = require('../../tools/server.js');
+const { verfolgeDateien } = require('./ladestand.js');
 
 function ladePlaywright() {
   try { return require('playwright'); } catch {
@@ -30,6 +31,8 @@ async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1, 
   });
   if (vorab) await context.addInitScript(vorab);
   const page = await context.newPage();
+  const ladestand = verfolgeDateien(page);
+  let verbindung;
   const protokoll = { fehler: [], antworten: [], fehlgeschlagen: [] };
   page.on('pageerror', e => protokoll.fehler.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error') protokoll.fehler.push('console.error: ' + m.text()); });
@@ -41,6 +44,22 @@ async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1, 
   await bereit();
   const spiel = {
     page, protokoll,
+    // Bei Audio-Streams darf der Browser laufende Bereichsanfragen wechseln.
+    // Abspielbare Daten im Audioelement belegen hier den erfolgreichen Empfang.
+    async warteAufDateien(pfade) {
+      await (verbindung ??= page.exposeFunction('meldeTonspur', ladestand.abspielbar));
+      await page.evaluate(() => {
+        for (const el of Object.values(tracks)) {
+          const melde = () => {
+            if (!el.error && el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA)
+              window.meldeTonspur(decodeURIComponent(new URL(el.currentSrc).pathname.slice(1)));
+          };
+          if (el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) melde();
+          else el.addEventListener('loadeddata', melde, { once: true });
+        }
+      });
+      await ladestand.warte(pfade);
+    },
     // Mit JETTENBURG_BILDER=<Ordner> bleibt vom Ende jedes Tests ein Bild zurück. Das CI lädt es bei Fehlschlägen hoch.
     async schliessen() {
       const ordner = process.env.JETTENBURG_BILDER;
