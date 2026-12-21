@@ -61,7 +61,7 @@ Die Ecken sind Int16 in Base64, acht Werte je Ecke wie in `MODELS`: Ort, Normale
 - **Datenkarten**: Normalen, Verdeckung und Rauheit brauchen `colorspace_settings.name = "Non-Color"`.
 - **Speichern**: `bild.save()` nehmen. `bild.save_render()` rechnet die Ansichts-Transformation der Szene in die Farbe ein.
 - **Backen**: Das Material des groben Modells braucht einen Bildknoten, und dieser Knoten muss aktiv sein.
-- **Enge Lücken**: Ist ein Spalt schmaler als `KAEFIG`, beginnt der Strahl im Nachbarteil und die Karte wird dort falsch. Solche Spalten mit Mörtel füllen.
+- **Enge Lücken**: Ist ein Spalt schmaler als `KAEFIG`, beginnt der Strahl im Nachbarteil und die Karte wird dort falsch. Normalen, die dabei nach innen zeigen, ersetzt `bauen.py` durch neutrale, Farbe und Verdeckung bleiben falsch. Solche Spalten mit Mörtel füllen.
 - **Normalen des groben Modells**: Große Flächen sollen die Normale ihrer Ecken bestimmen. Sonst zieht sich ein Verlauf über die ganze Fläche, den die Normalenkarte nur mühsam ausgleicht.
 - **Einseitig gezeichnet**: Das Spiel zeigt keine Rückseiten. Weglassen darf das grobe Modell nur Flächen, die aus keiner Richtung zu sehen sind, auch nicht schräg von unten. `tests/static/werkstuecke.test.js` sucht nach solchen Löchern.
 - **`use_nodes`**: Blender 5.3 kündigt den Schalter für Version 6.0 ab. Die Warnung ist harmlos und in `bauen.py` ausgeblendet.

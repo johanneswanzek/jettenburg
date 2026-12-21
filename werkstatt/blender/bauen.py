@@ -118,6 +118,13 @@ def speichere_karten(bpy, np, bilder, ziel, name):
     bild.colorspace_settings.name = "Non-Color"
     bild.pixels.foreach_set(orm.ravel())
 
+    # Beginnt ein Strahl in einem Nachbarteil, zeigt die Normale nach innen und die Stelle leuchtet im Schatten.
+    normale = np.empty(breite * hoehe * 4, np.float32)
+    bilder["normal"].pixels.foreach_get(normale)
+    normale = normale.reshape(-1, 4)
+    normale[normale[:, 2] < .5, :3] = KARTEN["normal"][2]
+    bilder["normal"].pixels.foreach_set(normale.ravel())
+
     pfade = {}
     for art, quelle in (("farbe", bilder["farbe"]), ("normal", bilder["normal"]), ("orm", bild)):
         pfade[art] = ziel / f"{name}_{art}.webp"
