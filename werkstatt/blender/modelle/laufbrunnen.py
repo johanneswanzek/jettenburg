@@ -750,14 +750,16 @@ def baue_grob(bpy):
         blaetter += [0, 0, 1, 1, 2, 2, 3, 3]
     h.dazu(ringe.reshape(-1, 3), flaechen, blaetter)
 
-    # Deckplatte mit Profil und flacher Pyramide
-    ringe = np.array([achteck(w, .006, 2.05 + z) for w, z in (
+    # Deckplatte mit Profil und flacher Pyramide. Der erste Ring liegt im Schaft und schließt die Unterseite,
+    # die an den breiten Fasen des Schafts offen zu sehen ist. Sie bekommt eigene Blätter und eine harte Kante.
+    ringe = np.array([achteck(.214, .046, 2.047)] + [achteck(w, .006, 2.05 + z) for w, z in (
         (.224, -.003), (.237, .006), (.243, .028), (.253, .040), (.267, .049), (.280, .058), (.280, .110), (.270, .1215))]
         + [achteck(.012, .004, 2.25)])
     flaechen, blaetter = [tuple(f) for f in mantel(ringe)], []
     for i in range(len(ringe) - 1):
-        blaetter += [4] * 8 if i == len(ringe) - 2 else [0, 0, 1, 1, 2, 2, 3, 3]
+        blaetter += [5, 5, 6, 6, 7, 7, 8, 8] if i == 0 else [4] * 8 if i == len(ringe) - 2 else [0, 0, 1, 1, 2, 2, 3, 3]
     flaechen.append(tuple((len(ringe) - 1) * 8 + j for j in range(8)))
+    h.hart |= {h.blatt + i for i in range(5, 9)}
     h.dazu(ringe.reshape(-1, 3), flaechen, blaetter + [4])
 
     h.ringe(rosette((1, .82, .55, .3), 32))

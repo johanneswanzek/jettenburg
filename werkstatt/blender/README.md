@@ -17,7 +17,7 @@ python3 -m venv ../blender-venv
 ../blender-venv/bin/python werkstatt/blender/bauen.py ../werkstuecke
 ```
 
-`../werkstuecke` ist ein neuer Ordner außerhalb des Arbeitsbaums. Gibt es dort schon eine `werkstuecke.js`, bricht der Befehl ab. Zum Entwickeln verkürzen `--nur KEY` und `--groesse 512` den Lauf. Mit `--nur` enthält `werkstuecke.js` nur dieses eine Werkstück und eignet sich nicht zum Übernehmen.
+`../werkstuecke` ist ein neuer Ordner außerhalb des Arbeitsbaums. Liegt dort schon etwas, bricht der Befehl ab und ändert nichts, auch wenn es nur Karten eines abgebrochenen Laufs sind. Zum Entwickeln verkürzen `--nur KEY` und `--groesse 512` den Lauf. Mit `--nur` enthält `werkstuecke.js` nur dieses eine Werkstück und eignet sich nicht zum Übernehmen.
 
 | Ausgabe | Inhalt |
 |---|---|
@@ -63,6 +63,7 @@ Die Ecken sind Int16 in Base64, acht Werte je Ecke wie in `MODELS`: Ort, Normale
 - **Backen**: Das Material des groben Modells braucht einen Bildknoten, und dieser Knoten muss aktiv sein.
 - **Enge Lücken**: Ist ein Spalt schmaler als `KAEFIG`, beginnt der Strahl im Nachbarteil und die Karte wird dort falsch. Solche Spalten mit Mörtel füllen.
 - **Normalen des groben Modells**: Große Flächen sollen die Normale ihrer Ecken bestimmen. Sonst zieht sich ein Verlauf über die ganze Fläche, den die Normalenkarte nur mühsam ausgleicht.
+- **Einseitig gezeichnet**: Das Spiel zeigt keine Rückseiten. Weglassen darf das grobe Modell nur Flächen, die aus keiner Richtung zu sehen sind, auch nicht schräg von unten. `tests/static/werkstuecke.test.js` sucht nach solchen Löchern.
 - **`use_nodes`**: Blender 5.3 kündigt den Schalter für Version 6.0 ab. Die Warnung ist harmlos und in `bauen.py` ausgeblendet.
 
 ## So entsteht ein neues Werkstück
