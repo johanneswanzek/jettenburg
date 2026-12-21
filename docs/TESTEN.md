@@ -23,7 +23,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 |---|---|---|
 | Struktur | `tests/static/struktur.test.js` | Erlaubte Dateien im Wurzelverzeichnis, Dateitypen je Ordner, Ladereihenfolge, Syntax aller Skripte, Größenbudget, Pflichtdokumente, tote Verweise in der Doku |
 | Daten | `tests/static/daten.test.js` | Jede Dialogzeile hat Sprecher, Dauer und Tondatei. Zwiegespräche, Bewohner, Kataster, Lizenzdateien |
-| Regeln | `tests/unit/agent-logik.test.js` | Lauf-Sperre, Rangfolge im Lagebild, Merge-Regeln, Logbuch |
+| Regeln | `tests/unit/agent-logik.test.js` | Lauf-Sperre, Signaturen, Erkennen von Eigentümer-Feedback, Auswertung des CI, Merge-Regeln, Rangfolge im Lagebild, Logbuch |
 | Laden und Bedienung | `tests/e2e/laden.test.js` | Fehlerfreier Start, jede Datei wird geladen und keine liegt ungenutzt herum, Pause, Karte, Auftragsbuch, Fotomodus, Ton |
 | Aufträge | `tests/e2e/auftraege.test.js` | Stimmige Auftragstabellen. Kompletter Durchlauf aller Stufen bis zum Abschluss |
 
@@ -64,4 +64,6 @@ Bei sichtbaren Änderungen gehört ein Vorher-Nachher-Paar in den PR. Bilder wer
 
 ## CI
 
-`.github/workflows/ci.yml` startet bei jedem Pull Request und bei jedem Push auf `main` den Job **Tests**. Die schnellen Prüfungen laufen immer. Die Browser-Tests entfallen, wenn ein Stand nur Markdown ändert. Einträge ins Logbuch (Zweige `…/log-…`) werden erst auf `main` geprüft. Das Werkzeug mergt nur bei grünem Job. Schlägt ein Browser-Test im CI fehl, lädt der Job ein Bild des Spiels als Artefakt hoch.
+`.github/workflows/ci.yml` startet bei jedem Pull Request und bei jedem Push auf `main` den Job **Tests**. Die schnellen Prüfungen laufen immer. Die Browser-Tests entfallen nur in einem Pull Request, der ausschließlich Markdown ändert. Auf `main` laufen sie nach jedem Push, auch nach einem Logbuch-Eintrag, und kein Lauf wird dort abgebrochen: Der Stand des neuesten geprüften Commits steht für den ganzen Zweig. Einträge ins Logbuch (Zweige `…/log-…`) werden erst auf `main` geprüft.
+
+Das Werkzeug mergt nur, wenn der Job gelaufen und bestanden ist. Ein übersprungener oder abgebrochener Job gilt nicht als grün. Schlägt ein Browser-Test im CI fehl, lädt der Job ein Bild des Spiels als Artefakt hoch.

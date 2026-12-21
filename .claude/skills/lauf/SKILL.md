@@ -28,7 +28,7 @@ Nimm den obersten Punkt der empfohlenen Reihenfolge. Hole danach das Lagebild ne
 | Eigener PR rot oder mit `aenderungen` | Auf dem Zweig nachbessern, pushen, `pr anmelden N`. |
 | Review für ChatGPT | Diff lesen, Tests ausführen, Spiel ansehen, bei größeren PRs `gegenleser` einsetzen. `pr urteil N --freigabe` oder `--aenderungen`, nach Freigabe `pr mergen N`. |
 | Nachprüfung | Gemergten PR von ChatGPT nachträglich prüfen. Befunde als Issue, Label `nachpruefung` entfernen. |
-| Eigener PR, Wartezeit abgelaufen | `gegenleser` auf den Diff ansetzen. Bei Freigabe `pr mergen N --selbst`. |
+| Eigener PR, Wartezeit abgelaufen | `pr mergen N --selbst`. Fehlt die Gegenlesung für den aktuellen Stand, zuerst `gegenleser` ansetzen und den Befund mit `pr gegenlesung N --text "…"` festhalten. Findet er Mängel: beheben, pushen, die Wartezeit beginnt neu. Nie bei `risiko:hoch`. |
 | Nächstes Paket | `paket nehmen N`, umsetzen, Tests, PR öffnen, `pr anmelden N`. Höchstens ein Umsetzungs-Paket je Sitzung. |
 | Planen | Spieltest mit `spieltester`, Ziele prüfen, neue Pakete mit `paket neu` für beide KIs. |
 
@@ -40,7 +40,9 @@ Delegiere abgegrenzte Teilaufgaben an die Subagenten aus `.claude/agents/` und p
 2. Auf dem Zweig der Sitzung arbeiten (`claude/…`). Erst der Test, dann die Änderung.
 3. `npm test` und `npm run test:e2e` grün. Sichtbares mit `node tools/schnappschuss.js` ansehen.
 4. Früh committen und pushen: `git push -u origin <zweig>`.
-5. PR öffnen (Beschreibung nach `.github/pull_request_template.md`, `Closes #N`, signiert), dann `node tools/agent.js pr anmelden <PR>`.
+5. `gegenleser` auf den Diff ansetzen, solange der Kontext frisch ist. Mängel beheben, Tests erneut, pushen.
+6. PR öffnen (Beschreibung nach `.github/pull_request_template.md`, `Closes #N`, signiert), dann `node tools/agent.js pr anmelden <PR>`.
+7. Befund der Gegenlesung für diesen Stand festhalten: `node tools/agent.js pr gegenlesung <PR> --text "…"`. So kann der PR nach der Wartezeit ohne weitere Runde gemergt werden, falls ChatGPT nicht dazu kommt. Jeder spätere Commit verlangt eine neue Gegenlesung und startet die Wartezeit neu.
 
 ## 4. Beenden
 
@@ -52,6 +54,8 @@ Delegiere abgegrenzte Teilaufgaben an die Subagenten aus `.claude/agents/` und p
 ## Wenn etwas schiefgeht
 
 - Hook meldet „Sperre verloren“: Arbeit sichern (commit, push), Sitzung beenden. Nicht `lauf start` wiederholen.
+- Hook meldet „PAUSE“: Arbeit sichern (commit, push), nichts mergen, `lauf ende`, Sitzung beenden.
+- `pr mergen` lehnt ab: Der genannte Grund gilt. Nie am Werkzeug vorbei mergen.
 - Push auf den Zweig eines früheren Laufs nicht möglich: Stand in den eigenen Zweig übernehmen, neuen PR öffnen, alten mit Verweis schließen.
 - Werkzeug scheitert an GitHub: einmal nach kurzer Pause wiederholen. Bleibt es dabei, im Logbuch vermerken, falls möglich, und beenden.
 - Entscheidung nötig, die nur der Eigentümer treffen darf: `node tools/agent.js paket neu "Frage: …" --frage --text "…"` und mit anderer Arbeit weitermachen.

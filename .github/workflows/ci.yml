@@ -11,15 +11,18 @@ on:
 permissions:
   contents: read
 
+# Je Pull Request zählt nur der neueste Stand. Auf main wird jeder Commit zu Ende geprüft:
+# Ein nachfolgender Logbuch-Eintrag darf die Prüfung eines Code-Merges nicht abbrechen.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   tests:
     name: Tests
     # Einträge ins Logbuch laufen als Kleinst-PR von Zweigen wie claude/log-… und werden sofort gemergt.
-    # Geprüft wird ihr Ergebnis auf main.
+    # Geprüft wird ihr Ergebnis auf main. Ein übersprungener Job gilt im Werkzeug nicht als grün (tools/agent-logik.js, ciUrteil):
+    # Andere PRs von solchen Zweigen lassen sich deshalb nicht mergen.
     if: ${{ !contains(github.head_ref, '/log-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -36,11 +39,12 @@ jobs:
       - name: Schnelle Prüfungen (statisch und Unit)
         run: npm test
 
-      # Die Browser-Tests laufen nur, wenn mehr als Markdown geändert wurde.
+      # Auf main laufen die Browser-Tests immer: Der Stand des neuesten Commits steht für den ganzen Zweig.
+      # In einem Pull Request entfallen sie nur, wenn er ausschließlich Markdown ändert.
       - name: Umfang bestimmen
         id: umfang
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || ! git rev-parse -q --verify HEAD^1 >/dev/null; then
+          if [ "${{ github.event_name }}" != "pull_request" ] || ! git rev-parse -q --verify HEAD^1 >/dev/null; then
             echo "e2e=ja" >> "$GITHUB_OUTPUT"
           elif git diff --name-only HEAD^1 HEAD | grep -qvE '\.md$'; then
             echo "e2e=ja" >> "$GITHUB_OUTPUT"

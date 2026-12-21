@@ -17,9 +17,11 @@ const WURZEL_ERLAUBT = new Set([
   'assets', 'data', 'docs', 'index.html', 'node_modules', 'package-lock.json', 'package.json',
   'src', 'tests', 'tools', 'vendor'
 ]);
+// Entsteht lokal beim Testen und steht in .gitignore.
+const WURZEL_LOKAL = new Set(['test-bilder']);
 
 test('Wurzelverzeichnis enthält nur vorgesehene Einträge', () => {
-  const fremd = liste('.').filter(name => !WURZEL_ERLAUBT.has(name));
+  const fremd = liste('.').filter(name => !WURZEL_ERLAUBT.has(name) && !WURZEL_LOKAL.has(name) && !name.endsWith('.log'));
   assert.deepEqual(fremd, [], 'Spieldateien gehören nach src/, data/, assets/ oder vendor/ (siehe docs/ARCHITEKTUR.md)');
 });
 
@@ -90,8 +92,12 @@ test('Pflichtdokumente für die Zusammenarbeit sind vorhanden', () => {
 test('CI, Werkzeug und Claude-Konfiguration passen zusammen', () => {
   const konfig = JSON.parse(lies('tools/agent.config.json')), ci = lies('.github/workflows/ci.yml');
   for (const name of konfig.ciPruefungen) assert.ok(ci.includes('name: ' + name), 'ci.yml enthält keinen Job mit dem Namen ' + name + ' (tools/agent.config.json, ciPruefungen)');
-  for (const marke of [konfig.logbuchMarke, konfig.entscheidungsMarke])
-    assert.ok(lies('KOMMUNIKATION.md').includes(marke) || lies('docs/ENTSCHEIDUNGEN.md').includes(marke), 'Marke fehlt: ' + marke);
+  assert.match(ci, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/, 'auf main darf kein Lauf abgebrochen werden, sonst bleibt ein roter Stand unbemerkt');
+  assert.match(ci, /github\.event_name \}\}" != "pull_request"/, 'auf main laufen die Browser-Tests immer');
+  assert.ok(lies('KOMMUNIKATION.md').includes('\n' + konfig.logbuchMarke + '\n'), 'KOMMUNIKATION.md: Marke für neue Einträge fehlt (tools/agent.config.json, logbuchMarke)');
+  assert.ok(lies('docs/ENTSCHEIDUNGEN.md').includes('\n' + konfig.entscheidungsMarke + '\n'), 'docs/ENTSCHEIDUNGEN.md: Marke für neue Einträge fehlt (entscheidungsMarke)');
+  for (const pfad of konfig.risikoPfade) assert.ok(fs.existsSync(path.join(wurzel, pfad)), 'risikoPfade nennt ' + pfad + ', das es nicht gibt');
+  assert.doesNotMatch(lies('.github/pull_request_template.md'), /^[—–-]+\s*🤖/m, 'die PR-Vorlage darf keine Signatur enthalten, sonst gilt jeder PR als KI-Text');
   const einstellungen = JSON.parse(lies('.claude/settings.json'));
   assert.equal(einstellungen.env.JETTENBURG_KI, 'claude');
   assert.ok(JSON.stringify(einstellungen.hooks.PostToolUse).includes('lauf puls --auto'), 'Der Puls-Hook fehlt');

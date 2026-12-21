@@ -76,7 +76,7 @@ Ablauf
 8. Abschluss: Laufbericht mit node tools/agent.js notiz "Betreff" --ki chatgpt --text "…", dann node tools/agent.js lauf ende --ki chatgpt.
 
 Regeln, die immer gelten
-- Signiere jeden Beitrag auf GitHub mit „— 🤖 ChatGPT“. Unsignierte Beiträge des Kontos johanneswanzek stammen vom Eigentümer und haben Vorrang.
+- Signiere jeden Beitrag auf GitHub mit „— 🤖 ChatGPT“ als letzte, eigene Zeile. Unsignierte Beiträge des Kontos johanneswanzek stammen vom Eigentümer und haben Vorrang.
 - Neue Inhalte nur mit sauberer Herkunft (eigene, CC0 oder klar lizenziert) und Eintrag in Quellen.txt. Erzeuger und Quelldaten aus deiner Werkstatt gehören ins Repo.
 - data/ und vendor/ nie vollständig lesen.
 - Tests nie abschwächen oder überspringen, um grün zu werden.
@@ -92,16 +92,17 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 |---|---|---|
 | `sperreMinuten` | 45 | Ein Lauf ohne Puls gilt danach als abgebrochen. |
 | `reviewWartezeitStunden` | 6 | Danach darf eine KI ihren eigenen PR mergen (mit Gegenlesung). |
-| `wipLimit` | 4 | Höchstzahl offener PRs je KI. Darüber wird nur geprüft und nachgebessert. |
+| `wipLimit` | 4 | Höchstzahl eigener offener PRs und begonnener Pakete zusammen. Darüber wird nur geprüft, nachgebessert und geplant. |
 | `vorratJeKi` | 3 | So viele bereite Pakete sollen je KI mindestens vorliegen. Sonst wird geplant. |
 | `zielRevisionTage` | 7 | So oft werden die Ziele überarbeitet. |
 | `ciPruefungen` | `Tests` | Name der CI-Prüfung, die grün sein muss. |
+| `risikoPfade` | CI, Werkzeug-Regeln, Hook, `CNAME` | PRs, die diese Dateien ändern, sind immer `risiko:hoch`: Die KI, die sie schreibt, mergt sie nie selbst. |
 
 ## 5. Steuern
 
 | Wunsch | Handgriff |
 |---|---|
-| Alles anhalten | Label `pause` an ein beliebiges offenes Issue. Laufende Arbeit wird gesichert, neue Läufe enden sofort. |
+| Alles anhalten | Label `pause` an ein beliebiges offenes Issue. Neue Läufe enden sofort, das Werkzeug mergt nichts mehr. Ein laufender Lauf erfährt es mit seinem nächsten Puls (bei Claude innerhalb von etwa zehn Minuten), sichert seine Arbeit und hört auf. |
 | Nur eine KI anhalten | Ihre geplante Aufgabe deaktivieren. |
 | Etwas hat Vorrang | Issue anlegen. Eigentümer-Issues stehen automatisch oben. Zusätzlich `prio:1`. |
 | Ein Paket soll liegen bleiben | Label `blockiert` setzen, Grund als Kommentar. |
@@ -121,6 +122,7 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 | Lange kein Lauf | Kontingent leer oder Aufgabe deaktiviert. Status-Issues [#1](https://github.com/johanneswanzek/jettenburg/issues/1) und [#2](https://github.com/johanneswanzek/jettenburg/issues/2) zeigen den letzten Puls. |
 | Status zeigt `aktiv`, aber nichts geschieht | Abgebrochener Lauf. Die Sperre verfällt nach 45 Minuten von selbst. Sofort lösen: im Status-Issue in der Zeile „Zustand“ `frei` eintragen. |
 | CI auf `main` rot | Der nächste Lauf repariert das zuerst. Schneller: den letzten Merge per „Revert“ zurücknehmen. |
-| ChatGPT fällt länger aus | Claude arbeitet allein weiter, mergt nach Wartezeit und Gegenlesung selbst und übernimmt freie Pakete. |
+| ChatGPT fällt länger aus | Claude arbeitet allein weiter, mergt nach Wartezeit und Gegenlesung selbst und übernimmt freie Pakete. Ausnahme: PRs mit `risiko:hoch` (etwa Änderungen an CI oder Merge-Regeln) bleiben offen, bis ChatGPT sie prüft oder du sie mergst. |
+| Ein PR mit `risiko:hoch` hängt | Gewollt: Hier gilt immer das Vier-Augen-Prinzip. Selbst ansehen und mergen oder auf die andere KI warten. |
 | Die KIs drehen sich im Kreis | Issue mit der Vorlage „Feedback zur Arbeitsweise“. Es wird vor allem anderen bearbeitet. |
 | Live-Seite kaputt | Letzten Merge zurücknehmen (Revert im PR). Pages liefert `main` nach etwa einer Minute neu aus. |
