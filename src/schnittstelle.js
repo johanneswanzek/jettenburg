@@ -112,6 +112,8 @@ window.jettenburg={
       proben:anzahl?[reihe[0],reihe[anzahl-1]].map(({quelle,alter,x,y,z,radius,alpha,abstand})=>({id:quelle.id,alter,x,y,z,radius,alpha,abstand})):[]}},
   // Zahl der Schrecken durch die Glocke und Beginn des letzten.
   schwalben:()=>({schrecks:schwalbenSchrecks,beginn:schwalbenBeginn}),
+  // Stellt Huhn `i` ruhig an eine Stelle.
+  setzeHuhn:(i,x,z)=>stelleHuhn(i,x,z),
   // Wechselt die Lichtstimmung.
   setzeLicht:name=>setzeStimmung(name),
   // Lässt `s` Sekunden Spielzeit verstreichen.
