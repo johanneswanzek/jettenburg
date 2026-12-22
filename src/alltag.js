@@ -141,6 +141,7 @@ function waschtag(){
   let test=q=>intersects(x+q*cos(a),z-q*sin(a),.38)||onRoad(x+q*cos(a),z-q*sin(a),.33);
   if(test(-l/2)||test(l/2)||test(0))continue;
   const h=H(x,z),sag=q=>2.58+.51*(q/l)**2-.134;
+  const stuetzen=Array.from({length:17},(_,i)=>{const q=(i/16-.5)*l;return [q,sag(q)]});
   here(x,h,z,a,()=>{
    for(let j of [-1,1]){
     let u=l*.5*j;pole(oak,0x886141,u,1.12,0,.053,3.04);
@@ -148,28 +149,25 @@ function waschtag(){
     for(let i=0;i<5;i++)pole(plain,0xb09364,u,2.553+i*.009,0,.059,.011)
    }
    for(let i=0;i<16;i++){
-    let u=(i/16-.5)*l,v=u+l/16;
-    beam([u,sag(u),0],[v,sag(v),0],.014,plain,0xbfa578)
+    beam([...stuetzen[i],0],[...stuetzen[i+1],0],.014,plain,0xbfa578)
    }
    const n=Math.floor(l/1.05);
    for(let i=0;i<n;i++){
     let u=l*((i+.5)/n-.5),w=l/n*range(.63,.9),height=range(.72,1.48);
-    const geo=new T.PlaneGeometry(w,height,14,9),pos=geo.attributes.position;
+    const mitte=leinenhoehe(u,stuetzen);
+    const geo=new T.PlaneGeometry(w,height,TUCH.spalten,TUCH.reihen),pos=geo.attributes.position;
     const init=pos.array.slice(),color=pick([0xe9d9b2,0xdbccab,0xb4a283,0x934435,0xf2e5cf,0x456372]);
     if(!material.has(color)){let c=fabric.clone();c.color=C(color);material.set(color,c)}
-    const m=new T.Mesh(geo,material.get(color));m.position.copy(V(u,sag(u)-height*.5,0).applyMatrix4(frame));m.rotation.y=a;
+    const m=new T.Mesh(geo,material.get(color));m.position.copy(V(u,mitte-height*.5,0).applyMatrix4(frame));m.rotation.y=a;
     m.receiveShadow=m.castShadow=true;scene.add(m);
-    for(let j of [-1,1])box(oak,0xc79462,u+j*w*.42,sag(u),0,.031,.132,.04,.16);
-    const phase=range(0,6);let old=-10;
+    // Jede Klammer hält den Stoff genau dort, wo eine Spalte seiner Punkte die Leine kreuzt.
+    const leine=Array.from({length:TUCH.spalten+1},(_,c)=>leinenhoehe(u+(c/TUCH.spalten-.5)*w,stuetzen)-mitte);
+    for(let c of TUCH.klammern)box(oak,0xc79462,u+(c/TUCH.spalten-.5)*w,mitte+leine[c],0,.031,.132,.04,.16);
+    const phase=range(0,6),tuch=tuchanlage(init,{breite:w,hoehe:height,phase,boe:x*.14,leine});let old=-10;
     animated.push(t=>{
      const d=m.position.distanceToSquared(cam.position);m.visible=d<(small?4900:9409);
      if(!m.visible||t-old<(d>640?.105:.029))return;
-     old=t;let wind=.68+.33*sin(t*.71+x*.14);
-     for(let q=0;q<pos.count;q++){
-      let f=1-geo.attributes.uv.getY(q),r=init[q*3],v=init[q*3+1];
-      let ripple=sin(f*3.1+r*4-t*3+phase);
-      pos.setXYZ(q,r+.038*f*ripple,v+.086*f*f*(.83+wind*ripple),.029*sin(32*r+phase+f)+wind*f*(.291+.133*ripple)+.032*sin(t*4+r*8)*f)
-     }
+     old=t;tuchform(init,pos.array,tuch,t);
      pos.needsUpdate=true;geo.computeVertexNormals()
     })
    }
