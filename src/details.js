@@ -24,10 +24,10 @@ function objects(){
    return [geom,mat]
   })
  }
- // Pflanzen von Poly Haven als echte Blätter statt gemalter Karten. Je Art drei Wuchsformen, Höhe 1.
+ // Pflanzen von Poly Haven als echte Blätter statt gemalter Karten. Je Art mehrere Wuchsformen, Höhe 1. Die letzte ist die leichte für die sparsame Fassung.
  for(const [key,formen] of Object.entries(PFLANZEN)){
   const mat=new T.MeshLambertMaterial({map:tex('pfl_'+key),side:T.DoubleSide,alphaTest:.45});winds(mat,'0.03');
-  assets['pfl_'+key]=formen.map(([hoehe,v,f])=>{const g=koerper(v,f);g.userData.range=small?13:30;return [g,mat,hoehe]})
+  assets['pfl_'+key]=(small?formen.slice(-1):formen.slice(0,-1)).map(([hoehe,v,f])=>{const g=koerper(v,f);g.userData.range=small?28:30;return [g,mat,hoehe]})
  }
  // Werkstücke aus Blender bringen eigene Karten mit. In _orm liegt die Verdeckung im roten und die Rauheit im grünen Kanal.
  for(let [key,{teile}] of Object.entries(WERKSTUECKE))assets[key]=teile.map(([name,v,f])=>{
