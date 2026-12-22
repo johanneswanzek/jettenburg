@@ -143,7 +143,7 @@ test('CI, Werkzeug und Claude-Konfiguration passen zusammen', () => {
   const befehl = JSON.parse(lies('package.json')).scripts['test:e2e'].replace(' "tests/e2e/', ' --test-shard=${{ matrix.teil }}/' + nenner + ' "tests/e2e/');
   assert.deepEqual([...ci.matchAll(/^ +run: (.*(?:test:e2e|tests\/e2e).*)$/gm)].map(m => m[1]), [befehl], 'ci.yml: Aufruf der Browser-Tests');
   assert.doesNotMatch(ci, /^ +needs:/m, 'ci.yml: Mit needs legt GitHub Prüfungen erst später an, das Werkzeug meldet bis dahin „keine“ statt „laeuft“');
-  assert.doesNotMatch(ci, /^ +continue-on-error:/m, 'ci.yml: continue-on-error kann rote Tests verdecken');
+  assert.doesNotMatch(ci, /^[ -]+continue-on-error:/m, 'ci.yml: continue-on-error kann rote Tests verdecken');
   assert.match(ci, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/, 'auf main darf kein Lauf abgebrochen werden, sonst bleibt ein roter Stand unbemerkt');
   assert.match(ci, /github\.event_name \}\}" != "pull_request"/, 'auf main laufen die Browser-Tests immer');
   assert.ok(lies('docs/ENTSCHEIDUNGEN.md').includes('\n' + konfig.entscheidungsMarke + '\n'), 'docs/ENTSCHEIDUNGEN.md: Marke für neue Einträge fehlt (entscheidungsMarke)');
