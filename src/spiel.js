@@ -1,6 +1,9 @@
 'use strict';
 const anfang={x:-36,z:-14,yaw:-.88,pitch:0},player={...anfang},keys={},vel=new T.Vector2(),pad=new T.Vector2();
 let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,nextTalk=0,tipEnd=0,silent=false;
+// Solange der Spieler am Wirtstisch sitzt: weg von 0 (steht) bis 1 (sitzt), auf (steht gerade auf), gehoert (Bank hat geknarrt).
+// impulsVerbraucht: Der Gehimpuls zum Aufstehen bewegt die Figur nicht. Erst nach dem Loslassen zählt der nächste.
+let sitz=null,bankToene=0,impulsVerbraucht=false;
 let factor=1,fps=60,measure=0,frames=0,good=0,lastShadow=[999,999],suppressLock=false,lockRequested=false;
 if(mobile)document.body.classList.add('finger');
 const audio={},tracks={};
@@ -61,7 +64,7 @@ function volume(){
   o.mund=.45*(o.mund||0)+.55*clamp(Math.sqrt(p/512)*6.8,0,1)
  }
  const speaking=activeLine>=0||!!ruf,source=waterAt(player.x,player.z),well=source[2];
- for(let id of ['Haerten','Laute'])smooth(faders[id].gain,$('score').value===id?mel*(speaking?.406:.939):0,speaking?.084:.31);
+ for(let id of ['Haerten','Laute'])smooth(faders[id].gain,$('score').value===id?mel*(sitz?.5:1)*(speaking?.406:.939):0,speaking?.084:.31);
  smooth(faders.Wiese.gain,amb*(speaking?.215:.412),.27);
  smooth(faders.Wasser.gain,amb*.43*clamp(1-well/13,0,1)**1.72,.126);
  smooth(scenes.Wasser?.pan,anglePan(source[0],source[1])*.77);
@@ -166,6 +169,7 @@ function line(index,user=false){
 }
 function use(){
  if(!playing||!near||direct||film)return;
+ if(near.tue){const {tue}=near;near=null;tue();return}
  if(near.action){interactSite(near);near=null;return}
  const {zeile:n,naechste:change}=gespraechsSchritt(stage,near.i);
  line(n,true);afterLine=change;nextTalk=until+5.1
@@ -230,6 +234,7 @@ function hud(){
   const score=v=>v.distance*.46-3.1*Math.cos(Math.atan2(v.root.position.x-player.x,player.z-v.root.position.z)-player.yaw)-(v===o&&stage!==finale?.43:0);
   return score(a)-score(b)
  })[0];
+ if(sitz)near={action:'Aufstehen',tue:aufstehen};else if(!near)near=platzAnbieten();
  if(near&&!near.action)ladeStimmenVor([gespraechsSchritt(stage,near.i).zeile]);
  $('use').hidden=!near||direct;$('nameTag').textContent=near||direct?'':aimed;
  if(near)$('use').textContent=(mobile?'':'E   ·   ')+(near.action||near.name+(mobile?'':' ansprechen'));
@@ -248,7 +253,7 @@ $('game').addEventListener('pointerup',e=>{if(cleanView&&mobile&&e.pointerType==
 let shotX=0,shotY=0;
 $('game').addEventListener('pointerdown',e=>{shotX=e.clientX;shotY=e.clientY});
 function visit(i){
- const [name,,,x,z,tx,tz,ty]=landmarks[i];stopRuf();hush();clearInput();
+ const [name,,,x,z,tx,tz,ty]=landmarks[i];stopRuf();hush();clearInput();sitz=null;
  Object.assign(player,{x,z,yaw:Math.atan2(tx-x,z-tz),pitch:Math.atan2(ty+H(tx,tz)-H(x,z)-1.65,dist(tx-x,tz-z))});
  for(let v of villagers)v.distance=dist(player.x-v.root.position.x,player.z-v.root.position.z);
  lightAt(x,z);hint(name,3);closeDialog($('atlas'))
@@ -279,24 +284,52 @@ function home(){
  cam.position.set(portrait?-48:-53,portrait?2.45:2.24,portrait?-7.7:-10.93);
  cam.lookAt(-12,portrait?3.7:5,portrait?-3.8:-15);sky.position.copy(cam.position);lightAt(-33,-9)
 }
+// Der Platz am ersten Tisch vor dem Ochsen. Die Spielfigur bleibt am Zugang vor der Bank stehen, nur die Kamera setzt sich.
+const tisch={x:146.09,z:53.01},bank=frameAt(tisch.x,0,tisch.z,.56);
+const bankZugang=V(.92,0,-1.62).applyMatrix4(bank),sitzAuge=V(.92,0,-.88).applyMatrix4(bank).setY(H(tisch.x,tisch.z)+1.2);
+const sanft=q=>{q=clamp(q,0,1);return q*q*(3-2*q)};
+function platzAnbieten(){
+ if(!folgeErreicht(stage,'wirtstisch')||direct||film||cleanView||dist(player.x-bankZugang.x,player.z-bankZugang.z)>1.1)return null;
+ if(Math.cos(Math.atan2(tisch.x-player.x,player.z-tisch.z)-player.yaw)<=.3)return null;
+ return {action:'Platz nehmen',tue:hinsetzen}
+}
+function hinsetzen(){clearInput();sitz={weg:0,auf:false,gehoert:false}}
+function aufstehen(){if(sitz)sitz.auf=true}
+function sitzen(dt){
+ sitz.weg=clamp(sitz.weg+(still.matches?1:dt/(sitz.auf?.3:.45))*(sitz.auf?-1:1),0,1);
+ if(sitz.weg===1&&!sitz.gehoert){sitz.gehoert=true;bankToene++;effect('Holz',$('ambient').value*.003)}
+ if(sitz.auf&&sitz.weg===0)sitz=null
+}
 function move(dt){
  const s=sin(player.yaw),c=cos(player.yaw);
- const ax=+!!(keys.KeyD||keys.ArrowRight)-!!(keys.KeyA||keys.ArrowLeft)+pad.x,az=+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown)-pad.y;
- let speed=keys.ShiftLeft||keys.ShiftRight||pad.length()>.91?4.65:2.38;
- const goal=new T.Vector2(c*ax+s*az,s*ax-c*az).clampLength(0,1).multiplyScalar(speed);
- vel.lerp(goal,1-Math.exp(-dt*12));let oldX=player.x,oldZ=player.z;
- if(film)vel.set(0,0);
- for(let i=0;i<3;i++){
-  let dx=vel.x*dt/3,dz=vel.y*dt/3;
-  walkStep(dx,dz)
+ let ax=+!!(keys.KeyD||keys.ArrowRight)-!!(keys.KeyA||keys.ArrowLeft)+pad.x,az=+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown)-pad.y;
+ const impuls=Math.hypot(ax,az)>.3;
+ if(!impuls)impulsVerbraucht=false;else if(sitz){impulsVerbraucht=true;aufstehen()}
+ if(impulsVerbraucht)ax=az=0;
+ if(sitz){
+  sitzen(dt)
+ }else{
+  let speed=keys.ShiftLeft||keys.ShiftRight||pad.length()>.91?4.65:2.38;
+  const goal=new T.Vector2(c*ax+s*az,s*ax-c*az).clampLength(0,1).multiplyScalar(speed);
+  vel.lerp(goal,1-Math.exp(-dt*12));let oldX=player.x,oldZ=player.z;
+  if(film)vel.set(0,0);
+  for(let i=0;i<3;i++){
+   let dx=vel.x*dt/3,dz=vel.y*dt/3;
+   walkStep(dx,dz)
+  }
+  if(player.x<-223||player.x>227||player.z<-183||player.z>346)hint('Hier endet der Rundgang. Öffne die Karte für den Rückweg.',2);
+  let moved=dist(oldX-player.x,oldZ-player.z),old=stepClock;
+  stepClock+=moved/(speed>3?1.26:.886);
+  if(Math.floor(stepClock)>Math.floor(old))footstep();
  }
- if(player.x<-223||player.x>227||player.z<-183||player.z>346)hint('Hier endet der Rundgang. Öffne die Karte für den Rückweg.',2);
- let moved=dist(oldX-player.x,oldZ-player.z),old=stepClock;
- stepClock+=moved/(speed>3?1.26:.886);
- if(Math.floor(stepClock)>Math.floor(old))footstep();
  let bob=.026*sin(stepClock*tau)*Math.min(vel.length()/2,1);
  cam.position.set(player.x,H(player.x,player.z)+1.653+bob,player.z);
  cam.rotation.set(player.pitch,-player.yaw,.003*sin(stepClock*pi)*Math.min(vel.length()/2,1),'YXZ');
+ if(sitz){
+  // Erst über die Bank, dann absenken.
+  const quer=sanft(sitz.weg*1.6),{x,y,z}=cam.position;
+  cam.position.set(T.MathUtils.lerp(x,sitzAuge.x,quer),T.MathUtils.lerp(y,sitzAuge.y,sanft((sitz.weg-.35)/.65)),T.MathUtils.lerp(z,sitzAuge.z,quer))
+ }
  sky.position.copy(cam.position);
  if(dist(lastShadow[0]-player.x,lastShadow[1]-player.z)>8)lightAt(player.x,player.z)
 }
@@ -437,6 +470,7 @@ function liesStand(){
 function meldeFremd(fremd){fremderStand=fremd;$('fremdHinweis').hidden=!fremd;$('nichtGespeichert').hidden=!fremd||!started}
 // Puts the game into a saved progress, or back to the very beginning without one.
 function setzeStand(f){
+ sitz=null;
  stage=f?f.stage:0;
  for(const [s,sites] of Object.entries(errands))sites.forEach((site,k)=>{
   site.done=+s<stage||+s===stage&&!!f?.done[k];zeigeStation(site,+s)

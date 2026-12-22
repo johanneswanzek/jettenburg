@@ -135,7 +135,7 @@ Regeln:
 |---|---|---|
 | Freigabe der Leitung von Claude für den aktuellen Commit | ja | ja |
 | Unabhängige Gegenlesung für den aktuellen Commit | ja | nein, die Prüfung der Leitung ist der unabhängige Blick |
-| Angemeldet, kein Entwurf, kein Label `aenderungen`, Job „Tests“ grün | ja | ja |
+| Angemeldet, kein Entwurf, kein Label `aenderungen`, Job „Tests“ und alle drei Jobs „Browser-Tests (n/3)“ grün | ja | ja |
 | Keine Pause, keine unbeantwortete Nachricht des Eigentümers | ja | ja |
 
 PRs aus Forks und von fremden Konten mergt nur der Eigentümer. Ein neuer Commit entwertet Freigabe und Gegenlesung. Vor dem Merge liest das Werkzeug PR und Pause ein zweites Mal, damit ein Stopp in letzter Minute gilt.

@@ -116,3 +116,22 @@ test('am Handy überdeckt nichts den Steuerkreis', async () => {
   }
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
+
+test('am Handy: am Wirtstisch per Tipp hinsetzen und aufstehen', async () => {
+  const { page } = spiel;
+  await page.setViewportSize(HOCH);
+  // Das laufende Spiel sichert beim Verlassen der Seite. Der untergeschobene Eintrag mit allen Aufträgen folgt unmittelbar danach.
+  const { finale: ende } = await spiel.zustand();
+  const eintrag = JSON.stringify({ v: 1, settings: {}, progress: { stage: ende, done: [], player: { x: 146.01, z: 51.15, yaw: 2.58, pitch: -.12 } } });
+  await page.evaluate(text => window.addEventListener('pagehide', () => localStorage.setItem(jettenburg.standSchluessel(), text)), eintrag);
+  await spiel.neuLaden();
+  await betrittPerTipp();
+  const knopf = aktion => page.waitForFunction(a => { const b = document.getElementById('use'); return !b.hidden && b.textContent === a; }, aktion, { timeout: 90000 });
+  await knopf('Platz nehmen');
+  await page.tap('#use');
+  await page.waitForFunction(() => jettenburg.zustand().sitzt);
+  await knopf('Aufstehen');
+  await page.tap('#use');
+  await page.waitForFunction(() => { const z = jettenburg.zustand(); return !z.sitzt && z.kameraHoehe > 1.6; });
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});

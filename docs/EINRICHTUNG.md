@@ -164,7 +164,7 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 | `betrieb.blockiertStunden` | 48 | Ein blockiertes Paket, das älter ist, gilt als auffällig. |
 | `betrieb.frageStunden` | 48 | Eine Frage an den Eigentümer, die älter ist, gilt als auffällig. |
 | `betrieb.stillstandStunden` | 6 | Liegt Arbeit für eine Rolle bereit und hatte sie länger keinen Puls, meldet der Block BETRIEB Stillstand. |
-| `ciPruefungen` | `Tests` | Name der CI-Prüfung, die grün sein muss. |
+| `ciPruefungen` | `Tests`, `Browser-Tests (1/3)`, `Browser-Tests (2/3)`, `Browser-Tests (3/3)` | Namen der CI-Prüfungen. Alle müssen gelaufen und grün sein. Sie stehen auch in `.github/workflows/ci.yml`. |
 | `risikoPfade` | CI, Werkzeug und seine Konfiguration, `package.json`, Regeldokumente, Hook, Gegenleser, `CNAME` | PRs, die diese Dateien ändern, sind immer `risiko:hoch`: Die Leitung prüft sie besonders genau. Dasselbe gilt, wenn ein PR Testdateien löscht. |
 
 ## 5. Steuern
