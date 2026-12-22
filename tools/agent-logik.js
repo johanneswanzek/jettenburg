@@ -33,6 +33,8 @@ const imVorratVon = (paket, ki, konfig) => (paket.ki ?? null) === null ? !(konfi
 // Der Stand einer KI steht als schlichte Tabelle im Status-Issue: für Menschen lesbar und für das Werkzeug auswertbar.
 // Bewusst kein JSON und kein HTML-Kommentar. Beides kam über manche GitHub-Zugänge verändert zurück.
 const FELDER = [['zustand', 'Zustand'], ['lauf', 'Lauf'], ['seit', 'Beginn (UTC)'], ['puls', 'Letzter Puls (UTC)'], ['paket', 'Arbeitspaket'], ['zweig', 'Zweig'], ['notiz', 'Notiz']];
+// Nur im Anspruch eines Umsetzers, sobald er seinen PR angemeldet hat.
+const FELD_PR = ['pr', 'Pull Request'];
 const sauber = wert => String(wert).replace(/[|`\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 // Je KI und Rolle gibt es ein Status-Issue. Die Überschrift nennt die Rolle: „## 🤖 Claude · Umsetzung · 🟢 arbeitet“.
@@ -48,6 +50,8 @@ function leseStatus(body, ki, rolle) {
     const wert = sauber(treffer[1]);
     status[schluessel] = wert === '' || wert === '–' ? null : wert;
   }
+  const pr = new RegExp('^\\|\\s*' + FELD_PR[1] + '\\s*\\|\\s*#(\\d+)', 'm').exec(body);
+  if (pr) status.pr = Number(pr[1]);
   status.zustand = ['aktiv', 'wartet'].includes(status.zustand) ? status.zustand : 'frei';
   status.paket = Number((status.paket || '').replace('#', '')) || null;
   return status;
@@ -61,6 +65,7 @@ function schreibeStatus(status, konfig, anspruch = false) {
     '## 🤖 ' + name + ' · ' + rolle + ({ aktiv: '🟢 arbeitet', wartet: '🟡 wartet auf die Prüfung' }[status.zustand] || (anspruch ? '⚪ beendet' : '⚪ kein Lauf aktiv')),
     '', '| | |', '|---|---|',
     ...FELDER.map(([schluessel, titel]) => '| ' + titel + ' | ' + (wert[schluessel] === null || wert[schluessel] === undefined ? '–' : sauber(wert[schluessel])) + ' |'),
+    ...(status.pr ? ['| ' + FELD_PR[1] + ' | #' + status.pr + ' |'] : []),
     '',
     anspruch ? '_Ein Umsetzer hält diesen Vorgang vom Bauen bis zum Merge. Den Kommentar pflegt `tools/agent.js`. Regeln: docs/ZUSAMMENARBEIT.md._'
       : '_Diese Seite pflegt `tools/agent.js` (Befehle `lauf start`, `lauf puls`, `lauf ende`). ' + (status.rolle === 'umsetzung' ? 'Umsetzer halten ihre Vorgänge mit einem Kommentar am Paket. Hier steht nur der letzte Lauf. ' : 'Es läuft höchstens ein Lauf dieser Rolle. ') +
@@ -141,24 +146,27 @@ function leseAnsprueche(kommentare, nummer, konfig) {
     return status && status.rolle === 'umsetzung' && { ...status, ki: signiertVon(k.body), nummer, kommentar: k.id };
   }).filter(Boolean);
 }
-// Welcher PR gehört zu einem Anspruch? Der auf seinem Zweig, der sein Paket schließt oder der PR selbst.
-const prZu = (anspruch, prs) => prs.find(p => p.nummer === anspruch.nummer || (p.schliesst || []).includes(anspruch.nummer) || (!!p.zweig && p.zweig === anspruch.zweig)) || null;
-// Braucht der PR Arbeit seines Umsetzers? Ein Konflikt zählt erst, wenn die Leitung ihn zurückgibt: Ein Konflikt weckt niemanden.
-const brauchtArbeit = p => p.labels.includes('aenderungen') || p.ci === 'rot';
+// Welcher PR gehört zu einem Anspruch? Zuerst der angemeldete, sonst der PR selbst, der sein Paket schließt oder der auf seinem Zweig.
+const prZu = (anspruch, prs) => prs.find(p => p.nummer === anspruch.pr) || prs.find(p => p.nummer === anspruch.nummer || (p.schliesst || []).includes(anspruch.nummer) || (!!p.zweig && p.zweig === anspruch.zweig)) || null;
+// Seit wie vielen Stunden braucht der PR Arbeit seines Umsetzers? null: Er liegt bei der Leitung. Auch ein Entwurf und ein PR ohne Anmeldung
+// brauchen ihn, denn die sieht keine Leitung. Rotes CI ändert den Zeitstempel des PRs nicht, deshalb zählt dort der Abschluss der Prüfung. Ein Konflikt zählt erst, wenn die Leitung ihn zurückgibt: Ein Konflikt weckt niemanden.
+const arbeitSeit = (p, konfig) => p.ci === 'rot' ? Math.min(p.bewegtStunden, p.rotSeitStunden ?? Infinity) : p.labels.includes('aenderungen') || p.entwurf || !angemeldet(p.labels, konfig) ? p.bewegtStunden : null;
 // aktiv: baut oder bessert nach. wartet: Der PR liegt bei der Leitung, ohne Puls. verwaist: darf übernommen werden. frei: beendet.
 // Wer wartet, verliert den Vorgang nur, wenn sein PR Arbeit braucht und er antwortMinuten lang nicht reagiert, oder wenn es keinen offenen PR mehr gibt.
 function anspruchZustand(anspruch, prs, jetzt, konfig) {
   if (anspruch.zustand !== 'wartet') return sperreZustand(anspruch, jetzt, konfig.sperreMinuten);
   const pr = prZu(anspruch, prs), ruhe = (jetzt - (Date.parse(anspruch.puls || '') || 0)) / 60000;
   if (ruhe < konfig.parallel.antwortMinuten) return 'wartet';
-  return !pr || (brauchtArbeit(pr) && pr.bewegtStunden * 60 >= konfig.parallel.antwortMinuten) ? 'verwaist' : 'wartet';
+  return !pr || (arbeitSeit(pr, konfig) !== null && arbeitSeit(pr, konfig) * 60 >= konfig.parallel.antwortMinuten) ? 'verwaist' : 'wartet';
 }
 const lebt = a => a.lebend === 'aktiv' || a.lebend === 'wartet';
 // Module, die ein Paket ändert: die Dateien seines Abschnitts Umsetzung, ohne die Sammelstellen, in die fast jedes Paket eine Zeile einträgt.
 // Verglichen wird der Dateiname, denn Pakete nennen ihn mal mit und mal ohne Ordner.
 function moduleAus(dateien, konfig) {
   const kurz = d => d.split('/').pop(), sammel = new Set(konfig.parallel.sammelstellen.map(kurz));
-  return [...new Set(dateien.map(kurz))].filter(d => !sammel.has(d));
+  const alle = [...new Set(dateien.map(kurz))], eigen = alle.filter(d => !sammel.has(d));
+  // Ein Paket, das nur Sammelstellen ändert, hat dort seinen Schwerpunkt. Zwei solche Pakete laufen nicht gleichzeitig.
+  return eigen.length ? eigen : alle;
 }
 const paketModule = (text, konfig) => moduleAus(dateienIn(paketTeile(ohneSignatur(text), konfig).get('umsetzung')), konfig);
 // Mit welcher laufenden Arbeit überschneidet sich ein Paket? laufend: [{ nummer, module }]. null: mit keiner.
@@ -179,7 +187,9 @@ function anspruchVerloren({ meiner, alle, module, neu, dringend }, konfig) {
 // Welche Vorgänge könnten jetzt weitere Umsetzer beginnen? Höchstens so viele, wie Plätze frei sind, und keine zwei mit denselben Modulen.
 const VORGANG_ARTEN = ['main-rot', 'pr-rot', 'nachbessern', 'anmelden', 'fortsetzen', 'paket'];
 function startbar(lage, ich, konfig) {
-  const frei = konfig.parallel.umsetzer - (lage.umsetzer || []).filter(a => a.lebend === 'aktiv').length, gewaehlt = [];
+  if (lage.umsetzerLuecke) return [];
+  // Die Reparatur von main wartet auf keinen Platz.
+  const dringend = lage.main.ci === 'rot' ? 1 : 0, frei = Math.max(dringend, konfig.parallel.umsetzer - (lage.umsetzer || []).filter(a => a.lebend === 'aktiv').length), gewaehlt = [];
   for (const e of empfehlungen({ ...lage, lauf: null }, ich, konfig, 'umsetzung', Infinity)) {
     if (gewaehlt.length >= frei) break;
     if (!VORGANG_ARTEN.includes(e.art) || gewaehlt.some(g => g.vorgang === e.vorgang)) continue;
@@ -502,6 +512,8 @@ function empfehlungen(lage, ich, konfig, rolle, hoechstens = 5) {
   const du = andere(ich, konfig), liste = [], dazu = (art, text, ziel, vorgang) => liste.push({ art, text, ziel: ziel ?? null, vorgang: vorgang ?? ziel ?? null });
   const umsetzer = (lage.umsetzer || []).filter(lebt), meinAnspruch = lage.lauf ? umsetzer.find(a => a.lauf === lage.lauf) : null;
   const halter = p => umsetzer.find(a => prZu(a, [p])), fremd = a => !!a && a !== meinAnspruch;
+  // Ein PR ohne Anspruch, der eben noch bewegt wurde, gehört wohl einer Sitzung außerhalb der geplanten Läufe. Ihn greift kein Umsetzer ab.
+  const jung = p => !halter(p) && !(lage.umsetzer || []).some(a => prZu(a, [p])) && p.bewegtStunden * 60 < konfig.parallel.antwortMinuten;
   const reparatur = konfig.rollen.umsetzung.statusIssues[ich];
   if (lage.pause.length) {
     dazu('pause', 'PAUSE aktiv (Issue ' + lage.pause.map(p => '#' + p.nummer).join(', ') + '). Nichts ändern, Lauf sofort beenden.');
@@ -529,14 +541,14 @@ function empfehlungen(lage, ich, konfig, rolle, hoechstens = 5) {
 
   const { meine, ohnePr } = imWerk(lage, ich), meinTeil = meine.filter(p => !fremd(halter(p)));
   const vorgang = p => halter(p)?.nummer ?? (p.schliesst || []).find(n => lage.issues.some(i => i.nummer === n)) ?? p.nummer;
-  for (const p of meinTeil.filter(p => p.ci === 'rot')) dazu('pr-rot', 'Eigener PR #' + p.nummer + ' hat rotes CI. Reparieren, Gegenlesung für den neuen Stand festhalten, neu anmelden.', p.nummer, vorgang(p));
+  for (const p of meinTeil.filter(p => p.ci === 'rot' && !jung(p))) dazu('pr-rot', 'Eigener PR #' + p.nummer + ' hat rotes CI. Reparieren, Gegenlesung für den neuen Stand festhalten, neu anmelden.', p.nummer, vorgang(p));
   // Ein PR mit Konflikt lässt sich nicht mergen. Das löst die Umsetzung, nicht die Leitung.
-  for (const p of meinTeil.filter(p => p.ci !== 'rot' && p.mergebar === 'dirty' && !p.entwurf && !p.labels.includes('aenderungen')))
+  for (const p of meinTeil.filter(p => p.ci !== 'rot' && !jung(p) && p.mergebar === 'dirty' && !p.entwurf && !p.labels.includes('aenderungen')))
     dazu('pr-rot', 'Eigener PR #' + p.nummer + ' hat einen Konflikt mit main. origin/main einmischen, Tests, Gegenlesung für den neuen Stand, neu anmelden.', p.nummer, vorgang(p));
   for (const p of meinTeil.filter(p => p.labels.includes('aenderungen'))) dazu('nachbessern', 'Review verlangt Änderungen an PR #' + p.nummer + ' „' + p.titel + '“. Nachbessern, dann Label aenderungen durch review:' + prueferVon(ich, konfig) + ' ersetzen.', p.nummer, vorgang(p));
   // Ein eigener PR ohne Anmeldung steht in keiner Liste einer Leitung. Endet ein Lauf zwischen Öffnen und Anmelden,
   // bliebe er sonst unbemerkt liegen und zählte weiter gegen die WIP-Grenze. Dasselbe gilt für Entwürfe.
-  for (const p of meinTeil.filter(p => p.ci !== 'rot' && !p.labels.includes('aenderungen') && (p.entwurf || !angemeldet(p.labels, konfig))))
+  for (const p of meinTeil.filter(p => p.ci !== 'rot' && !jung(p) && !p.labels.includes('aenderungen') && (p.entwurf || !angemeldet(p.labels, konfig))))
     dazu('anmelden', 'Eigener PR #' + p.nummer + ' „' + p.titel + '“ ist ' + (p.entwurf ? 'noch ein Entwurf' : 'offen, aber nicht zum Review angemeldet') +
       '. Fertigstellen (Tests grün, main eingemischt, Gegenlesung festgehalten)' + (p.entwurf ? ', als bereit markieren' : '') + ', dann `pr anmelden ' + p.nummer + '`.', p.nummer, vorgang(p));
 

@@ -1,6 +1,6 @@
 ---
 name: lauf
-description: Einen vollständigen Lauf als Claude im Repo Jettenburg durchführen, in der Rolle Leitung oder Umsetzung (Argument leitung oder umsetzung). Sperre der Rolle nehmen, Lagebild abarbeiten, berichten, Sperre freigeben, nächsten Lauf anstoßen. Für geplante Läufe und wenn der Eigentümer „mach einen Lauf“ sagt.
+description: Einen vollständigen Lauf als Claude im Repo Jettenburg durchführen, in der Rolle Leitung oder Umsetzung (Argument leitung oder umsetzung). Als Leitung Sperre nehmen und Lagebild abarbeiten, als Umsetzer einen Vorgang vom Bauen bis zum Merge begleiten, berichten, nächste Läufe anstoßen. Für geplante Läufe und wenn der Eigentümer „mach einen Lauf“ sagt.
 ---
 
 # Ein Lauf als Claude
@@ -9,7 +9,7 @@ Verbindlich sind `AGENTS.md`, `CLAUDE.md` und `docs/ZUSAMMENARBEIT.md`. Hier ste
 
 ## 1. Beginnen
 
-`node tools/agent.js lauf start --rolle leitung` oder `--rolle umsetzung`. Exit 3 oder 4: Sitzung sofort beenden, nichts ändern, nichts anstoßen. Als Umsetzer bekommst du deinen Vorgang beim Start zugeteilt. Übernimmst du verwaiste Arbeit, zuerst deren Zweig und Paket sichten.
+`node tools/agent.js lauf start --rolle leitung` oder `--rolle umsetzung` (Zeitlimit des Aufrufs 10 Minuten). Exit 3 oder 4: Sitzung sofort beenden, nichts ändern, nichts anstoßen. Als Umsetzer bekommst du deinen Vorgang beim Start zugeteilt. Übernimmst du verwaiste Arbeit, zuerst deren Zweig und Paket sichten.
 
 ## 2. Leitung
 

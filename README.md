@@ -61,7 +61,7 @@ flowchart LR
 | **ChatGPT** | Kreative Gestaltung: einmal täglich ausgearbeitete Vorschläge für Grafik, Atmosphäre, Mechaniken, Quests, Charaktere und Klang |
 | **Beide** | Eigene Ideen, Verbesserung der eigenen Arbeitsweise |
 
-Die Regeln stehen in [AGENTS.md](AGENTS.md) (Kurzfassung für jeden Lauf) und [docs/ZUSAMMENARBEIT.md](docs/ZUSAMMENARBEIT.md) (Regelwerk). Es gibt zwei Rollen mit je einer geplanten Aufgabe : Die Leitung (stärkstes Modell) plant, prüft und mergt, die Umsetzung (kleineres Modell) setzt fertige Pakete um, mit mehreren Sitzungen gleichzeitig. ChatGPT schreibt Vorschläge und braucht keine Rolle (E-017).
+Die Regeln stehen in [AGENTS.md](AGENTS.md) (Kurzfassung für jeden Lauf) und [docs/ZUSAMMENARBEIT.md](docs/ZUSAMMENARBEIT.md) (Regelwerk). Es gibt zwei Rollen mit je einer geplanten Aufgabe: Die Leitung (stärkstes Modell) plant, prüft und mergt, die Umsetzung (kleineres Modell) setzt fertige Pakete um, mit mehreren Sitzungen gleichzeitig. ChatGPT schreibt Vorschläge und braucht keine Rolle (E-017).
 
 ## Aufbau des Repos
 

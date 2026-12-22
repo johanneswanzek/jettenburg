@@ -23,9 +23,9 @@ Das Werkzeug lehnt Befehle der anderen Rolle ab. Die Rolle kommt aus `--rolle le
 **Mehrere Umsetzer.** Ein Umsetzer, ein Vorgang, eine Sitzung: Er baut das Paket, wartet auf das Urteil, bessert nach und bleibt zuständig bis zum Merge.
 
 - **Anspruch.** `lauf start --rolle umsetzung` wählt den nächsten freien Vorgang und hält ihn mit einem eigenen Kommentar am Paket (bei einem PR ohne Paket dort, bei rotem `main` am Status-Issue #42). Starten mehrere gleichzeitig, gilt der frühere Kommentar, die anderen bekommen den nächsten Vorgang.
-- **Höchstens 3 bauen gleichzeitig** (`parallel.umsetzer`). Wer auf das Urteil wartet, belegt keinen Platz. Für alles Offene zusammen gilt die WIP-Grenze.
+- **Höchstens 3 bauen gleichzeitig** (`parallel.umsetzer`). Wer auf das Urteil wartet, belegt keinen Platz. Nacharbeit und die Reparatur von `main` warten auf keinen Platz, dann arbeiten kurz auch mehr. Für alles Offene zusammen gilt die WIP-Grenze.
 - **Nie zwei an denselben Dateien.** Verglichen werden die Dateien aus dem Abschnitt „Umsetzung“ der Pakete und die geänderten Dateien offener PRs. Ausgenommen sind Sammelstellen, in die fast jedes Paket eine Zeile einträgt (`parallel.sammelstellen`). Dort entstehen kleine Konflikte, die der Umsetzer beim Einmischen von `main` löst.
-- **Übernahme.** Wer baut und 45 Minuten keinen Puls schreibt, verliert den Vorgang. Wer wartet, verliert ihn, wenn sein PR 60 Minuten lang Änderungswünsche oder rotes CI hat, ohne dass er sich meldet. Der nächste Umsetzer setzt die Arbeit fort.
+- **Übernahme.** Wer baut und 45 Minuten keinen Puls schreibt, verliert den Vorgang. Wer wartet, verliert ihn, wenn sein PR 60 Minuten lang Änderungswünsche oder rotes CI hat, ohne dass er sich meldet. Der nächste Umsetzer setzt die Arbeit fort. PRs von Sitzungen außerhalb der geplanten Läufe tragen keinen Anspruch. Ein Umsetzer greift sie erst auf, wenn sie 60 Minuten unbewegt sind oder die Leitung Änderungen verlangt.
 
 ## 2. Ein Lauf
 

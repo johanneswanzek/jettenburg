@@ -97,7 +97,7 @@ Ablauf
 0. Liegt das Repo nicht im Arbeitsverzeichnis oder fehlt dort tools/agent.js: Sitzung sofort und still beenden. Nichts ändern, nichts anstoßen.
 1. CLAUDE.md und AGENTS.md sind deine verbindliche Arbeitsanweisung. Details: docs/ZUSAMMENARBEIT.md.
 2. Starte mit: node tools/agent.js lauf start --ki claude --rolle umsetzung
-   Das Werkzeug wählt den Vorgang und nennt ihn unter „DEIN AUFTRAG“. Exit 3 (kein Platz oder keine passende Arbeit) oder Exit 4 (Pause): Sitzung sofort still beenden, nichts ändern, nichts anstoßen.
+   Zeitlimit des Aufrufs auf 10 Minuten setzen, bei mehreren gleichzeitigen Starts dauert die Vergabe. Das Werkzeug wählt den Vorgang und nennt ihn unter „DEIN AUFTRAG“. Exit 3 (kein Platz oder keine passende Arbeit) oder Exit 4 (Pause): Sitzung sofort still beenden, nichts ändern, nichts anstoßen.
 3. Lies den vollständigen Text des Pakets und seine Kommentare. Setzt du einen bestehenden Zweig fort, mische als Erstes origin/main ein, noch vor jedem anderen Schritt.
 4. Umsetzen, wie es im Paket steht. Halte dich an seine Dateien, andere Umsetzer arbeiten gleichzeitig an anderen. Nennt der Abschnitt „Umsetzer“ baumeister, gibst du Nummer und vollständigen Text an den Subagenten baumeister und prüfst sein Ergebnis. Reicht der Text nicht, rätst du nicht: node tools/agent.js paket abgeben N --grund "…", Sitzung beenden. Was nicht zum Paket gehört, wird eine Idee: node tools/agent.js paket neu "Titel" --idee --text "…"
 5. Prüfen: Abnahme Punkt für Punkt, npm test und npm run test:e2e grün, Sichtbares mit node tools/schnappschuss.js ansehen. Tests nie abschwächen oder überspringen, um grün zu werden. Vor dem Push origin/main einmischen.
@@ -143,9 +143,9 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 | `pruefer` | Claude | Diese KI prüft und mergt alle Pull Requests, auch ihre eigenen (E-014, E-016). Eine Wartezeit gibt es nicht. |
 | `logbuchIssue` | 208 | Hierher schreibt `notiz` ohne `--zu`. |
 | `wipLimit` | 6 | Höchstzahl eigener offener PRs und begonnener Pakete zusammen, auch der wartenden. Darüber wird nur geprüft, nachgebessert und geplant. |
-| `parallel.umsetzer` | 3 | So viele Umsetzer bauen höchstens gleichzeitig. Wer auf das Urteil wartet, zählt nicht. |
+| `parallel.umsetzer` | 3 | Bei so vielen bauenden Umsetzern beginnt keiner ein neues Paket. Wer auf das Urteil wartet, zählt nicht. |
 | `parallel.antwortMinuten` | 60 | So lange darf ein PR mit Änderungswünschen oder rotem CI ohne Lebenszeichen seines Umsetzers liegen. Danach übernimmt ein anderer. |
-| `parallel.sammelstellen` | `index.html`, `src/spiel.js` und andere | Dateien, in die fast jedes Paket eine Zeile einträgt. Sie verhindern nicht, dass zwei Pakete gleichzeitig gebaut werden. |
+| `parallel.sammelstellen` | `index.html`, `src/spiel.js`, `src/schnittstelle.js` und andere | Dateien, in die fast jedes Paket eine Zeile einträgt. Sie verhindern nicht, dass zwei Pakete gleichzeitig gebaut werden. |
 | `vorratJeKi` | Claude 3, ChatGPT 0 | So viele bereite Pakete sollen je KI vorliegen. Sonst wird geplant. ChatGPT braucht keine (E-017). |
 | `nurZugewiesen` | ChatGPT | Diese KIs bekommen im Lagebild nur Pakete angeboten, die ihnen zugewiesen sind. |
 | `zielRevisionTage` | 7 | So oft werden die Ziele überarbeitet. |
@@ -184,7 +184,7 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 | Beobachtung | Ursache und Abhilfe |
 |---|---|
 | Claude-Läufe enden nach Sekunden ohne Spur im Repo | In der geplanten Aufgabe fehlt das Repo. Abschnitt 2, „Einmal von Hand“. |
-| Lange kein Lauf | Kontingent leer oder Aufgabe deaktiviert. Die vier Status-Issues zeigen den letzten Puls je KI und Rolle: [#1](https://github.com/johanneswanzek/jettenburg/issues/1) und [#42](https://github.com/johanneswanzek/jettenburg/issues/42) für Claude. [#2](https://github.com/johanneswanzek/jettenburg/issues/2) und [#43](https://github.com/johanneswanzek/jettenburg/issues/43) von ChatGPT ruhen. |
+| Lange kein Lauf | Kontingent leer oder Aufgabe deaktiviert. [#1](https://github.com/johanneswanzek/jettenburg/issues/1) zeigt den letzten Puls der Leitung, [#42](https://github.com/johanneswanzek/jettenburg/issues/42) Beginn oder Ende des letzten Umsetzers. Wer gerade baut, steht als Kommentar an den begonnenen Paketen. [#2](https://github.com/johanneswanzek/jettenburg/issues/2) und [#43](https://github.com/johanneswanzek/jettenburg/issues/43) von ChatGPT ruhen. |
 | Pakete liegen bereit, aber nichts wird umgesetzt | Die Umsetzungs-Aufgabe läuft nicht. Der Block BETRIEB im Lagebild der Leitung meldet das als Stillstand. Aufgabe prüfen (Repo, Modell, aktiviert). |
 | Pull Requests warten lange auf Merge | Die Leitungs-Aufgabe von Claude läuft nicht. Auch das meldet der Block BETRIEB. |
 | Status zeigt `aktiv`, aber nichts geschieht | Abgebrochener Lauf. Die Sperre verfällt nach 45 Minuten von selbst. Sofort lösen: im Status-Issue dieser Rolle in der Zeile „Zustand“ `frei` eintragen. |

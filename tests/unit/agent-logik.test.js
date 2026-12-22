@@ -257,7 +257,7 @@ const anspruch = (nummer, lebend, felder = {}) => ({ nummer, ki: 'claude', lauf:
 const bereitesPaket = (nummer, module, labels = []) => ({ ...issue(nummer, ['bereit', 'ki:claude', ...labels]), module });
 
 test('Anspruch: Kommentar hin und zurück, nur vom Konto des Eigentümers und nur für die Umsetzung', () => {
-  const status = { ki: 'claude', rolle: 'umsetzung', zustand: 'wartet', lauf: 'lauf-1', seit: '2026-12-22T10:00:00Z', puls: '2026-12-22T10:05:00Z', paket: 12, zweig: 'claude/x', notiz: 'PR #30' };
+  const status = { ki: 'claude', rolle: 'umsetzung', zustand: 'wartet', lauf: 'lauf-1', seit: '2026-12-22T10:00:00Z', puls: '2026-12-22T10:05:00Z', paket: 12, zweig: 'claude/x', notiz: 'liegt bei der Leitung', pr: 30 };
   const text = L.schreibeStatus(status, konfig, true) + '\n\n— 🤖 Claude', k = (id, login, body) => ({ id, user: { login }, body });
   const gelesen = L.leseAnsprueche([k(1, 'fremd', text), k(2, konfig.eigentuemer, 'Text\n' + text), k(3, konfig.eigentuemer, text), k(4, konfig.eigentuemer, text.replace('· Umsetzung', '· Leitung'))], 12, konfig);
   assert.deepEqual(gelesen, [{ ...status, nummer: 12, kommentar: 3 }]);
@@ -273,7 +273,13 @@ test('Anspruch: Wer baut, braucht einen Puls. Wer wartet, verliert den Vorgang n
   assert.equal(z(alt, [p(['review:claude'], { bewegtStunden: 9 })]), 'wartet', 'ein PR bei der Leitung läuft nie ab');
   assert.equal(z(alt, [p(['aenderungen'])]), 'wartet', 'das Urteil ist frisch');
   assert.equal(z(alt, [p(['aenderungen'], { bewegtStunden: 1.1 })]), 'verwaist');
-  assert.equal(z(alt, [p(['review:claude'], { ci: 'rot', bewegtStunden: 1.1 })]), 'verwaist');
+  assert.equal(z(alt, [p(['review:claude'], { ci: 'rot', bewegtStunden: 3, rotSeitStunden: 1.1 })]), 'verwaist');
+  assert.equal(z(alt, [p(['review:claude'], { ci: 'rot', bewegtStunden: 3, rotSeitStunden: 0.1 })]), 'wartet', 'eben erst rot geworden');
+  // Was keine Leitung sieht, darf nicht ewig bei einem Wartenden liegen.
+  assert.equal(z(alt, [p(['review:claude'], { entwurf: true, bewegtStunden: 48 })]), 'verwaist', 'Entwurf');
+  assert.equal(z(alt, [p([], { bewegtStunden: 48 })]), 'verwaist', 'ohne Anmeldung');
+  // Der angemeldete PR zählt auch, wenn der Zweig nicht stimmt und er kein Paket schließt.
+  assert.equal(z({ ...alt, zweig: 'main', pr: 30 }, [p(['review:claude'], { bewegtStunden: 9 })]), 'wartet');
   assert.equal(z(alt, []), 'verwaist', 'ohne offenen PR wartet niemand');
   assert.equal(z({ zustand: 'wartet', puls: vor(5) }, []), 'wartet');
 });
@@ -293,6 +299,7 @@ test('Anspruch: Der frühere Kommentar gilt, die Obergrenze und gleiche Module s
 test('Module eines Pakets: Dateien aus dem Abschnitt Umsetzung, auch aus Unterabschnitten, ohne Sammelstellen', () => {
   const text = '## Ausgangslage\n\n`src/licht.js`\n\n## Umsetzung\n\nIn `src/alltag.js` und `index.html`.\n\n### 1. Mehr\n\n[wiese.js](https://x.y/wiese.js), `spiel.js`, `alltag.js`\n\n## Tests\n\n`tests/unit/neu.test.js`';
   assert.deepEqual(L.paketModule(text, konfig), ['alltag.js', 'wiese.js']);
+  assert.deepEqual(L.paketModule('## Umsetzung\n\n`src/spiel.js`', konfig), ['spiel.js'], 'nur Sammelstellen: dort liegt der Schwerpunkt');
   for (const datei of konfig.parallel.sammelstellen) assert.ok(require('node:fs').existsSync(require('node:path').resolve(__dirname, '../..', datei)), datei);
 });
 
@@ -307,6 +314,18 @@ test('Umsetzung: vergebene Vorgänge und Pakete mit denselben Modulen fehlen, de
   assert.deepEqual(e({ lauf: 'lauf-12', prs: [nach] }), [['nachbessern', 12]]);
   assert.deepEqual(e({ lauf: 'lauf-12', umsetzer: [anspruch(12, 'wartet')], prs: [{ ...nach, labels: ['ki:claude', 'review:claude'] }] }), [['warten', 12]]);
   assert.deepEqual(e({ main: { ci: 'rot' }, umsetzer: [anspruch(42, 'aktiv')], issues: [] }), [['leerlauf', undefined]], 'main repariert nur einer');
+});
+
+test('Ein PR ohne Anspruch gehört erst nach einer Stunde Stillstand den Umsetzern', () => {
+  const e = (labels, bewegtStunden, umsetzer = []) => L.empfehlungen(lage({ umsetzer, prs: [pr(30, 'claude', ['ki:claude', ...labels], { bewegtStunden })] }), 'claude', konfig, 'umsetzung').map(e => e.art);
+  assert.deepEqual([e([], 0.2), e([], 1.1), e(['aenderungen'], 0.2)], [['leerlauf'], ['anmelden'], ['nachbessern']]);
+  assert.deepEqual(e([], 0.2, [anspruch(30, 'verwaist')]), ['anmelden'], 'verwaist heißt: Die Frist ist schon um');
+});
+
+test('Startbar: Rotes main braucht keinen Platz, unlesbare Ansprüche vergeben nichts', () => {
+  const voll = [50, 51, 52].map(n => anspruch(n, 'aktiv')), s = felder => L.startbar(lage(felder), 'claude', konfig).map(w => w.art);
+  assert.deepEqual(s({ umsetzer: voll, main: { ci: 'rot' }, issues: [bereitesPaket(13, ['a.js'])] }), ['main-rot']);
+  assert.deepEqual(s({ umsetzerLuecke: true, issues: [bereitesPaket(13, ['a.js'])] }), []);
 });
 
 test('Startbar: so viele Umsetzer wie Plätze, nie zwei an denselben Modulen, nie über die WIP-Grenze', () => {
