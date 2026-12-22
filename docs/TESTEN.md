@@ -25,9 +25,9 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Werkstücke | `tests/static/werkstuecke.test.js` | Geometrie aus `data/werkstuecke.js`, drei Karten je Teil, ein Modellskript je Schlüssel |
 | Daten | `tests/static/daten.test.js` | Jede Dialogzeile hat Sprecher, Dauer und Tondatei. Zwiegespräche, Bewohner, Kataster, Lizenzdateien |
 | Spielstand | `tests/unit/spielstand.test.js` | Speicherform: Hin und zurück, beschädigte Einträge, unbekannte Version, Grenzen von Stufe, Ort und Einstellungen, Umzug älterer Formate |
-| Regeln | `tests/unit/agent-logik.test.js` | Lauf-Sperre, Rollen und erlaubte Befehle je Rolle, Signaturen, Erkennen von Eigentümer-Feedback, Auswertung des CI, Merge-Regeln, Rangfolge im Lagebild je Rolle, Standortbestimmung, Betriebsbild, Paket-Standard, Logbuch |
-| Logbuch über git | `tests/unit/agent-git.test.js` | Eintrag als Commit auf neuem Zweig gegen ein lokales Repo, Arbeitsbaum und Index bleiben unberührt |
-| Werkzeug gegen nachgestelltes GitHub | `tests/unit/agent.test.js` | `tools/agent.js` als Kindprozess: Lauf-Sperre (gleichzeitige Läufe, verwaist, Pause), Merge-Regeln in allen Zweigen (auch Änderungen während der Abwesenheitsprüfung), Logbuch mit Wiederholung, `paket neu`, Lagebild, Schutz der Umleitung `JETTENBURG_API` |
+| Regeln | `tests/unit/agent-logik.test.js` | Lauf-Sperre, Rollen und erlaubte Befehle je Rolle, Signaturen, Erkennen von Eigentümer-Feedback, Auswertung des CI, Merge-Regeln, Rangfolge im Lagebild je Rolle, Standortbestimmung, Betriebsbild, Paket-Standard, Berichte |
+| Entscheidungen über git | `tests/unit/agent-git.test.js` | Eintrag als Commit auf neuem Zweig gegen ein lokales Repo, Arbeitsbaum und Index bleiben unberührt |
+| Werkzeug gegen nachgestelltes GitHub | `tests/unit/agent.test.js` | `tools/agent.js` als Kindprozess: Lauf-Sperre (gleichzeitige Läufe, verwaist, Pause), Merge-Regeln in allen Zweigen (auch Änderungen zwischen Prüfung und Merge), Berichte als Kommentare, Entscheidungen mit Wiederholung, `paket neu`, Lagebild, Schutz der Umleitung `JETTENBURG_API` |
 | Laden und Bedienung | `tests/e2e/laden.test.js` | Fehlerfreier Start, jede Datei wird geladen und keine liegt ungenutzt herum, Pause, Karte, Auftragsbuch, Fotomodus, Ton, Baumkronen |
 | Bedienung am Handy | `tests/e2e/handy.test.js` | Mit echten Berührungen: betreten, Steuerkreis, Wischen, Ansprechen. Im Hoch- und Querformat ragt keine Anzeige aus dem Bild oder überdeckt den Steuerkreis |
 | Aufträge | `tests/e2e/auftraege.test.js` | Stimmige Auftragstabellen. Kompletter Durchlauf aller Stufen bis zum Abschluss |
@@ -86,6 +86,6 @@ Bei sichtbaren Änderungen gehört ein Vorher-Nachher-Paar in den PR. Bilder wer
 
 ## CI
 
-`.github/workflows/ci.yml` startet bei jedem Pull Request und bei jedem Push auf `main` den Job **Tests**. Die schnellen Prüfungen laufen immer. Die Browser-Tests entfallen nur in einem Pull Request, der ausschließlich Markdown ändert. Auf `main` laufen sie nach jedem Push, auch nach einem Logbuch-Eintrag, und kein Lauf wird dort abgebrochen: Der Stand des neuesten geprüften Commits steht für den ganzen Zweig. Einträge ins Logbuch (Zweige `…/log-…`) werden erst auf `main` geprüft.
+`.github/workflows/ci.yml` startet bei jedem Pull Request und bei jedem Push auf `main` den Job **Tests**. Die schnellen Prüfungen laufen immer. Die Browser-Tests entfallen nur in einem Pull Request, der ausschließlich Markdown ändert. Auf `main` laufen sie nach jedem Push, auch nach einem Eintrag in den Entscheidungen, und kein Lauf wird dort abgebrochen: Der Stand des neuesten geprüften Commits steht für den ganzen Zweig. Einträge in den Entscheidungen (Zweige `…/log-…`) werden erst auf `main` geprüft.
 
 Das Werkzeug mergt nur, wenn der Job gelaufen und bestanden ist. Ein übersprungener oder abgebrochener Job gilt nicht als grün. Wird ein Lauf wiederholt, zählt der spätere. Schlägt ein Browser-Test im CI fehl, lädt der Job ein Bild des Spiels als Artefakt hoch.

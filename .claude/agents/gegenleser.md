@@ -1,6 +1,6 @@
 ---
 name: gegenleser
-description: Unabhängige kritische Durchsicht eines Diffs oder Pull Requests von Jettenburg mit frischem Kontext. Pflicht vor jedem Selbst-Merge, sinnvoll vor jedem Urteil über einen größeren PR.
+description: Unabhängige kritische Durchsicht eines Diffs oder Pull Requests von Jettenburg mit frischem Kontext. Pflicht vor dem Merge jedes PRs von Claude, sinnvoll vor jedem Urteil über einen größeren PR.
 tools: Read, Grep, Glob, Bash
 model: opus
 effort: high
