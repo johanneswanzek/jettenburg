@@ -21,7 +21,7 @@ module.exports = {
   },
   sparsam(h) {
     const { holz, laub } = h.dreiecke;
-    assert.ok(holz + laub <= 4800, 'Kirchhecke sparsam: ' + (holz + laub));
+    assert.ok(holz > 0 && laub > 0 && holz + laub <= 4800, 'Kirchhecke: ' + holz + ' und ' + laub);
     stand(h);
   }
 };
