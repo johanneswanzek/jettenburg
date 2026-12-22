@@ -50,7 +50,8 @@ if(post){
      if(k>0.&&front<depthFocus+.65)k*=smoothstep(.35,.65,zAt((clamp(floor(at+way*1.5),vec2(0.),size-1.)+.5)/size)-depthFocus);
      acc+=texture2D(picture,pt).rgb*k;total+=k;
     }
-    rgb=mix(rgb,acc/total*contact,soft);
+    // Die Kontaktabsenkung bleibt beim scharfen Anteil. Auf dem weichen Bild zöge sie harte dunkle Linien an jeder Kante nach.
+    rgb=mix(rgb,acc/total,soft);
    }
   }else if(depthFocus>.03&&-p.z>depthFocus+.62){
    float blur=smoothstep(.62,4.,-p.z-depthFocus);
