@@ -172,6 +172,14 @@ test('Prüfung ohne Wartezeit, ChatGPT gestaltet (E-014, E-016, E-017): Stellgr�
     for (const zeile of lies(datei).split('\n').filter(z => z.includes('review:chatgpt'))) assert.match(zeile, /Übergang/, datei + ': ' + zeile.slice(0, 120));
 });
 
+test('Doku nennt die Stellgrößen für mehrere Umsetzer', () => {
+  const { parallel } = JSON.parse(lies('tools/agent.config.json')), regeln = lies('docs/ZUSAMMENARBEIT.md'), einrichtung = lies('docs/EINRICHTUNG.md');
+  for (const name of ['umsetzer', 'antwortMinuten']) assert.match(einrichtung, new RegExp('^\\| `parallel\\.' + name + '` \\| ' + parallel[name] + ' \\|', 'm'), name);
+  assert.ok(regeln.includes('Höchstens ' + parallel.umsetzer + ' bauen gleichzeitig'), 'docs/ZUSAMMENARBEIT.md: Obergrenze');
+  assert.ok(regeln.includes(parallel.antwortMinuten + ' Minuten lang Änderungswünsche'), 'docs/ZUSAMMENARBEIT.md: Frist');
+  assert.ok(lies('README.md').includes('bis zu ' + parallel.umsetzer + ' gleichzeitig'), 'README.md');
+});
+
 test('Nach einem Pull Request stößt die Umsetzung zuerst die Leitung an, Berichte brauchen keinen PR', () => {
   for (const datei of ['CLAUDE.md', '.claude/skills/lauf/SKILL.md']) assert.match(lies(datei), /erst „Jettenburg · Claude-Leitung“[^\n]*dann „Jettenburg · Claude-Umsetzung“/, datei);
   assert.match(auftragstexte().find(t => t.includes('--ki claude --rolle umsetzung')), /anstoßen: zuerst „Jettenburg · Claude-Leitung“/);
@@ -266,7 +274,8 @@ test('Zwei Rollen je KI: eigene Status-Issues, Regeln und Einrichtung nennen bei
   for (const datei of ['AGENTS.md', 'CLAUDE.md', 'docs/ZUSAMMENARBEIT.md']) {
     const text = lies(datei);
     for (const rolle of Object.keys(konfig.rollen)) assert.ok(text.includes('--rolle ' + rolle), datei + ' nennt --rolle ' + rolle + ' nicht');
-    assert.match(text, /je KI und Rolle/i, datei + ' nennt die Sperre je KI und Rolle nicht');
+    assert.match(text, /mehrere (?:Umsetzer|Sitzungen gleichzeitig)/i, datei + ' nennt die gleichzeitigen Umsetzer nicht');
+    assert.doesNotMatch(text, /je KI und Rolle/i, datei + ' beschreibt noch die eine Sperre der Umsetzung');
   }
   const einrichtung = lies('docs/EINRICHTUNG.md'), prompts = auftragstexte();
   assert.equal(prompts.length, 2, 'docs/EINRICHTUNG.md: zwei Prompts für Claude. Den Auftrag von ChatGPT pflegt der Eigentümer dort (E-017)');
@@ -277,19 +286,12 @@ test('Zwei Rollen je KI: eigene Status-Issues, Regeln und Einrichtung nennen bei
   assert.match(einrichtung, new RegExp('^\\| `standortStunden` \\| ' + konfig.standortStunden + ' \\|', 'm'), 'docs/EINRICHTUNG.md: Zeile für standortStunden in der Tabelle der Stellgrößen');
 });
 
-test('Umsetzung beendet nur bei vorrangiger WIP-Grenze', () => {
+test('Umsetzer: Der Auftrag reicht vom zugeteilten Vorgang über das Warten bis zum Merge', () => {
   const texte = auftragstexte().filter(t => /lauf start --ki \S+ --rolle umsetzung/.test(t));
   assert.equal(texte.length, 1, 'docs/EINRICHTUNG.md: ein Auftrag für die Umsetzung, der von Claude');
-  for (const text of texte) {
-    const ki = /lauf start --ki (\S+)/.exec(text)[1], schritt = text.split('\n').find(z => z.includes('empfohlenen Reihenfolge')) || '';
-    assert.match(schritt, /Maßgeblich ist der erste empfohlene Schritt\./, ki + ': Es zählt der erste Schritt');
-    assert.match(schritt, /WIP-Grenze sperrt nur den Beginn eines neuen Pakets/, ki);
-    assert.match(schritt, /erst, wenn Leerlauf oder die WIP-Grenze an erster Stelle steht/, ki + ': Ende nur, wenn nichts davor steht');
-    assert.doesNotMatch(schritt, /meldet (?:das Lagebild|es) die WIP-Grenze/, ki + ': Die bloße Meldung der Grenze beendet den Lauf nicht');
-    // Dieselbe Reihenfolge wie empfehlungen() in tools/agent-logik.js.
-    const stellen = [/Nacharbeit nach einem Review/, /ohne Anmeldung/, /begonnenes Paket fortsetzen/, /nächste fertige Paket/].map(m => schritt.search(m));
-    assert.ok(stellen.every((stelle, i) => stelle > (stellen[i - 1] ?? -1)), ki + ': Nacharbeit, fehlende Anmeldung, Fortsetzung, neues Paket in dieser Reihenfolge: ' + stellen);
-  }
+  // Die Rangfolge steht nur noch im Werkzeug (empfehlungen in tools/agent-logik.js). Der Auftrag schreibt den Ablauf danach vor.
+  const stellen = [/DEIN AUFTRAG/, /Exit 3 \(kein Platz/, /subscribe_pr_activity/, /pr gegenlesung/, /pr anmelden/, /Claude-Leitung“ einmal/, /Auf das Urteil warten/, /Kein lauf ende, keine Schleife/, /zuerst node tools\/agent.js lauf puls [^\n]*--paket N/, /Gemergt: [^\n]*lauf ende/].map(m => texte[0].search(m));
+  assert.ok(stellen.every((stelle, i) => stelle > (stellen[i - 1] ?? -1)), 'Schritte fehlen oder stehen in falscher Reihenfolge: ' + stellen);
 });
 
 test('Die Umsetzung meldet erst nach der Gegenlesung an', () => {
