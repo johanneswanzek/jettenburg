@@ -100,7 +100,8 @@ window.jettenburg={
   // Luft und Himmel, wie der Himmel sie zuletzt gelesen hat, dazu die Lichtstrahlen.
   luft:()=>{const p=renderer.properties.get(sky.material),netz=scene.children.find(o=>o.name==='strahlen');
     return {sonne:{...p.uniforms.luftSonne.value},warm:{...p.uniforms.luftWarm.value},liest:'luftSonne' in p.currentProgram.getUniforms().map,
-      bild:sky.material.map.image?.src.split('/').pop(),strahlen:netz?netz.geometry.instanceCount:0,kraft:strahlenKraft.value}},
+      bild:sky.material.map.image?.src.split('/').pop(),strahlen:netz?netz.geometry.instanceCount:0,
+      staubGlimmt:'sonneRichtung' in renderer.properties.get(scene.children.find(o=>o.isPoints).material).currentProgram.getUniforms().map,kraft:strahlenKraft.value}},
   // Zahl der bewegten Tücher, Dreiecke, die zwei Bindepunkte und die Mitte des Saums.
   // Gelesen aus dem gezeichneten Netz: die beiden Bindepunkte am Saum und die Mitte des Saums in Weltmetern.
   markttuch:()=>{const tuecher=scene.children.filter(m=>m.geometry?.userData.markttuch);if(!tuecher.length)return null;

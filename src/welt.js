@@ -36,6 +36,8 @@ function tex(n,normal=false){
 }
 // Himmelsbild je Stimmung. Wasser, Glas und Himmelskugel lesen himmelKarte.
 const himmelBilder={[stimmungAus(location.search)]:tex(LUFTWERTE[stimmungAus(location.search)].himmelBild)},himmelKarte={value:Object.values(himmelBilder)[0]};
+// Drehung des Himmelsbilds als Anteil am Vollkreis für Spiegelungen. Das Wasser im Marktbrunnen trägt das Bild als Karte.
+const himmelVersatz={value:0};let marktwasser=null;
 const sky=new T.Mesh(new T.SphereGeometry(505,48,30),new T.MeshBasicMaterial({map:himmelKarte.value,side:T.BackSide,fog:false,color:stimmung0.himmelToenung}));
 sky.material.onBeforeCompile=s=>{
  s.vertexShader='varying vec3 blick;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n blick=mat3(modelMatrix)*position;');
@@ -75,6 +77,7 @@ function stelleHimmel(name){
   });return
  }
  bild.offset.y=w.himmelNeigung;sky.material.map=himmelKarte.value=bild;
+ himmelVersatz.value=w.himmelDrehung/tau;if(marktwasser)marktwasser.map=bild;
  sky.rotation.y=w.himmelDrehung;sky.scale.y=w.himmelHoehe
 }
 // Umgebungskarte aus der Himmelskugel für alle PBR-Stoffe. spiel.js ruft sie zweimal: vor dem ersten Bild als Platzhalter ohne
@@ -299,7 +302,7 @@ function market(){
  });
  here(-41,H(-41,-21),-21,0,()=>{
   block(0,0,2.65,2.65);werkstueck('dorfbrunnen',0,0,0);
-  let water=new T.Mesh(new T.CircleGeometry(1.208,64),new T.MeshStandardMaterial({map:sky.material.map,color:0x6a9185,roughness:.24,metalness:.18}));
+  let water=new T.Mesh(new T.CircleGeometry(1.208,64),marktwasser=new T.MeshStandardMaterial({map:sky.material.map,color:0x6a9185,roughness:.24,metalness:.18}));
   water.position.copy(V(0,.723,0).applyMatrix4(frame));water.rotation.x=-pi/2;water.receiveShadow=true;scene.add(water);
   for(let i=0;i<3;i++){
    let wave=new T.Mesh(new T.RingGeometry(.978,1,44),new T.MeshBasicMaterial({transparent:true,opacity:.2,color:0xfff5dc,depthWrite:false}));

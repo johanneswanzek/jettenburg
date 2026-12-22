@@ -107,6 +107,7 @@ test('Dunst, Himmelsbild und Lichtstrahlen folgen dem Lichtwechsel', async () =>
     const vorher = await spiel.page.evaluate(() => jettenburg.luft());
     assert.equal(vorher.bild, 'himmel.webp');
     assert.ok(vorher.liest, 'der Himmel liest die gemeinsame Sonnenrichtung');
+    assert.ok(vorher.staubGlimmt, 'der Staub leuchtet nur gegen die Sonne');
     assert.ok(vorher.strahlen > 0, 'unter den Kronen stehen Lichtstrahlen');
     await spiel.page.evaluate(() => jettenburg.setzeLicht('abend'));
     await spiel.page.waitForFunction(() => jettenburg.luft().bild === 'himmel_abend.webp');

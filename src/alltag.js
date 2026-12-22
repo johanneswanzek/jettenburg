@@ -290,9 +290,9 @@ function wirtschaft(){
 // In flacher Spiegelung zeigt das Wasser den dunklen Baumsaum statt des Himmels.
 const wasserGlanz=new T.MeshStandardMaterial({color:0x4a4a34,roughness:.2});
 wasserGlanz.onBeforeCompile=s=>{
- s.uniforms.himmel=himmelKarte;s.uniforms.seconds=tickUniform;s.uniforms.spiegelToenung=spiegelToenung;s.uniforms.sonneRichtung=sonneRichtung;
+ s.uniforms.himmel=himmelKarte;s.uniforms.himmelVersatz=himmelVersatz;s.uniforms.seconds=tickUniform;s.uniforms.spiegelToenung=spiegelToenung;s.uniforms.sonneRichtung=sonneRichtung;
  s.vertexShader='varying vec3 worldPos;varying vec2 lauf;varying float quer;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nworldPos=(instanceMatrix*vec4(transformed,1.)).xyz;lauf=normalize(instanceMatrix[2].xz);quer=transformed.x*2.;');
- s.fragmentShader=`varying vec3 worldPos;varying vec2 lauf;varying float quer;uniform float seconds;uniform sampler2D himmel;uniform vec3 spiegelToenung,sonneRichtung;
+ s.fragmentShader=`varying vec3 worldPos;varying vec2 lauf;varying float quer;uniform float seconds,himmelVersatz;uniform sampler2D himmel;uniform vec3 spiegelToenung,sonneRichtung;
  float wuerfel(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13+p.y*3.71);}
  vec3 rauschen(vec2 p){
   vec2 i=floor(p),f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.),d=30.*f*f*(f*(f-2.)+1.);
@@ -308,7 +308,7 @@ wasserGlanz.onBeforeCompile=s=>{
   diffuseColor.rgb*=mix(.5,1.35,smoothstep(.35,1.,rand)*.6+kiesel*.5);`)
  .replace('#include <opaque_fragment>',`
   vec3 n=normalize(vec3(-welle.y*.085,1.,-welle.z*.085)),v=normalize(worldPos-cameraPosition),r=reflect(v,n);
-  float w=atan(r.z,r.x)*.159155+.12,w2=fract(w);
+  float w=atan(r.z,r.x)*.159155+himmelVersatz,w2=fract(w);
   vec3 s=texture2D(himmel,vec2(fwidth(w)<fwidth(w2)?w:w2,.49+max(0.,r.y)*.39)).rgb*spiegelToenung;
   float f=.04+.7*pow(1.-clamp(-dot(v,n),0.,1.),4.);
   float ufer=smoothstep(.55,1.,rand),laub=1.-smoothstep(.2,.62,r.y);
@@ -327,11 +327,11 @@ function brunnenwasser(x,oben,pegel){
  const gruppe=new T.Group();gruppe.applyMatrix4(frame);scene.add(gruppe);
  // Je Welle Außenradius in Metern und Stärke von 0 bis 1. Der Trog lässt um den Strahl .315 m Platz.
  const wellen=[0,1,2].map(()=>new T.Vector2()),mitte=new T.Vector2(x,0);
- const himmel={himmel:himmelKarte,seconds:tickUniform,spiegelToenung};
- const kopf='uniform float seconds;uniform sampler2D himmel;uniform vec3 spiegelToenung;\n';
+ const himmel={himmel:himmelKarte,himmelVersatz,seconds:tickUniform,spiegelToenung};
+ const kopf='uniform float seconds,himmelVersatz;uniform sampler2D himmel;uniform vec3 spiegelToenung;\n';
  // Himmel in Blickrichtung r. Die kleinere Ableitung wählt den Winkel ohne Sprung, sonst zeichnet sich die Naht als Strich ab.
  const himmelsblick=`vec3 himmelsblick(vec3 r){
-  float a=atan(r.z,r.x)*.159155+.12,b=fract(a);
+  float a=atan(r.z,r.x)*.159155+himmelVersatz,b=fract(a);
   return texture2D(himmel,vec2(fwidth(a)<fwidth(b)?a:b,.49+max(0.,r.y)*.39)).rgb*spiegelToenung;
  }\n`;
 
