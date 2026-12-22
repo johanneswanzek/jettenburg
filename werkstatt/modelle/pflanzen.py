@@ -12,7 +12,8 @@ out={}
 for key,(name,teile,ziel_n) in WAHL.items():
     p=S/name/'m.gltf';doc=json.loads(p.read_text());bufs=[(p.parent/b['uri']).read_bytes() for b in doc['buffers']]
     formen=[]
-    for t in teile:
+    # Zuletzt eine leichte Form für Handys: die mittlere noch einmal, stark vereinfacht.
+    for t,ziel_n in [(t,ziel_n) for t in teile]+[(teile[len(teile)//2],420)]:
         n=next(n for n in doc['nodes'] if 'mesh' in n and t in n['name'].replace(name,'#')+'')
         q=doc['meshes'][n['mesh']]['primitives'][0];at=q['attributes']
         P=read_accessor(doc,bufs,at['POSITION']).astype(float);N=read_accessor(doc,bufs,at['NORMAL']);U=read_accessor(doc,bufs,at['TEXCOORD_0']);F=read_accessor(doc,bufs,q['indices']).reshape(-1,3).astype('int32')
@@ -34,4 +35,5 @@ for key,(name,teile,ziel_n) in WAHL.items():
 (ziel/'data/pflanzen.js').write_text('const PFLANZEN='+json.dumps(out,separators=(',',':'))+';\n')
 for q,z in (('clay_roof_tiles_03','biber'),('grass_path_2','trampelpfad')):
     for m,s,r,g in (('Diffuse','',2048,80),('nor_gl','_n',1024,85),('arm','_arm',512,80)):
+        if (z,s)==('trampelpfad','_arm'): continue  # der Boden im Spiel nutzt nur Farbe und Normalen
         Image.open(S/q/f'{m}.jpg').convert('RGB').resize((r,r),Image.LANCZOS).save(ziel/f'assets/textures/ph_{z}{s}.webp',quality=g)
