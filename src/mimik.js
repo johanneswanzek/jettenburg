@@ -262,11 +262,13 @@ function besetzeKopf(head,i,man,width,eyes,brows){
  joinTrim(teeth);teeth.visible=false;
  const gaze={value:new T.Vector2()},iris={value:C([0x718165,0x577486,0x744c32,0x704e38,0x77865a,0x668396][i])};
  const cornea=new T.MeshStandardMaterial({roughness:.38});
+ // Lichtsaum: x und y in mm ab der Augenmitte, z ist das Gewicht. Beide Augen teilen die Werte.
+ const reflex={value:new T.Vector3()},himmelFarbe={value:hemi.color};
  cornea.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{gaze,iris});
+  Object.assign(s.uniforms,{gaze,iris,reflex,himmelFarbe});
   s.vertexShader='varying vec2 eyeXY;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n eyeXY=position.xy*1000.;');
-  s.fragmentShader='varying vec2 eyeXY;uniform vec2 gaze;uniform vec3 iris;\n'+s.fragmentShader.replace('#include <map_fragment>',`
-    vec2 p=eyeXY-vec2(sign(eyeXY.x)*31.9,.45)-gaze;
+  s.fragmentShader='varying vec2 eyeXY;uniform vec2 gaze;uniform vec3 iris,reflex,himmelFarbe;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+    vec2 q=eyeXY-vec2(sign(eyeXY.x)*31.9,.45),p=q-gaze;
     float r=length(p),angle=atan(p.y,p.x+.0001);
     float aa=clamp(fwidth(r)*.72,.38,1.66);
     float ring=.54+(.081*sin(23.*angle+1.6*r)+.073*sin(39.*angle-r))*(1.-smoothstep(.35,1.,aa));
@@ -276,14 +278,31 @@ function besetzeKopf(head,i,man,width,eyes,brows){
     vec3 white=mix(vec3(.46,.416,.387),vec3(.27,.16,.135),corner);
     diffuseColor.rgb=mix(hue,white,smoothstep(6.23-aa,6.23+aa,r));
     diffuseColor.rgb*=1.-.52*smoothstep(-2.,4.5,eyeXY.y);
-    totalEmissiveRadiance+=vec3(.52,.49,.45)*(1.-smoothstep(.16,1.12+.32*aa,length(p-vec2(-1.9,1.55))));
-    totalEmissiveRadiance+=vec3(.038,.054,.072)*exp(-.26*dot(p+vec2(-1.,2.8),p+vec2(-1.,2.8)));
+    // Himmel in der feuchten Hornhaut: ortsfest zum Auge, oben vom Lid beschnitten, ab 2 Irispixeln abwärts aus.
+    float saum=length((q-reflex.xy)/vec2(1.3,.72)),weich=max(fwidth(saum),.25);
+    totalEmissiveRadiance+=himmelFarbe*.42*reflex.z*(1.-smoothstep(1.-weich,1.+weich,saum))
+      *(1.-smoothstep(3.1,4.6,q.y))*smoothstep(2.,4.,12.46/max(fwidth(eyeXY.x),.001));
   `)
  };
  const eyeballs=piece(head,shapes.auge,cornea,0,0,.001,width,height,1);eyes.push(eyeballs);
  eyeballs.userData.animated=true;eyeballs.castShadow=false;
- const look=V(0,0,0);
- eyeballs.onBeforeRender=()=>{
+ const look=V(0,0,0),blick=V(0,0,0),auge=V(0,0,0),drehung=new T.Quaternion();
+ const messung=eyeballs.userData.augenlicht={reflex:reflex.value,gaze:gaze.value,abstand:0};
+ shapes.auge.boundingBox||shapes.auge.computeBoundingBox();
+ const augeZ=.001+shapes.auge.boundingBox.max.z;
+ // Aus der aktuellen Pose, ohne Gedächtnis. Der Kopfraum ist ungestaucht, das blinzelnde Auge wird nie invertiert.
+ const spiegle=camera=>{
+  auge.set(0,.00045*height,augeZ).applyMatrix4(head.matrixWorld);
+  const abstand=messung.abstand=blick.setFromMatrixPosition(camera.matrixWorld).distanceTo(auge);
+  if(!(abstand<3)){reflex.value.set(0,0,0);return}
+  head.getWorldQuaternion(drehung);
+  head.worldToLocal(blick);blick.y-=.00045*height;blick.z-=augeZ;blick.normalize();
+  const himmel=himmelImAuge(auge.copy(blick).applyQuaternion(drehung).toArray(),sonneVersatz);
+  const r=augenReflex(blick.toArray(),himmel&&auge.fromArray(himmel).applyQuaternion(drehung.invert()).toArray(),eyeballs.scale.y/height,abstand);
+  reflex.value.set(r.x,r.y,r.gewicht)
+ };
+ eyeballs.onBeforeRender=(_renderer,_scene,camera)=>{
+  spiegle(camera);
   const focus=film?.v?.face===face;
   const partner=head.userData.partner;
   if(partner)partner.getWorldPosition(look);
