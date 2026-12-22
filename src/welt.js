@@ -37,10 +37,13 @@ const sky=new T.Mesh(new T.SphereGeometry(505,48,30),new T.MeshBasicMaterial({ma
 sky.rotation.y=-2.44;sky.scale.y=.74;sky.scale.x=-1;sky.material.side=T.BackSide;scene.add(sky);
 // Farbfaktor der Himmelsspiegelung in Wasser und Fensterglas (Shader lesen ihn) und Stoffe des Rauchs (details.js trägt sie ein).
 const spiegelToenung={value:new T.Color(stimmung0.spiegelToenung)},rauchStoffe=[];
+// Richtung zur Sonne für den Glanz im Wasser. setzeStimmung hält sie auf dem Versatz der Stimmung.
+const sonneRichtung={value:V(...stimmung0.sonneVersatz).normalize()};
 let stimmungName=stimmungAus(location.search),sonneVersatz=stimmung0.sonneVersatz.slice();
 function setzeStimmung(name){
  const st=STIMMUNGEN[name];if(!st)return false;
  stimmungName=name;sonneVersatz=st.sonneVersatz.slice();
+ sonneRichtung.value.set(...st.sonneVersatz).normalize();
  renderer.toneMappingExposure=st.belichtung;
  scene.fog.color.setHex(st.nebelFarbe);scene.fog.density=st.nebelDichte;
  sun.color.setHex(st.sonneFarbe);sun.intensity=st.sonneStaerke;

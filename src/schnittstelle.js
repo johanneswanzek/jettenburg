@@ -70,7 +70,7 @@ window.jettenburg={
   },
   statistik:()=>!!dorfStatistik,
   foto:an=>photograph(an),
-  licht:()=>({name:stimmungName,sonneFarbe:sun.color.getHex(),sonneStaerke:sun.intensity,sonne:sun.position.toArray().map((v,i)=>v-[sun.target.position.x,0,sun.target.position.z][i]),belichtung:renderer.toneMappingExposure,nebelDichte:scene.fog.density}),
+  licht:()=>({name:stimmungName,sonneFarbe:sun.color.getHex(),sonneStaerke:sun.intensity,sonne:sun.position.toArray().map((v,i)=>v-[sun.target.position.x,0,sun.target.position.z][i]),belichtung:renderer.toneMappingExposure,nebelDichte:scene.fog.density,sonneRichtung:sonneRichtung.value.toArray()}),
   // Liest die gebaute Szene: Wie viele Laubkarten und Stämme es gibt und wie gut die Hochachse jeder Nah-Karte von der nächsten Kronenmitte nach außen zeigt.
   baeume:()=>{let nah=0,fern=0,amOchsen=0,staemme=0,summe=0;const m4=new T.Matrix4(),ort=V(0,0,0),hoch=V(0,0,0);
     scene.traverse(m=>{if(!m.isInstancedMesh)return;const n=m.instanceMatrix.count;
