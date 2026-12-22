@@ -4,7 +4,7 @@ const anfang={x:-36,z:-14,yaw:-.88,pitch:0},player={...anfang},keys={},vel=new T
 let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,glockeNeu=false,nextTalk=0,tipEnd=0,silent=false;
 // Solange der Spieler am Wirtstisch sitzt: weg von 0 (steht) bis 1 (sitzt), auf (steht gerade auf), gehoert (Bank hat geknarrt).
 // impulsVerbraucht: Der Gehimpuls zum Aufstehen bewegt die Figur nicht. Erst nach dem Loslassen zählt der nächste.
-let sitz=null,bankToene=0,impulsVerbraucht=false;
+let mausfund=false,sitz=null,bankToene=0,impulsVerbraucht=false;
 let factor=1,fps=60,measure=0,frames=0,good=0,lastShadow=[999,999],suppressLock=false,lockRequested=false;
 if(mobile)document.body.classList.add('finger');
 const audio={},tracks={};
@@ -265,7 +265,7 @@ function hud(){
   const score=v=>v.distance*.46-3.1*Math.cos(Math.atan2(v.root.position.x-player.x,player.z-v.root.position.z)-player.yaw)-(v===o&&stage!==finale?.43:0);
   return score(a)-score(b)
  })[0];
- if(sitz)near={action:'Aufstehen',tue:aufstehen};else if(!near)near=platzAnbieten();
+ if(sitz)near={action:'Aufstehen',tue:aufstehen};else if(!near)near=platzAnbieten()||ritzungAnbieten();
  if(near&&!near.action)ladeStimmenVor([gespraechsSchritt(stage,near.i).zeile]);
  $('use').hidden=!near||direct;$('nameTag').textContent=near||direct?'':aimed;
  if(near)$('use').textContent=(mobile?'':'E   ·   ')+(near.action||near.name+(mobile?'':' ansprechen'));
@@ -323,6 +323,16 @@ function platzAnbieten(){
  if(!folgeErreicht(stage,'wirtstisch')||direct||film||cleanView||dist(player.x-bankZugang.x,player.z-bankZugang.z)>1.1)return null;
  if(Math.cos(Math.atan2(tisch.x-player.x,player.z-tisch.z)-player.yaw)<=.3)return null;
  return {action:'Platz nehmen',tue:hinsetzen}
+}
+// Kamera im Raum der Wappentafel am Rathaus: x längs der Tafel, z von ihr weg.
+function vorDerRitzung(){
+ const p=cam.position.clone().applyMatrix4(ritzTafel.clone().invert()),zurTafel=V(0,0,0).applyMatrix4(ritzTafel).sub(cam.position).normalize();
+ return !direct&&!film&&!cleanView&&!sitz&&ritzFund(p.x,p.z,zurTafel.dot(cam.getWorldDirection(V())),mausfund)
+}
+function ritzungAnbieten(){return vorDerRitzung()?{action:'Ritzung abzeichnen',tue:zeichneFund}:null}
+function zeichneFund(){
+ if(!vorDerRitzung())return;
+ mausfund=true;sichern();hint('Eine Zeichnung im Auftragsbuch',3)
 }
 function hinsetzen(){clearInput();sitz={weg:0,auf:false,gehoert:false}}
 function aufstehen(){if(sitz)sitz.auf=true}
@@ -477,7 +487,7 @@ function sichern(ersetzbar=null){
  for(const id of ['music','voice','ambient'])einstellungen[id]=+$(id).value;
  for(const id in standWelt.wahl)einstellungen[id]=$(id).value;
  // Progress is only worth a record once the village was entered. Sound settings count from the title screen on.
- const text=packeStand({fortschritt:started||fortgesetzt?{stage,done:(errands[stage]||[]).map(o=>o.done),player}:null,einstellungen});
+ const text=packeStand({fortschritt:started||fortgesetzt?{stage,done:(errands[stage]||[]).map(o=>o.done),player,mausfund}:null,einstellungen});
  if(text===gemerkt&&ersetzbar===null)return;
  // Another tab may have written at any time. Without a look at what is there now, nothing gets written.
  const vorhanden=liesStand();
@@ -502,7 +512,7 @@ function meldeFremd(fremd){fremderStand=fremd;$('fremdHinweis').hidden=!fremd;$(
 // Puts the game into a saved progress, or back to the very beginning without one.
 function setzeStand(f){
  sitz=null;schwalbenBeginn=null;glockeNeu=false;
- stage=f?f.stage:0;
+ stage=f?f.stage:0;mausfund=f?.mausfund===true;
  for(const [s,sites] of Object.entries(errands))sites.forEach((site,k)=>{
   site.done=+s<stage||+s===stage&&!!f?.done[k];zeigeStation(site,+s)
  });

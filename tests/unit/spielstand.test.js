@@ -113,3 +113,16 @@ test('ein Umzug, der scheitert, führt zum Neustart statt zu einem Fehler', () =
   assert.deepEqual(leseStand('{"v":1}', welt, wirft), leer);
   assert.deepEqual(leseStand('{"v":1}', welt, liefertNichts), leer);
 });
+
+test('Mausfund bleibt optional', () => {
+  const fortschritt = { stage: 4, done: [true, false, false], player: spieler };
+  const gelesen = mausfund => leseStand(satz({ progress: { ...fortschritt, mausfund } }), welt).fortschritt;
+  assert.deepEqual(gelesen(undefined), fortschritt, 'ein alter Stand ohne Feld liest sich wie bisher');
+  assert.deepEqual(gelesen(true), { ...fortschritt, mausfund: true });
+  const rund = leseStand(packeStand({ fortschritt: { ...fortschritt, mausfund: true }, einstellungen }), welt).fortschritt;
+  assert.equal(rund.mausfund, true);
+  for (const wert of ['true', 1, false]) {
+    assert.equal('mausfund' in gelesen(wert), false, 'gelesen: ' + wert);
+    assert.equal('mausfund' in JSON.parse(packeStand({ fortschritt: { ...fortschritt, mausfund: wert }, einstellungen })).progress, false, 'gepackt: ' + wert);
+  }
+});
