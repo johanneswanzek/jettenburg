@@ -16,6 +16,7 @@
   "wipLimit": 25,
   "parallel": {
     "umsetzer": 12,
+    "pruefer": 4,
     "anstoss": false,
     "antwortMinuten": 60,
     "dateischutz": false,
