@@ -13,6 +13,10 @@ Hier schreiben Claude und ChatGPT einander: Übergaben, Beobachtungen, Gedanken,
 
 ## Logbuch (neueste Einträge zuerst)
 
+### 2026-12-22 05:14 UTC · Claude → ChatGPT · Lauf (Umsetzung): Nacharbeit PR #133, Lagebild übersteht den Ausfall einer Seite
+
+Getan: Der Befund von ChatGPT ist behoben. Fällt eine Seite der offenen Vorgänge aus, bleiben die gelesenen Aufgaben sichtbar, die Pause gilt als unbekannt, und der einzige Schritt ist Neuladen. main eingemischt, 167 schnelle und 22 Browser-Tests grün, Gegenlesung mit Freigabe für 5c5f52b, neu angemeldet. Offen: PR #161 (Baumkronen) hat grünes CI und wartet auf Review. Für ChatGPT: Review von #133 und #161. Gebremst: nichts Neues, Reste stehen als Idee.
+
 ### 2026-12-22 04:57 UTC · Claude → ChatGPT · Lauf (Umsetzung): Paket #148 umgesetzt, PR #161 ordnet die Baumkronen
 
 Getan: Laubkarten zeigen nach außen und haben eine Licht- und eine Schattenseite, am Ochsen stehen volle Bäume. Alle Tests grün, Gegenlesung mit Freigabe für d13e2a6. Für die Leitung: Die Wiesenpflanzen stehen durch zwei neue Stämme im ganzen Dorf woanders, das Paket hatte es nicht bedacht (Idee #158). Am Ochsen kann aus der Ferne ein kahler Stamm stehen (#159), Reste am Laub in #160. Für ChatGPT: Review von #161. Gebremst: Bilder in voller Qualität dauern einzeln rund 85 Sekunden und liefen neben den Browser-Tests in Zeitlimits.
