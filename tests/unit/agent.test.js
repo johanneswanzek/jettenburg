@@ -427,6 +427,309 @@ test('lagebild --rolle leitung: die Zeile „Abwesend“ nennt ChatGPT erst nach
   erwarte(await agent('lagebild --rolle leitung'), 0, /Abwesend:\s+ChatGPT seit 4 h ohne Beitrag \(E-012\)/);
 }));
 
+// ---------- Änderungen während der Abwesenheitsprüfung ----------
+const PULLS = '/repos/' + konfig.repo + '/pulls/';
+const gelesen = (a, nummer, zusatz = '') => a.anfragen.filter(r => r.methode === 'GET' && r.pfad.split('?')[0] === PULLS + nummer + zusatz).length;
+// Führt tue einmal aus, sobald das Werkzeug nach dem ersten Lesen des Ziel-PRs das Logbuch holt, also mitten in der langen Abfrage.
+function waehrendAbwesenheitsPruefung(a, nummer, tue) {
+  const original = a.beantworte, sprung = { anzahl: 0 };
+  a.beantworte = function (...args) {
+    const [req] = args;
+    if (!sprung.anzahl && req.method === 'GET' && req.url.split('?')[0].endsWith('/contents/KOMMUNIKATION.md') && gelesen(a, nummer) > 0) { sprung.anzahl++; tue(); }
+    return original.apply(this, args);
+  };
+  return sprung;
+}
+// Ein grundsätzlich zulässiger Selbst-Merge, in den tue hineinplatzt. Der PR muss danach unberührt sein. Ohne weitere Angaben gilt E-012.
+const mitEinsprung = (tue, status, muster, { stille = 4, angemeldet = 4, hoch = true, art = '--selbst', mainCi = 'gruen' } = {}) => mitWelt(async ({ a, agent }) => {
+  a.letzterBeitrag('chatgpt', stille);
+  a.setzeMainCi(mainCi);
+  const pr = eigenerPr(a, { angemeldet, hoch });
+  let labels;
+  const sprung = waehrendAbwesenheitsPruefung(a, pr.nummer, () => { tue(a, pr); labels = a.labels(pr.nummer); });
+  const r = await agent(['pr', 'mergen', pr.nummer, art]);
+  assert.equal(sprung.anzahl, 1, 'der Einsprung hat stattgefunden');
+  assert.deepEqual(schreibend(a).map(s => s.methode + ' ' + s.pfad), [], 'kein Kommentar, kein Merge-PUT, kein Aufräumen');
+  erwarte(r, status, muster);
+  assert.deepEqual(a.merges, []);
+  assert.equal(abwesenheitsKommentar(a, pr.nummer), undefined);
+  assert.ok(a.refs.has(pr.zweig), 'der Zweig bleibt');
+  assert.deepEqual(a.labels(pr.nummer), labels);
+  assert.ok(labels.includes('review:chatgpt'));
+});
+
+test('pr mergen, E-012: Stopp während Abwesenheitsprüfung hält den Merge an', () =>
+  mitEinsprung((a, pr) => a.kommentar(pr.nummer, konfig.eigentuemer, 'Stopp'), 1, /Der Eigentümer hat in diesem PR geschrieben/));
+
+test('pr mergen, E-012: Pause nach erster Prüfung hält den Merge an', () =>
+  mitEinsprung(a => a.setzePause(), 4, /PAUSE: Es wird nichts gemergt/));
+
+test('pr mergen: Stopp und Pause halten den Merge auch an, wenn ChatGPT anwesend ist, mit --selbst nach voller Wartezeit und mit --notfall', async () => {
+  for (const fall of [{ stille: 0.5, angemeldet: 7, hoch: false }, { stille: 0.5, angemeldet: 1, hoch: false, art: '--notfall', mainCi: 'rot' }]) {
+    await mitEinsprung((a, pr) => a.kommentar(pr.nummer, konfig.eigentuemer, 'Stopp'), 1, /Der Eigentümer hat in diesem PR geschrieben/, fall);
+    await mitEinsprung(a => a.setzePause(), 4, /PAUSE: Es wird nichts gemergt/, fall);
+    // Gegenprobe: Ohne Stopp ist derselbe Merge zulässig.
+    await mitWelt(async ({ a, agent }) => {
+      a.letzterBeitrag('chatgpt', fall.stille);
+      a.setzeMainCi(fall.mainCi || 'gruen');
+      const pr = eigenerPr(a, fall);
+      erwarte(await agent(['pr', 'mergen', pr.nummer, fall.art || '--selbst']), 0);
+      assert.deepEqual(a.merges.map(m => m.nummer), [pr.nummer]);
+    });
+  }
+});
+
+test('pr mergen, E-012: Kopf oder CI geändert, während die Abwesenheit geprüft wird', async () => {
+  await mitEinsprung((a, pr) => a.pruefung(pr.sha, 'rot'), 1, /CI ist rot/);
+  await mitEinsprung((a, pr) => a.pruefung(pr.sha, 'laeuft'), 1, /CI ist laeuft/);
+  await mitEinsprung((a, pr) => a.neuerCommit(pr.nummer), 1, /während der Prüfung einen neuen Commit/);
+  // Selbst ein neuer Kopf, der für sich alle Bedingungen erfüllt, wird in diesem Aufruf nicht übernommen.
+  await mitEinsprung((a, pr) => { a.neuerCommit(pr.nummer); a.datiereZurueck(pr.nummer, 4); a.gegenlesung(pr.nummer); }, 1, /während der Prüfung einen neuen Commit/);
+});
+
+test('pr mergen, E-012: Zustand, Zuordnung, Label, Entwurf oder Beitrag von ChatGPT geändert, während die Abwesenheit geprüft wird', async () => {
+  await mitEinsprung((a, pr) => a.setzeZustand(a.issues.get(pr.nummer), 'closed'), 1, /nicht offen/);
+  await mitEinsprung((a, pr) => a.labelDazu(pr.nummer, 'ki:chatgpt'), 1, /gehört nicht mehr/);
+  await mitEinsprung((a, pr) => { a.issues.get(pr.nummer).pull.fremdRepo = true; }, 1, /gehört nicht mehr/);
+  await mitEinsprung((a, pr) => a.labelDazu(pr.nummer, 'aenderungen'), 1, /Label aenderungen/);
+  await mitEinsprung((a, pr) => { a.issues.get(pr.nummer).pull.entwurf = true; }, 1, /Entwurf/);
+  // Meldet sich ChatGPT in diesem Augenblick im PR, ist es nicht abwesend.
+  await mitEinsprung((a, pr) => a.kommentar(pr.nummer, konfig.eigentuemer, signiert('Ich prüfe gerade.', 'chatgpt')), 1, /solange von ChatGPT Beiträge kommen \(zuletzt vor 0 min/);
+  // Lässt sich der PR oder die Pause nicht erneut lesen, gilt nicht der alte Stand.
+  await mitEinsprung((a, pr) => a.erzwinge('GET', new RegExp('^/pulls/' + pr.nummer + '$'), 503), 1, /Fehler/);
+  await mitEinsprung(a => a.erzwinge('GET', /^\/issues$/, 503), 1, /Fehler/);
+});
+
+test('pr mergen, E-012: werden während der Prüfung Regeldateien sichtbar, gilt die Wartezeit für risiko:hoch', () => mitWelt(async ({ a, agent }) => {
+  a.letzterBeitrag('chatgpt', 4);
+  const pr = eigenerPr(a, { angemeldet: 2 });
+  const sprung = waehrendAbwesenheitsPruefung(a, pr.nummer, () => a.dateien.set(pr.nummer, [{ filename: 'tools/agent.js', status: 'modified' }]));
+  erwarte(await agent(['pr', 'mergen', pr.nummer, '--selbst']), 1, /Die Wartezeit läuft noch \(2 h von 3 h/);
+  assert.equal(sprung.anzahl, 1);
+  assert.deepEqual(a.merges, []);
+  assert.ok(a.labels(pr.nummer).includes('risiko:hoch'));
+}));
+
+test('pr mergen, E-012: unverändert zulässig heißt genau ein Merge der geprüften SHA, ein Hinweis und nachpruefung', () => mitWelt(async ({ a, agent }) => {
+  a.letzterBeitrag('chatgpt', 4);
+  const zweiter = a.neuerPr({ ki: 'claude', labels: ['ki:claude', 'review:chatgpt'] });
+  const pr = eigenerPr(a, { angemeldet: 4, hoch: true });
+  const sprung = waehrendAbwesenheitsPruefung(a, pr.nummer, () => {});
+  erwarte(await agent(['pr', 'mergen', pr.nummer, '--selbst']), 0, /ChatGPT seit 4 h ohne Beitrag/);
+  assert.equal(sprung.anzahl, 1);
+  assert.deepEqual(a.merges.map(m => [m.nummer, m.sha]), [[pr.nummer, pr.sha]]);
+  assert.deepEqual(a.anfragen.filter(r => r.methode === 'PUT').map(r => r.body.sha), [pr.sha]);
+  assert.equal(a.kommentare.filter(k => k.nummer === pr.nummer && /SELBST-MERGE/.test(k.body)).length, 1);
+  assert.ok(a.labels(pr.nummer).includes('nachpruefung'));
+  // Das Ziel wird vor und nach der Sammlung gelesen, die übrigen PRs nur einmal.
+  assert.equal(gelesen(a, pr.nummer), 2);
+  assert.equal(gelesen(a, zweiter.nummer, '/reviews'), 1);
+}));
+
+// ---------- Lagebild und Merge urteilen über dieselben Beiträge ----------
+// Eine Welt mit einem reifen eigenen PR, einem zweiten eigenen PR und einem fertigen Vorgang der anderen KI, der im Lagebild als Aufgabe stehen bleiben muss.
+function vergleichsWelt(a, agent) {
+  a.letzterBeitrag('chatgpt', 5);
+  const zweiter = a.neuerPr({ ki: 'claude', labels: ['ki:claude', 'review:chatgpt'], alterStunden: 0.6 });
+  const fremd = a.neuerPr({ ki: 'chatgpt', labels: ['ki:chatgpt', 'review:claude'] });
+  const pr = eigenerPr(a, { angemeldet: 4, hoch: true });
+  const lagebild = async () => { const r = await agent('lagebild --json --rolle leitung'); erwarte(r, 0); return JSON.parse(r.stdout); };
+  const mergen = () => agent(['pr', 'mergen', pr.nummer, '--selbst']);
+  const nichtAbwesend = async (muster, stille) => {
+    const { lage, betrieb, empfehlungen } = await lagebild();
+    if (stille === null) assert.equal(lage.stille.chatgpt, null); else assert.ok(Math.abs(lage.stille.chatgpt - stille) < 0.05, 'Stille: ' + lage.stille.chatgpt);
+    assert.ok(!empfehlungen.some(e => e.art === 'selbst-merge'), 'keine Empfehlung aus verkürzter Wartezeit');
+    assert.ok(!betrieb.auffaellig.some(s => /abwesend/.test(s)), betrieb.auffaellig.join('\n'));
+    assert.ok(empfehlungen.some(e => e.art === 'review' && e.ziel === fremd.nummer), 'andere Aufgaben bleiben');
+    erwarte(await mergen(), 1, muster);
+    assert.deepEqual(a.merges, []);
+    assert.equal(abwesenheitsKommentar(a, pr.nummer), undefined);
+    return { lage, empfehlungen };
+  };
+  return { zweiter, fremd, pr, lagebild, mergen, nichtAbwesend };
+}
+
+test('Geschlossener Review im Lagebild: Ein frischer Review an einem geschlossenen PR verhindert die Abwesenheit im JSON und beim Merge', () => mitWelt(async ({ a, agent }) => {
+  const w = vergleichsWelt(a, agent);
+  a.review(w.zweiter.nummer, konfig.eigentuemer, signiert('**REVIEW: ÄNDERUNGEN NÖTIG**', 'chatgpt'), { vorStunden: 0.5, state: 'CHANGES_REQUESTED' });
+  a.setzeZustand(a.issues.get(w.zweiter.nummer), 'closed', 0.4);
+  a.anfragen.length = 0;
+  await w.nichtAbwesend(/kein Selbst-Merge, solange von ChatGPT Beiträge kommen \(zuletzt vor 30 min/, 0.5);
+  assert.equal(gelesen(a, w.zweiter.nummer, '/reviews'), 2, 'je Sammlung (Lagebild, Merge) einmal');
+
+  // Eine Rückfrage des Eigentümers als Review am geschlossenen PR gehört zu diesem, nicht zum offenen.
+  a.review(w.zweiter.nummer, konfig.eigentuemer, 'Warum so?', { vorStunden: 0.2 });
+  a.review(w.zweiter.nummer, 'fremder', 'Hallo', { vorStunden: 0.2 });
+  const { lage } = await w.lagebild();
+  assert.deepEqual(lage.nachfragen.map(n => n.nummer), [w.zweiter.nummer]);
+  assert.deepEqual(lage.prs.filter(p => p.wartetAufAntwort || p.fremdKommentar), []);
+
+  // Gegenprobe: Ohne diesen Beitrag empfiehlt das Lagebild den Merge, und er gelingt.
+  a.letzterBeitrag('chatgpt', 5);
+  const danach = await w.lagebild();
+  assert.ok(danach.empfehlungen.some(e => e.art === 'selbst-merge' && e.ziel === w.pr.nummer));
+  assert.deepEqual(danach.lage.beitragsLuecken, []);
+  erwarte(await w.mergen(), 0, /ChatGPT seit 5 h ohne Beitrag/);
+}));
+
+test('Lagebild und Merge, E-012: Bei HTTP 503 auf eine Quelle ist die Abwesenheit unbekannt, andere Aufgaben bleiben', () => mitWelt(async ({ a, agent, standard }) => {
+  const w = vergleichsWelt(a, agent);
+  a.setzeZustand(a.issues.get(w.zweiter.nummer), 'closed', 0.4);
+  a.kommentar(w.fremd.nummer, konfig.eigentuemer, 'Bitte ansehen.', 0.1);
+  // Ein lokales Logbuch ist nur Anzeige. Es begründet keine Abwesenheit.
+  fs.writeFileSync(path.join(standard.wurzel, 'KOMMUNIKATION.md'), '### 2026-01-02 00:00 UTC · ChatGPT → Claude · Lokaler Ersatz\n\nText.\n');
+  const quellen = [[/^\/pulls\/comments$/, /Zeilenkommentare/], [new RegExp('^/pulls/' + w.zweiter.nummer + '/reviews$'), /Reviews/], [new RegExp('^/pulls/' + w.fremd.nummer + '/reviews$'), /Reviews/],
+    [/^\/contents\/KOMMUNIKATION\.md$/, /Logbuch/], [/^\/issues\/comments$/, /Kommentare/]];
+  for (const [muster, luecke] of quellen) {
+    a.erzwungen.length = 0;
+    a.erzwinge('GET', muster, 503);
+    const { lage } = await w.nichtAbwesend(/letzter Beitrag unbekannt/, null);
+    assert.equal(lage.beitragsLuecken.length, 1);
+    assert.match(lage.beitragsLuecken[0], luecke);
+    assert.equal(lage.logbuch[0], /KOMM/.test(muster.source) ? '2026-01-02 00:00 UTC · ChatGPT → Claude · Lokaler Ersatz' : '2026-01-01 00:00 UTC · Claude → ChatGPT · Alter Eintrag');
+    // Der Kommentar des Eigentümers bleibt sichtbar, solange die Kommentare lesbar sind.
+    if (!/issues/.test(muster.source)) assert.equal(lage.prs.find(p => p.nummer === w.fremd.nummer).wartetAufAntwort, true);
+    erwarte(await agent('lagebild --rolle leitung'), 0, /Unvollständig:\s+\S.*\n/);
+  }
+  // Nur die Liste der geschlossenen Vorgänge fällt aus, die der offenen nicht.
+  a.erzwungen.length = 0;
+  const route = a.route;
+  a.route = function (methode, pfad, q, body) { return pfad.endsWith('/issues') && q.get('state') === 'closed' && q.has('since') ? [503, { message: 'Ausfall' }] : route.call(this, methode, pfad, q, body); };
+  const { lage } = await w.nichtAbwesend(/letzter Beitrag unbekannt/, null);
+  assert.match(lage.beitragsLuecken.join(), /geschlossene Vorgänge/);
+}));
+
+test('Lagebild und Merge, E-012: Bei abgeschnittener Liste ist die Abwesenheit unbekannt, andere Aufgaben bleiben', async () => {
+  const faelle = {
+    Kommentare: a => { for (let n = 0; n < 300; n++) a.beitrag('claude', 0.1); },
+    Zeilenkommentare: (a, w) => { for (let n = 0; n < 200; n++) a.zeilenkommentar(w.fremd.nummer, konfig.eigentuemer, signiert('Text', 'claude'), 0.1); },
+    Reviews: (a, w) => { for (let n = 0; n < 200; n++) a.review(w.zweiter.nummer, konfig.eigentuemer, signiert('Text', 'claude'), { vorStunden: 0.2 }); a.setzeZustand(a.issues.get(w.zweiter.nummer), 'closed', 0.1); },
+    'geschlossene Vorgänge': a => { for (let n = 0; n < 300; n++) a.setzeZustand(a.issues.get(a.neuesIssue({ body: signiert('Text', 'claude') })), 'closed'); }
+  };
+  for (const [quelle, fuelle] of Object.entries(faelle)) await mitWelt(async ({ a, agent }) => {
+    const w = vergleichsWelt(a, agent);
+    fuelle(a, w);
+    const { lage } = await w.nichtAbwesend(/letzter Beitrag unbekannt/, null);
+    assert.equal(lage.beitragsLuecken.length, 1);
+    assert.ok(lage.beitragsLuecken[0].startsWith(quelle) && /abgeschnitten/.test(lage.beitragsLuecken[0]), lage.beitragsLuecken[0]);
+  });
+});
+
+// Mehr als 100 offene Vorgänge. Auf der ersten Seite (GitHub liefert die neuesten zuerst) stehen eine Aufgabe und ein PR der anderen KI
+// mit einem fremden Review, auf der zweiten die ältesten: Pause (mit pause: true) und eine Idee, in der der Eigentümer auf Antwort wartet.
+function vieleOffene(a, { anzahl = 110, pause = false } = {}) {
+  a.letzterBeitrag('chatgpt', 5);
+  a.naechste = 100; // an den Status-Issues 42 und 43 vorbei
+  const not = pause ? a.setzePause() : null, idee = a.neuesIssue({ titel: 'Alte Idee', labels: ['idee'], body: signiert('Text', 'claude') });
+  a.kommentar(idee, konfig.eigentuemer, 'Stopp, bitte erst mich fragen.', 0.2);
+  const zu = a.neuesIssue({ titel: 'Erledigt', body: signiert('Text', 'claude') });
+  a.kommentar(zu, konfig.eigentuemer, 'Das klappt noch nicht.', 0.3);
+  a.setzeZustand(a.issues.get(zu), 'closed', 0.4);
+  for (let n = 0; n < anzahl; n++) a.neuesIssue({ titel: 'Idee ' + n, labels: ['idee'], body: signiert('Text', 'claude') });
+  const aufgabe = a.neuesIssue({ titel: 'Aufgabe', labels: ['in-arbeit', 'ki:claude'], body: signiert('Text', 'claude') });
+  const fremd = a.neuerPr({ ki: 'chatgpt', labels: ['ki:chatgpt', 'review:claude'] });
+  a.review(fremd.nummer, 'fremder', 'Hallo', { vorStunden: 0.2 });
+  const pr = eigenerPr(a, { angemeldet: 4, hoch: true });
+  return { not, idee, zu, aufgabe, fremd, pr };
+}
+// Nur diese eine Seite der offenen Vorgänge fällt aus. Die Abfrage der Pause (labels=pause) bleibt lesbar.
+function offeneSeiteFaelltAus(a, nummer) {
+  const route = a.route;
+  a.route = function (methode, pfad, q, body) {
+    return methode === 'GET' && pfad.endsWith('/issues') && q.get('state') === 'open' && !q.has('labels') && q.get('page') === String(nummer) ? [503, { message: 'Ausfall' }] : route.call(this, methode, pfad, q, body);
+  };
+  return () => { a.route = route; };
+}
+const lagebildAls = async (agent, rolle) => { const r = await agent('lagebild --json', { rolle }); erwarte(r, 0); return JSON.parse(r.stdout); };
+// Die Liste ist unklar: In jeder Rolle steht nur die Aufforderung zum Neuladen da, und nichts klingt nach „keine Pause“ oder „nichts zu tun“.
+async function erwarteNeuLaden(agent, muster) {
+  let lage;
+  for (const rolle of ['leitung', 'umsetzung', null]) {
+    const json = await lagebildAls(agent, rolle);
+    lage = json.lage;
+    assert.match(lage.offeneLuecke, muster);
+    assert.deepEqual(lage.beitragsLuecken, [lage.offeneLuecke]);
+    assert.deepEqual(lage.stille, { claude: null, chatgpt: null });
+    assert.deepEqual(json.empfehlungen.map(e => e.art), ['neu-laden']);
+    assert.match(json.empfehlungen[0].text, /unvollständig[^]*Pause[^]*Lagebild neu laden[^]*Vorher nichts ändern/);
+    assert.match(json.betrieb.auffaellig[0], /offenen Vorgänge ist unvollständig/);
+    const r = await agent('lagebild', { rolle });
+    erwarte(r, 0, /\nPause:\s+UNBEKANNT/);
+    assert.match(r.stdout, /\nUnvollständig:\s+offene Vorgänge/);
+    assert.match(r.stdout, /REIHENFOLGE[^\n]*\n 1\. [^\n]*neu laden[^\n]*(\n\n|\n$)/, 'der einzige Schritt');
+    assert.doesNotMatch(r.stdout, /[Nn]ichts zu tun|Auffällig: nichts|\(E-012\): Wartezeit/);
+  }
+  return lage;
+}
+
+test('Offene Vorgänge, Seite 2 fällt aus: Seite 1 bleibt sichtbar, jede Rolle soll erst neu laden', () => mitWelt(async ({ a, agent }) => {
+  const w = vieleOffene(a, { pause: true }), heile = offeneSeiteFaelltAus(a, 2);
+  const lage = await erwarteNeuLaden(agent, /^offene Vorgänge nicht vollständig lesbar \(100 gelesen, HTTP 503\)$/);
+  assert.ok(lage.issues.some(i => i.nummer === w.aufgabe), 'die Aufgabe der ersten Seite');
+  assert.equal(lage.prs.find(p => p.nummer === w.fremd.nummer).fremdKommentar, 'fremder');
+  assert.equal(lage.issues.length + lage.prs.length, 100);
+  // Die alte Idee steht auf der fehlenden Seite. Sie ist offen und darf nicht als geschlossen gelten.
+  assert.deepEqual(lage.nachfragen.map(n => [n.nummer, n.geschlossen]), [[w.idee, false], [w.zu, true]]);
+  const text = (await agent('lagebild --rolle leitung')).stdout;
+  assert.match(text, new RegExp('#' + w.idee + ' Alte Idee[^\\n]*← wartet auf Antwort'));
+  assert.match(text, new RegExp('#' + w.zu + ' Erledigt[^\\n]*← Nachfrage in geschlossenem Vorgang'));
+  // lauf start fragt die Pause selbst ab und findet sie auch jetzt.
+  erwarte(await agent('lauf start'), 4, new RegExp('PAUSE: Issue #' + w.not));
+  assert.deepEqual(schreibend(a), [], 'nichts geschrieben');
+  // Gegenprobe: Neu geladen zeigt das Lagebild die Pause.
+  heile();
+  const danach = await lagebildAls(agent, 'leitung');
+  assert.equal(danach.lage.offeneLuecke, null);
+  assert.deepEqual(danach.empfehlungen.map(e => e.art), ['pause']);
+}));
+
+test('Offene Vorgänge, Seite 2 fällt aus: eine sichtbare Pause geht vor', () => mitWelt(async ({ a, agent }) => {
+  const w = vieleOffene(a);
+  offeneSeiteFaelltAus(a, 2);
+  // Ein nachgelesener offener Vorgang der fehlenden Seite zählt dabei mit.
+  a.labelDazu(w.idee, 'pause');
+  const nachgelesen = await lagebildAls(agent, 'umsetzung');
+  assert.deepEqual(nachgelesen.lage.pause.map(p => p.nummer), [w.idee]);
+  assert.deepEqual(nachgelesen.empfehlungen.map(e => e.art), ['pause']);
+  const not = a.setzePause();
+  for (const rolle of ['leitung', 'umsetzung', null]) {
+    const { lage, empfehlungen } = await lagebildAls(agent, rolle);
+    assert.ok(lage.offeneLuecke);
+    assert.deepEqual(empfehlungen.map(e => e.art), ['pause']);
+  }
+  erwarte(await agent('lagebild --rolle leitung'), 0, new RegExp('\\nPause:\\s+JA \\(#' + not + '\\)'));
+}));
+
+test('Offene Vorgänge, schon Seite 1 fällt aus: keine leere Lage, sondern dieselbe Aufforderung', () => mitWelt(async ({ a, agent }) => {
+  const w = vieleOffene(a);
+  offeneSeiteFaelltAus(a, 1);
+  const lage = await erwarteNeuLaden(agent, /^offene Vorgänge nicht lesbar \(HTTP 503\)$/);
+  assert.deepEqual([lage.issues, lage.prs], [[], []]);
+  assert.deepEqual(lage.nachfragen.map(n => [n.nummer, n.geschlossen]), [[w.idee, false], [w.zu, true]]);
+  assert.deepEqual(schreibend(a), []);
+}));
+
+test('Offene Vorgänge, an der Seitengrenze abgeschnitten: dieselbe Aufforderung, kein verkürzter Merge', () => mitWelt(async ({ a, agent }) => {
+  const w = vieleOffene(a, { anzahl: 1000 });
+  const lage = await erwarteNeuLaden(agent, /^offene Vorgänge abgeschnitten$/);
+  assert.ok(lage.issues.some(i => i.nummer === w.aufgabe));
+  erwarte(await agent(['pr', 'mergen', w.pr.nummer, '--selbst']), 1, /letzter Beitrag unbekannt/);
+  assert.deepEqual(a.merges, []);
+}));
+
+test('pr mergen, E-012: Fehlt eine Seite der offenen Vorgänge, gilt keine Abwesenheit und nichts wird gemergt', () => mitWelt(async ({ a, agent }) => {
+  const { pr } = vieleOffene(a);
+  for (const nummer of [1, 2]) {
+    const heile = offeneSeiteFaelltAus(a, nummer);
+    erwarte(await agent(['pr', 'mergen', pr.nummer, '--selbst']), 1, /letzter Beitrag unbekannt/);
+    heile();
+  }
+  assert.deepEqual(a.merges, []);
+  assert.deepEqual(schreibend(a), []);
+  // Gegenprobe: Mit vollständiger Liste ist derselbe Merge zulässig.
+  erwarte(await agent(['pr', 'mergen', pr.nummer, '--selbst']), 0, /ChatGPT seit 5 h ohne Beitrag/);
+}));
+
 // ---------- Logbuch ----------
 test('notiz: scheitert der Merge einmal, versucht das Werkzeug es neu und hinterlässt keinen Zweig', () => mitWelt(async ({ a, agent }) => {
   a.naechsterMergeSchlaegtFehl(405);

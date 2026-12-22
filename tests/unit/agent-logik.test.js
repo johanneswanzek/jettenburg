@@ -288,6 +288,19 @@ test('Pause schlägt alles', () => {
   assert.deepEqual(arten(lage({ pause: [{ nummer: 9, titel: 'Stopp' }], main: { ci: 'rot' }, issues: [issue(3, ['bereit', 'ki:claude'])] })), ['pause']);
 });
 
+test('Unvollständige Liste der offenen Vorgänge: jede Rolle soll nur neu laden, eine sichtbare Pause geht vor', () => {
+  const voll = { ...alleArten(), offeneLuecke: 'offene Vorgänge abgeschnitten' };
+  for (const rolle of [undefined, 'leitung', 'umsetzung']) {
+    const e = L.empfehlungen(voll, 'claude', konfig, rolle);
+    assert.deepEqual(e.map(x => x.art), ['neu-laden'], 'keine Handlung daneben');
+    assert.match(e[0].text, /unvollständig: offene Vorgänge abgeschnitten\..*Vorher nichts ändern/);
+    assert.deepEqual(L.empfehlungen({ ...voll, pause: [{ nummer: 9, titel: 'Stopp' }] }, 'claude', konfig, rolle).map(x => x.art), ['pause']);
+    if (rolle) assert.ok(L.ROLLEN_ARTEN[rolle].includes('neu-laden'));
+  }
+  assert.match(L.betrieb(voll, konfig).auffaellig[0], /unvollständig/);
+  assert.ok(!L.betrieb(alleArten(), konfig).auffaellig.some(s => /unvollständig/.test(s)));
+});
+
 test('Rangfolge: rotes main, Eigentümer, eigene Nacharbeit, Review, Nachprüfung, Paket', () => {
   const l = lage({
     main: { ci: 'rot' },
@@ -713,7 +726,7 @@ test('Standort: Alter des jüngsten eigenen Eintrags „Standort…“ im Logbuc
   assert.equal(L.standortAlter('> ### 2026-12-21 11:00 UTC · Claude → ChatGPT · Standort: zitiert', 'Claude', JETZT), null, 'nur Überschriften zählen');
 });
 
-// Eine Lage, die jede Art auslöst außer pause und leerlauf. Mit großer WIP-Grenze entsteht paket, mit kleiner wip.
+// Eine Lage, die jede Art auslöst außer pause, neu-laden und leerlauf. Mit großer WIP-Grenze entsteht paket, mit kleiner wip.
 const alleArten = () => lage({
   main: { ci: 'rot' }, zieleAlterTage: konfig.zielRevisionTage + 1, standort: { claude: null, chatgpt: null },
   issues: [
