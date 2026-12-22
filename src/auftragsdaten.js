@@ -14,7 +14,7 @@ const AUFTRAEGE=[
  {titel:'Der lose Keil',lohn:'Ein Stück blaues Leinen',stufen:[
   {aufgabe:'Frag Lene, was am Webstuhl klappert',art:'gespraech',person:5,zeile:28},
   {aufgabe:'Bitte Veit um einen Keil aus Eiche',art:'gespraech',person:4,zeile:29},
-  {aufgabe:'Bring Lene den Eichenkeil',art:'gespraech',person:5,zeile:8}
+  {aufgabe:'Bring Lene den Eichenkeil',art:'gespraech',person:5,zeile:8,folge:'webstuhl-fest'}
  ]},
  {titel:'Durst im Ochsen',lohn:'Ein Platz am Wirtstisch',stufen:[
   {aufgabe:'Fülle den Krug am Brunnen in der Brunnenstraße',art:'stationen'},
