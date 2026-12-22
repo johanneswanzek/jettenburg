@@ -65,6 +65,8 @@ So greift es ineinander: Welche Person in welcher Stufe welche Zeile spricht und
 
 Eine Stufe kann mit `folge` einen Schlüssel tragen: `folgeErreicht(stage,schluessel)` sagt, ob sie abgeschlossen ist und die Welt sich deshalb ändert, heute der Platz am Wirtstisch (`'wirtstisch'`) und Lenes Webstuhl, dessen loser Keil nach der Reparatur nicht mehr nachklappert (`'webstuhl-fest'`). Ein Ziel in `near` darf statt einer Station eine eigene Funktion `tue` mitbringen, die `use()` aufruft: So setzt `hinsetzen()` den Zustand `sitz`, mit dem `move()` nur die Kamera auf die Bank führt, während die Spielfigur davor stehen bleibt.
 
+Ebenso der Pass am Dorfbrunnen: Bleibt der Spieler bei den Kindern stehen, führt `game.mit` in `bewohner.js` von `'zumSpieler'` über `'amFuss'` nach `'zurueck'` (die Taste ruft `tue` aus `ballAngebot()`) oder `'holen'` (der Ball blieb liegen) und wieder zu `null`, sobald beide Kinder auf ihren Plätzen stehen. `ballspielAus()` bricht das bei Kartensprung und Neubeginn sofort ab.
+
 **Bekannte Schulden**, jeweils als Issue erfasst:
 
 - Kollision, Gesprächsregel und Spielstand sind ohne Browser testbar. Die Wegfindung der Bewohner (`bereiteWege()`), die Stationen und die Anmeldung der Hindernisse (`block()`) hängen noch an Renderer und DOM (Ziel Z-1).
