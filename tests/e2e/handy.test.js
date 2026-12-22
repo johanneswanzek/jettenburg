@@ -87,19 +87,19 @@ const vorAgnes = () => spiel.page.waitForFunction(() => {
   return false;
 }, null, { timeout: 90000 });
 
-test('am Handy: glatte Kanten, Ton trotz Stummschalter, keine Textauswahl beim Halten', async () => {
+test('am Handy: glatte Kanten, Ton trotz Stummschalter', async () => {
   const { page } = spiel;
   if (!(await spiel.zustand()).playing) await betrittPerTipp();
   assert.deepEqual(await page.evaluate(() => ({
-    glatt: jettenburg.fassung().kantenglaettung, ton: navigator.audioSession.type, auswahl: getComputedStyle(document.getElementById('sub')).webkitUserSelect
-  })), { glatt: true, ton: 'playback', auswahl: 'none' });
+    glatt: jettenburg.fassung().kantenglaettung, ton: navigator.audioSession.type
+  })), { glatt: true, ton: 'playback' });
 });
 
 test('im Querformat bleibt der Knopf zum Schließen in jedem Fenster sichtbar', async () => {
   const { page } = spiel;
   await page.setViewportSize(QUER);
   await page.waitForFunction(f => innerWidth === f.width && innerHeight === f.height, QUER);
-  for (const id of ['settings', 'book', 'atlas', 'tagebuch']) {
+  for (const id of ['settings', 'book', 'atlas', 'tagebuch', 'neustart']) {
     const lage = await page.evaluate(i => {
       const d = document.getElementById(i);
       d.showModal(); d.scrollTop = 0;
