@@ -140,6 +140,7 @@ Der Fortschritt liegt im `localStorage` des Browsers unter dem Schlüssel `jette
 - **Ende der Sperre**: Liegt wieder eine bekannte Fassung oder kein Eintrag vor, speichert ein laufender Tab weiter, sobald sich bei ihm etwas ändert. Was während der Sperre geschah, trägt er nicht von sich aus nach. Ein Tab auf dem Titelbild liest die bekannte Fassung beim Betreten ein.
 - **Technische Grenze**: Prüfen und Schreiben sind zwei getrennte Zugriffe auf `localStorage`. Schreiben zwei Tabs im selben Augenblick, schützt die Prüfung nicht.
 - **Neu beginnen** im Pausenmenü fragt nach und ruft `setzeStand(null)`. Dieselbe Funktion stellt auch einen geladenen Stand her. Die Einstellungen bleiben.
+- **Kapitelzeile**: Die Zeile unter dem Spieltitel im Titelbild und im Pausenmenü folgt `stage` über `zeigeKapitel()`, aufgerufen aus `setzeStand()` und `pause()`.
 - **Format ändern**: Versionsnummer `v` erhöhen, indem ein Umzug an `STAND_UMZUEGE` angehängt wird. Er hebt einen Eintrag der alten Version auf die neue. Neuer Spielzustand, der ein Neuladen überleben soll, gehört in `sichern()`, `setzeStand()` und `leseStand()` und bekommt einen Fall in `tests/unit/spielstand.test.js`. Ändert sich die Zählung der Stufen, braucht es einen Umzug.
 
 ## Hühner
