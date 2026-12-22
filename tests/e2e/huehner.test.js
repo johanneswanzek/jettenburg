@@ -58,6 +58,32 @@ test('jedes Huhn flieht flatternd vor dem Spieler und kehrt danach zurück', asy
   }
 });
 
+test('an einer Hauswand entkommt ein Huhn, statt hin und her zu zittern', async () => {
+  // Plätze an Hauswänden, an denen die Flucht früher hängen blieb. Das Huhn steht dort, der Spieler einen Meter daneben auf der Seite des Hofs.
+  const faelle = await spiel.page.evaluate(() => [[-43.24, .16], [-42.97, .33], [-12.67, -6.52], [-12.73, -6.64], [-12.76, -7.12]].map(([x, z]) => {
+    // Das Huhn des nächsten Hofs. Wo genau ein Hof liegt, hängt von Browser und Fassung ab.
+    const alle = jettenburg.huehner(), fern = o => Math.hypot(o.hof.x - x, o.hof.z - z);
+    const i = alle.reduce((b, o, k) => fern(o) < fern(alle[b]) ? k : b, 0), { hof } = alle[i];
+    // Die übrigen warten an ihrer Hofmitte und stehen nicht im Weg.
+    alle.forEach((o, k) => jettenburg.setzeHuhn(k, o.hof.x, o.hof.z));
+    jettenburg.setzeHuhn(i, x, z);
+    const weit = Math.hypot(hof.x - x, hof.z - z), spieler = { x: x + (hof.x - x) / weit, z: z + (hof.z - z) / weit };
+    jettenburg.versetze(spieler);
+    let kehrt = 0, u = 0, v = 0, vorher = { x, z };
+    for (let k = 0; k < 40; k++) {
+      jettenburg.belebe(.05);
+      const o = jettenburg.huehner()[i], du = o.x - vorher.x, dv = o.z - vorher.z;
+      if (du || dv) { if (du * u + dv * v < 0) kehrt++; u = du; v = dv; }
+      vorher = o;
+    }
+    return { x, z, kehrt, abstand: Math.hypot(vorher.x - spieler.x, vorher.z - spieler.z) };
+  }));
+  for (const { x, z, kehrt, abstand: weit } of faelle) {
+    assert.ok(weit > 2.2, 'bei ' + x + ' ' + z + ' nur ' + weit.toFixed(2) + ' m Abstand');
+    assert.ok(kehrt <= 1, 'bei ' + x + ' ' + z + ' kehrt das Huhn ' + kehrt + '-mal um');
+  }
+});
+
 test('kein Huhn hält den Spieler auf', async () => {
   // Der Boden um die Hofmitte ist frei. Der Spieler geht durch ein Huhn hindurch auf sie zu.
   // Kreuzt ein Mensch gerade das Huhn, sperrt er zu Recht. Deshalb zählt der Anteil.

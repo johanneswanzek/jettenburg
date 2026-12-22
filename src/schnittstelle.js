@@ -15,6 +15,11 @@ window.jettenburg={
     kapitel:chapters.map(([erste,titel,lohn])=>({erste,titel,lohn})),
     stationen:Object.fromEntries(Object.entries(errands).map(([s,orte])=>[s,orte.map(o=>({name:o.name,aktion:o.action,x:o.root.position.x,z:o.root.position.z,done:!!o.done,gegenstand:!!o.prop}))])),
     bewohner:villagers.length}),
+  // Lichtsaum in den Augen der Person, wie er zuletzt gezeichnet wurde. Ohne Person null.
+  augenlicht:i=>{
+    const m=villagers[i]?.eyes[0].userData.augenlicht;
+    return m?{x:m.reflex.x,y:m.reflex.y,gewicht:m.reflex.z,blick:m.gaze.toArray(),abstand:m.abstand}:null;
+  },
   // Je Steinform Dreiecke, Längen der Normalen, Radien und Sichtweite.
   bachsteine:()=>[...bachsteine,...kiesel].map(g=>{
     const laengen=k=>{const a=g.attributes[k];return Array.from({length:a.count},(_,i)=>dist(a.getX(i),a.getY(i),a.getZ(i)))};
@@ -112,6 +117,8 @@ window.jettenburg={
       proben:anzahl?[reihe[0],reihe[anzahl-1]].map(({quelle,alter,x,y,z,radius,alpha,abstand})=>({id:quelle.id,alter,x,y,z,radius,alpha,abstand})):[]}},
   // Zahl der Schrecken durch die Glocke und Beginn des letzten.
   schwalben:()=>({schrecks:schwalbenSchrecks,beginn:schwalbenBeginn}),
+  // Stellt Huhn `i` ruhig an eine Stelle.
+  setzeHuhn:(i,x,z)=>stelleHuhn(i,x,z),
   // Wechselt die Lichtstimmung.
   setzeLicht:name=>setzeStimmung(name),
   // Lässt `s` Sekunden Spielzeit verstreichen.
