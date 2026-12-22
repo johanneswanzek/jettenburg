@@ -149,12 +149,12 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo,
   }
   return list
  }
- function blocked(x,z,r,self){
+ function blocked(x,z,r,self,ohne){
   if(dist(player.x-x,player.z-z)<r+.49)return true;
   for(let v of villagers){
    let p=v.root.position;if(dist(p.x-x,p.z-z)<r+.44)return true
   }
-  return folk.some(o=>o!==self&&dist(o.x-x,o.z-z)<r+o.r+.08)
+  return folk.some(o=>o!==self&&o!==ohne&&dist(o.x-x,o.z-z)<r+o.r+.08)
  }
  function init(){
   const all=routes(),paths=all.filter(p=>dist(p.start.x+22,p.start.z+5)<68);
@@ -404,6 +404,20 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo,
   const x=p.x-player.x,z=p.z-player.z;
   return x*sin(player.yaw)-z*cos(player.yaw)>.35*dist(x,z)
  }
+ // Ein laufendes Ballkind hält Abstand zum anderen, aber nur so weit, dass sein Ziel erreichbar bleibt.
+ function nebenKind(o,x,z){
+  const q=o.game.kids.find(k=>k!==o);
+  return dist(x-q.x,z-q.z)>=Math.min(.62,closeTo(o,q),Math.max(.4,closeTo(o.lauf,q)))
+ }
+ // Richtung zum Ziel, um das andere Kind herum. Sonst stünden sich beide auf dem Heimweg im Weg.
+ function umKind(o,dx,dz,dt){
+  const d=dist(dx,dz)||1,s=Math.min(d,o.speed*dt)/d;
+  for(const k of [0,.5,-.5,1,-1,1.6,-1.6,2.2,-2.2]){
+   const u=dx*cos(k)+dz*sin(k),v=dz*cos(k)-dx*sin(k);
+   if(nebenKind(o,o.x+s*u,o.z+s*v)&&!intersects(o.x+s*u,o.z+s*v,.15))return [u,v]
+  }
+  return [dx,dz]
+ }
  function schicke(o,ziel){o.lauf=ziel;o.stuck=0;o.wait=0}
  // Bleibt der Spieler am Rand stehen, spielt ihm Hänschen den Ball zu, nach zwei gemeinsamen Pässen Trine.
  // Ist eine der Strecken versperrt, geschieht nichts.
@@ -414,7 +428,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo,
   game.pause=t+.5;
   const ziel=punktAuf(player,o,.8);
   const frei=(x,z)=>!intersects(x,z,.15)&&!villagers.some(({root:{position:p}})=>dist(p.x-x,p.z-z)<.5)&&!folk.some(q=>q.game!==game&&dist(q.x-x,q.z-z)<.5);
-  if(!streckeFrei(o,ziel,frei)||!streckeFrei(ziel,anderes,frei)||abstandZurStrecke(player,ziel,anderes).d<.35)return;
+  if(!streckeFrei(o,ziel,frei)||!streckeFrei(ziel,anderes,frei)||abstandZurStrecke(player,ziel,anderes).d<(i?.35:.77))return;
   // Steht das Kind selbst zwischen Ziel und dem anderen Kind, macht es nach seinem Schuss einen Schritt zur Seite.
   let seite=null;
   const fuss=abstandZurStrecke(o,ziel,anderes);
@@ -431,7 +445,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo,
  // Zu zweit geht es erst weiter, wenn beide Kinder auf ihren Plätzen stehen und der Ball zwischen ihnen liegt.
  function spielMit(game,dt){
   const {kids,lader,ziel}=game,[trine,hans]=kids,ort=game.ball.root.position,weg=closeTo(player,hans);
-  if(weg>12||kids.some(o=>o.lauf&&o.stuck>4)&&(weg>8||![ort,...kids,trine.platz,hans.platz].some(imBlick))&&!kids.some(o=>blocked(o.platz.x,o.platz.z,o.r,o))){ballspielAus();return}
+  if(weg>12||kids.some(o=>o.lauf&&o.stuck>4)&&(weg>8||![ort,...kids,trine.platz,hans.platz].some(imBlick))&&!kids.some((o,i)=>blocked(o.platz.x,o.platz.z,o.r,o,kids[1-i]))){ballspielAus();return}
   let da=false;
   if(game.flight){
    game.timer=Math.max(0,game.timer-dt);da=fliege(game,game.von,game.nach);
@@ -467,8 +481,10 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo,
   for(const o of game.kids){o.lauf=o.blick=null;o.stuck=0}
  }
  // Bricht das Spiel mit dem Spieler ab: Die Kinder stehen wieder auf ihren Plätzen, Hänschen hat den Ball.
- function ballspielAus(){
-  for(const game of games)if(game.mit){
+ function ballspielAus(neu){
+  for(const game of games){
+   if(neu)game.zusammen=0;
+   if(!game.mit)continue;
    beende(game);game.turn=1;game.timer=1;
    for(const o of game.kids){Object.assign(o,o.platz);o.wave=o.kick=0}
    fliege(game,game.kids[1],game.kids[0])
@@ -517,6 +533,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo,
   if(o.child)o.kick=Math.max(0,o.kick-dt);
   const zu=o.lauf||o.goal;
   let dx=zu.x-o.x,dz=zu.z-o.z,d=dist(dx,dz),a=o.root.rotation.y;
+  if(o.lauf)[dx,dz]=umKind(o,dx,dz,dt);
   let turn=Math.atan2(sin(Math.atan2(dx,dz)-a),cos(Math.atan2(dx,dz)-a));
   let stride=0;
   if(o.wave)turnTo(o,player,dt);
@@ -537,7 +554,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo,
    o.root.rotation.y+=clamp(turn,-dt*3,dt*3);
    if(Math.abs(turn)<.54){
     let s=Math.min(d,o.speed*dt),x=o.x+s*dx/d,z=o.z+s*dz/d;
-    if(!blocked(x,z,o.r,o)&&!intersects(x,z,o.lauf?.15:o.r)){
+    if(o.lauf?!blocked(x,z,o.r,o,o.game.kids.find(q=>q!==o))&&nebenKind(o,x,z)&&!intersects(x,z,.15):!blocked(x,z,o.r,o)&&!intersects(x,z,o.r)){
      o.x=x;o.z=z;stride=s;o.stuck=0
     }else if((o.stuck=(o.stuck||0)+dt)>(o.child?2.3:.65)&&!o.lauf){
      o.goal=o.goal===o.path.start?o.path.end:o.path.start;o.stuck=0;o.wait=rand();

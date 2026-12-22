@@ -502,7 +502,7 @@ function liesStand(){
 function meldeFremd(fremd){fremderStand=fremd;$('fremdHinweis').hidden=!fremd;$('nichtGespeichert').hidden=!fremd||!started}
 // Puts the game into a saved progress, or back to the very beginning without one.
 function setzeStand(f){
- sitz=null;ballspielAus();schwalbenBeginn=null;glockeNeu=false;
+ sitz=null;ballspielAus(true);schwalbenBeginn=null;glockeNeu=false;
  stage=f?f.stage:0;
  for(const [s,sites] of Object.entries(errands))sites.forEach((site,k)=>{
   site.done=+s<stage||+s===stage&&!!f?.done[k];zeigeStation(site,+s)

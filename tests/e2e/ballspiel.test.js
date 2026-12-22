@@ -45,16 +45,16 @@ const zuBall = (kind, ball) => Math.hypot(kind.x - ball[0], kind.z - ball[2]);
 const aufPlaetzen = b => b.kinder.forEach((k, i) => assert.ok(abstand(k, plaetze[i]) < .15, k.name + ' steht ' + abstand(k, plaetze[i]).toFixed(2) + ' m neben dem Platz'));
 
 // Stellt sich an den Rand und wartet auf den Ball. Geht dort jemand vorbei, laden die Kinder nicht ein, dann kommt der nächste Platz dran.
-// Mit bleib wartet der Spieler, wo er gerade steht.
-async function lassDichEinladen({ bleib = false } = {}) {
+// Mit bleib wartet der Spieler, wo er gerade steht, mit orte nur an diesen Plätzen.
+async function lassDichEinladen({ bleib = false, orte = null } = {}) {
   const { zusammen } = await ballspiel(), lader = zusammen > 1 ? TRINE : HAENSCHEN;
   // Alles in einem Aufruf: Zwischen Vorspulen und neuem Standplatz käme sonst die Einladung an den alten.
-  const mit = await spiel.page.evaluate(([i, steh]) => {
+  const mit = await spiel.page.evaluate(([i, steh, orte]) => {
     const p = window.probe, { mit } = p.brunnen();
-    p.plaetze = steh ? [{}] : p.raender(i); p.n = 0; p.seit = -Infinity;
+    p.plaetze = steh ? [{}] : orte || p.raender(i); p.n = 0; p.seit = -Infinity;
     if (!steh) { jettenburg.versetze(p.plaetze[0]); jettenburg.spule(12); }
     return mit;
-  }, [lader, bleib]);
+  }, [lader, bleib, orte]);
   assert.equal(mit, null, 'die Kinder spielen allein');
   const einladung = await warte(() => {
     const p = window.probe, b = p.brunnen(), { t } = jettenburg.zustand();
@@ -158,6 +158,27 @@ test('Ball und Kinder springen nie, am Boden berührt der Ball die Erde', async 
     assert.ok(Math.hypot(b.ball[0] - a.ball[0], b.ball[2] - a.ball[2]) < .5, stelle + ': der Ball springt');
     b.kinder.forEach((k, n) => assert.ok(abstand(k, a.kinder[n]) < .3, stelle + ': ' + k.name + ' springt'));
   }
+});
+
+// Nach der Prüfung der Bilder: belebe() rechnet ohne Bilder weiter, das sähe dort wie ein Sprung aus.
+test('hinter Trine liegen gelassen, versperren sich die Kinder auf dem Heimweg nicht den Weg', async () => {
+  assert.ok((await ballspiel()).zusammen > 1, 'Trine lädt ein');
+  // Trine macht hier Platz und Hänschen kommt bis zu ihr. Danach wollen beide aneinander vorbei nach Hause.
+  const [p, o] = plaetze, d = abstand(p, o), u = { x: (o.x - p.x) / d, z: (o.z - p.z) / d };
+  const orte = [[1.29, .05], [1.29, -.05], [1.6, .1], [1.6, -.1]].map(([weit, quer]) => {
+    const x = p.x - u.x * weit + u.z * quer, z = p.z - u.z * weit - u.x * quer;
+    return { x, z, yaw: Math.atan2(p.x - x, z - p.z), pitch: -.2 };
+  });
+  for (let k = 0; k < 2; k++) {
+    await lassDichEinladen({ orte: orte.slice(2 * k) });
+    await spiel.page.evaluate(({ x, z }) => jettenburg.versetze({ x, z }), { x: p.x - u.x * 5.3, z: p.z - u.z * 5.3 });
+    await wartetAuf('holen');
+    const ende = await spiel.page.evaluate(() => { const b = window.probe.brunnen; for (let s = 0; s < 30 && b().mit; s++) jettenburg.belebe(1); return b(); });
+    assert.equal(ende.mit, null, 'nach 30 s spielen sie wieder allein: ' + JSON.stringify(ende.kinder));
+    aufPlaetzen(ende);
+    await zuZweit();
+  }
+  assert.deepEqual(spiel.protokoll.fehler, []);
 });
 
 test('Agnes als Auftragsziel geht in der Blickmitte vor. Ein Kartensprung bricht das Spiel ab', async () => {
