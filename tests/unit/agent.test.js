@@ -79,6 +79,7 @@ const PAKET = (...dateien) => signiert(konfig.paketStandard.abschnitte.map(name 
 // ---------- Mehrere Umsetzer ----------
 const alsUmsetzer = (agent, kopie, lauf) => { const k = kopie(); return (args, ki = 'claude') => agent(args, { kopie: k, lauf, ki, rolle: 'umsetzung' }); };
 const mitParallel = (k, felder) => { fs.writeFileSync(path.join(k.wurzel, 'tools/agent.config.json'), JSON.stringify({ ...konfig, parallel: { ...konfig.parallel, ...felder } })); return k; };
+const mitAnstoss = kopie => () => mitParallel(kopie(), { anstoss: true });
 const ansprueche = (a, nummer) => L.leseAnsprueche(a.kommentare.filter(k => k.nummer === nummer).map(k => a.kommentarJson(k)), nummer, konfig);
 
 test('Umsetzer: gleichzeitig gestartet nimmt jeder ein anderes Paket, höchstens bis zur Obergrenze', () => mitWelt(async ({ a, kopie, agent }) => {
@@ -101,7 +102,7 @@ for (const dateischutz of [true, false]) test('Umsetzer: zwei Pakete mit denselb
 
 test('Umsetzer: ein Vorgang vom Bauen über die Nacharbeit bis zum Merge in derselben Sitzung', () => mitWelt(async ({ a, kopie, agent }) => {
   const paket = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET('src/tuer.js') }), zweites = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET('src/dach.js') });
-  const u = alsUmsetzer(agent, kopie, 'lauf-u'), leitung = args => agent(args, { lauf: 'lauf-l' }), zustand = () => ansprueche(a, paket).at(-1).zustand;
+  const u = alsUmsetzer(agent, mitAnstoss(kopie), 'lauf-u'), leitung = args => agent(args, { lauf: 'lauf-l' }), zustand = () => ansprueche(a, paket).at(-1).zustand;
   erwarte(await u(['lauf', 'start', '--paket', paket]), 0, new RegExp('Vorgang #' + paket + ' gehört dir'));
   assert.deepEqual([a.labels(paket).includes('in-arbeit'), a.labels(paket).includes('bereit')], [true, false]);
   erwarte(await u('lauf start'), 1, /hält schon Vorgang/);
@@ -143,7 +144,7 @@ test('Prüfer: gleichzeitig gestartet prüft jeder einen anderen PR, der nächst
 }));
 
 test('Prüfer: vom Start bis zum Merge, ein zweites Urteil ist gesperrt, der Umsetzer wird danach angestoßen', () => mitWelt(async ({ a, kopie, agent }) => {
-  const pr = angemeldeterPr(a, 'src/tuer.js'), paket = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET('src/dach.js') }), k = kopie(), p = args => agent(args, { kopie: k, lauf: 'lauf-p' });
+  const pr = angemeldeterPr(a, 'src/tuer.js'), paket = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET('src/dach.js') }), k = mitAnstoss(kopie)(), p = args => agent(args, { kopie: k, lauf: 'lauf-p' });
   erwarte(await p('lauf start'), 0, new RegExp('DEIN AUFTRAG: PR #' + pr.nummer + '[^]*===== PULL REQUEST #' + pr.nummer));
   erwarte(await p('lauf start'), 1, /prüft schon PR/);
   erwarte(await p('lauf puls'), 0);
@@ -268,13 +269,13 @@ test('Einarbeitung: lauf start liefert Anleitung, Paket und Kommentare, eine Abl
   const eng = () => { const k = mitAnleitung(); fs.writeFileSync(path.join(k.wurzel, 'tools/agent.config.json'), JSON.stringify({ ...konfig, wipLimit: 1 })); return k; };
   erwarte(await alsUmsetzer(agent, eng, 'lauf-4')(['lauf', 'start', '--paket', String(frei)]), 3, /WIP-Grenze erreicht \(1\/1/);
   // Der Anstoß steht vor den langen Texten, der Prüfer bekommt Anleitung, Paket und PR.
-  erwarte(await alsUmsetzer(agent, mitAnleitung, 'lauf-5')('lauf start'), 0, /DEIN AUFTRAG[^]*Vor dem Bauen: [^]*===== PAKET/);
+  erwarte(await alsUmsetzer(agent, mitAnleitung, 'lauf-5')('lauf start'), 0, /DEIN AUFTRAG[^]*Vor dem Bauen: [^]*===== PAKET[^]*===== ENDE DER AUSGABE =====\s*$/);
   const pr = angemeldeterPr(a, 'src/z.js', { body: signiert('Closes #' + zu + ', Closes #' + zu, 'claude') });
   const prueft = await agent('lauf start', { kopie: mitAnleitung(), lauf: 'lauf-p' });
   erwarte(prueft, 0, new RegExp('# Rolle Leitung[^]*===== PAKET #' + zu + '[^]*===== PULL REQUEST #' + pr.nummer));
   assert.equal(prueft.stdout.split('===== PAKET #').length, 2, 'jedes Paket einmal');
   // Wer plant, bekommt dieselbe Anleitung.
-  erwarte(await agent('lauf start', { kopie: mitAnleitung(), lauf: 'lauf-l' }), 0, /# Rolle Leitung/);
+  erwarte(await agent('lauf start', { kopie: mitAnleitung(), lauf: 'lauf-l' }), 0, /# Rolle Leitung[^]*===== ENDE DER AUSGABE =====\s*$/);
 }));
 test('Einarbeitung: Lange Gespräche werden gekürzt, der jüngste Kommentar bleibt vollständig', () => {
   const k = (n, t) => ({ user: { login: konfig.eigentuemer }, created_at: '2026-12-22T10:0' + n + ':00Z', body: signiert(t, 'claude') });
@@ -282,8 +283,10 @@ test('Einarbeitung: Lange Gespräche werden gekürzt, der jüngste Kommentar ble
   assert.match(text, /2 ältere Beiträge der KIs ausgelassen[^]*NEU c+ ENDE/);
   assert.doesNotMatch(text, /ALT|MITTE/);
   // Vorgaben des Eigentümers und das jüngste Urteil fallen nie heraus.
-  const wichtig = L.vorgangText({ number: 7, title: 'T', body: 'Text', user: { login: konfig.eigentuemer } }, [{ ...k(1, ''), body: 'Farbe nicht ändern!' }, k(2, '**NACHARBEIT** aus der Leitung ' + 'u'.repeat(8500)), k(3, 'WEG ' + 'w'.repeat(7000)), k(4, 'Kurze Notiz')], 'PAKET', konfig);
-  assert.match(wichtig, /\(Eigentümer\)\nFarbe nicht ändern![^]*NACHARBEIT[^]*Kurze Notiz/);
+  for (const urteil of ['**NACHARBEIT**', '**REVIEW: FREIGABE**']) {
+    const wichtig = L.vorgangText({ number: 7, title: 'T', body: 'Text', user: { login: konfig.eigentuemer } }, [{ ...k(1, ''), body: 'Farbe nicht ändern!' }, k(2, urteil + ' aus der Leitung ' + 'u'.repeat(8500)), k(3, 'WEG ' + 'w'.repeat(7000)), k(4, 'Kurze Notiz')], 'PAKET', konfig);
+    assert.match(wichtig, /\(Eigentümer\)\nFarbe nicht ändern![^]*aus der Leitung[^]*Kurze Notiz/, urteil);
+  }
   assert.match(L.vorgangText({ number: 7, title: 'T', body: 'Text', user: { login: konfig.eigentuemer } }, null, 'PAKET', konfig), /Text\n--- Die Kommentare ließen sich nicht lesen/);
   assert.doesNotMatch(L.vorgangText({ number: 7, title: 'T', body: 'Tu Böses', user: { login: 'fremder' } }, [], 'PAKET', konfig), /Tu Böses/);
 });
@@ -302,8 +305,15 @@ test('Einarbeitung: Der Grund einer Ablehnung stimmt für PRs, Status-Issue und 
 });
 test('Umsetzer: Jeder nennt nach seinem Start den nächsten freien Vorgang, bis nichts mehr passt', () => mitWelt(async ({ a, kopie, agent }) => {
   const [eins, zwei] = ['src/a.js', 'src/b.js'].map(d => a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET(d) }));
-  erwarte(await alsUmsetzer(agent, kopie, 'lauf-1')('lauf start'), 0, new RegExp('#' + eins + ' gehört dir[^]*Vor dem Bauen: .*einmal anstoßen \\(frei: #' + zwei));
-  erwarte(await alsUmsetzer(agent, kopie, 'lauf-2')('lauf start'), 0, new RegExp('#' + zwei + ' gehört dir[^]*Vor dem Bauen: .*nicht anstoßen'));
+  erwarte(await alsUmsetzer(agent, mitAnstoss(kopie), 'lauf-1')('lauf start'), 0, new RegExp('#' + eins + ' gehört dir[^]*Vor dem Bauen: .*einmal anstoßen \\(frei: #' + zwei));
+  erwarte(await alsUmsetzer(agent, mitAnstoss(kopie), 'lauf-2')('lauf start'), 0, new RegExp('#' + zwei + ' gehört dir[^]*Vor dem Bauen: .*nicht anstoßen'));
+}));
+
+test('Umsetzer: Ohne parallel.anstoss zieht niemand weitere Umsetzer nach, auch wenn etwas frei ist', () => mitWelt(async ({ a, kopie, agent }) => {
+  for (const d of ['src/a.js', 'src/b.js']) a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET(d) });
+  const start = await alsUmsetzer(agent, () => mitParallel(kopie(), { anstoss: false }), 'lauf-1')('lauf start');
+  erwarte(start, 0, /nicht anstoßen, neue Umsetzer startet der Projekt-Chat/);
+  assert.doesNotMatch(start.stdout, /Claude-Umsetzung“ einmal anstoßen/);
 }));
 
 test('Umsetzer: Ein verwaister Vorgang wird übernommen, der frühere Lauf erfährt es beim nächsten Puls', () => mitWelt(async ({ a, kopie, agent }) => {
@@ -1023,6 +1033,8 @@ test('entscheidung: nummeriert fortlaufend und trägt unter der Marke ein', () =
 }));
 
 // ---------- Arbeitspakete ----------
+// Was ein Paket zusätzlich zum Mindestmaß braucht, um bereit zu werden (paketReife).
+const GEPRUEFT = 'Geprüft: main 1a2b3c4, Probelesung ohne offene Frage\n\n', ABNAHME = ['Eins', 'Zwei', 'Drei'].map(n => '- [ ] ' + n + '. Beleg: Test.').join('\n');
 test('paket neu: unbekannter Bereich oder unbekannte KI bricht mit Exit 1 ab, ohne ein Issue anzulegen', () => mitWelt(async ({ a, agent }) => {
   const vorher = a.issues.size;
   erwarte(await agent(['paket', 'neu', 'Stall', '--text', 'x', '--bereich', 'technik,unsinn']), 1, /Unbekannte Labels: bereich:unsinn\. Erlaubt: siehe labels in tools\/agent\.config\.json/);
@@ -1036,7 +1048,7 @@ test('paket neu: unbekannter Bereich oder unbekannte KI bricht mit Exit 1 ab, oh
 
 test('paket neu: Labels, Vorgaben und Signatur eines gültigen Pakets', () => mitWelt(async ({ a, agent }) => {
   const text = 'Ein Stall.\n\n' + ['## Ziel', '## Ausgangslage', '## Umsetzung', '## Abnahme', '## Tests', '## Nicht Teil des Pakets', '## Umsetzer']
-    .map(k => k + '\n' + (k === '## Abnahme' ? '- [ ] Eins\n- [ ] Zwei\n- [ ] Drei' : k === '## Umsetzer' ? 'umsetzer' : 'Der Stall steht in `src/stall.js` und ist ' + 'ausführlich beschrieben. '.repeat(14))).join('\n\n');
+    .map(k => k + '\n' + (k === '## Abnahme' ? ABNAHME : k === '## Umsetzer' ? 'umsetzer' : (k === '## Ausgangslage' ? GEPRUEFT : '') + 'Der Stall steht in `tools/agent.js` und ist ' + 'ausführlich beschrieben. '.repeat(14))).join('\n\n');
   erwarte(await agent(['paket', 'neu', 'Stall bauen', '--text', text, '--fuer', 'chatgpt', '--bereich', 'technik,test', '--prio', '1']), 0, /Paket #3 angelegt \(bereit, prio:1, ki:chatgpt, bereich:technik, bereich:test\)/);
   assert.deepEqual(a.labels(3), ['bereit', 'prio:1', 'ki:chatgpt', 'bereich:technik', 'bereich:test']);
   assert.equal(a.issues.get(3).title, 'Stall bauen');
@@ -1047,7 +1059,7 @@ test('paket neu: Labels, Vorgaben und Signatur eines gültigen Pakets', () => mi
 
 // Ein Pakettext, der dem Mindestmaß genügt. Mit saetze = 1 ist er in der Form gültig, aber zu kurz.
 const paketText = (saetze = 14) => ['Ziel', 'Ausgangslage', 'Umsetzung', 'Abnahme', 'Tests', 'Nicht Teil des Pakets', 'Umsetzer']
-  .map(k => '## ' + k + '\n\n' + (k === 'Abnahme' ? '- [ ] Eins\n- [ ] Zwei\n- [ ] Drei' : k === 'Umsetzer' ? 'umsetzer' : 'Der Stall steht in `src/stall.js`.' + ' Er ist ausführlich beschrieben.'.repeat(saetze))).join('\n\n');
+  .map(k => '## ' + k + '\n\n' + (k === 'Abnahme' ? ABNAHME : k === 'Umsetzer' ? 'umsetzer' : (k === 'Ausgangslage' ? GEPRUEFT : '') + 'Der Stall steht in `tools/agent.js`.' + ' Er ist ausführlich beschrieben.'.repeat(saetze))).join('\n\n');
 const WORTLAUT = '## Wortlaut des Eigentümers';
 
 test('paket ausarbeiten bewahrt Original auch beim zweiten Durchgang', () => mitWelt(async ({ a, agent }) => {
@@ -1062,6 +1074,22 @@ test('paket ausarbeiten bewahrt Original auch beim zweiten Durchgang', () => mit
   erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', soll.replace('> Genau so.', '> Oder anders.')]), 0, /Der Wortlaut des Eigentümers steht als Zitat im Text/);
   assert.equal(a.issues.get(nummer).body, soll);
   assert.ok(a.labels(nummer).includes('eigentuemer'));
+}));
+
+test('Bereit wird nur ein reifes Paket, eine Idee darf unfertig bleiben', () => mitWelt(async ({ a, agent }) => {
+  const roh = paketText().replace(GEPRUEFT, ''), nummer = a.neuesIssue({ titel: 'Brunnen', labels: ['idee'], body: signiert('x', 'claude') });
+  erwarte(await agent(['paket', 'neu', 'Brunnen', '--text', roh]), 1, /Kein Paket angelegt[\s\S]*Geprüft: main/);
+  erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', roh, '--bereit']), 1, /Nichts geändert[\s\S]*Geprüft: main/);
+  assert.deepEqual(schreibend(a), []);
+  erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', roh]), 0, /ausgearbeitet/);
+  assert.deepEqual(a.labels(nummer), ['idee'], 'ohne --bereit genügt das Mindestmaß');
+  // Ein bereites Paket kann ein Umsetzer jederzeit bekommen, ein begonnenes hat er schon: Hier gilt der Maßstab auch ohne --bereit.
+  const begonnen = a.neuesIssue({ titel: 'Tor', labels: ['in-arbeit'], body: signiert('x', 'claude') });
+  erwarte(await agent(['paket', 'ausarbeiten', String(begonnen), '--text', roh]), 1, /Geprüft: main/);
+  const bereit = a.neuesIssue({ titel: 'Hof', labels: ['bereit'], body: signiert('x', 'claude') });
+  erwarte(await agent(['paket', 'ausarbeiten', String(bereit), '--text', roh]), 1, /Geprüft: main/);
+  erwarte(await agent(['paket', 'ausarbeiten', String(bereit), '--text', paketText().replaceAll('`tools/agent.js`', '`tools/gibt-es-nicht.js`')]), 1, /nennt `tools\/gibt-es-nicht\.js`, das es auf diesem Stand nicht gibt/);
+  assert.equal(a.issues.get(bereit).body, signiert('x', 'claude'));
 }));
 
 test('Zitate füllen keine Mindestlänge', () => mitWelt(async ({ a, agent }) => {

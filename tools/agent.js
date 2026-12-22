@@ -195,9 +195,12 @@ async function laufStart() {
   console.log('');
   await lagebild(ki, r);
   if (!angegeben) console.log('\nKeine Rolle angegeben, es gilt leitung.');
+  console.log(SCHLUSS);
 }
 
 // ---------- Einarbeitung ----------
+// Die letzte Zeile jedes gelungenen Starts. Fehlt sie, hat die Sitzung die Ausgabe abgeschnitten.
+const SCHLUSS = '\n===== ENDE DER AUSGABE =====';
 // Die Anleitung der Rolle steht nur in docs/rollen/ und kommt erst mit der Arbeit: Wer nichts bekommt, liest sie nicht.
 function zeigeAnleitung(r) {
   const datei = 'docs/rollen/' + r + '.md';
@@ -208,7 +211,7 @@ function zeigeAnleitung(r) {
 async function zeigeVorgang(nummer, art) {
   const pfade = ['/issues/' + nummer + '/comments', ...(art === 'PULL REQUEST' ? ['/pulls/' + nummer + '/reviews', '/pulls/' + nummer + '/comments'] : [])];
   const [vorgang, listen] = await Promise.all([still(() => api('GET', R + '/issues/' + nummer)), still(() => Promise.all(pfade.map(p => alle(R + p))))]);
-  if (!vorgang) return console.log('\n' + art + ' #' + nummer + ' ließ sich nicht lesen. Vor dem nächsten Schritt nachholen: gh api ' + R + '/issues/' + nummer + ' --jq .body   (Kommentare: ' + R + '/issues/' + nummer + '/comments)');
+  if (!vorgang) return console.log('\n' + art + ' #' + nummer + ' ließ sich nicht lesen. Vor dem nächsten Schritt nachholen: gh api ' + R + '/issues/' + nummer + ' --jq .body   (Kommentare: ' + R + '/issues/' + nummer + '/comments --paginate)');
   console.log('\n' + L.vorgangText(vorgang, listen && listen.flat().filter(k => k.body).map(k => ({ ...k, created_at: k.created_at || k.submitted_at })), art, konfig));
 }
 
@@ -249,6 +252,7 @@ async function pruefungStart(ki, lauf, planung) {
     // Der Prüfer braucht den PR und die Abnahme des Pakets.
     for (const n of new Set(lage.prs.find(p => p.nummer === a.nummer)?.schliesst.filter(n => lage.issues.some(i => i.nummer === n && !i.extern)))) await zeigeVorgang(n, 'PAKET');
     await zeigeVorgang(a.nummer, 'PULL REQUEST');
+    console.log(SCHLUSS);
     return true;
   }
   return false;
@@ -326,6 +330,7 @@ async function umsetzungStart(ki, wunsch) {
     // Die Texte stehen am Ende: Schneidet die Sitzung eine lange Ausgabe ab, bleiben Auftrag und Anstoß erhalten.
     if (paket) await zeigeVorgang(nummer, 'PAKET');
     if (pr) await zeigeVorgang(pr.nummer, 'PULL REQUEST');
+    console.log(SCHLUSS);
     return;
   }
   ende(3, 'Kein Vorgang bekommen, andere Umsetzer waren jedes Mal schneller: ' + [...gescheitert.values()].join('. ') + '. Diesen Lauf sofort beenden.');
@@ -363,6 +368,8 @@ async function aendereAnspruchJetzt(ki, lauf, nummer, felder, gilt = () => true,
 // Was ist nach diesem Schritt anzustoßen? Die Leitung prüft, weitere Umsetzer starten nur, wenn Platz und passende Arbeit da sind.
 // Immer nur einer: Jeder neue Umsetzer stößt nach seinem Start den nächsten an. So füllen sich alle Plätze ohne Läufe, die leer ausgehen.
 async function anstossHinweis(ki, gelesen) {
+  // Neue Umsetzer startet dann der Projekt-Chat: Läufe der geplanten Aufgabe nehmen im Projekt nicht das eingestellte Modell.
+  if (!konfig.parallel.anstoss) return '„Jettenburg · Claude-Umsetzung“ nicht anstoßen, neue Umsetzer startet der Projekt-Chat.';
   const lage = gelesen || await still(sammleLage);
   if (!lage || lage.umsetzerLuecke) return 'Freie Vorgänge ließen sich nicht lesen. Einmal `lagebild` holen und „Jettenburg · Claude-Umsetzung“ einmal anstoßen, wenn „Startbar“ etwas nennt.';
   const wahl = L.startbar(lage, ki, konfig);
@@ -683,6 +690,9 @@ async function lagebild(ki, r) {
 }
 
 // ---------- Arbeitspakete ----------
+// Maßgeblich ist der im Paket genannte Commit. Kennt ihn dieser Klon nicht, zählt der Arbeitsbaum.
+const gibtEs = (datei, commit) => commit && git('rev-parse', '--verify', '--quiet', commit + '^{commit}') ? !!git('cat-file', '-t', commit + ':' + datei) : fs.existsSync(path.join(WURZEL, datei));
+const reife = inhalt => L.paketReife(inhalt, konfig, gibtEs);
 async function paketNeu(titel) {
   if (!titel) ende(1, 'Titel fehlt: paket neu "Titel" --text "…" [--fuer claude|chatgpt] [--bereich technik] [--prio 2] [--idee|--frage]');
   const ki = ich(), labels = opt.frage ? ['frage-an-eigentuemer'] : [opt.idee ? 'idee' : 'bereit', 'prio:' + (['1', '2', '3'].includes(String(opt.prio)) ? opt.prio : 2)];
@@ -695,7 +705,7 @@ async function paketNeu(titel) {
   // Ein bereites Paket muss ohne Rückfrage umsetzbar sein. Die Prüfung steht vor jedem Aufruf von GitHub: Bei Lücken entsteht nichts.
   const inhalt = text();
   if (!opt.idee && !opt.frage) {
-    const luecken = L.paketLuecken(inhalt, konfig);
+    const luecken = [...L.paketLuecken(inhalt, konfig), ...reife(inhalt)];
     if (luecken.length) ende(1, 'Kein Paket angelegt. Der Text genügt dem Paket-Standard nicht:\n' + liste(luecken) +
       '\nVorlage und Maßstab: docs/PAKETVORLAGE.md. Ein unfertiger Gedanke wird mit --idee angelegt und später mit paket ausarbeiten gefüllt.');
   }
@@ -720,7 +730,8 @@ async function paketAusarbeiten(nummer) {
   if (issue.state !== 'open') ende(1, '#' + nummer + ' ist geschlossen.');
   if (issue.pull_request) ende(1, '#' + nummer + ' ist ein Pull Request, kein Paket.');
   if (issue.user.login !== konfig.eigentuemer) ende(1, '#' + nummer + ' stammt von einem fremden Konto. Solche Issues werden nicht überschrieben. Bei Bedarf ein eigenes Paket anlegen und darauf verweisen.');
-  const neu = text(), luecken = L.paketLuecken(neu, konfig);
+  // Reif sein muss der Text, sobald ihn ein Umsetzer bekommen kann oder schon hat.
+  const neu = text(), luecken = [...L.paketLuecken(neu, konfig), ...(opt.bereit || labelNamen(issue).some(l => ['bereit', 'in-arbeit'].includes(l)) ? reife(neu) : [])];
   if (luecken.length) ende(1, 'Nichts geändert. Der neue Text genügt dem Paket-Standard nicht:\n' + liste(luecken) + '\nVorlage und Maßstab: docs/PAKETVORLAGE.md.');
   // Mitgelieferte Zitate sind nicht die Arbeit der Ausarbeitung. Ohne sie muss der Text ebenso genügen.
   const eigene = L.paketLuecken(L.ohneWortlaut(neu), konfig);

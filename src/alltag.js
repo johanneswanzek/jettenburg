@@ -179,6 +179,9 @@ function handwerk(){
  region='core'
 }
 const earthBed=new T.MeshStandardMaterial({map:stone.map,roughness:.97});
+// Beginn des letzten Schrecks in `sceneTime`. Gezählt wird nur für die Tests.
+let schwalbenBeginn=null,schwalbenSchrecks=0;
+function schwalbenSchreck(){schwalbenBeginn=sceneTime;schwalbenSchrecks++}
 function schwalben(){
  const pos=[],geometry=new T.BufferGeometry(),birds=small?7:15;
  for(let i=0;i<birds;i++)for(let j of [-1,1]){
@@ -190,11 +193,13 @@ function schwalben(){
  mesh.frustumCulled=false;scene.add(mesh);
  animated.push(t=>{
   for(let i=0;i<birds;i++){
-   let f=t*(.22+.049*(i%4))+i*1.37,u=21+4*(i%5),cx=i%3===0?9:-28,cz=i%3===0?32:-14;
-   let x=cx+u*sin(f),z=cz+.77*u*cos(f),y=14+(i%4)*2+3.1*sin(1.7*f),flap=sin(29*t+i)*clamp(1.2+1.4*cos(2*t+i),.04,1);
+   const p=flugpose(i,t,schwalbenBeginn,{klein:small,ruhig:still.matches}),co=cos(p.richtung),si=sin(p.richtung),nc=cos(p.neigung),ns=sin(p.neigung);
+   // Die übrigen Vögel liegen fest ein wenig in der Kurve. Am Turm ergibt sich die Schräglage aus der Bahn.
+   const schraeg=turmNummer(i,small)<0?.31:0;
    for(let j=i*24;j<(i+1)*24;j++){
-    let a=pos[j*3],b=pos[j*3+1],c=pos[j*3+2],h=b-.31*a+Math.max(0,Math.abs(a)-.088)*flap*.81;
-    attr.setXYZ(j,x+c*cos(f)-a*sin(f),y+h,z-c*sin(f)-a*cos(f))
+    let a=pos[j*3],b=pos[j*3+1],c=pos[j*3+2],h=b-schraeg*a+Math.max(0,Math.abs(a)-.088)*p.schlag*.81,q=a*nc+h*ns;
+    h=h*nc-a*ns;
+    attr.setXYZ(j,p.x+c*co-q*si,p.y+h,p.z-c*si-q*co)
    }
   }
   attr.needsUpdate=true

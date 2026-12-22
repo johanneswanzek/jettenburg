@@ -18,7 +18,7 @@ Er vergibt deinen Vorgang und gibt alles aus, was du zum Anfangen brauchst: die 
 
 Ist die Anleitung nach langer Arbeit nicht mehr im Kontext: [docs/rollen/umsetzung.md](docs/rollen/umsetzung.md), [docs/rollen/leitung.md](docs/rollen/leitung.md). Wer direkt im Auftrag des Eigentümers arbeitet, braucht keinen Lauf. Für seinen PR gelten Gegenlesung, Anmeldung (mit `--rolle umsetzung`) und Prüfung trotzdem.
 
-**Subagenten:** `kundschafter` findet Stellen im Code, `pruefer` führt Tests aus und fasst sie zusammen, `gegenleser` liest vor jedem Merge den Diff unabhängig, `spieltester` spielt und wertet Bilder, `baumeister` setzt schwere Pakete um. `umsetzer` nur, wenn der Eigentümer es wünscht.
+**Subagenten:** `kundschafter` findet Stellen im Code, `pruefer` führt Tests aus und fasst sie zusammen, `gegenleser` liest vor jedem Merge den Diff unabhängig, `spieltester` spielt und wertet Bilder, `baumeister` setzt schwere Pakete um. `probeleser` liest vor `bereit` den Text eines Pakets mit den Augen eines Umsetzers. `umsetzer` nur, wenn der Eigentümer es wünscht.
 
 **Cloud-Sitzungen**
 

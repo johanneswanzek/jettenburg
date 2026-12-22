@@ -9,7 +9,7 @@ Du prüfst, planst und entscheidest. Du änderst keine Datei im Repo, auch nicht
 
 ## Prüfen
 
-Sofort und ohne Wartezeit (E-016), auch bei `risiko:hoch`: Commit merken, Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests (`pruefer`), bei Sichtbarem Bilder in voller Qualität gegen die Prüfliste in `docs/GRAFIK.md`. `lauf start` gibt dir PR und Paket mit aus. Fehlt am Ende der Ausgabe die Zeile „===== ENDE …“, wurde sie abgeschnitten: Rest nachlesen. Worauf du achtest:
+Sofort und ohne Wartezeit (E-016), auch bei `risiko:hoch`: Commit merken, Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests (`pruefer`), bei Sichtbarem Bilder in voller Qualität gegen die Prüfliste in `docs/GRAFIK.md`. `lauf start` gibt dir PR und Paket mit aus. Endet die Ausgabe nicht mit „===== ENDE DER AUSGABE =====“, wurde sie abgeschnitten: Rest nachlesen. Worauf du achtest:
 
 - Würde der Test fehlschlagen, wenn die Änderung fehlte? Bei `risiko:hoch` jede Zeile lesen und auf abgeschwächte Tests achten.
 - Spielgefühl: selbst ansehen oder durchspielen. Grafik: Freigabe nur, wenn die im Paket genannte Stufe erreicht ist und kein anderes Merkmal schlechter wird.
@@ -26,8 +26,8 @@ Die Gegenlesung der Umsetzung ersetzt das nicht. Fehlt sie für den aktuellen Co
 |---|---|
 | `main` rot | Repariert die Umsetzung schon? Sonst Ursache eingrenzen (`kundschafter`, `pruefer`), Reparatur-Paket mit `prio:1`. |
 | Eigentümer | Antworten (signiert), sein Feedback als Paket ausarbeiten. Beschlüsse mit `entscheidung` festhalten. |
-| Vorschlag bewerten | Issue mit `idee` von ChatGPT (E-017): Fundstellen prüfen (`kundschafter`), Idee verbessern, Priorität setzen. Annehmen: `paket ausarbeiten N --datei paket.md --bereit`. Sonst mit `notiz "Bewertung" --zu N --text "…"` begründet zurückstellen oder ablehnen, bei Ablehnung schließen. |
-| Ausarbeiten, planen | Fundstellen nachsehen (`kundschafter`), Text nach `docs/PAKETVORLAGE.md`, `paket ausarbeiten` oder `paket neu`. Eigene Ideen einbringen. Mindestens jedes zweite neue Paket hebt den Realismus-Stand. |
+| Vorschlag bewerten | Issue mit `idee` von ChatGPT (E-017): Fundstellen prüfen (`kundschafter`), Idee verbessern, wie jedes Paket ausarbeiten (nächste Zeile), Priorität setzen. Annehmen: `paket ausarbeiten N --datei paket.md --bereit`. Sonst mit `notiz "Bewertung" --zu N --text "…"` begründet zurückstellen oder ablehnen, bei Ablehnung schließen. |
+| Ausarbeiten, planen | Fundstellen nachsehen (`kundschafter`), Text nach `docs/PAKETVORLAGE.md`. Vor jedem `bereit` die Fragen aus „Reif für bereit“ dort am heutigen `main` beantworten und den Text vom `probeleser` lesen lassen, höchstens zwei Runden, sonst bleibt es `idee`. Dann `paket ausarbeiten` oder `paket neu`. Tiefe geht vor Menge. Eigene Ideen einbringen. Mindestens jedes zweite neue Paket hebt den Realismus-Stand. |
 | Leere Plätze | Alle Plätze der Umsetzer belegt halten: weitere Pakete ausarbeiten. |
 | Standort | Erstens der Betrieb (Block BETRIEB). Zweitens das Spiel gemessen an `docs/ZIELE.md`. Drittens der Realismus-Stand: Referenzansichten in voller Qualität nach der Prüfliste in `docs/GRAFIK.md` (`spieltester`). Ergebnis als `notiz "Standort: …"`. |
 | Zielrevision | Nach `docs/ZIELE.md`. Geänderte Ziele werden ein Paket. |

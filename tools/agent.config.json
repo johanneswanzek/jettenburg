@@ -15,7 +15,8 @@
   "pruefer": "claude",
   "wipLimit": 25,
   "parallel": {
-    "umsetzer": 20,
+    "umsetzer": 12,
+    "anstoss": false,
     "antwortMinuten": 60,
     "dateischutz": false,
     "sammelstellen": ["index.html", "src/spiel.js", "src/schnittstelle.js", "werkstatt/offline.js", "docs/ARCHITEKTUR.md", "docs/TESTEN.md", "docs/ZIELE.md", "Quellen.txt", "tests/static/struktur.test.js"]

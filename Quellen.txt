@@ -95,6 +95,8 @@ Laufbrunnen in der Brunnenstraße, eigenes Modell mit eigenen Texturen für Jett
 https://www.blender.org/
 
 Three.js r160, MIT. Siehe vendor/THREE-LICENSE.txt.
+Arbeitsanweisung „Ponytail“ für die Umsetzer (kein Bestandteil des Spiels), DietrichGebert, MIT. Stand c01848810e995f356b91dfcf5d1d24fa8c5dda67, nur skills/ponytail/SKILL.md, mit eigenem Vorspann. Siehe .claude/skills/ponytail/LICENSE.
+https://github.com/DietrichGebert/ponytail
 Schriften Cinzel und Alegreya, SIL Open Font License. Siehe assets/fonts/cinzel-OFL.txt und assets/fonts/alegreya-OFL.txt.
 
 Vier Kinderrollen und sechs Begrüßungen für die Passanten wurden mit ElevenLabs v4 aus eigens geschriebenen Texten erzeugt, lokal bearbeitet und im Spiel räumlich abgemischt. Für Hänschen Beck wurde die Stimme Manni verwendet.
