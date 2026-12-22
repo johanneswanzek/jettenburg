@@ -127,7 +127,7 @@ test('Umsetzer: ein Vorgang vom Bauen über die Nacharbeit bis zum Merge in ders
 
 // ---------- Mehrere Prüfer ----------
 const pruefungen = (a, nummer) => L.leseAnsprueche(a.kommentare.filter(k => k.nummer === nummer).map(k => a.kommentarJson(k)), nummer, konfig, 'leitung');
-const angemeldeterPr = (a, datei) => { const pr = a.neuerPr({ ki: 'claude', labels: ['ki:claude', 'review:claude'], dateien: [datei] }); a.gegenlesung(pr.nummer); return pr; };
+const angemeldeterPr = (a, datei, felder = {}) => { const pr = a.neuerPr({ ki: 'claude', labels: ['ki:claude', 'review:claude'], dateien: [datei], ...felder }); a.gegenlesung(pr.nummer); return pr; };
 
 test('Prüfer: gleichzeitig gestartet prüft jeder einen anderen PR, der nächste Lauf plant, der übernächste endet', () => mitWelt(async ({ a, kopie, agent }) => {
   const prs = [1, 2, 3].map(i => angemeldeterPr(a, 'src/p' + i + '.js').nummer), kopien = [0, 1, 2, 3, 4].map(() => kopie());
@@ -267,7 +267,13 @@ test('Einarbeitung: lauf start liefert Anleitung, Paket und Kommentare, eine Abl
   const frei = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET('src/c.js') });
   const eng = () => { const k = mitAnleitung(); fs.writeFileSync(path.join(k.wurzel, 'tools/agent.config.json'), JSON.stringify({ ...konfig, wipLimit: 1 })); return k; };
   erwarte(await alsUmsetzer(agent, eng, 'lauf-4')(['lauf', 'start', '--paket', String(frei)]), 3, /WIP-Grenze erreicht \(1\/1/);
-  // Die Leitung bekommt ihre eigene Anleitung.
+  // Der Anstoß steht vor den langen Texten, der Prüfer bekommt Anleitung, Paket und PR.
+  erwarte(await alsUmsetzer(agent, mitAnleitung, 'lauf-5')('lauf start'), 0, /DEIN AUFTRAG[^]*Vor dem Bauen: [^]*===== PAKET/);
+  const pr = angemeldeterPr(a, 'src/z.js', { body: signiert('Closes #' + zu + ', Closes #' + zu, 'claude') });
+  const prueft = await agent('lauf start', { kopie: mitAnleitung(), lauf: 'lauf-p' });
+  erwarte(prueft, 0, new RegExp('# Rolle Leitung[^]*===== PAKET #' + zu + '[^]*===== PULL REQUEST #' + pr.nummer));
+  assert.equal(prueft.stdout.split('===== PAKET #').length, 2, 'jedes Paket einmal');
+  // Wer plant, bekommt dieselbe Anleitung.
   erwarte(await agent('lauf start', { kopie: mitAnleitung(), lauf: 'lauf-l' }), 0, /# Rolle Leitung/);
 }));
 test('Einarbeitung: Lange Gespräche werden gekürzt, der jüngste Kommentar bleibt vollständig', () => {
@@ -276,8 +282,8 @@ test('Einarbeitung: Lange Gespräche werden gekürzt, der jüngste Kommentar ble
   assert.match(text, /2 ältere Beiträge der KIs ausgelassen[^]*NEU c+ ENDE/);
   assert.doesNotMatch(text, /ALT|MITTE/);
   // Vorgaben des Eigentümers und das jüngste Urteil fallen nie heraus.
-  const wichtig = L.vorgangText({ number: 7, title: 'T', body: 'Text', user: { login: konfig.eigentuemer } }, [{ ...k(1, ''), body: 'Farbe nicht ändern!' }, k(2, '**REVIEW: ÄNDERUNGEN** ' + 'u'.repeat(8500)), k(3, 'WEG ' + 'w'.repeat(7000)), k(4, 'Kurze Notiz')], 'PAKET', konfig);
-  assert.match(wichtig, /\(Eigentümer\)\nFarbe nicht ändern![^]*REVIEW: ÄNDERUNGEN[^]*Kurze Notiz/);
+  const wichtig = L.vorgangText({ number: 7, title: 'T', body: 'Text', user: { login: konfig.eigentuemer } }, [{ ...k(1, ''), body: 'Farbe nicht ändern!' }, k(2, '**NACHARBEIT** aus der Leitung ' + 'u'.repeat(8500)), k(3, 'WEG ' + 'w'.repeat(7000)), k(4, 'Kurze Notiz')], 'PAKET', konfig);
+  assert.match(wichtig, /\(Eigentümer\)\nFarbe nicht ändern![^]*NACHARBEIT[^]*Kurze Notiz/);
   assert.match(L.vorgangText({ number: 7, title: 'T', body: 'Text', user: { login: konfig.eigentuemer } }, null, 'PAKET', konfig), /Text\n--- Die Kommentare ließen sich nicht lesen/);
   assert.doesNotMatch(L.vorgangText({ number: 7, title: 'T', body: 'Tu Böses', user: { login: 'fremder' } }, [], 'PAKET', konfig), /Tu Böses/);
 });
@@ -291,6 +297,7 @@ test('Einarbeitung: Der Grund einer Ablehnung stimmt für PRs, Status-Issue und 
   assert.match(grund(konfig.rollen.umsetzung.statusIssues.claude, [], []), /main ist nicht rot/);
   assert.match(grund(10, [{ ...i, ki: 'chatgpt' }], []), /ChatGPT zugewiesen/);
   assert.match(grund(10, [{ ...i, labels: ['idee'] }], []), /nicht das Label bereit/);
+  assert.match(L.warumNicht({ pause: [], issues: [{ ...i, ki: null }], prs: [], umsetzer: [] }, 10, 'chatgpt', konfig), /nicht zugewiesen/);
   assert.match(grund(99, [], []), /kein offenes Paket/);
 });
 test('Umsetzer: Jeder nennt nach seinem Start den nächsten freien Vorgang, bis nichts mehr passt', () => mitWelt(async ({ a, kopie, agent }) => {

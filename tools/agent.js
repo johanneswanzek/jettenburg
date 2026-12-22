@@ -247,7 +247,7 @@ async function pruefungStart(ki, lauf, planung) {
     console.log('\nDEIN AUFTRAG: ' + schritt.text + '\nNur diesen PR. Du planst nichts. Nach Merge oder Rückgabe: lauf ende.');
     if (offen.length > 1) console.log('\nVor dem Prüfen: „Jettenburg · Claude-Leitung“ einmal anstoßen (ohne Prüfer: ' + offen.slice(1).map(e => '#' + e.ziel).join(', ') + ').');
     // Der Prüfer braucht den PR und die Abnahme des Pakets.
-    for (const n of lage.prs.find(p => p.nummer === a.nummer)?.schliesst.filter(n => lage.issues.some(i => i.nummer === n && !i.extern)) || []) await zeigeVorgang(n, 'PAKET');
+    for (const n of new Set(lage.prs.find(p => p.nummer === a.nummer)?.schliesst.filter(n => lage.issues.some(i => i.nummer === n && !i.extern)))) await zeigeVorgang(n, 'PAKET');
     await zeigeVorgang(a.nummer, 'PULL REQUEST');
     return true;
   }

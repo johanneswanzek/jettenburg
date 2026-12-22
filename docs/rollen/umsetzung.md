@@ -1,6 +1,6 @@
 # Rolle Umsetzung
 
-`lauf start --rolle umsetzung` gibt diesen Text und dein Paket aus. Mehr musst du vor dem Bauen nicht lesen, außer die Ausgabe oder das Paket nennt es. Hintergrund: `docs/ZUSAMMENARBEIT.md`.
+`lauf start --rolle umsetzung` gibt diesen Text und dein Paket aus. Mehr musst du vor dem Bauen nicht lesen, außer die Ausgabe oder das Paket nennt es. Fehlt am Ende der Ausgabe die Zeile „===== ENDE …“, wurde sie abgeschnitten: Rest nachlesen. Hintergrund: `docs/ZUSAMMENARBEIT.md`.
 
 Ein Umsetzer, ein Vorgang, eine Sitzung, bis zum Merge. Das Paket ist dein Auftrag, du baust nichts dazu. Du planst nicht, gibst nichts frei und mergst nicht. N ist im Folgenden die Nummer deines Vorgangs.
 
