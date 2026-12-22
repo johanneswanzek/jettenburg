@@ -85,6 +85,11 @@ window.jettenburg={
     const {strahl,spiegel,mitte,wellen}=laufwasser,{x,y,z}=strahl.position;
     return {sceneTime,muendung:{x,y,z},auftreffpunkt:{x:mitte.x,y:spiegel.position.y,z:mitte.y},radius:wellen[0].x,staerke:wellen[0].y};
   },
+  // Gelesen aus dem gezeichneten Netz: die beiden Bindepunkte am Saum und die Mitte des Saums in Weltmetern.
+  markttuch:()=>{const tuecher=scene.children.filter(m=>m.geometry?.userData.markttuch);if(!tuecher.length)return null;
+    const {geometry:g,matrixWorld}=tuecher[0],{spalten,zeilen}=g.userData.markttuch,x=g.attributes.position;
+    const saum=quer=>{let k=(zeilen-1)*spalten;for(let i=k;i<x.count;i++)if(Math.abs(x.getX(i)-quer)<Math.abs(x.getX(k)-quer))k=i;return V(0,0,0).fromBufferAttribute(x,k).applyMatrix4(matrixWorld).toArray()};
+    return {tuecher:tuecher.length,dreiecke:g.index.count/3,bindungen:[saum(-1.66),saum(1.66)],saum:saum(0)}},
   // Mündungen, Zahl der gezeichneten Partikel und Werte des hintersten und vordersten, so wie das letzte Bild sie zeigt.
   rauchbild:()=>{const {quellen,anzahl,reihe}=rauch;
     return {quellen:quellen.map(({id,x,y,z})=>({id,x,y,z})),partikel:anzahl,
