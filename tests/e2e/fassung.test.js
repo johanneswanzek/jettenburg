@@ -82,6 +82,24 @@ test('Gegenschnitt trennt Agnes vom Markt', async () => {
     const neu = await helligkeit(spiel);
     assert.ok(neu > 20, 'neu angelegter Puffer ist gemalt, Helligkeit ' + neu);
 
+    // Wer Jakob über den Brunnen hinweg anspricht, bekommt keinen freien Platz für das Nahbild, sondern den Ersatz mit 48°.
+    // Dort bleibt alles beim Alten: kein Gewicht, und der alte Filter endet beim Verlassen weiter bei .7.
+    // Das kommt zuerst: Jakob steht nur rund die ersten 30 s Spielzeit am Brunnen. Später fehlt der Ersatz, oder Jakob geht gerade weg.
+    await page.evaluate(() => { const p = jettenburg.personen()[1]; jettenburg.versetze({ x: p.x, z: p.z - 3.35, yaw: Math.PI, pitch: 0 }); });
+    await page.waitForFunction(() => jettenburg.gegenueber(1));
+    await page.evaluate(() => jettenburg.benutze());
+    const ersatz = await folgebild(spiel, VOLLES_NAHBILD);
+    assert.equal(ersatz.winkel, 48);
+    assert.equal(ersatz.gewicht, 0);
+    assert.ok(ersatz.schaerfe > 1, 'alter Filter: ' + ersatz.schaerfe);
+    const verlassen = await bilderNach(spiel, 9, true);
+    for (const b of verlassen) {
+      const anteil = (65 - b.winkel) / 17;   // vom freien Blick (65°) zum Ersatz (48°)
+      assert.equal(b.gewicht, 0);
+      assert.equal(b.schaerfe > 0, anteil > .7, 'Anteil ' + anteil + ': ' + b.schaerfe);
+    }
+    assert.ok(verlassen.some(b => b.film && b.winkel < 65 && b.schaerfe === 0), 'Bilder unter der Schwelle');
+
     // Halbtotale, Schnitt, Nahbild.
     await spiel.beginneGespraech(0);
     const halbtotale = await folgebild(spiel, 1);
@@ -124,23 +142,6 @@ test('Gegenschnitt trennt Agnes vom Markt', async () => {
     await page.evaluate(() => jettenburg.ueberspringe());
     const abbruch = await folgebild(spiel);
     assert.deepEqual([abbruch.film, abbruch.fokus, abbruch.schaerfe, abbruch.gewicht], [false, 0, 0, 0]);
-
-    // Wer Jakob über den Brunnen hinweg anspricht, bekommt keinen freien Platz für das Nahbild, sondern den Ersatz mit 48°.
-    // Dort bleibt alles beim Alten: kein Gewicht, und der alte Filter endet beim Verlassen weiter bei .7.
-    await page.evaluate(() => { const p = jettenburg.personen()[1]; jettenburg.versetze({ x: p.x, z: p.z - 3.35, yaw: Math.PI, pitch: 0 }); });
-    await page.waitForFunction(() => jettenburg.gegenueber(1));
-    await page.evaluate(() => jettenburg.benutze());
-    const ersatz = await folgebild(spiel, VOLLES_NAHBILD);
-    assert.equal(ersatz.winkel, 48);
-    assert.equal(ersatz.gewicht, 0);
-    assert.ok(ersatz.schaerfe > 1, 'alter Filter: ' + ersatz.schaerfe);
-    const verlassen = await bilderNach(spiel, 9, true);
-    for (const b of verlassen) {
-      const anteil = (65 - b.winkel) / 17;   // vom freien Blick (65°) zum Ersatz (48°)
-      assert.equal(b.gewicht, 0);
-      assert.equal(b.schaerfe > 0, anteil > .7, 'Anteil ' + anteil + ': ' + b.schaerfe);
-    }
-    assert.ok(verlassen.some(b => b.film && b.winkel < 65 && b.schaerfe === 0), 'Bilder unter der Schwelle');
 
     // Mit reduzierter Bewegung gibt es keinen Schnitt und kein Gewicht.
     await page.emulateMedia({ reducedMotion: 'reduce' });
