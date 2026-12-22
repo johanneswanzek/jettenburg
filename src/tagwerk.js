@@ -99,6 +99,7 @@ function arbeitsgeraet(i){
 }
 // Build each object once. Both hands use the same geometry and materials.
 // In the hand's local frame +Z is the palm normal, -Y points along the fingers.
+// tragetuch und tragekruste rechnen mit Gitter, Maßen und Schnitten des Brots (kind 0).
 function handstueck(kind){
  const {root,surface,finish}=werkform();
  const bell=x=>Math.exp(-x*x);
@@ -224,12 +225,12 @@ function tragetuch(brot){
    const w=j/fall,quetsch=.009*falten*zug;
    bahn.push(V(mix(start.x,.13,.6*w**1.4*zug)+rechts*quetsch,mix(start.y,mix(start.y-.03,-.3,zug),w),start.z+quetsch+zug*.05*w).applyQuaternion(zurueck).add(mitte))
   }
-  bahn.tal=.5*S(.3,-1.5,falten);bahnen.push(bahn)
+  bahn.tal=.5*S(-.3,1.5,-falten);bahnen.push(bahn)
  }
  surface(spalten,reihen-1,(u,v)=>{
   const j=Math.round(v*(reihen-1)),bahn=bahnen[Math.round(u*spalten)%spalten],{x,y,z}=bahn[j];
   // Dunkel in der Naht zum Brot und in den Tälern der Falten.
-  const c=C(0xd6c295).multiplyScalar(4.62*([.25,.25,.25,.3,.62,.94][j]??1-bahn.tal));
+  const c=C(0xd6c295).multiplyScalar(4.62*((small?[.45,.45,.45,.5,.7,.94]:[.25,.25,.25,.3,.62,.94])[j]??1-bahn.tal));
   return [x,y,z,c]
  });
  finish({map:wool,normalMap:linen,normalScale:new T.Vector2(1.1,1.1)});
@@ -266,7 +267,7 @@ function tragekruste(vorlage){
  const m=vorlage.clone();
  m.customProgramCacheKey=()=>'tragekruste';
  m.onBeforeCompile=s=>{
-  s.vertexShader='varying vec3 teig;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n vBumpMapUv=position.xy*4.;teig=position;');
+  s.vertexShader='varying vec3 teig;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n teig=position;');
   s.fragmentShader='varying vec3 teig;\n'+FASSADE+s.fragmentShader.replace('#include <color_fragment>',`
   vec2 o=teig.xy-vec2(.01,0.);
   float r=pow(max(.0001,1.-o.x*o.x/.021316),.395),winkel=asin(clamp(o.y/(.094*r),-1.,1.));
@@ -309,8 +310,6 @@ function trageLaib(dt){
  const hub=still.matches?0:-.005*sin(stepClock*tau-.45)*Math.min(vel.length()/2,1);
  l.lage.position.set(Math.min(.22*W,.52*Hb)*d/f,(.5-l.q)*Hb*d/f+hub,-d);
  l.root.position.copy(cam.position);l.root.quaternion.copy(cam.quaternion);l.root.scale.setScalar(k);
- // Die Stärke des Reliefs zählt in Weltmaß und schrumpft nicht von selbst mit. Das Tuch trägt eine Normalenkarte, die kein Maß hat.
- l.brot.material.bumpScale=.0018*k
 }
 function bereiteWege(){
  const freiCache=new Map(),h=.52;
