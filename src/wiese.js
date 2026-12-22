@@ -18,7 +18,7 @@ function wiese(){
   for(const o of obstacles){g.save();g.translate(o.x,o.z);g.rotate(-o.a);g.fillRect(-o.r,-o.t,2*o.r,2*o.t);g.restore()}
   for(let x=-203;x<-86;x+=.3)for(let z=75;z<132;z+=.3)if(waterAt(x,z)[2]<1.05)g.fillRect(x,z,.32,.32)
  });wiesenmaske.flipY=false;
- const anzahl=small?110:mobile?110:236,schritt=small?.2:.15;
+ const anzahl=small?110:236,schritt=small?.2:.15;
  // Ein Büschel aus sieben gebogenen Halmen.
  const pos=[],nor=[],uv=[],idx=[];const alt=seed;seed=9917;
  for(let b=0;b<7;b++){
