@@ -3,7 +3,7 @@
 // Jede Funktion ist ein dünner Durchgriff. Die Namen des Spiels werden erst beim Aufruf gelesen, nie beim Laden.
 // Rückgaben sind einfache Daten. Das Spiel selbst ruft nichts hiervon auf.
 window.jettenburg={
-  zustand:()=>({playing,started,stage,finale,direct,film:!!film,activeLine,silent,notice,
+  zustand:()=>({playing,started,stage,finale,direct,film:!!film,activeLine,silent,notice,mausfund,
     kapitel:chapter(Math.min(stage,finale-1))[1],x:player.x,z:player.z,yaw:player.yaw,pitch:player.pitch,sceneTime,t,
     sitzt:!!sitz&&sitz.weg===1,kameraHoehe:cam.position.y-H(player.x,player.z),
     stationen:(errands[stage]||[]).map(o=>o.done),aufgabenText:D.tasks[finale]}),

@@ -13,7 +13,7 @@ src/kollision.js  src/lichtstimmung.js  src/luft.js
 src/welt.js
 data/formen.js  data/werkstuecke.js   src/details.js
 data/hand.js  data/koepfe.js   src/mimik.js  src/webtakt.js  src/leben.js  src/licht.js
-src/fassade.js  src/ort.js  src/siedlung.js  src/schwalbenflug.js  src/alltag.js
+src/fassade.js  src/ritzbild.js  src/ort.js  src/siedlung.js  src/schwalbenflug.js  src/alltag.js
 data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/bewohner.js
 src/auftragsdaten.js  src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js  src/schnittstelle.js
 src/spiel.js        ← baut die Welt auf und startet die Schleife
@@ -33,6 +33,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `leben.js` | Die sechs sprechenden Bewohner und ihr Tagesablauf | `resident` `duty` `villagers` |
 | `licht.js` | Bildausgabe mit Kontaktschatten und Hintergrundunschärfe im Gespräch | `paint` `cull` |
 | `fassade.js` | Alterung der Wände und Bleiglas als GLSL-Bausteine, ohne eigene Karten und Geometrie | `FASSADE` `BLEIGLAS` |
+| `ritzbild.js` | Die Maus am Schild des Rathauses: Zeichnung und Fundbedingung, auch im Unit-Test geladen | `mausPfad` `ritzFund` |
 | `ort.js` | Karte der Sehenswürdigkeiten, Fassaden-Baukasten, die fünf Einzelbauten | `landmarks` `ortskern` `streetscape` |
 | `siedlung.js` | Übrige Häuser aus Kataster-Umrissen samt Kollision | `siedlung` `hausTest` `einzelbau` |
 | `schwalbenflug.js` | Flugbahn der Schwalben samt Ausweichen beim Glockenschlag, reine Funktion ohne DOM und three.js (auch im Unit-Test geladen) | `flugpose` `turmNummer` |

@@ -112,3 +112,4 @@
 #tagebuch li.chapterEntry+li{border:0}
 #tagebuch li{padding:7px 0}
 #visits button.goalVisit{color:#ffe49e;text-decoration:underline;text-underline-offset:4px}
+#tagebuch li.fund{display:flex;align-items:center;gap:14px;border-top:1px solid #d5b1705c;margin-top:8px}#tagebuch .fund canvas{width:98px;height:90px;flex:none}
