@@ -22,7 +22,7 @@ Schritte in der Reihenfolge, in der sie zu tun sind. Je Schritt die Datei. Vorga
 ## Abnahme
 
 - [ ] Prüfbare Aussage, die ein Test oder ein Befehl belegt. Beleg: Name des Tests oder Befehl.
-- [ ] Noch eine. Keine Wünsche wie „fühlt sich besser an“.
+- [ ] Noch eine. Keine Wünsche wie „fühlt sich besser an“. Beleg: Test, Befehl oder Bild.
 - [ ] Ein Randfall: was bei leerer, fehlender oder unerwarteter Eingabe geschieht. Beleg: Test.
 - [ ] Bei Grafik die Bildabnahme: welche Referenzansicht oder welcher Befehl mit `--qualitaet hoch` das Ergebnis zeigt, welches Merkmal der Prüfliste in `docs/GRAFIK.md` von welcher auf welche Stufe steigt, welches Soll-Bild gilt.
 
@@ -52,11 +52,11 @@ Die Leitung schreibt das Paket, die Umsetzung setzt es in einer anderen Sitzung 
 | Tests | Datei und Name jedes neuen Tests und was er zeigt. Bei einem Fehler zuerst der Test, der ihn zeigt. |
 | Grafik (`bereich:grafik`) | Zusätzlich: Vorbild und Maße in Metern, Budgets (Dreiecke, Kartengröße), Ansicht mit Befehl, Merkmal und Zielstufe nach `docs/GRAFIK.md`, was ausdrücklich noch nicht erreicht wird. |
 
-Das Werkzeug prüft nur das Mindestmaß: alle sieben Abschnitte, drei Abnahmepunkte, eine Datei in Backticks oder als Link in Ausgangslage oder Umsetzung, ein Umsetzer, 1500 Zeichen. Die Regeln stehen unter `paketStandard` in `tools/agent.config.json`. Die Prüfung ersetzt das Urteil nicht. Ein Paket kann sie bestehen und trotzdem zu vage sein.
+Bei der Übernahme prüft das Werkzeug nur das Mindestmaß: alle sieben Abschnitte, drei Abnahmepunkte, eine Datei in Backticks oder als Link in Ausgangslage oder Umsetzung, ein Umsetzer, 1500 Zeichen. Die Regeln stehen unter `paketStandard` in `tools/agent.config.json`. Die Prüfung ersetzt das Urteil nicht. Ein Paket kann sie bestehen und trotzdem zu vage sein.
 
 Ein bestehendes Paket wird mit `node tools/agent.js paket ausarbeiten N --datei paket.md` ausgearbeitet. Der Befehl ersetzt den Text des Issues und hängt den Wortlaut des Eigentümers als Zitat an. Mit `--bereit` wird aus einer Idee ein bereites Paket.
 
-Ein Beispiel in voller Länge ist [#39](https://github.com/johanneswanzek/jettenburg/issues/39).
+Ein Beispiel in voller Länge ist [#222](https://github.com/johanneswanzek/jettenburg/issues/222), ein älteres noch ohne Probelesung [#39](https://github.com/johanneswanzek/jettenburg/issues/39).
 
 ## Reif für bereit
 
@@ -75,7 +75,7 @@ Nur für die Leitung. Vorgabe des Eigentümers vom 22.12.2026: „Schau bitte da
 
 **Probelesung.** Zuletzt bekommt der Subagent `probeleser` nur die Datei mit dem Text. Er läuft mit Modell und Aufwand der Umsetzer und nennt jede Stelle, an der er raten müsste. Jede Rückfrage im Text beantworten. Nach größeren Änderungen einmal wiederholen, höchstens zwei Runden. Bleibt danach etwas offen, bleibt das Paket `idee`.
 
-Das Ergebnis steht als Zeile in der Ausgangslage, zum Beispiel: `Geprüft: main 1a2b3c4, Probelesung mit 3 Rückfragen, alle im Text beantwortet`. `paket neu` und `paket ausarbeiten --bereit` lehnen ein Paket ohne diese Zeile ab, ebenso einen Punkt der Abnahme ohne Beleg und eine Datei in der Ausgangslage, die es nicht gibt. Lieber ein reifes Paket weniger als ein vages mehr.
+Das Ergebnis steht als Zeile in der Ausgangslage, zum Beispiel: `Geprüft: main 1a2b3c4, Probelesung mit 3 Rückfragen, alle im Text beantwortet`. `paket neu` und `paket ausarbeiten` (mit `--bereit` oder an einem bereiten oder begonnenen Paket) lehnen ein Paket ohne diese Zeile ab, ebenso einen Punkt der Abnahme ohne Beleg und eine Datei in der Ausgangslage, die es nicht gibt. Lieber ein reifes Paket weniger als ein vages mehr.
 
 ## Vorschlag von ChatGPT
 
@@ -85,6 +85,7 @@ ChatGPT gestaltet, Claude setzt um (E-017). Ein Vorschlag benutzt dieselbe Vorla
 - **Weg:** Das ganze Spiel betrachten, mindestens drei unterschiedliche Lösungsansätze durchdenken, den besten ausarbeiten. Die verworfenen in je einem Satz nennen.
 - **Inhalt:** technische Umsetzung, betroffene Dateien und Funktionen, Gestaltungsvorgaben, Abnahme, Tests. Was nicht nachgesehen ist, steht als Annahme da.
 - **Umsetzer:** `umsetzer` oder `baumeister`. ChatGPT programmiert nicht.
+- **Zeile „Geprüft: …“:** weglassen. Die trägt nur die Leitung ein, nach ihrer Prüfung und der Probelesung.
 
 Die Leitung von Claude bewertet jeden Vorschlag, bevor er bereit wird: Stimmen die Fundstellen? Trägt die Idee das Leitbild? Geht es einfacher oder besser? Was kostet es an Ladegröße und Bildrate? Wie steht es zu den laufenden Paketen?
 

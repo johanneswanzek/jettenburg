@@ -1023,7 +1023,9 @@ test('Bereit wird nur ein reifes Paket, eine Idee darf unfertig bleiben', () => 
   assert.deepEqual(schreibend(a), []);
   erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', roh]), 0, /ausgearbeitet/);
   assert.deepEqual(a.labels(nummer), ['idee'], 'ohne --bereit genügt das Mindestmaß');
-  // Ein schon bereites Paket darf ein Umsetzer jederzeit bekommen: Hier gilt der Maßstab auch ohne --bereit.
+  // Ein bereites Paket kann ein Umsetzer jederzeit bekommen, ein begonnenes hat er schon: Hier gilt der Maßstab auch ohne --bereit.
+  const begonnen = a.neuesIssue({ titel: 'Tor', labels: ['in-arbeit'], body: signiert('x', 'claude') });
+  erwarte(await agent(['paket', 'ausarbeiten', String(begonnen), '--text', roh]), 1, /Geprüft: main/);
   const bereit = a.neuesIssue({ titel: 'Hof', labels: ['bereit'], body: signiert('x', 'claude') });
   erwarte(await agent(['paket', 'ausarbeiten', String(bereit), '--text', roh]), 1, /Geprüft: main/);
   erwarte(await agent(['paket', 'ausarbeiten', String(bereit), '--text', paketText().replaceAll('`tools/agent.js`', '`tools/gibt-es-nicht.js`')]), 1, /nennt `tools\/gibt-es-nicht\.js`, das es auf diesem Stand nicht gibt/);
