@@ -244,7 +244,7 @@ test('ChatGPT nimmt nur Zugewiesenes: keine freien Pakete, kein Soll-Vorrat', ()
 test('Vorschläge von ChatGPT (E-017): Die Leitung von Claude bewertet jeden einmal, vor Ausarbeiten und Planen', () => {
   const v = (nummer, labels, mehr = {}) => ({ ...issue(nummer, labels), vorschlagVon: 'chatgpt', bewertet: false, ...mehr });
   const ziele = (issues, ki = 'claude', rolle = 'leitung') => L.empfehlungen(lage({ issues }), ki, konfig, rolle).filter(e => e.art === 'bewerten').map(e => e.ziel);
-  assert.deepEqual(ziele([v(1, ['idee', 'ki:claude'])]), [1]);
+  assert.deepEqual(ziele([v(1, ['idee', 'ki:claude']), v(6, ['prio:2'])]), [1, 6], 'auch ohne Label idee');
   assert.deepEqual(ziele([v(1, ['idee'], { bewertet: true }), v(2, ['bereit']), v(3, ['idee'], { extern: true }), v(4, ['idee'], { vorschlagVon: 'claude' }), v(5, ['idee'], { vorschlagVon: null })]), [], 'bewertet, bereit, fremd, eigene Idee, ohne Signatur');
   assert.deepEqual(ziele([v(1, ['idee'])], 'claude', 'umsetzung'), []);
   assert.deepEqual(ziele([v(1, ['idee'])], 'chatgpt'), []);
@@ -257,6 +257,11 @@ test('Konflikt mit main: Die Umsetzung löst ihn, die Leitung prüft und mergt s
   assert.deepEqual(a('umsetzung', [p]), [['pr-rot', 20]]);
   assert.deepEqual(a('leitung', [p]), []);
   assert.deepEqual(a('leitung', [{ ...p, mergebar: 'clean' }]), [['mergen', 20]]);
+  assert.deepEqual(a('leitung', [{ ...p, mergebar: 'clean', gegengelesen: false }]), [['review', 20]], 'ohne Gegenlesung kein Merge');
+  // Solange die Umsetzung auf dem Zweig arbeitet und die Gegenlesung fehlt, wartet die Leitung.
+  const status = zweig => ({ claude: { umsetzung: { zustand: 'aktiv', status: { zweig } } } });
+  const mit = (zweig, gegengelesen) => L.empfehlungen(lage({ status: status(zweig), prs: [{ ...p, zweig: 'claude/x', mergebar: 'clean', freigegeben: false, gegengelesen }] }), 'claude', konfig, 'leitung').filter(e => e.ziel).map(e => e.art);
+  assert.deepEqual([mit('claude/x', false), mit('claude/x', true), mit('claude/y', false)], [[], ['review'], ['review']]);
   assert.match(L.empfehlungen(lage({ prs: [{ ...p, ki: 'chatgpt', ci: 'rot', mergebar: 'clean' }] }), 'claude', konfig, 'leitung')[0].text, /hat rotes CI\. Zurückgeben/);
   assert.match(L.empfehlungen(lage({ prs: [{ ...p, mergebar: 'clean', freigegeben: false, gegengelesen: false }] }), 'claude', konfig, 'leitung')[0].text, /Gegenlesung für den aktuellen Stand fehlt/);
 });
@@ -411,13 +416,16 @@ test('Paket-Standard: vollständiges Paket hat keine Lücke, jede Regel meldet i
 
   assert.deepEqual(luecken(paket({ Abnahme: '- [ ] Erster Punkt.\n- [ ] Zweiter Punkt.\n- Ohne Kästchen zählt nicht.' + FUELLE })), ['Abnahme hat 2 prüfbare Punkte (- [ ] …), verlangt sind mindestens 3']);
   assert.deepEqual(luecken(paket({ Ausgangslage: 'Heute lädt das Spiel alles.' + FUELLE, Umsetzung: 'Die Funktion `ladeStimmen()` ändern.' + FUELLE })),
-    ['Ausgangslage und Umsetzung nennen keine Datei (in Backticks, zum Beispiel `src/auftraege.js` oder `index.html`)']);
+    ['Ausgangslage und Umsetzung nennen keine Datei (in Backticks oder als Link, zum Beispiel `src/auftraege.js` oder `index.html`)']);
   assert.deepEqual(luecken(paket({ Ausgangslage: 'Heute lädt das Spiel alles.' + FUELLE, Umsetzung: 'In `index.html` die Reihenfolge lassen.' + FUELLE })), [], 'eine Datei in einem der beiden Abschnitte genügt');
   assert.deepEqual(luecken(paket({ Umsetzer: 'Wer Zeit hat.' })), ['Abschnitt „Umsetzer“ nennt keinen der Namen umsetzer, baumeister']);
   assert.deepEqual(luecken(paket({ Umsetzer: 'Der Umsetzer entscheidet selbst.' })), ['Abschnitt „Umsetzer“ nennt keinen der Namen umsetzer, baumeister'], 'das deutsche Wort ist kein Subagent');
   for (const umsetzer of ['`umsetzer` (Sonnet).', 'baumeister, weil es das Werkzeug ändert.'])
     assert.deepEqual(luecken(paket({ Umsetzer: umsetzer })), [], umsetzer + ': kleingeschriebene Namen gelten genau so');
   assert.equal(luecken(paket({ Umsetzer: 'ChatGPT.' })).length, 1, 'ChatGPT setzt nichts um (E-017)');
+
+  // Zwischenüberschriften und verlinkte Dateien, wie in den Vorschlägen von ChatGPT (#210).
+  assert.deepEqual(luecken(paket({ Ausgangslage: 'In [src/alltag.js](https://example.org/alltag.js) fehlt der Sitz.', Umsetzung: '### 1. Blick festlegen\n\nErst den Blick prüfen.' + FUELLE + '\n\n### 2. Bauen\n\nDann bauen.' })), []);
 
   const kurz = '## Ziel\nx\n## Ausgangslage\n`index.html`\n## Umsetzung\nx\n## Abnahme\n- [ ] a\n- [ ] b\n- [ ] c\n## Tests\nx\n## Nicht Teil des Pakets\nx\n## Umsetzer\n`umsetzer`';
   assert.deepEqual(luecken(kurz), ['Text hat ' + kurz.length + ' Zeichen, verlangt sind mindestens ' + konfig.paketStandard.mindestZeichen]);

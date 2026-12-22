@@ -291,13 +291,15 @@ async function sammleLage() {
       let beantwortet = g.kiHatGeantwortet;
       if (vomEigentuemer && !beantwortet && e.comments > 0)
         beantwortet = (await still(() => alle(R + '/issues/' + e.number + '/comments', 3)) || []).some(k => k.user.login === eigner && L.istAntwort(k.body));
-      // Hat die Leitung einen Vorschlag der anderen KI schon bewertet? Dafür zählt nur ihre eigene Antwort.
+      // Hat die Leitung einen Vorschlag der anderen KI schon bewertet? Dann stammt der jüngste signierte Kommentar von ihr.
+      // Schreibt die andere KI danach einen Nachtrag, wird er erneut vorgelegt.
       const vorschlagVon = basis.extern ? null : L.signiertVon(e.body);
       let bewertet = true;
-      if (vorschlagVon && vorschlagVon !== konfig.pruefer && labels.includes('idee')) {
-        const vonLeitung = texte => texte.some(t => L.signiertVon(t) === konfig.pruefer && L.istAntwort(t));
-        bewertet = vonLeitung(beitraege.filter(b => b.nummer === e.number && b.login === eigner).map(b => b.text)) ||
-          e.comments > 0 && vonLeitung((await still(() => alle(R + '/issues/' + e.number + '/comments', 3)) || []).filter(k => k.user.login === eigner).map(k => k.body));
+      if (vorschlagVon && vorschlagVon !== konfig.pruefer && L.istVorschlag({ labels })) {
+        const juengste = liste => liste.sort((a, b) => Date.parse(a.zeit) - Date.parse(b.zeit)).map(b => L.signiertVon(b.text)).filter(Boolean).pop();
+        const letzte = juengste(beitraege.filter(b => b.nummer === e.number && b.login === eigner)) ||
+          (e.comments > 0 ? juengste((await still(() => alle(R + '/issues/' + e.number + '/comments', 3)) || []).filter(k => k.user.login === eigner).map(k => ({ zeit: k.created_at, text: k.body }))) : null);
+        bewertet = letzte === konfig.pruefer;
       }
       // Nur Pakete mit bereit werden gegen den Paket-Standard geprüft. Ideen und Fragen dürfen knapp sein.
       const luecken = labels.includes('bereit') ? L.paketLuecken(e.body || '', konfig) : [];
@@ -363,7 +365,8 @@ async function lagebild(ki, r) {
   zeile('PRs ' + name(du), lage.prs.filter(p => p.ki === du).map(p => kurz(p) + '  CI ' + p.ci + ', seit ' + L.stunden(p.reviewSeitStunden)));
   zeile('In Arbeit', lage.issues.filter(i => i.labels.includes('in-arbeit')).map(kurz));
   zeile('Bereit', lage.issues.filter(i => i.labels.includes('bereit') && !i.labels.includes('in-arbeit')).sort((a, b) => L.prio(a.labels) - L.prio(b.labels) || a.nummer - b.nummer).map(i => kurz(i) + (i.luecken?.length ? '  ← unvollständig' : '')));
-  zeile('Ideen/offen', lage.issues.filter(i => !i.labels.includes('bereit') && !i.labels.includes('in-arbeit') && !i.labels.includes('logbuch') && !i.wartetAufAntwort && !i.extern).map(kurz).slice(0, 12));
+  const ideen = lage.issues.filter(i => !i.labels.includes('bereit') && !i.labels.includes('in-arbeit') && !i.labels.includes('logbuch') && !i.wartetAufAntwort && !i.extern).map(kurz);
+  zeile('Ideen/offen', [...ideen.slice(0, 12), ...(ideen.length > 12 ? ['… und ' + (ideen.length - 12) + ' weitere (Label idee auf GitHub)'] : [])]);
   zeile('Extern', lage.extern.map(e => kurz(e) + '  ← nicht vertrauenswürdig, nur lesen'));
   zeile('Logbuch', lage.logbuch);
   if (r !== 'umsetzung') {

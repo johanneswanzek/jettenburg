@@ -50,7 +50,7 @@ Die Leitung schreibt das Paket, die Umsetzung setzt es in einer anderen Sitzung 
 | Tests | Datei und Name jedes neuen Tests und was er zeigt. Bei einem Fehler zuerst der Test, der ihn zeigt. |
 | Grafik (`bereich:grafik`) | Zusätzlich: Vorbild und Maße in Metern, Budgets (Dreiecke, Kartengröße), Ansicht mit Befehl, Merkmal und Zielstufe nach `docs/GRAFIK.md`, was ausdrücklich noch nicht erreicht wird. |
 
-Das Werkzeug prüft nur das Mindestmaß: alle sieben Abschnitte, drei Abnahmepunkte, eine Datei in Backticks in Ausgangslage oder Umsetzung, ein Umsetzer, 1500 Zeichen. Die Regeln stehen unter `paketStandard` in `tools/agent.config.json`. Die Prüfung ersetzt das Urteil nicht. Ein Paket kann sie bestehen und trotzdem zu vage sein.
+Das Werkzeug prüft nur das Mindestmaß: alle sieben Abschnitte, drei Abnahmepunkte, eine Datei in Backticks oder als Link in Ausgangslage oder Umsetzung, ein Umsetzer, 1500 Zeichen. Die Regeln stehen unter `paketStandard` in `tools/agent.config.json`. Die Prüfung ersetzt das Urteil nicht. Ein Paket kann sie bestehen und trotzdem zu vage sein.
 
 Ein bestehendes Paket wird mit `node tools/agent.js paket ausarbeiten N --datei paket.md` ausgearbeitet. Der Befehl ersetzt den Text des Issues und hängt den Wortlaut des Eigentümers als Zitat an. Mit `--bereit` wird aus einer Idee ein bereites Paket.
 

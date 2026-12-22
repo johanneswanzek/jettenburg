@@ -37,7 +37,7 @@ Stand: 21. Dezember 2026 (Ersteinrichtung). Jedes Ziel hat eine Messgröße. Die
 | Z-4 | **Realismus auf AAA-Niveau.** Das Dorf hält dem Vergleich mit großen Produktionen stand. | Stufe 0 bis 3 je Merkmal und Referenzansicht nach `docs/GRAFIK.md`. Erste Etappe: kein Merkmal mehr auf 0, im Nahbereich keine rohen Quader. Bildrate auf einem mittleren Handy bleibt stabil. | begonnen: Erhebung steht aus |
 | Z-5 | **Rasch im Dorf.** Das Spiel ist schnell spielbar. | Zeit bis zum ersten Bild und Größe dessen, was davor geladen wird, unter 30 MB. Stimmen und Karten ferner Dinge laden nach. Die Gesamtgröße darf für den Realismus wachsen. | begonnen: Stimmen laden bei Bedarf |
 | Z-6 | **Werkstatt im Repo.** Alles, was `data/` und `assets/` erzeugt, liegt im Repo und ist wiederholbar. | Erzeugerskripte und Anleitung vorhanden. Eine erzeugte Datei lässt sich nachbauen. | offen |
-| Z-7 | **Selbsttragende Zusammenarbeit.** Beide KIs arbeiten ohne Eingriff des Eigentümers. | 7 Tage ohne Stillstand. Jeder PR hat eine Gegenprüfung, vor oder nach dem Merge. Eigentümer-Feedback wird im nächsten Lauf beantwortet. | begonnen |
+| Z-7 | **Selbsttragende Zusammenarbeit.** Beide KIs arbeiten ohne Eingriff des Eigentümers. | 7 Tage ohne Stillstand. Jeder PR ist vor dem Merge von der Leitung geprüft. Eigentümer-Feedback wird im nächsten Lauf beantwortet. | begonnen |
 
 ## Themenspeicher
 

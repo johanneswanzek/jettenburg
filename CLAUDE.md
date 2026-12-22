@@ -17,7 +17,7 @@ Du prüfst, planst und entscheidest. Du änderst keine Datei im Repo, auch nicht
 - **Prüfen geht vor Planen.** Jeder angemeldete PR wird sofort geprüft (E-016): Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests, bei Sichtbarem Bilder in voller Qualität gegen die Prüfliste. Die Gegenlesung der Umsetzung ersetzt das nicht. Gut: `pr urteil N --freigabe --stand <Commit> --text "…"`, dann `pr mergen N --warten` (Zeitlimit des Aufrufs 10 Minuten). Mängel: `pr urteil N --aenderungen --text "…"`, nicht selbst beheben.
 - **Dem Eigentümer antworten** und sein Feedback als Paket ausarbeiten.
 - **Pakete ausarbeiten** nach dem Paket-Standard (`docs/PAKETVORLAGE.md`). Eigene Ideen einbringen.
-- **Vorschläge von ChatGPT bewerten** (Issues mit `idee`, E-017): Fundstellen im Code prüfen, verbessern, Priorität setzen, mit `paket ausarbeiten N --datei paket.md --bereit` annehmen. Sonst am Issue begründet zurückstellen oder ablehnen.
+- **Vorschläge von ChatGPT bewerten** (Issues mit `idee`, E-017): Fundstellen im Code prüfen, verbessern, Priorität setzen, mit `paket ausarbeiten N --datei paket.md --bereit` annehmen. Sonst mit `notiz "Bewertung" --zu N --text "…"` begründet zurückstellen oder ablehnen.
 - **Standortbestimmung**, wenn das Lagebild sie nennt. Erstens der Betrieb (Block BETRIEB). Zweitens das Spiel gemessen an `docs/ZIELE.md`. Drittens der Realismus-Stand: Referenzansichten in voller Qualität nach der Prüfliste in `docs/GRAFIK.md`. Ergebnis als `notiz "Standort: …"`.
 - **Harness-Pakete** nur, wenn etwas die Arbeit wirklich blockiert.
 

@@ -179,7 +179,16 @@ const DATEI = /^(?:[\w.-]+\/)*[\w-][\w.-]*\.(?:js|mjs|cjs|json|md|html|css|ya?ml
 // Genügt ein Paket dem Mindestmaß? Liefert je Lücke einen Satz, eine leere Liste heißt ja.
 // Geprüft wird nur die Form. Ob der Inhalt trägt, bleibt ein Urteil (docs/PAKETVORLAGE.md, „Ausführlich heißt“).
 function paketLuecken(text, konfig) {
-  const std = konfig.paketStandard, rein = ohneSignatur(text), teile = abschnitte(rein), luecken = [];
+  const std = konfig.paketStandard, rein = ohneSignatur(text), teile = new Map(), luecken = [];
+  // Zwischenüberschriften der Ebene 3 („### 1. Den Blick festlegen“) gehören zum Abschnitt darüber, solange sie keinen eigenen Abschnitt des Standards beginnen.
+  const eigene = [...std.abschnitte, WORTLAUT].map(n => n.toLowerCase());
+  let offen = null;
+  for (const { name, zeilen } of zerlege(rein)) {
+    if (name === null) continue;
+    if (offen !== null && /^ {0,3}###\s/.test(zeilen[0]) && !eigene.includes(name)) { if (offen) teile.set(offen, (teile.get(offen) + '\n' + zeilen.join('\n')).trim()); continue; }
+    offen = teile.has(name) ? '' : name;
+    if (offen) teile.set(name, zeilen.slice(1).join('\n').trim());
+  }
   const inhalt = name => teile.get(name.toLowerCase());
   for (const name of std.abschnitte)
     if (inhalt(name) === undefined) luecken.push('Abschnitt „' + name + '“ fehlt');
@@ -188,8 +197,8 @@ function paketLuecken(text, konfig) {
   const punkte = (inhalt('Abnahme')?.match(PRUEFPUNKT) || []).length;
   if (inhalt('Abnahme') && punkte < std.abnahmePunkte) luecken.push('Abnahme hat ' + punkte + ' prüfbare Punkte (- [ ] …), verlangt sind mindestens ' + std.abnahmePunkte);
   const fundstellen = [inhalt('Ausgangslage'), inhalt('Umsetzung')].filter(Boolean);
-  if (fundstellen.length && !fundstellen.some(t => [...t.matchAll(/`([^`\s]+)`/g)].some(m => DATEI.test(m[1]))))
-    luecken.push('Ausgangslage und Umsetzung nennen keine Datei (in Backticks, zum Beispiel `src/auftraege.js` oder `index.html`)');
+  if (fundstellen.length && !fundstellen.some(t => [...t.matchAll(/`([^`\s]+)`|\[([^\]\s]+)\]\(/g)].some(m => DATEI.test(m[1] ?? m[2]))))
+    luecken.push('Ausgangslage und Umsetzung nennen keine Datei (in Backticks oder als Link, zum Beispiel `src/auftraege.js` oder `index.html`)');
   const umsetzer = inhalt('Umsetzer');
   // Kleingeschriebene Namen sind Subagenten und gelten nur genau so. Sonst erfüllte das deutsche Wort „Umsetzer“ die Regel.
   const nennt = name => new RegExp('(^|[^\\wäöüß])' + name + '(?![\\wäöüß])', name === name.toLowerCase() ? '' : 'i').test(umsetzer);
@@ -198,6 +207,9 @@ function paketLuecken(text, konfig) {
   if (rein.length < std.mindestZeichen) luecken.push('Text hat ' + rein.length + ' Zeichen, verlangt sind mindestens ' + std.mindestZeichen);
   return luecken;
 }
+
+// Ein Issue, das noch zu bewerten ist: idee oder ganz ohne Zustand.
+const istVorschlag = i => i.labels.includes('idee') || !['bereit', 'in-arbeit', 'blockiert', 'frage-an-eigentuemer', 'ki-status', 'logbuch', 'pause'].some(l => i.labels.includes(l));
 
 // Beim Ausarbeiten wird der Text eines Issues ersetzt. Was der Eigentümer selbst geschrieben hat, darf dabei nicht verloren gehen:
 // Ein unsignierter Text wird ganz als Zitat angehängt, auch wenn er selbst eine Überschrift dieses Namens enthält.
@@ -436,7 +448,7 @@ function empfehlungen(lage, ich, konfig, rolle) {
     dazu('einordnen', 'Eigentümer-Issue #' + i.nummer + ' „' + i.titel + '“ ist beantwortet, aber nicht eingeordnet. Labels setzen (bereit, prio:1, Bereich, ki:<wer>) oder mit Bericht schließen.', i.nummer);
 
   const meine = lage.prs.filter(p => p.ki === ich && !p.extern && !p.labels.includes('logbuch'));
-  for (const p of meine.filter(p => p.ci === 'rot')) dazu('pr-rot', 'Eigener PR #' + p.nummer + ' hat rotes CI. Reparieren.', p.nummer);
+  for (const p of meine.filter(p => p.ci === 'rot')) dazu('pr-rot', 'Eigener PR #' + p.nummer + ' hat rotes CI. Reparieren, Gegenlesung für den neuen Stand festhalten, neu anmelden.', p.nummer);
   // Ein PR mit Konflikt lässt sich nicht mergen. Das löst die Umsetzung, nicht die Leitung.
   for (const p of meine.filter(p => p.ci !== 'rot' && p.mergebar === 'dirty' && !p.entwurf && !p.labels.includes('aenderungen')))
     dazu('pr-rot', 'Eigener PR #' + p.nummer + ' hat einen Konflikt mit main. origin/main einmischen, Tests, Gegenlesung für den neuen Stand, neu anmelden.', p.nummer);
@@ -447,20 +459,23 @@ function empfehlungen(lage, ich, konfig, rolle) {
     dazu('anmelden', 'Eigener PR #' + p.nummer + ' „' + p.titel + '“ ist ' + (p.entwurf ? 'noch ein Entwurf' : 'offen, aber nicht zum Review angemeldet') +
       '. Fertigstellen (Tests grün, main eingemischt, Gegenlesung festgehalten)' + (p.entwurf ? ', als bereit markieren' : '') + ', dann `pr anmelden ' + p.nummer + '`.', p.nummer);
 
+  // Arbeitet die Umsetzung gerade auf dem Zweig des PRs und fehlt die Gegenlesung, läuft sie dort noch. Danach stößt die Umsetzung die Leitung an.
+  const inHand = p => { const u = lage.status?.[ich]?.umsetzung; return u?.zustand === 'aktiv' && !!p.zweig && u.status?.zweig === p.zweig; };
   // Jeder angemeldete PR steht sofort bei der Leitung, die prüft (E-016). Eigene mit rotem CI oder Konflikt repariert erst die Umsetzung.
-  if (ich === konfig.pruefer) for (const p of lage.prs.filter(p => p.ki && !p.extern && !p.entwurf && angemeldet(p.labels, konfig) && !p.labels.includes('aenderungen') && !p.labels.includes('logbuch') && !(p.ki === ich && (p.ci === 'rot' || p.mergebar === 'dirty')))) {
+  if (ich === konfig.pruefer) for (const p of lage.prs.filter(p => p.ki && !p.extern && !p.entwurf && angemeldet(p.labels, konfig) && !p.labels.includes('aenderungen') && !p.labels.includes('logbuch') && !(p.ki === ich && (p.ci === 'rot' || p.mergebar === 'dirty' || p.gegengelesen === false && inHand(p))))) {
     const wer = 'PR #' + p.nummer + ' „' + p.titel + '“' + (p.ki === ich ? '' : ' von ' + konfig.kis[p.ki].name);
     const klemmt = p.ci === 'rot' ? ' hat rotes CI' : p.mergebar === 'dirty' ? ' hat einen Konflikt mit main' : null;
     if (klemmt) dazu('review', wer + klemmt + '. Zurückgeben: `pr urteil ' + p.nummer + ' --aenderungen --text "…"`.', p.nummer);
-    else if (p.freigegeben) dazu('mergen', wer + ' ist für den aktuellen Stand freigegeben (CI ' + p.ci + '): `pr mergen ' + p.nummer + ' --warten`.', p.nummer);
+    else if (p.freigegeben && !(p.ki === ich && p.gegengelesen === false)) dazu('mergen', wer + ' ist für den aktuellen Stand freigegeben (CI ' + p.ci + '): `pr mergen ' + p.nummer + ' --warten`.', p.nummer);
     else dazu('review', wer + ' prüfen (CI ' + p.ci + ', wartet ' + stunden(p.reviewSeitStunden) + (p.labels.includes('risiko:hoch') ? ', risiko:hoch' : '') + (p.ki === ich && p.gegengelesen === false ? ', Gegenlesung für den aktuellen Stand fehlt' : '') + '): Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests, bei Sichtbarem Bilder in voller Qualität. ' +
       'Bei Freigabe `pr urteil ' + p.nummer + ' --freigabe --stand <Commit> --text "…"`, dann `pr mergen ' + p.nummer + ' --warten`. Bei Mängeln `pr urteil ' + p.nummer + ' --aenderungen --text "…"`.', p.nummer);
   }
 
-  // Vorschläge der anderen KI (E-017): Die Leitung bewertet jeden, bevor er umgesetzt wird. Eine Antwort von ihr am Issue heißt: bewertet.
-  if (ich === konfig.pruefer) for (const i of lage.issues.filter(i => i.vorschlagVon && i.vorschlagVon !== ich && !i.bewertet && !i.extern && i.labels.includes('idee')).slice(0, 5))
+  // Vorschläge der anderen KI (E-017): Die Leitung bewertet jeden, bevor er umgesetzt wird. Ihr Kommentar am Issue heißt: bewertet.
+  // Fehlt das Label idee, zählt das Issue trotzdem, solange es keinen anderen Zustand trägt.
+  if (ich === konfig.pruefer) for (const i of lage.issues.filter(i => i.vorschlagVon && i.vorschlagVon !== ich && !i.bewertet && !i.extern && istVorschlag(i)).slice(0, 5))
     dazu('bewerten', 'Vorschlag #' + i.nummer + ' „' + i.titel + '“ von ' + konfig.kis[i.vorschlagVon].name + ' bewerten: Fundstellen im Code prüfen, verbessern, Priorität setzen. Annehmen: `paket ausarbeiten ' + i.nummer +
-      ' --datei paket.md --bereit`. Zurückstellen oder ablehnen: mit Begründung am Issue antworten, bei Ablehnung schließen.', i.nummer);
+      ' --datei paket.md --bereit`. Zurückstellen oder ablehnen: `notiz "Bewertung" --zu ' + i.nummer + ' --text "…"` mit Begründung, bei Ablehnung schließen.', i.nummer);
 
   const inArbeit = lage.issues.filter(i => i.ki === ich && i.labels.includes('in-arbeit') && !i.labels.includes('blockiert'));
   const mitPr = new Set(meine.flatMap(p => p.schliesst || []));
@@ -532,4 +547,4 @@ function baumWarnung({ kopf, zweig, prKopf, prZweig }) {
 
 const zeitstempel = d => d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
-module.exports = { leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, offeneRolle, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, wortlautDesEigentuemers, ohneWortlaut, ausgearbeitet, gespraeche, istAntwort, berichte, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, urteilErlaubt, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, prueferVon, stunden, prio, sauber };
+module.exports = { leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, offeneRolle, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, wortlautDesEigentuemers, ohneWortlaut, ausgearbeitet, gespraeche, istAntwort, istVorschlag, berichte, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, urteilErlaubt, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, prueferVon, stunden, prio, sauber };

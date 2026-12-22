@@ -404,10 +404,14 @@ test('Vorschlag von ChatGPT (E-017): richtet sich an Claude, steht bei der Leitu
   const nummer = Number(/#(\d+)/.exec(r.stdout)[1]);
   const bewerten = async () => JSON.parse((await agent('lagebild --json')).stdout).empfehlungen.filter(e => e.art === 'bewerten').map(e => e.ziel);
   assert.deepEqual(await bewerten(), [nummer]);
-  erwarte(await agent(['notiz', 'Nachtrag', '--zu', String(nummer), '--text', 'Noch ein Gedanke'], { ki: 'chatgpt', rolle: null }), 0);
+  a.kommentar(nummer, konfig.eigentuemer, signiert('Noch ein Gedanke', 'chatgpt'), 0.2);
   assert.deepEqual(await bewerten(), [nummer], 'eine Nachricht von ChatGPT selbst zählt nicht als Bewertung');
-  a.kommentar(nummer, konfig.eigentuemer, signiert('Zurückgestellt, weil erst das Licht drankommt.', 'claude'));
+  a.kommentar(nummer, konfig.eigentuemer, signiert('Zurückgestellt, weil erst das Licht drankommt.', 'claude'), 0.1);
   assert.deepEqual(await bewerten(), []);
+  a.kommentar(nummer, konfig.eigentuemer, signiert('Das Licht ist fertig, hier die neue Fassung.', 'chatgpt'), 0.05);
+  assert.deepEqual(await bewerten(), [nummer], 'ein Nachtrag legt den Vorschlag erneut vor');
+  erwarte(await agent(['notiz', 'Bewertung', '--zu', String(nummer), '--text', 'Bleibt zurückgestellt.']), 0);
+  assert.deepEqual(await bewerten(), [], 'auch ein Bericht mit notiz ist eine Bewertung');
 }));
 
 test('pr urteil --aenderungen am eigenen PR: Freigabe und Anmeldung verfallen, auch ohne neuen Commit', () => mitWelt(async ({ a, agent }) => {

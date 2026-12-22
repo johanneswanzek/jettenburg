@@ -78,7 +78,7 @@ Regeln:
 
 - **Mindestmaß.** `paket neu`, `paket ausarbeiten` und `paket nehmen` lehnen einen Text ab, der dem Paket-Standard nicht genügt, und nennen die Lücken (`paketStandard` in `tools/agent.config.json`).
 - **Wortlaut des Eigentümers.** Beim Ausarbeiten bleibt sein Text als Zitat unter `## Wortlaut des Eigentümers` erhalten. Das Werkzeug sorgt dafür. Issues fremder Konten werden nicht überschrieben.
-- **Vorschläge von ChatGPT** kommen als Issue mit `idee` und `ki:claude`. Das Lagebild nennt der Leitung jeden, bis sie dort geantwortet hat. Sie prüft die Fundstellen im Code, verbessert den Text, setzt die Priorität und macht ihn mit `paket ausarbeiten N --datei paket.md --bereit` zum Paket. Kern und Gestaltungsvorgaben bleiben erhalten. Zurückstellen und Ablehnen begründet sie am Issue. Ohne Bewertung wird kein Vorschlag umgesetzt.
+- **Vorschläge von ChatGPT** kommen als Issue mit `idee` und `ki:claude`. Das Lagebild nennt der Leitung jeden, bis sie dort geschrieben hat. Sie prüft die Fundstellen im Code, verbessert den Text, setzt die Priorität und macht ihn mit `paket ausarbeiten N --datei paket.md --bereit` zum Paket. Kern und Gestaltungsvorgaben bleiben erhalten. Zurückstellen und Ablehnen begründet sie mit `notiz "Bewertung" --zu N --text "…"`. Ein Nachtrag von ChatGPT legt den Vorschlag erneut vor. Ohne Bewertung wird kein Vorschlag umgesetzt.
 - **Zuweisen.** Alle Pakete setzt Claude um. ChatGPT bekommt keine.
 - **Nicht raten.** Reicht der Text nicht: `paket abgeben N --grund "…"`. Was nebenbei auffällt, wird mit `--idee` festgehalten.
 - **WIP-Grenze.** Höchstens 10 eigene offene PRs und begonnene Pakete zusammen. Danach beginnt die Umsetzung nichts Neues.
