@@ -7,8 +7,6 @@ const path = require('node:path');
 const { oeffneSpiel } = require('./harness.js');
 
 const wurzel = path.resolve(__dirname, '../..');
-// Dateien, die derzeit kein Modul lädt. Nicht erweitern: Ungenutztes löschen oder einbinden (siehe Issue „Ungenutzte Texturen“).
-const BEKANNT_UNGENUTZT = new Set(['assets/textures/cobblestone_floor_05_n.webp', 'assets/textures/worn_plaster_wall.webp', 'assets/textures/worn_plaster_wall_n.webp']);
 const STIMME = /assets\/audio\/v\d+\.mp3$/;
 
 let spiel;
@@ -84,7 +82,7 @@ test('alle Texturen und Klänge werden geladen, nichts liegt ungenutzt herum', a
   const erwartet = ['assets/textures', 'assets/audio'].flatMap(ordner =>
     fs.readdirSync(path.join(wurzel, ordner)).map(name => ordner + '/' + name)
   // Stimmen lädt das Spiel erst bei Bedarf. Dass keine verwaist ist, prüft „jede Stimmdatei gehört zu einer Dialogzeile“ in tests/static/daten.test.js.
-  ).filter(pfad => !BEKANNT_UNGENUTZT.has(pfad) && !STIMME.test(pfad));
+  ).filter(pfad => !STIMME.test(pfad));
   await warteAufDateien(erwartet);
   const geladen = new Set(protokoll.antworten.map(a => a.pfad.replace(/^\//, '')));
   const ungenutzt = erwartet.filter(pfad => !geladen.has(pfad));

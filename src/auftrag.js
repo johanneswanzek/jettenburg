@@ -21,7 +21,7 @@ function questNotice(stage){
   <div><small></small><div class="questTitle"></div></div>`;
  panel.querySelector('small').textContent=done?previous[1]+' · erfüllt':stage?'Neues Ziel':'Neuer Auftrag';
  panel.querySelector('.questTitle').textContent=questGoal(stage);
- const reward=previous?'Erhalten · '+previous[2]:({1:'Erhalten · Ein warmer Brotlaib',2:'Überbracht · Ein warmer Brotlaib',4:'Karte · Hollbach',7:'Erhalten · Ein Keil aus Eiche',9:'Gefüllt · Ein Krug mit frischer Minze'})[stage]||chapter(stage)[1];
+ const reward=previous?'Erhalten · '+previous[2]:STUFEN[stage]?.hinweis||chapter(stage)[1];
  const note=document.createElement('div');note.className='reward';note.textContent=reward;
  panel.lastElementChild.append(note);
  const glint=document.createElement('i');glint.className='glint';panel.append(glint);
@@ -118,11 +118,9 @@ const miniKarte=(()=>{
   disc(g,0,r>122?-6:0,4,'#ffe398');g.restore()
  }
 })();
-// Abgeleitet aus der Tabelle in auftragsdaten.js. Ein Kapitel ist [erste Stufe, Titel, Lohn].
-const chapters=AUFTRAEGE.map((a,k)=>[AUFTRAEGE.slice(0,k).reduce((n,b)=>n+b.stufen.length,0),a.titel,a.lohn]);
-const questPeople=STUFEN.map(s=>s.art==='gespraech'?s.person:null);
-const finale=STUFEN.length;
-D.tasks.splice(0,D.tasks.length,...STUFEN.map(s=>s.aufgabe),ABSCHLUSS);
+// Aus der Tabelle in auftragsdaten.js. Ein Kapitel ist [erste Stufe, Titel, Lohn].
+const chapters=KAPITEL,questPeople=PERSONEN,finale=STUFEN.length;
+D.tasks.splice(0,D.tasks.length,...AUFGABEN);
 function chapter(s){return chapters.findLast(([first])=>first<=s)}
 function questSite(name,x,z,y,action){
  const root=new T.Group();
@@ -135,37 +133,41 @@ function questSite(name,x,z,y,action){
  root.add(marker);
  return {name,root,marker,y,action,done:false}
 }
-const errands={
- 4:[[-119,96.2],[-112,94.6],[-105,98.5]].map(([x,z])=>questSite('Hollbach',x,z,.98,'Minze pflücken')),
- 8:[questSite('Brunnenstraße',56.58,31.14,1.96,'Krug füllen')],
- 9:[[146.09,53.01],[151.64,49.12],[141.95,54.32]].map(([x,z])=>questSite('Zum Ochsen',x,z,1.63,'Minzwasser ausschenken'))
-};
-// A harvested sprig vanishes, a served table keeps its clay beaker.
-function zeigeStation(site,s){if(site.prop)site.prop.visible=site.done===(s===9)}
+// Gegenstände, die eine Station zeigen kann. Der Name steht als gegenstand in auftragsdaten.js.
 const leafShape=new T.SphereGeometry(1,8,5),leafGreen=new T.MeshStandardMaterial({color:0x65942c});
-for(const site of errands[4]){
- const plant=site.prop=new T.Group();
- site.root.add(plant);
- for(let j=0;j<3;j++){
-  const stalk=new T.Mesh(new T.CylinderGeometry(.009,.014,.61,6),leafGreen);
-  stalk.position.set(.13*sin(j*2.1),.29,.13*cos(j*2.1));
-  stalk.rotation.z=(j-1)*.39;plant.add(stalk);
-  for(let i=0;i<5;i++)for(let sign of [-1,1]){
-   const leaf=new T.Mesh(leafShape,leafGreen);
-   leaf.scale.set(.12,.018,.062);
-   leaf.position.set(sign*.095*cos(i*1.52),i*.105-.155,sign*.095*sin(i*1.52));
-   leaf.rotation.set(0,-i*1.52,sign*.37,'YXZ');stalk.add(leaf)
+const GEGENSTAENDE={
+ minze(site){
+  const plant=site.prop=new T.Group();
+  site.root.add(plant);
+  for(let j=0;j<3;j++){
+   const stalk=new T.Mesh(new T.CylinderGeometry(.009,.014,.61,6),leafGreen);
+   stalk.position.set(.13*sin(j*2.1),.29,.13*cos(j*2.1));
+   stalk.rotation.z=(j-1)*.39;plant.add(stalk);
+   for(let i=0;i<5;i++)for(let sign of [-1,1]){
+    const leaf=new T.Mesh(leafShape,leafGreen);
+    leaf.scale.set(.12,.018,.062);
+    leaf.position.set(sign*.095*cos(i*1.52),i*.105-.155,sign*.095*sin(i*1.52));
+    leaf.rotation.set(0,-i*1.52,sign*.37,'YXZ');stalk.add(leaf)
+   }
+   const flower=new T.Mesh(leafShape,new T.MeshStandardMaterial({color:0xbd8ab7}));
+   flower.position.y=.32;flower.scale.set(.03,.07,.03);stalk.add(flower)
   }
-  const flower=new T.Mesh(leafShape,new T.MeshStandardMaterial({color:0xbd8ab7}));
-  flower.position.y=.32;flower.scale.set(.03,.07,.03);stalk.add(flower)
+ },
+ becher(site){
+  const cup=site.prop=new T.Mesh(new T.CylinderGeometry(.1,.074,.21,16),new T.MeshStandardMaterial({color:0xb25b31}));
+  cup.position.set(-.37,.974,.24);cup.visible=false;site.root.add(cup);
+  const drink=new T.Mesh(new T.CircleGeometry(.084,16),new T.MeshStandardMaterial({color:0x79854c}));
+  drink.rotation.x=-pi/2;drink.position.y=.106;cup.add(drink)
  }
-}
-for(const site of errands[9]){
- const cup=site.prop=new T.Mesh(new T.CylinderGeometry(.1,.074,.21,16),new T.MeshStandardMaterial({color:0xb25b31}));
- cup.position.set(-.37,.974,.24);cup.visible=false;site.root.add(cup);
- const drink=new T.Mesh(new T.CircleGeometry(.084,16),new T.MeshStandardMaterial({color:0x79854c}));
- drink.rotation.x=-pi/2;drink.position.y=.106;cup.add(drink)
-}
+};
+// Schlüssel ist die Stufe. Nur Stufen mit Stationen haben einen Eintrag.
+const errands={};
+STUFEN.forEach((s,stufe)=>{
+ if(s.art!=='stationen')return;
+ errands[stufe]=s.orte.map(([x,z])=>questSite(s.ort,x,z,s.hoehe,s.aktion));
+ for(const site of errands[stufe])GEGENSTAENDE[s.gegenstand]?.(site)
+});
+function zeigeStation(site,s){if(site.prop)site.prop.visible=site.done===(STUFEN[s].danach==='da')}
 function questGoal(s){
  const sites=errands[s];
  return D.tasks[s]+(sites?.length>1?' · '+sites.filter(o=>o.done).length+'/'+sites.length:'')
