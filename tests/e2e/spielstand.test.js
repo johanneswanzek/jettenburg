@@ -157,10 +157,13 @@ test('Neuladen setzt Stufe, Stationen, Ort, Blick, Auftragsbuch und Einstellunge
 test('mitten im Gespräch neu geladen: der Auftrag bleibt lösbar bis zum Abschluss', async () => {
   const { page } = spiel;
   assert.equal(await spiel.spieleBis(5), 5);
-  const gespraech = await spiel.beginneGespraech(5);
-  assert.equal(gespraech.direct, true);
-  assert.equal((await spiel.zustand()).film, true, 'die Gesprächskamera läuft');
+  // Angehalten im selben Aufruf wie das Ansprechen. Sonst liefe die Zeile weiter, während der Test zum Browser unterwegs ist.
+  const gespraech = await spiel.beginneGespraech(5, { anhalten: true });
+  assert.deepEqual({ direct: gespraech.direct, film: gespraech.film, spielt: gespraech.spielt }, { direct: true, film: true, spielt: false }, 'das Gespräch läuft mit Gesprächskamera und ist angehalten');
+  assert.equal((await spiel.gespeichert()).progress.stage, 5, 'gespeichert ist die Stufe vor dem Gespräch');
 
+  // Zeile 28 dauert 3,7 Sekunden. Wer das Gespräch nicht anhält, hat bis hier die Stufe erfüllt.
+  await page.waitForTimeout(4500);
   await spiel.neuLaden();
   await spiel.betreten();
   const z = await spiel.zustand();

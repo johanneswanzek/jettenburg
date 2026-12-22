@@ -24,6 +24,9 @@ Worauf du achtest, wenn der Auftrag nichts anderes nennt:
 3. Aufträge: Ist jederzeit klar, was als Nächstes zu tun ist? Stimmen Text, Tagebuch und Wegweiser überein?
 4. Bedienung: Sind Anzeigen lesbar, auch im Handy-Format? Überdeckt etwas das Bild?
 5. Fehler in der Konsole (`protokoll` im Harness).
+6. Realismus: Wie weit ist das Bild vom Zielbild in `docs/GRAFIK.md` entfernt? Bilder dafür immer mit `--qualitaet hoch`.
+
+Realismus-Stand: Nennt der Auftrag den Realismus-Stand, nimmst du die Referenzansichten auf (`node tools/schnappschuss.js --referenz ORDNER`), siehst jede an und antwortest mit einer Tabelle: Ansicht, Stufe je Merkmal, das Schwächste im Bild in einem Satz.
 
 Antwortformat:
 

@@ -168,6 +168,32 @@ test('Wer Dateien ändern darf, läuft mit Sonnet oder Opus', () => {
   }
 });
 
+test('Der Grafik-Standard ist in Zielen und Abläufen verankert', () => {
+  assert.ok(fs.existsSync(path.join(wurzel, 'docs/GRAFIK.md')), 'docs/GRAFIK.md fehlt');
+  const grafik = lies('docs/GRAFIK.md');
+  assert.deepEqual([...grafik.matchAll(/^## (.+)$/gm)].map(m => m[1].trim()),
+    ['Zielbild', 'Prüfliste', 'Regeln für neue Inhalte', 'Der Weg über Blender', 'Bildabnahme', 'Budgets', 'Etappen', 'Erster Befund'], 'docs/GRAFIK.md: Abschnitte');
+  const pruefliste = grafik.split(/^## /m).find(teil => teil.startsWith('Prüfliste\n')) || '';
+  assert.deepEqual([...pruefliste.matchAll(/^\| \*\*(.+?)\*\* \| \S/gm)].map(m => m[1]),
+    ['Form', 'Material', 'Spuren und Einbindung', 'Licht', 'Gelände und Vegetation', 'Figuren', 'Atmosphäre und Wasser', 'Bildruhe'], 'docs/GRAFIK.md: Merkmale der Prüfliste');
+  assert.deepEqual([...pruefliste.matchAll(/^\| (\d) \| \S/gm)].map(m => m[1]), ['0', '1', '2', '3'], 'docs/GRAFIK.md: Stufen der Prüfliste');
+  assert.ok(grafik.includes('„Denk dran das Ziel ist es AAA Realismus zu bekommen. Baue alles entsprechend ein und passe die Abläufe an“'), 'docs/GRAFIK.md: Wortlaut des Eigentümers');
+  // Je Datei die Stelle, an der der Standard in den Ablauf greift. Ein bloßer Verweis genügt nicht.
+  const verankert = {
+    'AGENTS.md': ['AAA-Realismus', '12. **Grafik am Zielbild messen.**'],
+    'CLAUDE.md': ['Drittens der Realismus-Stand', 'Referenzansichten nach der Prüfliste', 'gegen die Prüfliste', '`--qualitaet hoch`'],
+    'docs/ZIELE.md': ['Zielbild der Grafik (Vorgabe vom 21.12.2026, E-013): AAA-Realismus', '**Realismus und Schönheit**', '| Z-4 | **Realismus auf AAA-Niveau.**', '| 2026-12-21 | Zielbild AAA-Realismus'],
+    'docs/PAKETVORLAGE.md': ['- [ ] Bei Grafik die Bildabnahme', '| Grafik (`bereich:grafik`) |', 'Ein Grafik-Paket nennt Ansicht, Merkmal und Zielstufe.'],
+    'docs/ZUSAMMENARBEIT.md': ['**Realismus.**', 'Bei Grafik: die Befehle für Vorher und Nachher', '4. Grafik: Vorher und Nachher in voller Qualität', 'Drittens den Realismus-Stand'],
+    '.claude/agents/spieltester.md': ['Realismus-Stand', '--referenz ORDNER'],
+    '.claude/agents/gegenleser.md': ['--qualitaet hoch', 'Erreicht das Bild die im Paket genannte Stufe']
+  };
+  for (const [datei, stellen] of Object.entries(verankert)) {
+    const text = lies(datei);
+    for (const stelle of ['GRAFIK.md', ...stellen]) assert.ok(text.includes(stelle), datei + ' nennt „' + stelle + '“ nicht');
+  }
+});
+
 test('Doku nennt die eingestellte WIP-Grenze', () => {
   const { wipLimit } = JSON.parse(lies('tools/agent.config.json'));
   const regel = /Höchstens (\d+) eigene offene PRs/.exec(lies('docs/ZUSAMMENARBEIT.md'));

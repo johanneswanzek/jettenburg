@@ -83,7 +83,7 @@ function hole(n){
 }
 function ladeStimmenVor(zeilen){for(const i of zeilen)hole('v'+i)}
 // Die Zeile, auf die der laufende Auftrag wartet.
-function ladeAuftragsstimme(){const i=questPeople[stage];if(i!=null)ladeStimmenVor([zeileFuer(i).zeile])}
+function ladeAuftragsstimme(){const i=questPeople[stage];if(i!=null)ladeStimmenVor([gespraechsSchritt(stage,i).zeile])}
 function unlock(){
  if(!context){
   context=new (window.AudioContext||window.webkitAudioContext)();
@@ -164,21 +164,10 @@ function line(index,user=false){
  if(user){startFilm(v);$('tip').textContent=''}
  effect('v'+index,1,true);volume()
 }
-// Welche Zeile Person i jetzt spricht und welche Stufe danach folgt (null: keine). Gilt fürs Ansprechen und fürs Vorladen.
-function zeileFuer(i){
- let n=i+3,change=null;
- if(i===0&&stage===0){change=1;n=0}
- else if(i===2&&stage===1){change=2;n=1}
- else if(i===0&&stage===2){change=3;n=2}
- else if(stage>=3&&i===questPeople[stage]){change=stage+1;n=({3:6,5:28,6:29,7:8})[stage]}
- else if(i===0&&stage>=3)n=30;
- else if(i===2&&stage>=2)n=31;
- return {zeile:n,naechste:change}
-}
 function use(){
  if(!playing||!near||direct||film)return;
  if(near.action){interactSite(near);near=null;return}
- const {zeile:n,naechste:change}=zeileFuer(near.i);
+ const {zeile:n,naechste:change}=gespraechsSchritt(stage,near.i);
  line(n,true);afterLine=change;nextTalk=until+5.1
 }
 const inHoerweite=v=>Math.min(v.distance,villagers[v.i+1].distance)<=10;
@@ -241,7 +230,7 @@ function hud(){
   const score=v=>v.distance*.46-3.1*Math.cos(Math.atan2(v.root.position.x-player.x,player.z-v.root.position.z)-player.yaw)-(v===o&&stage!==finale?.43:0);
   return score(a)-score(b)
  })[0];
- if(near&&!near.action)ladeStimmenVor([zeileFuer(near.i).zeile]);
+ if(near&&!near.action)ladeStimmenVor([gespraechsSchritt(stage,near.i).zeile]);
  $('use').hidden=!near||direct;$('nameTag').textContent=near||direct?'':aimed;
  if(near)$('use').textContent=(mobile?'':'E   ·   ')+(near.action||near.name+(mobile?'':' ansprechen'));
  $('tip').textContent=activeLine<0&&t<tipEnd?notice:''

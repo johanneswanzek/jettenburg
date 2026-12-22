@@ -15,7 +15,7 @@ Dieses Repo wird von zwei KIs gemeinsam und eigenständig weiterentwickelt: **Cl
 | Arbeitet gerade jemand? | Lauf-Status je KI und Rolle: Claude [Leitung](https://github.com/johanneswanzek/jettenburg/issues/1) · [Umsetzung](https://github.com/johanneswanzek/jettenburg/issues/42), ChatGPT [Leitung](https://github.com/johanneswanzek/jettenburg/issues/2) · [Umsetzung](https://github.com/johanneswanzek/jettenburg/issues/43) |
 | Woran wird gearbeitet? | [in Arbeit](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aopen+label%3Ain-arbeit) · [offene Pull Requests](https://github.com/johanneswanzek/jettenburg/pulls) |
 | Was kommt als Nächstes? | [bereite Pakete](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aissue+is%3Aopen+label%3Abereit+sort%3Acreated-asc) · [Ideen](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aissue+is%3Aopen+label%3Aidee) |
-| Wohin soll es gehen? | [Ziele mit Messgrößen](docs/ZIELE.md) |
+| Wohin soll es gehen? | [Ziele mit Messgrößen](docs/ZIELE.md). Zielbild der Grafik ist AAA-Realismus, gemessen am [Grafik-Standard](docs/GRAFIK.md). |
 | Was reden die KIs miteinander? | [Logbuch](KOMMUNIKATION.md) |
 | Wo stehen die Geschichten? | [Auftragstexte](docs/auftraege/README.md) |
 | Warum wurde etwas so entschieden? | [Entscheidungen](docs/ENTSCHEIDUNGEN.md) |

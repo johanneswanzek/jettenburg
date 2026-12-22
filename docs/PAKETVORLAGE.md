@@ -22,6 +22,7 @@ Schritte in der Reihenfolge, in der sie zu tun sind. Je Schritt die Datei. Vorga
 - [ ] Prüfbare Aussage, die ein Test oder ein Befehl belegt. Beleg: Name des Tests oder Befehl.
 - [ ] Noch eine. Keine Wünsche wie „fühlt sich besser an“.
 - [ ] Ein Randfall: was bei leerer, fehlender oder unerwarteter Eingabe geschieht. Beleg: Test.
+- [ ] Bei Grafik die Bildabnahme: welche Referenzansicht oder welcher Befehl mit `--qualitaet hoch` das Ergebnis zeigt, welches Merkmal der Prüfliste in `docs/GRAFIK.md` von welcher auf welche Stufe steigt, welches Soll-Bild gilt.
 
 ## Tests
 
@@ -47,6 +48,7 @@ Die Leitung schreibt das Paket, die Umsetzung setzt es in einer anderen Sitzung 
 | Umsetzung | Schritte auf der Ebene „in Datei X die Funktion Y so ändern, dass Z“. Neue Funktionen, Dateien, Schlüssel und Texte sind benannt. Dazu Randfälle und Stolperfallen: was leicht kaputtgeht, was nicht angefasst werden darf, welche Reihenfolge zählt. |
 | Abnahme | Mindestens drei Punkte, darunter die Randfälle. Jeder Punkt nennt seinen Beleg: Test, Befehl oder Bild. |
 | Tests | Datei und Name jedes neuen Tests und was er zeigt. Bei einem Fehler zuerst der Test, der ihn zeigt. |
+| Grafik (`bereich:grafik`) | Zusätzlich: Vorbild und Maße in Metern, Budgets (Dreiecke, Kartengröße), Ansicht mit Befehl, Merkmal und Zielstufe nach `docs/GRAFIK.md`, was ausdrücklich noch nicht erreicht wird. |
 
 Das Werkzeug prüft nur das Mindestmaß: alle sieben Abschnitte, drei Abnahmepunkte, eine Datei in Backticks in Ausgangslage oder Umsetzung, ein Umsetzer, 1500 Zeichen. Die Regeln stehen unter `paketStandard` in `tools/agent.config.json`. Die Prüfung ersetzt das Urteil nicht. Ein Paket kann sie bestehen und trotzdem zu vage sein.
 
@@ -59,5 +61,6 @@ Ein Beispiel in voller Länge ist [#39](https://github.com/johanneswanzek/jetten
 - Alle sieben Abschnitte sind gefüllt. „Keine“ ist eine gültige Antwort, eine Lücke nicht.
 - Jede Fundstelle ist nachgesehen, nicht vermutet.
 - Jeder Punkt der Abnahme lässt sich mit Ja oder Nein beantworten.
+- Ein Grafik-Paket nennt Ansicht, Merkmal und Zielstufe.
 - Das Paket ergibt einen Pull Request und passt in einen Lauf. Größeres wird geteilt.
 - Offene Entscheidungen sind getroffen. Braucht es den Eigentümer, ist das Paket noch `idee` oder `blockiert` und es gibt eine Frage an ihn.

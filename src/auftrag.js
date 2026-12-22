@@ -118,24 +118,11 @@ const miniKarte=(()=>{
   disc(g,0,r>122?-6:0,4,'#ffe398');g.restore()
  }
 })();
-const chapters=[
- [0,'Der erste Laib','Ein Stück Zwetschgenfladen'],
- [3,'Minze am Hollbach','Drei Zweige Bachminze'],
- [5,'Der lose Keil','Ein Stück blaues Leinen'],
- [8,'Durst im Ochsen','Ein Platz am Wirtstisch']
-];
-const questPeople=[0,2,0,3,null,5,4,5,null,null];
-const finale=questPeople.length;
-D.tasks.splice(3,1,
- 'Frag Elsbeth nach der Minze',
- 'Pflücke drei Zweige am Hollbach',
- 'Frag Lene, was am Webstuhl klappert',
- 'Bitte Veit um einen Keil aus Eiche',
- 'Bring Lene den Eichenkeil',
- 'Fülle den Krug am Brunnen in der Brunnenstraße',
- 'Schenke an drei Tischen beim Ochsen Minzwasser aus',
- 'Alle vier Aufträge erfüllt'
-);
+// Abgeleitet aus der Tabelle in auftragsdaten.js. Ein Kapitel ist [erste Stufe, Titel, Lohn].
+const chapters=AUFTRAEGE.map((a,k)=>[AUFTRAEGE.slice(0,k).reduce((n,b)=>n+b.stufen.length,0),a.titel,a.lohn]);
+const questPeople=STUFEN.map(s=>s.art==='gespraech'?s.person:null);
+const finale=STUFEN.length;
+D.tasks.splice(0,D.tasks.length,...STUFEN.map(s=>s.aufgabe),ABSCHLUSS);
 function chapter(s){return chapters.findLast(([first])=>first<=s)}
 function questSite(name,x,z,y,action){
  const root=new T.Group();

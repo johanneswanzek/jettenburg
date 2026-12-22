@@ -39,6 +39,18 @@ test('Zwiegespräche verweisen auf Zeilen der beiden Gesprächspartner', () => {
   })));
 });
 
+test('Auftragstabelle verweist nur auf vorhandene Zeilen und Personen', () => {
+  const { STUFEN, PLAUDERN } = require('../../src/auftragsdaten.js');
+  const verweise = [...STUFEN.filter(s => s.art === 'gespraech'), ...PLAUDERN];
+  assert.ok(verweise.length >= 8, 'Gespräche gefunden');
+  for (const { person, zeile } of verweise) {
+    assert.ok(Number.isInteger(person) && person >= 0 && person <= 5, 'Person ' + person + ' ist keine sprechende Bewohnerin');
+    assert.ok(D.lines[zeile], 'Zeile ' + zeile + ' existiert');
+    assert.equal(D.lines[zeile][0], person, 'Zeile ' + zeile + ' spricht Person ' + person);
+    assert.ok(ton('v' + zeile), 'assets/audio/v' + zeile + '.mp3 fehlt');
+  }
+});
+
 test('Bewohner sind vollständig beschrieben', () => {
   assert.equal(D.people.length % 2, 0, 'Bewohner treten paarweise auf');
   for (const [name, beruf, farbe, start, , treff, , ziel] of D.people) {
