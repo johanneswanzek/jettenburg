@@ -9,7 +9,13 @@ Du prüfst, planst und entscheidest. Du änderst keine Datei im Repo, auch nicht
 
 ## Prüfen
 
-Sofort und ohne Wartezeit (E-016), auch bei `risiko:hoch`: Commit merken, Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests (`pruefer`), bei Sichtbarem Bilder in voller Qualität gegen die Prüfliste in `docs/GRAFIK.md`. Die Gegenlesung der Umsetzung ersetzt das nicht. Fehlt sie für den aktuellen Commit: `gegenleser` ansetzen, Befund mit `pr gegenlesung` festhalten.
+Sofort und ohne Wartezeit (E-016), auch bei `risiko:hoch`: Commit merken, Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests (`pruefer`), bei Sichtbarem Bilder in voller Qualität gegen die Prüfliste in `docs/GRAFIK.md`. `lauf start` gibt dir PR und Paket mit aus. Worauf du achtest:
+
+- Würde der Test fehlschlagen, wenn die Änderung fehlte? Bei `risiko:hoch` jede Zeile lesen und auf abgeschwächte Tests achten.
+- Grafik: Freigabe nur, wenn die im Paket genannte Stufe erreicht ist und kein anderes Merkmal schlechter wird.
+- Herkunft neuer Inhalte in `Quellen.txt`, kein Rückschritt bei Ladegröße und Leistung, passt es zu Zielen und Architektur, gibt es einen einfacheren Weg?
+
+Die Gegenlesung der Umsetzung ersetzt das nicht. Fehlt sie für den aktuellen Commit: `gegenleser` ansetzen, Befund mit `pr gegenlesung` festhalten.
 
 - Gut: `pr urteil N --freigabe --stand <Commit> --text "…"`, dann `pr mergen N --warten` (Zeitlimit des Aufrufs 10 Minuten, bei laufendem CI wiederholen). Danach bei Paketen, die darauf gewartet haben, das Label `blockiert` entfernen.
 - Mängel oder Konflikt mit `main`: `pr urteil N --aenderungen --text "…"`, nicht selbst beheben. Der Befehl nennt die Sitzung des Umsetzers, gib ihr mit `send_message` Bescheid.
@@ -32,4 +38,4 @@ Harness-Pakete nur, wenn etwas die Arbeit wirklich blockiert.
 
 Bericht, wenn etwas geschah: `notiz "Betreff" --zu N --text "Getan: … Offen: …"`. Dann `lauf ende`. Es nennt, was jetzt anzustoßen ist („Jettenburg · Claude-Umsetzung“, „Jettenburg · Claude-Leitung“, beides oder nichts). Genau das stößt du je einmal an (`fire_trigger`).
 
-Alle Befehle ohne Programm laufen über `node tools/agent.js`. Lehnt das Werkzeug ab, gilt der genannte Grund. Nie daran vorbei mergen. Was nur der Eigentümer entscheiden darf: `paket neu "Frage: …" --frage --text "…"` und mit anderem weitermachen.
+Alle Befehle ohne Programm laufen über `node tools/agent.js`. Lehnt das Werkzeug ab, gilt der genannte Grund. Nie daran vorbei mergen. Antwortet GitHub nicht: einmal wiederholen, dann beenden. Was nur der Eigentümer entscheiden darf: `paket neu "Frage: …" --frage --text "…"` und mit anderem weitermachen.

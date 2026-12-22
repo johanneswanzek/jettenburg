@@ -197,7 +197,7 @@ test('Prüfung ohne Wartezeit, ChatGPT gestaltet (E-014, E-016, E-017): Stellgr�
   for (const datei of ['AGENTS.md', 'CLAUDE.md', 'README.md', 'docs/rollen/leitung.md', 'docs/rollen/umsetzung.md', 'docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md', 'docs/PAKETVORLAGE.md', '.claude/skills/lauf/SKILL.md']) {
     assert.doesNotMatch(lies(datei), /Erfinder|E-015|spielbare[rn]? Prototyp/, datei + ' beschreibt noch die alte Rolle von ChatGPT');
   }
-  for (const datei of ['AGENTS.md', 'CLAUDE.md', 'docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md', 'docs/rollen/leitung.md', 'docs/rollen/umsetzung.md', '.claude/skills/spieltest/SKILL.md'])
+  for (const datei of ['AGENTS.md', 'CLAUDE.md', 'docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md', 'docs/rollen/leitung.md', 'docs/rollen/umsetzung.md', '.claude/skills/lauf/SKILL.md', '.claude/skills/spieltest/SKILL.md'])
     assert.doesNotMatch(lies(datei), /--fuer chatgpt|Gestaltung und Inhalt gehen an/, datei + ' weist ChatGPT gewöhnliche Pakete zu');
   for (const datei of ['docs/ZIELE.md', '.github/pull_request_template.md'])
     assert.doesNotMatch(lies(datei), /Die andere KI prüft|solange von der anderen KI|die andere KI besonders/, datei + ' erwartet noch ein Review der anderen KI');
@@ -257,7 +257,7 @@ test('Der Grafik-Standard ist in Zielen und Abläufen verankert', () => {
   const verankert = {
     'AGENTS.md': ['AAA-Realismus', '12. **Grafik am Zielbild messen.**'],
     'CLAUDE.md': ['`--qualitaet hoch`'],
-    'docs/rollen/leitung.md': ['Drittens der Realismus-Stand', 'Referenzansichten in voller Qualität nach der Prüfliste', 'gegen die Prüfliste'],
+    'docs/rollen/leitung.md': ['Drittens der Realismus-Stand', 'Referenzansichten in voller Qualität nach der Prüfliste', 'gegen die Prüfliste', 'Bei `risiko:hoch` jede Zeile lesen', 'Würde der Test fehlschlagen', 'im Paket genannte Stufe', '`Quellen.txt`'],
     'docs/rollen/umsetzung.md': ['Sichtbares mit `node tools/schnappschuss.js` ansehen'],
     'docs/ZIELE.md': ['Zielbild der Grafik (Vorgabe vom 21.12.2026, E-013): AAA-Realismus', '**Realismus und Schönheit**', '| Z-4 | **Realismus auf AAA-Niveau.**', '| 2026-12-21 | Zielbild AAA-Realismus'],
     'docs/PAKETVORLAGE.md': ['- [ ] Bei Grafik die Bildabnahme', '| Grafik (`bereich:grafik`) |', 'Ein Grafik-Paket nennt Ansicht, Merkmal und Zielstufe.'],

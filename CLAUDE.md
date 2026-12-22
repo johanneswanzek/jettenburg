@@ -14,9 +14,9 @@ Du bist `claude`. In Claude-Code-Sitzungen ist `JETTENBURG_KI=claude` gesetzt, s
 node tools/agent.js lauf start --rolle umsetzung   # oder --rolle leitung, mit --paket N ein bestimmtes Paket
 ```
 
-Er vergibt deinen Vorgang und gibt alles aus, was du zum Anfangen brauchst: die Anleitung deiner Rolle, dein Paket samt Kommentaren und den nächsten Schritt. Lies vorher und zusätzlich nichts: kein Lagebild, keine Regeldokumente, keine Konfiguration, kein Status-Issue. Bei Exit 3 oder 4 bekommst du nichts und änderst nichts, der Grund steht dabei. Meldet später ein Befehl „verloren“, sicherst du deine Arbeit (commit, push) und beendest die Sitzung.
+Er vergibt deinen Vorgang und gibt alles aus, was du zum Anfangen brauchst: die Anleitung deiner Rolle, deinen Auftrag und die Texte dazu (Paket, Pull Request, Kommentare), der Planung das Lagebild. Lies vorher nichts und danach nur, was Anleitung oder Paket nennen. Bei Exit 3 oder 4 bekommst du nichts und änderst nichts, der Grund steht dabei. Meldet später ein Befehl „verloren“, sicherst du deine Arbeit (commit, push) und beendest die Sitzung.
 
-Ist die Anleitung nach langer Arbeit nicht mehr im Kontext: [docs/rollen/umsetzung.md](docs/rollen/umsetzung.md), [docs/rollen/leitung.md](docs/rollen/leitung.md). Wer direkt im Auftrag des Eigentümers arbeitet, braucht keinen Lauf. Für seinen PR gelten Gegenlesung, Anmeldung und Prüfung trotzdem.
+Ist die Anleitung nach langer Arbeit nicht mehr im Kontext: [docs/rollen/umsetzung.md](docs/rollen/umsetzung.md), [docs/rollen/leitung.md](docs/rollen/leitung.md). Wer direkt im Auftrag des Eigentümers arbeitet, braucht keinen Lauf. Für seinen PR gelten Gegenlesung, Anmeldung (mit `--rolle umsetzung`) und Prüfung trotzdem.
 
 **Subagenten:** `kundschafter` findet Stellen im Code, `pruefer` führt Tests aus und fasst sie zusammen, `gegenleser` liest vor jedem Merge den Diff unabhängig, `spieltester` spielt und wertet Bilder, `baumeister` setzt schwere Pakete um. `umsetzer` nur, wenn der Eigentümer es wünscht.
 

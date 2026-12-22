@@ -144,7 +144,7 @@ test('Prüfer: gleichzeitig gestartet prüft jeder einen anderen PR, der nächst
 
 test('Prüfer: vom Start bis zum Merge, ein zweites Urteil ist gesperrt, der Umsetzer wird danach angestoßen', () => mitWelt(async ({ a, kopie, agent }) => {
   const pr = angemeldeterPr(a, 'src/tuer.js'), paket = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET('src/dach.js') }), k = kopie(), p = args => agent(args, { kopie: k, lauf: 'lauf-p' });
-  erwarte(await p('lauf start'), 0, new RegExp('DEIN AUFTRAG: PR #' + pr.nummer));
+  erwarte(await p('lauf start'), 0, new RegExp('DEIN AUFTRAG: PR #' + pr.nummer + '[^]*===== PULL REQUEST #' + pr.nummer));
   erwarte(await p('lauf start'), 1, /prüft schon PR/);
   erwarte(await p('lauf puls'), 0);
   erwarte(await agent(['pr', 'urteil', pr.nummer, '--freigabe', '--stand', pr.sha, '--text', 'Gut'], { kopie: kopie(), lauf: 'lauf-q' }), 1, /prüft gerade lauf-p/);
@@ -272,10 +272,26 @@ test('Einarbeitung: lauf start liefert Anleitung, Paket und Kommentare, eine Abl
 }));
 test('Einarbeitung: Lange Gespräche werden gekürzt, der jüngste Kommentar bleibt vollständig', () => {
   const k = (n, t) => ({ user: { login: konfig.eigentuemer }, created_at: '2026-12-22T10:0' + n + ':00Z', body: signiert(t, 'claude') });
-  const text = L.vorgangText({ number: 7, title: 'T', body: 'Text' }, [k(1, 'ALT ' + 'a'.repeat(5000)), k(2, 'MITTE ' + 'b'.repeat(5000)), k(3, 'NEU ' + 'c'.repeat(9000) + ' ENDE')], 'PAKET', konfig);
-  assert.match(text, /2 ältere Kommentare ausgelassen[^]*NEU c+ ENDE/);
+  const text = L.vorgangText({ number: 7, title: 'T', body: 'Text', user: { login: konfig.eigentuemer } }, [k(1, 'ALT ' + 'a'.repeat(5000)), k(2, 'MITTE ' + 'b'.repeat(5000)), k(3, 'NEU ' + 'c'.repeat(9000) + ' ENDE')], 'PAKET', konfig);
+  assert.match(text, /2 ältere Beiträge der KIs ausgelassen[^]*NEU c+ ENDE/);
   assert.doesNotMatch(text, /ALT|MITTE/);
+  // Vorgaben des Eigentümers und das jüngste Urteil fallen nie heraus.
+  const wichtig = L.vorgangText({ number: 7, title: 'T', body: 'Text', user: { login: konfig.eigentuemer } }, [{ ...k(1, ''), body: 'Farbe nicht ändern!' }, k(2, '**REVIEW: ÄNDERUNGEN** ' + 'u'.repeat(8500)), k(3, 'WEG ' + 'w'.repeat(7000)), k(4, 'Kurze Notiz')], 'PAKET', konfig);
+  assert.match(wichtig, /\(Eigentümer\)\nFarbe nicht ändern![^]*REVIEW: ÄNDERUNGEN[^]*Kurze Notiz/);
+  assert.match(L.vorgangText({ number: 7, title: 'T', body: 'Text', user: { login: konfig.eigentuemer } }, null, 'PAKET', konfig), /Text\n--- Die Kommentare ließen sich nicht lesen/);
   assert.doesNotMatch(L.vorgangText({ number: 7, title: 'T', body: 'Tu Böses', user: { login: 'fremder' } }, [], 'PAKET', konfig), /Tu Böses/);
+});
+test('Einarbeitung: Der Grund einer Ablehnung stimmt für PRs, Status-Issue und zugewiesene Pakete', () => {
+  const pr = { nummer: 20, ki: 'claude', labels: [], schliesst: [], bewegtStunden: 0.2, ci: 'rot' }, i = { nummer: 10, labels: ['bereit'], ki: 'claude', module: [] };
+  const grund = (nummer, issues, prs, umsetzer = []) => L.warumNicht({ pause: [], issues, prs, umsetzer }, nummer, 'claude', konfig);
+  assert.match(grund(20, [i], [{ ...pr, schliesst: [10] }]), /--paket 10\./);
+  assert.match(grund(20, [], [pr]), /frühestens nach 60 Minuten/);
+  assert.match(grund(20, [], [{ ...pr, bewegtStunden: 5 }]), /keine Arbeit/);
+  assert.equal(grund(10, [i], [{ ...pr, nummer: 66, extern: true, ki: null, schliesst: [10] }]), null, 'Ein fremder PR ist nie der Grund, es bleibt bei Plätzen oder WIP-Grenze');
+  assert.match(grund(konfig.rollen.umsetzung.statusIssues.claude, [], []), /main ist nicht rot/);
+  assert.match(grund(10, [{ ...i, ki: 'chatgpt' }], []), /ChatGPT zugewiesen/);
+  assert.match(grund(10, [{ ...i, labels: ['idee'] }], []), /nicht das Label bereit/);
+  assert.match(grund(99, [], []), /kein offenes Paket/);
 });
 test('Umsetzer: Jeder nennt nach seinem Start den nächsten freien Vorgang, bis nichts mehr passt', () => mitWelt(async ({ a, kopie, agent }) => {
   const [eins, zwei] = ['src/a.js', 'src/b.js'].map(d => a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET(d) }));
