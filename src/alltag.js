@@ -318,7 +318,8 @@ function brunnenwasser(x,oben,pegel){
  // Freier Fall: Die Querschnitte liegen in gleichen Zeitabständen, uv.y ist also die Fallzeit. Was schneller fällt, wird schmaler.
  const tempo=1.2,tief=oben-pegel+.004,dauer=(Math.sqrt(tempo*tempo+2*9.81*tief)-tempo)/9.81,schnitte=[];
  for(let i=0;i<=8;i++){const f=dauer*i/8;schnitte.push(new T.Vector2(.016*Math.sqrt(tempo/(tempo+9.81*f)),-tempo*f-4.905*f*f))}
- const klar=new T.MeshStandardMaterial({color:0xb9c6c2,roughness:.16,transparent:true,depthWrite:false});
+ // Die Querschnitte laufen von oben nach unten, die Flächen der Drehform zeigen deshalb nach innen. BackSide zeichnet die zugewandte Hälfte.
+ const klar=new T.MeshStandardMaterial({color:0xb9c6c2,roughness:.16,transparent:true,depthWrite:false,side:T.BackSide});
  klar.onBeforeCompile=s=>{
   Object.assign(s.uniforms,himmel);
   // Die Achse bleibt fest, nur die Breite schwankt. Einschnürungen fallen mit dem Wasser.
