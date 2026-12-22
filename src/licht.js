@@ -122,7 +122,7 @@ function cull(){
  if(low&&renderer.info.render.frame%4===0)sun.shadow.needsUpdate=true
 }
 function paint(){
- cull();
+ cull();richteRauch();
  const quality=$('quality').value;
  nachbearbeitet=post&&(quality==='high'||(!small&&quality==='auto'&&factor>.62));
  if(nachbearbeitet){
