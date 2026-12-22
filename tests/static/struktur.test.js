@@ -290,7 +290,7 @@ test('Umsetzer: Der Auftrag reicht vom zugeteilten Vorgang über das Warten bis 
   const texte = auftragstexte().filter(t => /lauf start --ki \S+ --rolle umsetzung/.test(t));
   assert.equal(texte.length, 1, 'docs/EINRICHTUNG.md: ein Auftrag für die Umsetzung, der von Claude');
   // Die Rangfolge steht nur noch im Werkzeug (empfehlungen in tools/agent-logik.js). Der Auftrag schreibt den Ablauf danach vor.
-  const stellen = [/DEIN AUFTRAG/, /Exit 3 \(kein Platz/, /subscribe_pr_activity/, /pr gegenlesung/, /pr anmelden/, /Claude-Leitung“ einmal/, /Auf das Urteil warten/, /Kein lauf ende, keine Schleife/, /lauf puls [^\n]*--paket N/, /Gemergt: [^\n]*lauf ende/].map(m => texte[0].search(m));
+  const stellen = [/DEIN AUFTRAG/, /Exit 3 \(kein Platz/, /subscribe_pr_activity/, /pr gegenlesung/, /pr anmelden/, /Claude-Leitung“ einmal/, /Auf das Urteil warten/, /Kein lauf ende, keine Schleife/, /zuerst node tools\/agent.js lauf puls [^\n]*--paket N/, /Gemergt: [^\n]*lauf ende/].map(m => texte[0].search(m));
   assert.ok(stellen.every((stelle, i) => stelle > (stellen[i - 1] ?? -1)), 'Schritte fehlen oder stehen in falscher Reihenfolge: ' + stellen);
 });
 

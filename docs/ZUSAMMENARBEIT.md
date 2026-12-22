@@ -18,7 +18,7 @@ Das Regelwerk. Kurzfassung und Auftrag stehen in [AGENTS.md](../AGENTS.md). Umge
 
 Das Werkzeug lehnt Befehle der anderen Rolle ab. Die Rolle kommt aus `--rolle leitung` oder `--rolle umsetzung`, sonst aus `JETTENBURG_ROLLE`, sonst aus dem laufenden Lauf. Nennt ein Auftrag keine, erledigt Claude beide nacheinander.
 
-**Sperre der Leitung.** Es arbeitet höchstens ein Lauf der Leitung, sonst mergen zwei dasselbe. `lauf start` nimmt die Sperre, `lauf ende` gibt sie frei, dazwischen hält sie der Puls. In Claude Code schreibt ihn ein Hook. Nach 45 Minuten ohne Puls darf der nächste Lauf übernehmen. Exit 3 (belegt oder verloren) und Exit 4 (Pause) heißen: Arbeit sichern, aufhören. Zwei Sitzungen im selben Klon brauchen je ein eigenes `JETTENBURG_LAUF` und `JETTENBURG_ROLLE`.
+**Sperre der Leitung.** Es arbeitet höchstens ein Lauf der Leitung, sonst mergen zwei dasselbe. `lauf start` nimmt die Sperre, `lauf ende` gibt sie frei, dazwischen hält sie der Puls. Ihn schreibt eine Wache im Hintergrund, die `lauf start` und `lauf puls` starten. Der Hook in `.claude/settings.json` hilft nur, wenn die Sitzung im Repo selbst startet. Nach 45 Minuten ohne Puls darf der nächste Lauf übernehmen. Exit 3 (belegt oder verloren) und Exit 4 (Pause) heißen: Arbeit sichern, aufhören. Zwei Sitzungen im selben Klon brauchen je ein eigenes `JETTENBURG_LAUF` und `JETTENBURG_ROLLE`.
 
 **Mehrere Umsetzer.** Ein Umsetzer, ein Vorgang, eine Sitzung: Er baut das Paket, wartet auf das Urteil, bessert nach und bleibt zuständig bis zum Merge.
 

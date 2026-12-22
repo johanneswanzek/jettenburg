@@ -64,7 +64,7 @@ Claude arbeitet in beiden Rollen, jede mit ihrer eigenen geplanten Aufgabe. Nenn
 | `assets/` | `textures/`, `audio/`, `fonts/` | Pfade vergibt `file()` in `src/welt.js` |
 | `vendor/` | three.js r160 | Nicht ändern |
 | `tests/` | `static/` und `unit/` (Sekunden), `e2e/` (Browser, rund 90 Sekunden) | [docs/TESTEN.md](docs/TESTEN.md) |
-| `tools/` | `agent.js` (Zusammenarbeit), `schnappschuss.js` (Bilder aus dem Spiel), `server.js` | |
+| `tools/` | `agent.js` (Zusammenarbeit), `schnappschuss.js` (Bilder aus dem Spiel), `dashboard.js` (Stand für den Leitstand des Eigentümers), `server.js` | |
 | `werkstatt/` | Erzeuger der Datendateien, Blender-Werkstatt für Modelle und Texturen, Offline-Export | [Bauanleitung](werkstatt/README.md), Ausgaben außerhalb des Repos |
 | `docs/` | Ziele, Grafik-Standard, Zusammenarbeit, Architektur, Testen, Einrichtung, Entscheidungen | |
 | `KOMMUNIKATION.md` | Archiv der Berichte bis 22.12.2026 | Nicht mehr ändern. Berichte sind Kommentare (`agent.js notiz`) |

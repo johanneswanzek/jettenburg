@@ -15,7 +15,8 @@ Claude arbeitet in zwei Rollen mit je einer geplanten Aufgabe: Die **Leitung** p
 | Geplante Aufgabe „Jettenburg · Claude-Leitung“ | Claude Code, geplante Aufgaben, Prompt A | Claude |
 | Geplante Aufgabe „Jettenburg · Claude-Umsetzung“ | Claude Code, geplante Aufgaben, Prompt B | Claude |
 | Geplante Aufgabe von ChatGPT | ChatGPT, täglich um 13:05 Uhr, Abschnitt 3 | **Eigentümer** |
-| Subagenten, Hook, Skills für Claude | `.claude/` | Claude |
+| Subagenten, Hooks, Skills für Claude | `.claude/` | Claude |
+| [Leitstand](https://claude.ai/artifact/Fw5AJ9y5G7xLcXpVBWnrhP): welcher Agent arbeitet woran. Privat, nur für den Eigentümer | Seite im Claude-Projekt. Ein Hook (`tools/dashboard.js`) schreibt ihren Stand nach `dashboard/` im Projektordner | Claude |
 
 **Vorgabe des Eigentümers für die Modelle (21.12.2026, Umsetzung und ChatGPT geändert am 22.12.2026):**
 
@@ -100,7 +101,7 @@ Ablauf
    Zeitlimit des Aufrufs auf 10 Minuten setzen, bei mehreren gleichzeitigen Starts dauert die Vergabe. Das Werkzeug wählt den Vorgang und nennt ihn unter „DEIN AUFTRAG“. Exit 3 (kein Platz oder keine passende Arbeit) oder Exit 4 (Pause): Sitzung sofort still beenden, nichts ändern, nichts anstoßen.
 3. Lies den vollständigen Text des Pakets und seine Kommentare. Setzt du einen bestehenden Zweig fort, mische als Erstes origin/main ein, noch vor jedem anderen Schritt.
 4. Umsetzen, wie es im Paket steht. Halte dich an seine Dateien, andere Umsetzer arbeiten gleichzeitig an anderen. Nennt der Abschnitt „Umsetzer“ baumeister, gibst du Nummer und vollständigen Text an den Subagenten baumeister und prüfst sein Ergebnis. Reicht der Text nicht, rätst du nicht: node tools/agent.js paket abgeben N --grund "…", Sitzung beenden. Was nicht zum Paket gehört, wird eine Idee: node tools/agent.js paket neu "Titel" --idee --text "…"
-5. Prüfen: Abnahme Punkt für Punkt, npm test und npm run test:e2e grün, Sichtbares mit node tools/schnappschuss.js ansehen. Tests nie abschwächen oder überspringen, um grün zu werden. Vor dem Push origin/main einmischen.
+5. Prüfen: Abnahme Punkt für Punkt, npm test und npm run test:e2e grün, Sichtbares mit node tools/schnappschuss.js ansehen. Tests nie abschwächen oder überspringen, um grün zu werden. Vor dem Push origin/main einmischen und node tools/agent.js lauf puls --ki claude --rolle umsetzung --paket N aufrufen: Exit 3 (ein anderer hat übernommen) oder Exit 4 (Pause) heißt Arbeit sichern und aufhören.
 6. Pull Request öffnen (Vorlage .github/pull_request_template.md, „Closes #N“, signiert) und mit subscribe_pr_activity abonnieren. Den Subagenten gegenleser auf den gepushten Commit ansetzen, Mängel beheben und den Befund festhalten: node tools/agent.js pr gegenlesung <PR> --stand <Commit> --text "…". Erst danach anmelden: node tools/agent.js pr anmelden <PR>
 7. Danach mit fire_trigger (Kennungen unten) anstoßen: zuerst „Jettenburg · Claude-Leitung“ einmal, damit sie den Pull Request sofort prüft, dann diese Aufgabe einmal, aber nur, wenn pr anmelden einen freien Vorgang nennt.
 8. Auf das Urteil warten: Beende nur den Zug, nicht die Zuständigkeit. Kein lauf ende, keine Schleife, kein sleep. Stelle mit send_later einen Wecker auf 60 Minuten, danach auf 2 und 4 Stunden. Dich weckt ein Ereignis am Pull Request, eine Nachricht der Leitung oder der Wecker. Lies dann den Stand des Pull Requests:

@@ -189,6 +189,27 @@ test('Umsetzer: Nach einem abgebrochenen Start sperrt sich eine Sitzung nicht se
   assert.deepEqual(ansprueche(a, paket).map(x => x.zustand), ['frei', 'aktiv']);
 }));
 
+test('Wache: hält den Puls im Hintergrund und endet beim Warten und mit lauf ende', () => mitWelt(async ({ a, kopie, agent }) => {
+  const paket = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET() }), k = kopie(), opt = { kopie: k, lauf: 'lauf-u', rolle: 'umsetzung', env: { JETTENBURG_WACHE_MS: '200' } };
+  const pause = ms => new Promise(f => setTimeout(f, ms)), lebtNoch = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  const endet = async pid => { for (let i = 0; i < 100 && lebtNoch(pid); i++) await pause(50); return !lebtNoch(pid); };
+  const kommentar = () => a.kommentare.find(k => k.nummer === paket), pulse = () => a.anfragen.filter(r => r.methode === 'PATCH' && r.pfad.endsWith('/comments/' + kommentar().id)).length;
+  erwarte(await agent('lauf start', opt), 0);
+  const erste = liesMarke(k).wache;
+  for (let i = 0; i < 100 && pulse() < 2; i++) await pause(50);
+  assert.ok(pulse() >= 2, 'die Wache schreibt den Puls');
+  const pr = a.neuerPr({ ki: 'claude', labels: ['ki:claude'], body: 'Closes #' + paket });
+  erwarte(await agent(['pr', 'anmelden', pr.nummer], opt), 0);
+  assert.ok(await endet(erste), 'wer wartet, braucht keine Wache');
+  assert.equal(ansprueche(a, paket)[0].zustand, 'wartet');
+  erwarte(await agent('lauf puls', opt), 0);
+  const zweite = liesMarke(k).wache;
+  assert.notEqual(zweite, erste);
+  erwarte(await agent('lauf ende', opt), 0);
+  assert.ok(await endet(zweite), 'nach lauf ende bleibt kein Prozess zurück');
+  assert.equal(ansprueche(a, paket)[0].zustand, 'frei');
+}));
+
 test('Umsetzer: Bei Pause beginnt niemand, wer wartet, bekommt vom Hook keinen Puls', () => mitWelt(async ({ a, kopie, agent }) => {
   const paket = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET() }), k = kopie(), opt = { kopie: k, rolle: 'umsetzung' };
   erwarte(await agent('lauf start', opt), 0);

@@ -17,7 +17,7 @@ const HILFE = `Aufruf: node tools/agent.js <befehl> [--ki claude|chatgpt] [--rol
   lagebild                         (beide) Lage und empfohlene Schritte in Rangfolge. Immer zuerst. Ohne Rolle: je ein Block für Leitung und Umsetzung.
   lauf start [--lauf KENNUNG]      (leitung) Lauf-Sperre nehmen und Lagebild zeigen. Ohne Rolle gilt leitung. Exit 3: anderer Lauf aktiv. Exit 4: Pause.
   lauf start --rolle umsetzung [--paket N]   (umsetzung) Den nächsten freien Vorgang beanspruchen, mit --paket genau diesen. Exit 3: kein Platz oder kein passendes Paket. Exit 4: Pause.
-  lauf puls [--paket N] [--notiz T]  (beide) Herzschlag. Mindestens alle 20 Minuten (in Claude Code erledigt das ein Hook). Umsetzung: nach dem Warten zuerst aufrufen, mit --paket auch in einem neuen Klon. Exit 3: Sperre oder Vorgang verloren. Exit 4: Pause.
+  lauf puls [--paket N] [--notiz T]  (beide) Herzschlag. Mindestens alle 20 Minuten (lauf start und lauf puls starten dafür eine Wache im Hintergrund). Umsetzung: nach dem Warten zuerst aufrufen, mit --paket auch in einem neuen Klon. Exit 3: Sperre oder Vorgang verloren. Exit 4: Pause.
   lauf ende [--notiz T]            (beide) Eigene Sperre oder eigenen Vorgang freigeben.
   paket neu "Titel" --text T [--fuer claude|chatgpt] [--bereich B] [--prio 1-3] [--idee|--frage]   (leitung, mit --idee oder --frage beide) Arbeitspaket als Issue anlegen. Ohne --idee und --frage nur, wenn der Text dem Paket-Standard genügt (docs/PAKETVORLAGE.md). --frage: Frage an den Eigentümer.
   paket ausarbeiten N --datei PFAD [--bereit]   (leitung) Text eines Pakets durch eine Fassung nach dem Paket-Standard ersetzen. Der Wortlaut des Eigentümers bleibt als Zitat erhalten. --bereit: aus idee wird bereit.
@@ -183,6 +183,7 @@ async function laufStart() {
   await warte(1500 + Math.random() * 2500);
   if ((await liesSperre(ki, r)).status?.lauf !== lauf) ende(3, 'Ein gleichzeitig gestarteter ' + rollenName(r) + 's-Lauf hat die Sperre bekommen. Diesen Lauf sofort beenden.');
   schreibeMarke({ ki, rolle: r, lauf, sitzung: sitzungsKennung(), puls: jetzt });
+  starteWache();
   console.log('Sperre genommen: ' + konfig.kis[ki].name + ' · ' + rollenName(r) + ' · ' + lauf);
   if (zustand === 'verwaist') console.log('ACHTUNG: Der vorige Lauf brach ohne Abmeldung ab (Paket ' + (alt.paket ? '#' + alt.paket : '–') + ', Zweig ' + (alt.zweig || '–') + ', Notiz: ' + (alt.notiz || '–') + '). Dessen Arbeit zuerst sichten und fortsetzen.');
   console.log('');
@@ -199,7 +200,7 @@ const schreibeAnspruch = a => api('PATCH', R + '/issues/comments/' + a.kommentar
 const loescheAnspruch = a => api('DELETE', R + '/issues/comments/' + a.kommentar).catch(() => still(() => schreibeAnspruch({ ...a, zustand: 'frei', notiz: 'Nicht zum Zug gekommen' })));
 // Der jüngste nicht beendete Anspruch dieses Laufs an einem Vorgang, sonst null.
 const meinAnspruch = async (lauf, nummer) => lauf && nummer ? (await liesAnsprueche([nummer])).filter(a => a.lauf === lauf && a.zustand !== 'frei').pop() || null : null;
-const merkeAnspruch = a => schreibeMarke({ ki: a.ki, rolle: 'umsetzung', lauf: a.lauf, sitzung: sitzungsKennung(), puls: a.puls, vorgang: a.nummer, zustand: a.zustand });
+const merkeAnspruch = a => schreibeMarke({ wache: liesMarke()?.wache, ki: a.ki, rolle: 'umsetzung', lauf: a.lauf, sitzung: sitzungsKennung(), puls: a.puls, vorgang: a.nummer, zustand: a.zustand });
 // Das Status-Issue der Umsetzung sperrt nichts mehr. Es zeigt nur, wann zuletzt jemand umgesetzt hat.
 // Übergang: Hält dort ein Lauf mit dem früheren Werkzeug noch die alte Sperre, bleibt sie stehen. Sonst verlöre er sein Paket.
 const merkeLetzten = a => still(async () => { if ((await liesSperre(a.ki, 'umsetzung')).zustand !== 'aktiv') await schreibeSperre({ ...a, rolle: 'umsetzung', zustand: 'frei', paket: a.nummer }); });
@@ -246,6 +247,7 @@ async function umsetzungStart(ki, wunsch) {
     const zuvor = frisch.filter(u => u.kommentar !== a.kommentar && u.zustand !== 'frei' && (u.nummer === nummer || (pr && L.prZu(u, [pr])))), alte = zuvor.filter(u => u.lauf !== lauf);
     for (const u of zuvor) await still(() => schreibeAnspruch({ ...u, zustand: 'frei', notiz: 'Übernommen von ' + lauf }));
     merkeAnspruch(a);
+    starteWache();
     await merkeLetzten(a);
     console.log('Vorgang #' + nummer + ' gehört dir (' + konfig.kis[ki].name + ' · Umsetzung · ' + lauf + ').');
     if (alte.length) console.log('ACHTUNG: Du übernimmst ihn von ' + alte.at(-1).lauf + ' (Zweig ' + (alte.at(-1).zweig || '–') + ', Notiz: ' + (alte.at(-1).notiz || '–') + '). Dessen Arbeit zuerst sichten und fortsetzen.');
@@ -258,14 +260,16 @@ async function umsetzungStart(ki, wunsch) {
   ende(3, 'Kein Vorgang bekommen, andere Umsetzer waren jedes Mal schneller: ' + [...gescheitert.values()].join('. ') + '. Diesen Lauf sofort beenden.');
 }
 // Den eigenen Anspruch ändern (Puls, Warten, Ende). Wurde er übernommen oder beendet, gibt es einen Fehler mit verloren = true.
-async function aendereAnspruch(ki, lauf, nummer, felder) {
+async function aendereAnspruch(ki, lauf, nummer, felder, gilt = () => true) {
   const a = await meinAnspruch(lauf, nummer);
   if (!a) { const fehler = new Error('Vorgang ' + (nummer ? '#' + nummer + ' ' : '') + 'verloren: Dieser Lauf hält ihn nicht mehr. Arbeit sichern (commit, push), dann diesen Lauf beenden.'); fehler.verloren = true; throw fehler; }
   // Ein frischer Klon steht auf main. Das ist nie der Zweig der Arbeit.
   const zweig = git('branch', '--show-current');
   Object.assign(a, { ki, puls: iso(), zweig: zweig && zweig !== konfig.hauptzweig ? zweig : a.zweig }, felder);
-  await schreibeAnspruch(a);
+  // Erst die Marke, dann der Anspruch: Die Wache schreibt nur, solange die Marke „aktiv“ sagt. So überholt sie ein „wartet“ nicht.
+  if (!gilt()) return a;
   merkeAnspruch(a);
+  await schreibeAnspruch(a);
   return a;
 }
 // Was ist nach diesem Schritt anzustoßen? Die Leitung prüft, weitere Umsetzer starten nur, wenn Platz und passende Arbeit da sind.
@@ -296,10 +300,35 @@ async function laufPuls() {
   const ki = ich(), r = rolle() || 'leitung', pause = await pauseIssue();
   if (pause) ende(4, 'PAUSE: Issue #' + pause + ' trägt das Label pause. Arbeit sichern (commit, push), nichts mergen, Lauf beenden (lauf ende).');
   await puls(ki, meinLauf(true), r).catch(fehler => ende(fehler.verloren ? 3 : 1, fehler.message));
+  starteWache();
   console.log('Puls geschrieben (' + rollenName(r) + ').');
 }
-async function puls(ki, lauf, r) {
-  if (r === 'umsetzung') return aendereAnspruch(ki, lauf, liesMarke()?.vorgang || Number(opt.paket) || null, { zustand: 'aktiv', ...(typeof opt.notiz === 'string' ? { notiz: opt.notiz } : {}) });
+// ---------- Wache ----------
+// Sitzungen in einem Projekt-Thread starten oberhalb des Repos. Dort greift der Hook aus .claude/settings.json nicht, und ein Lauf verlöre nach
+// 45 Minuten Bauen seinen Vorgang. Deshalb hält ein eigener Prozess den Puls, solange der Container lebt und die Marke diesen Lauf als aktiv zeigt.
+// Er endet mit lauf ende, beim Warten auf die Prüfung, bei verlorener Sperre und spätestens nach sechs Stunden.
+const WACHE_MS = Number(process.env.JETTENBURG_WACHE_MS) || (attrappe ? 0 : 10 * 60000);
+const lebtProzess = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+function starteWache() {
+  const marke = liesMarke();
+  if (!WACHE_MS || !marke || (marke.wache && lebtProzess(marke.wache))) return;
+  const kind = spawn(process.execPath, [__filename, 'lauf', 'wache'], { cwd: WURZEL, detached: true, stdio: 'ignore' });
+  kind.on('error', () => {});
+  if (kind.pid) schreibeMarke({ ...marke, wache: kind.pid });
+  kind.unref();
+}
+async function laufWache() {
+  const { lauf } = liesMarke() || {}, bis = Date.now() + 6 * 3600000;
+  const meine = () => { const m = liesMarke(); return m && m.lauf === lauf && m.wache === process.pid && m.zustand !== 'wartet' ? m : null; };
+  while (lauf && Date.now() < bis) {
+    await warte(WACHE_MS);
+    const marke = meine();
+    if (!marke) return;
+    try { await puls(marke.ki, lauf, marke.rolle || 'leitung', () => !!meine()); } catch (fehler) { if (fehler.verloren) return; }
+  }
+}
+async function puls(ki, lauf, r, gilt = () => true) {
+  if (r === 'umsetzung') return aendereAnspruch(ki, lauf, liesMarke()?.vorgang || Number(opt.paket) || null, { zustand: 'aktiv', ...(typeof opt.notiz === 'string' ? { notiz: opt.notiz } : {}) }, gilt);
   const { status } = await liesSperre(ki, r);
   if (!lauf || !status || status.zustand !== 'aktiv' || status.lauf !== lauf) {
     const fehler = new Error('Sperre verloren: ' + (status?.zustand === 'aktiv' ? 'Lauf ' + status.lauf + ' hat übernommen' : 'kein aktiver Lauf eingetragen') + '. Arbeit sichern (commit, push), dann diesen Lauf beenden.');
@@ -309,6 +338,7 @@ async function puls(ki, lauf, r) {
   if (opt.paket) status.paket = Number(opt.paket);
   if (typeof opt.notiz === 'string') status.notiz = opt.notiz;
   status.zweig = git('branch', '--show-current') || status.zweig;
+  if (!gilt()) return;
   await schreibeSperre(status);
   schreibeMarke({ ...(liesMarke() || {}), ki, rolle: r, lauf, puls: status.puls });
 }
@@ -317,17 +347,18 @@ async function laufEnde() {
   const ki = ich(), r = rolle() || 'leitung';
   if (r === 'umsetzung') {
     const nummer = Number(opt.paket) || liesMarke()?.vorgang, a = await meinAnspruch(meinLauf(true), nummer);
-    if (a) { Object.assign(a, { ki, zustand: 'frei', puls: iso(), notiz: typeof opt.notiz === 'string' ? opt.notiz : 'Lauf beendet' }); await schreibeAnspruch(a); await merkeLetzten(a); }
+    // Die Marke geht zuerst, damit die Wache den beendeten Anspruch nicht wieder aktiv schreibt.
     if ((liesMarke()?.rolle || 'leitung') === r) fs.rmSync(markenDatei(), { force: true });
+    if (a) { Object.assign(a, { ki, zustand: 'frei', puls: iso(), notiz: typeof opt.notiz === 'string' ? opt.notiz : 'Lauf beendet' }); await schreibeAnspruch(a); await merkeLetzten(a); }
     console.log(a ? 'Vorgang #' + nummer + ' freigegeben.' : 'Kein eigener Vorgang eingetragen, nichts freizugeben.');
     return;
   }
   const { status, zustand } = await liesSperre(ki, r);
   // Freigegeben wird nur die eigene Sperre oder eine verwaiste. Die Sperre eines anderen, lebenden Laufs bleibt unangetastet.
   if (zustand === 'aktiv' && status.lauf !== meinLauf()) ende(3, 'Die Sperre der ' + rollenName(r) + ' gehört Lauf ' + status.lauf + ' (letzter Puls ' + status.puls + '). Nichts freigegeben.');
-  await schreibeSperre({ ...(status || { ki }), ki, rolle: r, zustand: 'frei', puls: iso(), notiz: typeof opt.notiz === 'string' ? opt.notiz : 'Lauf beendet' });
-  // Die Marke gehört zum Lauf dieser Rolle. Gibt die Sitzung die Sperre einer anderen Rolle frei, bleibt die Marke stehen.
+  // Die Marke geht zuerst, damit die Wache die freigegebene Sperre nicht wieder aktiv schreibt.
   if ((liesMarke()?.rolle || 'leitung') === r) fs.rmSync(markenDatei(), { force: true });
+  await schreibeSperre({ ...(status || { ki }), ki, rolle: r, zustand: 'frei', puls: iso(), notiz: typeof opt.notiz === 'string' ? opt.notiz : 'Lauf beendet' });
   console.log('Sperre der ' + rollenName(r) + ' freigegeben.');
   if (ki === konfig.pruefer) console.log('Zum Schluss: ' + await anstossHinweis(ki));
 }
@@ -582,8 +613,8 @@ async function paketAbgeben(nummer) {
   await labelWeg(nummer, 'in-arbeit'); await labelWeg(nummer, 'ki:' + ki); await labelDazu(nummer, ['bereit']);
   await kommentiere(nummer, 'Zurück in den Vorrat. Grund: ' + grund, ki);
   const a = await meinAnspruch(meinLauf(true), nummer);
-  if (a) await schreibeAnspruch({ ...a, ki, zustand: 'frei', puls: iso(), notiz: 'Abgegeben' });
   if (liesMarke()?.vorgang === nummer) fs.rmSync(markenDatei(), { force: true });
+  if (a) await schreibeAnspruch({ ...a, ki, zustand: 'frei', puls: iso(), notiz: 'Abgegeben' });
   console.log('#' + nummer + ' abgegeben.');
 }
 
@@ -768,7 +799,7 @@ async function einrichten() {
 // ---------- Verteiler ----------
 const befehle = {
   lagebild: () => lagebild(ich(), rolle()),
-  'lauf start': laufStart, 'lauf puls': laufPuls, 'lauf ende': laufEnde,
+  'lauf start': laufStart, 'lauf puls': laufPuls, 'lauf ende': laufEnde, 'lauf wache': laufWache,
   'paket neu': () => paketNeu(worte[2]), 'paket ausarbeiten': () => paketAusarbeiten(Number(worte[2])), 'paket nehmen': () => paketNehmen(Number(worte[2])), 'paket abgeben': () => paketAbgeben(Number(worte[2])),
   'pr anmelden': () => prAnmelden(Number(worte[2])), 'pr urteil': () => prUrteil(Number(worte[2])), 'pr gegenlesung': () => prGegenlesung(Number(worte[2])), 'pr mergen': () => prMergen(Number(worte[2])),
   notiz: () => notiz(worte[1]), entscheidung: () => entscheidung(worte[1]), einrichten

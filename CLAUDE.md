@@ -8,7 +8,7 @@ Du bist `claude`. Dein Schwerpunkt ist Technik und Qualität. In Claude-Code-Sit
 
 Claude arbeitet in zwei Rollen mit je einer eigenen geplanten Aufgabe (Vorgabe des Eigentümers vom 21. und 22.12.2026): **Leitung** (Fable 5.2, hoher Aufwand) und **Umsetzung** (Sonnet 5.6, mittlerer Aufwand, mehrere Sitzungen gleichzeitig, je Paket eine). Welche du hast, sagt dein Auftrag. Nennt er keine, erledigst du erst einen Lauf als Leitung, dann einen als Umsetzung.
 
-**Ein Lauf.** Starte mit dem Skill `/lauf leitung` oder `/lauf umsetzung` oder direkt mit `node tools/agent.js lauf start --rolle leitung` bzw. `--rolle umsetzung`. Bei Exit 3 oder 4 endet die Sitzung sofort und ohne Änderung. Die Sperre der Leitung und den Vorgang eines Umsetzers hält ein Hook von selbst. Meldet er „verloren“, sichere deine Arbeit (commit, push) und beende die Sitzung.
+**Ein Lauf.** Starte mit dem Skill `/lauf leitung` oder `/lauf umsetzung` oder direkt mit `node tools/agent.js lauf start --rolle leitung` bzw. `--rolle umsetzung`. Bei Exit 3 oder 4 endet die Sitzung sofort und ohne Änderung. Die Sperre der Leitung und den Vorgang eines Umsetzers hält eine Wache im Hintergrund, die `lauf start` startet. Meldet ein Befehl „verloren“, sichere deine Arbeit (commit, push) und beende die Sitzung.
 
 ## Leitung
 
@@ -28,7 +28,7 @@ Vor `lauf ende` holst du das Lagebild ein letztes Mal: Ist inzwischen ein PR ang
 Ein Umsetzer, ein Vorgang, eine Sitzung: eine Reparatur, eine Nacharbeit oder ein Arbeitspaket, vom Text des Pakets bis zum Merge. `lauf start` vergibt den Vorgang. Andere Umsetzer arbeiten gleichzeitig an anderen Dateien. Das Paket ist dein Auftrag. Du baust nichts dazu.
 
 - Nennt der Abschnitt „Umsetzer“ `baumeister`, gibst du Nummer und vollständigen Text des Pakets an den Subagenten `baumeister` und prüfst sein Ergebnis: Diff lesen, Abnahme Punkt für Punkt, Tests. Sonst setzt du selbst um.
-- Setzt du einen bestehenden Zweig fort, mischst du als Erstes `origin/main` ein. Ein älterer Zweig enthält ein älteres Werkzeug, das die Ansprüche nicht kennt. Meldet der Hook in diesem Augenblick „verloren“: einmischen, dann `node tools/agent.js lauf puls`. Gelingt der Puls, weiterarbeiten.
+- Setzt du einen bestehenden Zweig fort, mischst du als Erstes `origin/main` ein. Ein älterer Zweig enthält ein älteres Werkzeug, das die Ansprüche nicht kennt. Meldet ein Befehl in diesem Augenblick „verloren“: einmischen, dann `node tools/agent.js lauf puls`. Gelingt der Puls, weiterarbeiten.
 - Reicht der Text nicht für eine sichere Umsetzung, rätst du nicht: `paket abgeben N --grund "…"`. Was dir unterwegs auffällt und nicht zum Paket gehört, wird eine Idee: `paket neu "Titel" --idee --text "…"`.
 - Nach dem Push öffnest du den PR, setzt `gegenleser` auf genau diesen Commit an, behebst Mängel und hältst den Befund mit `pr gegenlesung` fest. Erst danach meldest du ihn mit `pr anmelden` an.
 - Du planst nicht, gibst nichts frei und mergst nicht. Das macht die Leitung.

@@ -45,13 +45,13 @@ if(post){
    rgb=mix(rgb,acc/12.,blur*.96);
   }
   float l=dot(rgb,vec3(.2126,.7152,.0722));
-  rgb=mix(vec3(l),rgb,.89);
-  rgb*=mix(vec3(.86,.95,1.12),vec3(1.09,1.02,.92),smoothstep(.02,.88,l));
+  rgb=mix(vec3(l),rgb,.97);
+  rgb*=mix(vec3(.96,.985,1.05),vec3(1.04,1.01,.95),smoothstep(.02,.8,l));
   vec3 detail=(texture2D(picture,v+vec2(1./size.x,0.)).rgb+texture2D(picture,v-vec2(1./size.x,0.)).rgb+
                texture2D(picture,v+vec2(0.,1./size.y)).rgb+texture2D(picture,v-vec2(0.,1./size.y)).rgb)*.25;
-  rgb+=clamp(texture2D(picture,v).rgb-detail,vec3(-.052),vec3(.092))*.27;
+  rgb+=clamp(texture2D(picture,v).rgb-detail,vec3(-.052),vec3(.092))*.10;
   rgb=max(rgb,vec3(0.))+.003;
-  rgb*=1.-.132*smoothstep(.22,.74,length(v-.5));
+  rgb*=1.-.07*smoothstep(.22,.74,length(v-.5));
   gl_FragColor=vec4(rgb,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
