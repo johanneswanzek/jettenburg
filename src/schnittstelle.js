@@ -98,6 +98,8 @@ window.jettenburg={
   kamerabild:()=>({ort:cam.position.toArray(),blick:cam.quaternion.toArray(),winkel:cam.fov,fokus:cameraFocus.value,
     pfad:nachbearbeitet?'nachbearbeitung':'direkt',puffer:[renderer.domElement.width,renderer.domElement.height],
     schaerfe:nachbearbeitet?ao.uniforms.depthFocus.value:0,gewicht:nachbearbeitet?ao.uniforms.closeUp.value:0}),
+  // Die beiden Kinderspiele: Ort, Runden, Lage der Kinder und des Balls, Bodenhöhe unter dem Ball, `mit` (Abschnitt des Spiels mit dem Spieler) und `zusammen` (seine Pässe).
+  kinder:()=>kinderInfo(),
   // Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
   laufwasser:()=>{
     if(!laufwasser)return null;
@@ -124,6 +126,8 @@ window.jettenburg={
   rauchbild:()=>{const {quellen,anzahl,reihe}=rauch;
     return {quellen:quellen.map(({id,x,y,z})=>({id,x,y,z})),partikel:anzahl,
       proben:anzahl?[reihe[0],reihe[anzahl-1]].map(({quelle,alter,x,y,z,radius,alpha,abstand})=>({id:quelle.id,alter,x,y,z,radius,alpha,abstand})):[]}},
+  // Wie `belebe`, samt Spieluhr und Bewohnern: `s` Sekunden ganze Spielzeit in Schritten von .05 s, ohne Bilder.
+  rechne:s=>{for(let k=0;k<s*20;k++){t+=.05;sceneTime+=.05;for(const o of villagers)duty(o,t,.05);belebeDorf(sceneTime,.05)}},
   // Zahl der Schrecken durch die Glocke und Beginn des letzten.
   schwalben:()=>({schrecks:schwalbenSchrecks,beginn:schwalbenBeginn}),
   // Stellt Huhn `i` ruhig an eine Stelle.
