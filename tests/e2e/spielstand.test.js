@@ -498,6 +498,11 @@ test('Die Maus am Rathaus', async () => {
     await page.evaluate(o => jettenburg.versetze(o), ort);
     await page.waitForFunction(a => jettenburg.nah()?.aktion === a, ANGEBOT);
   };
+  // Wartet auf ein gerechnetes Bild statt auf Zeit: Erst dann ist das Angebot neu bestimmt.
+  const nachBild = async ort => {
+    const t0 = await page.evaluate(o => { if (o) jettenburg.versetze(o); return jettenburg.zustand().t; }, ort);
+    await page.waitForFunction(t => jettenburg.zustand().t > t, t0);
+  };
   const eintraege = async () => {
     let anzahl;
     for (let k = 0; k < 2; k++) {
@@ -512,8 +517,7 @@ test('Die Maus am Rathaus', async () => {
   await spiel.speichere(JSON.stringify({ v: 1, settings: {}, progress: { stage: 0, done: [], player: TUER } }));
   await spiel.neuLaden();
   await spiel.betreten();
-  await page.evaluate(() => jettenburg.versetze({ x: -15.531, z: -24.577, yaw: 1.65, pitch: .106 }));
-  await page.waitForTimeout(2000);
+  await nachBild({ x: -15.531, z: -24.577, yaw: 1.65, pitch: .106 });
   assert.notEqual(await angebot(), ANGEBOT, 'von vorn gibt es nichts abzuzeichnen');
   await stelle({ x: -15.138, z: -26.492, yaw: 2.417, pitch: .075 });
   await stelle(TUER);
@@ -523,7 +527,8 @@ test('Die Maus am Rathaus', async () => {
   await page.evaluate(() => jettenburg.benutze());
   assert.deepEqual(await stand(), { ...vorher, mausfund: true }, 'nur der Fund ändert sich');
   assert.equal((await spiel.gespeichert()).progress.mausfund, true, 'er steht sofort im Speicher');
-  await page.waitForFunction(a => jettenburg.nah()?.aktion !== a, ANGEBOT);
+  await nachBild();
+  assert.notEqual(await angebot(), ANGEBOT, 'kein zweites Angebot');
   assert.equal(await eintraege(), 1);
 
   await spiel.pausieren();
