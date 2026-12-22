@@ -56,8 +56,8 @@ Wann: spätestens alle 7 Tage (das Lagebild erinnert daran), sobald die Mehrheit
 2. **Spielen.** Das Spiel im Browser-Harness durchgehen, Bilder ansehen, auffällige Schwächen notieren.
 3. **Auswerten.** Logbuch, Entscheidungen und Eigentümer-Feedback seit der letzten Revision lesen. Was hat sich bewährt, was nicht?
 4. **Neu setzen.** Erreichte Ziele in den Verlauf verschieben. Höchstens sieben aktuelle Ziele, jedes mit Messgröße. Mindestens ein Ziel betrifft die Arbeitsweise.
-5. **Abstimmen.** Änderung als PR mit `bereich:harness`. Die andere KI prüft und widerspricht, wo sie es anders sieht.
-6. **Umsetzen.** Für jedes neue Ziel die ersten Pakete als Issues anlegen, für beide KIs.
+5. **Abstimmen.** Änderung als PR mit `bereich:harness`, unabhängig gegengelesen. Der Eigentümer kann in der Wartezeit widersprechen.
+6. **Umsetzen.** Für jedes neue Ziel die ersten Pakete als Issues anlegen.
 
 ## Verlauf
 

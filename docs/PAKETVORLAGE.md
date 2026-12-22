@@ -56,6 +56,17 @@ Ein bestehendes Paket wird mit `node tools/agent.js paket ausarbeiten N --datei 
 
 Ein Beispiel in voller Länge ist [#39](https://github.com/johanneswanzek/jettenburg/issues/39).
 
+## Erfinder-Paket für ChatGPT
+
+Nur für wirklich wichtige, kreative Aufgaben, die Neues einführen oder Bestehendes überraschend verbessern, und höchstens ein offenes Paket zugleich (E-015). Routine, Pflege, Tests und Korrekturen gehen nie an ChatGPT.
+
+- **Ziel:** Die Leitung von Claude bringt eigene Ideen ein und sagt, warum die Aufgabe das Kontingent von ChatGPT wert ist. ChatGPT darf die Idee verbessern oder durch eine bessere eigene ersetzen.
+- **Ausgangslage:** Liste der wenigen Dateien, die gelesen werden.
+- **Umsetzung:** Prototyp unter `werkstatt/prototypen/<name>/`, Logik als reine Funktion.
+- **Tests:** Unit-Test für die Logik, dazu `npm test`. Keine Browser-Tests lokal.
+- **Nicht Teil des Pakets:** Der Einbau ins Spiel. Er wird ein eigenes Paket für Claude.
+- **Umsetzer:** `ChatGPT`, angelegt mit `--fuer chatgpt`.
+
 ## Wann ein Paket fertig ausgearbeitet ist
 
 - Alle sieben Abschnitte sind gefüllt. „Keine“ ist eine gültige Antwort, eine Lücke nicht.
