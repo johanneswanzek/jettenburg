@@ -349,20 +349,28 @@ function winds(m,amount){
 }
 const leaf=new T.MeshLambertMaterial({map:foliageTexture(),side:T.DoubleSide,alphaTest:.47});
 winds(leaf,'0.04');
-// Ausschnitt der Laubkarte, für Bild und Schatten derselbe.
-const LAUBSCHNITT='{float t=length(vMapUv-vec2(.5,.5));float lu=sin(vMapUv.x*23.+vMapUv.y*7.)*sin(vMapUv.y*19.-vMapUv.x*11.);diffuseColor.a*=1.-smoothstep(.36,.5,t+.05*lu);diffuseColor.rgb*=mix(.42,1.25,smoothstep(.12,.85,vMapUv.y))*(1.-.28*lu);}\n#include <alphatest_fragment>';
+// Die Laubkarte zeigt vier Zweige (werkstatt/modelle/zweige.py). Welchen eine Karte trägt und ob er gespiegelt ist, folgt aus ihrem Ort.
+const LAUBWAHL='#include <uv_vertex>\n{float w=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*437.585)*8.;vBlatt=uv;vec2 k=w<4.?uv:vec2(1.-uv.x,uv.y);w=floor(mod(w,4.));vMapUv=(k+vec2(mod(w,2.),floor(w*.5)))*.5;}';
+// Ausschnitt der Laubkarte, für Bild und Schatten derselbe. In der Ferne mitteln die kleineren Stufen die Deckung weg, die Zahl gleicht das aus.
+const LAUBSCHNITT='{vec2 px=vMapUv*1024.,du=dFdx(px),dv=dFdy(px);diffuseColor.a*=1.+.3*max(0.,.5*log2(max(dot(du,du),dot(dv,dv))));diffuseColor.rgb*=mix(.62,1.15,smoothstep(.1,.9,vBlatt.y));}\n#include <alphatest_fragment>';
+function laubkarte(s){
+ s.vertexShader='varying vec2 vBlatt;\n'+s.vertexShader.replace('#include <uv_vertex>',LAUBWAHL);
+ s.fragmentShader='varying vec2 vBlatt;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',LAUBSCHNITT)
+}
 // Laub wird nach der Richtung seines Zweigs beleuchtet (lokale Hochachse der Karte), nicht nach der Kartenfläche.
-// So hat die Krone eine Licht- und eine Schattenseite. Der runde Ausschnitt nimmt der Karte den geraden Rand.
+// So hat die Krone eine Licht- und eine Schattenseite.
 {const wind=leaf.onBeforeCompile;
 leaf.onBeforeCompile=s=>{wind(s);
  s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n objectNormal=normalize(vec3(0.,1.,0.)+objectNormal*.3);');
- s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal*=faceDirection;\n#endif').replace('#include <alphatest_fragment>',LAUBSCHNITT)};
+ s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal*=faceDirection;\n#endif')
+  // Blätter lassen Sonne durch: Auch die abgewandte Seite der Krone leuchtet noch.
+  .replace('#include <lights_lambert_pars_fragment>',T.ShaderChunk.lights_lambert_pars_fragment.replace('saturate( dot( geometryNormal, directLight.direction ) )','saturate( dot( geometryNormal, directLight.direction )*.68+.32 )'));laubkarte(s)};
 leaf.customProgramCacheKey=()=>'laub'}
 // Der Schatten braucht denselben Wind und denselben Ausschnitt, sonst wirft die ganze Karte Schatten.
 const laubSchatten=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
 winds(laubSchatten,'0.04');
 {const wind=laubSchatten.onBeforeCompile;
-laubSchatten.onBeforeCompile=s=>{wind(s);s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>',LAUBSCHNITT)};
+laubSchatten.onBeforeCompile=s=>{wind(s);laubkarte(s)};
 laubSchatten.customProgramCacheKey=()=>'laubSchatten'}
 function flora(){
  for(let [x,z,h] of [[-51,-6.8,11],[-49,-31,10],[-34,-17,8],[-36.9,19,10.6],[-31,36,9.4],[-20,52,10.3],[-.64,47.87,8.2],[1.68,22.26,9.4],[-1.4,8.86,7.89],[-24.99,-39.62,9.3],[-61,-20,9],[-36,24,12],[11,8,7],[30,22,10],[-29,-45,10],[4,-33,12]])if(!intersects(x,z,.33)&&!onRoad(x,z,-.75))greenery(x,z,h);

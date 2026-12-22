@@ -3,7 +3,7 @@
 function begruenen(){
  const saved=seed,oldRegion=region;
  seed=335171;
- leaf.map=tex('laub_insel');
+ leaf.map=tex('laub_zweige');
  leaf.map.wrapS=leaf.map.wrapT=T.ClampToEdgeWrapping;
  leaf.alphaTest=.39;
  // Give each tree its own late summer tint. Preserve the existing branch lighting.
@@ -13,7 +13,7 @@ function begruenen(){
    for(const [matrix,color] of batch.data){
     const e=matrix.elements;
     const sunlit=sin(e[12]*.48+e[14]*.24)*.5+.5;
-    color.r*=.86+sunlit*.27;color.g*=1.07;color.b*=1.21;
+    color.r*=1.5+sunlit*.4;color.g*=1.75;color.b*=1.9;
    }
   }
   if(batch.geo===assets.baum[0][0])for(const [matrix] of batch.data){
@@ -28,7 +28,7 @@ function begruenen(){
  function open(x,z,r){
   return road(x,z)<90&&!intersects(x,z,r)&&!(x<-70&&z>37&&waterAt(x,z)[2]<1.32)
  }
- const bush=new T.MeshLambertMaterial({map:leaf.map,alphaTest:.41,side:T.DoubleSide});
+ const bush=new T.MeshLambertMaterial({map:tex('laub_insel'),alphaTest:.41,side:T.DoubleSide});
  winds(bush,'0.049');
  const branch=new T.PlaneGeometry(1,1);branch.userData.range=49;
  function thicket(x,z,h){

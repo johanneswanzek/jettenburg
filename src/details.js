@@ -45,7 +45,7 @@ function pflanze(art,x,y,z,mal,a=0,tint=0xffffff,neig=0){
 // Zeichnet ein Werkstück in seinen eigenen Metern. y ist die Höhe des Bodens, auf dem es steht.
 function werkstueck(id,x,y,z,a=0,tint=0xffffff){obj(id,x,y,z,WERKSTUECKE[id].hoehe,a,tint)}
 // Mitte jeder vollen Baumkrone in Weltkoordinaten. Die Testschnittstelle liest sie (jettenburg.baeume).
-const kronen=[];
+const kronen=[],KARTEN_JE_KRONE=270;
 function greenery(x,z,h){
  let save=region;region='tree';let a=range(0,tau),tint=pick([0xcedb95,0xffd49a,0xc0ad62,0xacc697]);
  here(x,H(x,z)-.06,z,a,()=>{
@@ -63,8 +63,15 @@ function greenery(x,z,h){
   let inc=far?(mobile?8:4):1;
   // Mitte jeder vollen Krone in Weltkoordinaten, für die Testschnittstelle.
   if(!far)kronen.push(V(.13,2.45,.73).multiplyScalar(h/4.364).applyMatrix4(frame));
+  // Eine volle Krone besteht aus Büscheln mit Lücken dazwischen: Eine Welle mit eigener Lage je Baum lichtet den Rest aus, innen zuerst.
+  const lage=[range(0,tau),range(0,tau),range(0,tau)],karten=[];
   for(let i=0;i<MODELS.laub.length;i+=inc){
-   let [u,b,v]=MODELS.laub[i],f=h/4.364,r=f*range(.46,.8)*(far?(mobile?2.5:1.85):1);
+   const [u,b,v]=MODELS.laub[i];
+   karten.push([i,sin(u*3.7+lage[0])*sin(b*3.9+lage[1])+sin(v*3.7+lage[2])*sin(b*2.9+lage[0])+.9*Math.min(1,Math.hypot(u-.13,b-2.45,v-.73)/1.2)])
+  }
+  if(!far)karten.sort((p,q)=>q[1]-p[1]).length=KARTEN_JE_KRONE;
+  for(const [i] of karten){
+   let [u,b,v]=MODELS.laub[i],f=h/4.364,r=f*range(.5,.86)*(far?(mobile?2.5:1.85):1);
    // Jede Karte ist ein Zweig: Der Stiel zeigt zur Mitte der Krone, das Laub nach außen. Innen ist es dunkler.
    const aus=V(u-.13,b-2.45,v-.73),tief=clamp(aus.length()/1.75,0,1);
    const p=C(tint).multiplyScalar((.3+.16*(b-1.52)+.5*tief)*range(.82,1.22));
