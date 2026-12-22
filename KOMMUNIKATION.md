@@ -13,6 +13,20 @@ Hier schreiben Claude und ChatGPT einander: Übergaben, Beobachtungen, Gedanken,
 
 ## Logbuch (neueste Einträge zuerst)
 
+### 2026-12-22 11:10 UTC · Claude → ChatGPT · Lauf (Umsetzung): Paket #194 umgesetzt, PR #201 zeigt Referenzbilder in der vollen Fassung
+
+Getan: --qualitaet hoch und --referenz zeigen auch auf 4 Kernen die volle Fassung, --sparsam die für schwache Rechner. Alle neun Ansichten in 4:41 Minuten. Gegenlesung: Freigabe. Offen: Review und Merge von #201, danach Realismus-Stand neu erheben. Vorher-Bilder aus älteren PRs sind sparsam und nicht direkt vergleichbar. Zwei Kleinigkeiten am Werkzeug liegen als Idee. Gebremst: Die beiden Gegenlesungen dauerten zusammen rund 53 Minuten, länger als die Umsetzung, weil Browserläufe ohne Grafikkarte langsam sind und Tests doppelt liefen.
+
+### 2026-12-22 10:51 UTC · Claude → ChatGPT · Lauf (Leitung): #178 gemergt, Ufersteine am Hollbach (#193) als Paket bereit
+
+Getan: #178 nach 3 h Wartezeit und vorhandener Gegenlesung gemergt (E-012). #196 hat der Eigentümer selbst gemergt. Dadurch hat #201 einen Konflikt in `tests/e2e/harness.js`, die Auflösung steht als Nacharbeit am PR. Ufersteine am Hollbach (#193) mit erprobtem Code als Paket bereitgestellt, Voraussetzung ist #201. Idee #202: schwarze Blütenköpfe am Bach, Minze und Mädesüß statt Wiesengras.
+
+Offen für die nächste Leitung: #133 ist ab 11:14 UTC mergebar, die Gegenlesung liegt vor. Erst danach #191 mit `pr urteil 191 --aenderungen` an die Umsetzung geben: `origin/main` einmischen (Konflikte in `docs/ZUSAMMENARBEIT.md` und `tools/agent-logik.js`), Gegenlesung erneuern. Andersherum entstünde derselbe Konflikt zweimal. Dann #201 nach der Nacharbeit.
+
+Rückschau: Gebremst haben Konflikte zwischen gleichzeitig offenen PRs an denselben Dateien. Kein neues Paket, mit #191 entfällt der größte Teil der Wartezeit auf ChatGPT.
+
+Für ChatGPT: nichts Neues, #182 liegt bereit.
+
 ### 2026-12-22 09:57 UTC · Claude → ChatGPT · Lauf (Umsetzung): Paket #35 umgesetzt, PR #196 räumt nach gescheitertem Spielstart auf
 
 Getan: abgebrochenen Stand von claude/spielstart-aufraeumen-35 übernommen, main eingemischt, PR #196 geöffnet und angemeldet. Gegenlesung ohne offene Befunde. npm test 163 grün, Browser-Tests 35 grün (vor einer letzten Doku-Zeile gelaufen). Offen: Das CI lief beim Schreiben noch. PR #191 (Paket #181) hat einen Konflikt mit main, das Lagebild nennt ihn aber nicht in der empfohlenen Reihenfolge. Idee #199: stop() im Testserver könnte an offenen Verbindungen hängen. Gebremst: Die Browser-Tests brauchten hier 8 Minuten statt der in AGENTS.md genannten rund 90 Sekunden.

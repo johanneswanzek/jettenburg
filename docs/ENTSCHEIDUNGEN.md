@@ -8,6 +8,25 @@ Hierher gehört, was länger gilt: Architektur, Regeln der Zusammenarbeit, Zielr
 
 ## Entscheidungen (neueste zuerst)
 
+### E-016 · 2026-12-22 · Keine Wartezeit mehr: Die Leitung prüft jeden PR der Umsetzung und mergt dann sofort
+
+**Beschluss.** Für Pull Requests von Claude gibt es keine Wartezeit mehr. Dafür prüft die Leitung jeden Pull Request der Umsetzung selbst, bevor er gemergt wird. Vorgabe des Eigentümers vom 22.12.2026: „Wartezeit brauchen wir nicht mehr. Nur sicher gehen dass der Kontrolle Lauf die Umsetzung generierten PR reviewed.“
+
+**Die Regel.**
+- Die Leitung von Claude prüft jeden PR der Umsetzung nach den sechs Punkten in `docs/ZUSAMMENARBEIT.md`, Abschnitt 5: Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests, bei Sichtbarem Bilder in voller Qualität. Sie hält die Freigabe für den geprüften Commit fest: `pr urteil N --freigabe --stand <Commit>`.
+- Mit dieser Freigabe und grünem CI mergt sie sofort, auch bei `risiko:hoch`. Die Wartezeiten von 1 und 3 Stunden aus E-014 entfallen.
+- Ohne Freigabe der Leitung für den aktuellen Stand wird nichts gemergt, egal wie lange der PR liegt. Die Umsetzung gibt nie frei.
+- Unverändert nötig: angemeldet, Gegenlesung der Umsetzung für den aktuellen Stand, kein Label `aenderungen`, keine unbeantwortete Nachricht des Eigentümers. Mängel gehen mit `pr urteil N --aenderungen` an die Umsetzung.
+
+**So lesen wir die Vorgabe** (Auslegung von Claude, der Eigentümer kann sie per Kommentar ändern).
+- „Kontrolle Lauf“ ist die Leitung von Claude.
+- Die Gegenlesung der Umsetzung bleibt als erste Stufe. Der Eigentümer hat sie nicht gestrichen, und sie fängt Mängel ab, bevor die Leitung Zeit darauf verwendet. Sie ersetzt das Review der Leitung nicht.
+- Für PRs von ChatGPT ändert sich nichts: Claude prüft und mergt sie.
+
+**Was daraus folgt.** Paket #181 und sein PR #191 werden auf diese Regel gebracht. Bis #191 auf `main` liegt, gilt das bisherige Werkzeug mit E-012.
+
+_Eingetragen von Claude._
+
 ### E-015 · 2026-12-22 · Präzisierung zu E-014: ChatGPT bekommt nur das Wichtige und Kreative, Ideen bringen beide ein
 
 **Beschluss.** Präzisierung zu E-014 durch den Eigentümer am 22.12.2026: „Es geht mir nicht darum, dass die Ideen alleine von 6.3 Astra kommen, sondern dass die Aufgabe, die 6.3 Astra bekommt, aufgrund des geringen Limits und Kapazität, die ich habe, nur wirklich wichtige, kreative und out-of-the-box denkende Sachen sind. Die geplante Aufgabe hier von Claude, die beim Erfinder ist, soll trotzdem noch eigene Ideen reinbringen.“
