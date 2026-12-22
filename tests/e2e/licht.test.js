@@ -101,7 +101,7 @@ test('Sonnenglanz im Wasser folgt dem Lichtwechsel', async () => {
 });
 
 test('Dunst, Himmelsbild und Lichtstrahlen folgen dem Lichtwechsel', async () => {
-  const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne: 4 });
+  const spiel = await oeffneSpiel({ breite: 640, hoehe: 360, kerne: 4 });
   try {
     await spiel.betreten();
     const vorher = await spiel.page.evaluate(() => jettenburg.luft());
