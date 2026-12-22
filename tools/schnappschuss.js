@@ -38,15 +38,21 @@ async function stelleAnsicht(page, a) {
   }, a.person);
   if (a.x !== undefined) await page.evaluate(o => jettenburg.versetze(o), { x: a.x, z: a.z ?? 0, yaw: a.yaw ?? 0, pitch: a.pitch ?? 0 });
 }
+// Eine Sekunde Spielzeit dauert in der vollen Fassung ohne Grafikkarte rund 35 Sekunden. Die Zeitgrenze wächst deshalb mit.
 const warteSpielzeit = async (page, sekunden) => {
   const bis = await page.evaluate(s => jettenburg.zustand().t + s, sekunden);
-  await page.waitForFunction(ziel => jettenburg.zustand().t >= ziel, bis, { timeout: 120000 });
+  await page.waitForFunction(ziel => jettenburg.zustand().t >= ziel, bis, { timeout: Math.max(120000, sekunden * 60000) });
 };
-// Wartet auf gezeichnete Bilder statt auf Spielzeit: Ohne Grafikkarte wären 1,5 Sekunden Spielzeit immer 21 Bilder.
-const warteBilder = (page, anzahl) => page.evaluate(n => new Promise(fertig => {
-  const zaehle = () => n-- > 0 ? requestAnimationFrame(zaehle) : fertig();
-  zaehle();
-}), anzahl);
+// Wartet auf Bilder statt auf Spielzeit: Ohne Grafikkarte wären 1,5 Sekunden Spielzeit immer 21 Bilder.
+// Der Browser zählt weiter, auch wenn die Schleife des Spiels abgebrochen ist. Dann stünde noch die vorige Ansicht im Bild.
+const warteBilder = async (page, anzahl) => {
+  const vergangen = await page.evaluate(n => new Promise(fertig => {
+    const vorher = jettenburg.zustand().sceneTime;
+    const zaehle = () => n-- > 0 ? requestAnimationFrame(zaehle) : fertig(jettenburg.zustand().sceneTime - vorher);
+    zaehle();
+  }), anzahl);
+  if (!(vergangen > 0)) throw new Error('Das Spiel steht still. Es entsteht kein weiteres Bild.');
+};
 const stelleQualitaet = (page, wert) => page.evaluate(w => { const q = document.getElementById('quality'); q.value = w; q.onchange(); }, wert);
 
 // Eingaben prüfen, bevor das Spiel geöffnet wird.
@@ -118,5 +124,8 @@ const kerne = voll ? 8 : opt.sparsam ? 4 : null;
     await spiel.bild(datei);
     console.log(datei);
     if (spiel.protokoll.fehler.length) console.error('Fehler im Spiel:\n' + spiel.protokoll.fehler.join('\n'));
+  } catch (fehler) {
+    if (spiel.protokoll.fehler.length) console.error('Fehler im Spiel:\n' + spiel.protokoll.fehler.join('\n'));
+    throw fehler;
   } finally { await spiel.schliessen(); }
 })().catch(fehler => { console.error(fehler.message); process.exit(1); });
