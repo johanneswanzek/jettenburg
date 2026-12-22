@@ -195,7 +195,7 @@ async function laufStart() {
   // Die Suche nach einem PR dauert. Wer inzwischen plant, steht erst im frischen Stand.
   ({ status: alt, zustand } = await liesSperre(ki, r));
   if (zustand === 'aktiv' && alt.lauf !== lauf)
-    ende(3, (ki === konfig.pruefer ? 'Kein PR wartet auf einen Prüfer, und geplant wird schon. ' : '') + 'Ein anderer ' + rollenName(r) + 's-Lauf von ' + konfig.kis[ki].name + ' ist aktiv (' + alt.lauf + ', letzter Puls ' + alt.puls + '). Diesen Lauf sofort beenden, nichts ändern.');
+    ende(3, (ki === konfig.pruefer ? 'Kein PR wartet auf einen Prüfer, oder es prüfen schon ' + konfig.parallel.pruefer + ', und geplant wird schon. ' : '') + 'Ein anderer ' + rollenName(r) + 's-Lauf von ' + konfig.kis[ki].name + ' ist aktiv (' + alt.lauf + ', letzter Puls ' + alt.puls + '). Diesen Lauf sofort beenden, nichts ändern.');
   const jetzt = iso(), neu = { ki, rolle: r, zustand: 'aktiv', lauf, seit: zustand === 'aktiv' ? alt.seit : jetzt, puls: jetzt, paket: null, zweig: git('branch', '--show-current') || null, notiz: typeof opt.notiz === 'string' ? opt.notiz : 'Lauf beginnt' };
   await schreibeSperre(neu);
   // Zwei gleichzeitig startende Läufe überschreiben sich gegenseitig. Nach kurzer Zufallspause gilt, wer zuletzt geschrieben hat.
@@ -241,7 +241,10 @@ async function pruefungStart(ki, lauf, planung) {
     const lage = await sammleLage(), liste = L.empfehlungen({ ...lage, pruefung: null, plant: false }, ki, konfig, 'leitung', Infinity);
     if (planung !== 'aktiv' && liste.some(e => ['eigentuemer', 'einordnen'].includes(e.art))) return false;
     if (lage.pruefungLuecke) ende(3, 'Wer welchen PR prüft, ließ sich nicht lesen. Es wird nichts vergeben. Diesen Lauf sofort beenden.');
-    const offen = liste.filter(e => L.PRUEF_ARTEN.includes(e.art) && !gescheitert.has(e.ziel)), schritt = offen[0];
+    if (!L.prueferPlatz(lage, konfig, lauf)) return false;
+    // Ungeprüfte zuerst: Ein freigegebener PR, der noch nicht mergebar ist, käme sonst immer wieder zum selben Prüfer zurück.
+    const wartet = e => L.wartetAufMerge(lage.prs.find(p => p.nummer === e.ziel));
+    const offen = liste.filter(e => L.PRUEF_ARTEN.includes(e.art) && !gescheitert.has(e.ziel)).sort((x, y) => wartet(x) - wartet(y)), schritt = offen[0];
     if (!schritt) return false;
     // Ein freigegebener PR, der sich noch nicht mergen lässt, verdrängt keine fällige Planung. Der Planer holt für ihn einen Prüfer.
     if (planung !== 'aktiv' && offen.every(e => e.art === 'mergen') && liste.some(e => PLANUNG.includes(e.art))) return false;
@@ -261,8 +264,9 @@ async function pruefungStart(ki, lauf, planung) {
     starteWache();
     console.log('PR #' + a.nummer + ' gehört dir zur Prüfung (' + konfig.kis[ki].name + ' · Leitung · ' + lauf + ').');
     zeigeAnleitung('leitung');
-    console.log('\nDEIN AUFTRAG: ' + schritt.text + '\nNur diesen PR. Du planst nichts. Nach Merge oder Rückgabe: lauf ende.');
-    if (offen.length > 1) console.log('\nVor dem Prüfen: „Jettenburg · Claude-Leitung“ einmal anstoßen (ohne Prüfer: ' + offen.slice(1).map(e => '#' + e.ziel).join(', ') + ').');
+    console.log('\nDEIN AUFTRAG: ' + schritt.text + '\nNur diesen PR. Du planst nichts. Nach Merge oder Rückgabe: lauf ende. Es nennt, ob du in dieser Sitzung den nächsten PR prüfst.');
+    lage.prs.find(p => p.nummer === a.nummer).pruefung = lauf;
+    if (offen.length > 1 && L.prueferPlatz(lage, konfig)) console.log('\nVor dem Prüfen: „Jettenburg · Claude-Leitung“ einmal anstoßen (ohne Prüfer: ' + offen.slice(1).map(e => '#' + e.ziel).join(', ') + ').');
     // Der Prüfer braucht den PR und die Abnahme des Pakets.
     for (const n of new Set(lage.prs.find(p => p.nummer === a.nummer)?.schliesst.filter(n => lage.issues.some(i => i.nummer === n && !i.extern)))) await zeigeVorgang(n, 'PAKET');
     await zeigeVorgang(a.nummer, 'PULL REQUEST');
@@ -379,6 +383,12 @@ async function aendereAnspruchJetzt(ki, lauf, nummer, felder, gilt = () => true,
   await schreibeAnspruch(a);
   return a;
 }
+// Braucht ein eben angemeldeter PR eine neue Sitzung der Leitung? Prüfen schon genug, nimmt ihn der nächste von ihnen mit. Unlesbar heißt: anstoßen.
+async function prueferHinweis() {
+  const halter = await still(async () => liesAnsprueche((await alle(R + '/issues?state=open')).filter(p => p.pull_request && p.labels.some(l => l.name.startsWith('review:'))).map(p => p.number), 'leitung'));
+  const pruefen = new Set((halter || []).filter(a => L.sperreZustand(a, Date.now(), konfig.sperreMinuten) === 'aktiv').map(a => a.nummer)).size;
+  return pruefen < konfig.parallel.pruefer ? '„Jettenburg · Claude-Leitung“ einmal anstoßen.' : '„Jettenburg · Claude-Leitung“ nicht anstoßen: ' + pruefen + ' Prüfer arbeiten schon, der nächste freie nimmt diesen PR.';
+}
 // Was ist nach diesem Schritt anzustoßen? Die Leitung prüft, weitere Umsetzer starten nur, wenn Platz und passende Arbeit da sind.
 // Immer nur einer: Jeder neue Umsetzer stößt nach seinem Start den nächsten an. So füllen sich alle Plätze ohne Läufe, die leer ausgehen.
 async function anstossHinweis(ki, gelesen) {
@@ -468,15 +478,20 @@ async function laufEnde() {
   const lage = await still(sammleLage);
   console.log('Zum Schluss: ' + await anstossHinweis(ki, lage));
   if (!lage || lage.pruefungLuecke) return;
-  // Ein eben angemeldeter PR bekommt seinen Prüfer vom Umsetzer. Nur was länger liegt, braucht einen weiteren Anstoß.
+  // Ein Prüfer macht selbst mit dem nächsten PR weiter, ohne neue Sitzung. Der Planer holt einen Prüfer, aber nur für PRs, die länger liegen:
+  // Für einen eben angemeldeten hat es der Umsetzer getan.
   // Der eigene PR und freigegebene, die sich noch nicht mergen lassen, zählen nie: Sonst stießen sich Läufe ohne Ende an. Sie holt der stündliche Takt.
   const schritte = L.empfehlungen({ ...lage, pruefung: null, plant: false }, ki, konfig, 'leitung', Infinity);
   // Wer seinen PR ohne eigenes Urteil offen zurücklässt, stößt niemanden an. Der nächste Lauf bekäme denselben PR.
-  if (geprueft_ && geurteilt !== geprueft_ && schritte.some(e => L.PRUEF_ARTEN.includes(e.art) && e.ziel === geprueft_)) return;
-  const liegt = schritte.filter(e => e.art === 'review' && e.ziel !== geprueft_ && lage.prs.find(p => p.nummer === e.ziel).reviewSeitStunden * 60 >= 5);
+  // Ist er schon freigegeben, geht es nur mit dem nächsten PR weiter: Der kommt vor ihm dran.
+  const prVon = nummer => lage.prs.find(p => p.nummer === nummer);
+  const ohneUrteil = geprueft_ && geurteilt !== geprueft_ && schritte.some(e => L.PRUEF_ARTEN.includes(e.art) && e.ziel === geprueft_);
+  if (ohneUrteil && !L.wartetAufMerge(prVon(geprueft_))) return;
+  const liegt = !L.prueferPlatz(lage, konfig) ? [] : schritte.filter(e => e.art === 'review' && e.ziel !== geprueft_ && (geprueft_ ? !L.wartetAufMerge(prVon(e.ziel)) : prVon(e.ziel).reviewSeitStunden * 60 >= 5));
+  if (geprueft_ && liegt.length) return console.log('Weiter in dieser Sitzung: node tools/agent.js lauf start --rolle leitung (ohne Prüfer: ' + liegt.map(e => '#' + e.ziel).join(', ') + '). Für den nächsten PR niemanden anstoßen.');
   // Prüfer planen nicht. Steht Planung an und niemand plant, holt der Prüfer die Leitung, der Planer selbst nie.
   // Wartet noch ein PR auf seine Prüfung, bekäme der neue Lauf ihn statt der Planung, und die Anstöße hörten nicht auf.
-  const planung = geprueft_ && !schritte.some(e => e.art === 'review') && lage.status[ki].leitung.zustand !== 'aktiv' && schritte.some(e => PLANUNG.includes(e.art));
+  const planung = geprueft_ && !ohneUrteil && !schritte.some(e => e.art === 'review') && lage.status[ki].leitung.zustand !== 'aktiv' && schritte.some(e => PLANUNG.includes(e.art));
   if (liegt.length || planung) console.log('Dazu „Jettenburg · Claude-Leitung“ einmal anstoßen (' + [liegt.length && 'ohne Prüfer: ' + liegt.map(e => '#' + e.ziel).join(', '), planung && 'Planung steht an'].filter(Boolean).join(', ') + ').');
 }
 async function laufEndeJetzt(ki, r) {
@@ -820,8 +835,8 @@ async function prAnmelden(nummer) {
   const wartet = vorgang ? await aendereAnspruch(ki, meinLauf(true), vorgang, { zustand: 'wartet', pr: nummer, notiz: 'PR #' + nummer + ' liegt bei der Leitung' }).catch(fehler => { if (fehler instanceof Abbruch) throw fehler; console.error('WARNUNG: ' + fehler.message); return null; }) : null;
   console.log('PR #' + nummer + ' angemeldet. Die Leitung von ' + konfig.kis[pruefer].name + ' prüft und mergt ihn ohne Wartezeit (E-016).' +
     (regeln ? ' risiko:hoch gesetzt: Der PR berührt CI, Regeln oder Auslieferung oder löscht Tests.' : '') +
-    (ki === pruefer ? ' Fehlt die Gegenlesung für diesen Stand noch, jetzt nachholen (pr gegenlesung). Danach die Aufgabe „Jettenburg · Claude-Leitung“ einmal anstoßen.' : ''));
-  if (wartet) console.log('Dein Vorgang #' + wartet.nummer + ' wartet jetzt auf das Urteil. Bleib in dieser Sitzung zuständig bis zum Merge. ' + await anstossHinweis(ki));
+    (ki === pruefer ? ' Fehlt die Gegenlesung für diesen Stand noch, jetzt nachholen (pr gegenlesung). Danach ' + await prueferHinweis() : ''));
+  if (wartet) console.log('Dein Vorgang #' + wartet.nummer + ' wartet jetzt auf das Urteil. Bleib in dieser Sitzung zuständig bis zum Merge, beende aber nach Anstoß und Wecker sofort den Zug samt eigenen Hintergrundprozessen: Eine laufende Sitzung nimmt anderen den Platz. ' + await anstossHinweis(ki));
 }
 // Mit dem Urteil „Änderungen“ oder dem Merge ist die Prüfung vorbei. Der PR wird sofort frei: Eine schnelle neue Anmeldung fände sonst keinen Prüfer.
 const pruefungFrei = nummer => liesMarke()?.pruefung !== nummer ? null : still(() => nacheinander(meinLauf(true), async () => {
