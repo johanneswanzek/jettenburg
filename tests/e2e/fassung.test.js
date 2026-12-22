@@ -9,10 +9,20 @@ const { oeffneSpiel } = require('./harness.js');
 async function lies(kerne) {
   const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne, vorab: () => { window.vorabMarke = 'gesetzt'; } });
   try {
-    const gelesen = await spiel.page.evaluate(() => ({ kerne: navigator.hardwareConcurrency, marke: window.vorabMarke, ...jettenburg.fassung() }));
+    const gelesen = await spiel.page.evaluate(() => ({ kerne: navigator.hardwareConcurrency, marke: window.vorabMarke, ...jettenburg.fassung(), kirchhecke: jettenburg.kirchhecke() }));
     assert.deepEqual(spiel.protokoll.fehler, []);
     return gelesen;
   } finally { await spiel.schliessen(); }
+}
+
+// Die Hecke an St. Ulrich hat je Fassung andere Ruten und Blätter. Grenzen und Füße gelten in beiden.
+function pruefeStand(h) {
+  assert.equal(h.gruppen, 1);
+  assert.equal(h.imSockel, 0, 'kein Punkt im Kirchensockel');
+  assert.ok(h.naechstesV <= -3.9, 'Abstand zur Längsseite: ' + h.naechstesV);
+  assert.ok(h.ueberstand <= .08, 'über die früheren Radien hinaus: ' + h.ueberstand);
+  assert.equal(h.fuesse.length, 15);
+  for (const y of h.fuesse) assert.ok(y >= -.08 && y <= -.02, 'Fuß im Boden: ' + y);
 }
 
 test('mit acht gemeldeten Kernen baut das Spiel die volle Fassung', async () => {
@@ -20,6 +30,10 @@ test('mit acht gemeldeten Kernen baut das Spiel die volle Fassung', async () => 
   assert.equal(f.kerne, 8);
   assert.equal(f.sparsam, false);
   assert.ok(f.schattenkarte > 1536, 'Schattenkarte: ' + f.schattenkarte);
+  const { holz, laub } = f.kirchhecke.dreiecke;
+  assert.ok(holz > 2000 && holz <= 4000, 'Kirchhecke, Holz und Früchte: ' + holz);
+  assert.ok(laub > 4800 && laub <= 7600, 'Kirchhecke, Laub: ' + laub);
+  pruefeStand(f.kirchhecke);
   assert.equal(f.marke, 'gesetzt', 'vorab wirkt neben kerne');
 });
 
@@ -28,6 +42,9 @@ test('mit vier gemeldeten Kernen baut das Spiel die sparsame Fassung', async () 
   assert.equal(f.kerne, 4);
   assert.equal(f.sparsam, true);
   assert.equal(f.schattenkarte, 1536);
+  const { holz, laub } = f.kirchhecke.dreiecke;
+  assert.ok(holz > 0 && laub > 0 && holz + laub <= 4800, 'Kirchhecke: ' + holz + ' und ' + laub);
+  pruefeStand(f.kirchhecke);
   assert.equal(f.marke, 'gesetzt', 'vorab wirkt neben kerne');
 });
 

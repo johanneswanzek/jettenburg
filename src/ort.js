@@ -519,14 +519,15 @@ function ortskern(){
 function streetscape(){
  const saved=seed;
  const clusters=new T.MeshLambertMaterial({map:leaf.map,alphaTest:.47,side:T.DoubleSide});
- const twig=new T.PlaneGeometry();twig.userData.range=36;winds(clusters,'0.027');
- function bush(x,z,r,h,wall=false){
+ const twig=new T.PlaneGeometry();twig.name='strauch';twig.userData.range=36;winds(clusters,'0.027');
+ function bush(x,z,r,h,wall=false,zeichnen=true){
   let base=V(x,0,z).applyMatrix4(frame),y0=H(base.x,base.z)-base.y;
   for(let i=0;i<42;i++){
    let a=i*2.39996,u=r*range(.44,.94),f=range(.08,.98);
    let v=y0+h*(1-f*f)*.91,z0=z+sin(a)*u*f*(wall?.28:1),x0=x+cos(a)*u*f;
    let c=C(pick([0x779962,0x829c67,0x97a559,0x5c854e,0x68905b])).multiplyScalar(.39+1.12*(1-f));
-   draw(twig,clusters,c,x0,v,z0,.846*r,.762*r,1,range(-1.1,1.1),a,range(-1.43,1.43))
+   const neigung=range(-1.1,1.1),drehung=range(-1.43,1.43);
+   if(zeichnen)draw(twig,clusters,c,x0,v,z0,.846*r,.762*r,1,neigung,a,drehung)
   }
  }
  function vine(x,top,sign){
@@ -583,8 +584,11 @@ function streetscape(){
   }
  });
 
+ // An der Kirche steht statt der ersten vier Sträucher die Hecke. Sie ziehen ihre Zufallszahlen weiter, sonst verschöbe sich alles Folgende.
+ kirchhecke();
+ let nr=0;
  for(let [x,z,r,h] of [[-17.02,-4.081,1.42,1.22],[-18.158,-4.173,.96,.78],[-14,-8,1.022,1.21],[-16.4,-5.444,.76,.597],[-10.22,8.29,.819,1.075],[-34,-16.968,1.088,.731],[-45.37,-26,1.621,1.475],[-48,-26,1.638,1.088],[-56,-22.66,1.671,1.425],[-53.85,-23.834,1.541,1.179],[-26.197,-37.5,1.927,1.529],[-32,15.2,1.782,1.473]]){
-  bush(x,z,r,h);if(h>1.3)block(x,z,r,r)
+  bush(x,z,r,h,false,nr++>3);if(h>1.3)block(x,z,r,r)
  }
  for(let [x,z,a,w,d] of houses){
   if(dist(x+33,z+12)>46)continue;

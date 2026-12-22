@@ -13,7 +13,7 @@ src/kollision.js  src/lichtstimmung.js  src/luft.js
 src/welt.js
 data/formen.js  data/werkstuecke.js   src/details.js
 data/hand.js  data/koepfe.js   src/mimik.js  src/webtakt.js  src/leben.js  src/licht.js
-src/fassade.js  src/ort.js  src/siedlung.js  src/schwalbenflug.js  src/alltag.js
+src/fassade.js  src/ort.js  src/hecke.js  src/siedlung.js  src/schwalbenflug.js  src/alltag.js
 data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/bewohner.js
 src/auftragsdaten.js  src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js  src/schnittstelle.js
 src/spiel.js        ← baut die Welt auf und startet die Schleife
@@ -34,6 +34,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `licht.js` | Bildausgabe mit Kontaktschatten und Hintergrundunschärfe im Gespräch | `paint` `cull` |
 | `fassade.js` | Alterung der Wände und Bleiglas als GLSL-Bausteine, ohne eigene Karten und Geometrie | `FASSADE` `BLEIGLAS` |
 | `ort.js` | Karte der Sehenswürdigkeiten, Fassaden-Baukasten, die fünf Einzelbauten | `landmarks` `ortskern` `streetscape` |
+| `hecke.js` | Wildrosenhecke vor dem Sockel von St. Ulrich: Ruten, Laub und Hagebutten als zwei feste Netze, Blattkarte aus einer eigenen Zeichnung, eigene Zufallsfolge. `streetscape()` ruft sie auf, die vier früheren Sträucher ziehen dort nur noch ihre Zufallszahlen | `kirchhecke` |
 | `siedlung.js` | Übrige Häuser aus Kataster-Umrissen samt Kollision | `siedlung` `hausTest` `einzelbau` |
 | `schwalbenflug.js` | Flugbahn der Schwalben samt Ausweichen beim Glockenschlag, reine Funktion ohne DOM und three.js (auch im Unit-Test geladen) | `flugpose` `turmNummer` |
 | `alltag.js` | Dorfplan, Wasser, Wirtshaus, Waschtag, Handwerk, Schwalben | `plot` `waterAt` `wirtschaft` |
@@ -173,5 +174,6 @@ Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg`
 - `kamerabild()`: Ort, Blick und Bildwinkel der Kamera, Fokus, Weg des letzten Bildes (`nachbearbeitung` oder `direkt`), Puffergröße, dazu Fokus und Nahbild-Gewicht, mit denen die Nachbearbeitung lief.
 - `orte()`: Sehenswürdigkeiten mit Ort und Hindernis-Prüfung. `besuche(i)`: springt zu einem Ort. `foto(an)`: Fotomodus. `statistik()`: ob Statisten angelegt sind.
 - `huehner()`: je Huhn Ort, Hof, ob es flattert, und ob an seiner Stelle ein Mensch den Weg sperrt. `belebe(s)`: rechnet das Treiben der Statisten um `s` Sekunden weiter, ohne Bilder.
+- `kirchhecke()`: Hecke an St. Ulrich: Zahl der Gruppen und Netze, Dreiecke für Holz und Laub, Abstand zum Kirchensockel, Überstand über die früheren Sträucher, Höhe der Füße gegen den Boden. Dazu die ersten drei Kartenmitten eines Nachbarstrauchs und die Zahl der Hindernisse, an denen eine verschobene Zufallsfolge auffällt.
 - `laufwasser()`: Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
 - `standSchluessel()`, `standWelt()`: Schlüssel und Weltangaben des Spielstands. `tonspuren()`: die Audioelemente.

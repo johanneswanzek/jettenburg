@@ -264,3 +264,21 @@ test('Laub: Licht und Schatten passen zur sichtbaren Karte', async () => {
   assert.equal(b.nah, 28160, 'Nah-Laubkarten');
   assert.deepEqual(protokoll.fehler, []);
 });
+
+test('Kirchhecke steht frei vor dem Sockel, das übrige Dorf bleibt gleich', async () => {
+  const { page, protokoll } = spiel;
+  const { h, sparsam } = await page.evaluate(() => ({ h: jettenburg.kirchhecke(), sparsam: jettenburg.fassung().sparsam }));
+  assert.equal(h.gruppen, 1);
+  assert.equal(h.netze, 2, 'Holz und Laub, je ein Zeichenaufruf');
+  assert.equal(h.schatten, true);
+  assert.equal(h.imSockel, 0, 'kein Punkt im Kirchensockel');
+  assert.ok(h.naechstesV <= -3.9, 'Abstand zur Längsseite: ' + h.naechstesV);
+  assert.ok(h.ueberstand <= .08, 'der Weg bleibt frei: ' + h.ueberstand);
+  assert.ok(h.fuesse.length >= 12 && h.fuesse.every(y => y >= -.08 && y <= -.02), 'Füße im Boden: ' + h.fuesse);
+  // Gemessen auf main vor der Hecke. Weicht der Nachbarstrauch ab, hat sich die gemeinsame Zufallsfolge verschoben und mit ihr das Dorf.
+  const vorher = [[-10.067227, .214742, 8.29], [-10.491018, -.429919, 8.538276], [-10.195553, -.00849, 8.01142]];
+  assert.equal(h.nachbar.length, 3);
+  h.nachbar.forEach((mitte, i) => mitte.forEach((wert, k) => assert.ok(Math.abs(wert - vorher[i][k]) < .001, 'Karte ' + i + ': ' + mitte + ' statt ' + vorher[i])));
+  assert.equal(h.hindernisse, sparsam ? 626 : 625, 'Zahl der Hindernisse wie vor der Hecke');
+  assert.deepEqual(protokoll.fehler, []);
+});

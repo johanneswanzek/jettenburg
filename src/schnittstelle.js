@@ -102,6 +102,20 @@ window.jettenburg={
         let mitte=kronen[0];for(const k of kronen)if(k.distanceToSquared(ort)<mitte.distanceToSquared(ort))mitte=k;
         summe+=hoch.dot(ort.sub(mitte).normalize())}});
     return {nah,fern,amOchsen,staemme,kronen:kronen.length,auswaerts:nah?summe/nah:0,schattenPasst,kartenTiefe}},
+  // Misst die gebaute Hecke an St. Ulrich in den Achsen der Kirche: `naechstesV` liegt vor der Längsseite, deren Sockel bei −3,68 endet.
+  // `nachbar` sind die ersten drei Kartenmitten des Strauchs bei (−10,22 / 8,29). Sie verschieben sich, sobald sich die Zufallsfolge ändert.
+  kirchhecke:()=>{
+    const gruppen=scene.children.filter(o=>o.name==='kirchhecke'),netze=gruppen.flatMap(g=>g.children),{fuesse,stoecke}=gruppen[0].userData;
+    let naechstesV=-Infinity,imSockel=0,ueberstand=-Infinity;
+    for(const m of netze){const p=m.geometry.attributes.position;
+      for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),dx=x+10.9,dz=z+2.36,u=cos(.54)*dx-sin(.54)*dz,v=sin(.54)*dx+cos(.54)*dz;
+        naechstesV=Math.max(naechstesV,v);if(Math.abs(u)<5.49&&Math.abs(v)<3.715)imSockel++;
+        ueberstand=Math.max(ueberstand,Math.min(...stoecke.map(([a,b,r])=>dist(x-a,z-b)-r)))}}
+    const holz=gruppen[0].getObjectByName('holz').geometry.attributes.position;
+    const nachbar=rangeObjects.filter(m=>m.geometry.name==='strauch').flatMap(m=>m.userData.blocks.flatMap(b=>b.items.map(([q])=>q.elements.slice(12,15)))).filter(([x,,z])=>dist(x+10.22,z-8.29)<.819).slice(0,3);
+    return {gruppen:gruppen.length,netze:netze.length,schatten:netze.every(m=>m.castShadow&&m.receiveShadow),
+      dreiecke:Object.fromEntries(netze.map(m=>[m.name,m.geometry.index.count/3])),naechstesV,imSockel,ueberstand,
+      fuesse:fuesse.map(i=>holz.getY(i)-H(holz.getX(i),holz.getZ(i))),nachbar,hindernisse:obstacles.length}},
   setzeLicht:name=>setzeStimmung(name),
   standSchluessel:()=>STAND_SCHLUESSEL,
   standWelt:()=>standWelt,
