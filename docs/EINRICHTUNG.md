@@ -15,7 +15,8 @@ Claude arbeitet in zwei Rollen mit je einer geplanten Aufgabe: Die **Leitung** p
 | Geplante Aufgabe „Jettenburg · Claude-Leitung“ | Claude Code, geplante Aufgaben, Prompt A | Claude |
 | Geplante Aufgabe „Jettenburg · Claude-Umsetzung“ | Claude Code, geplante Aufgaben, Prompt B | Claude |
 | Geplante Aufgabe von ChatGPT | ChatGPT, täglich um 13:05 Uhr, Abschnitt 3 | **Eigentümer** |
-| Subagenten, Hook, Skills für Claude | `.claude/` | Claude |
+| Subagenten, Hooks, Skills für Claude | `.claude/` | Claude |
+| [Leitstand](https://claude.ai/artifact/Fw5AJ9y5G7xLcXpVBWnrhP): welcher Agent arbeitet woran. Privat, nur für den Eigentümer | Seite im Claude-Projekt. Ein Hook (`tools/dashboard.js`) schreibt ihren Stand nach `dashboard/stand.json` im Projektordner | Claude |
 
 **Vorgabe des Eigentümers für die Modelle (21.12.2026, ChatGPT geändert am 22.12.2026):**
 

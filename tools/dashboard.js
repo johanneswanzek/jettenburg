@@ -79,7 +79,7 @@ function agentenListe(meldungen, github, jetzt) {
   });
   // Läufe ohne eigene Meldung: ChatGPT und Sitzungen, die vor diesem Hook begannen.
   for (const l of laeufe) if (l.zustand !== 'frei' && !liste.some(a => a.link === l.lauf) && jetzt - Date.parse(l.puls) < LAUF_VERGESSEN)
-    liste.push({ sitzung: null, link: /^https:\/\/claude\.ai\//.test(l.lauf || '') ? l.lauf : null, titel: null, zweig: l.zweig, zustand: l.zustand === 'aktiv' ? 'arbeitet' : 'still', beginn: l.seit, puls: l.puls, tut: null, helfer: null, ki: l.ki, rolle: l.rolle, aufgabe: aufgabeVon(l.paket, l.zweig)?.nr || l.paket });
+    liste.push({ sitzung: null, link: /^https:\/\/claude\.ai\//.test(l.lauf || '') ? l.lauf : null, zweig: l.zweig, zustand: l.zustand === 'aktiv' ? 'arbeitet' : 'still', beginn: l.seit, puls: l.puls, tut: null, helfer: null, ki: l.ki, rolle: l.rolle, aufgabe: aufgabeVon(l.paket, l.zweig)?.nr || l.paket });
   const rang = { arbeitet: 0, still: 1, wartet: 2 };
   return liste.sort((a, b) => rang[a.zustand] - rang[b.zustand] || Date.parse(b.puls) - Date.parse(a.puls));
 }
@@ -113,22 +113,13 @@ function meldeAgent(ordner, ereignis, jetzt) {
   const kopf = (() => { try { return fs.readFileSync(path.join(__dirname, '..', '.git', 'HEAD'), 'utf8'); } catch { return ''; } })();
   const zeit = new Date(jetzt).toISOString();
   schreibe(datei, {
-    sitzung: id, link: 'https://claude.ai/code/' + id, titel: alt?.titel || threadTitel(ereignis.transcript_path), rolle: marke(id)?.rolle || alt?.rolle || null,
+    sitzung: id, link: 'https://claude.ai/code/' + id, rolle: marke(id)?.rolle || alt?.rolle || null,
     zweig: /^ref: refs\/heads\/(.+)/.exec(kopf)?.[1] || null, zustand: ruht ? 'wartet' : 'arbeitet', beginn: alt?.beginn || zeit, puls: zeit,
     tut: ruht ? null : taetigkeit(ereignis) || alt?.tut || null, helfer: ruht ? null : ereignis.agent_type || null
   });
   return true;
 }
 const marke = id => { const m = lies(path.join(__dirname, '..', '.git', 'jettenburg-lauf.json')); return m?.lauf?.endsWith(id) ? m : null; };
-// Der Titel des Threads steht am Anfang des Sitzungsprotokolls. Nur diese eine Angabe wird übernommen.
-function threadTitel(protokoll) {
-  let griff;
-  try {
-    griff = fs.openSync(protokoll, 'r');
-    const puffer = Buffer.alloc(1 << 20), laenge = fs.readSync(griff, puffer, 0, puffer.length, 0);
-    return /Thread title: \\"(.{1,120}?)\\"/.exec(puffer.toString('utf8', 0, laenge))?.[1] || null;
-  } catch { return null; } finally { if (griff !== undefined) fs.closeSync(griff); }
-}
 
 // ---------- GitHub ----------
 const rufe = promisify(execFile);
@@ -182,4 +173,4 @@ async function haupt() {
 
 if (require.main === module) haupt().catch(fehler => { if (process.argv.includes('--hook')) return; console.error(fehler.message); process.exitCode = 1; });
 
-module.exports = { phase, anspruchAus, werteAus, agentenListe, taetigkeit, eilig, paketAus, meldeAgent, schreibeStand, threadTitel };
+module.exports = { phase, anspruchAus, werteAus, agentenListe, taetigkeit, eilig, paketAus, meldeAgent, schreibeStand };
