@@ -88,7 +88,8 @@ const voll = qualitaet === 'high' && !opt.mobil && !opt.sparsam;
 const kerne = voll ? 8 : opt.sparsam ? 4 : null;
 
 (async () => {
-  const spiel = await oeffneSpiel({ breite: zahl('breite', 1280), hoehe: zahl('hoehe', 720), dpr: zahl('dpr', 1), mobil: !!opt.mobil, kerne, abfrage: typeof opt.licht === 'string' ? '?licht=' + encodeURIComponent(opt.licht) : '' });
+  // Die volle Fassung braucht ohne Grafikkarte über 30 Sekunden bis zum ersten Klick, so lange wartet Playwright sonst höchstens.
+  const spiel = await oeffneSpiel({ zeitlimit: 240000, breite: zahl('breite', 1280), hoehe: zahl('hoehe', 720), dpr: zahl('dpr', 1), mobil: !!opt.mobil, kerne, abfrage: typeof opt.licht === 'string' ? '?licht=' + encodeURIComponent(opt.licht) : '' });
   try {
     const { page } = spiel;
     if (opt.liste) {
