@@ -75,14 +75,23 @@ window.jettenburg={
     const figuren=[...personen,...dorfStatistik().map(([name,x,z])=>({name,x,z}))].map(({name,x,z})=>({name,x,z,fest:intersects(x,z,.19)}));
     return {erreicht,ziele,figuren};
   },
-  // Ob das Spiel die sparsame Fassung gebaut hat, und die Größe der Schattenkarte.
-  fassung:()=>({sparsam:small,schattenkarte:sun.shadow.mapSize.x}),
+  // Ob das Spiel die sparsame Fassung gebaut hat, ob die Zeichenfläche Kanten glättet, und die Größe der Schattenkarte.
+  fassung:()=>({sparsam:small,kantenglaettung:renderer.getContext().getContextAttributes().antialias,schattenkarte:sun.shadow.mapSize.x}),
   // Schaltet den Fotomodus.
   foto:an=>photograph(an),
   // Ob Person `i` das Gegenüber ist.
   gegenueber:i=>near===villagers[i],
   // Gesprächsstand.
   gespraech:()=>({direct,zeile:activeLine}),
+  // Zahl der Hauben namens `baeckerhaube` bei Agnes und Elsbeth. Maße der von Agnes in Metern im Raum des Kopfes,
+  // `schutz` ist ihr tiefster Punkt über den Brauen. Ohne Haube bleiben die Maße weg.
+  haube:()=>{
+    const [agnes,elsbeth]=[0,3].map(i=>villagers[i].head.getObjectsByProperty('name','baeckerhaube'));
+    const anzahl={agnes:agnes.length,elsbeth:elsbeth.length},g=agnes[0]?.geometry;if(!g)return anzahl;
+    const p=g.attributes.position,box=new T.Box3().setFromBufferAttribute(p);let schutz=Infinity;
+    for(let k=0;k<p.count;k++)if(Math.abs(p.getX(k))<=.048&&p.getZ(k)>.06)schutz=Math.min(schutz,p.getY(k));
+    return {...anzahl,dreiecke:g.index.count/3,breite:box.max.x-box.min.x,schutz};
+  },
   // Je Huhn Ort, Hof, ob es flattert und ob an seiner Stelle ein Mensch den Weg sperrt.
   huehner:()=>dorfStatistik().filter(o=>o[0]==='Huhn').map(([,x,z,,,hof,flattert])=>({x,z,hof:{x:hof[0],z:hof[1]},flattert,imWeg:passantImWeg(x,z)})),
   // Kamera und Bildweg des letzten Bildes. `schaerfe` und `gewicht` sind die Werte, mit denen die Nachbearbeitung lief, ohne sie 0.
@@ -164,7 +173,7 @@ window.jettenburg={
   werkstuecke:()=>Object.keys(WERKSTUECKE).map(name=>({name,teile:(assets[name]||[]).length,
     karten:(assets[name]||[]).reduce((n,[,m])=>n+[m.map,m.normalMap,m.aoMap,m.roughnessMap].filter(Boolean).length,0)})),
   // Flacher Überblick: Stufe, Gespräch, Kamerafahrt, Kapitel, Ort und Blick, Spielzeit, stumm, Hinweis, Stationen, Schlusstext, Platz am Wirtstisch, Höhe der Kamera über dem Boden.
-  zustand:()=>({playing,started,stage,finale,direct,film:!!film,activeLine,silent,notice,
+  zustand:()=>({playing,started,stage,finale,direct,film:!!film,activeLine,silent,notice,mausfund,
     kapitel:chapter(Math.min(stage,finale-1))[1],x:player.x,z:player.z,yaw:player.yaw,pitch:player.pitch,sceneTime,t,
     sitzt:!!sitz&&sitz.weg===1,kameraHoehe:cam.position.y-H(player.x,player.z),
     stationen:(errands[stage]||[]).map(o=>o.done),aufgabenText:D.tasks[finale]}),
