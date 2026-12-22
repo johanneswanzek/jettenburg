@@ -16,14 +16,14 @@ const R = 'repos/' + konfig.repo;
 const HILFE = `Aufruf: node tools/agent.js <befehl> [--ki claude|chatgpt] [--rolle leitung|umsetzung]   (oder Umgebungsvariablen JETTENBURG_KI und JETTENBURG_ROLLE)
 
   lagebild                         (beide) Lage und empfohlene Schritte in Rangfolge. Immer zuerst. Ohne Rolle: je ein Block für Leitung und Umsetzung.
-  lauf start [--lauf KENNUNG]      (leitung) Lauf-Sperre nehmen und Lagebild zeigen. Ohne Rolle gilt leitung. Exit 3: anderer Lauf aktiv. Exit 4: Pause.
+  lauf start [--lauf KENNUNG]      (leitung) Den nächsten angemeldeten PR ohne Prüfer übernehmen. Gibt es keinen: Sperre der Planung nehmen und Lagebild zeigen. Ohne Rolle gilt leitung. Exit 3: kein PR frei, und geplant wird schon. Exit 4: Pause.
   lauf start --rolle umsetzung [--paket N]   (umsetzung) Den nächsten freien Vorgang beanspruchen, mit --paket genau diesen. Exit 3: kein Platz oder kein passendes Paket. Exit 4: Pause.
   lauf puls [--paket N] [--notiz T]  (beide) Herzschlag. Mindestens alle 20 Minuten (lauf start und lauf puls starten dafür eine Wache im Hintergrund). Umsetzung: nach dem Warten zuerst aufrufen, mit --paket auch in einem neuen Klon. Exit 3: Sperre oder Vorgang verloren. Exit 4: Pause.
-  lauf ende [--notiz T]            (beide) Eigene Sperre oder eigenen Vorgang freigeben.
+  lauf ende [--notiz T]            (beide) Eigene Sperre, eigenen PR oder eigenen Vorgang freigeben. Die Leitung erfährt, was jetzt anzustoßen ist.
   paket neu "Titel" --text T [--fuer claude|chatgpt] [--bereich B] [--prio 1-3] [--idee|--frage]   (leitung, mit --idee oder --frage beide) Arbeitspaket als Issue anlegen. Ohne --idee und --frage nur, wenn der Text dem Paket-Standard genügt (docs/PAKETVORLAGE.md). --frage: Frage an den Eigentümer.
   paket ausarbeiten N --datei PFAD [--bereit]   (leitung) Text eines Pakets durch eine Fassung nach dem Paket-Standard ersetzen. Der Wortlaut des Eigentümers bleibt als Zitat erhalten. --bereit: aus idee wird bereit.
   paket nehmen N                   (umsetzung) Wie lauf start --rolle umsetzung --paket N.
-  paket abgeben N --grund T        (umsetzung) Paket zurück in den Vorrat, der Vorgang ist frei.
+  paket abgeben N --grund T        (umsetzung) Paket zurück an die Leitung (Label unklar), der Vorgang ist frei.
   pr anmelden N [--risiko hoch]    (umsetzung) PR kennzeichnen und zur Prüfung durch die Leitung von Claude anmelden. Der Vorgang wartet dann, der Platz ist frei für andere. Setzt risiko:hoch von selbst, wenn der PR CI, Merge-Regeln oder Auslieferung berührt.
   pr urteil N --freigabe --stand SHA --text T   (leitung von claude) Freigabe nach eigener Prüfung. SHA: der Commit, den du geprüft hast.
   pr urteil N --aenderungen --text T            (leitung von claude) Mängel zurück an die Umsetzung (Label aenderungen, bis zur neuen Anmeldung).
@@ -168,7 +168,7 @@ async function laufStart() {
   const ki = ich(), angegeben = rolle(), r = angegeben || 'leitung', pause = await pauseIssue();
   if (pause) ende(4, 'PAUSE: Issue #' + pause + ' trägt das Label pause. Kein Lauf. Nichts ändern.');
   if (r === 'umsetzung') return umsetzungStart(ki, opt.paket ? Number(opt.paket) : null);
-  const { status: alt, zustand } = await liesSperre(ki, r);
+  let { status: alt, zustand } = await liesSperre(ki, r);
   const lauf = meinLauf() || neueKennung();
   // Hält diese Sitzung noch die Sperre der anderen Rolle, bliebe sie ohne Puls „aktiv“: Die Marke merkt sich nur eine Rolle.
   const offen = L.offeneRolle({ marke: liesMarke(), sitzung: sitzungsKennung(), rolle: r });
@@ -176,8 +176,12 @@ async function laufStart() {
     const dort = offen === 'umsetzung' ? await meinAnspruch(lauf, liesMarke()?.vorgang) : await liesSperre(ki, offen).then(s => s.zustand === 'aktiv' && s.status.lauf === lauf);
     if (dort) ende(1, 'Diese Sitzung hält noch ' + (offen === 'umsetzung' ? 'einen Vorgang der Umsetzung' : 'die Sperre der ' + rollenName(offen)) + '. Erst: node tools/agent.js lauf ende --rolle ' + offen + '. Dann neu starten.');
   }
+  // Prüfen läuft gleichzeitig, je PR ein Lauf. Nur Planen, Antworten und Entscheiden bleibt bei einem einzigen, sonst entstünde es doppelt.
+  if (ki === konfig.pruefer && !(zustand === 'aktiv' && alt.lauf === lauf) && await pruefungStart(ki, lauf, zustand)) return;
+  // Die Suche nach einem PR dauert. Wer inzwischen plant, steht erst im frischen Stand.
+  ({ status: alt, zustand } = await liesSperre(ki, r));
   if (zustand === 'aktiv' && alt.lauf !== lauf)
-    ende(3, 'Ein anderer ' + rollenName(r) + 's-Lauf von ' + konfig.kis[ki].name + ' ist aktiv (' + alt.lauf + ', letzter Puls ' + alt.puls + '). Diesen Lauf sofort beenden, nichts ändern.');
+    ende(3, (ki === konfig.pruefer ? 'Kein PR wartet auf einen Prüfer, und geplant wird schon. ' : '') + 'Ein anderer ' + rollenName(r) + 's-Lauf von ' + konfig.kis[ki].name + ' ist aktiv (' + alt.lauf + ', letzter Puls ' + alt.puls + '). Diesen Lauf sofort beenden, nichts ändern.');
   const jetzt = iso(), neu = { ki, rolle: r, zustand: 'aktiv', lauf, seit: zustand === 'aktiv' ? alt.seit : jetzt, puls: jetzt, paket: null, zweig: git('branch', '--show-current') || null, notiz: typeof opt.notiz === 'string' ? opt.notiz : 'Lauf beginnt' };
   await schreibeSperre(neu);
   // Zwei gleichzeitig startende Läufe überschreiben sich gegenseitig. Nach kurzer Zufallspause gilt, wer zuletzt geschrieben hat.
@@ -192,16 +196,53 @@ async function laufStart() {
   if (!angegeben) console.log('\nKeine Rolle angegeben, es gilt leitung.');
 }
 
+// ---------- Mehrere Prüfer: je PR ein Anspruch ----------
+// Nimmt den nächsten angemeldeten PR, den niemand prüft. false: Es gibt keinen, oder der Eigentümer wartet und niemand plant gerade.
+// Was nur der Planer erledigt.
+const PLANUNG = ['eigentuemer', 'einordnen', 'bewerten', 'ausarbeiten', 'planen', 'standort', 'ziele'];
+async function pruefungStart(ki, lauf, planung) {
+  const marke = liesMarke(), eigene = L.fremdeMarke(marke || {}, sitzungsKennung()) ? null : marke?.pruefung;
+  if (eigene && await meinAnspruch(lauf, eigene, 'leitung')) ende(1, 'Diese Sitzung prüft schon PR #' + eigene + '. Ein Prüfer, ein PR: erst lauf ende, dann neu starten.');
+  const gescheitert = new Set();
+  for (let versuch = 0; versuch < 6; versuch++) {
+    const lage = await sammleLage(), liste = L.empfehlungen({ ...lage, pruefung: null, plant: false }, ki, konfig, 'leitung', Infinity);
+    if (planung !== 'aktiv' && liste.some(e => ['eigentuemer', 'einordnen'].includes(e.art))) return false;
+    if (lage.pruefungLuecke) ende(3, 'Wer welchen PR prüft, ließ sich nicht lesen. Es wird nichts vergeben. Diesen Lauf sofort beenden.');
+    const offen = liste.filter(e => L.PRUEF_ARTEN.includes(e.art) && !gescheitert.has(e.ziel)), schritt = offen[0];
+    if (!schritt) return false;
+    // Ein freigegebener PR, der sich noch nicht mergen lässt, verdrängt keine fällige Planung. Der Planer holt für ihn einen Prüfer.
+    if (planung !== 'aktiv' && offen.every(e => e.art === 'mergen') && liste.some(e => PLANUNG.includes(e.art))) return false;
+    const jetzt = iso(), a = { ki, rolle: 'leitung', nummer: schritt.ziel, zustand: 'aktiv', lauf, seit: jetzt, puls: jetzt, zweig: null, notiz: 'Prüfung' };
+    a.kommentar = (await api('POST', R + '/issues/' + a.nummer + '/comments', { body: anspruchText(a) })).id;
+    await warte(attrappe ? 300 : 3000);
+    // Der frühere lebende Kommentar gilt. Ansprüche abgebrochener Prüfer enden hier.
+    const gelesen = await still(() => liesAnsprueche([a.nummer], 'leitung'));
+    if (!gelesen) { await loescheAnspruch(a); ende(3, 'Wer PR #' + a.nummer + ' prüft, ließ sich nicht lesen. Diesen Lauf sofort beenden.'); }
+    // Hat der vorige Prüfer den PR eben gemergt oder zurückgegeben? Das Lagebild davor kann älter sein.
+    const jetztPr = await still(() => api('GET', R + '/pulls/' + a.nummer)), jetztLabels = jetztPr?.labels.map(l => l.name) || [];
+    if (jetztPr?.state !== 'open' || jetztLabels.includes('aenderungen') || !jetztLabels.some(l => l.startsWith('review:'))) { await loescheAnspruch(a); gescheitert.add(a.nummer); continue; }
+    const andere = gelesen.filter(b => b.kommentar !== a.kommentar && b.zustand !== 'frei');
+    if (andere.some(b => b.lauf !== lauf && b.kommentar < a.kommentar && L.sperreZustand(b, Date.now(), konfig.sperreMinuten) === 'aktiv')) { await loescheAnspruch(a); gescheitert.add(a.nummer); continue; }
+    for (const b of andere.filter(b => b.kommentar < a.kommentar)) await still(() => schreibeAnspruch({ ...b, zustand: 'frei', notiz: 'Übernommen von ' + lauf }));
+    merkeAnspruch(a);
+    starteWache();
+    console.log('PR #' + a.nummer + ' gehört dir zur Prüfung (' + konfig.kis[ki].name + ' · Leitung · ' + lauf + ').\n\nDEIN AUFTRAG: ' + schritt.text + '\nNur diesen PR. Du planst nichts. Nach Merge oder Rückgabe: lauf ende.');
+    if (offen.length > 1) console.log('\nVor dem Prüfen: „Jettenburg · Claude-Leitung“ einmal anstoßen (ohne Prüfer: ' + offen.slice(1).map(e => '#' + e.ziel).join(', ') + ').');
+    return true;
+  }
+  return false;
+}
+
 // ---------- Mehrere Umsetzer: je Vorgang ein Anspruch ----------
 // Der Anspruch ist ein eigener Kommentar am Vorgang (Paket, PR ohne Paket, Status-Issue der Umsetzung für die Reparatur von main).
-const liesAnsprueche = async nummern => (await Promise.all([...new Set(nummern)].map(async n => L.leseAnsprueche(await alle(R + '/issues/' + n + '/comments'), n, konfig)))).flat();
-const anspruchText = a => L.schreibeStatus({ ...a, rolle: 'umsetzung', paket: a.nummer }, konfig, true) + signatur(a.ki);
+const liesAnsprueche = async (nummern, r) => (await Promise.all([...new Set(nummern)].map(async n => L.leseAnsprueche(await alle(R + '/issues/' + n + '/comments'), n, konfig, r)))).flat();
+const anspruchText = a => L.schreibeStatus({ ...a, rolle: a.rolle || 'umsetzung', paket: a.nummer }, konfig, true) + signatur(a.ki);
 const schreibeAnspruch = a => api('PATCH', R + '/issues/comments/' + a.kommentar, { body: anspruchText(a) });
 // Lässt sich der Kommentar nicht löschen, wird er wenigstens beendet. Sonst belegte er weiter einen Platz.
 const loescheAnspruch = a => api('DELETE', R + '/issues/comments/' + a.kommentar).catch(() => still(() => schreibeAnspruch({ ...a, zustand: 'frei', notiz: 'Nicht zum Zug gekommen' })));
 // Der jüngste nicht beendete Anspruch dieses Laufs an einem Vorgang, sonst null.
-const meinAnspruch = async (lauf, nummer) => lauf && nummer ? (await liesAnsprueche([nummer])).filter(a => a.lauf === lauf && a.zustand !== 'frei').pop() || null : null;
-const merkeAnspruch = a => schreibeMarke({ wache: liesMarke()?.wache, ki: a.ki, rolle: 'umsetzung', lauf: a.lauf, sitzung: sitzungsKennung(), puls: a.puls, vorgang: a.nummer, zustand: a.zustand });
+const meinAnspruch = async (lauf, nummer, r) => lauf && nummer ? (await liesAnsprueche([nummer], r)).filter(a => a.lauf === lauf && a.zustand !== 'frei').pop() || null : null;
+const merkeAnspruch = a => schreibeMarke({ wache: liesMarke()?.wache, geurteilt: liesMarke()?.lauf === a.lauf ? liesMarke().geurteilt : undefined, ki: a.ki, rolle: a.rolle || 'umsetzung', lauf: a.lauf, sitzung: sitzungsKennung(), puls: a.puls, [a.rolle === 'leitung' ? 'pruefung' : 'vorgang']: a.nummer, zustand: a.zustand });
 // Das Status-Issue der Umsetzung sperrt nichts mehr. Es zeigt nur, wann zuletzt jemand umgesetzt hat.
 // Übergang: Hält dort ein Lauf mit dem früheren Werkzeug noch die alte Sperre, bleibt sie stehen. Sonst verlöre er sein Paket.
 const merkeLetzten = a => still(async () => { if ((await liesSperre(a.ki, 'umsetzung')).zustand !== 'aktiv') await schreibeSperre({ ...a, rolle: 'umsetzung', zustand: 'frei', paket: a.nummer }); });
@@ -212,17 +253,19 @@ async function umsetzungStart(ki, wunsch) {
     const dort = await liesSperre(ki, 'leitung');
     if (dort.zustand === 'aktiv' && dort.status.lauf === lauf) ende(1, 'Diese Sitzung hält noch die Sperre der Leitung. Erst: node tools/agent.js lauf ende --rolle leitung. Dann neu starten.');
   }
+  if (marke?.pruefung && !L.fremdeMarke(marke, sitzungsKennung()) && await meinAnspruch(lauf, marke.pruefung, 'leitung'))
+    ende(1, 'Diese Sitzung prüft noch PR #' + marke.pruefung + '. Erst: node tools/agent.js lauf ende --rolle leitung. Dann neu starten.');
   const schon = marke?.rolle === 'umsetzung' && await meinAnspruch(lauf, marke.vorgang);
   if (schon) ende(1, 'Diese Sitzung hält schon Vorgang #' + schon.nummer + '. Ein Umsetzer, ein Vorgang: weiter mit lauf puls oder beenden mit lauf ende.');
   // Verliert der Anspruch gegen einen gleichzeitig gestarteten Umsetzer, kommt mit frischer Lage der nächste Vorgang an die Reihe.
-  for (let versuch = 0; versuch < 4; versuch++) {
+  for (let versuch = 0; versuch < 8; versuch++) {
     const lage = await sammleLage();
     if (lage.umsetzerLuecke) ende(3, 'Die Ansprüche der anderen Umsetzer ließen sich nicht lesen. Es wird nichts vergeben. Diesen Lauf sofort beenden.');
     const moeglich = L.empfehlungen(lage, ki, konfig, 'umsetzung', Infinity), voll = lage.umsetzer.filter(a => a.lebend === 'aktiv' && a.lauf !== lauf).length >= konfig.parallel.umsetzer;
     const schritt = moeglich.find(e => L.VORGANG_ARTEN.includes(e.art) && !gescheitert.has(e.vorgang) && (!wunsch || e.vorgang === wunsch) && (!voll || e.art === 'main-rot'));
     if (!schritt) {
       const gruende = [...gescheitert.values()], sonst = voll ? 'Alle ' + konfig.parallel.umsetzer + ' Plätze sind besetzt.' : moeglich.find(e => !L.VORGANG_ARTEN.includes(e.art))?.text;
-      ende(3, 'Kein Vorgang ' + (wunsch ? '#' + wunsch + ' ' : '') + 'zu vergeben. ' + (gruende.join('. ') || (wunsch && !voll ? 'Er ist vergeben, blockiert, nicht bereit oder berührt dieselben Dateien wie laufende Arbeit.' : sonst || '')) + ' Diesen Lauf sofort beenden, nichts ändern.');
+      ende(3, 'Kein Vorgang ' + (wunsch ? '#' + wunsch + ' ' : '') + 'zu vergeben. ' + (gruende.join('. ') || (wunsch && !voll ? 'Er ist vergeben, blockiert, nicht bereit' + (konfig.parallel.dateischutz ? ' oder berührt dieselben Dateien wie laufende Arbeit' : '') + '.' : sonst || '')) + ' Diesen Lauf sofort beenden, nichts ändern.');
     }
     const nummer = schritt.vorgang, paket = lage.issues.find(i => i.nummer === nummer), pr = lage.prs.find(p => p.nummer === schritt.ziel), neu = schritt.art === 'paket';
     // Erst das Label, dann der Anspruch: So findet jeder gleichzeitig startende Umsetzer diesen Vorgang in der Liste „in Arbeit“.
@@ -256,6 +299,8 @@ async function umsetzungStart(ki, wunsch) {
     if (paket) console.log('Vollständiger Text: gh api ' + R + '/issues/' + nummer + ' --jq .body   (Kommentare: ' + R + '/issues/' + nummer + '/comments)');
     const andere_ = lage.umsetzer.filter(L.lebt).filter(u => u.nummer !== nummer);
     if (andere_.length) console.log('Gleichzeitig in Arbeit: ' + andere_.map(u => '#' + u.nummer + (u.module.length ? ' (' + u.module.join(', ') + ')' : '')).join(' · ') + '. Halte dich an die Dateien deines Pakets.');
+    // Wer ein bestimmtes Paket bekam, gehört zu einer Gruppe, die ein Mensch oder die Leitung gestartet hat. Er zieht niemanden nach.
+    if (!wunsch) console.log('\nVor dem Bauen: ' + await anstossHinweis(ki));
     return;
   }
   ende(3, 'Kein Vorgang bekommen, andere Umsetzer waren jedes Mal schneller: ' + [...gescheitert.values()].join('. ') + '. Diesen Lauf sofort beenden.');
@@ -276,8 +321,8 @@ async function nacheinander(lauf, tun) {
 }
 // Den eigenen Anspruch ändern (Puls, Warten, Ende). Wurde er übernommen oder beendet, gibt es einen Fehler mit verloren = true.
 const aendereAnspruch = (ki, lauf, ...rest) => nacheinander(lauf, () => aendereAnspruchJetzt(ki, lauf, ...rest));
-async function aendereAnspruchJetzt(ki, lauf, nummer, felder, gilt = () => true) {
-  const a = await meinAnspruch(lauf, nummer);
+async function aendereAnspruchJetzt(ki, lauf, nummer, felder, gilt = () => true, r = 'umsetzung') {
+  const a = await meinAnspruch(lauf, nummer, r);
   if (!a) { const fehler = new Error('Vorgang ' + (nummer ? '#' + nummer + ' ' : '') + 'verloren: Dieser Lauf hält ihn nicht mehr. Arbeit sichern (commit, push), dann diesen Lauf beenden.'); fehler.verloren = true; throw fehler; }
   const gelesen = a.zustand;
   // Ein frischer Klon steht auf main. Das ist nie der Zweig der Arbeit.
@@ -291,11 +336,12 @@ async function aendereAnspruchJetzt(ki, lauf, nummer, felder, gilt = () => true)
   return a;
 }
 // Was ist nach diesem Schritt anzustoßen? Die Leitung prüft, weitere Umsetzer starten nur, wenn Platz und passende Arbeit da sind.
-async function anstossHinweis(ki, hoechstens, gelesen) {
+// Immer nur einer: Jeder neue Umsetzer stößt nach seinem Start den nächsten an. So füllen sich alle Plätze ohne Läufe, die leer ausgehen.
+async function anstossHinweis(ki, gelesen) {
   const lage = gelesen || await still(sammleLage);
-  if (!lage || lage.umsetzerLuecke) return 'Freie Vorgänge ließen sich nicht lesen. Einmal `lagebild` holen und „Jettenburg · Claude-Umsetzung“ so oft anstoßen, wie „Startbar“ nennt.';
-  const wahl = L.startbar(lage, ki, konfig).slice(0, hoechstens);
-  return wahl.length ? '„Jettenburg · Claude-Umsetzung“ ' + (wahl.length === 1 ? 'einmal' : wahl.length + '-mal') + ' anstoßen (frei: ' + wahl.map(w => '#' + w.vorgang).join(', ') + ').' : '„Jettenburg · Claude-Umsetzung“ nicht anstoßen (kein Platz oder keine passende Arbeit).';
+  if (!lage || lage.umsetzerLuecke) return 'Freie Vorgänge ließen sich nicht lesen. Einmal `lagebild` holen und „Jettenburg · Claude-Umsetzung“ einmal anstoßen, wenn „Startbar“ etwas nennt.';
+  const wahl = L.startbar(lage, ki, konfig);
+  return wahl.length ? '„Jettenburg · Claude-Umsetzung“ einmal anstoßen (frei: ' + wahl.map(w => '#' + w.vorgang).join(', ') + ').' : '„Jettenburg · Claude-Umsetzung“ nicht anstoßen (kein Platz oder keine passende Arbeit).';
 }
 
 async function laufPuls() {
@@ -349,6 +395,9 @@ async function laufWache() {
 }
 async function puls(ki, lauf, r, gilt = () => true) {
   if (r === 'umsetzung') return aendereAnspruch(ki, lauf, liesMarke()?.vorgang || Number(opt.paket) || null, { zustand: 'aktiv', ...(typeof opt.notiz === 'string' ? { notiz: opt.notiz } : {}) }, gilt);
+  // Ein Prüfer hält nur seinen PR, nicht die Sperre der Planung.
+  const marke = liesMarke();
+  if (marke?.pruefung && marke.lauf === lauf) return aendereAnspruch(ki, lauf, marke.pruefung, {}, gilt, 'leitung');
   return nacheinander(lauf, () => leitungsPuls(ki, lauf, r, gilt));
 }
 async function leitungsPuls(ki, lauf, r, gilt) {
@@ -367,9 +416,22 @@ async function leitungsPuls(ki, lauf, r, gilt) {
 }
 
 async function laufEnde() {
-  const ki = ich(), r = rolle() || 'leitung';
+  const ki = ich(), r = rolle() || 'leitung', { pruefung: geprueft_, geurteilt } = r === 'leitung' ? liesMarke() || {} : {};
   await nacheinander(meinLauf(true), () => laufEndeJetzt(ki, r));
-  if (r === 'leitung' && ki === konfig.pruefer) console.log('Zum Schluss: ' + await anstossHinweis(ki));
+  if (r !== 'leitung' || ki !== konfig.pruefer) return;
+  const lage = await still(sammleLage);
+  console.log('Zum Schluss: ' + await anstossHinweis(ki, lage));
+  if (!lage || lage.pruefungLuecke) return;
+  // Ein eben angemeldeter PR bekommt seinen Prüfer vom Umsetzer. Nur was länger liegt, braucht einen weiteren Anstoß.
+  // Der eigene PR und freigegebene, die sich noch nicht mergen lassen, zählen nie: Sonst stießen sich Läufe ohne Ende an. Sie holt der stündliche Takt.
+  const schritte = L.empfehlungen({ ...lage, pruefung: null, plant: false }, ki, konfig, 'leitung', Infinity);
+  // Wer seinen PR ohne eigenes Urteil offen zurücklässt, stößt niemanden an. Der nächste Lauf bekäme denselben PR.
+  if (geprueft_ && geurteilt !== geprueft_ && schritte.some(e => L.PRUEF_ARTEN.includes(e.art) && e.ziel === geprueft_)) return;
+  const liegt = schritte.filter(e => e.art === 'review' && e.ziel !== geprueft_ && lage.prs.find(p => p.nummer === e.ziel).reviewSeitStunden * 60 >= 5);
+  // Prüfer planen nicht. Steht Planung an und niemand plant, holt der Prüfer die Leitung, der Planer selbst nie.
+  // Wartet noch ein PR auf seine Prüfung, bekäme der neue Lauf ihn statt der Planung, und die Anstöße hörten nicht auf.
+  const planung = geprueft_ && !schritte.some(e => e.art === 'review') && lage.status[ki].leitung.zustand !== 'aktiv' && schritte.some(e => PLANUNG.includes(e.art));
+  if (liegt.length || planung) console.log('Dazu „Jettenburg · Claude-Leitung“ einmal anstoßen (' + [liegt.length && 'ohne Prüfer: ' + liegt.map(e => '#' + e.ziel).join(', '), planung && 'Planung steht an'].filter(Boolean).join(', ') + ').');
 }
 async function laufEndeJetzt(ki, r) {
   if (r === 'umsetzung') {
@@ -378,6 +440,14 @@ async function laufEndeJetzt(ki, r) {
     if ((liesMarke()?.rolle || 'leitung') === r) fs.rmSync(markenDatei(), { force: true });
     if (a) { Object.assign(a, { ki, zustand: 'frei', puls: iso(), notiz: typeof opt.notiz === 'string' ? opt.notiz : 'Lauf beendet' }); await schreibeAnspruch(a); await merkeLetzten(a); }
     console.log(a ? 'Vorgang #' + nummer + ' freigegeben.' : 'Kein eigener Vorgang eingetragen, nichts freizugeben.');
+    return;
+  }
+  const marke = liesMarke();
+  if (marke?.pruefung && marke.lauf === meinLauf(true)) {
+    const a = await meinAnspruch(marke.lauf, marke.pruefung, 'leitung');
+    fs.rmSync(markenDatei(), { force: true });
+    if (a) await schreibeAnspruch({ ...a, ki, zustand: 'frei', puls: iso(), notiz: 'Prüfung beendet' });
+    console.log('PR #' + marke.pruefung + ' freigegeben.');
     return;
   }
   const { status, zustand } = await liesSperre(ki, r);
@@ -520,6 +590,12 @@ async function sammleLage() {
     if (status && pulse.length) lage.status[ki].umsetzung = { zustand: lage.umsetzer.some(a => a.ki === ki && a.lebend === 'aktiv') ? 'aktiv' : 'frei', status: { ...status, puls: pulse.at(-1), paket: null } };
   }
   lage.lauf = meinLauf(true);
+  // Wer prüft welchen PR? Unlesbar heißt: Es wird nichts vergeben.
+  const pruefer = await still(() => liesAnsprueche(lage.prs.filter(p => p.ki).map(p => p.nummer), 'leitung'));
+  if (!pruefer) lage.pruefungLuecke = true;
+  for (const a of pruefer || []) if (L.sperreZustand(a, jetzt, konfig.sperreMinuten) === 'aktiv') lage.prs.find(p => p.nummer === a.nummer).pruefung ??= a.lauf;
+  const marke = liesMarke();
+  if (marke && marke.lauf === lage.lauf && marke.rolle === 'leitung') lage[marke.pruefung ? 'pruefung' : 'plant'] = marke.pruefung || true;
   lage.main.ci = await still(mainStand) || 'keine';
   // Die Ziele gelten so, wie sie auf main stehen, nicht wie im Arbeitszweig.
   const ziele = await still(() => api('GET', R + '/commits?sha=' + konfig.hauptzweig + '&path=docs/ZIELE.md&per_page=1'));
@@ -557,6 +633,7 @@ async function lagebild(ki, r) {
   zeile('Läufe', Object.entries(lage.status).flatMap(([k, je]) => Object.entries(je).map(([rr, s]) => name(k) + ' ' + rollenName(rr) + ': ' + (s.unbekannt ? 'unbekannt' : s.zustand) +
     (s.status?.puls ? ' (Puls vor ' + L.stunden((lage.jetzt - Date.parse(s.status.puls)) / 3600000) + (s.status.paket ? ', Paket #' + s.status.paket : '') + ')' : ''))));
   zeile('Umsetzer', lage.umsetzerLuecke ? ['UNBEKANNT, die Ansprüche ließen sich nicht lesen. Es wird nichts vergeben'] : lage.umsetzer.filter(a => a.lebend !== 'frei').map(a => '#' + a.nummer + ' ' + { aktiv: 'baut', wartet: 'wartet auf die Prüfung', verwaist: 'VERWAIST' }[a.lebend] + ' (' + (a.lauf === lage.lauf ? 'du' : a.lauf) + ', Puls vor ' + L.stunden((lage.jetzt - Date.parse(a.puls)) / 3600000) + ')'));
+  zeile('Prüfer', lage.pruefungLuecke ? ['UNBEKANNT, die Ansprüche ließen sich nicht lesen'] : lage.prs.filter(p => p.pruefung).map(p => 'PR #' + p.nummer + ' (' + (p.pruefung === lage.lauf ? 'du' : p.pruefung) + ')'));
   if (ki === konfig.pruefer) { const wahl = L.startbar(lage, ki, konfig); zeile('Startbar', wahl.length ? [wahl.length + ' weitere Umsetzer: ' + wahl.map(w => '#' + w.vorgang).join(', ')] : []); }
   if (lage.beitragsLuecken.length) zeile('Unvollständig', [lage.beitragsLuecken.join(', ') + '. ' + (lage.offeneLuecke ? 'Vorgänge und ' : '') + 'Nachrichten können fehlen']);
   zeile('main', ['CI ' + lage.main.ci]);
@@ -629,20 +706,21 @@ async function paketAusarbeiten(nummer) {
     ende(1, 'Nichts geändert. Der Wortlaut des Eigentümers wäre im neuen Text nicht als eigener Abschnitt lesbar. Wahrscheinlich ist darin ein Codeblock (``` oder ~~~) nicht geschlossen.');
   await api('PATCH', R + '/issues/' + nummer, { body });
   if (ergebnis.eigentuemer) await labelDazu(nummer, ['eigentuemer']);
-  if (opt.bereit) { await labelWeg(nummer, 'idee'); await labelDazu(nummer, ['bereit']); }
+  if (opt.bereit) { for (const l of ['idee', 'unklar']) if (issue.labels.some(e => e.name === l)) await labelWeg(nummer, l); await labelDazu(nummer, ['bereit']); }
   await kommentiere(nummer, 'Ausgearbeitet nach Paket-Standard (docs/PAKETVORLAGE.md).', ki);
   console.log('#' + nummer + ' ausgearbeitet.' + (ergebnis.eigentuemer ? ' Der Wortlaut des Eigentümers steht als Zitat im Text.' : ''));
 }
 async function paketAbgeben(nummer) {
   const ki = ich(), grund = typeof opt.grund === 'string' ? opt.grund.trim() : text();
-  await labelWeg(nummer, 'in-arbeit'); await labelWeg(nummer, 'ki:' + ki); await labelDazu(nummer, ['bereit']);
-  await kommentiere(nummer, 'Zurück in den Vorrat. Grund: ' + grund, ki);
+  await labelWeg(nummer, 'in-arbeit'); // Nicht bereit: Sonst bekäme der nächste Umsetzer sofort dasselbe unfertige Paket.
+  await labelDazu(nummer, ['idee', 'unklar']); await labelWeg(nummer, 'bereit');
+  await kommentiere(nummer, 'Zurück an die Leitung, der Text reicht noch nicht. Grund: ' + grund, ki);
   const a = await meinAnspruch(meinLauf(true), nummer);
   await nacheinander(meinLauf(true), async () => {
     if (liesMarke()?.vorgang === nummer) fs.rmSync(markenDatei(), { force: true });
     if (a) await schreibeAnspruch({ ...a, ki, zustand: 'frei', puls: iso(), notiz: 'Abgegeben' });
   });
-  console.log('#' + nummer + ' abgegeben.');
+  console.log('#' + nummer + ' abgegeben. ' + await anstossHinweis(ki));
 }
 
 // ---------- Pull Requests ----------
@@ -693,12 +771,19 @@ async function prAnmelden(nummer) {
   console.log('PR #' + nummer + ' angemeldet. Die Leitung von ' + konfig.kis[pruefer].name + ' prüft und mergt ihn ohne Wartezeit (E-016).' +
     (regeln ? ' risiko:hoch gesetzt: Der PR berührt CI, Regeln oder Auslieferung oder löscht Tests.' : '') +
     (ki === pruefer ? ' Fehlt die Gegenlesung für diesen Stand noch, jetzt nachholen (pr gegenlesung). Danach die Aufgabe „Jettenburg · Claude-Leitung“ einmal anstoßen.' : ''));
-  if (wartet) console.log('Dein Vorgang #' + wartet.nummer + ' wartet jetzt auf das Urteil. Bleib in dieser Sitzung zuständig bis zum Merge. ' + await anstossHinweis(ki, 1));
+  if (wartet) console.log('Dein Vorgang #' + wartet.nummer + ' wartet jetzt auf das Urteil. Bleib in dieser Sitzung zuständig bis zum Merge. ' + await anstossHinweis(ki));
 }
+// Mit dem Urteil „Änderungen“ oder dem Merge ist die Prüfung vorbei. Der PR wird sofort frei: Eine schnelle neue Anmeldung fände sonst keinen Prüfer.
+const pruefungFrei = nummer => liesMarke()?.pruefung !== nummer ? null : still(() => nacheinander(meinLauf(true), async () => {
+  const a = await meinAnspruch(meinLauf(true), nummer, 'leitung');
+  if (a) await schreibeAnspruch({ ...a, zustand: 'frei', puls: iso(), notiz: 'Prüfung beendet' });
+}));
 async function prUrteil(nummer) {
   const ki = ich(), { pr, labels, ki: autor, extern } = await liesPr(nummer, ki);
   const grund = L.urteilErlaubt({ nummer, ich: ki, autor, extern, freigabe: !!opt.freigabe, aenderungen: !!opt.aenderungen }, konfig);
   if (grund) ende(1, grund);
+  const anderer = (await liesAnsprueche([nummer], 'leitung')).find(a => a.lauf !== meinLauf(true) && L.sperreZustand(a, Date.now(), konfig.sperreMinuten) === 'aktiv');
+  if (anderer) ende(1, 'PR #' + nummer + ' prüft gerade ' + anderer.lauf + '. Kein zweites Urteil.');
   // Mit Änderungswünschen ruht die Anmeldung (alle Label review:* fallen weg), bis nachgebessert und neu angemeldet ist.
   const nacharbeit = autor === ki && opt.aenderungen;
   await kommentiere(nummer, (nacharbeit ? '**NACHARBEIT** aus der Leitung' : '**REVIEW: ' + (opt.freigabe ? 'FREIGABE' : 'ÄNDERUNGEN NÖTIG') + '** durch die Leitung') + ' · Lauf: ' + (meinLauf() || '–') + '\n\n' + text() + geprueft(pr, !!opt.freigabe), ki);
@@ -707,11 +792,13 @@ async function prUrteil(nummer) {
     await labelDazu(nummer, ['aenderungen']);
     for (const label of labels.filter(l => l.startsWith('review:'))) await labelWeg(nummer, label);
   }
+  if (liesMarke()?.pruefung === nummer) schreibeMarke({ ...liesMarke(), geurteilt: nummer });
+  if (opt.aenderungen) await pruefungFrei(nummer);
   if (opt.aenderungen && ki === autor) {
     // Der Umsetzer wartet in seiner Sitzung. Der Kommentar am PR weckt ihn, eine Nachricht an die Sitzung ist der sichere Weg.
     const lage = await still(sammleLage), halter = lage && lage.umsetzer.find(a => L.lebt(a) && L.prZu(a, lage.prs.filter(p => p.nummer === nummer)));
     console.log(halter ? 'Zuständig ist ' + halter.lauf + '. Gib ihm mit send_message Bescheid: „PR #' + nummer + ' hat Änderungswünsche. Mit lauf puls --paket ' + halter.nummer + ' weiterarbeiten.“'
-      : !lage || lage.umsetzerLuecke ? 'Wer zuständig ist, ließ sich nicht lesen. Lagebild neu holen (Zeile Umsetzer) und dort Bescheid geben.' : 'Kein Umsetzer hält diesen PR. ' + await anstossHinweis(ki, 1, lage));
+      : !lage || lage.umsetzerLuecke ? 'Wer zuständig ist, ließ sich nicht lesen. Lagebild neu holen (Zeile Umsetzer) und dort Bescheid geben.' : 'Kein Umsetzer hält diesen PR. ' + await anstossHinweis(ki, lage));
   }
   console.log((nacharbeit ? 'Nacharbeit an PR #' + nummer + ' festgehalten. Die Umsetzung bessert nach und meldet neu an.' : 'Urteil an PR #' + nummer + ' festgehalten.') + (opt.freigabe ? ' Jetzt: pr mergen ' + nummer + ' --warten' : ''));
 }
@@ -748,6 +835,7 @@ async function prMergen(nummer) {
   console.log('PR #' + nummer + ' gemergt. ' + urteil.grund);
   for (const label of p.labels.filter(l => l.startsWith('review:'))) await labelWeg(nummer, label);
   await loescheZweig(p.pr.head.ref);
+  await pruefungFrei(nummer);
 }
 
 // ---------- Berichte und Entscheidungen ----------

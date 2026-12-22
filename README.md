@@ -39,14 +39,14 @@ Einrichtung der geplanten Aufgaben beider KIs: [docs/EINRICHTUNG.md](docs/EINRIC
 
 ```mermaid
 flowchart LR
-  LT["Leitung<br>Claude, stündlich"] --> LS{"Sperre der Leitung frei?<br>Keine Pause?"}
-  LS -- ja --> LL["Lagebild der Leitung<br>mit Betriebsbild"]
+  LT["Leitung<br>Claude, stündlich"] --> LS{"PR ohne Prüfer?<br>Keine Pause?"}
+  LS -- nein, und niemand plant --> LL["Planung: Lagebild<br>mit Betriebsbild"]
   LL --> F["Eigentümer antworten,<br>Pakete ausarbeiten"]
-  LL --> R["PR sofort prüfen,<br>freigeben oder zurückgeben"]
+  LS -- ja --> R["Je Lauf ein PR: prüfen,<br>freigeben oder zurückgeben"]
   LL --> Z["Standort: Betrieb und Spiel<br>an den Zielen messen"]
   F --> V["Vorrat fertiger Pakete"]
   Z --> V
-  UT["Umsetzer<br>Claude, bis zu 3 gleichzeitig"] --> US{"Platz frei?<br>Paket ohne gemeinsame Dateien?<br>Keine Pause?"}
+  UT["Umsetzer<br>Claude, bis zu 20 gleichzeitig"] --> US{"Platz frei?<br>Paket bereit?<br>Keine Pause?"}
   US -- ja --> P["Je Sitzung ein Paket,<br>bis zum Merge"]
   V --> P
   P --> PR["Pull Request<br>Tests im CI, Gegenlesung"]

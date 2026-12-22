@@ -1,6 +1,6 @@
 ---
 name: lauf
-description: Einen vollständigen Lauf als Claude im Repo Jettenburg durchführen, in der Rolle Leitung oder Umsetzung (Argument leitung oder umsetzung). Als Leitung Sperre nehmen und Lagebild abarbeiten, als Umsetzer einen Vorgang vom Bauen bis zum Merge begleiten, berichten, nächste Läufe anstoßen. Für geplante Läufe und wenn der Eigentümer „mach einen Lauf“ sagt.
+description: Einen vollständigen Lauf als Claude im Repo Jettenburg durchführen, in der Rolle Leitung oder Umsetzung (Argument leitung oder umsetzung). Als Leitung einen PR prüfen oder planen, als Umsetzer einen Vorgang vom Bauen bis zum Merge begleiten, berichten, nächste Läufe anstoßen. Für geplante Läufe und wenn der Eigentümer „mach einen Lauf“ sagt.
 ---
 
 # Ein Lauf als Claude
@@ -9,11 +9,11 @@ Verbindlich sind `AGENTS.md`, `CLAUDE.md` und `docs/ZUSAMMENARBEIT.md`. Hier ste
 
 ## 1. Beginnen
 
-`node tools/agent.js lauf start --rolle leitung` oder `--rolle umsetzung` (Zeitlimit des Aufrufs 10 Minuten). Exit 3 oder 4: Sitzung sofort beenden, nichts ändern, nichts anstoßen. Als Umsetzer bekommst du deinen Vorgang beim Start zugeteilt. Übernimmst du verwaiste Arbeit, zuerst deren Zweig und Paket sichten.
+`node tools/agent.js lauf start --rolle leitung` oder `--rolle umsetzung` (Zeitlimit des Aufrufs 10 Minuten). Exit 3 oder 4: Sitzung sofort beenden, nichts ändern, nichts anstoßen. Als Umsetzer bekommst du deinen Vorgang beim Start zugeteilt, als Leitung entweder einen PR zur Prüfung oder die Planung. Nennt die Ausgabe weitere freie Arbeit, stoße die genannte Aufgabe sofort einmal an. Übernimmst du verwaiste Arbeit, zuerst deren Zweig und Paket sichten.
 
 ## 2. Leitung
 
-Den obersten Punkt der empfohlenen Reihenfolge erledigen, Lagebild neu holen, wiederholen. Keine Datei im Repo ändern.
+Prüfer („DEIN AUFTRAG: PR #N“): nur die Zeile „PR prüfen“ für diesen PR, dann beenden. Planer („Sperre genommen“): den obersten Punkt der empfohlenen Reihenfolge erledigen, Lagebild neu holen, wiederholen, keine PRs prüfen. Keine Datei im Repo ändern.
 
 | Punkt | Was du tust |
 |---|---|
@@ -42,9 +42,8 @@ Ein Umsetzer, ein Vorgang, bis zum Merge. Setzt du einen Zweig fort, zuerst `ori
 ## 4. Beenden
 
 1. Bericht, wenn etwas geschah: `node tools/agent.js notiz "Betreff" --zu N --text "Getan: … Offen: …"`.
-2. Leitung: Lagebild ein letztes Mal holen und inzwischen angemeldete PRs noch prüfen.
-3. `node tools/agent.js lauf ende`. Umsetzer erst nach dem Merge.
-4. Leitung: „Jettenburg · Claude-Umsetzung“ so oft anstoßen, wie `lauf ende` freie Vorgänge nennt.
+2. `node tools/agent.js lauf ende`. Umsetzer erst nach dem Merge.
+3. Leitung: genau das je einmal anstoßen, was `lauf ende` nennt.
 
 ## Wenn etwas schiefgeht
 
