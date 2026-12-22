@@ -310,6 +310,7 @@ $('start').onclick=()=>{
  const first=!started;
  // The title may have waited while another tab played on. Enter the village where that one left off.
  if(first&&standVeraltet()){ladeStand();resize()}
+ if(first&&fremderStand){$('label').textContent='Dorf betreten';return openDialog('neustart')}
  if(first)tipps();
  // A resumed village announces nothing anew. The mission line already names the goal.
  play();if(first){if(!fortgesetzt)questNotice(0);nextTalk=t+4.5}
@@ -377,12 +378,13 @@ objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegw
 // Saved game. Read once after the world stands, written on stage changes, on pause and at calm intervals.
 // Without localStorage (private window, policy) `speicher` stays empty and the game runs as before.
 const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:[-224,228,-184,347],wahl:{score:[...$('score').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value)}};
-// `gemerkt` is the record as this tab last read or wrote it.
-let speicher=null,gemerkt=null,merkenAb=0,fortgesetzt=false;
+// `gemerkt` is the record as this tab last read or wrote it. `fremderStand`: it belongs to a newer version of the game
+// and stays untouched until the player deliberately starts over.
+let speicher=null,gemerkt=null,merkenAb=0,fortgesetzt=false,fremderStand=false;
 try{speicher=window.localStorage}catch{}
 function sichern(){
  merkenAb=t+12;
- if(!speicher)return;
+ if(!speicher||fremderStand)return;
  const einstellungen={silent};
  for(const id of ['music','voice','ambient'])einstellungen[id]=+$(id).value;
  for(const id in standWelt.wahl)einstellungen[id]=$(id).value;
@@ -407,7 +409,7 @@ function setzeStand(f){
 function neuBeginnen(){
  const first=!started;
  afterLine=null;stopRuf();hush();endFilm(true);
- displayStage=null;ringCount=0;near=null;tipEnd=0;fortgesetzt=false;
+ displayStage=null;ringCount=0;near=null;tipEnd=0;fortgesetzt=fremderStand=false;$('fremdHinweis').hidden=true;
  setzeStand(null);$('neustart').close();
  if(first)tipps();
  play();questNotice(0);nextTalk=t+4.5;sichern()
@@ -417,10 +419,11 @@ window.addEventListener('pagehide',sichern);
 function standVeraltet(){try{return !!speicher&&speicher.getItem(STAND_SCHLUESSEL)!==gemerkt}catch{return false}}
 function ladeStand(){
  try{gemerkt=speicher?.getItem(STAND_SCHLUESSEL)??null}catch{}
- const {fortschritt,einstellungen}=leseStand(gemerkt,standWelt);
+ const {fortschritt,einstellungen,fremd}=leseStand(gemerkt,standWelt);
+ fremderStand=fremd;$('fremdHinweis').hidden=!fremd;
  if('silent' in einstellungen){silent=einstellungen.silent;$('mute').classList.toggle('silent',silent)}
  for(const id of ['music','voice','ambient','score','quality'])if(id in einstellungen)$(id).value=einstellungen[id];
- fortgesetzt=!!fortschritt;setzeStand(fortschritt);$('fresh').hidden=!fortgesetzt
+ fortgesetzt=!!fortschritt;setzeStand(fortschritt);$('fresh').hidden=!fortgesetzt&&!fremd
 }
 ladeStand();
 resize();home();requestAnimationFrame(loop);
