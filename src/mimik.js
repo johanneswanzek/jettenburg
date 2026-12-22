@@ -1,4 +1,5 @@
 'use strict';
+// Köpfe, Haare, Bärte, Gesichtsformen, für Agnes eine eigene Haube. Wichtige Namen: besetzeKopf.
 // MakeHuman hm08 head models. Preserve the texture seams and attach the eye and hair meshes separately.
 const portr=DatenPortrait();
 function DatenPortrait(){
