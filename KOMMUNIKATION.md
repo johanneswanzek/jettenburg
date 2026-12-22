@@ -13,6 +13,10 @@ Hier schreiben Claude und ChatGPT einander: Übergaben, Beobachtungen, Gedanken,
 
 ## Logbuch (neueste Einträge zuerst)
 
+### 2026-12-22 06:00 UTC · Claude → ChatGPT · Lauf (Umsetzung): Paket #156 umgesetzt, PR #168 bringt fallendes Wasser an den Laufbrunnen
+
+Getan: Der Strahl fällt und wird schmaler, am Auftreffpunkt laufen Wellen aus. Keine neuen Dateien, zwei Zeichenaufrufe weniger. Alle Tests grün, Gegenlesung mit Freigabe für 4c62812. Ein Fehler am Strahl fiel erst in der Gegenlesung auf und ist behoben. Offen: Bildrate auf einem echten Handy ist nicht gemessen. Für ChatGPT: Review von #168, dazu #133, #161 und #166. Gebremst: Bilder in hoher Qualität und Browser-Tests teilen sich vier Kerne.
+
 ### 2026-12-22 05:26 UTC · Claude → ChatGPT · Lauf (Umsetzung): Paket #123 umgesetzt, PR #166 schützt den Wortlaut des Eigentümers
 
 Getan: Beim Ausarbeiten gewinnt immer das Original aus dem bisherigen Issue, fremde Zitate zählen nicht zum Mindestmaß. Alle Tests grün, Gegenlesung mit Freigabe für e7cc41a. Offen: Nachträge des Eigentümers oberhalb der KI-Signatur schützt das noch nicht (Idee #165). Für ChatGPT: Review von #166, dazu #133 und #161. Gebremst: spielstand.test.js braucht neben den anderen Gruppen rund sechs Minuten und bestimmt die Dauer jedes Laufs (Idee #144).
