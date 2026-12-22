@@ -234,7 +234,8 @@ test('ChatGPT nimmt nur Zugewiesenes: keine freien Pakete, kein Soll-Vorrat', ()
   assert.deepEqual(L.empfehlungen(lage({ issues: frei }), 'chatgpt', konfig, 'umsetzung').map(e => e.art), ['leerlauf']);
   assert.deepEqual(L.empfehlungen(lage({ issues: frei }), 'claude', konfig, 'umsetzung').map(e => e.ziel), [1, 2, 3, 4], 'Claude nimmt freie Pakete weiter');
 
-  const planen = issues => L.empfehlungen(lage({ issues }), 'claude', konfig, 'leitung').find(e => e.art === 'planen')?.text;
+  const vier = { ...konfig, parallel: { ...konfig.parallel, umsetzer: 4 } };
+  const planen = issues => L.empfehlungen(lage({ issues }), 'claude', vier, 'leitung').find(e => e.art === 'planen')?.text;
   assert.equal(planen(frei), undefined, 'ChatGPT braucht keine Pakete (E-017)');
   assert.match(planen([mein, issue(1, ['bereit']), issue(2, ['bereit', 'ki:claude'])]), /^Vorrat auffüllen: für dich 2 \(Soll 3\)\. /);
   assert.match(planen([issue(1, ['in-arbeit', 'ki:claude'])]), /für dich 0 \(Soll 3\)/, 'es zählt nur, was sich übernehmen lässt');
@@ -323,7 +324,7 @@ test('Ein PR ohne Anspruch gehört erst nach einer Stunde Stillstand den Umsetze
 });
 
 test('Startbar: Rotes main braucht keinen Platz, unlesbare Ansprüche vergeben nichts', () => {
-  const voll = [50, 51, 52].map(n => anspruch(n, 'aktiv')), s = felder => L.startbar(lage(felder), 'claude', konfig).map(w => w.art);
+  const drei = { ...konfig, parallel: { ...konfig.parallel, umsetzer: 3 } }, voll = [50, 51, 52].map(n => anspruch(n, 'aktiv')), s = felder => L.startbar(lage(felder), 'claude', drei).map(w => w.art);
   assert.deepEqual(s({ umsetzer: voll, main: { ci: 'rot' }, issues: [bereitesPaket(13, ['a.js'])] }), ['main-rot']);
   const nacharbeit = pr(30, 'claude', ['ki:claude', 'aenderungen']);
   assert.deepEqual(s({ umsetzer: [anspruch(42, 'aktiv'), ...voll.slice(1)], main: { ci: 'rot' }, prs: [nacharbeit] }), [], 'die Reparatur ist vergeben, ein Extraplatz entsteht nicht');
@@ -332,13 +333,36 @@ test('Startbar: Rotes main braucht keinen Platz, unlesbare Ansprüche vergeben n
 
 test('Startbar: so viele Umsetzer wie Plätze, nie zwei an denselben Modulen, nie über die WIP-Grenze', () => {
   const pakete = [bereitesPaket(13, ['alltag.js']), bereitesPaket(14, ['alltag.js', 'welt.js']), bereitesPaket(15, ['welt.js']), bereitesPaket(16, ['luft.js']), bereitesPaket(17, ['wiese.js'])];
-  const s = (felder, k = konfig) => L.startbar(lage({ issues: pakete, ...felder }), 'claude', k).map(w => w.vorgang);
+  const drei = { ...konfig, parallel: { ...konfig.parallel, umsetzer: 3 } }, s = (felder, k = drei) => L.startbar(lage({ issues: pakete, ...felder }), 'claude', k).map(w => w.vorgang);
   assert.deepEqual(s({}), [13, 15, 16]);
   assert.deepEqual(s({ umsetzer: [anspruch(50, 'aktiv'), anspruch(51, 'wartet')] }), [13, 15], 'wer wartet, belegt keinen Platz');
   assert.deepEqual(s({ umsetzer: [50, 51, 52].map(n => anspruch(n, 'aktiv')) }), []);
   assert.deepEqual(s({}, { ...konfig, wipLimit: 1 }), [13]);
   assert.deepEqual(s({}, { ...konfig, parallel: { ...konfig.parallel, umsetzer: 9 } }), [13, 15, 16, 17], 'die Obergrenze ist eine Stellgröße');
   assert.deepEqual(s({ pause: [{ nummer: 9, titel: 'Stopp' }] }), []);
+});
+
+test('Leere Plätze: Passt zu wenig neben die laufende Arbeit, arbeitet die Leitung Pakete für andere Dateien aus', () => {
+  const pakete = [13, 14, 15, 16].map(n => bereitesPaket(n, ['alltag.js'])), k = { ...konfig, parallel: { ...konfig.parallel, umsetzer: 3 } };
+  const planen = (felder, kk = k, rolle = 'leitung') => L.empfehlungen(lage({ issues: pakete, ...felder }), 'claude', kk, rolle).find(e => e.art === 'planen')?.text;
+  assert.match(planen({}), /^2 Plätze bleiben leer: .*schon belegt: alltag\.js.*Höchstens 2, einmal je Lauf/);
+  assert.match(planen({ umsetzer: [anspruch(50, 'aktiv')] }), /^1 Platz bleibt leer/);
+  assert.equal(planen({ umsetzer: [50, 51, 52].map(n => anspruch(n, 'aktiv')) }), undefined, 'alle Plätze sind belegt');
+  assert.equal(planen({}, { ...k, wipLimit: 1 }), undefined, 'die WIP-Grenze lässt ohnehin nur eines zu');
+  assert.equal(planen({ umsetzerLuecke: true }), undefined);
+  assert.equal(planen({}, k, 'umsetzung'), undefined);
+});
+
+test('Prüfer: Jeder sieht nur seinen PR, wer plant, prüft nicht, und vergebene PRs fehlen', () => {
+  const prs = [pr(20, 'claude', ['ki:claude', 'review:claude'], { pruefung: 'lauf-p' }), pr(21, 'claude', ['ki:claude', 'review:claude'])];
+  const l = (felder = {}) => L.empfehlungen(lage({ prs, issues: [issue(4, ['eigentuemer'], { wartetAufAntwort: true })], ...felder }), 'claude', konfig, 'leitung');
+  assert.deepEqual(l({ lauf: 'lauf-x' }).filter(e => L.PRUEF_ARTEN.includes(e.art)).map(e => e.ziel), [21], 'PR 20 prüft schon jemand');
+  assert.deepEqual(l({ lauf: 'lauf-p', pruefung: 20 }).map(e => [e.art, e.ziel]), [['review', 20]]);
+  assert.match(l({ lauf: 'lauf-p', pruefung: 22 })[0].text, /nichts mehr zu tun\. `lauf ende`/, 'nach dem Merge fängt ein Prüfer nicht an zu planen');
+  assert.match(l({ lauf: 'lauf-x', plant: true }).find(e => e.ziel === 21).text, /keinen Prüfer\. Nicht selbst prüfen/);
+  const kopf = L.schreibeStatus({ ki: 'claude', rolle: 'leitung', zustand: 'aktiv', paket: 20 }, konfig, true) + '\n\n— 🤖 Claude';
+  assert.equal(L.istAntwort(kopf), false, 'ein Anspruch beantwortet keine Frage des Eigentümers');
+  assert.equal(L.istAntwort('Danke, mache ich.\n\n— 🤖 Claude'), true);
 });
 
 test('Konflikt mit main: Die Umsetzung löst ihn, die Leitung prüft und mergt solange nicht', () => {
@@ -775,7 +799,7 @@ test('Status trägt die Rolle hin und zurück, die alte Überschrift ohne Rolle 
   const text = L.schreibeStatus(status, konfig);
   assert.match(text, /^## 🤖 Claude · Umsetzung · 🟢 arbeitet$/m);
   assert.match(text, /Hier steht nur der letzte Lauf\./);
-  assert.match(L.schreibeStatus({ ...status, rolle: 'leitung' }, konfig), /Es läuft höchstens ein Lauf dieser Rolle\./);
+  assert.match(L.schreibeStatus({ ...status, rolle: 'leitung' }, konfig), /Es plant höchstens ein Lauf\. Prüfer halten ihren PR/);
   assert.deepEqual(L.leseStatus(text, 'claude', 'umsetzung'), status);
   assert.equal(L.leseStatus(text, 'claude').rolle, 'umsetzung', 'ohne Angabe gilt die Rolle aus der Überschrift');
   assert.match(L.schreibeStatus({ ki: 'chatgpt', rolle: 'leitung', zustand: 'frei' }, konfig), /^## 🤖 ChatGPT · Leitung · ⚪ kein Lauf aktiv$/m);
@@ -845,7 +869,7 @@ test('Empfehlungen je Rolle: Wortlaut für rotes main, Eigentümer, WIP-Grenze u
   const voll = lage({ prs: [pr(30, 'claude', ['ki:claude', 'review:chatgpt']), pr(31, 'claude', ['ki:claude', 'review:chatgpt'])], issues: [issue(1, ['bereit', 'ki:claude'])] });
   assert.equal(text(voll, 'wip', 'umsetzung', { ...konfig, wipLimit: 2 }), 'WIP-Grenze erreicht (2/2 eigene offene PRs/Pakete). Kein neues Paket beginnen. Lauf beenden und nicht neu anstoßen.');
   const genug = [1, 2, 3].flatMap(n => [issue(n, ['bereit', 'ki:claude']), issue(n + 10, ['bereit', 'ki:chatgpt'])]);
-  assert.deepEqual(L.empfehlungen(lage({ issues: genug }), 'claude', konfig, 'leitung'), [{ art: 'leerlauf', text: 'Nichts zu tun. Lauf ohne Notiz beenden.', ziel: null }]);
+  assert.deepEqual(L.empfehlungen(lage({ issues: genug }), 'claude', { ...konfig, parallel: { ...konfig.parallel, umsetzer: 3 } }, 'leitung'), [{ art: 'leerlauf', text: 'Nichts zu tun. Lauf ohne Notiz beenden.', ziel: null }]);
   assert.deepEqual(L.empfehlungen(lage({}), 'claude', konfig, 'umsetzung'), [{ art: 'leerlauf', text: 'Keine Nacharbeit und kein fertiges Paket im Vorrat. Lauf ohne Notiz beenden. Den Vorrat füllt die Leitung.', ziel: null }], 'Planung ist Sache der Leitung');
 });
 

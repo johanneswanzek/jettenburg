@@ -13,11 +13,11 @@
   "sperreMinuten": 45,
   "logbuchIssue": 208,
   "pruefer": "claude",
-  "wipLimit": 6,
+  "wipLimit": 10,
   "parallel": {
-    "umsetzer": 3,
+    "umsetzer": 5,
     "antwortMinuten": 60,
-    "sammelstellen": ["index.html", "src/spiel.js", "src/schnittstelle.js", "werkstatt/offline.js", "docs/ARCHITEKTUR.md", "docs/TESTEN.md", "docs/ZIELE.md", "Quellen.txt"]
+    "sammelstellen": ["index.html", "src/spiel.js", "src/schnittstelle.js", "werkstatt/offline.js", "docs/ARCHITEKTUR.md", "docs/TESTEN.md", "docs/ZIELE.md", "Quellen.txt", "tests/static/struktur.test.js"]
   },
   "paketStandard": {
     "abschnitte": ["Ziel", "Ausgangslage", "Umsetzung", "Abnahme", "Tests", "Nicht Teil des Pakets", "Umsetzer"],

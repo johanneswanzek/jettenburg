@@ -32,7 +32,7 @@ Alle Regeln stehen in [docs/ZUSAMMENARBEIT.md](docs/ZUSAMMENARBEIT.md).
 
 ## Regeln, die immer gelten
 
-1. **Eine Leitung, mehrere Umsetzer.** Die Leitung arbeitet in höchstens einem Lauf. Umsetzer laufen gleichzeitig, jeder an einem eigenen Vorgang bis zum Merge. Das Werkzeug vergibt sie. Wer nichts bekommt, hört auf.
+1. **Eine Planung, mehrere Umsetzer und Prüfer.** Umsetzer laufen gleichzeitig, Prüfer auch, jeder an einem eigenen Vorgang oder PR. Nur geplant wird von höchstens einem Lauf. Das Werkzeug vergibt alles beim Start. Wer nichts bekommt, hört auf.
 2. **`main` ist live.** Nie direkt auf `main` pushen. Änderungen kommen nur über Pull Requests mit grünem CI hinein.
 3. **Kein Merge ohne Prüfung, keine Wartezeit danach.** Gemergt wird nur mit grünem CI und einer Freigabe der Leitung von Claude für den aktuellen Commit, bei PRs von Claude zusätzlich mit einer unabhängigen Gegenlesung. Liegt beides vor, wird sofort gemergt, auch bei `risiko:hoch` (E-016).
 4. **Der Eigentümer hat Vorrang.** Seine Issues und Kommentare werden vor allem anderen beantwortet und umgesetzt.

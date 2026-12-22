@@ -124,6 +124,54 @@ test('Umsetzer: ein Vorgang vom Bauen über die Nacharbeit bis zum Merge in ders
   assert.equal(zustand(), 'frei');
 }));
 
+// ---------- Mehrere Prüfer ----------
+const pruefungen = (a, nummer) => L.leseAnsprueche(a.kommentare.filter(k => k.nummer === nummer).map(k => a.kommentarJson(k)), nummer, konfig, 'leitung');
+const angemeldeterPr = (a, datei) => { const pr = a.neuerPr({ ki: 'claude', labels: ['ki:claude', 'review:claude'], dateien: [datei] }); a.gegenlesung(pr.nummer); return pr; };
+
+test('Prüfer: gleichzeitig gestartet prüft jeder einen anderen PR, der nächste Lauf plant, der übernächste endet', () => mitWelt(async ({ a, kopie, agent }) => {
+  const prs = [1, 2, 3].map(i => angemeldeterPr(a, 'src/p' + i + '.js').nummer), kopien = [0, 1, 2, 3, 4].map(() => kopie());
+  const start = i => agent('lauf start', { kopie: kopien[i], lauf: 'lauf-' + i });
+  const laeufe = await Promise.all([0, 1, 2].map(start));
+  for (const r of laeufe) erwarte(r, 0, /gehört dir zur Prüfung/);
+  const halter = prs.flatMap(n => pruefungen(a, n).filter(x => x.zustand === 'aktiv'));
+  assert.deepEqual([halter.length, new Set(halter.map(h => h.lauf)).size, new Set(halter.map(h => h.nummer)).size], [3, 3, 3], 'kein PR ist doppelt vergeben');
+  assert.notEqual(a.sperre('claude')?.zustand, 'aktiv', 'Prüfer nehmen die Sperre der Planung nicht');
+  erwarte(await start(3), 0, /Sperre genommen/);
+  erwarte(await start(4), 3, /Kein PR wartet auf einen Prüfer/);
+}));
+
+test('Prüfer: vom Start bis zum Merge, ein zweites Urteil ist gesperrt, der Umsetzer wird danach angestoßen', () => mitWelt(async ({ a, kopie, agent }) => {
+  const pr = angemeldeterPr(a, 'src/tuer.js'), paket = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET('src/dach.js') }), k = kopie(), p = args => agent(args, { kopie: k, lauf: 'lauf-p' });
+  erwarte(await p('lauf start'), 0, new RegExp('DEIN AUFTRAG: PR #' + pr.nummer));
+  erwarte(await p('lauf start'), 1, /prüft schon PR/);
+  erwarte(await p('lauf puls'), 0);
+  erwarte(await agent(['pr', 'urteil', pr.nummer, '--freigabe', '--stand', pr.sha, '--text', 'Gut'], { kopie: kopie(), lauf: 'lauf-q' }), 1, /prüft gerade lauf-p/);
+  erwarte(await p(['pr', 'urteil', pr.nummer, '--freigabe', '--stand', pr.sha, '--text', 'Gut']), 0);
+  erwarte(await p(['pr', 'mergen', pr.nummer]), 0, /gemergt/);
+  erwarte(await p('lagebild'), 0, /nichts mehr zu tun/);
+  erwarte(await p('lauf ende'), 0, new RegExp('freigegeben[^]*Claude-Umsetzung“ einmal anstoßen \\(frei: #' + paket));
+  assert.equal(pruefungen(a, pr.nummer).at(-1).zustand, 'frei');
+}));
+
+test('Prüfer: Ein abgebrochener wird nach 45 Minuten ersetzt, und eine Frage des Eigentümers geht vor', () => mitWelt(async ({ a, kopie, agent }) => {
+  const pr = angemeldeterPr(a, 'src/tuer.js'), k = kopie();
+  erwarte(await agent('lauf start', { kopie: k, lauf: 'lauf-alt' }), 0);
+  const kommentar = a.kommentare.filter(x => x.nummer === pr.nummer && /arbeitet/.test(x.body)).at(-1);
+  kommentar.body = kommentar.body.replace(/(Letzter Puls \(UTC\) \| )[^|]+/, '$1' + vorMinuten(46) + ' ');
+  erwarte(await agent('lauf start', { kopie: kopie(), lauf: 'lauf-neu' }), 0, new RegExp('PR #' + pr.nummer + ' gehört dir zur Prüfung'));
+  erwarte(await agent('lauf puls', { kopie: k, lauf: 'lauf-alt' }), 3, /verloren/);
+  assert.deepEqual(pruefungen(a, pr.nummer).filter(x => x.zustand === 'aktiv').map(x => x.lauf), ['lauf-neu']);
+  angemeldeterPr(a, 'src/dach.js');
+  a.neuesIssue({ titel: 'Frage', body: 'Warum ist es dunkel?' });
+  erwarte(await agent('lauf start', { kopie: kopie(), lauf: 'lauf-plan' }), 0, /Sperre genommen[^]*Nicht selbst prüfen/);
+}));
+
+test('Umsetzer: Jeder nennt nach seinem Start den nächsten freien Vorgang, bis nichts mehr passt', () => mitWelt(async ({ a, kopie, agent }) => {
+  const [eins, zwei] = ['src/a.js', 'src/b.js'].map(d => a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET(d) }));
+  erwarte(await alsUmsetzer(agent, kopie, 'lauf-1')('lauf start'), 0, new RegExp('#' + eins + ' gehört dir[^]*Vor dem Bauen: .*einmal anstoßen \\(frei: #' + zwei));
+  erwarte(await alsUmsetzer(agent, kopie, 'lauf-2')('lauf start'), 0, new RegExp('#' + zwei + ' gehört dir[^]*Vor dem Bauen: .*nicht anstoßen'));
+}));
+
 test('Umsetzer: Ein verwaister Vorgang wird übernommen, der frühere Lauf erfährt es beim nächsten Puls', () => mitWelt(async ({ a, kopie, agent }) => {
   const paket = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET() }), alt = alsUmsetzer(agent, kopie, 'lauf-alt'), neu = alsUmsetzer(agent, kopie, 'lauf-neu');
   erwarte(await alt('lauf start'), 0);
