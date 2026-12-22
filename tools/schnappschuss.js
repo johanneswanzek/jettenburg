@@ -11,6 +11,8 @@
 //   node tools/schnappschuss.js --referenz ../referenz       alle festen Ansichten aus tools/referenzansichten.json in
 //                                                            voller Qualität, ein Bild je Ansicht (Ordner außerhalb des Repos)
 //   node tools/schnappschuss.js --referenz ../referenz --nur kirche,person-nah   nur diese Ansichten
+//   node tools/schnappschuss.js --ort 7 --qualitaet hoch --sparsam   die Fassung, die schwache Rechner bekommen (bis 4 Kerne)
+// --qualitaet hoch und --referenz zeigen die volle Fassung, auch auf Rechnern mit wenigen Kernen. Ausnahmen: --sparsam und --mobil.
 // Weitere Schalter: --breite 1280 --hoehe 720 --dpr 1 --mobil --warte 2 (Sekunden Spielzeit vor dem Bild)
 const fs = require('node:fs');
 const os = require('node:os');
@@ -40,6 +42,11 @@ const warteSpielzeit = async (page, sekunden) => {
   const bis = await page.evaluate(s => jettenburg.zustand().t + s, sekunden);
   await page.waitForFunction(ziel => jettenburg.zustand().t >= ziel, bis, { timeout: 120000 });
 };
+// Wartet auf gezeichnete Bilder statt auf Spielzeit: Ohne Grafikkarte wären 1,5 Sekunden Spielzeit immer 21 Bilder.
+const warteBilder = (page, anzahl) => page.evaluate(n => new Promise(fertig => {
+  const zaehle = () => n-- > 0 ? requestAnimationFrame(zaehle) : fertig();
+  zaehle();
+}), anzahl);
 const stelleQualitaet = (page, wert) => page.evaluate(w => { const q = document.getElementById('quality'); q.value = w; q.onchange(); }, wert);
 
 // Eingaben prüfen, bevor das Spiel geöffnet wird.
@@ -71,8 +78,11 @@ if (opt.referenz !== undefined) {
   fs.mkdirSync(referenz, { recursive: true });
 }
 
+const voll = qualitaet === 'high' && !opt.mobil && !opt.sparsam;
+const kerne = voll ? 8 : opt.sparsam ? 4 : null;
+
 (async () => {
-  const spiel = await oeffneSpiel({ breite: zahl('breite', 1280), hoehe: zahl('hoehe', 720), dpr: zahl('dpr', 1), mobil: !!opt.mobil, abfrage: typeof opt.licht === 'string' ? '?licht=' + encodeURIComponent(opt.licht) : '' });
+  const spiel = await oeffneSpiel({ breite: zahl('breite', 1280), hoehe: zahl('hoehe', 720), dpr: zahl('dpr', 1), mobil: !!opt.mobil, kerne, abfrage: typeof opt.licht === 'string' ? '?licht=' + encodeURIComponent(opt.licht) : '' });
   try {
     const { page } = spiel;
     if (opt.liste) {
@@ -80,21 +90,22 @@ if (opt.referenz !== undefined) {
       console.log(orte.join('\n'));
       return;
     }
+    if (!opt.menue) await spiel.betreten();
+    const { sparsam } = await page.evaluate(() => jettenburg.fassung());
+    if (voll && sparsam) throw new Error('Das Spiel zeigt die sparsame Fassung, verlangt war die volle. Es entsteht kein Bild.');
+    console.error('Fassung: ' + (sparsam ? 'sparsam' : 'voll'));
     if (!opt.menue) {
-      await spiel.betreten();
       await page.evaluate(() => document.getElementById('questScroll')?.remove());
       if (qualitaet) await stelleQualitaet(page, qualitaet);
       if (referenz) {
-        const geschrieben = [];
         for (const a of ansichten) {
           await stelleAnsicht(page, a);
           await page.evaluate(() => jettenburg.foto(true));
-          await warteSpielzeit(page, 1.5);
+          await warteBilder(page, 6);
           const datei = path.join(referenz, a.name + '.png');
           await spiel.bild(datei);
-          geschrieben.push(datei);
+          console.log(datei);
         }
-        console.log(geschrieben.join('\n'));
         if (spiel.protokoll.fehler.length) console.error('Fehler im Spiel:\n' + spiel.protokoll.fehler.join('\n'));
         return;
       }

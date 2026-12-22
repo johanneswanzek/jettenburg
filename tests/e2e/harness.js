@@ -16,9 +16,11 @@ const ARGUMENTE = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe
 
 // `abfrage` hängt einen Abfrageteil an die Adresse, etwa '?licht=abend'.
 // `vorab` ist ein Skript, das vor jedem Laden der Seite im Browser läuft, etwa um einen Spielstand unterzuschieben.
+// `kerne` ist die Zahl der Prozessorkerne, die der Browser meldet. Bis 4 baut das Spiel die sparsame Fassung, darüber die volle.
+// Ohne die Option gilt, was der Rechner hat. Gelesen wird die Zahl beim Laden der Skripte, deshalb steht sie vor dem Öffnen der Seite fest.
 // `zeigersperre`: Kopfloses Chromium meldet beim Erteilen der Zeigersperre gelegentlich eine Mausbewegung, die den Blick dreht.
 // Ohne die Option sperrt deshalb nichts, und nach betreten() steht die Figur so, wie das Spiel sie hingestellt hat.
-async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1, vorab = null, abfrage = '', zeigersperre = false } = {}) {
+async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1, vorab = null, kerne = null, abfrage = '', zeigersperre = false } = {}) {
   const { chromium } = ladePlaywright();
   const web = await starte();
   let browser;
@@ -32,6 +34,7 @@ async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1, 
     ...(mobil ? { hasTouch: true, isMobile: true } : {})
   });
   if (vorab) await context.addInitScript(vorab);
+  if (kerne !== null) await context.addInitScript(n => { Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: () => n, configurable: true }); }, kerne);
   if (!zeigersperre) await context.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.resolve(); });
   const page = await context.newPage();
   const ladestand = verfolgeDateien(page);
