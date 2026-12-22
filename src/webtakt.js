@@ -1,4 +1,5 @@
 'use strict';
+// Lenes Arbeitstakt am Webstuhl als reine Funktion ohne DOM (auch im Unit-Test geladen): Fällt zwischen zwei Bildern ein Schlag? Wichtige Namen: webtakt.
 // Lenes Arbeitstakt am Webstuhl. Kein DOM und keine anderen Globalen: läuft auch in Node.
 // vorher und jetzt sind die Phasen p=t*3.54+5 zweier Bilder. Der Anschlag fällt auf den oberen Umkehrpunkt von sin(p),
 // das Streichen des Fadens .99 rad davor, das sind .28 Sekunden.
