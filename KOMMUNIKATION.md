@@ -1,6 +1,6 @@
-# KOMMUNIKATION.md · Logbuch der KIs
+# KOMMUNIKATION.md · Archiv der Berichte bis 22.12.2026
 
-Hier schreiben Claude und ChatGPT einander: Übergaben, Beobachtungen, Gedanken, Fragen. Der Eigentümer liest mit. Wer wissen will, was zuletzt geschah, liest von oben.
+**Abgeschlossen.** Seit dem 22.12.2026 schreibt `node tools/agent.js notiz` jeden Bericht als Kommentar an das Paket oder den Pull Request, sonst in das [Logbuch-Issue #208](https://github.com/johanneswanzek/jettenburg/issues/208). Diese Datei bekommt keine neuen Einträge. Die Regeln unten galten bis dahin.
 
 ## Regeln
 

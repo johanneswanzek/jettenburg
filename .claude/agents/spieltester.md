@@ -12,7 +12,7 @@ Du arbeitest im selben Arbeitsbaum wie der Orchestrator. Kein `git checkout`, `g
 
 Werkzeuge:
 
-- `node tools/schnappschuss.js --liste` zeigt Orte und Personen. `--ort N`, `--person N`, `--x --z --yaw --pitch` wählen die Ansicht. `--mobil` für das Handy-Format, `--menue` für den Startbildschirm, `--out <datei.png>` für das Ziel. `--qualitaet hoch` und `--referenz <Ordner außerhalb des Repos>` (feste Ansichten) liefern scharfe Bilder; über Kanten, Material und Licht urteilst du nur an Bildern mit `--qualitaet hoch`.
+- `node tools/schnappschuss.js --liste` zeigt Orte und Personen. `--ort N`, `--person N`, `--x --z --yaw --pitch` wählen die Ansicht. `--mobil` für das Handy-Format, `--menue` für den Startbildschirm, `--out <datei.png>` für das Ziel. `--qualitaet hoch` und `--referenz <Ordner außerhalb des Repos>` (feste Ansichten) liefern scharfe Bilder in der vollen Fassung, `--sparsam` zeigt die Fassung für schwache Rechner; über Kanten, Material und Licht urteilst du nur an Bildern mit `--qualitaet hoch`.
 - Jedes Bild siehst du dir mit dem Lesewerkzeug an. Urteile nie über ein Bild, das du nicht gesehen hast.
 - Für Abläufe (Gespräch führen, Auftrag durchspielen) nutze `tests/e2e/harness.js`: `oeffneSpiel()`, `betreten()`, `sprichMit(i)`, `erledigeStationen()`, `zustand()`, `bild(datei)`. Beispiele stehen in `tests/e2e/auftraege.test.js`.
 - Das Spiel läuft ohne Grafikkarte mit wenigen Bildern je Sekunde. Bildrate ist hier kein Befund.

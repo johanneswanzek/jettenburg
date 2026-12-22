@@ -18,11 +18,16 @@
  c.fog_fragment=`#ifdef USE_FOG
   float weit=max(length(vLuft)-30.,0.);
   float dunst=1.-exp(-weit*fogDensity*.5);
-  gl_FragColor.rgb=mix(gl_FragColor.rgb,luftfarbe(vLuft),dunst*.93);
+  vec3 ferne=luftfarbe(vLuft);
+  // Dieser Baustein läuft nach Tonwertkurve und Farbraum. Ohne Nachbearbeitung (Handy) muss der Dunst beides selbst durchlaufen.
+  #ifdef TONE_MAPPING
+   ferne=toneMapping(ferne);
+  #endif
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(ferne,1.)).rgb,dunst*.93);
  #endif`;
  // Eine Tonwertkurve für beide Wege (mit und ohne Nachbearbeitung), also auch auf dem Handy.
  c.tonemapping_pars_fragment=c.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping(vec3 color){
-  vec3 k=AgXToneMapping(color);
-  k=pow(k,vec3(1.22));float l=dot(k,vec3(.2126,.7152,.0722));
+  vec3 k=AgXToneMapping(color); // kann bei sattem, dunklem Grün leicht negativ werden, pow() wäre dann undefiniert
+  k=pow(max(k,vec3(0.)),vec3(1.22));float l=dot(k,vec3(.2126,.7152,.0722));
   return clamp(mix(vec3(l),k,1.12)*1.07,0.,1.);}`);
 }

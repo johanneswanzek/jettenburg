@@ -6,10 +6,10 @@
 // Trennlinie, Hinweis auf Claude Code, ein bloßer Link. Zitate (Zeilen mit >) und Codeblöcke zählen nicht: Wer eine KI zitiert, ist nicht die KI.
 const SIGNATUR = /^[*_]*[—–-]{1,2}\s*🤖\s*(Claude|ChatGPT)[*_]*$/i, FUSSZEILE = /Generated (?:by|with) \[Claude Code\]/i;
 const ANHANG = /^(?:[-_*]{3,}|<?https?:\/\/\S+>?|\[[^\]]*\]\(https?:\/\/[^)\s]+\))$/;
-// Kommentare, die das Werkzeug als Urteil schreibt. Sie sind keine Antwort an den Eigentümer.
-const URTEIL = /^\s*\*\*(?:REVIEW: |GEGENLESUNG|NACHARBEIT)/;
+// Kommentare, die das Werkzeug als Urteil oder als Bericht (notiz) schreibt. Sie sind keine Antwort an den Eigentümer.
+const URTEIL = /^\s*(?:\*\*(?:REVIEW: |GEGENLESUNG|NACHARBEIT|SELBST-MERGE)|### \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC · )/;
 // Schalter ohne Wert. Sie dürfen das folgende Wort der Aufrufzeile nicht verschlucken.
-const SCHALTER = new Set(['selbst', 'notfall', 'freigabe', 'aenderungen', 'auto', 'idee', 'frage', 'json', 'bereit']);
+const SCHALTER = new Set(['warten', 'freigabe', 'aenderungen', 'auto', 'idee', 'frage', 'json', 'bereit']);
 
 function leseAufruf(roh) {
   const opt = {}, worte = [];
@@ -22,6 +22,13 @@ function leseAufruf(roh) {
 }
 
 const andere = (ki, konfig) => Object.keys(konfig.kis).find(k => k !== ki);
+
+// Alle PRs prüft und mergt dieselbe KI (konfig.pruefer), auch ihre eigenen (E-014, E-016). null: unbekannte Kennung.
+const prueferVon = (autor, konfig) => Object.hasOwn(konfig.kis, autor ?? '') ? konfig.pruefer : null;
+// Ist ein PR angemeldet? Übergang: Jedes Label review:<ki> zählt, denn ältere PRs tragen noch das der anderen KI.
+const angemeldet = (labels, konfig) => Object.keys(konfig.kis).some(ki => labels.includes('review:' + ki));
+// Gehört dieses Paket zum Vorrat der KI? KIs in nurZugewiesen nehmen keine freien Pakete (E-017).
+const imVorratVon = (paket, ki, konfig) => (paket.ki ?? null) === null ? !(konfig.nurZugewiesen || []).includes(ki) : paket.ki === ki;
 
 // Der Stand einer KI steht als schlichte Tabelle im Status-Issue: für Menschen lesbar und für das Werkzeug auswertbar.
 // Bewusst kein JSON und kein HTML-Kommentar. Beides kam über manche GitHub-Zugänge verändert zurück.
@@ -172,7 +179,16 @@ const DATEI = /^(?:[\w.-]+\/)*[\w-][\w.-]*\.(?:js|mjs|cjs|json|md|html|css|ya?ml
 // Genügt ein Paket dem Mindestmaß? Liefert je Lücke einen Satz, eine leere Liste heißt ja.
 // Geprüft wird nur die Form. Ob der Inhalt trägt, bleibt ein Urteil (docs/PAKETVORLAGE.md, „Ausführlich heißt“).
 function paketLuecken(text, konfig) {
-  const std = konfig.paketStandard, rein = ohneSignatur(text), teile = abschnitte(rein), luecken = [];
+  const std = konfig.paketStandard, rein = ohneSignatur(text), teile = new Map(), luecken = [];
+  // Zwischenüberschriften der Ebene 3 („### 1. Den Blick festlegen“) gehören zum Abschnitt darüber, solange sie keinen eigenen Abschnitt des Standards beginnen.
+  const eigene = [...std.abschnitte, WORTLAUT].map(n => n.toLowerCase());
+  let offen = null;
+  for (const { name, zeilen } of zerlege(rein)) {
+    if (name === null) continue;
+    if (offen !== null && /^ {0,3}###\s/.test(zeilen[0]) && !eigene.includes(name)) { if (offen) teile.set(offen, (teile.get(offen) + '\n' + zeilen.join('\n')).trim()); continue; }
+    offen = teile.has(name) ? '' : name;
+    if (offen) teile.set(name, zeilen.slice(1).join('\n').trim());
+  }
   const inhalt = name => teile.get(name.toLowerCase());
   for (const name of std.abschnitte)
     if (inhalt(name) === undefined) luecken.push('Abschnitt „' + name + '“ fehlt');
@@ -181,8 +197,8 @@ function paketLuecken(text, konfig) {
   const punkte = (inhalt('Abnahme')?.match(PRUEFPUNKT) || []).length;
   if (inhalt('Abnahme') && punkte < std.abnahmePunkte) luecken.push('Abnahme hat ' + punkte + ' prüfbare Punkte (- [ ] …), verlangt sind mindestens ' + std.abnahmePunkte);
   const fundstellen = [inhalt('Ausgangslage'), inhalt('Umsetzung')].filter(Boolean);
-  if (fundstellen.length && !fundstellen.some(t => [...t.matchAll(/`([^`\s]+)`/g)].some(m => DATEI.test(m[1]))))
-    luecken.push('Ausgangslage und Umsetzung nennen keine Datei (in Backticks, zum Beispiel `src/auftraege.js` oder `index.html`)');
+  if (fundstellen.length && !fundstellen.some(t => [...t.matchAll(/`([^`\s]+)`|\[([^\]\s]+)\]\(/g)].some(m => DATEI.test(m[1] ?? m[2]))))
+    luecken.push('Ausgangslage und Umsetzung nennen keine Datei (in Backticks oder als Link, zum Beispiel `src/auftraege.js` oder `index.html`)');
   const umsetzer = inhalt('Umsetzer');
   // Kleingeschriebene Namen sind Subagenten und gelten nur genau so. Sonst erfüllte das deutsche Wort „Umsetzer“ die Regel.
   const nennt = name => new RegExp('(^|[^\\wäöüß])' + name + '(?![\\wäöüß])', name === name.toLowerCase() ? '' : 'i').test(umsetzer);
@@ -191,6 +207,9 @@ function paketLuecken(text, konfig) {
   if (rein.length < std.mindestZeichen) luecken.push('Text hat ' + rein.length + ' Zeichen, verlangt sind mindestens ' + std.mindestZeichen);
   return luecken;
 }
+
+// Ein Issue, das noch zu bewerten ist: idee oder ganz ohne Zustand.
+const istVorschlag = i => i.labels.includes('idee') || !['bereit', 'in-arbeit', 'blockiert', 'frage-an-eigentuemer', 'ki-status', 'logbuch', 'pause'].some(l => i.labels.includes(l));
 
 // Beim Ausarbeiten wird der Text eines Issues ersetzt. Was der Eigentümer selbst geschrieben hat, darf dabei nicht verloren gehen:
 // Ein unsignierter Text wird ganz als Zitat angehängt, auch wenn er selbst eine Überschrift dieses Namens enthält.
@@ -219,6 +238,7 @@ function ausgearbeitet(alt, neu) {
 
 // Fasst alle Beiträge (Kommentare, Zeilenkommentare, Reviews) je Issue oder PR zusammen.
 // eigentuemerWartet: Der Eigentümer hat etwas geschrieben, auf das noch keine KI geantwortet hat.
+const istAntwort = text => !!signiertVon(text) && !URTEIL.test(text);
 function gespraeche(beitraege, eigentuemer) {
   const karte = new Map();
   for (const b of beitraege) {
@@ -226,7 +246,7 @@ function gespraeche(beitraege, eigentuemer) {
     const zeit = Date.parse(b.zeit) || 0;
     if (b.login !== eigentuemer) g.fremd = b.login;
     else if (!signiertVon(b.text)) g.eigentuemer = Math.max(g.eigentuemer, zeit);
-    else if (!URTEIL.test(b.text)) g.ki = Math.max(g.ki, zeit);
+    else if (istAntwort(b.text)) g.ki = Math.max(g.ki, zeit);
     karte.set(b.nummer, g);
   }
   for (const g of karte.values()) { g.kiHatGeantwortet = g.ki > 0; g.eigentuemerWartet = g.eigentuemer > g.ki; }
@@ -250,81 +270,49 @@ function sichtbarSeit(checkRuns, namen, commitDatum) {
 }
 
 // Liest aus den Kommentaren eines PRs das letzte Review-Urteil und die letzte Gegenlesung einer KI, jeweils mit dem geprüften Stand.
-// Nacharbeit der eigenen Leitung („**NACHARBEIT**“) ist keins von beiden: Sie ersetzt weder Review noch Gegenlesung.
+// Nacharbeit am eigenen PR („**NACHARBEIT**“) hebt eine frühere Freigabe auf, auch wenn danach kein neuer Commit kam.
 function leseUrteile(kommentare, ki, eigentuemer) {
   const eigene = kommentare.filter(k => k.user?.login === eigentuemer && signiertVon(k.body) === ki);
   const stand = k => [...k.body.matchAll(/Geprüfter Stand:\s*`?([0-9a-f]{7,40})/gi)].pop()?.[1] || null;
   const letzter = muster => eigene.filter(k => muster.test(k.body)).pop() || null;
-  const review = letzter(/^\s*\*\*REVIEW: /), gegenlesung = letzter(/^\s*\*\*GEGENLESUNG/);
+  const review = letzter(/^\s*\*\*(?:REVIEW: |NACHARBEIT)/), gegenlesung = letzter(/^\s*\*\*GEGENLESUNG/);
   return {
     review: review && { art: /^\s*\*\*REVIEW: FREIGABE/.test(review.body) ? 'freigabe' : 'aenderungen', sha: stand(review) },
     gegenlesung: gegenlesung && { sha: stand(gegenlesung) }
   };
 }
 
-// Änderungen an CI, Merge-Regeln und Auslieferung sind immer risiko:hoch. Wer die Regeln ändert, mergt das nicht selbst.
+// Änderungen an CI, Merge-Regeln und Auslieferung sind immer risiko:hoch. Das Label sagt der Leitung, wo sie besonders genau liest.
 // Dasselbe gilt für PRs, die Testdateien löschen. dateien: [{ name, entfernt }].
 const beruehrtRegeln = (dateien, konfig) => dateien.some(d =>
   konfig.risikoPfade.some(p => d.name === p || (p.endsWith('/') && d.name.startsWith(p))) || (d.entfernt && d.name.startsWith('tests/')));
 
-// Darf ich dieses Urteil an den PR schreiben? null heißt ja, sonst der Grund. Freigeben darf nur die andere KI.
-// Änderungswünsche am eigenen PR sind Nacharbeit der Leitung für die eigene Umsetzung (kein Review, siehe leseUrteile).
-function urteilErlaubt({ nummer, ich, autor, extern, freigabe, aenderungen }) {
+// Darf ich dieses Urteil an den PR schreiben? null heißt ja, sonst der Grund. Dass nur die Leitung urteilt, regelt befehlErlaubt.
+function urteilErlaubt({ nummer, ich, autor, extern, freigabe, aenderungen }, konfig) {
   if (extern || !autor) return 'PR #' + nummer + ' ist keiner KI zugeordnet oder kommt von außen. Kein Urteil über das Werkzeug.';
   if (!freigabe === !aenderungen) return 'Genau eines angeben: --freigabe oder --aenderungen.';
-  if (freigabe && autor === ich) return 'PR #' + nummer + ' stammt von dir. Eigene PRs prüft die andere KI. Mängel am eigenen PR gibst du als Nacharbeit an die Umsetzung: pr urteil ' + nummer + ' --aenderungen --text "…".';
+  if (ich !== prueferVon(autor, konfig)) return 'Pull Requests prüft nur die Leitung von ' + konfig.kis[konfig.pruefer].name + ' (E-016).';
   return null;
 }
 
-// Abwesenheits-Regel (E-012): Wie lange kam von einer KI kein Beitrag? Beiträge sind ihre Logbuch-Einträge und von ihr signierte
-// Kommentare ([{ zeit, text }]). Der Puls einer Lauf-Sperre zählt nicht: Ein Lauf, der nur die Sperre nimmt, hält keinen PR fest.
-// Ergebnis in Stunden. null: unbekannt, weil Logbuch oder Kommentare fehlen. Infinity: kein einziger Beitrag gefunden.
-function stilleStunden({ logbuch, name, ki, beitraege, jetzt }) {
-  if (typeof logbuch !== 'string' || !logbuch.trim() || !Array.isArray(beitraege)) return null;
-  const zeiten = [...logbuchKoepfe(logbuch).filter(k => k.absender === name).map(k => k.zeit), ...beitraege.filter(b => signiertVon(b.text) === ki).map(b => Date.parse(b.zeit))]
-    .filter(Number.isFinite);
-  return zeiten.length ? Math.max(0, (jetzt - zeiten.reduce((a, b) => Math.max(a, b))) / 3600000) : Infinity;
-}
-// Fehlende Daten sind keine Abwesenheit: null und undefined erlauben nichts.
-const abwesend = (stille, konfig) => !!konfig.abwesenheit && typeof stille === 'number' && stille >= konfig.abwesenheit.stunden;
-const ohneBeitrag = (name, h) => name + (h === Infinity ? ' ohne erkennbaren Beitrag' : ' seit ' + stunden(h) + ' ohne Beitrag');
-
 // Darf ich diesen PR jetzt mergen? Die Antwort nennt immer den Grund. Regeln: docs/ZUSAMMENARBEIT.md, Abschnitt 5.
-// Eigene PRs: mit --selbst nach reviewWartezeitStunden, nie bei risiko:hoch. Ist die andere KI abwesend (andereStillStunden, E-012),
-// genügt mit --selbst abwesenheit.wartezeitStunden, und risiko:hoch ist nach abwesenheit.wartezeitHochStunden erlaubt. Alle übrigen
-// Prüfungen und die Gegenlesung gelten auch dann. --notfall bleibt bei risiko:hoch ausgeschlossen. Das Ergebnis trägt dann abwesend: true.
+// Es gibt keine Wartezeit und keine Ausnahme, auch nicht bei risiko:hoch (E-016). Freigabe und Gegenlesung gelten je Commit.
 function mergeUrteil(e, konfig) {
-  const nein = grund => ({ erlaubt: false, grund, nachpruefung: false }), gleich = (a, b) => !!a && !!b && (a.startsWith(b) || b.startsWith(a));
+  const nein = grund => ({ erlaubt: false, grund }), gleich = (a, b) => !!a && !!b && (a.startsWith(b) || b.startsWith(a));
   if (e.extern) return nein('Der PR kommt nicht aus diesem Repo oder nicht vom Konto des Eigentümers. Solche PRs mergt nur der Eigentümer.');
   if (!e.autor) return nein('Dem PR ist keine KI zugeordnet. Erst anmelden: pr anmelden N.');
+  if (e.ich !== prueferVon(e.autor, konfig)) return nein('Pull Requests mergt nur die Leitung von ' + konfig.kis[konfig.pruefer].name + ' (E-016).');
   if (e.entwurf) return nein('Der PR ist ein Entwurf.');
   if (e.eigentuemerWartet) return nein('Der Eigentümer hat in diesem PR geschrieben und noch keine Antwort bekommen. Erst antworten und sein Feedback berücksichtigen.');
   if (e.labels.includes('aenderungen')) return nein('Das Review verlangt Änderungen (Label aenderungen). Erst nachbessern und neu anmelden.');
-  if (e.ci !== 'gruen') return nein('CI ist ' + e.ci + '. Gemergt wird nur bei grünem CI.');
-  if (e.autor !== e.ich) {
-    if (e.review?.art !== 'freigabe') return nein('Deine Freigabe fehlt. Erst prüfen: pr urteil N --freigabe --stand <geprüfter Commit> --text "…".');
-    if (!gleich(e.review.sha, e.sha)) return nein('Deine Freigabe gilt für einen älteren Stand. Den neuen Stand prüfen und erneut freigeben.');
-    return { erlaubt: true, grund: 'Freigabe für den aktuellen Stand liegt vor.', nachpruefung: false };
-  }
-  const du = konfig.kis[andere(e.ich, konfig)].name, hoch = e.labels.includes('risiko:hoch'), weg = abwesend(e.andereStillStunden, konfig);
-  const fern = weg && e.modus === 'selbst';
-  if (hoch && !fern) {
-    if (weg) return nein('risiko:hoch: kein Selbst-Merge ' + (e.modus === 'notfall' ? 'mit --notfall' : 'ohne --selbst') + '. ' + ohneBeitrag(du, e.andereStillStunden) + ', nach der Abwesenheits-Regel (E-012) gilt nur --selbst.');
-    if (!konfig.abwesenheit) return nein('risiko:hoch: kein Selbst-Merge. Review der anderen KI oder des Eigentümers abwarten.');
-    const zuletzt = Number.isFinite(e.andereStillStunden) ? 'zuletzt vor ' + stunden(e.andereStillStunden) : 'letzter Beitrag unbekannt';
-    return nein('risiko:hoch: kein Selbst-Merge, solange von ' + du + ' Beiträge kommen (' + zuletzt + ', abwesend ab ' + konfig.abwesenheit.stunden + ' h). Review der anderen KI oder des Eigentümers abwarten.');
-  }
-  if (e.modus !== 'selbst' && e.modus !== 'notfall') return nein('Eigener PR. Erst nach abgelaufener Wartezeit und Gegenlesung mit --selbst, bei rotem main mit --notfall.');
-  if (e.modus === 'notfall' && e.mainCi !== 'rot')
-    return nein('--notfall gilt nur, solange der neueste Stand von main rot ist (main: ' + e.mainCi + ').' + (e.mainCi === 'laeuft' ? ' Warten, bis das CI auf main fertig ist, dann erneut versuchen.' : ''));
-  const wartezeit = fern ? (hoch ? konfig.abwesenheit.wartezeitHochStunden : konfig.abwesenheit.wartezeitStunden) : konfig.reviewWartezeitStunden;
-  if (e.modus === 'selbst') {
-    if (!e.labels.includes('review:' + andere(e.ich, konfig))) return nein('Der PR ist nicht zum Review angemeldet. Erst pr anmelden N, dann läuft die Wartezeit.');
-    if (e.wartetStunden < wartezeit) return nein('Die Wartezeit läuft noch (' + stunden(e.wartetStunden) + ' von ' + wartezeit + ' h' + (fern ? ', verkürzt, weil ' + du + ' abwesend ist (E-012)' : '') + ').');
-  }
-  if (!gleich(e.gegenlesung?.sha, e.sha)) return nein('Für den aktuellen Stand fehlt die unabhängige Gegenlesung. Befund festhalten: pr gegenlesung N --stand <geprüfter Commit> --text "…".');
-  if (fern) return { erlaubt: true, grund: ohneBeitrag(du, e.andereStillStunden) + ', Wartezeit von ' + wartezeit + ' h abgelaufen, Gegenlesung liegt vor.', nachpruefung: true, abwesend: true };
-  return { erlaubt: true, grund: e.modus === 'notfall' ? 'Notfall: main ist rot, Gegenlesung liegt vor.' : 'Wartezeit abgelaufen, Gegenlesung liegt vor.', nachpruefung: true };
+  if (!angemeldet(e.labels, konfig)) return nein('Der PR ist nicht zum Review angemeldet. Erst pr anmelden N.');
+  if (e.ci !== 'gruen') return nein('CI ist ' + e.ci + '. Gemergt wird nur bei grünem CI.' + (e.ci === 'laeuft' ? ' Mit --warten wartet der Befehl darauf.' : ''));
+  if (e.review?.art !== 'freigabe') return nein('Deine Freigabe fehlt. Erst prüfen: pr urteil N --freigabe --stand <geprüfter Commit> --text "…".');
+  if (!gleich(e.review.sha, e.sha)) return nein('Deine Freigabe gilt für einen älteren Stand. Den neuen Stand prüfen und erneut freigeben.');
+  // Bei PRs der anderen KI ist die Prüfung der Leitung selbst schon der unabhängige Blick.
+  if (e.autor === e.ich && !gleich(e.gegenlesung?.sha, e.sha))
+    return nein('Für den aktuellen Stand fehlt die unabhängige Gegenlesung. Befund festhalten: pr gegenlesung N --stand <geprüfter Commit> --text "…".');
+  return { erlaubt: true, grund: 'Freigabe der Leitung für den aktuellen Stand liegt vor.' };
 }
 
 // Wem gehört ein Paket oder PR? Das Label geht vor dem Zweignamen. Tragen Labels beide KIs, ist nichts entschieden.
@@ -338,6 +326,12 @@ function kiVon(labels, zweig, konfig) {
 const prio = labels => { const p = labels.map(l => /^prio:(\d)$/.exec(l)).find(Boolean); return p ? Number(p[1]) : 9; };
 const stunden = h => h < 1 ? Math.round(h * 60) + ' min' : h < 48 ? Math.round(h) + ' h' : Math.round(h / 24) + ' Tage';
 
+// Berichte (notiz) sind Kommentare, deren erste Zeile wie eine Überschrift des Logbuchs aussieht. Liefert diese Zeilen samt Fundstelle,
+// neueste zuerst. Es zählt nur, was vom Konto des Eigentümers kommt und signiert ist.
+function berichte(beitraege, eigentuemer) {
+  return beitraege.filter(b => b.login === eigentuemer && signiertVon(b.text)).map(b => ({ ...b, kopf: b.text.trimStart().split(/\r?\n/)[0].trim() }))
+    .filter(b => logbuchKoepfe(b.kopf).length).sort((a, b) => Date.parse(b.zeit) - Date.parse(a.zeit)).map(b => b.kopf + ' (#' + b.nummer + ')');
+}
 // Überschriften des Logbuchs: „### 2026-12-21 11:47 UTC · Claude → ChatGPT · Betreff“.
 function logbuchKoepfe(logbuch) {
   return [...String(logbuch || '').matchAll(/^### (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) UTC · ([^·→\n]+?) → [^·\n]+? · ([^\n]*)$/gm)]
@@ -395,10 +389,8 @@ function betrieb(lage, konfig) {
   zeilen.push('Harness: ' + issues.filter(i => i.labels.includes('bereich:harness')).length + ' offene Pakete mit bereich:harness · main CI ' + (lage.main?.ci || '–'));
 
   // Schwellen: „länger als“ heißt echt größer.
-  for (const p of imReview.filter(p => p.reviewSeitStunden > s.reviewStunden)) {
-    const wer = p.labels.find(l => l.startsWith('review:')).slice(7);
-    auffaellig.push('PR ' + titel(p) + ' wartet seit ' + stunden(p.reviewSeitStunden) + ' auf Review von ' + (konfig.kis[wer]?.name || wer) + '.');
-  }
+  const pruefer = name(konfig.pruefer);
+  for (const p of imReview.filter(p => p.reviewSeitStunden > s.reviewStunden)) auffaellig.push('PR ' + titel(p) + ' wartet seit ' + stunden(p.reviewSeitStunden) + ' auf die Prüfung durch die Leitung von ' + pruefer + '.');
   for (const p of nacharbeit.filter(p => p.bewegtStunden > s.nacharbeitStunden)) auffaellig.push('PR ' + titel(p) + ' hat Änderungswünsche und ist seit ' + stunden(p.bewegtStunden) + ' unbewegt.');
   for (const i of inArbeit.filter(i => i.bewegtStunden > s.inArbeitStunden)) auffaellig.push('Paket ' + titel(i) + ' ist in Arbeit und seit ' + stunden(i.bewegtStunden) + ' unbewegt.');
   for (const i of blockiert.filter(i => i.alterStunden > s.blockiertStunden)) auffaellig.push('Paket ' + titel(i) + ' ist seit ' + stunden(i.alterStunden) + ' blockiert.');
@@ -406,15 +398,11 @@ function betrieb(lage, konfig) {
   const still = h => h === Infinity ? 'noch nie einen Puls' : 'seit ' + stunden(h) + ' keinen Puls';
   for (const ki of kis) {
     const u = pulsAlter(ki, 'umsetzung'), l = pulsAlter(ki, 'leitung');
-    if (u !== undefined && u > s.stillstandStunden && issues.some(i => frei(i) && fertig(i) && (i.ki === ki || i.ki == null)))
+    if (u !== undefined && u > s.stillstandStunden && issues.some(i => frei(i) && fertig(i) && imVorratVon(i, ki, konfig)))
       auffaellig.push('Stillstand: Für ' + name(ki) + ' liegt ein fertiges Paket bereit, die Umsetzung hatte aber ' + still(u) + '.');
-    const offen = imReview.find(p => p.labels.includes('review:' + ki));
-    if (offen && l !== undefined && l > s.stillstandStunden)
-      auffaellig.push('Stillstand: PR #' + offen.nummer + ' wartet auf das Review von ' + name(ki) + ', die Leitung hatte aber ' + still(l) + '.');
+    if (ki === konfig.pruefer && imReview.length && l !== undefined && l > s.stillstandStunden)
+      auffaellig.push('Stillstand: PR #' + imReview[0].nummer + ' wartet auf die Leitung von ' + pruefer + ', sie hatte aber ' + still(l) + '.');
   }
-  // Abwesenheit rechnet nur mit Beiträgen (lage.stille), nicht mit dem Puls oben unter Auslastung.
-  for (const ki of kis.filter(ki => abwesend(lage.stille?.[ki], konfig)))
-    auffaellig.push(ohneBeitrag(name(ki), lage.stille[ki]) + ' und damit abwesend: Eigene PRs dürfen nach Gegenlesung selbst gemergt werden (E-012).');
   for (const p of prs.filter(p => p.mergebar === 'dirty')) auffaellig.push('PR ' + titel(p) + ' hat einen Konflikt mit main.');
   for (const p of prs.filter(p => p.ci === 'rot')) auffaellig.push('PR ' + titel(p) + ' hat rotes CI.');
   if (lage.main?.ci === 'rot') auffaellig.push('main ist rot.');
@@ -423,7 +411,7 @@ function betrieb(lage, konfig) {
 
 // Welche Arten von Empfehlungen gehören zu welcher Rolle? Die Reihenfolge ergibt sich aus empfehlungen().
 const ROLLEN_ARTEN = {
-  leitung: ['pause', 'neu-laden', 'main-rot', 'eigentuemer', 'einordnen', 'review', 'nachpruefung', 'selbst-merge', 'ausarbeiten', 'planen', 'standort', 'ziele', 'leerlauf'],
+  leitung: ['pause', 'neu-laden', 'main-rot', 'eigentuemer', 'einordnen', 'mergen', 'review', 'bewerten', 'ausarbeiten', 'planen', 'standort', 'ziele', 'leerlauf'],
   umsetzung: ['pause', 'neu-laden', 'main-rot', 'pr-rot', 'nachbessern', 'anmelden', 'fortsetzen', 'wip', 'paket', 'leerlauf']
 };
 const LEERLAUF = {
@@ -446,9 +434,9 @@ function empfehlungen(lage, ich, konfig, rolle) {
     return liste;
   }
   if (lage.main.ci === 'rot') dazu('main-rot', {
-    leitung: 'main ist rot. Prüfen, ob die Umsetzung schon repariert (Zeilen Läufe und Meine PRs). Sonst Ursache eingrenzen und ein Reparatur-Paket anlegen (prio 1). Den Reparatur-PR nach grünem CI und unabhängiger Gegenlesung ohne Wartezeit mergen: pr mergen N --notfall.',
+    leitung: 'main ist rot. Prüfen, ob die Umsetzung schon repariert (Zeilen Läufe und Meine PRs). Sonst Ursache eingrenzen und ein Reparatur-Paket anlegen (prio 1). Den Reparatur-PR vor allen anderen prüfen und mergen.',
     umsetzung: 'main ist rot. Vor jedem Paket reparieren: erst ein Test, der den Fehler zeigt, dann die Reparatur als PR, dann pr anmelden. Den Merge übernimmt die Leitung.'
-  }[rolle] || 'main ist rot. Ursache finden und als Erstes reparieren. Der eigene PR dafür darf nach grünem CI und unabhängiger Gegenlesung ohne Wartezeit gemergt werden: pr mergen N --notfall.');
+  }[rolle] || 'main ist rot. Ursache finden und als Erstes reparieren.');
 
   const offen = [...lage.issues, ...lage.prs, ...(lage.nachfragen || [])];
   for (const e of offen.filter(e => e.wartetAufAntwort))
@@ -460,30 +448,34 @@ function empfehlungen(lage, ich, konfig, rolle) {
     dazu('einordnen', 'Eigentümer-Issue #' + i.nummer + ' „' + i.titel + '“ ist beantwortet, aber nicht eingeordnet. Labels setzen (bereit, prio:1, Bereich, ki:<wer>) oder mit Bericht schließen.', i.nummer);
 
   const meine = lage.prs.filter(p => p.ki === ich && !p.extern && !p.labels.includes('logbuch'));
-  for (const p of meine.filter(p => p.ci === 'rot')) dazu('pr-rot', 'Eigener PR #' + p.nummer + ' hat rotes CI. Reparieren.', p.nummer);
-  for (const p of meine.filter(p => p.labels.includes('aenderungen'))) dazu('nachbessern', 'Review verlangt Änderungen an PR #' + p.nummer + ' „' + p.titel + '“. Nachbessern, dann Label aenderungen durch review:' + du + ' ersetzen.', p.nummer);
-  // Ein eigener PR ohne Anmeldung steht in keiner Liste der anderen KI. Endet ein Lauf zwischen Öffnen und Anmelden,
+  for (const p of meine.filter(p => p.ci === 'rot')) dazu('pr-rot', 'Eigener PR #' + p.nummer + ' hat rotes CI. Reparieren, Gegenlesung für den neuen Stand festhalten, neu anmelden.', p.nummer);
+  // Ein PR mit Konflikt lässt sich nicht mergen. Das löst die Umsetzung, nicht die Leitung.
+  for (const p of meine.filter(p => p.ci !== 'rot' && p.mergebar === 'dirty' && !p.entwurf && !p.labels.includes('aenderungen')))
+    dazu('pr-rot', 'Eigener PR #' + p.nummer + ' hat einen Konflikt mit main. origin/main einmischen, Tests, Gegenlesung für den neuen Stand, neu anmelden.', p.nummer);
+  for (const p of meine.filter(p => p.labels.includes('aenderungen'))) dazu('nachbessern', 'Review verlangt Änderungen an PR #' + p.nummer + ' „' + p.titel + '“. Nachbessern, dann Label aenderungen durch review:' + prueferVon(ich, konfig) + ' ersetzen.', p.nummer);
+  // Ein eigener PR ohne Anmeldung steht in keiner Liste einer Leitung. Endet ein Lauf zwischen Öffnen und Anmelden,
   // bliebe er sonst unbemerkt liegen und zählte weiter gegen die WIP-Grenze. Dasselbe gilt für Entwürfe.
-  for (const p of meine.filter(p => p.ci !== 'rot' && !p.labels.includes('aenderungen') && (p.entwurf || !p.labels.includes('review:' + du))))
+  for (const p of meine.filter(p => p.ci !== 'rot' && !p.labels.includes('aenderungen') && (p.entwurf || !angemeldet(p.labels, konfig))))
     dazu('anmelden', 'Eigener PR #' + p.nummer + ' „' + p.titel + '“ ist ' + (p.entwurf ? 'noch ein Entwurf' : 'offen, aber nicht zum Review angemeldet') +
-      '. Fertigstellen (Tests grün, main eingemischt)' + (p.entwurf ? ', als bereit markieren' : '') + ', dann `pr anmelden ' + p.nummer + '`.', p.nummer);
+      '. Fertigstellen (Tests grün, main eingemischt, Gegenlesung festgehalten)' + (p.entwurf ? ', als bereit markieren' : '') + ', dann `pr anmelden ' + p.nummer + '`.', p.nummer);
 
-  for (const p of lage.prs.filter(p => p.ki === du && !p.extern && p.labels.includes('review:' + ich) && !p.entwurf))
-    dazu('review', 'PR #' + p.nummer + ' „' + p.titel + '“ von ' + konfig.kis[du].name + ' prüfen (CI ' + p.ci + ', wartet ' + stunden(p.reviewSeitStunden) + '). Bei Freigabe mergen.', p.nummer);
-  for (const p of lage.nachpruefung.filter(p => p.ki === du))
-    dazu('nachpruefung', 'PR #' + p.nummer + ' „' + p.titel + '“ wurde ohne Review gemergt. Nachträglich prüfen, Befunde als Issues anlegen, Label nachpruefung entfernen.', p.nummer);
-
-  // Ist die andere KI abwesend (E-012), gilt die verkürzte Wartezeit, und auch PRs mit risiko:hoch kommen in Frage.
-  const stille = lage.stille?.[du], fern = abwesend(stille, konfig);
-  for (const p of meine.filter(p => p.labels.includes('review:' + du) && !p.entwurf && p.ci === 'gruen')) {
-    const hoch = p.labels.includes('risiko:hoch');
-    if (hoch && !fern) continue;
-    const wartezeit = fern ? (hoch ? konfig.abwesenheit.wartezeitHochStunden : konfig.abwesenheit.wartezeitStunden) : konfig.reviewWartezeitStunden;
-    if (p.reviewSeitStunden >= wartezeit)
-      dazu('selbst-merge', 'Eigener PR #' + p.nummer + ' wartet seit ' + stunden(p.reviewSeitStunden) + ' auf Review. ' +
-        (fern ? ohneBeitrag(konfig.kis[du].name, stille) + ' und damit abwesend (E-012): Wartezeit von ' + wartezeit + ' h abgelaufen' + (hoch ? ', gilt auch für risiko:hoch' : '') : 'Wartezeit abgelaufen') +
-        ': `pr mergen ' + p.nummer + ' --selbst` (setzt nachpruefung). Fehlt die Gegenlesung für den aktuellen Stand, zuerst einholen und mit `pr gegenlesung ' + p.nummer + ' --stand <Commit>` festhalten.', p.nummer);
+  // Arbeitet die Umsetzung gerade auf dem Zweig des PRs und fehlt die Gegenlesung, läuft sie dort noch. Danach stößt die Umsetzung die Leitung an.
+  const inHand = p => { const u = lage.status?.[ich]?.umsetzung; return u?.zustand === 'aktiv' && !!p.zweig && u.status?.zweig === p.zweig; };
+  // Jeder angemeldete PR steht sofort bei der Leitung, die prüft (E-016). Eigene mit rotem CI oder Konflikt repariert erst die Umsetzung.
+  if (ich === konfig.pruefer) for (const p of lage.prs.filter(p => p.ki && !p.extern && !p.entwurf && angemeldet(p.labels, konfig) && !p.labels.includes('aenderungen') && !p.labels.includes('logbuch') && !(p.ki === ich && (p.ci === 'rot' || p.mergebar === 'dirty' || p.gegengelesen === false && inHand(p))))) {
+    const wer = 'PR #' + p.nummer + ' „' + p.titel + '“' + (p.ki === ich ? '' : ' von ' + konfig.kis[p.ki].name);
+    const klemmt = p.ci === 'rot' ? ' hat rotes CI' : p.mergebar === 'dirty' ? ' hat einen Konflikt mit main' : null;
+    if (klemmt) dazu('review', wer + klemmt + '. Zurückgeben: `pr urteil ' + p.nummer + ' --aenderungen --text "…"`.', p.nummer);
+    else if (p.freigegeben && !(p.ki === ich && p.gegengelesen === false)) dazu('mergen', wer + ' ist für den aktuellen Stand freigegeben (CI ' + p.ci + '): `pr mergen ' + p.nummer + ' --warten`.', p.nummer);
+    else dazu('review', wer + ' prüfen (CI ' + p.ci + ', wartet ' + stunden(p.reviewSeitStunden) + (p.labels.includes('risiko:hoch') ? ', risiko:hoch' : '') + (p.ki === ich && p.gegengelesen === false ? ', Gegenlesung für den aktuellen Stand fehlt' : '') + '): Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests, bei Sichtbarem Bilder in voller Qualität. ' +
+      'Bei Freigabe `pr urteil ' + p.nummer + ' --freigabe --stand <Commit> --text "…"`, dann `pr mergen ' + p.nummer + ' --warten`. Bei Mängeln `pr urteil ' + p.nummer + ' --aenderungen --text "…"`.', p.nummer);
   }
+
+  // Vorschläge der anderen KI (E-017): Die Leitung bewertet jeden, bevor er umgesetzt wird. Ihr Kommentar am Issue heißt: bewertet.
+  // Fehlt das Label idee, zählt das Issue trotzdem, solange es keinen anderen Zustand trägt.
+  if (ich === konfig.pruefer) for (const i of lage.issues.filter(i => i.vorschlagVon && i.vorschlagVon !== ich && !i.bewertet && !i.extern && istVorschlag(i)).slice(0, 5))
+    dazu('bewerten', 'Vorschlag #' + i.nummer + ' „' + i.titel + '“ von ' + konfig.kis[i.vorschlagVon].name + ' bewerten: Fundstellen im Code prüfen, verbessern, Priorität setzen. Annehmen: `paket ausarbeiten ' + i.nummer +
+      ' --datei paket.md --bereit`. Zurückstellen oder ablehnen: `notiz "Bewertung" --zu ' + i.nummer + ' --text "…"` mit Begründung, bei Ablehnung schließen.', i.nummer);
 
   const inArbeit = lage.issues.filter(i => i.ki === ich && i.labels.includes('in-arbeit') && !i.labels.includes('blockiert'));
   const mitPr = new Set(meine.flatMap(p => p.schliesst || []));
@@ -494,7 +486,7 @@ function empfehlungen(lage, ich, konfig, rolle) {
   // Unfertig ist ein Paket, das dem Paket-Standard nicht genügt. Ohne Feld luecken gilt es als fertig.
   const fertig = i => !(i.luecken && i.luecken.length);
   const rang = i => i.labels.includes('eigentuemer') ? 0 : 1;
-  const meinVorrat = lage.issues.filter(i => frei(i) && (i.ki === ich || i.ki === null))
+  const meinVorrat = lage.issues.filter(i => frei(i) && imVorratVon(i, ich, konfig))
     .sort((a, b) => rang(a) - rang(b) || prio(a.labels) - prio(b.labels) || (a.ki === ich ? 0 : 1) - (b.ki === ich ? 0 : 1) || a.nummer - b.nummer);
   const bereit = meinVorrat.filter(fertig);
   // Ausarbeiten ist Planung, keine Umsetzung. Es steht deshalb vor der WIP-Grenze und bleibt auch bei erreichter Grenze stehen.
@@ -506,14 +498,16 @@ function empfehlungen(lage, ich, konfig, rolle) {
   else for (const i of bereit.slice(0, 5)) dazu('paket', 'Paket #' + i.nummer + ' „' + i.titel + '“ übernehmen (prio ' + (prio(i.labels) === 9 ? '–' : prio(i.labels)) + (i.ki === ich ? ', dir zugewiesen' : ', frei') + (rang(i) === 0 ? ', vom Eigentümer' : '') + ').', i.nummer);
 
   // Der Vorrat zählt nur, was sich übernehmen lässt. Unfertige Pakete füllen ihn nicht.
-  const bereitDu = lage.issues.filter(i => frei(i) && fertig(i) && (i.ki === du || i.ki === null)).length;
-  if (bereit.length < konfig.vorratJeKi || bereitDu < konfig.vorratJeKi)
-    dazu('planen', 'Vorrat auffüllen: bereit für dich ' + bereit.length + ', für ' + konfig.kis[du].name + ' ' + bereitDu + ' (Soll je ' + konfig.vorratJeKi + '). Spieltest machen, Ziele prüfen, neue Pakete als Issues anlegen.');
+  // Eine KI mit Soll 0 (ChatGPT, E-017) braucht keine Pakete und taucht hier nicht auf.
+  const vorrat = ki => lage.issues.filter(i => frei(i) && fertig(i) && imVorratVon(i, ki, konfig)).length;
+  const soll = ki => konfig.vorratJeKi?.[ki] ?? 0;
+  if ([ich, du].some(ki => vorrat(ki) < soll(ki)))
+    dazu('planen', 'Vorrat auffüllen: ' + [ich, du].filter(ki => soll(ki) > 0).map(ki => 'für ' + (ki === ich ? 'dich' : konfig.kis[ki].name) + ' ' + vorrat(ki) + ' (Soll ' + soll(ki) + ')').join(', ') + '. Spieltest machen, Ziele prüfen, neue Pakete als Issues anlegen.');
   // Standortbestimmung: nur mit Rolle. Fehlt das Feld standort in der Lage, ist nichts bekannt und nichts fällig.
   const standort = lage.standort ? lage.standort[ich] ?? null : undefined;
   if (rolle && standort !== undefined && (standort === null || standort >= konfig.standortStunden))
     dazu('standort', 'Standortbestimmung fällig (' + (standort === null ? 'noch nie' : 'zuletzt vor ' + stunden(standort)) + '): Erstens den Betrieb prüfen (Block BETRIEB: Auslastung, Durchlaufzeiten, offene Fragen, Hänger, Blocker, Harness) ' +
-      'und Auffälligkeiten beheben oder als Paket mit Bereich harness anlegen. Zweitens den Stand des Spiels an docs/ZIELE.md messen, Spiel ansehen, daraus neue Pakete ableiten. ' +
+      'und nur das, was wirklich blockiert, als Paket mit Bereich harness anlegen. Zweitens den Stand des Spiels an docs/ZIELE.md messen, Spiel ansehen, daraus neue Pakete ableiten. ' +
       'Ergebnis mit Kennzahlen als `notiz "Standort: …"` festhalten.' + (lage.auffaellig?.length ? ' Auffällig im Betrieb: ' + lage.auffaellig.length + ' Punkte.' : ''));
   if (lage.zieleAlterTage !== null && lage.zieleAlterTage >= konfig.zielRevisionTage)
     dazu('ziele', 'docs/ZIELE.md ist seit ' + Math.round(lage.zieleAlterTage) + ' Tagen unverändert. Zielrevision durchführen (Abschnitt „Zielrevision“ dort).');
@@ -553,4 +547,4 @@ function baumWarnung({ kopf, zweig, prKopf, prZweig }) {
 
 const zeitstempel = d => d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
-module.exports = { leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, offeneRolle, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, wortlautDesEigentuemers, ohneWortlaut, ausgearbeitet, gespraeche, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, urteilErlaubt, mergeUrteil, stilleStunden, abwesend, ohneBeitrag, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, stunden, prio, sauber };
+module.exports = { leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, offeneRolle, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, wortlautDesEigentuemers, ohneWortlaut, ausgearbeitet, gespraeche, istAntwort, istVorschlag, berichte, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, urteilErlaubt, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, prueferVon, stunden, prio, sauber };

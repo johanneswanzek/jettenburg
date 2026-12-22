@@ -3,7 +3,7 @@
 // Farben sind Zahlen (0xrrggbb), Versätze sind [x, y, z] der Sonne relativ zum Spieler.
 // Jede Stimmung hat dieselben Felder. Eine neue Stimmung ergänzt einen Eintrag in STIMMUNGEN, mehr nicht.
 //   belichtung                 Belichtung der Tonwertabbildung
-//   nebelFarbe, nebelDichte    Nebel (FogExp2)
+//   nebelFarbe, nebelDichte    Nebel (FogExp2). Im Bild wirkt nur die Dichte, die Farbe kommt aus luft.js
 //   sonneFarbe, sonneStaerke   Sonnenlicht, sonneVersatz legt Richtung und damit die Länge der Schatten fest
 //   himmelOben, himmelUnten    Himmelslicht (Hemisphärenlicht): Farbe von oben und vom Boden zurück
 //   himmelStaerke              Stärke des Himmelslichts

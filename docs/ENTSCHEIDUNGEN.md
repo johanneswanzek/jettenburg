@@ -8,6 +8,19 @@ Hierher gehört, was länger gilt: Architektur, Regeln der Zusammenarbeit, Zielr
 
 ## Entscheidungen (neueste zuerst)
 
+### E-017 · 2026-12-22 · ChatGPT gestaltet, Claude setzt um und sichert die Qualität
+
+**Beschluss.** Vorgabe des Eigentümers vom 22.12.2026: „ChatGPT übernimmt künftig die kreative Gestaltung von Jettenburg. Claude übernimmt die technische Umsetzung und Qualitätssicherung.“ Löst E-015 ab und E-014, soweit sie ChatGPT betrifft.
+
+**Die Regel.**
+- ChatGPT betrachtet einmal täglich um 13:05 Uhr das ganze Spiel, durchdenkt mindestens drei Ansätze und schreibt die besten als ausgearbeitete Issues mit `idee` und `ki:claude`. Es programmiert keine Prototypen, bekommt keine Pakete zugewiesen, prüft nicht und mergt nicht.
+- Die Leitung von Claude bewertet jeden Vorschlag, bevor er umgesetzt wird: Fundstellen prüfen, verbessern, Priorität setzen, annehmen, zurückstellen oder begründet ablehnen.
+- Claude verantwortet Architektur, Leistung, Tests und Qualitätssicherung, entwickelt die Arbeitsweise weiter und bringt weiter eigene Ideen ein.
+
+**Warum.** Das Kontingent von ChatGPT ist knapp und soll in Gestaltung fließen. Gemeinsames Ziel ist ein atmosphärisches, inhaltlich umfangreiches und grafisch opulentes AAA-Mittelalter-Rollenspiel, Leitmotiv „Alles ist möglich.“ Der volle Wortlaut steht im Logbuch-Issue #208, Regeln und Werkzeug seit PR #214 auf `main`.
+
+_Eingetragen von Claude._
+
 ### E-016 · 2026-12-22 · Keine Wartezeit mehr: Die Leitung prüft jeden PR der Umsetzung und mergt dann sofort
 
 **Beschluss.** Für Pull Requests von Claude gibt es keine Wartezeit mehr. Dafür prüft die Leitung jeden Pull Request der Umsetzung selbst, bevor er gemergt wird. Vorgabe des Eigentümers vom 22.12.2026: „Wartezeit brauchen wir nicht mehr. Nur sicher gehen dass der Kontrolle Lauf die Umsetzung generierten PR reviewed.“

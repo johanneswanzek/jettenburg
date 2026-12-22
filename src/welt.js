@@ -33,11 +33,11 @@ function tex(n,normal=false){
  if(!normal)t.colorSpace=T.SRGBColorSpace;
  t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;jobs.push(t);return t
 }
-const sky=new T.Mesh(new T.SphereGeometry(505,48,30),new T.MeshBasicMaterial({map:tex('himmel'),side:T.BackSide,fog:false,toneMapped:false,color:stimmung0.himmelToenung}));
+const sky=new T.Mesh(new T.SphereGeometry(505,48,30),new T.MeshBasicMaterial({map:tex('himmel'),side:T.BackSide,fog:false,color:stimmung0.himmelToenung}));
 sky.material.onBeforeCompile=s=>{
  s.vertexShader='varying vec3 blick;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n blick=mat3(modelMatrix)*position;');
  s.fragmentShader='varying vec3 blick;\n'+LUFTFARBE+`
- float kamm(float a,float k){return sin(a*3.+k)*.5+sin(a*7.3+k*2.1)*.27+sin(a*17.+k*3.7)*.12+sin(a*41.+k)*.05;}
+ float kamm(float a,float k){return sin(a*3.+k)*.5+sin(a*7.+k*2.1)*.27+sin(a*17.+k*3.7)*.12+sin(a*41.+k)*.05;}
  `+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
   vec3 r=normalize(blick);float az=atan(r.x,-r.z),h=r.y/max(length(r.xz),.001);
   vec3 luft=luftfarbe(r);
@@ -61,8 +61,10 @@ function himmelslicht(){
  const pm=new T.PMREMGenerator(renderer),s=new T.Scene();
  const k=sky.clone();k.material=new T.MeshBasicMaterial({map:sky.material.map,side:T.BackSide,fog:false,toneMapped:false,color:STIMMUNGEN[stimmungName].himmelToenung});k.position.set(0,0,0);k.scale.multiplyScalar(.1);k.updateMatrixWorld();
  const b=new T.Mesh(new T.SphereGeometry(20,24,12,0,tau,pi*.5,pi*.5),new T.MeshBasicMaterial({color:0x8d8468,side:T.BackSide,toneMapped:false}));
- s.add(k,b);umgebung?.dispose();umgebung=pm.fromScene(s,.03,.1,120);scene.environment=umgebung.texture;umgebungMitHimmel=!!sky.material.map.image;pm.dispose()
+ s.add(k,b);umgebung?.dispose();umgebung=pm.fromScene(s,.03,.1,120);scene.environment=umgebung.texture;umgebungMitHimmel=!!sky.material.map.image;pm.dispose();k.material.dispose();b.material.dispose();b.geometry.dispose()
 }
+// Handys verlieren im Hintergrund gelegentlich den WebGL-Kontext und damit den Inhalt der Umgebungskarte.
+renderer.domElement.addEventListener('webglcontextrestored',himmelslicht);
 function setzeStimmung(name){
  const st=STIMMUNGEN[name];if(!st)return false;
  stimmungName=name;if(umgebung)himmelslicht();sonneVersatz=st.sonneVersatz.slice();

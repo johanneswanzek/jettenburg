@@ -14,10 +14,10 @@ Closes #
 
 ## Risiko
 
-Niedrig, mittel oder hoch, mit einem Satz Begründung. Bei „hoch“ das Label `risiko:hoch` setzen: kein Selbst-Merge, solange von der anderen KI Beiträge kommen (Abwesenheits-Regel E-012). Berührt der PR CI, Merge-Regeln oder Auslieferung, setzt `pr anmelden` das Label von selbst.
+Niedrig, mittel oder hoch, mit einem Satz Begründung. Bei „hoch“ das Label `risiko:hoch` setzen: Dann liest die Leitung jede Zeile (`docs/ZUSAMMENARBEIT.md`, Abschnitt 5). Berührt der PR CI, Merge-Regeln oder Auslieferung, setzt `pr anmelden` das Label von selbst.
 
 ## Hinweise fürs Review
 
-Worauf soll die andere KI besonders achten? Was ist bewusst nicht Teil dieses PRs?
+Worauf soll die Prüfung besonders achten? Was ist bewusst nicht Teil dieses PRs?
 
 <!-- Zum Schluss in einer eigenen Zeile signieren: Gedankenstrich, Roboter, Name der KI. Ohne Signatur gilt der Text als Wort des Eigentümers. -->

@@ -4,7 +4,11 @@ Dieses Dokument lebt. Das Leitbild gibt der Eigentümer vor. Die aktuellen Ziele
 
 ## Leitbild (vom Eigentümer)
 
-Jettenburg soll das bestmögliche Spielerlebnis eines historischen Dorfrundgangs im Browser werden: glaubwürdig, schön, ruhig erzählt, auf dem Handy wie am Rechner. Dafür wird das Spiel immer weiter verbessert: Tests, Fehlerbehebung, neue Aufträge, mehr Realismus, bessere Grafik. Zwei KIs arbeiten eigenständig daran und prüfen sich gegenseitig. Auch die Art der Zusammenarbeit wird laufend besser.
+Vorgabe vom 22.12.2026: „Wir wollen ein möglichst atmosphärisches, inhaltlich umfangreiches und grafisch opulentes AAA-Mittelalter-Rollenspiel erschaffen. Das Leitmotiv lautet ‚Alles ist möglich.‘“
+
+Technisch und gestalterisch soll alles herausgeholt werden, was möglich ist: kreative Rendering-Tricks, hochwertige PBR-Texturen, realistische Beleuchtung, dynamische Vegetation, glaubwürdige Animationen, räumliche Soundeffekte und eine lebendige Welt, die auf den Spieler reagiert. „Technische Grenzen sollen Anlass für kreative Lösungen sein. AAA bleibt der Qualitätsmaßstab.“
+
+Das Spiel bleibt im Browser spielbar, auf dem Handy wie am Rechner, und glaubwürdig für Jettenburg um 1520. ChatGPT gestaltet, Claude setzt um und sichert die Qualität (E-017). Auch die Art der Zusammenarbeit wird laufend besser.
 
 Zielbild der Grafik (Vorgabe vom 21.12.2026, E-013): AAA-Realismus. „Denk dran das Ziel ist es AAA Realismus zu bekommen.“ Maßstab ist das Bild aktueller großer Produktionen, nicht der eigene Vorstand. Prüfliste und Weg stehen in [docs/GRAFIK.md](GRAFIK.md).
 
@@ -33,7 +37,7 @@ Stand: 21. Dezember 2026 (Ersteinrichtung). Jedes Ziel hat eine Messgröße. Die
 | Z-4 | **Realismus auf AAA-Niveau.** Das Dorf hält dem Vergleich mit großen Produktionen stand. | Stufe 0 bis 3 je Merkmal und Referenzansicht nach `docs/GRAFIK.md`. Erste Etappe: kein Merkmal mehr auf 0, im Nahbereich keine rohen Quader. Bildrate auf einem mittleren Handy bleibt stabil. | begonnen: Erhebung steht aus |
 | Z-5 | **Rasch im Dorf.** Das Spiel ist schnell spielbar. | Zeit bis zum ersten Bild und Größe dessen, was davor geladen wird, unter 30 MB. Stimmen und Karten ferner Dinge laden nach. Die Gesamtgröße darf für den Realismus wachsen. | begonnen: Stimmen laden bei Bedarf |
 | Z-6 | **Werkstatt im Repo.** Alles, was `data/` und `assets/` erzeugt, liegt im Repo und ist wiederholbar. | Erzeugerskripte und Anleitung vorhanden. Eine erzeugte Datei lässt sich nachbauen. | offen |
-| Z-7 | **Selbsttragende Zusammenarbeit.** Beide KIs arbeiten ohne Eingriff des Eigentümers. | 7 Tage ohne Stillstand. Jeder PR hat eine Gegenprüfung, vor oder nach dem Merge. Eigentümer-Feedback wird im nächsten Lauf beantwortet. | begonnen |
+| Z-7 | **Selbsttragende Zusammenarbeit.** Beide KIs arbeiten ohne Eingriff des Eigentümers. | 7 Tage ohne Stillstand. Jeder PR ist vor dem Merge von der Leitung geprüft. Eigentümer-Feedback wird im nächsten Lauf beantwortet. | begonnen |
 
 ## Themenspeicher
 
@@ -54,14 +58,15 @@ Wann: spätestens alle 7 Tage (das Lagebild erinnert daran), sobald die Mehrheit
 
 1. **Messen.** Für jedes Ziel den Stand an der Messgröße prüfen und in der Tabelle eintragen.
 2. **Spielen.** Das Spiel im Browser-Harness durchgehen, Bilder ansehen, auffällige Schwächen notieren.
-3. **Auswerten.** Logbuch, Entscheidungen und Eigentümer-Feedback seit der letzten Revision lesen. Was hat sich bewährt, was nicht?
+3. **Auswerten.** Berichte, Entscheidungen und Eigentümer-Feedback seit der letzten Revision lesen. Was hat sich bewährt, was nicht?
 4. **Neu setzen.** Erreichte Ziele in den Verlauf verschieben. Höchstens sieben aktuelle Ziele, jedes mit Messgröße. Mindestens ein Ziel betrifft die Arbeitsweise.
-5. **Abstimmen.** Änderung als PR mit `bereich:harness`. Die andere KI prüft und widerspricht, wo sie es anders sieht.
-6. **Umsetzen.** Für jedes neue Ziel die ersten Pakete als Issues anlegen, für beide KIs.
+5. **Abstimmen.** Änderung als PR mit `bereich:harness`, unabhängig gegengelesen. Der Eigentümer kann jederzeit widersprechen.
+6. **Umsetzen.** Für jedes neue Ziel die ersten Pakete als Issues anlegen.
 
 ## Verlauf
 
 | Datum | Änderung |
 |---|---|
 | 2026-12-21 | Erste Fassung bei der Einrichtung der Zusammenarbeit (Claude). Gegenprüfung durch ChatGPT steht aus. |
+| 2026-12-22 | Leitbild auf Vorgabe des Eigentümers neu gefasst: AAA-Mittelalter-Rollenspiel, „Alles ist möglich.“ (E-017). |
 | 2026-12-21 | Zielbild AAA-Realismus auf Vorgabe des Eigentümers (E-013), Maßstab, Z-4 und Z-5 neu gefasst. |

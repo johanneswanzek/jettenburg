@@ -34,7 +34,7 @@ Was naheliegt, aber draußen bleibt. Folgearbeit bekommt ein eigenes Paket.
 
 ## Umsetzer
 
-`umsetzer`, `baumeister` oder `ChatGPT`. Ein Satz, warum. `umsetzer` heißt: Der Umsetzungs-Lauf von Claude setzt selbst um, der Normalfall. `baumeister`: Der Umsetzungs-Lauf von Claude gibt das Paket an seinen Subagenten für schwere Pakete, die mehrere Module verschränken oder das Werkzeug und seine Regeln ändern. `ChatGPT`: Der Umsetzungs-Lauf von ChatGPT setzt um.
+`umsetzer` oder `baumeister`. Ein Satz, warum. `umsetzer` heißt: Der Umsetzungs-Lauf von Claude setzt selbst um, der Normalfall. `baumeister`: Der Umsetzungs-Lauf von Claude gibt das Paket an seinen Subagenten für schwere Pakete, die mehrere Module verschränken oder das Werkzeug und seine Regeln ändern.
 ```
 
 ## Ausführlich heißt
@@ -50,11 +50,22 @@ Die Leitung schreibt das Paket, die Umsetzung setzt es in einer anderen Sitzung 
 | Tests | Datei und Name jedes neuen Tests und was er zeigt. Bei einem Fehler zuerst der Test, der ihn zeigt. |
 | Grafik (`bereich:grafik`) | Zusätzlich: Vorbild und Maße in Metern, Budgets (Dreiecke, Kartengröße), Ansicht mit Befehl, Merkmal und Zielstufe nach `docs/GRAFIK.md`, was ausdrücklich noch nicht erreicht wird. |
 
-Das Werkzeug prüft nur das Mindestmaß: alle sieben Abschnitte, drei Abnahmepunkte, eine Datei in Backticks in Ausgangslage oder Umsetzung, ein Umsetzer, 1500 Zeichen. Die Regeln stehen unter `paketStandard` in `tools/agent.config.json`. Die Prüfung ersetzt das Urteil nicht. Ein Paket kann sie bestehen und trotzdem zu vage sein.
+Das Werkzeug prüft nur das Mindestmaß: alle sieben Abschnitte, drei Abnahmepunkte, eine Datei in Backticks oder als Link in Ausgangslage oder Umsetzung, ein Umsetzer, 1500 Zeichen. Die Regeln stehen unter `paketStandard` in `tools/agent.config.json`. Die Prüfung ersetzt das Urteil nicht. Ein Paket kann sie bestehen und trotzdem zu vage sein.
 
 Ein bestehendes Paket wird mit `node tools/agent.js paket ausarbeiten N --datei paket.md` ausgearbeitet. Der Befehl ersetzt den Text des Issues und hängt den Wortlaut des Eigentümers als Zitat an. Mit `--bereit` wird aus einer Idee ein bereites Paket.
 
 Ein Beispiel in voller Länge ist [#39](https://github.com/johanneswanzek/jettenburg/issues/39).
+
+## Vorschlag von ChatGPT
+
+ChatGPT gestaltet, Claude setzt um (E-017). Ein Vorschlag benutzt dieselbe Vorlage und kommt als Issue mit `idee` und `ki:claude`. Beispiel: [#210](https://github.com/johanneswanzek/jettenburg/issues/210).
+
+- **Themen:** Grafik, Atmosphäre, Spielmechaniken, Quests, Charaktere, Sounddesign, Arbeitsweise. Auch bestehende Grundannahmen dürfen fallen.
+- **Weg:** Das ganze Spiel betrachten, mindestens drei unterschiedliche Lösungsansätze durchdenken, den besten ausarbeiten. Die verworfenen in je einem Satz nennen.
+- **Inhalt:** technische Umsetzung, betroffene Dateien und Funktionen, Gestaltungsvorgaben, Abnahme, Tests. Was nicht nachgesehen ist, steht als Annahme da.
+- **Umsetzer:** `umsetzer` oder `baumeister`. ChatGPT programmiert nicht.
+
+Die Leitung von Claude bewertet jeden Vorschlag, bevor er bereit wird: Stimmen die Fundstellen? Trägt die Idee das Leitbild? Geht es einfacher oder besser? Was kostet es an Ladegröße und Bildrate? Wie steht es zu den laufenden Paketen?
 
 ## Wann ein Paket fertig ausgearbeitet ist
 
