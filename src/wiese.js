@@ -40,8 +40,8 @@ function wiese(){
  mat.onBeforeCompile=s=>{
   Object.assign(s.uniforms,{mitte,seconds:tickUniform,weg:{value:mask},sperre:{value:wiesenmaske}});
   s.vertexShader=`attribute vec2 zelle;uniform vec2 mitte;uniform float seconds;uniform sampler2D weg,sperre;varying vec3 halm;${wiesenton}
-  // Naher Teil von H(x,z) aus welt.js. Beide Stellen zusammen ändern.
-  float boden(vec2 p){return -.016*(p.x+35.)-.016*p.y+.55*sin(.037*p.x)*sin(.04*p.y);}
+  // H(x,z) aus welt.js. Beide Stellen zusammen ändern. Ohne den Anstieg am Rand versänke dort das Gras im Boden.
+  float boden(vec2 p){return -.016*(p.x+35.)-.016*p.y+.55*sin(.037*p.x)*sin(.04*p.y)+pow(max(0.,length(vec2(p.x,p.y-75.))-335.),1.18)*(.023+.021*sin(p.x*.034)*cos(p.y*.028));}
   `+s.vertexShader.replace('#include <begin_vertex>',`
    float N=${anzahl.toFixed(1)},S=${schritt.toFixed(3)};
    vec2 kante=floor(mitte/S)-N*.5;

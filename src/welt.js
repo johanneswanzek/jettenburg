@@ -139,7 +139,7 @@ function flush(){
  }
  batches.clear()
 }
-// Den nahen Teil dieser Formel wiederholen wandhoehe() in fassade.js und boden() in wiese.js als GLSL. Alle Stellen zusammen ändern.
+// wandhoehe() in fassade.js (nur den nahen Teil) und boden() in wiese.js wiederholen diese Formel als GLSL. Alle Stellen zusammen ändern.
 function H(x,z){return -.016*(x+35)-.016*z+.55*sin(.037*x)*sin(.04*z)+Math.pow(Math.max(0,dist(x,z-75)-335),1.18)*(.023+.021*sin(x*.034)*cos(z*.028))}
 const roads=KAT.roads;
 let mask,maskCtx;
