@@ -19,7 +19,7 @@ Den obersten Punkt der empfohlenen Reihenfolge erledigen, Lagebild neu holen, wi
 |---|---|
 | `main` rot | Repariert die Umsetzung schon? Sonst Ursache eingrenzen (`kundschafter`, `pruefer`), Reparatur-Paket mit `prio:1`. |
 | Eigentümer | Antworten (signiert), als Paket ausarbeiten. Beschlüsse mit `entscheidung` festhalten. |
-| PR prüfen | Commit merken, Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests (`pruefer`), Sichtbares in voller Qualität ansehen. Gut: `pr urteil N --freigabe --stand <Commit> --text "…"`, dann `pr mergen N --warten`. Mängel: `pr urteil N --aenderungen --text "…"`. Fehlt die Gegenlesung eines PRs von Claude: `gegenleser` ansetzen, Befund mit `pr gegenlesung` festhalten. Keine Wartezeit (E-016), kein Review durch ChatGPT (E-014). |
+| PR prüfen | Commit merken, Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests (`pruefer`), Sichtbares in voller Qualität ansehen. Gut: `pr urteil N --freigabe --stand <Commit> --text "…"`, dann `pr mergen N --warten`. Nach dem Merge bei Paketen, die darauf gewartet haben, das Label `blockiert` entfernen. Mängel: `pr urteil N --aenderungen --text "…"`. Fehlt die Gegenlesung eines PRs von Claude: `gegenleser` ansetzen, Befund mit `pr gegenlesung` festhalten. Keine Wartezeit (E-016), kein Review durch ChatGPT (E-014). |
 | Ausarbeiten, planen | Fundstellen nachsehen (`kundschafter`), Text nach `docs/PAKETVORLAGE.md`, `paket ausarbeiten` oder `paket neu`. |
 | Standort | Betrieb, Spiel an `docs/ZIELE.md`, Realismus-Stand mit `spieltester`. Ergebnis als `notiz "Standort: …"`. |
 | Zielrevision | Nach `docs/ZIELE.md`. Geänderte Ziele werden ein Paket. |

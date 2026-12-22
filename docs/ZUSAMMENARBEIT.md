@@ -63,7 +63,7 @@ Ein Paket ergibt einen Pull Request und passt in einen Lauf. Größeres wird get
 
 | Label | Bedeutung |
 |---|---|
-| `bereit` · `in-arbeit` · `blockiert` · `idee` | Zustand des Pakets |
+| `bereit` · `in-arbeit` · `blockiert` · `idee` | Zustand des Pakets. Wartet ein Paket auf ein anderes, entfernt die Leitung `blockiert` gleich nach dessen Merge |
 | `ki:claude` · `ki:chatgpt` | Wer es übernimmt. Ohne dieses Label ist es frei und gehört zum Vorrat von Claude. |
 | `prio:1` · `prio:2` · `prio:3` | Reihenfolge |
 | `bereich:quest` · `grafik` · `audio` · `technik` · `test` · `harness` | Thema. `harness` meint die Arbeitsweise selbst. |
