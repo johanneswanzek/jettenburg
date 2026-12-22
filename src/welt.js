@@ -226,16 +226,6 @@ function onRoad(x,z,r){
 
 const gableGeo=(()=>{let shape=new T.Shape();shape.moveTo(-.5,0);shape.lineTo(.5,0);shape.lineTo(0,1);shape.closePath();return new T.ExtrudeGeometry(shape,{depth:1,bevelEnabled:false})})();
 
-function roof(w,d,y,h,mat,color,wall){
- let a=Math.atan2(h,w/2),len=dist(h,w/2);
- draw(gableGeo,lime,wall,0,y,-d/2,w,h,d);
- for(let i of [-1,1]){
-  box(mat,color,i*(w/4+.16),y+h/2-.16*Math.tan(a)+.11,0,len+.39/cos(a),.21,d+.96,0,0,-i*a);
-  box(wood,0x775442,i*(w/2+.24),y-.27,0,.19,.22,d+1);
-  for(let j of [-1,1])beam([0,y+h+.13,j*(d*.5+.51)],[i*(w/2+.4),y-.4*Math.tan(a)+.1,j*(d*.5+.51)],.19,wood,0xa37e59);
- }
- pole(mat,color,0,y+h+.15,0,.18,d+1.12,pi*.5)
-}
 function village(){ortskern()}
 function barrel(x,z,h=.98){here(x,0,z,0,()=>{obj('fass',0,-.018,0,h,.71);block(0,0,.72*h,.72*h)})}
 function bench(){
@@ -253,7 +243,8 @@ function stall(x,z,a,type){
    beam([-1.76,2.72-.33*i,1.17*i],[1.76,2.72-.33*i,1.17*i],.09);
    beam([i*1.66,2.34,1.21],[i*1.66,3.04,-1.23],.1);
   }
-  for(let j=-5;j<=5;j++){
+  if(type===0)spanneMarkttuch(frame.clone());
+  else for(let j=-5;j<=5;j++){
    let c=j%2===0?0xffe6b3:[0xa55138,0x557268,0x58728a][type];
    box(plain,c,j*.34,2.74,0,.345,.034,2.77,.27);
    box(plain,c,j*.34,2.24,1.33,.342,.26,.04);
@@ -300,7 +291,7 @@ function market(){
   pole(wood,0xad8064,0,2.02,0,.139,3.47,0,0,pi/2);
   pole(plain,0x77583e,.46,1.62,0,.018,.87);
   obj('eimer',.46,.826,0,.435,.8);
-  here(0,0,0,pi/2,()=>roof(1.85,3.42,3.16,1.02,tile,0xe0b68a,0xffd9a1))
+  for(let a of [0,pi])werkstueck('brunnendach',0,0,0,a)
  });
  for(let [x,z,a] of [[-37,-5,1.1],[-50,-24,0],[2,11,1.7]]){
   here(x,H(x,z),z,a,()=>{
