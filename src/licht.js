@@ -34,7 +34,7 @@ if(post){
     sum+=horizon(p,norm,delta,radius)+horizon(p,norm,-delta,radius);
     spin=mat2(-.737,.676,-.676,-.737)*spin;
    }
-   contact=exp(-.18*sum*(1.-smoothstep(28.,55.,-p.z)));rgb*=contact;
+   contact=exp(-.30*sum*(1.-smoothstep(28.,55.,-p.z)));rgb*=contact;
   }
   if(closeUp>0.){
    // Nahbild: zwölf feste Proben. Die scharfe Ebene gibt keine Farbe ab: An der Figur kommen Tiefe und Farbe vom selben Texel.
