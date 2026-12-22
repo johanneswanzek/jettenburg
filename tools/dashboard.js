@@ -17,8 +17,8 @@ const konfig = require('./agent.config.json');
 const MINUTE = 60000, STUNDE = 60 * MINUTE;
 const TAKT = { puls: MINUTE, github: 55000, githubEilig: 10000 };
 // Ein Lauf ohne eigene Meldung und ohne Puls ist nach zwei Stunden keine Nachricht mehr.
-// Ohne neuen Befehl von agent.js endet die Wache nach zwei Stunden.
-const WACHE_HOECHSTENS = 2 * STUNDE;
+// Ohne neuen Befehl von agent.js endet die Wache nach zwei Stunden. Ein Gespräch ohne Lauf ruft agent.js nur beiläufig auf und meldet sich nie ab, dort viel früher.
+const WACHE_HOECHSTENS = 2 * STUNDE, WACHE_OHNE_LAUF = 10 * MINUTE;
 const STILL_NACH = 5 * MINUTE, AGENT_VERGESSEN = 24 * STUNDE, LAUF_VERGESSEN = 2 * STUNDE, FERTIG_VERGESSEN = 30 * MINUTE;
 const wurzel = () => process.env.JETTENBURG_DASHBOARD || '/mnt/project-files/dashboard';
 
@@ -101,7 +101,7 @@ const TAETIGKEIT = {
   'pr gegenlesung': 'hält die Gegenlesung fest', 'pr anmelden': 'hat einen Pull Request zur Prüfung angemeldet', 'pr urteil': 'prüft Pull Requests', 'pr mergen': 'mergt Pull Requests', notiz: 'schreibt einen Bericht', entscheidung: 'hält eine Entscheidung fest'
 };
 // Wer seinen Pull Request angemeldet hat, wartet auf die Prüfung, auch wenn danach noch ein Bericht folgt. Das steht in der Marke des Laufs.
-const ruht = (befehl, marke) => befehl === 'lauf ende' || marke?.zustand === 'wartet';
+const ruht = (befehl, marke) => befehl === 'lauf ende' || befehl === 'pr anmelden' || marke?.zustand === 'wartet';
 
 // ---------- Dateien ----------
 const lies = datei => { try { return JSON.parse(fs.readFileSync(datei, 'utf8')); } catch { return null; } };
@@ -120,14 +120,17 @@ const agentenDatei = (ordner, id) => path.join(ordner, 'agenten', id + '.json');
 // befehl null: Puls der Wache. Er ändert nur, was sich ohne neuen Befehl ändern kann.
 function meldeAgent(ordner, id, befehl, jetzt) {
   const datei = agentenDatei(ordner, id), alt = lies(datei), zeit = zeitpunkt(jetzt), lauf = marke(id), ende = ruht(befehl, lauf);
-  schreibe(datei, {
+  const neu = {
     sitzung: id, link: 'https://claude.ai/code/' + id, rolle: lauf?.rolle || alt?.rolle || null, zweig: git('branch', '--show-current') || null,
     zustand: ende ? 'wartet' : 'arbeitet', beginn: alt?.beginn || zeit, puls: zeit, befehlAm: befehl === null ? alt?.befehlAm || zeit : zeit,
-    tut: ende ? null : TAETIGKEIT[befehl] || alt?.tut || null, commit: git('log', '-1', '--format=%s', 'origin/' + konfig.hauptzweig + '..HEAD').slice(0, 120) || null
-  });
+    tut: ende ? null : TAETIGKEIT[befehl] || alt?.tut || null, commit: git('log', '-1', '--format=%s', 'origin/' + konfig.hauptzweig + '..HEAD').slice(0, 120) || null, imLauf: !!lauf
+  };
+  // Kam während dieses Pulses ein Befehl, etwa lauf ende, gilt der.
+  if (befehl === null && alt && lies(datei)?.befehlAm !== alt.befehlAm) return;
+  schreibe(datei, neu);
 }
 // Soll die Wache weiter melden? Nein, sobald der Lauf beendet ist oder lange kein Befehl mehr kam.
-const wacht = (agent, jetzt) => agent?.zustand === 'arbeitet' && jetzt - Date.parse(agent.befehlAm) < WACHE_HOECHSTENS;
+const wacht = (agent, jetzt) => agent?.zustand === 'arbeitet' && jetzt - Date.parse(agent.befehlAm) < (agent.imLauf ? WACHE_HOECHSTENS : WACHE_OHNE_LAUF);
 
 // ---------- GitHub ----------
 const rufe = promisify(execFile);
@@ -194,9 +197,12 @@ async function melde(ordner, befehl) {
   const lesend = ['lagebild', 'lauf puls'].includes(befehl);
   await schreibeStand(ordner, Date.now(), lesend ? TAKT.github : TAKT.githubEilig);
   if (!wacht(lies(agentenDatei(ordner, id)), Date.now()) || !wirdWache(id)) return;
-  for (;;) {
+  for (let blind = 0;;) {
     await new Promise(weiter => setTimeout(weiter, TAKT.puls));
-    if (!wacht(lies(agentenDatei(ordner, id)), Date.now())) return;
+    const agent = lies(agentenDatei(ordner, id));
+    if (!agent && ++blind < 5) continue;
+    if (!wacht(agent, Date.now())) return;
+    blind = 0;
     // Ein einzelner Fehlschlag, etwa am Netzlaufwerk, beendet die Wache nicht.
     try { meldeAgent(ordner, id, null, Date.now()); await schreibeStand(ordner, Date.now(), TAKT.github); } catch { /* nächster Puls */ }
   }
@@ -206,6 +212,7 @@ async function haupt() {
   const ordner = wurzel(), stelle = process.argv.indexOf('--melde');
   if (!fs.existsSync(path.dirname(ordner))) return stelle > 0 ? undefined : console.log('Kein Projektordner, nichts geschrieben.');
   fs.mkdirSync(path.join(ordner, 'agenten'), { recursive: true });
+  if (process.argv.includes('--hook')) return; // Sitzungen mit den Einstellungen aus #232
   if (stelle > 0) return melde(ordner, process.argv[stelle + 1] || '');
   await schreibeStand(ordner, Date.now(), 0);
   console.log('Stand geschrieben: ' + path.join(ordner, 'stand.json'));

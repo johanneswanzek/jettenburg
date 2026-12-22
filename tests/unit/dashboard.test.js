@@ -79,8 +79,8 @@ test('Ein Befehl meldet Arbeit, der Puls der Wache behält Tätigkeit und Beginn
   D.meldeAgent(ordner, 'session_X1', null, JETZT + 60000);
   const a = lies(datei), zeit = ms => new Date(JETZT + ms).toISOString();
   assert.deepEqual([a.zustand, a.tut, a.beginn, a.befehlAm, a.puls], ['arbeitet', 'prüft Pull Requests', zeit(0), zeit(0), zeit(60000)]);
-  assert.equal(D.wacht(a, JETZT + 60000), true);
-  assert.equal(D.wacht(a, JETZT + 121 * 60000), false, 'ohne neuen Befehl endet die Wache');
+  assert.deepEqual([60, 119, 121].map(m => D.wacht({ ...a, imLauf: true }, JETZT + m * 60000)), [true, true, false], 'ohne neuen Befehl endet die Wache');
+  assert.deepEqual([9, 11].map(m => D.wacht({ ...a, imLauf: false }, JETZT + m * 60000)), [true, false], 'im Gespräch ohne Lauf viel früher');
   D.meldeAgent(ordner, 'session_X1', 'lauf ende', JETZT + 120000);
   assert.deepEqual([lies(datei).zustand, lies(datei).tut], ['wartet', null]);
   assert.equal(D.wacht(lies(datei), JETZT + 120000), false);
@@ -162,7 +162,7 @@ test('Ein fertiger Agent kommt nicht über seine vergessene Sperre als „arbeit
 });
 
 test('Wer auf die Prüfung wartet, meldet Warten, auch nach einem Bericht', () => {
-  assert.deepEqual([D.ruht('notiz', { zustand: 'wartet' }), D.ruht(null, { zustand: 'wartet' }), D.ruht('lauf ende', null), D.ruht('lauf puls', { zustand: 'aktiv' }), D.ruht('lagebild', null)], [true, true, true, false, false]);
+  assert.deepEqual([D.ruht('notiz', { zustand: 'wartet' }), D.ruht(null, { zustand: 'wartet' }), D.ruht('lauf ende', null) && D.ruht('pr anmelden', null), D.ruht('lauf puls', { zustand: 'aktiv' }), D.ruht('lagebild', null)], [true, true, true, false, false]);
   const wartend = { ki: 'claude', rolle: 'umsetzung', zustand: 'wartet', lauf: 'https://claude.ai/code/session_W', seit: vor(90), puls: vor(20), paket: 14, zweig: 'claude/b', notiz: '' };
   const github = werte({ issues: [issue(14, ['in-arbeit'])], ansprueche: { 14: wartend } });
   assert.deepEqual(D.agentenListe([], github, JETZT).map(a => [a.zustand, a.aufgabe]), [['wartet', 14]]);
