@@ -25,6 +25,12 @@ test('jede Dialogzeile hat Sprecher, Text, Dauer und Tondatei', () => {
   });
 });
 
+test('jede Stimmdatei gehört zu einer Dialogzeile', () => {
+  // Stimmen lädt das Spiel erst bei Bedarf. Der Browser-Test sieht deshalb keine verwaiste Datei.
+  const verwaist = fs.readdirSync(path.join(wurzel, 'assets/audio')).filter(name => /^v\d+\.mp3$/.test(name) && Number(name.slice(1, -4)) >= D.lines.length);
+  assert.deepEqual(verwaist, [], 'Stimmdateien ohne Zeile in D.lines');
+});
+
 test('Zwiegespräche verweisen auf Zeilen der beiden Gesprächspartner', () => {
   assert.equal(D.talks.length, D.people.length / 2, 'ein Gesprächspaar je zwei Bewohner');
   D.talks.forEach((runden, paar) => runden.forEach(runde => runde.forEach(id => {

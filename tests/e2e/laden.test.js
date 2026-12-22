@@ -9,6 +9,7 @@ const { oeffneSpiel } = require('./harness.js');
 const wurzel = path.resolve(__dirname, '../..');
 // Dateien, die derzeit kein Modul lädt. Nicht erweitern: Ungenutztes löschen oder einbinden (siehe Issue „Ungenutzte Texturen“).
 const BEKANNT_UNGENUTZT = new Set(['assets/textures/cobblestone_floor_05_n.webp', 'assets/textures/worn_plaster_wall.webp', 'assets/textures/worn_plaster_wall_n.webp']);
+const STIMME = /assets\/audio\/v\d+\.mp3$/;
 
 let spiel;
 before(async () => { spiel = await oeffneSpiel(); });
@@ -45,11 +46,33 @@ test('Dorf lässt sich betreten und die Schleife läuft', async () => {
   assert.ok(await page.evaluate(() => jettenburg.statistik()), 'Statisten sind angelegt');
 });
 
+test('Stimmen laden erst bei Bedarf', async () => {
+  const { page, protokoll, warteAufDateien } = spiel;
+  const stimmen = () => [...new Set(protokoll.antworten.map(a => a.pfad).filter(pfad => STIMME.test(pfad)))];
+  // Angehalten, damit währenddessen kein Zwiegespräch in der Nähe beginnt und seine Zeilen holt.
+  await spiel.pausieren();
+  const sofort = fs.readdirSync(path.join(wurzel, 'assets/audio')).filter(name => /^(Schritt\d+|ruf\d+|Glocke|Holz|v0)\.mp3$/.test(name)).map(name => 'assets/audio/' + name);
+  assert.equal(sofort.length, 25, 'zwölf Schritte, zehn Rufe, Glocke, Holz und die Zeile von Agnes');
+  await warteAufDateien(sofort);
+  assert.ok(stimmen().length <= 2, 'nach dem Betreten geladen: ' + stimmen().join(', '));
+
+  await page.click('#start');
+  await page.waitForFunction(() => jettenburg.zustand().playing);
+  const gesprochen = await spiel.sprichMit(0);
+  assert.equal(gesprochen.zeile, 0);
+  assert.ok(gesprochen.direct && gesprochen.text.length > 3, 'der Text steht sofort');
+  assert.equal((await spiel.zustand()).stage, 1);
+  await warteAufDateien(['assets/audio/v1.mp3']);   // Die nächste Auftragszeile kommt mit dem Wechsel der Stufe.
+  await page.waitForFunction(() => !jettenburg.zustand().film);
+  assert.deepEqual(protokoll.fehler, []);
+});
+
 test('alle Texturen und Klänge werden geladen, nichts liegt ungenutzt herum', async () => {
   const { warteAufDateien, protokoll } = spiel;
   const erwartet = ['assets/textures', 'assets/audio'].flatMap(ordner =>
     fs.readdirSync(path.join(wurzel, ordner)).map(name => ordner + '/' + name)
-  ).filter(pfad => !BEKANNT_UNGENUTZT.has(pfad));
+  // Stimmen lädt das Spiel erst bei Bedarf. Dass keine verwaist ist, prüft „jede Stimmdatei gehört zu einer Dialogzeile“ in tests/static/daten.test.js.
+  ).filter(pfad => !BEKANNT_UNGENUTZT.has(pfad) && !STIMME.test(pfad));
   await warteAufDateien(erwartet);
   const geladen = new Set(protokoll.antworten.map(a => a.pfad.replace(/^\//, '')));
   const ungenutzt = erwartet.filter(pfad => !geladen.has(pfad));
