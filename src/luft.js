@@ -38,6 +38,9 @@
  const L=THREE.ShaderLib.lambert;
  L.fragmentShader=L.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
   {float gruenheit=smoothstep(.0,.12,diffuseColor.g-max(diffuseColor.b,diffuseColor.r*.86));
+   // Blasse Blüten sind kein Laub: Unter .45 Sättigung bleibt die Farbe, wie sie ist. Blätter und Halme liegen über .62.
+   float kraft=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b));
+   gruenheit*=smoothstep(.45,.62,1.-min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b))/max(kraft,.0001));
    float hell=dot(diffuseColor.rgb,vec3(.3,.59,.11));
    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(hell),diffuseColor.rgb,.62)*vec3(.80,.72,.62),gruenheit);}`);
 }

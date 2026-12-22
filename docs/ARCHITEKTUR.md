@@ -15,7 +15,7 @@ data/formen.js  data/werkstuecke.js   src/rauch.js  src/details.js
 data/hand.js  data/koepfe.js   src/mimik.js  src/webtakt.js  src/leben.js  src/licht.js
 src/fassade.js  src/ort.js  src/siedlung.js  src/schwalbenflug.js  src/alltag.js
 data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/bewohner.js
-src/auftragsdaten.js  src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js  src/schnittstelle.js
+src/auftragsdaten.js  src/auftrag.js  src/gruen.js  src/blumen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js  src/schnittstelle.js
 src/spiel.js        ← baut die Welt auf und startet die Schleife
 ```
 
@@ -43,6 +43,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `auftragsdaten.js` | Die Aufträge als Tabelle (Stufen, Stationen, Hinweise, Abschlusstexte), ihre Ableitungen und die Gesprächsregel als reine Funktion ohne DOM | `AUFTRAEGE` `STUFEN` `KAPITEL` `PERSONEN` `PLAUDERN` `gespraechsSchritt` `folgeErreicht` |
 | `auftrag.js` | Auftragssystem, Stationen samt Gegenständen, Hinweisrolle, Minikarte | `chapters` `questPeople` `errands` `GEGENSTAENDE` `questGoal` `interactSite` |
 | `gruen.js` · `wegweiser.js` | Baumkronen, Wegweiser an Kreuzungen | `begruenen` `wegweiser` |
+| `blumen.js` | Margerite, Hahnenfuß und Rotklee aus Dreiecken, gesetzt von `flora()` | `wiesenblume` |
 | `tagwerk.js` | Werkzeuge und Werkstücke, Wegfindung der Bewohner | `bereiteWege` `weg` `beiseite` |
 | `regie.js` | Gesprächskamera, Weiterschalten der Aufträge, Auftragsbuch, Schritt der Spielfigur | `startFilm` `fulfill` `journal` `walkStep` |
 | `spielstand.js` | Speicherform des Spielstands als reine Funktionen ohne DOM: packen, lesen, prüfen, migrieren | `STAND_SCHLUESSEL` `packeStand` `leseStand` `migriereStand` |
@@ -188,4 +189,5 @@ Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg`
 - `rauchbild()`: Mündungen der Rauchquellen, Zahl der gezeichneten Partikel (0 in der sparsamen Fassung) und Werte des hintersten und des vordersten.
 - `huehner()`: je Huhn Ort, Hof, ob es flattert, und ob an seiner Stelle ein Mensch den Weg sperrt. `belebe(s)`: rechnet das Treiben der Statisten um `s` Sekunden weiter, ohne Bilder.
 - `laufwasser()`: Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
+- `wiesenblumen()`: Zahl und Dreiecke je Blumenart, größter Abstand eines Stielfußes vom Boden, kleinste und größte Höhe.
 - `standSchluessel()`, `standWelt()`: Schlüssel und Weltangaben des Spielstands. `tonspuren()`: die Audioelemente.
