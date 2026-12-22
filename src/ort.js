@@ -1,4 +1,5 @@
 'use strict';
+// Karte der Sehenswürdigkeiten, Fassaden-Baukasten, die fünf Einzelbauten. Wichtige Namen: landmarks, ortskern, streetscape.
 // Reconstructed street elevations. X east, Z south, metres. Each facade is authored facing local +Z.
 const landmarks=[
  ['St. Ulrich',-10.9,-2.36,-24,-20,-6,-5,9.3],
