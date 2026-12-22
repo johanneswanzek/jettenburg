@@ -160,11 +160,11 @@ function ground(){
   }
  });mask.flipY=false;
  let earth=tex('brown_mud_dry'),en=tex('brown_mud_dry_n',true);
- let dirt=tex('stony_dirt_path'),grass=tex('grass_ground'),dn=tex('stony_dirt_path_n',true),gn=tex('grass_ground_n',true),cob=tex('cobblestone_floor_05');
+ let dirt=tex('stony_dirt_path'),grass=tex('grass_ground'),dn=tex('stony_dirt_path_n',true),gn=tex('grass_ground_n',true),cob=tex('cobblestone_floor_05'),cn=tex('cobblestone_floor_05_n',true);
  const mat=new T.MeshStandardMaterial({map:grass,normalMap:gn,roughness:.95,normalScale:new T.Vector2(.56,.56)});
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{earth:{value:earth},en:{value:en},contact:{value:contact},dirt:{value:dirt},mask:{value:mask},dn:{value:dn},cob:{value:cob}});
-  s.fragmentShader='uniform sampler2D dirt,mask,dn,cob,contact,earth,en;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+  Object.assign(s.uniforms,{earth:{value:earth},en:{value:en},contact:{value:contact},dirt:{value:dirt},mask:{value:mask},dn:{value:dn},cob:{value:cob},cn:{value:cn}});
+  s.fragmentShader='uniform sampler2D dirt,mask,dn,cob,cn,contact,earth,en;\n'+s.fragmentShader.replace('#include <map_fragment>',`
   vec2 p=vMapUv;
   vec3 meadow=texture2D(map,p/4.).rgb;
   float noise=texture2D(map,p/21.).r;
@@ -193,7 +193,7 @@ function ground(){
   soil*=.94+.28*texture2D(earth,p/1.76).r;
   diffuseColor.rgb*=mix(meadow*vec3(.99,1.11,.67),soil,path)*(.675+noise*1.72)*texture2D(contact,vec2(.5,.36666667)+p/600.).r;
   `).replace('#include <normal_fragment_maps>',`
-  vec3 mapN=mix(texture2D(normalMap,p/4.).xyz,mix(texture2D(dn,p/3.5).xyz,texture2D(en,p/4.5).xyz,.76),path)*2.-1.;
+  vec3 mapN=mix(texture2D(normalMap,p/4.).xyz,mix(mix(texture2D(dn,p/3.5).xyz,texture2D(en,p/4.5).xyz,.76),texture2D(cn,p/4.).xyz,plaza*.74),path)*2.-1.;
   mapN.xy*=normalScale;normal=normalize(tbn*mapN);
   `)
  };
