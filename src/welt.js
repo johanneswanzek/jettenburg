@@ -247,7 +247,8 @@ function stall(x,z,a,type){
    beam([-1.76,2.72-.33*i,1.17*i],[1.76,2.72-.33*i,1.17*i],.09);
    beam([i*1.66,2.34,1.21],[i*1.66,3.04,-1.23],.1);
   }
-  for(let j=-5;j<=5;j++){
+  if(type===0)spanneMarkttuch(frame.clone());
+  else for(let j=-5;j<=5;j++){
    let c=j%2===0?0xffe6b3:[0xa55138,0x557268,0x58728a][type];
    box(plain,c,j*.34,2.74,0,.345,.034,2.77,.27);
    box(plain,c,j*.34,2.24,1.33,.342,.26,.04);

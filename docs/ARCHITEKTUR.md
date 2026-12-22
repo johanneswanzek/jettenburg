@@ -12,7 +12,7 @@ data/dorf.js  data/kataster.js
 src/kollision.js  src/lichtstimmung.js  src/luft.js
 src/welt.js
 data/formen.js  data/werkstuecke.js   src/details.js
-data/hand.js  data/koepfe.js   src/mimik.js  src/leben.js  src/licht.js
+data/hand.js  data/koepfe.js   src/mimik.js  src/leben.js  src/markttuch.js  src/licht.js
 src/fassade.js  src/ort.js  src/siedlung.js  src/alltag.js
 data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/bewohner.js
 src/auftragsdaten.js  src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js  src/schnittstelle.js
@@ -30,6 +30,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `details.js` | Gegenstände aus `MODELS` (Fass, Korb, Leiter), Werkstücke aus `WERKSTUECKE` in eigenen Metern, Atmosphäre, Feinschliff | `obj` `werkstueck` `objects` `details` `atmosphere` |
 | `mimik.js` | Köpfe, Haare, Bärte, Gesichtsformen | `besetzeKopf` |
 | `leben.js` | Die sechs sprechenden Bewohner und ihr Tagesablauf | `resident` `duty` `villagers` |
+| `markttuch.js` | Tuch über dem Brotstand: ein bewegtes Netz mit Böe, Nähten und Durchlicht. Die Form ist eine reine Funktion (auch im Unit-Test geladen) | `spanneMarkttuch` `tuchPunkt` `tuchRaster` |
 | `licht.js` | Bildausgabe mit Kontaktschatten | `paint` `cull` |
 | `fassade.js` | Alterung der Wände und Bleiglas als GLSL-Bausteine, ohne eigene Karten und Geometrie | `FASSADE` `BLEIGLAS` |
 | `ort.js` | Karte der Sehenswürdigkeiten, Fassaden-Baukasten, die fünf Einzelbauten | `landmarks` `ortskern` `streetscape` |
@@ -165,4 +166,5 @@ Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg`
 - `erreichbar()`: Flutfüllung vom Startpunkt aus. Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.
 - `orte()`: Sehenswürdigkeiten mit Ort und Hindernis-Prüfung. `besuche(i)`: springt zu einem Ort. `foto(an)`: Fotomodus. `statistik()`: ob Statisten angelegt sind.
 - `laufwasser()`: Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
+- `markttuch()`: Zahl der bewegten Tücher, Dreiecke, die zwei Bindepunkte und die Mitte des Saums, gelesen aus dem gezeichneten Netz.
 - `standSchluessel()`, `standWelt()`: Schlüssel und Weltangaben des Spielstands. `tonspuren()`: die Audioelemente.
