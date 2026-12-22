@@ -6,10 +6,17 @@ const fs = require('node:fs');
 const { oeffneSpiel } = require('./harness.js');
 
 function attrappen() {
-  const aufrufe = [];
+  const aufrufe = [], zeitlimits = [];
+  let seiteOffen = false;
   const page = { on() {}, async goto() {}, async waitForFunction() {}, async screenshot() {} };
   const browser = {
-    async newContext() { return { addInitScript: async () => {}, newPage: async () => page }; },
+    async newContext() {
+      return {
+        addInitScript: async () => {},
+        setDefaultTimeout(ms) { zeitlimits.push({ ms, vorDerSeite: !seiteOffen }); },
+        async newPage() { seiteOffen = true; return page; }
+      };
+    },
     async close() { aufrufe.push('close'); }
   };
   const web = {
@@ -17,8 +24,8 @@ function attrappen() {
     async stop() { aufrufe.push('stop'); }
   };
   const browserTyp = { launch: async () => browser };
-  const oeffnen = () => oeffneSpiel({ starteServer: async () => web, browserTyp });
-  return { aufrufe, page, browser, web, browserTyp, oeffnen };
+  const oeffnen = optionen => oeffneSpiel({ starteServer: async () => web, browserTyp, ...optionen });
+  return { aufrufe, zeitlimits, page, browser, web, browserTyp, oeffnen };
 }
 
 for (const vorhanden of [false, true]) {
@@ -67,4 +74,13 @@ test('schliessen stoppt den Server auch bei Fehler in browser.close', async () =
   const spiel = await oeffnen();
   await assert.rejects(spiel.schliessen(), e => e === fehler);
   assert.deepEqual(aufrufe, ['close', 'stop']);
+});
+
+test('zeitlimit gilt für den ganzen Kontext, ohne Angabe bleibt die Vorgabe', async () => {
+  const mit = attrappen();
+  await mit.oeffnen({ zeitlimit: 240000 });
+  assert.deepEqual(mit.zeitlimits, [{ ms: 240000, vorDerSeite: true }]);
+  const ohne = attrappen();
+  await ohne.oeffnen();
+  assert.deepEqual(ohne.zeitlimits, []);
 });
