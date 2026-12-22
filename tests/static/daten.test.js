@@ -25,12 +25,30 @@ test('jede Dialogzeile hat Sprecher, Text, Dauer und Tondatei', () => {
   });
 });
 
+test('jede Stimmdatei gehört zu einer Dialogzeile', () => {
+  // Stimmen lädt das Spiel erst bei Bedarf. Der Browser-Test sieht deshalb keine verwaiste Datei.
+  const verwaist = fs.readdirSync(path.join(wurzel, 'assets/audio')).filter(name => /^v\d+\.mp3$/.test(name) && Number(name.slice(1, -4)) >= D.lines.length);
+  assert.deepEqual(verwaist, [], 'Stimmdateien ohne Zeile in D.lines');
+});
+
 test('Zwiegespräche verweisen auf Zeilen der beiden Gesprächspartner', () => {
   assert.equal(D.talks.length, D.people.length / 2, 'ein Gesprächspaar je zwei Bewohner');
   D.talks.forEach((runden, paar) => runden.forEach(runde => runde.forEach(id => {
     assert.ok(D.lines[id], 'Zeile ' + id + ' existiert');
     assert.ok([2 * paar, 2 * paar + 1].includes(D.lines[id][0]), 'Zeile ' + id + ' gehört nicht zu Paar ' + paar);
   })));
+});
+
+test('Auftragstabelle verweist nur auf vorhandene Zeilen und Personen', () => {
+  const { STUFEN, PLAUDERN } = require('../../src/auftragsdaten.js');
+  const verweise = [...STUFEN.filter(s => s.art === 'gespraech'), ...PLAUDERN];
+  assert.ok(verweise.length >= 8, 'Gespräche gefunden');
+  for (const { person, zeile } of verweise) {
+    assert.ok(Number.isInteger(person) && person >= 0 && person <= 5, 'Person ' + person + ' ist keine sprechende Bewohnerin');
+    assert.ok(D.lines[zeile], 'Zeile ' + zeile + ' existiert');
+    assert.equal(D.lines[zeile][0], person, 'Zeile ' + zeile + ' spricht Person ' + person);
+    assert.ok(ton('v' + zeile), 'assets/audio/v' + zeile + '.mp3 fehlt');
+  }
 });
 
 test('Bewohner sind vollständig beschrieben', () => {

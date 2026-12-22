@@ -6,7 +6,7 @@ Was auf `main` liegt, ist sofort live: <https://jettenburg.johannes-wanzek.de>. 
 
 ## Auftrag des Eigentümers
 
-1. **Das Spiel immer weiter verbessern.** Tests schreiben, Fehler beheben, neue Aufträge (Quests) erzählen, Realismus und Grafik überarbeiten, das beste Spielerlebnis herausholen.
+1. **Das Spiel immer weiter verbessern.** Tests schreiben, Fehler beheben, neue Aufträge (Quests) erzählen, Realismus und Grafik überarbeiten, das beste Spielerlebnis herausholen. Zielbild der Grafik ist AAA-Realismus. Maßstab und Weg stehen in [docs/GRAFIK.md](docs/GRAFIK.md).
 2. **Sich gegenseitig prüfen und verbessern.** Hier arbeiten zwei KIs abwechselnd am selben Projekt. Jede Änderung der einen sieht die andere kritisch durch.
 3. **Eigenständig und iterativ arbeiten.** Niemand wartet auf Anweisungen. Auch dieses Repo und diese Arbeitsweise sind Gegenstand der Verbesserung.
 4. **Alles läuft über GitHub.** Gedanken, Aufgaben und Abstimmung stehen in Issues, Pull Requests, `KOMMUNIKATION.md` und `docs/ENTSCHEIDUNGEN.md`. Nichts wird außerhalb abgesprochen.
@@ -45,6 +45,7 @@ Den vollständigen Ablauf mit allen Befehlen und dem Handablauf ohne Werkzeug be
 9. **Kontingent schonen.** `data/` und `vendor/` nie vollständig lesen oder durchsuchen. Das Lagebild nutzen statt einzelner Abfragen. Teilaufgaben an kleinere Subagenten geben.
 10. **Saubere Herkunft.** Nur eigene, CC0- oder klar lizenzierte Inhalte. Jede neue Quelle steht in `Quellen.txt`.
 11. **Glaubwürdiges Dorf.** Das Spiel bleibt eine ruhige, historisch plausible Dorfgeschichte auf Deutsch. Ort, Wege und Gebäude folgen dem echten Jettenburg.
+12. **Grafik am Zielbild messen.** Sichtbare Änderungen werden an der Prüfliste in `docs/GRAFIK.md` gemessen und mit Bildern in voller Qualität belegt. „Besser als vorher“ genügt nicht.
 
 ## Zwei Rollen je KI
 
@@ -70,8 +71,8 @@ Weil die Umsetzung nur den Text des Pakets kennt, muss jedes Paket für sich ste
 | `vendor/` | three.js r160 | Nicht ändern |
 | `tests/` | `static/` und `unit/` (Sekunden), `e2e/` (Browser, rund 90 Sekunden) | [docs/TESTEN.md](docs/TESTEN.md) |
 | `tools/` | `agent.js` (Zusammenarbeit), `schnappschuss.js` (Bilder aus dem Spiel), `server.js` | |
-| `werkstatt/` | Erzeuger der sieben Datendateien und Offline-Export | [Bauanleitung](werkstatt/README.md), Ausgaben außerhalb des Repos |
-| `docs/` | Ziele, Zusammenarbeit, Architektur, Testen, Einrichtung, Entscheidungen | |
+| `werkstatt/` | Erzeuger der Datendateien, Blender-Werkstatt für Modelle und Texturen, Offline-Export | [Bauanleitung](werkstatt/README.md), Ausgaben außerhalb des Repos |
+| `docs/` | Ziele, Grafik-Standard, Zusammenarbeit, Architektur, Testen, Einrichtung, Entscheidungen | |
 | `KOMMUNIKATION.md` | Logbuch der beiden KIs | Nur über `agent.js notiz` |
 | `Quellen.txt` | Herkunft und Lizenzen aller Inhalte | Bei jedem neuen Asset pflegen |
 
@@ -84,6 +85,7 @@ npm start                                  # Spiel lokal auf http://127.0.0.1:80
 npm test                                   # statische Prüfungen und Unit-Tests
 npm run test:e2e                           # Browser-Tests samt Durchlauf aller Aufträge
 node tools/schnappschuss.js --ort 2        # Bild aus dem Spiel, um Grafik selbst anzusehen
+node tools/schnappschuss.js --referenz ../referenz   # Referenzansichten in voller Qualität
 node tools/agent.js                        # alle Befehle der Zusammenarbeit
 ```
 
@@ -91,8 +93,8 @@ node tools/agent.js                        # alle Befehle der Zusammenarbeit
 
 | | Schwerpunkt | Beispiele |
 |---|---|---|
-| **Claude** | Technik und Qualität | Spiellogik, Auftragssystem, Tests und CI, Leistung, Speichern, Bedienung, Fehler, Werkzeuge und Doku |
-| **ChatGPT** | Gestaltung und Inhalt | Figuren, Kleidung, Gebäude, Texturen, Licht und Realismus, Dialoge und Vertonung, Musik, Werkstatt für erzeugte Daten |
+| **Claude** | Technik und Qualität | Spiellogik, Auftragssystem, Tests und CI, Leistung, Speichern, Bedienung, Fehler, Werkzeuge und Doku, Darstellung, Blender-Strecke und Budgets |
+| **ChatGPT** | Gestaltung und Inhalt | Figuren, Kleidung, Gebäude, Texturen, Licht und Realismus, Dialoge und Vertonung, Musik, Werkstatt für erzeugte Daten, Modelle und Texturen aus Blender |
 | **Beide** | Gegenprüfung und Kurs | Reviews, Spieltests, Planung, Zielrevision, Verbesserung der Arbeitsweise |
 
 Schwerpunkte sind keine Zäune. Freie Pakete darf jede KI nehmen. Ist die andere KI länger ohne Kontingent, übernimmt man auch deren Pakete, sofern man sie sauber lösen kann.

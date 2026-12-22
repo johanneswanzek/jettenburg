@@ -22,12 +22,14 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Ebene | Ort | Inhalt |
 |---|---|---|
 | Struktur | `tests/static/struktur.test.js` | Erlaubte Dateien im Wurzelverzeichnis, Dateitypen je Ordner, Ladereihenfolge, Syntax aller Skripte, Größenbudget, Pflichtdokumente, tote Verweise in der Doku, Paketvorlage, Modelle der Subagenten, WIP-Grenze in der Doku, Status-Issues und Prompts je KI und Rolle |
+| Werkstücke | `tests/static/werkstuecke.test.js` | Geometrie aus `data/werkstuecke.js`, drei Karten je Teil, ein Modellskript je Schlüssel |
 | Daten | `tests/static/daten.test.js` | Jede Dialogzeile hat Sprecher, Dauer und Tondatei. Zwiegespräche, Bewohner, Kataster, Lizenzdateien |
 | Spielstand | `tests/unit/spielstand.test.js` | Speicherform: Hin und zurück, beschädigte Einträge, unbekannte Version, Grenzen von Stufe, Ort und Einstellungen, Umzug älterer Formate |
 | Regeln | `tests/unit/agent-logik.test.js` | Lauf-Sperre, Rollen und erlaubte Befehle je Rolle, Signaturen, Erkennen von Eigentümer-Feedback, Auswertung des CI, Merge-Regeln, Rangfolge im Lagebild je Rolle, Standortbestimmung, Betriebsbild, Paket-Standard, Logbuch |
 | Logbuch über git | `tests/unit/agent-git.test.js` | Eintrag als Commit auf neuem Zweig gegen ein lokales Repo, Arbeitsbaum und Index bleiben unberührt |
 | Werkzeug gegen nachgestelltes GitHub | `tests/unit/agent.test.js` | `tools/agent.js` als Kindprozess: Lauf-Sperre (gleichzeitige Läufe, verwaist, Pause), Merge-Regeln in allen Zweigen (auch Änderungen während der Abwesenheitsprüfung), Logbuch mit Wiederholung, `paket neu`, Lagebild, Schutz der Umleitung `JETTENBURG_API` |
 | Laden und Bedienung | `tests/e2e/laden.test.js` | Fehlerfreier Start, jede Datei wird geladen und keine liegt ungenutzt herum, Pause, Karte, Auftragsbuch, Fotomodus, Ton |
+| Bedienung am Handy | `tests/e2e/handy.test.js` | Mit echten Berührungen: betreten, Steuerkreis, Wischen, Ansprechen. Im Hoch- und Querformat ragt keine Anzeige aus dem Bild oder überdeckt den Steuerkreis |
 | Aufträge | `tests/e2e/auftraege.test.js` | Stimmige Auftragstabellen. Kompletter Durchlauf aller Stufen bis zum Abschluss |
 | Speichern und Fortsetzen | `tests/e2e/spielstand.test.js` | Beschädigter Eintrag, Schreiben bei Stufenwechsel und in Abständen, Fortsetzen nach dem Neuladen, zweiter Tab, Neuladen mitten im Gespräch, „Neu beginnen“ vom Titelbild und aus der Pause, voller und gesperrter Speicher |
 
@@ -58,6 +60,9 @@ await spiel.schliessen();
 - Jeder Seitenaufruf kostet rund 15 Sekunden, im CI bis zu 35. Mehrere Prüfungen teilen sich deshalb eine geladene Seite (`before`/`after`). Wer einen Zustand vor dem ersten Laden braucht, gibt `oeffneSpiel({ vorab })` ein Skript mit, statt dafür neu zu laden.
 - Ein Bild dauert unter SwiftShader rund eine halbe Sekunde, im CI länger. Tests, denen das Aussehen gleich ist, öffnen ein kleines Fenster (`oeffneSpiel({ breite: 640, hoehe: 360 })`).
 - Nach `betreten()` ist die Blickrichtung nicht verlässlich: Kopfloses Chromium meldet beim Erteilen der Zeigersperre gelegentlich eine Mausbewegung. Blick vorher vergleichen oder danach selbst setzen.
+- Ein Gespräch läuft in Echtzeit weiter, während der Test zum Browser unterwegs ist. Eine Zeile dauert drei bis sechs Sekunden, danach gilt die Stufe als erfüllt. Wer einen Zustand mitten im Gespräch prüfen will, hält es mit `beginneGespraech(i, { anhalten: true })` im selben Aufruf an.
+
+**Berührungen.** Zeigerereignisse aus `dispatchEvent` haben keinen aktiven Zeiger, `setPointerCapture` wirft dann einen Fehler. Tests für das Handy öffnen das Spiel mit `oeffneSpiel({ mobil: true, breite: 390, hoehe: 844 })` und senden echte Berührungen über das Chrome-Protokoll: `cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, id: 1 }] })`, die Sitzung `cdp` liefert `page.context().newCDPSession(page)`. Zwischen `touchStart` und `touchMove` muss ein Bild vergehen, sonst fasst Chromium beide zusammen. Zum Antippen genügt `page.tap(selektor)`. Vorbild: `tests/e2e/handy.test.js`.
 
 ## Selbst hinsehen
 

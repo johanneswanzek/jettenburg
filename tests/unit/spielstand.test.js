@@ -9,7 +9,7 @@ const welt = { finale: 10, stationen: { 4: 3, 8: 1, 9: 3 }, grenzen: [-224, 228,
 const einstellungen = { silent: true, music: 12, voice: 90, ambient: 0, score: 'Laute', quality: 'low' };
 const spieler = { x: -118.2, z: 95.75, yaw: 2.5, pitch: -.25 };
 const satz = (aenderung = {}) => JSON.stringify({ v: 1, progress: { stage: 4, done: [true, false, false], player: spieler }, settings: einstellungen, ...aenderung });
-const leer = { fortschritt: null, einstellungen: {} };
+const leer = { fortschritt: null, einstellungen: {}, fremd: false };
 
 test('der Schlüssel ist versioniert und die Formatversion folgt den Umzügen', () => {
   assert.equal(STAND_SCHLUESSEL, 'jettenburg.v1');
@@ -18,7 +18,7 @@ test('der Schlüssel ist versioniert und die Formatversion folgt den Umzügen', 
 
 test('gepackt und gelesen ergibt denselben Stand', () => {
   const text = packeStand({ fortschritt: { stage: 4, done: [true, false, false], player: spieler }, einstellungen });
-  assert.deepEqual(leseStand(text, welt), { fortschritt: { stage: 4, done: [true, false, false], player: spieler }, einstellungen });
+  assert.deepEqual(leseStand(text, welt), { fortschritt: { stage: 4, done: [true, false, false], player: spieler }, einstellungen, fremd: false });
 });
 
 test('Ort und Blick werden gerundet, damit Stillstand keinen neuen Eintrag erzeugt', () => {
@@ -30,7 +30,7 @@ test('Ort und Blick werden gerundet, damit Stillstand keinen neuen Eintrag erzeu
 test('ohne Fortschritt bleiben nur die Einstellungen', () => {
   const text = packeStand({ fortschritt: null, einstellungen });
   assert.equal('progress' in JSON.parse(text), false);
-  assert.deepEqual(leseStand(text, welt), { fortschritt: null, einstellungen });
+  assert.deepEqual(leseStand(text, welt), { fortschritt: null, einstellungen, fremd: false });
 });
 
 test('fehlender oder beschädigter Eintrag führt zum Neustart und wirft nie', () => {
@@ -39,14 +39,26 @@ test('fehlender oder beschädigter Eintrag führt zum Neustart und wirft nie', (
 });
 
 test('unbekannte Version führt zum Neustart', () => {
-  for (const v of [0, -1, 2, 99]) assert.deepEqual(leseStand(satz({ v }), welt), leer, 'Version ' + v);
+  for (const v of [0, -1]) assert.deepEqual(leseStand(satz({ v }), welt), leer, 'Version ' + v);
+  for (const v of [2, 99]) assert.deepEqual(leseStand(satz({ v }), welt), { ...leer, fremd: true }, 'Version ' + v);
+});
+
+test('ein Eintrag einer neueren Fassung wird als fremd erkannt und nicht gedeutet', () => {
+  const neuer = JSON.stringify({ v: 2, settings: { silent: true, music: 12 }, progress: { stage: 7, done: [], player: spieler }, truhe: ['Leinen'] });
+  assert.deepEqual(leseStand(neuer, welt), { fortschritt: null, einstellungen: {}, fremd: true }, 'weder Fortschritt noch Einstellungen werden übernommen');
+  // Fremd ist nur, was sicher von einer neueren Fassung stammt.
+  const nichtFremd = { 'kein Eintrag': null, beschädigt: neuer.slice(0, -4), 'kein Objekt': '[2]', 'nur eine Zahl': '2', 'ohne v': '{"settings":{}}', 'v als Text': '{"v":"2"}', 'v krumm': '{"v":2.5}', 'v null': '{"v":null}', 'heutige Fassung': satz({}) };
+  for (const [fall, text] of Object.entries(nichtFremd)) assert.equal(leseStand(text, welt).fremd, false, fall);
+  // Mit dem passenden Umzug ist dieselbe Fassung bekannt.
+  assert.equal(leseStand('{"v":2}', welt, [s => s]).fremd, false);
+  assert.equal(leseStand('{"v":3}', welt, [s => s]).fremd, true);
 });
 
 test('unbrauchbare Stufe verwirft den Fortschritt, gültige Einstellungen bleiben', () => {
   for (const stage of [-1, 11, 2.5, '3', null, NaN])
-    assert.deepEqual(leseStand(satz({ progress: { stage, done: [], player: spieler } }), welt), { fortschritt: null, einstellungen }, 'Stufe ' + stage);
+    assert.deepEqual(leseStand(satz({ progress: { stage, done: [], player: spieler } }), welt), { fortschritt: null, einstellungen, fremd: false }, 'Stufe ' + stage);
   for (const progress of [null, 'x', [], 7])
-    assert.deepEqual(leseStand(satz({ progress }), welt), { fortschritt: null, einstellungen });
+    assert.deepEqual(leseStand(satz({ progress }), welt), { fortschritt: null, einstellungen, fremd: false });
 });
 
 test('die letzte Stufe und der Abschluss sind gültig', () => {
@@ -88,11 +100,11 @@ test('ein älteres Format wird Schritt für Schritt angehoben', () => {
     alt => ({ ...alt, v: 3, progress: { ...alt.progress, player: { x: alt.progress.player[0], z: alt.progress.player[1], yaw: 0, pitch: 0 } } })
   ];
   const v1 = JSON.stringify({ v: 1, stufe: 4, done: [false, true, false], ort: [5, 6], settings: { silent: true } });
-  const erwartet = { fortschritt: { stage: 4, done: [false, true, false], player: { x: 5, z: 6, yaw: 0, pitch: 0 } }, einstellungen: { silent: true } };
+  const erwartet = { fortschritt: { stage: 4, done: [false, true, false], player: { x: 5, z: 6, yaw: 0, pitch: 0 } }, einstellungen: { silent: true }, fremd: false };
   assert.deepEqual(leseStand(v1, welt, umzuege), erwartet);
   const v2 = JSON.stringify(umzuege[0](JSON.parse(v1)));
   assert.deepEqual(leseStand(v2, welt, umzuege), erwartet, 'Version 2 braucht nur den zweiten Schritt');
-  assert.deepEqual(leseStand(JSON.stringify({ v: 4 }), welt, umzuege), leer, 'neuer als bekannt');
+  assert.deepEqual(leseStand(JSON.stringify({ v: 4 }), welt, umzuege), { ...leer, fremd: true }, 'neuer als bekannt');
   assert.equal(migriereStand({ v: 3, progress: 1 }, umzuege).progress, 1, 'der aktuelle Stand bleibt unverändert');
 });
 

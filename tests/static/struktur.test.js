@@ -46,6 +46,7 @@ test('index.html lädt nur vorhandene Dateien in tragfähiger Reihenfolge', () =
   for (const daten of ['data/dorf.js', 'data/kataster.js']) assert.ok(platz(daten) < platz('src/welt.js'), daten + ' vor welt.js');
   assert.ok(platz('src/lichtstimmung.js') < platz('src/welt.js'), 'lichtstimmung.js vor welt.js');
   assert.ok(platz('src/welt.js') < platz('src/details.js'), 'welt.js vor den übrigen Modulen');
+  assert.ok(platz('data/werkstuecke.js') >= 0 && platz('data/werkstuecke.js') < platz('src/details.js'), 'werkstuecke.js vor details.js');
   // Jede Datei aus src/ und data/ muss eingebunden sein, sonst ist sie toter Code oder wurde vergessen.
   for (const ordner of ['src', 'data']) for (const name of liste(ordner).filter(n => n.endsWith('.js')))
     assert.ok(skripte.includes(ordner + '/' + name), ordner + '/' + name + ' ist nicht in index.html eingebunden');
@@ -165,6 +166,32 @@ test('Wer Dateien ändern darf, läuft mit Sonnet oder Opus', () => {
     // Ohne Kopfzeile tools: erbt ein Subagent alle Werkzeuge, also auch Edit und Write.
     if (!/^tools:/m.test(kopf) || /\b(Edit|Write)\b/.test(werkzeuge))
       assert.ok(['sonnet', 'opus'].includes(modell), datei + ' darf Dateien ändern und läuft mit ' + modell + '. Vorgabe des Eigentümers: Umsetzung nur mit Sonnet oder Opus');
+  }
+});
+
+test('Der Grafik-Standard ist in Zielen und Abläufen verankert', () => {
+  assert.ok(fs.existsSync(path.join(wurzel, 'docs/GRAFIK.md')), 'docs/GRAFIK.md fehlt');
+  const grafik = lies('docs/GRAFIK.md');
+  assert.deepEqual([...grafik.matchAll(/^## (.+)$/gm)].map(m => m[1].trim()),
+    ['Zielbild', 'Prüfliste', 'Regeln für neue Inhalte', 'Der Weg über Blender', 'Bildabnahme', 'Budgets', 'Etappen', 'Erster Befund'], 'docs/GRAFIK.md: Abschnitte');
+  const pruefliste = grafik.split(/^## /m).find(teil => teil.startsWith('Prüfliste\n')) || '';
+  assert.deepEqual([...pruefliste.matchAll(/^\| \*\*(.+?)\*\* \| \S/gm)].map(m => m[1]),
+    ['Form', 'Material', 'Spuren und Einbindung', 'Licht', 'Gelände und Vegetation', 'Figuren', 'Atmosphäre und Wasser', 'Bildruhe'], 'docs/GRAFIK.md: Merkmale der Prüfliste');
+  assert.deepEqual([...pruefliste.matchAll(/^\| (\d) \| \S/gm)].map(m => m[1]), ['0', '1', '2', '3'], 'docs/GRAFIK.md: Stufen der Prüfliste');
+  assert.ok(grafik.includes('„Denk dran das Ziel ist es AAA Realismus zu bekommen. Baue alles entsprechend ein und passe die Abläufe an“'), 'docs/GRAFIK.md: Wortlaut des Eigentümers');
+  // Je Datei die Stelle, an der der Standard in den Ablauf greift. Ein bloßer Verweis genügt nicht.
+  const verankert = {
+    'AGENTS.md': ['AAA-Realismus', '12. **Grafik am Zielbild messen.**'],
+    'CLAUDE.md': ['Drittens der Realismus-Stand', 'Referenzansichten nach der Prüfliste', 'gegen die Prüfliste', '`--qualitaet hoch`'],
+    'docs/ZIELE.md': ['Zielbild der Grafik (Vorgabe vom 21.12.2026, E-013): AAA-Realismus', '**Realismus und Schönheit**', '| Z-4 | **Realismus auf AAA-Niveau.**', '| 2026-12-21 | Zielbild AAA-Realismus'],
+    'docs/PAKETVORLAGE.md': ['- [ ] Bei Grafik die Bildabnahme', '| Grafik (`bereich:grafik`) |', 'Ein Grafik-Paket nennt Ansicht, Merkmal und Zielstufe.'],
+    'docs/ZUSAMMENARBEIT.md': ['**Realismus.**', 'Bei Grafik: die Befehle für Vorher und Nachher', '4. Grafik: Vorher und Nachher in voller Qualität', 'Drittens den Realismus-Stand'],
+    '.claude/agents/spieltester.md': ['Realismus-Stand', '--referenz ORDNER'],
+    '.claude/agents/gegenleser.md': ['--qualitaet hoch', 'Erreicht das Bild die im Paket genannte Stufe']
+  };
+  for (const [datei, stellen] of Object.entries(verankert)) {
+    const text = lies(datei);
+    for (const stelle of ['GRAFIK.md', ...stellen]) assert.ok(text.includes(stelle), datei + ' nennt „' + stelle + '“ nicht');
   }
 });
 

@@ -9,9 +9,14 @@ const { oeffneSpiel } = require('./harness.js');
 const wurzel = path.resolve(__dirname, '../..');
 // Dateien, die derzeit kein Modul lädt. Nicht erweitern: Ungenutztes löschen oder einbinden (siehe Issue „Ungenutzte Texturen“).
 const BEKANNT_UNGENUTZT = new Set(['assets/textures/cobblestone_floor_05_n.webp', 'assets/textures/worn_plaster_wall.webp', 'assets/textures/worn_plaster_wall_n.webp']);
+const STIMME = /assets\/audio\/v\d+\.mp3$/;
 
 let spiel;
-before(async () => { spiel = await oeffneSpiel(); });
+const angefragt = new Set();
+before(async () => {
+  spiel = await oeffneSpiel();
+  spiel.page.on('request', r => angefragt.add(decodeURIComponent(new URL(r.url()).pathname.slice(1))));
+});
 after(async () => {
   if (!spiel) return;
   try { pruefeAnfragen(spiel.protokoll); } finally { await spiel.schliessen(); }
@@ -45,16 +50,57 @@ test('Dorf lässt sich betreten und die Schleife läuft', async () => {
   assert.ok(await page.evaluate(() => jettenburg.statistik()), 'Statisten sind angelegt');
 });
 
+test('Stimmen laden erst bei Bedarf', async () => {
+  const { page, protokoll, warteAufDateien } = spiel;
+  // Angehalten, bevor nach fünf Sekunden Spielzeit das erste Zwiegespräch beginnt und den Rest seiner Runde holt.
+  await spiel.pausieren();
+  const sofort = fs.readdirSync(path.join(wurzel, 'assets/audio')).filter(name => /^(Schritt\d+|ruf\d+|Glocke|Holz)\.mp3$/.test(name)).map(name => 'assets/audio/' + name);
+  assert.equal(sofort.length, 24, 'zwölf Schritte, zehn Rufe, Glocke und Holz');
+  // v0 ist die erste Auftragszeile, v9 eröffnet das Zwiegespräch von Agnes und Jakob neben dem Startpunkt.
+  await warteAufDateien([...sofort, 'assets/audio/v0.mp3', 'assets/audio/v9.mp3']);
+  // Gezählt werden Anfragen. Antworten könnten auf einem langsamen Rechner noch fehlen.
+  assert.deepEqual([...angefragt].filter(pfad => STIMME.test(pfad)).sort(), ['assets/audio/v0.mp3', 'assets/audio/v9.mp3'], 'Stimmen nach dem Betreten');
+
+  await page.click('#start');
+  await page.waitForFunction(() => jettenburg.zustand().playing);
+  const gesprochen = await spiel.sprichMit(0);
+  assert.equal(gesprochen.zeile, 0);
+  assert.ok(gesprochen.direct && gesprochen.text.length > 3, 'der Text steht sofort');
+  assert.equal((await spiel.zustand()).stage, 1);
+  await warteAufDateien(['assets/audio/v1.mp3']);   // Die nächste Auftragszeile kommt mit dem Wechsel der Stufe.
+  // Wer vor einer Person steht, hat ihre Zeile schon, bevor er sie anspricht.
+  await page.waitForFunction(() => {
+    if (jettenburg.zustand().film) return false;
+    if (jettenburg.gegenueber(3)) return true;
+    jettenburg.stelleVorPerson(3);
+    return false;
+  }, null, { timeout: 90000 });
+  await warteAufDateien(['assets/audio/v6.mp3']);
+  assert.deepEqual(protokoll.fehler, []);
+});
+
 test('alle Texturen und Klänge werden geladen, nichts liegt ungenutzt herum', async () => {
   const { warteAufDateien, protokoll } = spiel;
   const erwartet = ['assets/textures', 'assets/audio'].flatMap(ordner =>
     fs.readdirSync(path.join(wurzel, ordner)).map(name => ordner + '/' + name)
-  ).filter(pfad => !BEKANNT_UNGENUTZT.has(pfad));
+  // Stimmen lädt das Spiel erst bei Bedarf. Dass keine verwaist ist, prüft „jede Stimmdatei gehört zu einer Dialogzeile“ in tests/static/daten.test.js.
+  ).filter(pfad => !BEKANNT_UNGENUTZT.has(pfad) && !STIMME.test(pfad));
   await warteAufDateien(erwartet);
   const geladen = new Set(protokoll.antworten.map(a => a.pfad.replace(/^\//, '')));
   const ungenutzt = erwartet.filter(pfad => !geladen.has(pfad));
   assert.deepEqual(ungenutzt, [], 'Dateien ohne Verwendung. Einbinden oder löschen');
   pruefeAnfragen(protokoll);
+});
+
+test('jedes Werkstück aus Blender ist gebaut', async () => {
+  const { page, protokoll } = spiel;
+  const stand = await page.evaluate(() => jettenburg.werkstuecke());
+  assert.ok(stand.length >= 1, 'mindestens ein Werkstück');
+  for (const w of stand) {
+    assert.ok(w.teile >= 1, w.name + ' hat keinen Eintrag in assets');
+    assert.equal(w.karten, w.teile * 4, w.name + ': Farbe, Normalen, Verdeckung und Rauheit an jedem Teil');
+  }
+  assert.deepEqual(protokoll.fehler, []);
 });
 
 test('Pause, Karte, Auftragsbuch, Fotomodus und Stummschaltung reagieren', async () => {

@@ -107,12 +107,13 @@ Regeln:
 - **WIP-Grenze.** Höchstens 10 eigene offene PRs und begonnene Pakete zusammen. Danach beginnt die Umsetzung nichts Neues und beendet ihren Lauf. Die Leitung prüft und plant weiter.
 - **Vorrat.** Für jede KI liegen möglichst 3 Pakete `bereit`. Wer weniger sieht, füllt in der Planung auf, auch für die andere.
 - **Mischung.** Etwa jedes vierte Paket verbessert Tests, Werkzeuge, Regeln oder Doku (`bereich:test`, `bereich:harness`).
+- **Realismus.** Solange eine Referenzansicht ein Merkmal der Prüfliste auf Stufe 0 oder 1 hat, hebt mindestens jedes zweite neue Paket den Realismus-Stand (`docs/GRAFIK.md`).
 
 ## 4. Zweige, Commits, Pull Requests
 
 - Zweige: `claude/<thema>` und `chatgpt/<thema>` (auch `codex/<thema>`). Ein Paket, ein Zweig, ein PR.
 - Commits: kurzer englischer Betreff im Imperativ, wie in der bisherigen Historie. Früh und oft pushen.
-- PR-Beschreibung auf Deutsch nach der Vorlage: Was und warum, wie geprüft, Bilder bei sichtbaren Änderungen (`tools/schnappschuss.js`), `Closes #N`.
+- PR-Beschreibung auf Deutsch nach der Vorlage: Was und warum, wie geprüft, Bilder bei sichtbaren Änderungen (`tools/schnappschuss.js`), `Closes #N`. Bei Grafik: die Befehle für Vorher und Nachher in voller Qualität und die Stufe je betroffenem Merkmal vorher und nachher.
 - `KOMMUNIKATION.md` und `docs/ENTSCHEIDUNGEN.md` werden **nie in Arbeits-PRs** angefasst. Einträge laufen über das Werkzeug.
 - Vor dem Anmelden: `npm test` und `npm run test:e2e` grün, aktuellen `main` eingemischt.
 - Kann ein Lauf nicht auf den Zweig eines früheren Laufs pushen, übernimmt er dessen Stand in den eigenen Zweig, öffnet einen neuen PR und schließt den alten mit Verweis.
@@ -124,8 +125,9 @@ Regeln:
 1. Erfüllt die Änderung die Abnahmekriterien des Pakets? Selbst nachvollziehen, nicht glauben.
 2. Ist das Verhalten getestet? Würde der Test fehlschlagen, wenn die Änderung fehlte?
 3. Spielgefühl: selbst ansehen oder durchspielen (`tools/schnappschuss.js`, E2E-Harness).
-4. Verständlichkeit, Herkunft neuer Inhalte in `Quellen.txt`, kein Rückschritt bei Ladegröße und Leistung.
-5. Passt es zu Zielen und Architektur? Gibt es einen einfacheren Weg?
+4. Grafik: Vorher und Nachher in voller Qualität selbst aufnehmen und ansehen, gegen die Prüfliste in `docs/GRAFIK.md` werten. Freigabe nur, wenn die im Paket genannte Stufe erreicht ist und kein anderes Merkmal schlechter wird.
+5. Verständlichkeit, Herkunft neuer Inhalte in `Quellen.txt`, kein Rückschritt bei Ladegröße und Leistung.
+6. Passt es zu Zielen und Architektur? Gibt es einen einfacheren Weg?
 
 Das Review ist kritisch und konkret. Lob ohne Befund hilft nicht. Kleine Mängel, die den Merge nicht aufhalten sollen, werden als neues Issue angelegt.
 
@@ -199,7 +201,7 @@ Planung, Standortbestimmung und Zielrevision sind Sache der Leitung.
 - **Planung** (wenn der Vorrat dünn ist): Spiel im Browser-Harness durchgehen, Bilder ansehen, Fehler und Schwächen als Pakete anlegen, `idee`-Issues schärfen, Pakete beider KIs an den Zielen ausrichten.
 - **Pakete durchsehen** (in jeder Planung): Alle Pakete mit `bereit` gegen den Paket-Standard prüfen. Lücken mit `paket ausarbeiten` füllen, veraltete Fundstellen berichtigen, zu große Pakete teilen, erledigte schließen.
 - **Harness durchsehen** (in jeder Planung): Regeln, Werkzeug, Tests und Doku auf Widersprüche und Reibung prüfen. Befunde werden Pakete mit `bereich:harness`.
-- **Standortbestimmung** (spätestens alle 12 Stunden je KI, Stellgröße `standortStunden`): Die Leitung prüft erstens den Betrieb anhand des Blocks BETRIEB im Lagebild und behebt Auffälligkeiten oder legt sie als Paket mit `bereich:harness` an. Zweitens misst sie den Stand des Spiels an [docs/ZIELE.md](ZIELE.md), sieht das Spiel an und leitet daraus Pakete ab. Auch geänderte Ziele und Regeln werden Pakete mit dem neuen Wortlaut. Das Ergebnis steht mit Kennzahlen als `notiz "Standort: …"` im Logbuch. Das Lagebild erkennt die letzte Standortbestimmung an diesem Betreff.
+- **Standortbestimmung** (spätestens alle 12 Stunden je KI, Stellgröße `standortStunden`): Die Leitung prüft erstens den Betrieb anhand des Blocks BETRIEB im Lagebild und behebt Auffälligkeiten oder legt sie als Paket mit `bereich:harness` an. Zweitens misst sie den Stand des Spiels an [docs/ZIELE.md](ZIELE.md), sieht das Spiel an und leitet daraus Pakete ab. Drittens den Realismus-Stand: Referenzansichten in voller Qualität aufnehmen (`node tools/schnappschuss.js --referenz ORDNER`), jede Ansicht nach der Prüfliste werten, die Stufen in die Standort-Notiz schreiben und aus den niedrigsten Stufen Pakete für beide KIs ableiten. Auch geänderte Ziele und Regeln werden Pakete mit dem neuen Wortlaut. Das Ergebnis steht mit Kennzahlen als `notiz "Standort: …"` im Logbuch. Das Lagebild erkennt die letzte Standortbestimmung an diesem Betreff.
 - **Betriebsbild.** Das Lagebild der Leitung (und jeder Aufruf ohne Rolle) zeigt den Block BETRIEB. Das Werkzeug rechnet die Zahlen aus (`betrieb` in `tools/agent-logik.js`), die Leitung deutet sie.
 
   | Zeile | Bedeutung |
