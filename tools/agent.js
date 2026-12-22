@@ -401,8 +401,14 @@ async function paketAusarbeiten(nummer) {
   if (issue.user.login !== konfig.eigentuemer) ende(1, '#' + nummer + ' stammt von einem fremden Konto. Solche Issues werden nicht überschrieben. Bei Bedarf ein eigenes Paket anlegen und darauf verweisen.');
   const neu = text(), luecken = L.paketLuecken(neu, konfig);
   if (luecken.length) ende(1, 'Nichts geändert. Der neue Text genügt dem Paket-Standard nicht:\n' + liste(luecken) + '\nVorlage und Maßstab: docs/PAKETVORLAGE.md.');
-  const ergebnis = L.ausgearbeitet(issue.body, neu);
-  await api('PATCH', R + '/issues/' + nummer, { body: ergebnis.text + signatur(ki) });
+  // Mitgelieferte Zitate sind nicht die Arbeit der Ausarbeitung. Ohne sie muss der Text ebenso genügen.
+  const eigene = L.paketLuecken(L.ohneWortlaut(neu), konfig);
+  if (eigene.length) ende(1, 'Nichts geändert. Ohne die mitgelieferten Abschnitte „Wortlaut des Eigentümers“ genügt der neue Text dem Paket-Standard nicht:\n' + liste(eigene) + '\nVorlage und Maßstab: docs/PAKETVORLAGE.md.');
+  const ergebnis = L.ausgearbeitet(issue.body, neu), body = ergebnis.text + signatur(ki);
+  // Der nächste Durchgang muss den Wortlaut genau so wiederfinden, sonst ginge er dann verloren.
+  if (ergebnis.eigentuemer && L.wortlautDesEigentuemers(body).abschnitt !== L.wortlautDesEigentuemers(issue.body).abschnitt)
+    ende(1, 'Nichts geändert. Der Wortlaut des Eigentümers wäre im neuen Text nicht als eigener Abschnitt lesbar. Wahrscheinlich ist darin ein Codeblock (``` oder ~~~) nicht geschlossen.');
+  await api('PATCH', R + '/issues/' + nummer, { body });
   if (ergebnis.eigentuemer) await labelDazu(nummer, ['eigentuemer']);
   if (opt.bereit) { await labelWeg(nummer, 'idee'); await labelDazu(nummer, ['bereit']); }
   await kommentiere(nummer, 'Ausgearbeitet nach Paket-Standard (docs/PAKETVORLAGE.md).', ki);
