@@ -265,6 +265,8 @@ test('Laub: Licht und Schatten passen zur sichtbaren Karte', async () => {
 
 test('Agnes verliert den Reflex beim Weggehen', async () => {
   const { page, protokoll } = spiel;
+  // Ein früherer Test lässt die gemeinsame Seite pausiert zurück.
+  if (!(await spiel.zustand()).playing) await spiel.betreten();
   await spiel.beginneGespraech(0);
   await page.waitForFunction(() => jettenburg.augenlicht(0).gewicht > .5, null, { timeout: 90000 });
   const nah = await page.evaluate(() => jettenburg.augenlicht(0));
