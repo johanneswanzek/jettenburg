@@ -105,8 +105,7 @@ test('Neuladen setzt Stufe, Stationen, Ort, Blick, Auftragsbuch und Einstellunge
   await spiel.neuLaden();
   assert.equal(await page.evaluate(() => document.getElementById('label').textContent), 'Weitergehen', 'der Startknopf lädt zum Weitergehen ein');
   assert.equal(await knopf('fresh'), true, '„Neu beginnen“ wird angeboten');
-  // Der Blick wird vor dem Betreten verglichen. Kopfloses Chromium meldet beim Erteilen der Zeigersperre
-  // gelegentlich eine Mausbewegung, die die Figur nach dem Klick auf den Startknopf dreht.
+  // Verglichen wird vor dem Betreten, also genau das, was das Spiel aus dem Speicher gelesen hat.
   const geladen = await spiel.zustand();
   assert.deepEqual({ yaw: geladen.spieler.yaw, pitch: geladen.spieler.pitch }, { yaw: 2.345, pitch: -.21 }, 'Blickrichtung bleibt');
   assert.deepEqual({ stage: geladen.stage, stationen: geladen.stationen }, { stage: 4, stationen: [true, false, false] });
