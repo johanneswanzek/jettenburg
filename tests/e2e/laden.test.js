@@ -111,3 +111,17 @@ test('Testschnittstelle liefert einfache Daten', async () => {
   assert.equal(d.a.aufgaben.length, 11, 'elf Aufgabentexte');
   assert.ok(d.o.length >= 5);
 });
+
+test('Baumkronen: Zweige zeigen nach außen, am Ochsen stehen volle Kronen', async () => {
+  const { page, protokoll } = spiel;
+  const b = await page.evaluate(() => jettenburg.baeume());
+  // Mit zufällig gedrehten Karten läge der Wert bei rund 0,28.
+  assert.ok(b.auswaerts > 0.8, 'Zweige zeigen von der Kronenmitte nach außen: ' + b.auswaerts);
+  assert.ok(b.kronen >= 3, 'volle Kronen: ' + b.kronen);
+  assert.equal(b.nah, b.kronen * 440, 'jede volle Krone hat alle Zweigkarten');
+  assert.ok(b.amOchsen >= 440, 'Zweigkarten am Ochsen: ' + b.amOchsen);
+  assert.ok(b.staemme >= 3, 'Stämme: ' + b.staemme);
+  assert.ok(b.nah >= 20000 && b.nah <= 31000, 'Nah-Laubkarten: ' + b.nah);
+  assert.ok(b.fern > 0, 'Fern-Laubkarten: ' + b.fern);
+  assert.deepEqual(protokoll.fehler, []);
+});
