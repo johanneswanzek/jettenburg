@@ -148,7 +148,8 @@ test('Sehenswürdigkeiten der Karte liegen begehbar und innerhalb der Welt', asy
 });
 
 test('Blickrichtung bleibt nach dem Betreten und nach jeder Rückkehr aus der Pause unverändert', async () => {
-  // Eigene Seite: Geprüft wird auch das erste Betreten.
+  // Eigene Seite: Geprüft wird auch das erste Betreten. Die gemeinsame ruht so lange.
+  await spiel.pausieren();
   const eigen = await oeffneSpiel({ breite: 640, hoehe: 360 });
   try {
     const { page, protokoll } = eigen;
