@@ -529,14 +529,15 @@ test('Reif für bereit: geprüfter Stand, Probelesung, Belege und vorhandene Dat
   for (const zeile of ['**Geprüft:** `main` `1a2b3c4`, Probelesung mit 2 Rückfragen, alle beantwortet', '- **Geprüft**: origin/main 1a2b3c4d5e. Probelesung ohne Frage', '`Geprüft: main 1a2b3c4,\nProbelesung mit 1 Rückfrage, alle im Text beantwortet`'])
     assert.deepEqual(reife({ Ausgangslage: zeile + '\n\n' + TEILE.Ausgangslage }), [], zeile);
   for (const zeile of ['', 'Geprüft: main 1a2b3c4', 'Geprüft: main <Commit>, Probelesung ohne offene Frage', 'Probelesung ohne offene Frage',
-    'Geprüft: main 1a2b3c4, Probelesung steht noch aus', 'Geprüft: main 1a2b3c4, Probelesung mit 5 Rückfragen, 2 offen', 'Geprüft: main 1a2b3c4, keine Probelesung'])
+    'Geprüft: main 1a2b3c4, Probelesung steht noch aus', 'Geprüft: main 1a2b3c4, Probelesung mit 5 Rückfragen, 2 offen', 'Geprüft: main 1a2b3c4, keine Probelesung', 'Geprüft: main 1a2b3c4, Probelesung mit 5 Rückfragen, alle beantwortet bis auf 2', 'Geprüft: main 1a2b3c4, Probelesung ohne offene Fragen, aber 2 offen'])
     assert.match(reife({ Ausgangslage: zeile + '\n\n' + TEILE.Ausgangslage }).join(), /^Ausgangslage nennt keinen geprüften Stand/, zeile || 'keine Zeile');
   assert.match(reife({ Ausgangslage: TEILE.Ausgangslage, Umsetzung: stand + TEILE.Umsetzung }).join(), /^Ausgangslage nennt keinen geprüften Stand/, 'in einem anderen Abschnitt zählt die Zeile nicht');
   assert.deepEqual(reife({ Abnahme: '- [ ] Eins. Beleg: Test.\n- [ ] Zwei.\n- [ ] Drei.\n  Belege sind zwei Bilder.' }), ['Abnahme, Punkt 2 nennt keinen Beleg (Beleg: Test, Befehl oder Bild)']);
   const punkt = p => reife({ Abnahme: '- [ ] ' + p + '\n- [ ] B. Beleg: Test.\n- [ ] C. Beleg: Test.' }).length;
-  for (const p of ['`npm test` ist grün.', 'Bildabnahme mit `node tools/schnappschuss.js --ort 2`: Form 1 auf 2.', 'Exit 1, belegt durch `schreibend(a)`.', 'Gleich. Nachweis durch Vergleich.', 'Oben.\n  - [ ] Unten. Beleg: Bild.'])
+  for (const p of ['`npm test` ist grün.', 'Bildabnahme mit `node tools/schnappschuss.js --ort 2`: Form 1 auf 2.', 'Exit 1, belegt durch `schreibend(a)`.', 'Gleich. Nachweis durch Vergleich.', 'Oben.\n  - [ ] Unten. Beleg: Bild.',
+    'Gut. **Beleg:** Test „x“.', '**Bildabnahme:** Ansicht `hollbach`, Form 1 auf 2', 'Bildzeiten sind kein Beleg. Beleg: Test „x“.', 'Beleg: offene Tür im Bild', 'Beleg: [Bild](x)'])
     assert.equal(punkt(p), 0, p);
-  for (const p of ['Sieht gut aus.', 'Gut. Beleg:', 'Gut. Beleg fehlt noch.', 'Gut. Kein Beleg.', 'Die Funktion `use()` geht.']) assert.equal(punkt(p), 1, p);
+  for (const p of ['Sieht gut aus.', 'Gut. Beleg:', 'Gut. Beleg fehlt noch.', 'Gut. Kein Beleg.', 'Beleg: noch offen', 'Beleg folgt.', 'Beleg: TODO', 'Beleg: keiner', 'Die Funktion `use()` geht.']) assert.equal(punkt(p), 1, p);
   assert.deepEqual(reife({}, []), ['Ausgangslage nennt `src/ton.js`, das es auf diesem Stand nicht gibt. Neue Dateien gehören in die Umsetzung']);
   assert.deepEqual(reife({ Umsetzung: 'Neue Datei `src/neu.js`.' + FUELLE }), [], 'die Umsetzung darf neue Dateien nennen');
   assert.equal(L.paketReife('', konfig, () => true).length, 1, 'leerer Text bricht nicht ab');
