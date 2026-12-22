@@ -188,9 +188,9 @@ def faerbe(p, normale, s, teil, fuge, pfosten):
 
     # Warm graubeiger Sandstein, jeder Block aus einer etwas anderen Bank
     ton, rot, hell = zufall.uniform(0, 1), zufall.uniform(0, .7), zufall.uniform(.80, 1.06)
-    grund = farbton("a8946f") * (1 - ton) + farbton("9d927d") * ton
+    grund = farbton("aa906e") * (1 - ton) + farbton("9f917e") * ton
     f = np.tile((grund + (farbton("aa8a62") - grund) * rot) * hell, (len(p), 1))
-    f = mische(f, farbton("bba985"), .42 * stufe(-.1, .6, rauschen(p, 2.6, 60 + s.saat, 3)))
+    f = mische(f, farbton("bda687"), .42 * stufe(-.1, .6, rauschen(p, 2.6, 60 + s.saat, 3)))
     f = mische(f, farbton("7a694f"), .52 * stufe(0, .6, rauschen(p, 3.7, 61 + s.saat, 3)))
     f *= (1 + .13 * rauschen(p, 24, 64 + s.saat, 3) + .06 * rauschen(p, 85, 65 + s.saat, 2))[:, None]
     lager = roh[:, 2] + zufall.uniform(-.2, .2) * roh[:, 0] + .06 * rauschen(roh, 1.7, 62 + s.saat, 2)
@@ -243,8 +243,8 @@ def faerbe(p, normale, s, teil, fuge, pfosten):
 
     # Aus dem Eimer schwappt es über die Mulde nach außen: ein breiter Lauf, der sich nach unten auffasert.
     weg = (phi - MULDE) * r + .030 * rauschen(p, 3.4, 74, 3) + .016 * rauschen(p, 21, 81, 3)
-    breit = .055 + .050 * stufe(.50, .92, z) + .045 * rauschen(p * np.array((1, 1, .45)), 11, 75, 3)
-    spur = stufe(1.15, .72, np.abs(weg) / np.maximum(breit, .012)) * stufe(-.34, .02, faden + .25 * fein + .75 * stufe(.40, .92, z))
+    breit = .046 + .050 * stufe(.50, .92, z) + .045 * rauschen(p * np.array((1, 1, .45)), 11, 75, 3)
+    spur = stufe(1.15, .72, np.abs(weg) / np.maximum(breit, .012)) * stufe(-.20, .10, faden + .25 * fein + .75 * stufe(.40, .92, z))
     kopf = stufe(.927, .895, z)
     spur *= aussen * steil * kopf * stufe(.10, .22, z)
     tropfen = np.zeros(len(p))
@@ -257,7 +257,7 @@ def faerbe(p, normale, s, teil, fuge, pfosten):
     zurueck = innen * (teil > 0) * stufe(.17, .05, np.abs(weg) + .05 * fleck)
     # Feuchter Saum über dem Spiegel, nach oben unregelmäßig ausklingend
     saum = innen * stufe(WASSER + .095, WASSER + .035, z - .022 * fleck - .012 * fein - .020 * faden)
-    f = mische(f, farbton("43382a"), .76 * nass)
+    f = mische(f, farbton("43382a"), .70 * nass)
     f = mische(f, farbton("5a5040"), .62 * zurueck)
     f = mische(f, farbton("494634"), .80 * saum)
     f = mische(f, farbton("434b2c"), .50 * saum * stufe(-.2, .4, fleck))
