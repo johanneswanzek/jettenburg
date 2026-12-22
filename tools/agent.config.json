@@ -13,7 +13,12 @@
   "sperreMinuten": 45,
   "logbuchIssue": 208,
   "pruefer": "claude",
-  "wipLimit": 10,
+  "wipLimit": 6,
+  "parallel": {
+    "umsetzer": 3,
+    "antwortMinuten": 60,
+    "sammelstellen": ["index.html", "src/spiel.js", "src/schnittstelle.js", "werkstatt/offline.js", "docs/ARCHITEKTUR.md", "docs/TESTEN.md", "docs/ZIELE.md", "Quellen.txt"]
+  },
   "paketStandard": {
     "abschnitte": ["Ziel", "Ausgangslage", "Umsetzung", "Abnahme", "Tests", "Nicht Teil des Pakets", "Umsetzer"],
     "abnahmePunkte": 3,

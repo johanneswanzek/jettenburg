@@ -1,6 +1,6 @@
 ---
 name: lauf
-description: Einen vollständigen Lauf als Claude im Repo Jettenburg durchführen, in der Rolle Leitung oder Umsetzung (Argument leitung oder umsetzung). Sperre der Rolle nehmen, Lagebild abarbeiten, berichten, Sperre freigeben, nächsten Lauf anstoßen. Für geplante Läufe und wenn der Eigentümer „mach einen Lauf“ sagt.
+description: Einen vollständigen Lauf als Claude im Repo Jettenburg durchführen, in der Rolle Leitung oder Umsetzung (Argument leitung oder umsetzung). Als Leitung Sperre nehmen und Lagebild abarbeiten, als Umsetzer einen Vorgang vom Bauen bis zum Merge begleiten, berichten, nächste Läufe anstoßen. Für geplante Läufe und wenn der Eigentümer „mach einen Lauf“ sagt.
 ---
 
 # Ein Lauf als Claude
@@ -9,7 +9,7 @@ Verbindlich sind `AGENTS.md`, `CLAUDE.md` und `docs/ZUSAMMENARBEIT.md`. Hier ste
 
 ## 1. Beginnen
 
-`node tools/agent.js lauf start --rolle leitung` oder `--rolle umsetzung`. Exit 3 oder 4: Sitzung sofort beenden, nichts ändern, nichts anstoßen. Meldet der Start einen verwaisten Lauf, zuerst dessen Zweig und Paket sichten.
+`node tools/agent.js lauf start --rolle leitung` oder `--rolle umsetzung` (Zeitlimit des Aufrufs 10 Minuten). Exit 3 oder 4: Sitzung sofort beenden, nichts ändern, nichts anstoßen. Als Umsetzer bekommst du deinen Vorgang beim Start zugeteilt. Übernimmst du verwaiste Arbeit, zuerst deren Zweig und Paket sichten.
 
 ## 2. Leitung
 
@@ -27,23 +27,24 @@ Den obersten Punkt der empfohlenen Reihenfolge erledigen, Lagebild neu holen, wi
 
 ## 3. Umsetzung
 
-Genau ein Vorgang, der oberste. Setzt du einen Zweig fort, zuerst `origin/main` einmischen.
+Ein Umsetzer, ein Vorgang, bis zum Merge. Setzt du einen Zweig fort, zuerst `origin/main` einmischen.
 
-1. `paket nehmen N`. Reicht der Text nicht: `paket abgeben N --grund "…"`.
+1. Paket und Kommentare lesen. Reicht der Text nicht: `paket abgeben N --grund "…"`.
 2. Erst der Test, dann die Änderung. Nennt das Paket `baumeister`, setzt dieser Subagent um, und du prüfst.
 3. Abnahme Punkt für Punkt, `npm test` und `npm run test:e2e` grün, Sichtbares mit `node tools/schnappschuss.js` ansehen.
 4. Pushen, PR öffnen (Vorlage, `Closes #N`, signiert).
 5. `gegenleser` auf genau diesen Commit, Mängel beheben, dann `pr gegenlesung <PR> --stand <Commit> --text "…"`.
 6. Erst jetzt `pr anmelden <PR>`.
+7. Anstoßen mit `fire_trigger`, je einmal: erst „Jettenburg · Claude-Leitung“, dann „Jettenburg · Claude-Umsetzung“, wenn `pr anmelden` einen freien Vorgang nennt.
+8. Warten: `subscribe_pr_activity` auf den PR, `send_later` als Wecker (1, 2, 4 Stunden), Zug beenden. Kein `lauf ende`, keine Schleife.
+9. Aufgewacht: Bei Änderungswünschen, rotem CI oder Konflikt zuerst `lauf puls --paket N` (Exit 3: ein anderer hat übernommen, aufhören), nachbessern, weiter bei 3. Ist der PR gemergt: beenden wie unten.
 
 ## 4. Beenden
 
 1. Bericht, wenn etwas geschah: `node tools/agent.js notiz "Betreff" --zu N --text "Getan: … Offen: …"`.
 2. Leitung: Lagebild ein letztes Mal holen und inzwischen angemeldete PRs noch prüfen.
-3. `node tools/agent.js lauf ende`
-4. Anstoßen mit `fire_trigger`, je einmal:
-   - **Umsetzung** nach einem angemeldeten PR: erst „Jettenburg · Claude-Leitung“, dann „Jettenburg · Claude-Umsetzung“.
-   - **Leitung**, wenn Nacharbeit oder ein fertiges Paket bereitliegt und keine Umsetzung läuft: „Jettenburg · Claude-Umsetzung“.
+3. `node tools/agent.js lauf ende`. Umsetzer erst nach dem Merge.
+4. Leitung: „Jettenburg · Claude-Umsetzung“ so oft anstoßen, wie `lauf ende` freie Vorgänge nennt.
 
 ## Wenn etwas schiefgeht
 
