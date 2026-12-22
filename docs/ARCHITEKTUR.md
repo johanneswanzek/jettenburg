@@ -11,7 +11,7 @@ vendor/three.min.js
 data/dorf.js  data/kataster.js
 src/kollision.js  src/lichtstimmung.js  src/luft.js
 src/welt.js
-data/formen.js  data/werkstuecke.js   src/rauch.js  src/details.js
+data/formen.js  data/werkstuecke.js  data/pflanzen.js   src/rauch.js  src/details.js
 data/hand.js  data/koepfe.js   src/mimik.js  src/webtakt.js  src/leben.js  src/markttuch.js  src/licht.js
 src/fassade.js  src/ort.js  src/siedlung.js  src/schwalbenflug.js  src/waeschetuch.js  src/alltag.js
 data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/bewohner.js
@@ -61,6 +61,7 @@ Die [Werkstatt](../werkstatt/README.md) erzeugt alle acht Dateien aus dem Textbu
 | `dorf.js` | `D` | `people` (Bewohner mit Standorten), `lines` (Dialogzeilen als `[Sprecher, Text]`), `durations`, `talks` (Zwiegespräche), `tasks` (Auftragstexte), Kopfgeometrie |
 | `kataster.js` | `KAT` | Gebäudeumrisse, Wege, Bäume, Bachläufe aus OpenStreetMap (ODbL) |
 | `formen.js` | `MODELS` | Gegenstände und Laub von Poly Haven |
+| `pflanzen.js` | `PFLANZEN` | Wiesen- und Beetpflanzen von Poly Haven, je Art drei Formen |
 | `werkstuecke.js` | `WERKSTUECKE` | Werkstücke aus Blender mit eigenen PBR-Karten `werk_<key>_farbe`, `_normal` und `_orm` ([Bauanleitung](../werkstatt/blender/README.md)) |
 | `schneider.js` · `kleider6.js` | `KLEID` | Körper, Kleidung, Skelette, Bewegungsdaten |
 | `koepfe.js` · `hand.js` | `MH` · `HAND` | Kopf- und Handgeometrie nach MakeHuman |
