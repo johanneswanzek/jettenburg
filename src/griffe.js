@@ -60,7 +60,8 @@ function fingers(){
  fingerDaten.set(0,geo);return geo
 }
 function feineHaende(o,by,id,man){
- const skin=new T.MeshStandardMaterial({color:[0xdba385,0xba795a,0xc1896c,0xd39872,0xc98d68,0xe5b29a][id],vertexColors:true,roughness:.72});
+ const skin=new T.MeshStandardMaterial({color:[0xdba385,0xba795a,0xc1896c,0xd39872,0xc98d68,0xe5b29a][id],vertexColors:true,roughness:.62});
+ skin.onBeforeCompile=hautlicht;
  o.hands=['Right','Left'].map((side,k)=>{
   const hand=by[side+'Hand'],j=k?1:-1;
   const palm=group(hand);

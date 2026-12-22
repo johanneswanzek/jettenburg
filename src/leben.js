@@ -163,15 +163,13 @@ function resident(person,i){
  root.scale.setScalar([.975,1.03,1,.953,1.06,.96][i]);
  const width=[.958,1.128,1.009,1.047,1.047,.941][i],eyes=[],brows=[];
  const face=besetzeKopf(head,i,man,width,eyes,brows);
- piece(head,new T.LatheGeometry([[.065,-.191],[.058,-.15],[.051,-.105],[.056,-.081],[.066,-.061],[.063,-.034]].map(a=>new T.Vector2(...a)),36),new T.MeshStandardMaterial({color:man?0xaf7558:0xc58c70,roughness:.73}),0,0,-.025,1,1,.97);
+ const nackenhaut=new T.MeshStandardMaterial({color:man?0xaf7558:0xc58c70,roughness:.68});nackenhaut.onBeforeCompile=hautlicht;
+ piece(head,new T.LatheGeometry([[.065,-.191],[.058,-.15],[.051,-.105],[.056,-.081],[.066,-.061],[.063,-.034]].map(a=>new T.Vector2(...a)),36),nackenhaut,0,0,-.025,1,1,.97);
  if(man){
-  piece(head,orb,i===2?0x876745:tunic,i===1?.014:0,.092,-.012,i===1?.125:.11,.069,.126).rotation.z=i===1?.166:-.06;
+  const filz=cloth.clone();filz.side=T.DoubleSide;filz.normalScale.set(.9,.9);filz.color=C(i===2?0x6b5138:i===4?0x7a5a35:tunic).multiplyScalar(i===1?2.2:3.6);
+  piece(head,kopfputz(i===4?KREMPE:BARETT),filz,0,0,.002,i===1?1.09:1.03,1.03,1.05).rotation.z=i===1?.07:-.04;
   const hatBand=stitched(i);
   garment(head,hatBand,[[.048,.101],[.051,.102],[.066,.105],[.069,.104]],1.144,.0015).position.z=-.004;
-  piece(head,cyl,i===2?0x533522:leather,0,.056,-.004,.095,.023,.11);
-
-  if(i===4)piece(head,cyl,0x9f723d,0,.059,-.003,.167,.012,.166)
- }else{
  }
  if(!man&&i!==5){
   const coif=garment(head,sleeve,[[-.169,.078],[-.13,.098],[-.05,.112],[.023,.113],[.078,.09],[.096,.059]],1,.003,1.64);

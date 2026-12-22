@@ -238,57 +238,8 @@ function besetzeKopf(head,i,man,width,eyes,brows){
  const albedo=maps['kopf'+i];
  const faceMat=new T.MeshStandardMaterial({map:albedo,roughness:.72,bumpMap:albedo,bumpScale:.000092,vertexColors:true,color:[0xffeadb,0xf5dfcc,0xffebdb,0xffe6d9,0xeccdb6,0xffe7db][i]});
  const height=[1,.98,1.017,.972,1.025,1.031][i];
- faceMat.customProgramCacheKey=()=>man?'faceBeard'+i:'faceSkin';faceMat.onBeforeCompile=shader=>{
-  shader.vertexShader='varying vec3 skinPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n skinPoint=position;');
-  shader.fragmentShader=`
-  varying vec3 skinPoint;
-  float skinHash(vec2 q){
-    vec3 v=fract(q.xyx*vec3(.1031,.1030,.0973));
-    v+=dot(v,v.yzx+33.33);
-    return fract((v.x+v.y)*v.z);
-  }
-  float skinNoise(vec2 q){
-    vec2 p=floor(q),f=fract(q);
-    f=f*f*(3.-2.*f);
-    return mix(mix(skinHash(p),skinHash(p+vec2(1.,0.)),f.x),
-               mix(skinHash(p+vec2(0.,1.)),skinHash(p+1.),f.x),f.y);
-  }
-  `+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-  // Rest coordinates keep freckles and whiskers anchored during speech.
-  vec3 xy=skinPoint*1000.;
-  float u=abs(xy.x),down=-xy.y;
-  vec2 skinUV=vec2(xy.x*(1.46-.005*xy.z),down-.16*xy.z);
-  float footprint=length(fwidth(skinUV));
-  float detail=1.-smoothstep(.65,2.4,footprint);
-  float pore=(skinNoise(skinUV*1.14)-.5)*detail;
-  float cloud=skinNoise(skinUV*.115)-.5;
-  float mottle=skinNoise(skinUV*.43)-.5;
-  float cheek=1.-smoothstep(3.,31.,length(vec2(u-39.,down-29.)));
-  float nose=1.-smoothstep(4.,20.,length(vec2(xy.x,down-37.)));
-  float flush=(.72*cheek+nose)*smoothstep(38.,80.,xy.z);
-  float underEye=1.-smoothstep(1.,14.,length(vec2(.73*(u-34.),down-12.)));
-  float freckle=smoothstep(.316,.478,mottle+.16*cloud)*flush;
-  diffuseColor.rgb*=vec3(1.+.069*flush+.064*cloud,1.-.048*flush,1.-.032*flush-.029*cloud)
-     *(1.+.073*pore+.054*mottle+.047*cloud-.115*freckle)
-     *(1.-.079*underEye*smoothstep(42.,71.,xy.z));
-  float socketLight=1.-smoothstep(3.,16.,length(vec2(.67*(u-32.),down+1.)));
-  totalEmissiveRadiance+=vec3(.012,.006,.004)*socketLight*smoothstep(56.,74.,xy.z);
-  ${man?`
-   float line=84.-.74*u+5.*sin(.149*u)+2.*sin(.215*xy.x)+cloud*6.;
-   float chin=smoothstep(line-4.,line+21.,down)*smoothstep(5.,40.,xy.z)
-       *max(smoothstep(68.,88.,down),smoothstep(16.,33.,u));
-   float lip=down-.31*u;
-   float whisker=smoothstep(46.,53.,lip)*(1.-smoothstep(55.,61.,lip))
-      *(1.-smoothstep(20.,32.,u))*smoothstep(59.,78.,xy.z)*(.71+.29*smoothstep(0.,4.,u));
-   float beard=max(chin,whisker);
-   float comb=skinNoise(vec2((u+down*(.18-whisker))*.78,down*.19))-.5;
-   vec3 tint=${i===2?'vec3(.095,.071,.052)':'vec3(.043,.024,.016)'};
-   tint*=1.+.56*comb+.29*cloud;
-   float coverage=${i===4?'.32+.19*mottle+.26*pore':'.86+.13*comb+.09*mottle'};
-   diffuseColor.rgb=mix(diffuseColor.rgb,tint,beard*coverage);
-  `:''}
-  `)
- };
+ faceMat.customProgramCacheKey=()=>man?'faceBeard'+i:'faceSkin';
+ faceMat.onBeforeCompile=s=>gesichtshaut(s,man?'1.':'',i===2?'vec3(.095,.071,.052)':undefined,i===4?'.32+.19*mottle+.26*pore':undefined);
  const face=piece(head,heads[i],faceMat,0,0,0,width,height,1);
  if(man&&i!==4)bart(face,i);
  // The central lip seam in the shared hm08 topology anchors a small upper dental arch.
