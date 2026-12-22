@@ -338,6 +338,8 @@ async function aendereAnspruchJetzt(ki, lauf, nummer, felder, gilt = () => true,
 // Was ist nach diesem Schritt anzustoßen? Die Leitung prüft, weitere Umsetzer starten nur, wenn Platz und passende Arbeit da sind.
 // Immer nur einer: Jeder neue Umsetzer stößt nach seinem Start den nächsten an. So füllen sich alle Plätze ohne Läufe, die leer ausgehen.
 async function anstossHinweis(ki, gelesen) {
+  // Neue Umsetzer startet dann der Projekt-Chat: Läufe der geplanten Aufgabe nehmen im Projekt nicht das eingestellte Modell.
+  if (!konfig.parallel.anstoss) return '„Jettenburg · Claude-Umsetzung“ nicht anstoßen, neue Umsetzer startet der Projekt-Chat.';
   const lage = gelesen || await still(sammleLage);
   if (!lage || lage.umsetzerLuecke) return 'Freie Vorgänge ließen sich nicht lesen. Einmal `lagebild` holen und „Jettenburg · Claude-Umsetzung“ einmal anstoßen, wenn „Startbar“ etwas nennt.';
   const wahl = L.startbar(lage, ki, konfig);
