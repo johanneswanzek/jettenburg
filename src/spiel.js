@@ -90,6 +90,8 @@ function ladeStimmenVor(zeilen){for(const i of zeilen)hole('v'+i)}
 function ladeAuftragsstimme(){const i=questPeople[stage];if(i!=null)ladeStimmenVor([gespraechsSchritt(stage,i).zeile])}
 function unlock(){
  if(!context){
+  // Ohne das schweigt das Spiel am iPhone, sobald der Stummschalter an ist.
+  if(navigator.audioSession)navigator.audioSession.type='playback';
   context=new (window.AudioContext||window.webkitAudioContext)();
   const comp=context.createDynamicsCompressor();comp.threshold.value=-6;comp.ratio.value=5;comp.knee.value=6;
   bus=context.createGain();bus.connect(comp);comp.connect(context.destination);
