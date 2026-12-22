@@ -1,4 +1,5 @@
 'use strict';
+// Speicherform des Spielstands als reine Funktionen ohne DOM: packen, lesen, prüfen, migrieren. Wichtige Namen: STAND_SCHLUESSEL, packeStand, leseStand, migriereStand.
 // Saved game as plain data: pack, read, check, migrate. No DOM and no renderer in this file,
 // so that tests/unit/spielstand.test.js runs the very same code without a browser.
 // The storage slot keeps its name. The format carries its own version `v` and is lifted by STAND_UMZUEGE.

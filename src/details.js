@@ -1,4 +1,5 @@
 'use strict';
+// Gegenstände aus MODELS (Fass, Korb, Leiter), Werkstücke aus WERKSTUECKE in eigenen Metern, Atmosphäre, Feinschliff. Wichtige Namen: obj, werkstueck, objects, details, atmosphere.
 const assets={};
 function decode(s,type){const a=atob(s),b=new Uint8Array(a.length);for(let i=0;i<a.length;i++)b[i]=a.charCodeAt(i);return new type(b.buffer)}
 function koerper(v,f){
@@ -26,7 +27,7 @@ function objects(){
  // Pflanzen von Poly Haven als echte Blätter statt gemalter Karten. Je Art drei Wuchsformen, Höhe 1.
  for(const [key,formen] of Object.entries(PFLANZEN)){
   const mat=new T.MeshLambertMaterial({map:tex('pfl_'+key),side:T.DoubleSide,alphaTest:.45});winds(mat,'0.03');
-  assets['pfl_'+key]=formen.map(([hoehe,v,f])=>{const g=koerper(v,f);g.userData.range=small?17:30;return [g,mat,hoehe]})
+  assets['pfl_'+key]=formen.map(([hoehe,v,f])=>{const g=koerper(v,f);g.userData.range=small?13:30;return [g,mat,hoehe]})
  }
  // Werkstücke aus Blender bringen eigene Karten mit. In _orm liegt die Verdeckung im roten und die Rauheit im grünen Kanal.
  for(let [key,{teile}] of Object.entries(WERKSTUECKE))assets[key]=teile.map(([name,v,f])=>{

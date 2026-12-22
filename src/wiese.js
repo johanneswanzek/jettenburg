@@ -1,11 +1,12 @@
 'use strict';
-// Grasfläche auf der Grafikkarte: ein Ausschnitt um die Kamera, jeder Halm steht fest in der Welt. Kein Neuaufbau beim Gehen.
+// Grasfläche um die Kamera in einem Zeichenaufruf, gemeinsame Wiesenfarbe für Halme und Boden. Wichtige Namen: wiese, wiesenton.
+// Gerechnet auf der Grafikkarte: ein Ausschnitt um die Kamera, jeder Halm steht fest in der Welt. Kein Neuaufbau beim Gehen.
 const wiesenton=`
  float wh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13+p.y*3.71);}
  float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x),f.y);}
  vec3 wiesenton(vec2 p){
   float a=wn(p*.11)*.6+wn(p*.37+7.)*.4,b=wn(p*1.3+3.);
-  vec3 c=mix(vec3(.070,.105,.036),vec3(.150,.150,.070),smoothstep(.42,.88,a));
+  vec3 c=mix(vec3(.084,.103,.031),vec3(.150,.150,.070),smoothstep(.42,.88,a));
   return c*(.78+.44*b);
  }`;
 let wiesenmaske,wiesenhalme=null;
