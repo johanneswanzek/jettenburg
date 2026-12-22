@@ -21,13 +21,15 @@ function schreckHuelle(tau){
  const {auf,halt,ab}=FLUG_SCHRECK;
  return tau<auf+halt?flugStufe(tau/auf):1-flugStufe((tau-auf-halt)/ab)
 }
-function flugOrt(i,n,zeit,tau,ruhig){
+function flugOrt(i,n,zeit,tau,ruhig,klein){
  const tempo=.22+.049*(i%4),f=zeit*tempo+i*1.37;
  if(n<0){
   const u=21+4*(i%5),cx=i%3===0?9:-28,cz=i%3===0?32:-14;
   return {x:cx+u*Math.sin(f),y:14+(i%4)*2+3.1*Math.sin(1.7*f),z:cz+.77*u*Math.cos(f),f}
  }
- let x=FLUG_TURM.x+(9+.45*(i*7%9))*Math.sin(f),z=FLUG_TURM.z+(9+.6*(i*5%7))*Math.cos(f),y=16+i%5+Math.sin(1.7*f);
+ let x=FLUG_TURM.x+(9+.45*(i*7%9))*Math.sin(f),z=FLUG_TURM.z+(9+.6*(i*5%7))*Math.cos(f);
+ // Jedem Vogel seine eigene Höhe. In der kleinen Fassung trennt `i%5` die vier besser als die Gruppennummer.
+ let y=16+(klein?i%5:n)+Math.sin(1.7*f);
  const e=tau===null?0:schreckHuelle(tau);
  if(e){
   const dx=x-FLUG_TURM.x,dz=z-FLUG_TURM.z,weg=e*(ruhig?1.5:5)/Math.hypot(dx,dz);
@@ -45,10 +47,10 @@ function flugSchlag(i,zeit,tau){
 function flugpose(i,zeit,beginn,{klein=false,ruhig=false}={}){
  const n=turmNummer(i,klein);
  const tau=n<0||beginn===null?null:zeit-(beginn+FLUG_SCHRECK.erster+FLUG_SCHRECK.abstand*n);
- const p=flugOrt(i,n,zeit,tau,ruhig),schlag=flugSchlag(i,zeit,tau);
+ const p=flugOrt(i,n,zeit,tau,ruhig,klein),schlag=flugSchlag(i,zeit,tau);
  if(n<0)return {x:p.x,y:p.y,z:p.z,richtung:p.f,neigung:0,schlag};
  // Blick und Schräglage folgen der wirklich geflogenen Bahn, samt Ausweichen.
- const h=.02,a=flugOrt(i,n,zeit-h,tau===null?null:tau-h,ruhig),b=flugOrt(i,n,zeit+h,tau===null?null:tau+h,ruhig);
+ const h=.02,a=flugOrt(i,n,zeit-h,tau===null?null:tau-h,ruhig,klein),b=flugOrt(i,n,zeit+h,tau===null?null:tau+h,ruhig,klein);
  const richtung=Math.atan2(a.z-b.z,b.x-a.x);
  let kurs=Math.atan2(p.z-b.z,b.x-p.x)-Math.atan2(a.z-p.z,p.x-a.x);
  kurs-=2*Math.PI*Math.round(kurs/(2*Math.PI));

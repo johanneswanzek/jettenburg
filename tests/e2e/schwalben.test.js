@@ -27,6 +27,14 @@ test('drei Glockenschläge scheuchen die Schwalben genau einmal auf, auch stumm'
   const nachher = await schwalben();
   assert.equal(nachher.schrecks, 1);
   assert.ok(nachher.beginn > 0, 'der Schreck hat einen Beginn auf der Uhr der Vögel');
+  // „Neu beginnen“ in derselben Sitzung vergisst den Schreck.
+  await spiel.pausieren();
+  await page.click('#fresh');
+  await page.click('#reset');
+  assert.equal((await schwalben()).beginn, null);
+  // Zurück zum Stand nach der Übergabe, für das Neuladen.
+  await spiel.sprichMit(0);
+  await spiel.sprichMit(2);
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
 
