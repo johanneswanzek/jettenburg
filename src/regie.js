@@ -1,4 +1,5 @@
 'use strict';
+// Gesprächskamera, Weiterschalten der Aufträge, Auftragsbuch, Schritt der Spielfigur. Wichtige Namen: startFilm, fulfill, journal, walkStep.
 let film=null,shots=0,afterLine=null,questAt=Infinity,displayStage=null;
 const still=matchMedia('(prefers-reduced-motion: reduce)');
 const flatFov=()=>cam.aspect<.88?84:65;

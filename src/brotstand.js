@@ -1,5 +1,5 @@
 'use strict';
-// Agnes' Brotstand: fünfzehn eigene Laibe statt gleicher Kugeln. Das Brot vorn in der Mitte bringt der Spieler zu Konrad.
+// Agnes' Brotstand: fünfzehn eigene Laibe mit Gittern und Karten. Der vorn in der Mitte geht an Konrad und lässt seinen Abdruck im Mehl. Wichtige Namen: laibGitter, laibLiegt, brotAuslage, zeigeLaib.
 // laibGitter() und laibLiegt() rechnen ohne DOM und three.js, tests/unit/brotstand.test.js lädt dieselbe Datei wie der Browser.
 // Vorbild ist ein länglicher Laib vom Ofenboden wie handstueck(0) in tagwerk.js. Alle Maße in Metern, y=0 ist die Tischplatte.
 const BROT_PLATTE=.895,BROT_KACHEL=.4,BROT_MEHL=[.414,.264];
