@@ -1,6 +1,6 @@
 'use strict';
 // tools/agent.js gegen ein nachgestelltes GitHub (github-attrappe.js): Lauf-Sperre, Pause, Merge-Regeln, Berichte, neue Pakete.
-// Das Werkzeug läuft als Kindprozess, denn es ruft process.exit. Jeder Test arbeitet mit einer Kopie von tools/ in einem
+// Das Werkzeug läuft als Kindprozess, denn geprüft werden Exitcode und Ausgabe des ganzen Aufrufs. Jeder Test arbeitet mit einer Kopie von tools/ in einem
 // frischen git-Verzeichnis: Die Lauf-Marke landet nie im .git dieses Klons, zwei gleichzeitige Läufe haben zwei Marken.
 // Kein Test erreicht das echte GitHub: starte() setzt JETTENBURG_API immer und entfernt alle Zugangsdaten aus der Umgebung.
 const test = require('node:test');
@@ -1072,6 +1072,72 @@ test('lagebild --json: liest Issues, PRs, Kommentare und main aus der Attrappe u
   const arten = empfehlungen.map(e => e.art);
   assert.ok(arten.indexOf('eigentuemer') < arten.indexOf('review') && arten.indexOf('review') < arten.indexOf('ausarbeiten'), arten.join(' '));
   assert.deepEqual(schreibend(a), [], 'das Lagebild liest nur');
+}));
+
+// ---------- Geordneter Abbruch ----------
+// Ein Abbruch meldet sich genau einmal auf stderr, ohne Stacktrace, und setzt den Exitcode. Der Prozess läuft danach von selbst aus:
+// Ein erzwungenes Ende direkt nach einer Antwort über fetch stürzte unter Windows mit Node 24 ab (#154).
+const erwarteAbbruch = (r, status, meldung) => assert.deepEqual(r, { status, stdout: '', stderr: meldung + '\n' });
+const abfrage = r => r.methode + ' ' + r.pfad.replace(/^\/repos\/[^/]+\/[^/]+/, '');
+const PAUSE_ABFRAGE = 'GET /issues?state=open&labels=pause&per_page=5';
+
+test('Geordneter Abbruch nach HTTP-Antwort: Pause, Exit 4', () => mitWelt(async ({ a, agent }) => {
+  const pause = a.setzePause();
+  erwarteAbbruch(await agent('lauf start'), 4, 'PAUSE: Issue #' + pause + ' trägt das Label pause. Kein Lauf. Nichts ändern.');
+  assert.deepEqual(a.anfragen.map(abfrage), [PAUSE_ABFRAGE], 'nach der Antwort zur Pause geht nichts mehr an GitHub');
+  erwarteAbbruch(await agent('lauf puls'), 4, 'PAUSE: Issue #' + pause + ' trägt das Label pause. Arbeit sichern (commit, push), nichts mergen, Lauf beenden (lauf ende).');
+  assert.deepEqual(a.anfragen.map(abfrage), [PAUSE_ABFRAGE, PAUSE_ABFRAGE]);
+}));
+
+test('Geordneter Abbruch nach HTTP-Antwort: fremde Sperre, Exit 3', () => mitWelt(async ({ a, kopie, agent }) => {
+  a.setzeSperre('claude', { lauf: 'lauf-alt', vorMinuten: 5 });
+  const puls = a.sperre('claude').puls, sperre = 'GET /issues/' + konfig.rollen.leitung.statusIssues.claude, k = kopie();
+  erwarteAbbruch(await agent('lauf start', { kopie: k, lauf: 'lauf-neu' }), 3, 'Kein PR wartet auf einen Prüfer, und geplant wird schon. Ein anderer Leitungs-Lauf von Claude ist aktiv (lauf-alt, letzter Puls ' + puls + '). Diesen Lauf sofort beenden, nichts ändern.');
+  assert.equal(abfrage(a.anfragen.at(-1)), sperre, 'die Antwort zur Sperre ist die letzte');
+  // Hier fällt der Abbruch, während der Lauf seine Sperrdatei hält. Bliebe sie liegen, wartete der nächste Befehl fünf Minuten.
+  const tmp = path.join(k.wurzel, 'tmp'), env = { TMPDIR: tmp, TMP: tmp, TEMP: tmp };
+  fs.mkdirSync(tmp);
+  erwarteAbbruch(await agent('lauf ende', { kopie: k, lauf: 'lauf-neu', env }), 3, 'Die Sperre der Leitung gehört Lauf lauf-alt (letzter Puls ' + puls + '). Nichts freigegeben.');
+  assert.equal(abfrage(a.anfragen.at(-1)), sperre);
+  assert.deepEqual(fs.readdirSync(tmp), [], 'die Sperrdatei ist wieder weg');
+  erwarteAbbruch(await agent('lauf puls', { kopie: k, lauf: 'lauf-neu' }), 3, 'Sperre verloren: Lauf lauf-alt hat übernommen. Arbeit sichern (commit, push), dann diesen Lauf beenden.');
+  assert.deepEqual(schreibend(a), [], 'nichts geschrieben');
+  assert.equal(a.sperre('claude').lauf, 'lauf-alt');
+}));
+
+test('Geordneter Abbruch nach HTTP-Antwort: verweigerter Merge, Exit 1', () => mitWelt(async ({ a, agent }) => {
+  const pr = a.neuerPr({ ki: 'claude', labels: ['ki:claude', 'review:claude'] });
+  a.gegenlesung(pr.nummer);
+  const r = await agent(['pr', 'mergen', pr.nummer]);
+  erwarte(r, 1);
+  assert.match(r.stderr, new RegExp('^PR #' + pr.nummer + ' wird nicht gemergt\\. Deine Freigabe fehlt[^\\n]*\\n$'), 'genau eine Meldung');
+  assert.equal(r.stdout, '');
+  assert.equal(abfrage(a.anfragen.at(-1)), PAUSE_ABFRAGE, 'nach dem zweiten Lesen von PR und Pause ist Schluss');
+  assert.deepEqual([a.merges, schreibend(a)], [[], []]);
+}));
+
+test('Geordneter Abbruch: Scheitert eine von vielen gleichzeitigen Abfragen, steht der Fehler einmal da und nichts wird nachgeladen', () => mitWelt(async ({ a, agent }) => {
+  const prs = [1, 2, 3].map(() => a.neuerPr({ ki: 'claude' }).nummer);
+  a.erzwinge('GET', new RegExp('^/pulls/' + prs[0] + '$'), 502);
+  erwarteAbbruch(await agent('lagebild'), 1, 'Fehler: {"message":"Forbidden"}');
+  assert.deepEqual(a.anfragen.map(abfrage).filter(z => /\/files\?/.test(z)), [], 'die übrigen PRs werden nicht weiter gelesen');
+}));
+
+test('Geordneter Abbruch ohne Netz: Hilfe, unbekannter Befehl, fehlende Angaben und stiller Puls', () => mitWelt(async ({ a, kopie, agent }) => {
+  const hilfe = await agent([]);
+  assert.deepEqual([hilfe.status, hilfe.stderr], [0, '']);
+  assert.match(hilfe.stdout, /^Aufruf: node tools\/agent\.js <befehl>[^]*\(lauf start merkt sie sich\)\.\n$/);
+  erwarteAbbruch(await agent('gibtsnicht'), 1, hilfe.stdout.trimEnd());
+  erwarteAbbruch(await agent(['notiz', 'Betreff']), 1, '--text oder --datei fehlt.');
+  erwarteAbbruch(await agent('lagebild', { ki: null }), 1, 'Kennung fehlt. --ki claude oder --ki chatgpt angeben (oder JETTENBURG_KI setzen).');
+  erwarteAbbruch(await agent('lagebild --rolle chef'), 1, 'Unbekannte Rolle. Erlaubt: --rolle leitung oder --rolle umsetzung (oder JETTENBURG_ROLLE).');
+  erwarteAbbruch(await agent('lagebild', { api: 'https://example.com/' }), 1, 'JETTENBURG_API gilt nur für Adressen auf dem eigenen Rechner (127.0.0.1 oder localhost). Es wurde nichts gesendet.');
+  const k = kopie(), still = { status: 0, stdout: '', stderr: '' };
+  assert.deepEqual(await agent('lauf puls --auto', { kopie: k }), still, 'ohne Marke');
+  schreibeMarke(k, { puls: vorMinuten(1) });
+  assert.deepEqual(await agent('lauf puls --auto', { kopie: k }), still, 'mit frischem Puls');
+  assert.deepEqual(a.anfragen, []);
+  assert.ok(!fs.readFileSync(path.join(QUELLE, 'agent.js'), 'utf8').includes('process.exit('), 'Der Prozess läuft von selbst aus, ein erzwungenes Ende stürzt unter Windows ab');
 }));
 
 // ---------- Schutz der Umleitung ----------
