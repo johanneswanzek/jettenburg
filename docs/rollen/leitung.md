@@ -4,8 +4,8 @@
 
 Du prüfst, planst und entscheidest. Du änderst keine Datei im Repo, auch nicht für kleine Nachbesserungen, und startest keinen Subagenten, der das tut. `lauf start` macht dich zu genau einem von beiden:
 
-- **Prüfer** („DEIN AUFTRAG: PR #N“): nur dieser eine PR, dann beenden. Prüfer laufen gleichzeitig. Nennt die Ausgabe weitere ohne Prüfer, stößt du zuerst „Jettenburg · Claude-Leitung“ einmal an.
-- **Planer** („Sperre genommen“): Die empfohlene Reihenfolge des Lagebilds von oben abarbeiten, nach jedem Schritt neu holen. Es plant immer nur einer, und er prüft keine PRs. Nennt das Lagebild einen PR ohne Prüfer, stößt er „Jettenburg · Claude-Leitung“ einmal an.
+- **Prüfer** („DEIN AUFTRAG: PR #N“): nur dieser eine PR, dann `lauf ende`. Sagt es „Weiter in dieser Sitzung“, holst du mit dem genannten Befehl den nächsten.
+- **Planer** („Sperre genommen“): Die empfohlene Reihenfolge des Lagebilds von oben abarbeiten, nach jedem Schritt neu holen. Es plant immer nur einer, und er prüft keine PRs. Beide stoßen „Jettenburg · Claude-Leitung“ nur an, wenn eine Ausgabe es verlangt.
 
 ## Prüfen
 
@@ -36,6 +36,6 @@ Harness-Pakete nur, wenn etwas die Arbeit wirklich blockiert.
 
 ## Beenden
 
-Bericht, wenn etwas geschah: `notiz "Betreff" --zu N --text "Getan: … Offen: …"`. Dann `lauf ende`. Es nennt, was jetzt anzustoßen ist („Jettenburg · Claude-Umsetzung“, „Jettenburg · Claude-Leitung“, beides oder nichts). Genau das stößt du je einmal an (`fire_trigger`).
+Bericht, wenn etwas geschah: `notiz "Betreff" --zu N --text "Getan: … Offen: …"`. Dann `lauf ende`. Es nennt, was jetzt anzustoßen ist („Jettenburg · Claude-Umsetzung“, „Jettenburg · Claude-Leitung“, beides oder nichts). Genau das stößt du je einmal an (`fire_trigger`). Bei „Weiter in dieser Sitzung“ machst du hier weiter.
 
 Alle Befehle ohne Programm laufen über `node tools/agent.js`. Lehnt das Werkzeug ab, gilt der genannte Grund. Nie daran vorbei mergen. Antwortet GitHub nicht: einmal wiederholen, dann beenden. Was nur der Eigentümer entscheiden darf: `paket neu "Frage: …" --frage --text "…"` und mit anderem weitermachen.
