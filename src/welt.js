@@ -276,11 +276,7 @@ function market(){
   barrel(1.99,0);barrel(2.62,.49,.79)
  });
  here(-41,H(-41,-21),-21,0,()=>{
-  block(0,0,2.65,2.65);pole(stone,0xb7af9c,0,.06,0,1.58,.22);
-  for(let j=0;j<16;j++)here(0,0,0,j*pi/8,()=>{
-   box(stone,0xddd2bb,0,.48,1.32,.53,.74,.28);
-   box(stone,0xf5e1c4,0,.87,1.32,.534,.14,.37)
-  });
+  block(0,0,2.65,2.65);werkstueck('dorfbrunnen',0,0,0);
   let water=new T.Mesh(new T.CircleGeometry(1.208,64),new T.MeshStandardMaterial({map:sky.material.map,color:0x6a9185,roughness:.24,metalness:.18}));
   water.position.copy(V(0,.723,0).applyMatrix4(frame));water.rotation.x=-pi/2;water.receiveShadow=true;scene.add(water);
   for(let i=0;i<3;i++){
