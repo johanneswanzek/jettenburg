@@ -158,15 +158,16 @@ test('Ein Tuch über dem Brot: der Saum weht, die Bindungen halten, reduzierte B
   const { page, protokoll } = spiel;
   const vorher = await spiel.zustand();
   await page.evaluate(() => jettenburg.versetze({ x: -45.9, z: -16.3, yaw: -.965, pitch: .3 }));
-  // Schreibt einen Umlauf der Böe mit: sieben Sekunden Spielzeit, ein Eintrag je Bild.
-  const schreibeMit = sekunden => page.evaluate(dauer => new Promise(fertig => {
+  // Schreibt mit, ein Eintrag je Bild, `sekunden` Spielzeit lang. Mit `genug` endet die Aufnahme, sobald die Saummitte so weit gewandert ist.
+  const schreibeMit = (sekunden, genug = Infinity) => page.evaluate(([dauer, weg]) => new Promise(fertig => {
     const ab = jettenburg.zustand().sceneTime, reihe = [];
+    const weit = () => reihe.some(r => Math.hypot(...r.saum.map((w, i) => w - reihe.at(-1).saum[i])) >= weg);
     const schau = () => {
       reihe.push(jettenburg.markttuch());
-      if (jettenburg.zustand().sceneTime - ab < dauer) requestAnimationFrame(schau); else fertig(reihe);
+      if (jettenburg.zustand().sceneTime - ab < dauer && !weit()) requestAnimationFrame(schau); else fertig(reihe);
     };
     requestAnimationFrame(schau);
-  }), sekunden);
+  }), [sekunden, genug]);
   const weite = punkte => Math.max(...punkte.flatMap(a => punkte.map(b => Math.hypot(...a.map((w, i) => w - b[i])))));
   try {
     // Erst zwei Bilder am neuen Ort, damit die Böe nach der Entfernung wirkt.
@@ -183,7 +184,7 @@ test('Ein Tuch über dem Brot: der Saum weht, die Bindungen halten, reduzierte B
     assert.equal(weite(ruhig.map(r => r.saum)), 0, 'reduzierte Bewegung: der Saum steht');
     assert.ok(Math.abs(ruhig[0].saum[0] + 46.89) < .03, 'er hängt vor den Laternen: ' + ruhig[0].saum);
     await page.emulateMedia({ reducedMotion: null });
-    assert.ok(weite((await schreibeMit(7)).map(r => r.saum)) >= .05, 'danach weht er wieder');
+    assert.ok(weite((await schreibeMit(7, .05)).map(r => r.saum)) >= .05, 'danach weht er wieder');
 
     await spiel.pausieren();
     const [a, b] = await page.evaluate(() => new Promise(fertig => {
