@@ -73,7 +73,7 @@ window.jettenburg={
   },
   statistik:()=>!!dorfStatistik,
   foto:an=>photograph(an),
-  licht:()=>({name:stimmungName,sonneFarbe:sun.color.getHex(),sonneStaerke:sun.intensity,sonne:sun.position.toArray().map((v,i)=>v-[sun.target.position.x,0,sun.target.position.z][i]),belichtung:renderer.toneMappingExposure,nebelDichte:scene.fog.density,umgebung:!!scene.environment&&umgebungMitHimmel}),
+  licht:()=>({name:stimmungName,sonneFarbe:sun.color.getHex(),sonneStaerke:sun.intensity,sonne:sun.position.toArray().map((v,i)=>v-[sun.target.position.x,0,sun.target.position.z][i]),belichtung:renderer.toneMappingExposure,nebelDichte:scene.fog.density,umgebung:!!scene.environment&&umgebungMitHimmel,sonneRichtung:sonneRichtung.value.toArray()}),
   // Kamera und Bildweg des letzten Bildes. `schaerfe` und `gewicht` sind die Werte, mit denen die Nachbearbeitung lief, ohne sie 0.
   kamerabild:()=>({ort:cam.position.toArray(),blick:cam.quaternion.toArray(),winkel:cam.fov,fokus:cameraFocus.value,
     pfad:nachbearbeitet?'nachbearbeitung':'direkt',puffer:[renderer.domElement.width,renderer.domElement.height],

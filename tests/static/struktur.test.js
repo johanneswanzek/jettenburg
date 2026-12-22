@@ -124,6 +124,34 @@ test('Link-Vorschau ist vollständig', () => {
   assert.equal(meta('og:url'), praefix, 'og:url passt nicht zu CNAME');
 });
 
+// Liefert den Text der einzigen Angabe mit diesem Schlüssel. Verglichen wird das ganze Meta-Element, damit og:description keine fehlende description verdeckt.
+function einzigeAngabe(html, attribut, schluessel) {
+  const wert = (element, name) => new RegExp('\\s' + name + '="([^"]*)"').exec(element)?.[1];
+  const treffer = [...html.matchAll(/<meta\s(?:"[^"]*"|[^">])*>/g)].map(m => m[0]).filter(element => wert(element, attribut) === schluessel);
+  assert.equal(treffer.length, 1, attribut + '="' + schluessel + '" steht ' + treffer.length + '-mal im Kopf, erwartet ist genau eine Angabe');
+  const text = (wert(treffer[0], 'content') || '').trim();
+  assert.ok(text, attribut + '="' + schluessel + '" ist leer');
+  return text;
+}
+
+test('Beschreibungen sind eindeutig und erzählen den Botengang', () => {
+  const html = lies('index.html');
+  const beschreibung = einzigeAngabe(html, 'name', 'description'), vorschau = einzigeAngabe(html, 'property', 'og:description');
+  assert.equal(vorschau, beschreibung, 'description und og:description weichen voneinander ab');
+  for (const wort of ['Agnes', 'Konrad', 'Kirche']) assert.ok(beschreibung.includes(wort), 'Die Beschreibung nennt ' + wort + ' nicht');
+  assert.doesNotMatch(beschreibung, /\bbacken\b/i, 'Die Beschreibung verspricht eine Backhandlung, die es im Spiel nicht gibt');
+
+  // Gegenprobe: Fehlende, doppelte und leere Angaben fallen auf, auch wenn der jeweils andere Schlüssel stimmt.
+  const standard = '<meta name="description" content="Brot">', og = '<meta property="og:description" content="Brot">';
+  for (const [attribut, schluessel, gut, anderer] of [['name', 'description', standard, og], ['property', 'og:description', og, standard]]) {
+    assert.equal(einzigeAngabe(anderer + gut, attribut, schluessel), 'Brot');
+    assert.throws(() => einzigeAngabe(anderer, attribut, schluessel), /steht 0-mal/, schluessel + ' fehlt');
+    assert.throws(() => einzigeAngabe(anderer + gut + gut, attribut, schluessel), /steht 2-mal/, schluessel + ' doppelt');
+    for (const leer of ['content=""', 'content=" "', ''])
+      assert.throws(() => einzigeAngabe(anderer + gut.replace('content="Brot"', leer), attribut, schluessel), /ist leer/, schluessel + ' leer');
+  }
+});
+
 test('Pflichtdokumente für die Zusammenarbeit sind vorhanden', () => {
   for (const datei of ['AGENTS.md', 'CLAUDE.md', 'README.md', 'KOMMUNIKATION.md', 'docs/ZIELE.md', 'docs/ZUSAMMENARBEIT.md', 'docs/ARCHITEKTUR.md', 'docs/TESTEN.md', 'docs/EINRICHTUNG.md'])
     assert.ok(fs.existsSync(path.join(wurzel, datei)), datei + ' fehlt');
@@ -221,6 +249,16 @@ test('Paketvorlage und Regeln nennen die Abschnitte des Paket-Standards', () => 
   const regeln = lies('docs/ZUSAMMENARBEIT.md');
   for (const name of paketStandard.abschnitte) assert.ok(regeln.includes(name), 'docs/ZUSAMMENARBEIT.md nennt den Abschnitt ' + name + ' nicht');
   for (const name of paketStandard.umsetzer) assert.ok(vorlage.includes(name), 'die Vorlage nennt den Umsetzer ' + name + ' nicht');
+});
+
+test('Die Leitung gibt nur reife Pakete frei: Maßstab, Abläufe und Probeleser passen zusammen', () => {
+  for (const datei of ['CLAUDE.md', 'docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md', '.claude/skills/lauf/SKILL.md', 'docs/PAKETVORLAGE.md'])
+    for (const stelle of ['„Reif für bereit“', 'PAKETVORLAGE.md']) if (datei !== 'docs/PAKETVORLAGE.md') assert.ok(lies(datei).includes(stelle), datei + ' nennt ' + stelle + ' nicht');
+  assert.match(lies('docs/PAKETVORLAGE.md'), /^## Reif für bereit$/m);
+  // Die Probelesung taugt nur, wenn sie mit dem Modell der Umsetzer geschieht und nichts ändern kann.
+  const kopf = name => /^---\n([\s\S]*?)\n---/.exec(lies('.claude/agents/' + name + '.md'))[1], feld = (name, f) => new RegExp('^' + f + ': (.+)$', 'm').exec(kopf(name))[1];
+  for (const f of ['model', 'effort']) assert.equal(feld('probeleser', f), feld('umsetzer', f), 'probeleser und umsetzer: ' + f);
+  assert.equal(feld('probeleser', 'tools'), 'Read, Grep, Glob');
 });
 
 test('Wer Dateien ändern darf, läuft mit Sonnet oder Opus', () => {
@@ -326,6 +364,16 @@ test('Die Umsetzung meldet erst nach der Gegenlesung an', () => {
     const lesung = text.search(/pr gegenlesung/), anmeldung = text.search(/pr anmelden/);
     assert.ok(lesung > 0 && anmeldung > lesung, name + ': erst pr gegenlesung, dann pr anmelden');
   }
+});
+
+test('Wer Pakete baut, lädt Ponytail, und das Paket hat dabei Vorrang', () => {
+  const pfad = '.claude/skills/ponytail/SKILL.md', skill = lies(pfad);
+  // Der Skill lädt sich erfahrungsgemäß nicht von selbst. Deshalb nennen ihn die Anweisungen der Umsetzung selbst. Prompt B verweist auf CLAUDE.md.
+  const wege = { 'CLAUDE.md': lies('CLAUDE.md').split('\n## Umsetzung\n')[1].split('\n## ')[0], lauf: lies('.claude/skills/lauf/SKILL.md').split('## 3. Umsetzung')[1].split('## 4.')[0], baumeister: lies('.claude/agents/baumeister.md'), umsetzer: lies('.claude/agents/umsetzer.md') };
+  for (const [name, text] of Object.entries(wege)) assert.ok(text.includes(pfad), name + ' nennt ' + pfad + ' nicht');
+  const vorspann = skill.split('\n# Ponytail\n')[0];
+  for (const stelle of ['dann das Paket, zuletzt Ponytail', 'Jeder Punkt des Pakets und seiner Abnahme ist verlangt', '`docs/GRAFIK.md`', 'Neues Verhalten bekommt einen Test', '`paket abgeben`'])
+    assert.ok(vorspann.includes(stelle), pfad + ': im Vorspann fehlt „' + stelle + '“');
 });
 
 test('Tests sprechen das Spiel nur über window.jettenburg an', () => {
