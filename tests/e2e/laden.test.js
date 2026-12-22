@@ -236,6 +236,8 @@ test('Agnes trägt genau eine gefaltete Haube', async () => {
     assert.ok(h.dreiecke < 6800, 'Dreiecke: ' + h.dreiecke);
   };
   await pruefe('zu Beginn');
+  // Die gemeinsame Seite ruht seit einem früheren Test. Sprechen geht nur im laufenden Spiel.
+  if (!await page.evaluate(() => jettenburg.zustand().playing)) await spiel.betreten();
   for (let n = 0; n < 2; n++) await spiel.sprichMit(0);
   await pruefe('nach zwei Gesprächen');
   assert.deepEqual(protokoll.fehler, []);

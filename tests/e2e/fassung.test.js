@@ -14,12 +14,19 @@ async function lies(kerne) {
   } finally { await spiel.schliessen(); }
 }
 
+// Die Haube von Agnes hat je Fassung ein eigenes Netz. Beide müssen passen.
+function pruefeHaube(h, ueber, unter) {
+  assert.ok(h.dreiecke > ueber && h.dreiecke < unter, 'Dreiecke der Haube von Agnes: ' + h.dreiecke);
+  assert.ok(Math.abs(h.breite - .254) <= .002, 'Breite: ' + h.breite);
+  assert.ok(h.schutz >= .053, 'die Brauen bleiben frei: ' + h.schutz);
+}
+
 test('mit acht gemeldeten Kernen baut das Spiel die volle Fassung', async () => {
   const f = await lies(8);
   assert.equal(f.kerne, 8);
   assert.equal(f.sparsam, false);
   assert.ok(f.schattenkarte > 1536, 'Schattenkarte: ' + f.schattenkarte);
-  assert.ok(f.haube.dreiecke > 2200 && f.haube.dreiecke < 6800, 'Dreiecke der Haube von Agnes: ' + f.haube.dreiecke);
+  pruefeHaube(f.haube, 2200, 6800);
   assert.equal(f.marke, 'gesetzt', 'vorab wirkt neben kerne');
 });
 
@@ -28,7 +35,6 @@ test('mit vier gemeldeten Kernen baut das Spiel die sparsame Fassung', async () 
   assert.equal(f.kerne, 4);
   assert.equal(f.sparsam, true);
   assert.equal(f.schattenkarte, 1536);
-  assert.ok(f.haube.dreiecke < 2200, 'Dreiecke der Haube von Agnes: ' + f.haube.dreiecke);
-  assert.ok(f.haube.schutz >= .053, 'die Brauen bleiben frei: ' + f.haube.schutz);
+  pruefeHaube(f.haube, 0, 2200);
   assert.equal(f.marke, 'gesetzt', 'vorab wirkt neben kerne');
 });

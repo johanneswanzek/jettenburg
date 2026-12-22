@@ -233,10 +233,10 @@ function schlaefen(hair,i){
  const tuft=piece(hair,g,mat,0,0,0);
  tuft.castShadow=false;tuft.renderOrder=1
 }
-// Agnes trägt ein eigenes Kopftuch: vorn einmal umgeschlagen, seitlich von Hand gerafft und zu einer Seite gelegt.
+// Agnes trägt ein eigenes Kopftuch: vorn einmal umgeschlagen, an der Schläfe in eine Falte gelegt, das Volumen zur linken Seite.
 // Maße in Millimetern im Raum des Kopfes, `width` steckt schon darin. Winkel a läuft von der Stirn (0) Richtung +x.
 function baeckerhaube(head){
- const cols=small?48:96,rows=small?20:32,back=2,cuff=small?7:12,gather=-1.1;
+ const per=small?2:3,rows=2+9*per,step=T.MathUtils.smoothstep;
  // Monotone Kubik durch Stützwerte im Abstand 1. `flat` legt den Stoff am Scheitel waagrecht auf.
  function curve(v,flat){
   const d=v.slice(1).map((y,k)=>y-v[k]),n=d.length;
@@ -246,86 +246,92 @@ function baeckerhaube(head){
    return v[k]+u*(m[k]+u*(3*d[k]-2*m[k]-m[k+1]+u*(m[k]+m[k+1]-2*d[k])))
   }
  }
- const frontY=curve([56,62,74,84,91,99,118,145,162,170],true),frontR=curve([129,138,136,127,124,126,114,87,52,0]);
- const sideY=curve([-41,-30,-12,14,24,34,78,119,152,170],true),sideR=curve([116,121,124,123,124,127,121,102,67,0]);
- // Im Nacken taucht der Saum in das Tuch aus resident() ein, Halbmesser dort 112 bis 113 mm.
- const napeR=curve([97,104,113,121,126,129,122,93,56,0]);
- const step=(lo,hi,x)=>{const u=clamp((x-lo)/(hi-lo),0,1);return u*u*(3-2*u)};
- // Spalten liegen an der Raffung dichter, damit die Falte dort überlappen kann.
- const angles=[0];
- for(let k=0;k<1440;k++)angles.push(angles[k]+1+2.5*Math.exp(-((((k+.5)/1440*tau-pi-gather)/.45)**2)));
- const angle=k=>{
-  const want=k/cols*angles[1440];let j=0;
-  while(j<1439&&angles[j+1]<want)j++;
-  return (j+(want-angles[j])/(angles[j+1]-angles[j]))/1440*tau-pi
- };
- const pos=[],shades=[],uv=[],idx=[],line=cols+1;
- const columns=Array.from({length:line},(_,k)=>angle(k));
+ const frontY=curve([56,62,74,84,91,99,118,145,162,170],true),frontR=curve([126,133,133,127,124,126,114,87,52,0]);
+ const sideY=curve([-41,-30,-12,14,24,34,78,119,152,170],true),sideR=curve([119,122,124,123,124,127,121,102,67,0]);
+ const napeR=curve([119,120,121,123,123,123,115,89,47,0]),shift=curve([0,0,0,0,0,0,5,15,10,0]);
+ // Spalten je Viertel von hinten links bis hinten rechts, auf der Faltenseite dichter. [Winkel ohne Falte, mit Falte, Abstand, Helligkeit]
+ // Die Quetschfalte bekommt acht eigene: vor, unter sich zurück und wieder vor. Je Zeile Weg, Abstand und Helligkeit.
+ const cols=[],pleat=-pi/4,lap=[[4,3.8,1],[9,4,1],[10.5,3.2,.9],[9.5,2.2,.35],[4,1.8,.3],[-1.5,1.3,.3],[-2.4,.5,.3],[0,0,.3]];
+ (small?[9,14,9,8]:[18,34,20,16]).forEach((n,q)=>{
+  for(let k=0;k<n;k++){
+   const a=(q-2+k/n)*pi/2,b=a-pleat;
+   cols.push([a,a,b>0?0:3.6*Math.exp(b*8),b>0?1-.8*Math.exp(-((b/.17)**2)):1]);
+   if(b===0)lap.forEach(([way,lift,tone],m)=>cols.push([a+(m+1)/9*pi/2/n,a+way*.008,lift,tone]))
+  }
+ });
+ cols.push([pi,pi,0,1]);
+ const pos=[],shades=[],uv=[],hem=[],around=[],idx=[],line=cols.length;
  for(let j=0;j<=rows;j++){
-  const n=j-back,p=n<0?0:n<cuff?n/cuff*4:4+(n-cuff)/(rows-back-cuff)*5;
-  for(const a of columns){
-   const c=cos(a),front=smoothHat(c);
-   let y=sideY(p)+(frontY(p)-sideY(p))*front,rx=sideR(p),rz=c<0?napeR(p):frontR(p);
-   if(c<0)rx+=(napeR(p)-rx)*step(0,.8,-c);
-   // Fünf breite Falten fächern von der Raffung zum Scheitel, die Richtung um die Raffung ist die Phase.
-   const across=(a-gather)*118,up=Math.max(0,y-frontY(4)*front-sideY(4)*(1-front));
-   const reach=dist(across,up),phase=(Math.atan2(up,across)-.1)/2.2*5;
-   const fade=step(4,4.7,p)*(1-step(7.6,9,p))*(1-step(1.2,1.55,Math.abs(a)))*(1-Math.exp(-((across-130)**2)/1400-up*up/400));
-   const wave=Math.sqrt(.5+.5*cos(phase*tau+.7*sin(phase*tau)));
-   const fold=(2+4*step(5,45,reach))*fade,crease=fold*(1-wave);
-   // Die gelegte Stirnfalte: Der Stoff läuft vor, unter sich zurück und wieder vor.
-   const q=(a-gather)/.075,lap=q*Math.exp(-q*q)*(1-step(4,5.6,p));
-   const lean=.3*(1-step(0,4,p))*Math.exp(-(((a-gather)/.42)**2));
-   const at=a+lean-.19*lap,r=-crease-8*lap;
-   const shift=12*step(5,6.8,p)*(1-step(7.2,9,p));
-   let x=(rx+r)*sin(at)+shift,z=(rz+r)*cos(at)-15;
-   if(n<0){x-=(3-n*.5)*sin(at);z-=(3-n*.5)*cos(at);y+=-7*(n+1)}
-   pos.push(x*.001,y*.001,z*.001);
-   const s=clamp(1-.075*crease-.62*Math.max(0,lap)-.34*Math.exp(-(((p-4)*1.7)**2))*Math.max(front,.35)*step(-.5,.1,c)-(n<0?.45:0),.2,1);
+  const p=Math.max(0,j-2)/per,hold=1-step(p,4,7),apart=1-step(p,5.5,7),loose=1-step(p,3,6);
+  for(const [flat,laid,lift,tone] of cols){
+   const a=flat+(laid-flat)*hold,c=cos(a),front=smoothHat(c);
+   // Fünf flache Mulden vom Umschlag zum Scheitel.
+   let dent=0;
+   const t=clamp((p-4)/4,0,1);
+   [4,6.6,8,5.3,2.6].forEach((deep,k)=>{
+    const from=-1.25+.1*k,way=(a-from-(-1.5+.675*k-from)*t)*sideR(p);
+    dent+=deep*sin(pi*t)*Math.exp(-((way/9.6)**2))
+   });
+   // Von Hand gelegt: Der Rand liegt nicht überall gleich hoch und vorn nicht überall gleich dicht an. Seitlich und hinten
+   // bleibt er außen am Nackentuch.
+   const r=lift*apart-dent+front*loose*2.4*sin(4*a-.6)-(j<2?laid===flat?1+2*front:1:0);
+   const y=sideY(p)+(frontY(p)-sideY(p))*front+loose*(1.5+4*cos(3*a-.5)+2.5*cos(5*a-.4))+3*sin(4*a+.5)*Math.exp(-(((p-4)/1.3)**2))-.7*lift*apart+(j?0:8);
+   pos.push(((sideR(p)+r)*sin(a)+shift(p)*Math.max(0,sin(a)))*.001,y*.001,(((c<0?napeR:frontR)(p)+r)*c-15)*.001);
+   const s=(1+(tone-1)*hold)*(1-.06*dent)*(1-.3*Math.exp(-(((p-4)*1.7)**2)))*(j<2?.55:1);
    shades.push(s,s*(.94+.06*s),s*(.86+.14*s))
   }
  }
- // Karte entlang des Stoffwegs, 0,25 m je Wiederholung. Rundum genau drei, sonst springt das Gewebe an der hinteren Naht.
- const point=(j,k)=>V().fromArray(pos,(j*line+k)*3),length=[0];
- for(let k=1;k<=cols;k++)length.push(length[k-1]+point(back+2,k).distanceTo(point(back+2,k-1)));
- for(let j=0;j<=rows;j++)for(let k=0;k<=cols;k++){
+ // Stoffwege in Metern: `saum` ab der Unterkante nach oben, `laenge` um den Kopf, dort mit ganzer Zahl von Strichen.
+ const last=line-1,way=(a,b)=>V().fromArray(pos,a*3).distanceTo(V().fromArray(pos,b*3)),length=[0];
+ for(let k=1;k<line;k++)length.push(length[k-1]+way((2+per)*line+k,(2+per)*line+k-1));
+ const whole=Math.round(length[last]/.014)*.014;
+ for(let j=0;j<=rows;j++)for(let k=0;k<line;k++){
   const at=j*line+k;
-  // Hinter den Schläfen läuft der Streifen über den Saum aus, sonst schiene er innen am Nackentuch durch.
-  uv.push(length[k]/length[cols]*3,.1*step(.2,.6,-cos(columns[k])));
+  hem.push(j<2?[-.011,-.003][j]:j===2?0:hem[at-line]+way(at,at-line));
+  around.push(length[k]/length[last]*whole);
+  // Rundum genau drei Wiederholungen, sonst springt das Gewebe an der hinteren Naht.
+  uv.push(length[k]/length[last]*3,hem[at]*4);
   if(j&&k)idx.push(at-line-1,at-line,at,at-line-1,at,at-1)
  }
- for(let k=0;k<=cols;k++){
-  for(let j=back+1;j<=rows;j++)uv[(j*line+k)*2+1]=uv[((j-1)*line+k)*2+1]+point(j,k).distanceTo(point(j-1,k))/.25;
-  for(let j=back-1;j>=0;j--)uv[(j*line+k)*2+1]=uv[((j+1)*line+k)*2+1]-point(j,k).distanceTo(point(j+1,k))/.25
- }
  const geo=new T.BufferGeometry();
- for(const [key,data,size] of [['position',pos,3],['uv',uv,2],['color',shades,3]])geo.setAttribute(key,new T.Float32BufferAttribute(data,size));
+ for(const [key,data,size] of [['position',pos,3],['uv',uv,2],['color',shades,3],['saum',hem,1],['laenge',around,1]])geo.setAttribute(key,new T.Float32BufferAttribute(data,size));
  geo.setIndex(idx);geo.computeVertexNormals();
  const normal=geo.attributes.normal;
  for(let j=0;j<=rows;j++){
-  const a=j*line,b=a+cols,m=j===rows?V(0,1,0):V().fromBufferAttribute(normal,a).add(V().fromBufferAttribute(normal,b)).normalize();
-  if(j===rows)for(let k=0;k<=cols;k++)normal.setXYZ(a+k,0,1,0);
-  normal.setXYZ(a,m.x,m.y,m.z);normal.setXYZ(b,m.x,m.y,m.z)
+  const a=j*line,b=a+last,m=V().fromBufferAttribute(normal,a).add(V().fromBufferAttribute(normal,b)).normalize();
+  if(j===rows)for(let k=0;k<line;k++)normal.setXYZ(a+k,0,1,0);
+  else for(const k of [a,b])normal.setXYZ(k,m.x,m.y,m.z)
  }
- // Leinwandbindung mit ungleich dicken Fäden. Der Webstreifen liegt 9 bis 16 mm vom Umschlag, dahinter eine unterbrochene Linie.
+ // Leinwandbindung mit ungleich dicken Fäden, dicke Fäden sind heller und glatter.
  let seed=262;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const warp=Array.from({length:256},random),weft=Array.from({length:256},random),rough=new Uint8ClampedArray(512*512*4);
  const paint=(g,fill)=>{const image=g.createImageData(512,512);fill(image.data);g.putImageData(image,0,0)};
  const map=canvas(512,512,g=>paint(g,data=>{
   for(let y=0;y<512;y++)for(let x=0;x<512;x++){
-   const u=x>>1,v=y>>1,over=(u+v)%2,mm=(511.5-y)/512*250,at=(y*512+x)*4;
+   const u=x>>1,v=y>>1,over=(u+v)%2,at=(y*512+x)*4;
    const thread=clamp(.5+.62*((over?warp[u]:weft[v])-.5)+(over?.09:-.09)+.12*(random()-.5)+.05*sin(x/512*tau*2+2*sin(y/512*tau)),0,1);
-   const band=mm>9&&mm<16||mm>19&&mm<21&&x%32<21;
-   const tone=band?[104+38*thread,46+24*thread,32+20*thread]:[188+50*thread,177+50*thread,151+50*thread];
-   data.set([...tone,255],at);
+   data.set([188+50*thread,177+50*thread,151+50*thread,255],at);
    rough.fill(255*(.94-.2*thread),at,at+4);rough[at+3]=255
   }
  }));
  const roughnessMap=canvas(512,512,g=>paint(g,data=>data.set(rough)));
  map.colorSpace=T.SRGBColorSpace;
- for(const m of [map,roughnessMap]){m.wrapS=T.RepeatWrapping;m.wrapT=T.MirroredRepeatWrapping;m.anisotropy=small?2:6}
+ for(const m of [map,roughnessMap]){m.wrapS=m.wrapT=T.RepeatWrapping;m.anisotropy=small?2:6}
  const mat=new T.MeshStandardMaterial({map,roughnessMap,normalMap:linen,normalScale:new T.Vector2(.41,.41),color:new T.Color(1,.95,.84),vertexColors:true,side:T.DoubleSide});
+ // Webstreifen 9 bis 16 mm über dem Saum, darüber eine Linie mit 8 mm Strich und 6 mm Lücke. In der Karte käme er am Scheitel wieder.
+ mat.customProgramCacheKey=()=>'baeckerhaube';
+ mat.onBeforeCompile=s=>{
+  s.uniforms.webfarbe={value:C(0x7a3b26)};
+  s.vertexShader='attribute float saum,laenge;varying vec2 stoffweg;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n stoffweg=vec2(laenge,saum)*1000.;');
+  s.fragmentShader='uniform vec3 webfarbe;varying vec2 stoffweg;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  vec2 weich=max(fwidth(stoffweg),.01)*.5;
+  vec3 mitte=vec3(abs(stoffweg.y-12.5),abs(stoffweg.y-20.),abs(mod(stoffweg.x,14.)-7.)),halb=vec3(3.5,1.,4.),rand=weich.yyx;
+  vec3 web=1.-smoothstep(halb-rand,halb+rand,mitte);
+  float strich=web.y*web.z*(1.-smoothstep(1.,1.5,weich.y));
+  // Der Fadenwechsel der Karte bleibt sichtbar, 1.7 gleicht ihre mittlere Helligkeit aus.
+  diffuseColor.rgb=mix(diffuseColor.rgb,webfarbe*vColor.rgb*sampledDiffuseColor.g*1.7,max(web.x,strich));`)
+ };
  piece(head,geo,mat,0,0,0).name='baeckerhaube'
 }
 function besetzeKopf(head,i,man,width,eyes,brows){
