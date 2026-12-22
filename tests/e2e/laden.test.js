@@ -103,6 +103,20 @@ test('jedes Werkstück aus Blender ist gebaut', async () => {
   assert.deepEqual(protokoll.fehler, []);
 });
 
+test('Bachsteine: Normalen vollständig, Maße und Budget eingehalten', async () => {
+  const { page, protokoll } = spiel;
+  const { steine, sparsam } = await page.evaluate(() => ({ steine: jettenburg.bachsteine(), sparsam: jettenburg.fassung().sparsam }));
+  assert.equal(steine.length, 6, 'drei große und drei kleine Formen');
+  for (const [i, s] of steine.entries()) {
+    const gross = i < 3, name = (gross ? 'großer' : 'kleiner') + ' Stein ' + (i % 3 + 1);
+    assert.equal(s.dreiecke, gross ? (sparsam ? 80 : 180) : (sparsam ? 20 : 80), name + ': Dreiecke');
+    assert.ok(Math.abs(s.normaleMin - 1) <= .001 && Math.abs(s.normaleMax - 1) <= .001, name + ': Normalen der Länge 1, sind ' + s.normaleMin + ' bis ' + s.normaleMax);
+    assert.ok(s.radiusMin >= .7 && s.radiusMax <= 1.3, name + ': Radien ' + s.radiusMin + ' bis ' + s.radiusMax);
+    assert.equal(s.sicht, gross ? 120 : 45, name + ': Sichtweite');
+  }
+  assert.deepEqual(protokoll.fehler, []);
+});
+
 test('Laufbrunnen: Wellen laufen vom Auftreffpunkt des Strahls aus und halten bei Pause an', async () => {
   const { page, protokoll } = spiel;
   assert.ok(await page.evaluate(() => jettenburg.laufwasser()), 'das Wasser am Laufbrunnen steht still: kein Strahl und keine Welle, die sich bewegen');
@@ -215,7 +229,7 @@ test('Blickrichtung bleibt nach dem Betreten und nach jeder Rückkehr aus der Pa
 });
 
 test('Testschnittstelle liefert einfache Daten', async () => {
-  const d = await spiel.page.evaluate(() => JSON.parse(JSON.stringify({ z: jettenburg.zustand(), p: jettenburg.personen(), a: jettenburg.auftraege(), o: jettenburg.orte() })));
+  const d = await spiel.page.evaluate(() => JSON.parse(JSON.stringify({ z: jettenburg.zustand(), p: jettenburg.personen(), a: jettenburg.auftraege(), o: jettenburg.orte(), b: jettenburg.bachsteine() })));
   assert.equal(typeof d.z.stage, 'number');
   assert.equal(typeof d.z.playing, 'boolean');
   assert.equal(typeof d.z.kapitel, 'string');
@@ -223,6 +237,7 @@ test('Testschnittstelle liefert einfache Daten', async () => {
   assert.ok(d.p.every(p => typeof p.name === 'string' && Number.isFinite(p.x) && Number.isFinite(p.z)));
   assert.equal(d.a.aufgaben.length, 11, 'elf Aufgabentexte');
   assert.ok(d.o.length >= 5);
+  assert.ok(d.b.every(s => Object.values(s).every(Number.isFinite)));
 });
 
 test('Baumkronen: Zweige zeigen nach außen, am Ochsen stehen volle Kronen', async () => {

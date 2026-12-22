@@ -66,6 +66,11 @@ window.jettenburg={
   besuche:i=>visit(i),
   werkstuecke:()=>Object.keys(WERKSTUECKE).map(name=>({name,teile:(assets[name]||[]).length,
     karten:(assets[name]||[]).reduce((n,[,m])=>n+[m.map,m.normalMap,m.aoMap,m.roughnessMap].filter(Boolean).length,0)})),
+  bachsteine:()=>[...bachsteine,...kiesel].map(g=>{
+    const laengen=k=>{const a=g.attributes[k];return Array.from({length:a.count},(_,i)=>dist(a.getX(i),a.getY(i),a.getZ(i)))};
+    const n=laengen('normal'),r=laengen('position');
+    return {dreiecke:n.length/3,normaleMin:Math.min(...n),normaleMax:Math.max(...n),radiusMin:Math.min(...r),radiusMax:Math.max(...r),sicht:g.userData.range};
+  }),
   laufwasser:()=>{
     if(!laufwasser)return null;
     const {strahl,spiegel,mitte,wellen}=laufwasser,{x,y,z}=strahl.position;
