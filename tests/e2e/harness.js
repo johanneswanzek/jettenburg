@@ -16,15 +16,24 @@ const ARGUMENTE = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe
 
 // `abfrage` hängt einen Abfrageteil an die Adresse, etwa '?licht=abend'.
 // `vorab` ist ein Skript, das vor jedem Laden der Seite im Browser läuft, etwa um einen Spielstand unterzuschieben.
-async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1, vorab = null, abfrage = '' } = {}) {
-  const { chromium } = ladePlaywright();
-  const web = await starte();
+async function oeffneSpiel({ starteServer = starte, browserTyp = ladePlaywright().chromium, ...optionen } = {}) {
+  const web = await starteServer();
   let browser;
-  try { browser = await chromium.launch({ args: ARGUMENTE }); } catch (fehler) {
-    const fest = '/opt/pw-browsers/chromium';
-    if (!fs.existsSync(fest)) { await web.stop(); throw fehler; }
-    browser = await chromium.launch({ args: ARGUMENTE, executablePath: fest });
+  try {
+    try { browser = await browserTyp.launch({ args: ARGUMENTE }); } catch (fehler) {
+      const fest = '/opt/pw-browsers/chromium';
+      if (!fs.existsSync(fest)) throw fehler;
+      browser = await browserTyp.launch({ args: ARGUMENTE, executablePath: fest });
+    }
+    return await ladeSpiel(browser, web, optionen);
+  } catch (fehler) {
+    try { await browser?.close(); } catch { /* Server trotzdem stoppen */ }
+    try { await web.stop(); } catch { /* Startfehler beibehalten */ }
+    throw fehler;
   }
+}
+
+async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = false, dpr = 1, vorab = null, abfrage = '' }) {
   const context = await browser.newContext({
     viewport: { width: breite, height: hoehe }, deviceScaleFactor: dpr,
     ...(mobil ? { hasTouch: true, isMobile: true } : {})
@@ -64,7 +73,7 @@ async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1, 
     async schliessen() {
       const ordner = process.env.JETTENBURG_BILDER;
       if (ordner) try { fs.mkdirSync(ordner, { recursive: true }); await page.screenshot({ path: ordner + '/' + Date.now() + '.png' }); } catch { /* Bild ist nur Beigabe */ }
-      await browser.close(); await web.stop();
+      try { await browser.close(); } finally { await web.stop(); }
     },
     // Betritt das Dorf wie ein Klick auf „Dorf betreten“.
     async betreten() {
