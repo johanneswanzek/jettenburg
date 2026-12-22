@@ -130,6 +130,7 @@ function flush(){
   let m=new T.InstancedMesh(geo,mat,data.length);
   for(let i=0;i<data.length;i++){m.setMatrixAt(i,data[i][0]);m.setColorAt(i,data[i][1])}
   m.castShadow=region!=='far'&&region!=='meadow'&&region!=='horizon';m.receiveShadow=true;m.computeBoundingSphere();scene.add(m);
+  if(mat===leaf)m.customDepthMaterial=laubSchatten;
   let cutoff=geo.userData.range||({far:205,tree:185,trim:70,stud:112,detail:45}[region])||(region==='meadow'?56:(region==='leaf'?89:0));
   if(cutoff){
    const blocks=new Map();
@@ -165,11 +166,11 @@ function ground(){
   }
  });mask.flipY=false;
  let earth=tex('brown_mud_dry'),en=tex('brown_mud_dry_n',true);
- let dirt=tex('stony_dirt_path'),grass=tex('grass_ground'),dn=tex('stony_dirt_path_n',true),gn=tex('grass_ground_n',true),cob=tex('cobblestone_floor_05');
+ let dirt=tex('stony_dirt_path'),grass=tex('grass_ground'),dn=tex('stony_dirt_path_n',true),gn=tex('grass_ground_n',true),cob=tex('cobblestone_floor_05'),cn=tex('cobblestone_floor_05_n',true);
  const mat=new T.MeshStandardMaterial({map:grass,normalMap:gn,roughness:.95,normalScale:new T.Vector2(.56,.56)});
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{earth:{value:earth},en:{value:en},contact:{value:contact},dirt:{value:dirt},mask:{value:mask},dn:{value:dn},cob:{value:cob}});
-  s.fragmentShader='uniform sampler2D dirt,mask,dn,cob,contact,earth,en;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+  Object.assign(s.uniforms,{earth:{value:earth},en:{value:en},contact:{value:contact},dirt:{value:dirt},mask:{value:mask},dn:{value:dn},cob:{value:cob},cn:{value:cn}});
+  s.fragmentShader='uniform sampler2D dirt,mask,dn,cob,cn,contact,earth,en;\n'+s.fragmentShader.replace('#include <map_fragment>',`
   vec2 p=vMapUv;
   vec3 meadow=texture2D(map,p/4.).rgb;
   float noise=texture2D(map,p/21.).r;
@@ -198,7 +199,7 @@ function ground(){
   soil*=.94+.28*texture2D(earth,p/1.76).r;
   diffuseColor.rgb*=mix(meadow*vec3(.99,1.11,.67),soil,path)*(.675+noise*1.72)*texture2D(contact,vec2(.5,.36666667)+p/600.).r;
   `).replace('#include <normal_fragment_maps>',`
-  vec3 mapN=mix(texture2D(normalMap,p/4.).xyz,mix(texture2D(dn,p/3.5).xyz,texture2D(en,p/4.5).xyz,.76),path)*2.-1.;
+  vec3 mapN=mix(texture2D(normalMap,p/4.).xyz,mix(mix(texture2D(dn,p/3.5).xyz,texture2D(en,p/4.5).xyz,.76),texture2D(cn,p/4.).xyz,plaza*.74),path)*2.-1.;
   mapN.xy*=normalScale;normal=normalize(tbn*mapN);
   `)
  };
@@ -354,13 +355,21 @@ function winds(m,amount){
 }
 const leaf=new T.MeshLambertMaterial({map:foliageTexture(),side:T.DoubleSide,alphaTest:.47});
 winds(leaf,'0.04');
+// Ausschnitt der Laubkarte, für Bild und Schatten derselbe.
+const LAUBSCHNITT='{float t=length(vMapUv-vec2(.5,.5));float lu=sin(vMapUv.x*23.+vMapUv.y*7.)*sin(vMapUv.y*19.-vMapUv.x*11.);diffuseColor.a*=1.-smoothstep(.36,.5,t+.05*lu);diffuseColor.rgb*=mix(.42,1.25,smoothstep(.12,.85,vMapUv.y))*(1.-.28*lu);}\n#include <alphatest_fragment>';
 // Laub wird nach der Richtung seines Zweigs beleuchtet (lokale Hochachse der Karte), nicht nach der Kartenfläche.
 // So hat die Krone eine Licht- und eine Schattenseite. Der runde Ausschnitt nimmt der Karte den geraden Rand.
 {const wind=leaf.onBeforeCompile;
 leaf.onBeforeCompile=s=>{wind(s);
  s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n objectNormal=normalize(vec3(0.,1.,0.)+objectNormal*.3);');
- s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal*=faceDirection;\n#endif').replace('#include <alphatest_fragment>','diffuseColor.a*=1.-smoothstep(.4,.54,length(vMapUv-vec2(.5,.56)));\n#include <alphatest_fragment>')};
+ s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal*=faceDirection;\n#endif').replace('#include <alphatest_fragment>',LAUBSCHNITT)};
 leaf.customProgramCacheKey=()=>'laub'}
+// Der Schatten braucht denselben Wind und denselben Ausschnitt, sonst wirft die ganze Karte Schatten.
+const laubSchatten=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
+winds(laubSchatten,'0.04');
+{const wind=laubSchatten.onBeforeCompile;
+laubSchatten.onBeforeCompile=s=>{wind(s);s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>',LAUBSCHNITT)};
+laubSchatten.customProgramCacheKey=()=>'laubSchatten'}
 function flora(){
  for(let [x,z,h] of [[-51,-6.8,11],[-49,-31,10],[-34,-17,8],[-36.9,19,10.6],[-31,36,9.4],[-20,52,10.3],[-.64,47.87,8.2],[1.68,22.26,9.4],[-1.4,8.86,7.89],[-24.99,-39.62,9.3],[-61,-20,9],[-36,24,12],[11,8,7],[30,22,10],[-29,-45,10],[4,-33,12]])if(!intersects(x,z,.33)&&!onRoad(x,z,-.75))greenery(x,z,h);
  for(let [x,z] of KAT.trees)if(!intersects(x,z,.45)&&!onRoad(x,z,-.38))greenery(x,z,range(5.5,10));
