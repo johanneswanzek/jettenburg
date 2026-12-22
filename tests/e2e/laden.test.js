@@ -305,6 +305,24 @@ test('Testschnittstelle liefert einfache Daten', async () => {
   assert.ok(d.b.every(s => Object.values(s).every(Number.isFinite)));
 });
 
+test('Agnes trägt genau eine gefaltete Haube', async () => {
+  const { page, protokoll } = spiel;
+  const pruefe = async wann => {
+    const h = await page.evaluate(() => jettenburg.haube());
+    assert.equal(h.agnes, 1, 'Hauben bei Agnes ' + wann);
+    assert.equal(h.elsbeth, 0, 'Hauben bei Elsbeth ' + wann);
+    assert.ok(Math.abs(h.breite - .254) <= .002, 'Breite: ' + h.breite);
+    assert.ok(h.schutz >= .053, 'die Brauen bleiben frei: ' + h.schutz);
+    assert.ok(h.dreiecke < 6800, 'Dreiecke: ' + h.dreiecke);
+  };
+  await pruefe('zu Beginn');
+  // Die gemeinsame Seite ruht seit einem früheren Test. Sprechen geht nur im laufenden Spiel.
+  if (!await page.evaluate(() => jettenburg.zustand().playing)) await spiel.betreten();
+  for (let n = 0; n < 2; n++) await spiel.sprichMit(0);
+  await pruefe('nach zwei Gesprächen');
+  assert.deepEqual(protokoll.fehler, []);
+});
+
 test('Baumkronen: Zweige zeigen nach außen, am Ochsen stehen volle Kronen', async () => {
   const { page, protokoll } = spiel;
   const b = await page.evaluate(() => jettenburg.baeume());
