@@ -440,13 +440,14 @@ function waehrendAbwesenheitsPruefung(a, nummer, tue) {
   };
   return sprung;
 }
-// Ein grundsätzlich zulässiger Selbst-Merge nach E-012, in den tue hineinplatzt. Der PR muss danach unberührt sein.
-const mitEinsprung = (tue, status, muster) => mitWelt(async ({ a, agent }) => {
-  a.letzterBeitrag('chatgpt', 4);
-  const pr = eigenerPr(a, { angemeldet: 4, hoch: true });
+// Ein grundsätzlich zulässiger Selbst-Merge, in den tue hineinplatzt. Der PR muss danach unberührt sein. Ohne weitere Angaben gilt E-012.
+const mitEinsprung = (tue, status, muster, { stille = 4, angemeldet = 4, hoch = true, art = '--selbst', mainCi = 'gruen' } = {}) => mitWelt(async ({ a, agent }) => {
+  a.letzterBeitrag('chatgpt', stille);
+  a.setzeMainCi(mainCi);
+  const pr = eigenerPr(a, { angemeldet, hoch });
   let labels;
   const sprung = waehrendAbwesenheitsPruefung(a, pr.nummer, () => { tue(a, pr); labels = a.labels(pr.nummer); });
-  const r = await agent(['pr', 'mergen', pr.nummer, '--selbst']);
+  const r = await agent(['pr', 'mergen', pr.nummer, art]);
   assert.equal(sprung.anzahl, 1, 'der Einsprung hat stattgefunden');
   assert.deepEqual(schreibend(a).map(s => s.methode + ' ' + s.pfad), [], 'kein Kommentar, kein Merge-PUT, kein Aufräumen');
   erwarte(r, status, muster);
@@ -462,6 +463,21 @@ test('pr mergen, E-012: Stopp während Abwesenheitsprüfung hält den Merge an',
 
 test('pr mergen, E-012: Pause nach erster Prüfung hält den Merge an', () =>
   mitEinsprung(a => a.setzePause(), 4, /PAUSE: Es wird nichts gemergt/));
+
+test('pr mergen: Stopp und Pause halten den Merge auch an, wenn ChatGPT anwesend ist, mit --selbst nach voller Wartezeit und mit --notfall', async () => {
+  for (const fall of [{ stille: 0.5, angemeldet: 7, hoch: false }, { stille: 0.5, angemeldet: 1, hoch: false, art: '--notfall', mainCi: 'rot' }]) {
+    await mitEinsprung((a, pr) => a.kommentar(pr.nummer, konfig.eigentuemer, 'Stopp'), 1, /Der Eigentümer hat in diesem PR geschrieben/, fall);
+    await mitEinsprung(a => a.setzePause(), 4, /PAUSE: Es wird nichts gemergt/, fall);
+    // Gegenprobe: Ohne Stopp ist derselbe Merge zulässig.
+    await mitWelt(async ({ a, agent }) => {
+      a.letzterBeitrag('chatgpt', fall.stille);
+      a.setzeMainCi(fall.mainCi || 'gruen');
+      const pr = eigenerPr(a, fall);
+      erwarte(await agent(['pr', 'mergen', pr.nummer, fall.art || '--selbst']), 0);
+      assert.deepEqual(a.merges.map(m => m.nummer), [pr.nummer]);
+    });
+  }
+});
 
 test('pr mergen, E-012: Kopf oder CI geändert, während die Abwesenheit geprüft wird', async () => {
   await mitEinsprung((a, pr) => a.pruefung(pr.sha, 'rot'), 1, /CI ist rot/);
