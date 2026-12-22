@@ -278,7 +278,7 @@ function leseUrteile(kommentare, ki, eigentuemer) {
   };
 }
 
-// Änderungen an CI, Merge-Regeln und Auslieferung sind immer risiko:hoch. Wer die Regeln ändert, mergt das nicht selbst.
+// Änderungen an CI, Merge-Regeln und Auslieferung sind immer risiko:hoch. Solche PRs warten länger und sind von --notfall ausgeschlossen.
 // Dasselbe gilt für PRs, die Testdateien löschen. dateien: [{ name, entfernt }].
 const beruehrtRegeln = (dateien, konfig) => dateien.some(d =>
   konfig.risikoPfade.some(p => d.name === p || (p.endsWith('/') && d.name.startsWith(p))) || (d.entfernt && d.name.startsWith('tests/')));

@@ -164,6 +164,11 @@ test('Eigenprüfung und Erfinder-Pakete (E-014, E-015): Stellgrößen, Tabellen 
     assert.doesNotMatch(lies(datei), /Review macht ChatGPT|ChatGPT prüft nach|falls ChatGPT nicht prüft/, datei + ' erwartet noch ein Review oder eine Nachprüfung von ChatGPT');
   }
   assert.match(lies('docs/PAKETVORLAGE.md'), /^## Erfinder-Paket für ChatGPT\n[^#]*höchstens ein offenes Paket zugleich[^#]*E-015[^#]*werkstatt\/prototypen\/<name>\//m, 'docs/PAKETVORLAGE.md');
+  // An ChatGPT gehen nur Erfinder-Pakete. Ein Beispiel für gewöhnliche Pakete darf nicht dorthin zeigen, sonst bleiben sie liegen.
+  for (const datei of ['AGENTS.md', 'CLAUDE.md', 'docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md', '.claude/skills/lauf/SKILL.md', '.claude/skills/spieltest/SKILL.md'])
+    assert.doesNotMatch(lies(datei), /--fuer chatgpt|Gestaltung und Inhalt gehen an/, datei + ' weist ChatGPT gewöhnliche Pakete zu');
+  for (const datei of ['docs/ZIELE.md', '.github/pull_request_template.md'])
+    assert.doesNotMatch(lies(datei), /Die andere KI prüft|solange von der anderen KI|die andere KI besonders/, datei + ' erwartet noch ein Review der anderen KI');
   // Der alte Name des Labels steht nur noch dort, wo der Übergang erklärt wird.
   for (const datei of ['AGENTS.md', 'CLAUDE.md', 'README.md', ...liste('docs').filter(n => n.endsWith('.md') && n !== 'ENTSCHEIDUNGEN.md').map(n => 'docs/' + n), '.claude/skills/lauf/SKILL.md'])
     for (const zeile of lies(datei).split('\n').filter(z => z.includes('review:chatgpt'))) assert.match(zeile, /Übergang/, datei + ': ' + zeile.slice(0, 120));
