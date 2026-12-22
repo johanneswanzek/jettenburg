@@ -182,6 +182,136 @@ function handstueck(kind){
  }
  return root
 }
+// Konrads Laib in der Armbeuge des Spielers. Kamerameter: X nach rechts, Y nach oben, Z zum Auge.
+const laibNeigung=-.83;
+let tragelaib=null;
+// Leinen um den Laib: Es liegt an dessen Unterseite an, legt sich um den Rand der Kruste, wendet am Saum
+// und fällt außen gerafft unter den Bildrand.
+function tragetuch(brot){
+ const {root,surface,finish}=werkform();
+ const spalten=small?36:68,reihen=small?12:14,{position:ort,normal:normale}=brot.geometry.attributes;
+ const S=(a,b,x)=>T.MathUtils.smoothstep(x,a,b),mix=T.MathUtils.lerp;
+ const kippen=new T.Quaternion().setFromEuler(new T.Euler(laibNeigung)),zurueck=kippen.clone().invert(),mitte=V(.01,0,.102);
+ // Punkt auf der Kruste, f ist der Anteil des Wegs von der Mitte zum Umriss, ab ist der Abstand nach außen.
+ function kruste(a,f,ab){
+  const x=.146*f*cos(a),y=.094*f*Math.sign(sin(a))*Math.abs(sin(a))**.79,r=(1-(x/.146)**2)**.395;
+  const h=Math.sqrt(Math.max(0,r*r-(y/.094)**2));
+  return V(.01+x,y,.032+.078*h).add(V(x/.146**2,y/.094**2,h/.078).setLength(ab))
+ }
+ const bahnen=[];
+ for(let i=0;i<spalten;i++){
+  // Von vorn über rechts nach hinten.
+  const a=tau*i/spalten-pi/2,rechts=cos(a),vorn=-sin(a),bahn=[];
+  // Unterseite: Das Gitter des Brots läuft längs von Spitze zu Spitze, quer vom Boden (0 und 72) zur breitesten Stelle (18 und 54).
+  const k=Math.round(112*(Math.asin(clamp(rechts,-1,1))/pi+.5));
+  for(const q of [0,12,18]){
+   const n=(vorn>0?q:72-q)*113+k;
+   bahn.push(V(0,0,0).fromBufferAttribute(ort,n).addScaledVector(V(0,0,0).fromBufferAttribute(normale,n),-.0015))
+  }
+  const wurf=.55*sin(3*a+.7)+.3*sin(5*a+2.2)+.2*sin(8*a);
+  const saum=.875+.045*wurf-.05*S(.4,1,-rechts)+.03*S(.3,.9,vorn);
+  // Drei breite Quetschfalten vorn rechts, dazu flache Falten ringsum.
+  const vorne=S(-.35,.35,vorn),hinten=S(.2,.9,-vorn);
+  const falten=1.5*vorne*sin(5.6*a+1.1*wurf+.4)+(1-.6*vorne)*(.8*sin(9*a+2.4*wurf)+(small?0:.45*sin(14*a+2))),auf=Math.max(0,falten);
+  bahn.push(kruste(a,saum+.02,-.0015),kruste(a,saum,.0012+.0035*auf),kruste(a,saum+.014,.0038+.0035*auf));
+  bahn.push(kruste(a,mix(saum,1,.5),.0085+.0036*falten),kruste(a,1,.0145+.009*hinten+.0052*falten));
+  const seite=V(rechts*.8,-vorn,0).normalize(),rand=bahn[2];
+  bahn.push(V(rand.x,rand.y,.014).addScaledVector(seite,.018+.01*hinten+.0058*falten));
+  bahn.push(V(rand.x,rand.y,-.012-.01*S(.2,.8,vorn)).addScaledVector(seite,.02+.006*falten+.05*S(.3,.9,vorn)));
+  // Ab hier hängt der Stoff in Kamerametern nach unten und läuft auf den Griff unter dem Bildrand zu. Hinten endet er hinter dem Brot.
+  const fall=reihen-bahn.length,start=bahn[bahn.length-1].clone().sub(mitte).applyQuaternion(kippen),zug=S(-.5,.1,vorn);
+  for(let j=1;j<=fall;j++){
+   const w=j/fall,quetsch=.009*falten*zug;
+   bahn.push(V(mix(start.x,.13,.6*w**1.4*zug)+rechts*quetsch,mix(start.y,mix(start.y-.03,-.3,zug),w),start.z+quetsch+zug*.05*w).applyQuaternion(zurueck).add(mitte))
+  }
+  bahn.tal=.5*S(.3,-1.5,falten);bahnen.push(bahn)
+ }
+ surface(spalten,reihen-1,(u,v)=>{
+  const j=Math.round(v*(reihen-1)),bahn=bahnen[Math.round(u*spalten)%spalten],{x,y,z}=bahn[j];
+  // Dunkel in der Naht zum Brot und in den Tälern der Falten.
+  const c=C(0xd6c295).multiplyScalar(4.62*([.25,.25,.25,.3,.62,.94][j]??1-bahn.tal));
+  return [x,y,z,c]
+ });
+ finish({map:wool,normalMap:linen,normalScale:new T.Vector2(1.1,1.1)});
+ const tuch=root.children[0],{uv,normal}=tuch.geometry.attributes,breite=spalten+1;
+ // Gewebe zu 24 cm je Kachel, 2100 Pixel je Meter, dreimal um den Laib. Längs zählt der Weg auf dem Stoff ab dem Saum.
+ for(let i=0;i<=spalten;i++){
+  const bahn=bahnen[i%spalten];
+  for(let j=0,weg=0;j<reihen;j++){
+   if(j>4)weg+=bahn[j].distanceTo(bahn[j-1]);
+   uv.setXY(j*breite+i,3*i/spalten,weg/.24)
+  }
+ }
+ // Erste und letzte Spalte sind dieselbe Stelle des Stoffs.
+ for(let n=0;n<uv.count;n+=breite){
+  const m=V(0,0,0).fromBufferAttribute(normal,n).add(V(0,0,0).fromBufferAttribute(normal,n+spalten)).normalize();
+  for(const k of [n,n+spalten])normal.setXYZ(k,m.x,m.y,m.z)
+ }
+ // Webstreifen neben dem Saum, ein Abdruck von Mehl links vorn, wo der Laib aufdrückt, und Rauheit aus dem Gewebe, ohne weitere Karte.
+ tuch.material.customProgramCacheKey=()=>'tragetuch';
+ tuch.material.onBeforeCompile=s=>{
+  s.fragmentShader=FASSADE+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  float mehl=1.-smoothstep(.3,1.,length((vMapUv-vec2(2.5,.19))/vec2(.21,.15)));
+  mehl*=smoothstep(.30,.72,.55*fn(vMapUv*19.)+.45*fn(vMapUv*110.));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.84,.64)*vColor.r/2.9,.85*mehl);
+  float streifen=abs(vMapUv.y*.24-.011),weich=fwidth(streifen)+.0003;
+  diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.10,.06),1.-smoothstep(.0017-weich,.0017+weich,streifen));`)
+  .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.96,.72,smoothstep(.12,.25,sampledDiffuseColor.g));')
+ };
+ return tuch
+}
+// Aus einer Armlänge zeigt das Farbgitter des Brots Schlieren. Die Kruste wird deshalb je Bildpunkt gerechnet, in Metern des
+// Brots und mit denselben Schnitten wie in handstueck(0). Agnes' Brot behält seinen Stoff.
+function tragekruste(vorlage){
+ const m=vorlage.clone();
+ m.customProgramCacheKey=()=>'tragekruste';
+ m.onBeforeCompile=s=>{
+  s.vertexShader='varying vec3 teig;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n vBumpMapUv=position.xy*4.;teig=position;');
+  s.fragmentShader='varying vec3 teig;\n'+FASSADE+s.fragmentShader.replace('#include <color_fragment>',`
+  vec2 o=teig.xy-vec2(.01,0.);
+  float r=pow(max(.0001,1.-o.x*o.x/.021316),.395),winkel=asin(clamp(o.y/(.094*r),-1.,1.));
+  float welle=.42*sin(109.*o.x+90.*o.y)+.24*sin(196.*o.x-225.*o.y),d=9.;
+  for(int i=-1;i<2;i++)d=min(d,length(vec2((o.x-.055*float(i)-.31*o.y-.002*welle)/.012,winkel/1.26)));
+  float schnitt=exp(-1.52*d*d*d*d),grat=exp(-20.*(d-1.04)*(d-1.04));
+  float wolke=fn(o*34.+7.),fein=fn(o*170.),korn=fn(o*620.);
+  float hoch=clamp((teig.z-.032)/.078,0.,1.);
+  vec3 kruste=mix(vec3(.17,.045,.012),vec3(.60,.27,.066),clamp(.18+.55*wolke+.35*fein-.25*hoch+.12*welle,0.,1.));
+  float mehl=smoothstep(.45,.95,fn(o*vec2(46.,30.)+3.)*.75+korn*.2+.08*hoch)*.6;
+  kruste=mix(kruste,vec3(.80,.66,.45),mehl)*(1.-.75*grat)*(.82+.3*korn);
+  float ring=length((o-vec2(.092,.034))*vec2(1.,1.3))+.005*(fn(o*230.)-.5),blase=1.-smoothstep(.0045,.0095,ring);
+  kruste=mix(kruste*mix(.45,1.,smoothstep(.005,.018,ring)),vec3(.012,.007,.005),blase);
+  vec3 krume=vec3(.98,.58,.19)*(.70+.30*fn(o*vec2(420.,150.)))*(.8+.25*wolke);
+  diffuseColor.rgb=mix(kruste,krume,schnitt);`)
+  .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(mix(.58+.2*fein,.95,mehl*2.),.92,max(schnitt,blase));')
+ };
+ return m
+}
+function bereiteTragelaib(vorlage){
+ if(!vorlage)return;
+ const root=group(scene),lage=group(root),brot=vorlage.children[0].clone(),tuch=tragetuch(brot);
+ brot.material=tragekruste(brot.material);
+ lage.rotation.x=laibNeigung;
+ for(const m of [brot,tuch]){m.castShadow=false;m.position.set(-.01,0,-.102);lage.add(m)}
+ root.visible=false;tragelaib={root,lage,brot,tuch,q:1.16,von:1.16,ziel:null,zeit:0}
+}
+// Läuft nach der Kamera und den Anzeigen. q ist die Höhe des Laibs im Bild, 0 oben, 1 am unteren Rand.
+function trageLaib(dt){
+ const l=tragelaib;if(!l)return;
+ l.root.visible=stage===1&&!direct&&!film&&!cleanView;
+ if(!l.root.visible){l.q=1.16;l.ziel=null;return}
+ const ziel=!$('words').hidden||$('tip').textContent?1.16:!$('use').hidden||$('questScroll')?.95:.9;
+ if(ziel!==l.ziel){l.dauer=l.ziel===null?.38:.18;l.von=l.q;l.ziel=ziel;l.zeit=0}
+ l.zeit+=dt;l.q=still.matches?ziel:T.MathUtils.lerp(l.von,ziel,sanft(l.zeit/l.dauer));
+ // Auf breiten Tastbildschirmen reicht die Aktionstaste bis an die Kruste.
+ if(mobile&&!$('use').hidden)l.q=Math.max(l.q,.95);
+ // Alles wird zum Auge hin verkleinert. Das Bild bleibt gleich, aber keine Wand kommt so nah.
+ const W=innerWidth,Hb=innerHeight,f=Hb/(2*Math.tan(cam.fov*pi/360)),d=.292*f/Math.min(.39*Hb,.36*W),k=.102/d;
+ const hub=still.matches?0:-.005*sin(stepClock*tau-.45)*Math.min(vel.length()/2,1);
+ l.lage.position.set(Math.min(.22*W,.52*Hb)*d/f,(.5-l.q)*Hb*d/f+hub,-d);
+ l.root.position.copy(cam.position);l.root.quaternion.copy(cam.quaternion);l.root.scale.setScalar(k);
+ // Die Stärke des Reliefs zählt in Weltmaß und schrumpft nicht von selbst mit. Das Tuch trägt eine Normalenkarte, die kein Maß hat.
+ l.brot.material.bumpScale=.0018*k
+}
 function bereiteWege(){
  const freiCache=new Map(),h=.52;
  function frei(x,z){
@@ -251,6 +381,7 @@ function bereiteWege(){
   }
  }
  const goods=[0,1,2].map(handstueck);
+ bereiteTragelaib(goods[0]);
  for(const v of villagers){
   v.touren=v.touren.map(p=>{
    const lengths=p.slice(1).map(([x,z],k)=>dist(x-p[k][0],z-p[k][1]));

@@ -40,7 +40,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `auftragsdaten.js` | Die Aufträge als Tabelle und die Gesprächsregel als reine Funktion ohne DOM | `AUFTRAEGE` `STUFEN` `PLAUDERN` `gespraechsSchritt` `folgeErreicht` |
 | `auftrag.js` | Auftragssystem, Hinweisrolle, Minikarte | `chapters` `questPeople` `errands` `questGoal` `interactSite` |
 | `gruen.js` · `wegweiser.js` | Baumkronen, Wegweiser an Kreuzungen | `begruenen` `wegweiser` |
-| `tagwerk.js` | Werkzeuge und Werkstücke, Wegfindung der Bewohner | `bereiteWege` `weg` `beiseite` |
+| `tagwerk.js` | Werkzeuge und Werkstücke, Wegfindung der Bewohner, Konrads Laib in der Armbeuge des Spielers (nur Stufe 1) | `bereiteWege` `weg` `beiseite` `trageLaib` |
 | `regie.js` | Gesprächskamera, Weiterschalten der Aufträge, Auftragsbuch, Schritt der Spielfigur | `startFilm` `fulfill` `journal` `walkStep` |
 | `spielstand.js` | Speicherform des Spielstands als reine Funktionen ohne DOM: packen, lesen, prüfen, migrieren | `STAND_SCHLUESSEL` `packeStand` `leseStand` `migriereStand` |
 | `schnittstelle.js` | `window.jettenburg`: dünne Durchgriffe für Browser-Tests und `tools/schnappschuss.js`, nur zu deren Gebrauch, das Spiel ruft sie nie | `jettenburg.zustand()` `versetze` `personen` `auftraege` `orte` |
@@ -74,7 +74,7 @@ Die [Werkstatt](../werkstatt/README.md) erzeugt alle acht Dateien aus dem Textbu
 
 ## Ablauf eines Bildes
 
-`loop()` in `spiel.js`: Zeit fortschreiben → Bewohner (`duty`) und Passanten (`belebeDorf`) → Bewegung der Spielfigur (`move`, `walkStep`) → Dialoge (`dialogue`) → Kamera im Gespräch (`shoot`) → Anzeige (`hud`, `miniKarte`) → Lautstärken (`volume`) → Bild (`paint`).
+`loop()` in `spiel.js`: Zeit fortschreiben → Bewohner (`duty`) und Passanten (`belebeDorf`) → Bewegung der Spielfigur (`move`, `walkStep`) → Dialoge (`dialogue`) → Kamera im Gespräch (`shoot`) → Anzeige (`hud`) → getragener Laib (`trageLaib`, braucht die fertige Kamera und Anzeige) → Minikarte (`miniKarte`) → Lautstärken (`volume`) → Bild (`paint`).
 
 ## Aufträge heute
 
@@ -164,5 +164,6 @@ Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg`
 - `auftraege()`: Aufgabentexte, Personen, Kapitel und Stationen je Stufe. `stationenSichtbar()`: Sichtbarkeit der Werkstücke.
 - `erreichbar()`: Flutfüllung vom Startpunkt aus. Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.
 - `orte()`: Sehenswürdigkeiten mit Ort und Hindernis-Prüfung. `besuche(i)`: springt zu einem Ort. `foto(an)`: Fotomodus. `statistik()`: ob Statisten angelegt sind.
+- `tragelaib()`: Laib in der Armbeuge: Sichtbarkeit, Lage nach der Hebebewegung (`.9` ist gehoben), Grenzen von Brot und Tuch in CSS-Pixeln, kleinste Tiefe und größter Abstand vom Auge in Metern.
 - `laufwasser()`: Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
 - `standSchluessel()`, `standWelt()`: Schlüssel und Weltangaben des Spielstands. `tonspuren()`: die Audioelemente.

@@ -34,6 +34,14 @@ const beobachteRolle = () => spiel.page.evaluate(() => {
   window.rollenwache.observe(document.getElementById('hud'), { childList: true });
 });
 const rolle = () => spiel.page.evaluate(() => window.rolle);
+// Wartet auf ein freies Bild mit gehobenem Laib: keine Hinweise mehr am unteren Rand, die Hebebewegung ist zu Ende.
+// Die Figur steht dafür abseits am Hollbach. Neben den Bewohnern hielten deren Gespräche und die Aktionstaste den Laib unten.
+const freierLaib = async () => {
+  await spiel.page.evaluate(() => jettenburg.versetze({ x: -119, z: 92, yaw: 0, pitch: 0 }));
+  await spiel.page.waitForFunction(() => { const l = jettenburg.tragelaib(); return l.sichtbar && l.lage === .9; }, null, { timeout: 120000 });
+  return spiel.page.evaluate(() => jettenburg.tragelaib());
+};
+const laibWeg = () => spiel.page.waitForFunction(() => !jettenburg.tragelaib().sichtbar);
 // Zählt Schreibvorgänge in den Speicher. Gilt bis zum nächsten Neuladen.
 const zaehleSchreiben = () => spiel.page.evaluate(() => {
   window.schreibvorgaenge = 0;
@@ -86,6 +94,22 @@ test('gespeichert wird beim Stufenwechsel und in ruhigen Abständen, nicht in je
   for (const [k, person] of [0, 2, 0, 3].entries()) {
     await spiel.sprichMit(person);
     assert.equal((await spiel.gespeichert()).progress.stage, k + 1, 'Stufe ' + (k + 1) + ' steht sofort im Speicher');
+    // Zwischen Agnes und Konrad liegt der Laib in der Armbeuge, im Foto nicht und nach der Übergabe nicht mehr.
+    if (k === 0) {
+      const { brot, tuch } = await freierLaib();
+      assert.ok(brot.rechts - brot.links >= .27 * 360, 'der Laib ist im Bild groß genug: ' + JSON.stringify(brot));
+      assert.ok(brot.links > 320 && brot.rechts < 640 && brot.oben > 180 && brot.oben < 340, 'er liegt unten rechts: ' + JSON.stringify(brot));
+      for (const [name, teil] of Object.entries({ brot, tuch })) {
+        assert.ok(teil.nah > .055, name + ' liegt hinter der Nahgrenze: ' + teil.nah);
+        assert.ok(teil.fern < .24, name + ' bleibt vor jeder Wand: ' + teil.fern);
+      }
+      assert.ok(tuch.unten > 360, 'das Tuch reicht unter den Bildrand: ' + tuch.unten);
+      await page.evaluate(() => jettenburg.foto(true));
+      await laibWeg();
+      await page.evaluate(() => jettenburg.foto(false));
+      await freierLaib();
+    }
+    if (k === 1) await laibWeg();
   }
   assert.equal(await spiel.erledigeStationen(1), 1);
   const { stage: stufe, done } = (await spiel.gespeichert()).progress;
@@ -236,6 +260,7 @@ test('der Abschluss übersteht das Neuladen, „Neu beginnen“ fragt nach und b
   // Vom Titelbild aus, bevor das Dorf in dieser Sitzung betreten wurde.
   await spiel.neuLaden();
   assert.deepEqual(await page.evaluate(() => { const z = jettenburg.zustand(); return { stage: z.stage, started: z.started }; }), { stage: 1, started: false });
+  assert.equal(await page.evaluate(() => jettenburg.tragelaib().sichtbar), false, 'auf dem Titelbild trägt niemand den Laib');
   await neustart();
   assert.match(await page.evaluate(() => jettenburg.zustand().notice), /umsehen/, 'der Bedienhinweis des ersten Betretens erscheint');
   assert.deepEqual(spiel.protokoll.fehler, []);

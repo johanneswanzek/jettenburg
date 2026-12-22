@@ -423,7 +423,7 @@ function loop(now){
   if(direct&&activeLine>=0)wartezeit[D.lines[activeLine][0]>>1]+=dt;
   articulation(dt);for(let o of villagers)duty(o,started?t:sceneTime,dt);belebeDorf(sceneTime,dt);
   for(let fn of animated)fn(sceneTime);
-  if(playing){move(dt);dialogue();shoot();hud();miniKarte();volume();if(t>=merkenAb)sichern()}
+  if(playing){move(dt);dialogue();shoot();hud();trageLaib(dt);miniKarte();volume();if(t>=merkenAb)sichern()}
   else if(!started){cam.rotation.y+=sin(sceneTime*.43)*dt*.004}
   paint()
  }

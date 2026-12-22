@@ -71,6 +71,23 @@ window.jettenburg={
     const {strahl,spiegel,mitte,wellen}=laufwasser,{x,y,z}=strahl.position;
     return {sceneTime,muendung:{x,y,z},auftreffpunkt:{x:mitte.x,y:spiegel.position.y,z:mitte.y},radius:wellen[0].x,staerke:wellen[0].y};
   },
+  // Der Laib in der Armbeuge, wie er zuletzt gezeichnet wurde: Lage nach der Hebebewegung, je Teil die Grenzen in CSS-Pixeln,
+  // die kleinste Tiefe vor der Kamera und der größte Abstand vom Auge in Metern.
+  tragelaib:()=>{
+    if(!tragelaib)return null;
+    const messe=m=>{
+      const g={links:Infinity,rechts:-Infinity,oben:Infinity,unten:-Infinity,nah:Infinity,fern:0},p=V(0,0,0),ort=m.geometry.attributes.position;
+      for(let k=0;k<ort.count;k++){
+        p.fromBufferAttribute(ort,k).applyMatrix4(m.matrixWorld).applyMatrix4(cam.matrixWorldInverse);
+        g.nah=Math.min(g.nah,-p.z);g.fern=Math.max(g.fern,p.length());p.applyMatrix4(cam.projectionMatrix);
+        const x=(p.x+1)*innerWidth/2,y=(1-p.y)*innerHeight/2;
+        g.links=Math.min(g.links,x);g.rechts=Math.max(g.rechts,x);g.oben=Math.min(g.oben,y);g.unten=Math.max(g.unten,y);
+      }
+      return g;
+    };
+    const {root,brot,tuch,q}=tragelaib;
+    return {sichtbar:root.visible,lage:q,brot:messe(brot),tuch:messe(tuch)};
+  },
   statistik:()=>!!dorfStatistik,
   foto:an=>photograph(an),
   licht:()=>({name:stimmungName,sonneFarbe:sun.color.getHex(),sonneStaerke:sun.intensity,sonne:sun.position.toArray().map((v,i)=>v-[sun.target.position.x,0,sun.target.position.z][i]),belichtung:renderer.toneMappingExposure,nebelDichte:scene.fog.density,umgebung:!!scene.environment&&umgebungMitHimmel,sonneRichtung:sonneRichtung.value.toArray()}),
