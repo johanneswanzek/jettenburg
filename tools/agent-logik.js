@@ -145,21 +145,24 @@ function ohneSignatur(text) {
 
 // Zerlegt Markdown an den Überschriften der Ebene 2 und 3. Zitate (> ## …) und Codeblöcke beenden keinen Abschnitt:
 // So bleibt ein angehängter Wortlaut des Eigentümers oder eine zitierte Vorlage ohne Einfluss auf die Prüfung.
-// Ergebnis: Name in Kleinbuchstaben → Inhalt. Kommt ein Name doppelt vor, gilt der erste.
-function abschnitte(text) {
-  const karte = new Map();
-  let aktuell = null, zaun = null;
+// Ergebnis: je Abschnitt der Name in Kleinbuchstaben und alle Zeilen samt Überschrift. Was vor der ersten Überschrift steht, trägt den Namen null.
+function zerlege(text) {
+  const teile = [{ name: null, zeilen: [] }];
+  let zaun = null;
   for (const zeile of String(text || '').split(/\r?\n/)) {
     const zaunZeile = /^\s*(```|~~~)/.exec(zeile)?.[1];
     if (zaunZeile && (!zaun || zaunZeile === zaun)) zaun = zaun ? null : zaunZeile;
     const kopf = !zaun && !zaunZeile && /^ {0,3}#{2,3}\s+(.+?)(?:\s+#+)?\s*$/.exec(zeile);
-    if (kopf) {
-      const name = kopf[1].trim().toLowerCase();
-      aktuell = [];
-      if (!karte.has(name)) karte.set(name, aktuell);
-    } else if (aktuell) aktuell.push(zeile);
+    if (kopf) teile.push({ name: kopf[1].trim().toLowerCase(), zeilen: [zeile] });
+    else teile.at(-1).zeilen.push(zeile);
   }
-  return new Map([...karte].map(([name, zeilen]) => [name, zeilen.join('\n').trim()]));
+  return teile;
+}
+// Name in Kleinbuchstaben → Inhalt. Kommt ein Name doppelt vor, gilt der erste.
+function abschnitte(text) {
+  const karte = new Map();
+  for (const { name, zeilen } of zerlege(text)) if (name !== null && !karte.has(name)) karte.set(name, zeilen.slice(1).join('\n').trim());
+  return karte;
 }
 
 const PRUEFPUNKT = /^\s*[-*]\s+\[[ xX]\]\s+\S/gm;
@@ -190,21 +193,28 @@ function paketLuecken(text, konfig) {
 }
 
 // Beim Ausarbeiten wird der Text eines Issues ersetzt. Was der Eigentümer selbst geschrieben hat, darf dabei nicht verloren gehen:
-// Ein unsignierter Text wird als Zitat angehängt, ein schon früher angehängter Wortlaut wird unverändert übernommen.
+// Ein unsignierter Text wird ganz als Zitat angehängt, auch wenn er selbst eine Überschrift dieses Namens enthält.
+// Ist der Text signiert, wird der bei einer früheren Ausarbeitung angehängte Wortlaut unverändert übernommen.
 const WORTLAUT = 'Wortlaut des Eigentümers';
 function wortlautDesEigentuemers(alt) {
-  const text = String(alt || '').trim(), frueher = abschnitte(ohneSignatur(text)).get(WORTLAUT.toLowerCase());
+  // Am Anfang fallen nur leere Zeilen weg: Die Einrückung der ersten Zeile kann etwas bedeuten (Codeblock).
+  const text = String(alt || '').replace(/^(?:[^\S\n]*\n)+/, '').trimEnd(), signiert = signiertVon(text);
+  const frueher = signiert && abschnitte(ohneSignatur(text)).get(WORTLAUT.toLowerCase());
   if (frueher) return { abschnitt: '## ' + WORTLAUT + '\n\n' + frueher, eigentuemer: true };
-  if (!text || signiertVon(text)) return { abschnitt: null, eigentuemer: false };
+  if (!text || signiert) return { abschnitt: null, eigentuemer: false };
   return { abschnitt: '## ' + WORTLAUT + '\n\n' + text.split(/\r?\n/).map(z => z.trim() ? '> ' + z : '>').join('\n'), eigentuemer: true };
 }
 
-// Neuer Text eines Pakets beim Ausarbeiten, ohne Signatur. Der Wortlaut des Eigentümers aus dem alten Text kommt ans Ende,
-// es sei denn, der neue Text enthält den Abschnitt schon selbst.
+// Der Text ohne jeden Abschnitt „Wortlaut des Eigentümers“. Überschriften in Zitaten und Codeblöcken bleiben stehen.
+const ohneWortlaut = text => zerlege(text).filter(t => t.name !== WORTLAUT.toLowerCase()).flatMap(t => t.zeilen).join('\n').trim();
+
+// Neuer Text eines Pakets beim Ausarbeiten. Der Wortlaut des Eigentümers aus dem alten Text kommt ans Ende und ist allein maßgeblich:
+// Bringt der neue Text Abschnitte dieses Namens mit, fallen sie weg. Ebenso eine mitkopierte Signatur, denn die setzt das Werkzeug.
 function ausgearbeitet(alt, neu) {
-  const text = String(neu || '').trim(), wortlaut = wortlautDesEigentuemers(alt);
-  const schonDa = abschnitte(text).has(WORTLAUT.toLowerCase());
-  return { text: wortlaut.abschnitt && !schonDa ? text + '\n\n' + wortlaut.abschnitt : text, eigentuemer: wortlaut.eigentuemer };
+  const { abschnitt, eigentuemer } = wortlautDesEigentuemers(alt);
+  if (!abschnitt) return { text: String(neu || '').trim(), eigentuemer };
+  const eigen = ohneWortlaut(neu);
+  return { text: [signiertVon(eigen) ? ohneSignatur(eigen) : eigen, abschnitt].filter(Boolean).join('\n\n'), eigentuemer };
 }
 
 // Fasst alle Beiträge (Kommentare, Zeilenkommentare, Reviews) je Issue oder PR zusammen.
@@ -536,4 +546,4 @@ function baumWarnung({ kopf, zweig, prKopf, prZweig }) {
 
 const zeitstempel = d => d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
-module.exports = { leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, offeneRolle, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, wortlautDesEigentuemers, ausgearbeitet, gespraeche, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, urteilErlaubt, mergeUrteil, stilleStunden, abwesend, ohneBeitrag, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, stunden, prio, sauber };
+module.exports = { leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, offeneRolle, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, wortlautDesEigentuemers, ohneWortlaut, ausgearbeitet, gespraeche, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, urteilErlaubt, mergeUrteil, stilleStunden, abwesend, ohneBeitrag, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, stunden, prio, sauber };
