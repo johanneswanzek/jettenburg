@@ -1,7 +1,7 @@
 name: CI
 
-# Jeder Pull Request und jeder Stand von main wird geprüft. Der Jobname „Tests“ steht auch in
-# tools/agent.config.json (ciPruefungen). Wer ihn ändert, ändert beide Stellen.
+# Jeder Pull Request und jeder Stand von main wird geprüft. Die Namen „Tests“ und „Browser-Tests (n/3)“ stehen auch in
+# tools/agent.config.json (ciPruefungen). Wer sie oder die Zahl der Teile ändert, ändert beide Stellen.
 on:
   pull_request:
   push:
@@ -25,7 +25,29 @@ jobs:
     # Andere PRs von solchen Zweigen lassen sich deshalb nicht mergen.
     if: ${{ !contains(github.head_ref, '/log-') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Schnelle Prüfungen (statisch und Unit)
+        run: npm test
+
+  # Die Browser-Tests laufen in drei Teilen nebeneinander, Node verteilt ganze Testdateien reihum nach Namen.
+  # Bewusst ohne needs: GitHub legte die Prüfungen sonst erst später an, und das Werkzeug meldete bis dahin „keine“ statt „laeuft“.
+  browser:
+    name: Browser-Tests (${{ matrix.teil }}/3)
+    if: ${{ !contains(github.head_ref, '/log-') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,9 +57,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-
-      - name: Schnelle Prüfungen (statisch und Unit)
-        run: npm test
 
       # Auf main laufen die Browser-Tests immer: Der Stand des neuesten Commits steht für den ganzen Zweig.
       # In einem Pull Request entfallen sie nur, wenn er ausschließlich Markdown ändert.
@@ -60,9 +79,10 @@ jobs:
         if: steps.umfang.outputs.e2e == 'ja'
         run: npx playwright install --with-deps chromium
 
-      - name: Browser-Tests samt Durchlauf aller Aufträge
+      # Derselbe Befehl wie npm run test:e2e. Der Schalter muss vor dem Dateimuster stehen, dahinter liest Node ihn nicht mehr.
+      - name: Browser-Tests dieses Teils
         if: steps.umfang.outputs.e2e == 'ja'
-        run: npm run test:e2e
+        run: node --test --test-concurrency=1 --test-timeout=600000 --test-shard=${{ matrix.teil }}/3 "tests/e2e/*.test.js"
         env:
           JETTENBURG_BILDER: test-bilder
 
@@ -70,12 +90,12 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: test-bilder
+          name: test-bilder-${{ matrix.teil }}
           path: test-bilder
           if-no-files-found: ignore
           retention-days: 7
 
-  # Zeigt Unterschiede zwischen den Systemen. Das Werkzeug wertet weiterhin nur „Tests“ (tools/agent.config.json).
+  # Zeigt Unterschiede zwischen den Systemen. Das Werkzeug wertet diesen Job nicht (tools/agent.config.json, ciPruefungen).
   tests-windows:
     name: Tests (Windows)
     if: ${{ !contains(github.head_ref, '/log-') }}

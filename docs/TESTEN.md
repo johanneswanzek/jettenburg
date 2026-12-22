@@ -1,14 +1,22 @@
 # Testen
 
-Kein Merge ohne grüne Tests. Das CI führt bei jedem PR dieselben Befehle aus wie unten.
+Kein Merge ohne grüne Tests. Das CI führt bei jedem PR dieselben Tests aus wie unten.
 
 ## Befehle
 
 ```bash
 npm test             # statische Prüfungen und Unit-Tests, rund 15 Sekunden, keine Installation nötig
-npm run test:e2e     # Browser-Tests im kopflosen Chromium, rund 90 Sekunden
+npm run test:e2e     # Browser-Tests im kopflosen Chromium, am Stück 11 bis 21 Minuten
 npm run test:all     # beides
 ```
+
+Die Dauer der Browser-Tests ist am 22.12.2026 im CI gemessen (38 Tests, 668 bis 1265 Sekunden), je nach Rechner schwankt sie bis zum Doppelten. Wie im CI lassen sie sich auch lokal aufteilen, etwa wenn ein Aufruf höchstens 10 Minuten dauern darf:
+
+```bash
+node --test --test-concurrency=1 --test-timeout=600000 --test-shard=1/3 "tests/e2e/*.test.js"   # danach 2/3 und 3/3
+```
+
+Der Schalter steht vor dem Dateimuster. Dahinter liest Node ihn nicht mehr, `npm run test:e2e -- --test-shard=1/3` lässt deshalb alles laufen.
 
 Die schnellen Tests brauchen nur Node 22. Git-Tests laufen mit einer leeren Konfigurationsdatei aus `tests/unit/git-umgebung.js`, das CI führt `npm test` zusätzlich unter Windows aus. Die Browser-Tests brauchen Playwright mit Chromium:
 
@@ -33,6 +41,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Volle und sparsame Fassung | `tests/e2e/fassung.test.js` | Mit acht gemeldeten Kernen baut das Spiel die volle Fassung, mit vier die sparsame. `kerne` und `vorab` wirken zusammen |
 | Bedienung am Handy | `tests/e2e/handy.test.js` | Mit echten Berührungen: betreten, Steuerkreis, Wischen, Ansprechen. Im Hoch- und Querformat ragt keine Anzeige aus dem Bild oder überdeckt den Steuerkreis |
 | Aufträge | `tests/e2e/auftraege.test.js` | Stimmige Auftragstabellen. Kompletter Durchlauf aller Stufen bis zum Abschluss |
+| Platz am Wirtstisch | `tests/e2e/wirtstisch.test.js` | Erst nach dem letzten Ausschank, hinsetzen, umsehen, aufstehen, Abbruch, Kartensprung, Neuladen, reduzierte Bewegung |
 | Speichern und Fortsetzen | `tests/e2e/spielstand.test.js` | Beschädigter Eintrag, Schreiben bei Stufenwechsel und in Abständen, Fortsetzen nach dem Neuladen, zweiter Tab, Neuladen mitten im Gespräch, „Neu beginnen“ vom Titelbild und aus der Pause, voller und gesperrter Speicher |
 
 ## Neue Tests schreiben
@@ -83,12 +92,14 @@ node tools/schnappschuss.js --referenz ../referenz --nur kirche,person-nah   # n
 node tools/schnappschuss.js --referenz ../sparsam --nur hollbach --sparsam   # Fassung für schwache Rechner
 ```
 
-Ohne Grafikkarte regelt das Spiel bei `auto` die Auflösung weit herunter, die Bilder sind dann grob gerastert. Über Kanten, Material und Licht urteilst du nur an Bildern mit `--qualitaet hoch`. Sie zeigen wie der Referenzlauf die volle Fassung, auch auf Rechnern mit vier Kernen. Mit `--sparsam` entsteht die Fassung für schwache Rechner, mit `--mobil` die für Handys. Welche es ist, steht auf stderr. Der Referenzlauf schreibt `ORDNER/<name>.png` je Eintrag, blendet die Anzeigen aus und braucht ohne Grafikkarte rund 30 Sekunden je Ansicht (alle neun in 4 Minuten 41 Sekunden auf vier Kernen, wenn nichts anderes läuft). Der Ordner muss außerhalb des Repos liegen, sonst bricht der Befehl ab. Neue Ansichten kommen in `tools/referenzansichten.json` (`name` und genau eine Ortsangabe: `ort`, `person` oder `x` und `z` mit `yaw` und `pitch`), ein statischer Test prüft die Liste.
+Ohne Grafikkarte regelt das Spiel bei `auto` die Auflösung weit herunter, die Bilder sind dann grob gerastert. Über Kanten, Material und Licht urteilst du nur an Bildern mit `--qualitaet hoch`. Sie zeigen wie der Referenzlauf die volle Fassung, auch auf Rechnern mit vier Kernen. Mit `--sparsam` entsteht die Fassung für schwache Rechner, mit `--mobil` die für Handys. Welche es ist, steht auf stderr. Der Referenzlauf schreibt `ORDNER/<name>.png` je Eintrag, blendet die Anzeigen aus und braucht ohne Grafikkarte rund 30 Sekunden je Ansicht (alle neun in 4 Minuten 41 Sekunden auf vier Kernen, wenn nichts anderes läuft). Die Dauer schwankt je nach Maschine: Vier Ansichten samt Laden brauchten in Cloud-Sitzungen zwischen 3 Minuten 39 Sekunden und 5 Minuten 4 Sekunden. Starte Aufnahmen nacheinander, nicht gleichzeitig, und gib dem Aufruf ein Zeitlimit von 10 Minuten. Der Ordner muss außerhalb des Repos liegen, sonst bricht der Befehl ab. Neue Ansichten kommen in `tools/referenzansichten.json` (`name` und genau eine Ortsangabe: `ort`, `person` oder `x` und `z` mit `yaw` und `pitch`), ein statischer Test prüft die Liste.
 
 Bei sichtbaren Änderungen gehört ein Vorher-Nachher-Paar in den PR. Bilder werden nicht ins Repo eingecheckt, sondern im PR beschrieben oder dort hochgeladen. Einzige Ausnahme ist das Titelbild der README in `docs/bilder/`.
 
 ## CI
 
-`.github/workflows/ci.yml` startet bei jedem Pull Request und bei jedem Push auf `main` den Job **Tests**. Die schnellen Prüfungen laufen immer. Die Browser-Tests entfallen nur in einem Pull Request, der ausschließlich Markdown ändert. Auf `main` laufen sie nach jedem Push, auch nach einem Eintrag in den Entscheidungen, und kein Lauf wird dort abgebrochen: Der Stand des neuesten geprüften Commits steht für den ganzen Zweig. Einträge in den Entscheidungen (Zweige `…/log-…`) werden erst auf `main` geprüft.
+`.github/workflows/ci.yml` startet bei jedem Pull Request und bei jedem Push auf `main` nebeneinander den Job **Tests** mit den schnellen Prüfungen und drei Jobs **Browser-Tests (1/3)** bis **(3/3)**. `--test-shard` verteilt ganze Testdateien reihum nach Namen, eine neue Datei verschiebt also die Aufteilung. Braucht ein Teil über 15 Minuten, wird neu aufgeteilt: Matrix, Jobname und Schalter in `ci.yml`, dazu `ciPruefungen` in `tools/agent.config.json`. Ein statischer Test vergleicht beide.
 
-Das Werkzeug mergt nur, wenn der Job gelaufen und bestanden ist. Ein übersprungener oder abgebrochener Job gilt nicht als grün. Wird ein Lauf wiederholt, zählt der spätere. Schlägt ein Browser-Test im CI fehl, lädt der Job ein Bild des Spiels als Artefakt hoch.
+Die schnellen Prüfungen laufen immer. Die Browser-Tests entfallen nur in einem Pull Request, der ausschließlich Markdown ändert. Auf `main` laufen sie nach jedem Push, auch nach einem Eintrag in den Entscheidungen, und kein Lauf wird dort abgebrochen: Der Stand des neuesten geprüften Commits steht für den ganzen Zweig. Einträge in den Entscheidungen (Zweige `…/log-…`) werden erst auf `main` geprüft.
+
+Das Werkzeug mergt nur, wenn alle vier Jobs gelaufen und bestanden sind. Ein offener PR, dessen Zweig die Browser-Jobs noch nicht kennt, mischt `main` ein. Ein übersprungener oder abgebrochener Job gilt nicht als grün. Wird ein Lauf wiederholt, zählt der spätere. Schlägt ein Browser-Test im CI fehl, lädt der Job ein Bild des Spiels als Artefakt `test-bilder-<Teil>` hoch.

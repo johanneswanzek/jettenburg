@@ -399,13 +399,13 @@ test('pr mergen: Änderungswünsche per pr urteil sperren den PR bis zur neuen A
   erwarte(await agent(['pr', 'mergen', pr.nummer]), 1, /verlangt Änderungen/);
 }));
 
-test('pr mergen: ein PR, der nur Markdown ändert, gilt wie jeder andere (das CI-Gate bleibt der Job Tests)', () => mitWelt(async ({ a, agent }) => {
-  // ci.yml lässt bei reinen Markdown-PRs nur die Browser-Tests entfallen. Der Job Tests läuft und wird grün, das Werkzeug verlangt ihn wie immer.
+test('pr mergen: ein PR, der nur Markdown ändert, gilt wie jeder andere (das CI-Gate bleibt dasselbe)', () => mitWelt(async ({ a, agent }) => {
+  // ci.yml überspringt bei reinen Markdown-PRs nur die Schritte der Browser-Tests. Alle Jobs laufen und werden grün, das Werkzeug verlangt sie wie immer.
   const gut = a.neuerPr({ ki: 'chatgpt', dateien: ['README.md', 'docs/NEU.md'] });
   erwarte(await agent(['pr', 'mergen', gut.nummer]), 1, /Deine Freigabe fehlt/);
   a.urteil(gut.nummer);
   erwarte(await agent(['pr', 'mergen', gut.nummer]), 0, /gemergt/);
-  // Ohne grünen Job Tests ist auch ein Markdown-PR nicht mergebar.
+  // Ohne grüne Prüfungen ist auch ein Markdown-PR nicht mergebar.
   const ohne = a.neuerPr({ ki: 'chatgpt', dateien: ['README.md'], ci: 'uebersprungen' });
   a.urteil(ohne.nummer);
   erwarte(await agent(['pr', 'mergen', ohne.nummer]), 1, /CI ist keine/);
@@ -478,6 +478,24 @@ test('pr mergen, E-016: Jede Bedingung verhindert den Merge für sich, eine Able
   erwarte(await agent(['pr', 'mergen', prVonClaude(a).nummer]), 4, /PAUSE/);
   assert.deepEqual(schreibend(a), []);
   assert.deepEqual(a.merges, []);
+}));
+
+test('pr mergen: ein roter oder fehlender Browser-Teil sperrt den Merge', () => mitWelt(async ({ a, agent }) => {
+  // Die Namen stehen hier ausgeschrieben: Fehlt einer in ciPruefungen, fällt es auf.
+  for (const teil of ['Browser-Tests (1/3)', 'Browser-Tests (2/3)', 'Browser-Tests (3/3)'])
+    for (const [ergebnis, muster] of [['rot', /CI ist rot/], [null, /CI ist keine/], ['abgebrochen', /CI ist keine/], ['laeuft', /CI ist laeuft/]]) {
+      const pr = prVonClaude(a);
+      a.setzePruefung(pr.sha, teil, ergebnis);
+      erwarte(await agent(['pr', 'mergen', pr.nummer]), 1, muster);
+      assert.equal(a.issues.get(pr.nummer).state, 'open', teil + ': ' + ergebnis);
+    }
+  assert.deepEqual(a.merges, []);
+  // Gegenprobe: Ist derselbe Teil grün statt rot, geht der PR durch.
+  const pr = prVonClaude(a);
+  a.setzePruefung(pr.sha, 'Browser-Tests (2/3)', 'rot');
+  erwarte(await agent(['pr', 'mergen', pr.nummer]), 1, /CI ist rot/);
+  a.setzePruefung(pr.sha, 'Browser-Tests (2/3)', 'gruen');
+  erwarte(await agent(['pr', 'mergen', pr.nummer]), 0, /gemergt/);
 }));
 
 // Führt tue einmal aus, unmittelbar bevor das Werkzeug den PR zum zweiten Mal liest.

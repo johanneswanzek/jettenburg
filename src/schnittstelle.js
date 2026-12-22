@@ -5,6 +5,7 @@
 window.jettenburg={
   zustand:()=>({playing,started,stage,finale,direct,film:!!film,activeLine,silent,notice,
     kapitel:chapter(Math.min(stage,finale-1))[1],x:player.x,z:player.z,yaw:player.yaw,pitch:player.pitch,sceneTime,t,
+    sitzt:!!sitz&&sitz.weg===1,kameraHoehe:cam.position.y-H(player.x,player.z),
     stationen:(errands[stage]||[]).map(o=>o.done),aufgabenText:D.tasks[finale]}),
   versetze:o=>{for(const k of ['x','z','yaw','pitch'])if(o[k]!==undefined)player[k]=o[k]},
   spule:s=>{t+=s},
@@ -26,6 +27,8 @@ window.jettenburg={
   stationBereit:()=>!!(near&&near.action&&!near.done),
   benutze:()=>use(),
   ueberspringe:()=>{hush();endFilm(true)},
+  bankTon:()=>bankToene,
+  steheFest:()=>intersects(player.x,player.z,.285),
   gespraech:()=>({direct,zeile:activeLine}),
   auftraege:()=>({finale,aufgaben:D.tasks.slice(),personen:questPeople.slice(),
     kapitel:chapters.map(([erste,titel,lohn])=>({erste,titel,lohn})),

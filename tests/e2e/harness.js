@@ -20,6 +20,8 @@ const ARGUMENTE = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe
 // Ohne die Option gilt, was der Rechner hat. Gelesen wird die Zahl beim Laden der Skripte, deshalb steht sie vor dem Öffnen der Seite fest.
 // `zeigersperre`: Kopfloses Chromium meldet beim Erteilen der Zeigersperre gelegentlich eine Mausbewegung, die den Blick dreht.
 // Ohne die Option sperrt deshalb nichts, und nach betreten() steht die Figur so, wie das Spiel sie hingestellt hat.
+// `zeitlimit` gilt in Millisekunden für jede Handlung ohne eigene Grenze. Ohne die Option gelten die 30 Sekunden von Playwright,
+// damit ein hängender Test schnell scheitert.
 // `starteServer` und `browserTyp` speist nur tests/e2e/aufraeumen.test.js ein. Scheitert ein Schritt des Starts, bleibt nichts offen:
 // Ohne das Aufräumen hinge der Testprozess an Browser und Server, und der eigentliche Fehler ginge unter.
 async function oeffneSpiel({ starteServer = starte, browserTyp = ladePlaywright().chromium, ...optionen } = {}) {
@@ -39,11 +41,12 @@ async function oeffneSpiel({ starteServer = starte, browserTyp = ladePlaywright(
   }
 }
 
-async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = false, dpr = 1, vorab = null, kerne = null, abfrage = '', zeigersperre = false }) {
+async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = false, dpr = 1, vorab = null, kerne = null, abfrage = '', zeigersperre = false, zeitlimit = null }) {
   const context = await browser.newContext({
     viewport: { width: breite, height: hoehe }, deviceScaleFactor: dpr,
     ...(mobil ? { hasTouch: true, isMobile: true } : {})
   });
+  if (zeitlimit !== null) context.setDefaultTimeout(zeitlimit);
   if (vorab) await context.addInitScript(vorab);
   if (kerne !== null) await context.addInitScript(n => { Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: () => n, configurable: true }); }, kerne);
   if (!zeigersperre) await context.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.resolve(); });
