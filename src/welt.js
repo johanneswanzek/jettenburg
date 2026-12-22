@@ -102,7 +102,7 @@ function surface(name,span,ns=.55){
  #endif`)};
  m.customProgramCacheKey=()=>name;return m
 }
-const wood=surface('medieval_wood',1.25),walls=surface('white_plaster_rough_01',2.2,.36),stone=surface('old_stone_wall_02',3.3),tile=surface('clay_roof_tiles_02',3.25,.78),reed=surface('reed_roof_04',2.7),boards=surface('wooden_rough_planks',2),bark=surface('bark_brown_02',2.6);
+const wood=surface('medieval_wood',1.25),walls=surface('white_plaster_rough_01',2.2,.36),stone=surface('old_stone_wall_02',3.3),tile=surface('clay_roof_tiles_02',3.25,.78),reed=surface('reed_roof_04',2.7),boards=surface('weathered_brown_planks',2,.9),bark=surface('bark_brown_02',2.6);
 let batches=new Map(),frame=new T.Matrix4(),obstacles=[],houses=[],smoke=[],trees=[],leaves=[],animated=[],shadows=[],region='core';
 function frameAt(x,y,z,a=0){return new T.Matrix4().makeRotationY(a).setPosition(x,y,z)}
 function here(x,y,z,a,fn){let saved=frame;frame=saved.clone().multiply(frameAt(x,y,z,a));fn();frame=saved}
@@ -166,8 +166,8 @@ function ground(){
   }
  });mask.flipY=false;
  let earth=tex('brown_mud_dry'),en=tex('brown_mud_dry_n',true);
- let dirt=tex('stony_dirt_path'),grass=tex('grass_ground'),dn=tex('stony_dirt_path_n',true),gn=tex('grass_ground_n',true),cob=tex('cobblestone_floor_05'),cn=tex('cobblestone_floor_05_n',true);
- const mat=new T.MeshStandardMaterial({map:grass,normalMap:gn,roughness:.95,normalScale:new T.Vector2(.56,.56)});
+ let dirt=tex('ph_trampelpfad'),grass=tex('grass_ground'),dn=tex('ph_trampelpfad_n',true),gn=tex('grass_ground_n',true),cob=tex('cobblestone_floor_05'),cn=tex('cobblestone_floor_05_n',true);
+ const mat=new T.MeshStandardMaterial({map:grass,normalMap:gn,roughness:.95,normalScale:new T.Vector2(1.,1.)});
  mat.onBeforeCompile=s=>{
   Object.assign(s.uniforms,{earth:{value:earth},en:{value:en},contact:{value:contact},dirt:{value:dirt},mask:{value:mask},dn:{value:dn},cob:{value:cob},cn:{value:cn}});
   s.fragmentShader=wiesenton+'uniform sampler2D dirt,mask,dn,cob,cn,contact,earth,en;\n'+s.fragmentShader.replace('#include <map_fragment>',`
@@ -175,8 +175,9 @@ function ground(){
   vec3 meadow=texture2D(map,p/4.).rgb;
   float noise=texture2D(map,p/21.).r;
   vec2 jitter=texture2D(map,p/13.).rg*.55;
-  vec3 rock=mix(texture2D(dirt,p/3.8+jitter*.12).rgb,texture2D(dirt,p.yx/8.5+jitter*.2).rgb,.42);
-  rock=mix(rock,texture2D(earth,p/4.5+.05*jitter).rgb,clamp(.63+noise*1.1-.09*meadow.g,.42,.92));
+  vec3 rock=mix(texture2D(dirt,p/1.9+jitter*.06).rgb,texture2D(dirt,p.yx/5.3+jitter*.1).rgb,.38);
+  rock=mix(rock,texture2D(earth,p/4.5+.05*jitter).rgb,clamp(.05+noise*1.1-.09*meadow.g,.05,.4));
+  rock=pow(rock/.24,vec3(1.55))*.24;
   rock=mix(rock,vec3(dot(rock,vec3(.3,.55,.15))),.22);
   
   float path=smoothstep(.15,.83,texture2D(mask,vec2(.5,.36666667)+p/600.+(meadow.rg-.13)*.002).r+.55*(rock.r-.28));
@@ -187,7 +188,7 @@ function ground(){
   path=max(path,apron);plaza=max(plaza,apron*.93);
   float edge=min(length(p-vec2(-15.,-4.)),length(p-vec2(-15.,-20.)));
   plaza=max(plaza,1.-smoothstep(4.5,10.,edge+meadow.g*4.));
-  vec3 soil=mix(rock*vec3(1.52,1.42,1.32),texture2D(cob,p/4.).rgb,plaza*.74);
+  vec3 soil=mix(rock*vec3(.80,.78,.80),texture2D(cob,p/4.).rgb,plaza*.74);
   vec2 texel=vec2(1./600.,0.);
   vec2 mp=vec2(.5,.36666667)+p/600.;
   vec2 side=vec2(texture2D(mask,mp+texel).r-texture2D(mask,mp-texel).r,texture2D(mask,mp+texel.yx).r-texture2D(mask,mp-texel.yx).r);
@@ -201,7 +202,7 @@ function ground(){
   vec3 gras=wiesenton(p)*korn;
   diffuseColor.rgb*=mix(gras,soil*(.675+noise*1.72)*.92,path)*texture2D(contact,vec2(.5,.36666667)+p/600.).r;
   `).replace('#include <normal_fragment_maps>',`
-  vec3 mapN=mix(texture2D(normalMap,p/4.).xyz,mix(mix(texture2D(dn,p/3.5).xyz,texture2D(en,p/4.5).xyz,.76),texture2D(cn,p/4.).xyz,plaza*.74),path)*2.-1.;
+  vec3 mapN=mix(texture2D(normalMap,p/4.).xyz,mix(mix(texture2D(dn,p/1.9+jitter*.06).xyz,texture2D(en,p/4.5).xyz,.25),texture2D(cn,p/4.).xyz,plaza*.74),path)*2.-1.;
   mapN.xy*=normalScale;normal=normalize(tbn*mapN);
   `)
  };

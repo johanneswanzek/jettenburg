@@ -18,8 +18,8 @@ const STIMMUNGEN = {
     belichtung: 1.62,
     nebelFarbe: 0xe9dfc6, nebelDichte: .0071,
     sonneFarbe: 0xffe6bd, sonneStaerke: 5.8, sonneVersatz: [39, 43, -34],
-    himmelOben: 0xd3e0ff, himmelUnten: 0xe3c7b2, himmelStaerke: .46,
-    aufhellerFarbe: 0xffefd2, aufhellerStaerke: .08,
+    himmelOben: 0xd3e0ff, himmelUnten: 0xe8c39a, himmelStaerke: .62,
+    aufhellerFarbe: 0xffefd2, aufhellerStaerke: .16,
     himmelToenung: 0xfff7ea, spiegelToenung: 0xffffff,
     rauchFarbe: 0xdbd6c6,
     schattenWeite: 38

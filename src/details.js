@@ -23,6 +23,11 @@ function objects(){
    return [geom,mat]
   })
  }
+ // Pflanzen von Poly Haven als echte Blätter statt gemalter Karten. Je Art drei Wuchsformen, Höhe 1.
+ for(const [key,formen] of Object.entries(PFLANZEN)){
+  const mat=new T.MeshLambertMaterial({map:tex('pfl_'+key),side:T.DoubleSide,alphaTest:.45});winds(mat,'0.03');
+  assets['pfl_'+key]=formen.map(([hoehe,v,f])=>{const g=koerper(v,f);g.userData.range=small?17:30;return [g,mat,hoehe]})
+ }
  // Werkstücke aus Blender bringen eigene Karten mit. In _orm liegt die Verdeckung im roten und die Rauheit im grünen Kanal.
  for(let [key,{teile}] of Object.entries(WERKSTUECKE))assets[key]=teile.map(([name,v,f])=>{
   const orm=tex(name+'_orm',true);
@@ -31,6 +36,11 @@ function objects(){
 }
 function obj(id,x,y,z,h,a=0,tint=0xffffff,rx=0,rz=0){
  for(let [g,m] of assets[id])draw(g,m,tint,x,y,z,h,h,h,rx,a,rz)
+}
+// Setzt eine Pflanze. mal vergrößert ihre natürliche Höhe.
+function pflanze(art,x,y,z,mal,a=0,tint=0xffffff,neig=0){
+ const l=assets['pfl_'+art],[g,m,hoehe]=l[Math.abs(Math.floor(x*37+z*91))%l.length],h=hoehe*mal;
+ draw(g,m,tint,x,y-.01,z,h,h,h,neig,a,neig*.6)
 }
 // Zeichnet ein Werkstück in seinen eigenen Metern. y ist die Höhe des Bodens, auf dem es steht.
 function werkstueck(id,x,y,z,a=0,tint=0xffffff){obj(id,x,y,z,WERKSTUECKE[id].hoehe,a,tint)}
