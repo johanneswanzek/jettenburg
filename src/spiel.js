@@ -478,4 +478,4 @@ function ladeStand(){
  if(!$('start').disabled)$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten'
 }
 ladeStand();
-resize();home();requestAnimationFrame(loop);
+resize();home();himmelslicht();requestAnimationFrame(loop);

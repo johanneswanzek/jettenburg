@@ -54,12 +54,14 @@ sky.rotation.y=-2.44;sky.scale.y=.74;sky.scale.x=-1;sky.material.side=T.BackSide
 // Farbfaktor der Himmelsspiegelung in Wasser und Fensterglas (Shader lesen ihn) und Stoffe des Rauchs (details.js trägt sie ein).
 const spiegelToenung={value:new T.Color(stimmung0.spiegelToenung)},rauchStoffe=[];
 let stimmungName=stimmungAus(location.search),sonneVersatz=stimmung0.sonneVersatz.slice();
-let umgebung=null;
+let umgebung=null,umgebungMitHimmel=false;
+// Umgebungskarte aus der Himmelskugel für alle PBR-Stoffe. spiel.js ruft sie zweimal: vor dem ersten Bild als Platzhalter ohne
+// Himmelsbild und noch einmal nach dem Laden. Ohne den Platzhalter übersetzt der Browser jeden Shader doppelt (ohne und mit Umgebung).
 function himmelslicht(){
  const pm=new T.PMREMGenerator(renderer),s=new T.Scene();
  const k=sky.clone();k.material=new T.MeshBasicMaterial({map:sky.material.map,side:T.BackSide,fog:false,toneMapped:false,color:STIMMUNGEN[stimmungName].himmelToenung});k.position.set(0,0,0);k.scale.multiplyScalar(.1);k.updateMatrixWorld();
  const b=new T.Mesh(new T.SphereGeometry(20,24,12,0,tau,pi*.5,pi*.5),new T.MeshBasicMaterial({color:0x8d8468,side:T.BackSide,toneMapped:false}));
- s.add(k,b);umgebung?.dispose();umgebung=pm.fromScene(s,.03,.1,120);scene.environment=umgebung.texture;pm.dispose()
+ s.add(k,b);umgebung?.dispose();umgebung=pm.fromScene(s,.03,.1,120);scene.environment=umgebung.texture;umgebungMitHimmel=!!sky.material.map.image;pm.dispose()
 }
 function setzeStimmung(name){
  const st=STIMMUNGEN[name];if(!st)return false;
