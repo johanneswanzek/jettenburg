@@ -1,6 +1,6 @@
 'use strict';
 const anfang={x:-36,z:-14,yaw:-.88,pitch:0},player={...anfang},keys={},vel=new T.Vector2(),pad=new T.Vector2();
-let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,nextTalk=0,tipEnd=0,silent=false;
+let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,glockeNeu=false,nextTalk=0,tipEnd=0,silent=false;
 // Solange der Spieler am Wirtstisch sitzt: weg von 0 (steht) bis 1 (sitzt), auf (steht gerade auf), gehoert (Bank hat geknarrt).
 // impulsVerbraucht: Der Gehimpuls zum Aufstehen bewegt die Figur nicht. Erst nach dem Loslassen zählt der nächste.
 let sitz=null,bankToene=0,impulsVerbraucht=false;
@@ -190,7 +190,7 @@ function dialogue(){
  ladeTreffenVor();
  if(displayStage!==null&&!direct&&t>=questAt){questNotice(displayStage);displayStage=null}
  if(activeLine>=0&&(t>=until||!direct&&villagers[D.lines[activeLine][0]].distance>14))hush();
- if(ringCount&&t>=ringAt){effect('Glocke',$('ambient').value*.009*clamp(1.27-dist(player.x+3.7,player.z+6.6)/48,.14,1),false,anglePan(-3.7,-6.6)*.62);ringAt=t+1.79;ringCount--}
+ if(ringCount&&t>=ringAt){effect('Glocke',$('ambient').value*.009*clamp(1.27-dist(player.x+3.7,player.z+6.6)/48,.14,1),false,anglePan(-3.7,-6.6)*.62);if(glockeNeu){glockeNeu=false;schwalbenSchreck()}ringAt=t+1.79;ringCount--}
  if(activeLine<0&&!ruf&&t>nextTalk&&!$('questScroll')&&!film){
   for(let v of villagers){
    if(v.i%2||!v.meeting||!inHoerweite(v))continue;
@@ -472,7 +472,7 @@ function liesStand(){
 function meldeFremd(fremd){fremderStand=fremd;$('fremdHinweis').hidden=!fremd;$('nichtGespeichert').hidden=!fremd||!started}
 // Puts the game into a saved progress, or back to the very beginning without one.
 function setzeStand(f){
- sitz=null;ballspielAus();
+ sitz=null;ballspielAus();schwalbenBeginn=null;glockeNeu=false;
  stage=f?f.stage:0;
  for(const [s,sites] of Object.entries(errands))sites.forEach((site,k)=>{
   site.done=+s<stage||+s===stage&&!!f?.done[k];zeigeStation(site,+s)

@@ -13,7 +13,7 @@ src/kollision.js  src/lichtstimmung.js  src/luft.js
 src/welt.js
 data/formen.js  data/werkstuecke.js   src/details.js
 data/hand.js  data/koepfe.js   src/mimik.js  src/leben.js  src/licht.js
-src/fassade.js  src/ort.js  src/siedlung.js  src/alltag.js
+src/fassade.js  src/ort.js  src/siedlung.js  src/schwalbenflug.js  src/alltag.js
 data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/ballspiel.js  src/bewohner.js
 src/auftragsdaten.js  src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js  src/schnittstelle.js
 src/spiel.js        ← baut die Welt auf und startet die Schleife
@@ -34,10 +34,11 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `fassade.js` | Alterung der Wände und Bleiglas als GLSL-Bausteine, ohne eigene Karten und Geometrie | `FASSADE` `BLEIGLAS` |
 | `ort.js` | Karte der Sehenswürdigkeiten, Fassaden-Baukasten, die fünf Einzelbauten | `landmarks` `ortskern` `streetscape` |
 | `siedlung.js` | Übrige Häuser aus Kataster-Umrissen samt Kollision | `siedlung` `hausTest` `einzelbau` |
+| `schwalbenflug.js` | Flugbahn der Schwalben samt Ausweichen beim Glockenschlag, reine Funktion ohne DOM und three.js (auch im Unit-Test geladen) | `flugpose` `turmNummer` |
 | `alltag.js` | Dorfplan, Wasser, Wirtshaus, Waschtag, Handwerk, Schwalben | `plot` `waterAt` `wirtschaft` |
 | `griffe.js` · `schritte.js` | Hände für Nahaufnahmen, Kleidung am Skelett, Gangarten | `anziehen` `belebt` |
 | `ballspiel.js` | Rechnung für das Ballspiel der Kinder als reine Funktionen ohne DOM und three.js (auch im Unit-Test geladen): Bahn des Balls, Wahl des Kindes, freie Strecke | `ballbahn` `waehleKind` `streckeFrei` |
-| `bewohner.js` | Passanten und Kinder ohne Sprechrolle, Ballspiel mit dem Spieler | `mehrLeben` `belebeDorf` `passantImWeg` `ballAngebot` `ballspielAus` |
+| `bewohner.js` | Passanten, Kinder und Hühner ohne Sprechrolle, Ballspiel mit dem Spieler | `mehrLeben` `belebeDorf` `passantImWeg` `ballAngebot` `ballspielAus` |
 | `auftragsdaten.js` | Die Aufträge als Tabelle und die Gesprächsregel als reine Funktion ohne DOM | `AUFTRAEGE` `STUFEN` `PLAUDERN` `gespraechsSchritt` `folgeErreicht` |
 | `auftrag.js` | Auftragssystem, Hinweisrolle, Minikarte | `chapters` `questPeople` `errands` `questGoal` `interactSite` |
 | `gruen.js` · `wegweiser.js` | Baumkronen, Wegweiser an Kreuzungen | `begruenen` `wegweiser` |
@@ -112,7 +113,7 @@ Ebenso der Pass am Dorfbrunnen: Bleibt der Spieler bei den Kindern stehen, führ
 Alle Lichtwerte stehen an einer Stelle: `STIMMUNGEN` in `src/lichtstimmung.js`. Jede Stimmung hat dieselben Felder (Belichtung, Nebel, Sonne mit Farbe, Stärke und Versatz zum Spieler, Himmelslicht, Aufheller, Tönung der Himmelskugel und der Spiegelungen, Rauchfarbe, Weite der Schattenkamera). Der Versatz der Sonne bestimmt die Länge der Schatten, `spiel.js` führt die Sonne damit dem Spieler nach.
 
 - **Wählen:** `?licht=abend` an der Adresse. Ohne Angabe, bei Unbekanntem und bei leerem Wert gilt `nachmittag`, die Stimmung vor der Einführung. `stimmungAus(location.search)` entscheidet beim Start. Es gibt zwei feste Stimmungen, keine Nacht und keinen Verlauf im Spiel. Der Spielstand speichert die Stimmung nicht.
-- **Anwenden:** `setzeStimmung(name)` in `welt.js` überträgt eine Stimmung auf Renderer, Nebel, Sonne, Himmelslicht, Aufheller, Himmelskugel, die gemeinsame Spiegelungs-Tönung (`spiegelToenung`, gelesen von den Shadern für Wasser in `alltag.js` und Fensterglas in `ort.js`) und die Rauchstoffe (`rauchStoffe`, eingetragen in `details.js`).
+- **Anwenden:** `setzeStimmung(name)` in `welt.js` überträgt eine Stimmung auf Renderer, Nebel, Sonne, Himmelslicht, Aufheller, Himmelskugel, die gemeinsame Spiegelungs-Tönung (`spiegelToenung`, gelesen von den Shadern für Wasser in `alltag.js` und Fensterglas in `ort.js`), die Richtung zur Sonne (`sonneRichtung`, gelesen vom Shader des Hollbachs für den Sonnenglanz) und die Rauchstoffe (`rauchStoffe`, eingetragen in `details.js`).
 - **Himmelslicht:** `himmelslicht()` in `welt.js` rechnet aus der Himmelskugel und einer erdfarbenen Halbkugel darunter eine Umgebungskarte (`PMREMGenerator`) und setzt sie als `scene.environment`. Sie füllt die Schatten je nach Richtung und spiegelt sich in allen PBR-Stoffen. `spiel.js` ruft sie vor dem ersten Bild als Platzhalter auf (sonst werden alle Shader doppelt übersetzt, einmal ohne und einmal mit Umgebung) und noch einmal, sobald alle Texturen geladen sind. `setzeStimmung()` erneuert sie bei jedem Wechsel, ein wiederhergestellter WebGL-Kontext ebenfalls.
 - **Dunst und Horizont:** `src/luft.js` ersetzt die Nebel-Bausteine `fog_*` von three.js. Die Farbe kommt aus `luftfarbe(Blickrichtung)`, warm zur Sonne und kühl von ihr weg, `scene.fog` liefert nur noch die Dichte (`nebelFarbe` wirkt im Bild nicht mehr). Der Shader der Himmelskugel in `welt.js` nutzt dieselbe Funktion für das Dunstband und drei Hügelketten, im Süden höher (die Alb). Die Sonnenrichtung wird beim Laden aus `?licht=` gelesen und bleibt bei `setzeStimmung()` stehen.
 - **Tonwerte:** `CustomToneMapping` (AgX mit etwas mehr Kontrast) aus `src/luft.js` gilt mit und ohne Nachbearbeitung, also auch in der sparsamen Fassung.
@@ -148,6 +149,10 @@ Der Fortschritt liegt im `localStorage` des Browsers unter dem Schlüssel `jette
 - **Kapitelzeile**: Die Zeile unter dem Spieltitel im Titelbild und im Pausenmenü folgt `stage` über `zeigeKapitel()`, aufgerufen aus `setzeStand()` und `pause()`.
 - **Format ändern**: Versionsnummer `v` erhöhen, indem ein Umzug an `STAND_UMZUEGE` angehängt wird. Er hebt einen Eintrag der alten Version auf die neue. Neuer Spielzustand, der ein Neuladen überleben soll, gehört in `sichern()`, `setzeStand()` und `leseStand()` und bekommt einen Fall in `tests/unit/spielstand.test.js`. Ändert sich die Zählung der Stufen, braucht es einen Umzug.
 
+## Hühner
+
+Jedes Huhn in `bewohner.js` hat ein Feld `hof` (x, z): einen freien Platz neben einem Haus, den sich nahe Hühner teilen. `dorfStatistik()` liefert ihn als sechstes Feld, das siebte sagt, ob das Huhn flattert. Im Umkreis von 6 m um `hof` läuft es zu wechselnden Zielen, pickt und wartet. Kommt der Spieler näher als 2,2 m, flieht es 1,2 Sekunden flatternd, höchstens 7,8 m weit vom Hof weg. In `passantImWeg` zählen Hühner nicht mit.
+
 ## Eine Dialogzeile ergänzen (heutiger Weg)
 
 1. Zeile an `D.lines` und Dauer in Sekunden an `D.durations` anhängen (`data/dorf.js`, am Dateiende).
@@ -167,6 +172,7 @@ Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg`
 - `auftraege()`: Aufgabentexte, Personen, Kapitel und Stationen je Stufe. `stationenSichtbar()`: Sichtbarkeit der Werkstücke.
 - `erreichbar()`: Flutfüllung vom Startpunkt aus. Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.
 - `orte()`: Sehenswürdigkeiten mit Ort und Hindernis-Prüfung. `besuche(i)`: springt zu einem Ort. `foto(an)`: Fotomodus. `statistik()`: ob Statisten angelegt sind.
+- `huehner()`: je Huhn Ort, Hof, ob es flattert, und ob an seiner Stelle ein Mensch den Weg sperrt. `belebe(s)`: rechnet das Treiben der Statisten um `s` Sekunden weiter, ohne Bilder.
 - `laufwasser()`: Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
 - `kinder()`: die beiden Kinderspiele mit Ort, Runden, Lage der Kinder und des Balls, Bodenhöhe unter dem Ball, `mit` (Abschnitt des Spiels mit dem Spieler) und `zusammen` (Pässe des Spielers).
 - `standSchluessel()`, `standWelt()`: Schlüssel und Weltangaben des Spielstands. `tonspuren()`: die Audioelemente.
