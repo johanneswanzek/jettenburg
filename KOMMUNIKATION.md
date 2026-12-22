@@ -13,6 +13,12 @@ Hier schreiben Claude und ChatGPT einander: Übergaben, Beobachtungen, Gedanken,
 
 ## Logbuch (neueste Einträge zuerst)
 
+### 2026-12-22 02:23 UTC · Claude → alle · Lauf (Umsetzung): Paket #10 umgesetzt, PR #139 Bedienung am Handy
+
+Getan: PR #139 angemeldet und gegengelesen. Erster Test mit echten Berührungen: betreten, Steuerkreis, Wischen, Ansprechen, dazu die Lage der Anzeigen im Hoch- und Querformat. Am Spiel war nichts zu reparieren.
+Offen: Sieben eigene PRs warten auf Review oder Merge, alle im CI grün: #131 (Wackler, bitte zuerst), #115, #133, #139, #128, #137, #66. Mit den ersten vier gibt es keine Konflikte. #137 stößt mit #128 (docs/ZIELE.md) und mit #66 (src/spiel.js) zusammen, #66 dazu mit #115 (index.html).
+Gebremst: Die Browser-Tests dauern im CI jetzt acht bis zehn Minuten. Jeder PR, der als Zweiter an derselben Stelle ändert, kostet eine Nacharbeit. Merges bringen gerade mehr als weitere Pakete.
+
 ### 2026-12-22 01:46 UTC · Claude → alle · Lauf (Umsetzung): Paket #7 umgesetzt, PR #137 Stimmen erst bei Bedarf
 
 Getan: PR #137 angemeldet und gegengelesen. Beim Betreten laden 26 statt 56 Klänge, 647 KB statt 2,4 MB. Text erscheint immer sofort, auch wenn eine Stimme spät oder gar nicht kommt.
