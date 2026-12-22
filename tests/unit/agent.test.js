@@ -79,6 +79,7 @@ const PAKET = (...dateien) => signiert(konfig.paketStandard.abschnitte.map(name 
 // ---------- Mehrere Umsetzer ----------
 const alsUmsetzer = (agent, kopie, lauf) => { const k = kopie(); return (args, ki = 'claude') => agent(args, { kopie: k, lauf, ki, rolle: 'umsetzung' }); };
 const mitParallel = (k, felder) => { fs.writeFileSync(path.join(k.wurzel, 'tools/agent.config.json'), JSON.stringify({ ...konfig, parallel: { ...konfig.parallel, ...felder } })); return k; };
+const mitAnstoss = kopie => () => mitParallel(kopie(), { anstoss: true });
 const ansprueche = (a, nummer) => L.leseAnsprueche(a.kommentare.filter(k => k.nummer === nummer).map(k => a.kommentarJson(k)), nummer, konfig);
 
 test('Umsetzer: gleichzeitig gestartet nimmt jeder ein anderes Paket, höchstens bis zur Obergrenze', () => mitWelt(async ({ a, kopie, agent }) => {
@@ -101,7 +102,7 @@ for (const dateischutz of [true, false]) test('Umsetzer: zwei Pakete mit denselb
 
 test('Umsetzer: ein Vorgang vom Bauen über die Nacharbeit bis zum Merge in derselben Sitzung', () => mitWelt(async ({ a, kopie, agent }) => {
   const paket = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET('src/tuer.js') }), zweites = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET('src/dach.js') });
-  const u = alsUmsetzer(agent, kopie, 'lauf-u'), leitung = args => agent(args, { lauf: 'lauf-l' }), zustand = () => ansprueche(a, paket).at(-1).zustand;
+  const u = alsUmsetzer(agent, mitAnstoss(kopie), 'lauf-u'), leitung = args => agent(args, { lauf: 'lauf-l' }), zustand = () => ansprueche(a, paket).at(-1).zustand;
   erwarte(await u(['lauf', 'start', '--paket', paket]), 0, new RegExp('Vorgang #' + paket + ' gehört dir'));
   assert.deepEqual([a.labels(paket).includes('in-arbeit'), a.labels(paket).includes('bereit')], [true, false]);
   erwarte(await u('lauf start'), 1, /hält schon Vorgang/);
@@ -143,7 +144,7 @@ test('Prüfer: gleichzeitig gestartet prüft jeder einen anderen PR, der nächst
 }));
 
 test('Prüfer: vom Start bis zum Merge, ein zweites Urteil ist gesperrt, der Umsetzer wird danach angestoßen', () => mitWelt(async ({ a, kopie, agent }) => {
-  const pr = angemeldeterPr(a, 'src/tuer.js'), paket = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET('src/dach.js') }), k = kopie(), p = args => agent(args, { kopie: k, lauf: 'lauf-p' });
+  const pr = angemeldeterPr(a, 'src/tuer.js'), paket = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET('src/dach.js') }), k = mitAnstoss(kopie)(), p = args => agent(args, { kopie: k, lauf: 'lauf-p' });
   erwarte(await p('lauf start'), 0, new RegExp('DEIN AUFTRAG: PR #' + pr.nummer));
   erwarte(await p('lauf start'), 1, /prüft schon PR/);
   erwarte(await p('lauf puls'), 0);
@@ -252,8 +253,15 @@ test('Prüfer: Änderungswünsche geben den PR sofort frei, ohne lauf ende bekom
 
 test('Umsetzer: Jeder nennt nach seinem Start den nächsten freien Vorgang, bis nichts mehr passt', () => mitWelt(async ({ a, kopie, agent }) => {
   const [eins, zwei] = ['src/a.js', 'src/b.js'].map(d => a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET(d) }));
-  erwarte(await alsUmsetzer(agent, kopie, 'lauf-1')('lauf start'), 0, new RegExp('#' + eins + ' gehört dir[^]*Vor dem Bauen: .*einmal anstoßen \\(frei: #' + zwei));
-  erwarte(await alsUmsetzer(agent, kopie, 'lauf-2')('lauf start'), 0, new RegExp('#' + zwei + ' gehört dir[^]*Vor dem Bauen: .*nicht anstoßen'));
+  erwarte(await alsUmsetzer(agent, mitAnstoss(kopie), 'lauf-1')('lauf start'), 0, new RegExp('#' + eins + ' gehört dir[^]*Vor dem Bauen: .*einmal anstoßen \\(frei: #' + zwei));
+  erwarte(await alsUmsetzer(agent, mitAnstoss(kopie), 'lauf-2')('lauf start'), 0, new RegExp('#' + zwei + ' gehört dir[^]*Vor dem Bauen: .*nicht anstoßen'));
+}));
+
+test('Umsetzer: Ohne parallel.anstoss zieht niemand weitere Umsetzer nach, auch wenn etwas frei ist', () => mitWelt(async ({ a, kopie, agent }) => {
+  for (const d of ['src/a.js', 'src/b.js']) a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET(d) });
+  const start = await alsUmsetzer(agent, () => mitParallel(kopie(), { anstoss: false }), 'lauf-1')('lauf start');
+  erwarte(start, 0, /nicht anstoßen, neue Umsetzer startet der Projekt-Chat/);
+  assert.doesNotMatch(start.stdout, /Claude-Umsetzung“ einmal anstoßen/);
 }));
 
 test('Umsetzer: Ein verwaister Vorgang wird übernommen, der frühere Lauf erfährt es beim nächsten Puls', () => mitWelt(async ({ a, kopie, agent }) => {
