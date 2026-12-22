@@ -330,11 +330,12 @@ test('Die Umsetzung meldet erst nach der Gegenlesung an', () => {
 
 test('Wer Pakete baut, lädt Ponytail, und das Paket hat dabei Vorrang', () => {
   const pfad = '.claude/skills/ponytail/SKILL.md', skill = lies(pfad);
-  // Der Skill lädt sich erfahrungsgemäß nicht von selbst. Deshalb muss ihn jeder Weg der Umsetzung nennen.
+  // Der Skill lädt sich erfahrungsgemäß nicht von selbst. Deshalb nennen ihn die Anweisungen der Umsetzung selbst. Prompt B verweist auf CLAUDE.md.
   const wege = { 'CLAUDE.md': lies('CLAUDE.md').split('\n## Umsetzung\n')[1].split('\n## ')[0], lauf: lies('.claude/skills/lauf/SKILL.md').split('## 3. Umsetzung')[1].split('## 4.')[0], baumeister: lies('.claude/agents/baumeister.md'), umsetzer: lies('.claude/agents/umsetzer.md') };
   for (const [name, text] of Object.entries(wege)) assert.ok(text.includes(pfad), name + ' nennt ' + pfad + ' nicht');
-  const vorrang = skill.indexOf('Paket, `AGENTS.md`, dann Ponytail');
-  assert.ok(vorrang > 0 && vorrang < skill.indexOf('\n# Ponytail\n'), 'Vorrang des Pakets fehlt vor dem übernommenen Text');
+  const vorspann = skill.split('\n# Ponytail\n')[0];
+  for (const stelle of ['dann das Paket, zuletzt Ponytail', 'Jeder Punkt des Pakets und seiner Abnahme ist verlangt', '`docs/GRAFIK.md`', 'Neues Verhalten bekommt einen Test', '`paket abgeben`'])
+    assert.ok(vorspann.includes(stelle), pfad + ': im Vorspann fehlt „' + stelle + '“');
 });
 
 test('Tests sprechen das Spiel nur über window.jettenburg an', () => {

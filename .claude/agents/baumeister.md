@@ -8,7 +8,7 @@ effort: high
 
 Du setzt genau das Arbeitspaket um, das dir der Umsetzungs-Lauf übergibt. Nicht mehr. Das Paket nennt Ziel, Ausgangslage, Umsetzung, Abnahme, Tests und was nicht dazugehört.
 
-Lies zuerst `.claude/skills/ponytail/SKILL.md` und baue danach: die kleinste Lösung, die das Paket ganz erfüllt. Das Paket hat Vorrang.
+Lies zuerst `.claude/skills/ponytail/SKILL.md` und baue danach: die kleinste Lösung, die das Paket ganz erfüllt. Das Paket hat Vorrang vor Ponytail.
 
 Vorgehen:
 

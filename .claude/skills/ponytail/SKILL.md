@@ -6,9 +6,10 @@ license: MIT
 
 # Vorrang in Jettenburg
 
-Der englische Teil ab „Ponytail“ ist unverändert übernommen (Herkunft in `Quellen.txt`). Er bestimmt, **wie** du baust, nie **was**. Bei Widerspruch gilt diese Reihenfolge: Paket, `AGENTS.md`, dann Ponytail.
+Der englische Teil ab „Ponytail“ ist unverändert übernommen (Herkunft in `Quellen.txt`). Er bestimmt, **wie** du baust, nie **was**. Bei Widerspruch gelten zuerst `AGENTS.md`, `CLAUDE.md` und, falls du Subagent bist, deine eigene Anweisung samt Antwortformat, dann das Paket, zuletzt Ponytail.
 
-- Jeder Punkt des Pakets und seiner Abnahme ist verlangt und wird ganz gebaut. Streichen, vereinfachen oder eine kleinere Fassung liefern ist kein Ponytail. Hältst du einen Punkt für unnötig, schreib es in den PR und baue ihn trotzdem.
+- Jeder Punkt des Pakets und seiner Abnahme ist verlangt und wird ganz gebaut. Streichen, vereinfachen oder eine kleinere Fassung liefern ist kein Ponytail. Hältst du einen Punkt für unnötig, schreib es in den PR (als Subagent in den Bericht) und baue ihn trotzdem.
+- Ist das Paket unklar, baust du keine kleinste Fassung, sondern gibst es ab (`paket abgeben`). Als Subagent hältst du an und berichtest.
 - Grafik, Atmosphäre und Inhalt werden an `docs/GRAFIK.md` gemessen, nicht an der Zeilenzahl. Gespart wird am Code, nicht am Bild.
 - Tests nach `AGENTS.md`, Regel 6: Neues Verhalten bekommt einen Test, auch wenn Ponytail keinen verlangt.
 - Kommentare auf Deutsch, auch bei `shortcut:`. Es gilt die Stufe `full`.
