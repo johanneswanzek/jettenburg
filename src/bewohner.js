@@ -51,7 +51,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
   const id=o.child?6+Number(i>3):[0,4,3,1,5,2][i%6];
   const wide=.973+.095*(.5+.5*cos(i*4.9)),high=.977+.039*cos(i*2.7);
   piece(h,faces[id],o.child?0xe8c5ac:[0xffebdc,0xfffcf6,0xe0bda4,0xffdac7,0xf5eddc][i%5],0,0,0,wide,high,1,1);
-  // Jeder vierte Mann trägt Vollbart, die übrigen Stoppeln.
+  // Jeder zweite Mann trägt Vollbart, die übrigen Stoppeln.
   o.bart=dress||o.child?0:i%4===1?1:.16+.1*(i%3);
   o.eye=piece(h,pupils,[0xfff5e7,0xf4eee2,0xe5eff7][i%3],0,0,.001,wide,high,1,1);
   o.brow=piece(h,brows,0xb68866,0,-.008,.004,wide,.93,1,1);

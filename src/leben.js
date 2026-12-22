@@ -168,9 +168,9 @@ function resident(person,i){
  piece(head,new T.LatheGeometry([[.065,-.191],[.058,-.15],[.051,-.105],[.056,-.081],[.066,-.061],[.063,-.034]].map(a=>new T.Vector2(...a)),36),nackenhaut,0,0,-.025,1,1,.97);
  if(man){
   const filz=cloth.clone();filz.side=T.DoubleSide;filz.normalScale.set(.9,.9);filz.color=C(i===2?0x6b5138:i===4?0x7a5a35:tunic).multiplyScalar(i===1?2.2:3.6);
-  piece(head,kopfputz(i===4?KREMPE:BARETT),filz,0,0,.002,i===1?1.09:1.03,1.03,1.05).rotation.z=i===1?.07:-.04;
-  const hatBand=stitched(i);
-  garment(head,hatBand,[[.048,.101],[.051,.102],[.066,.105],[.069,.104]],1.144,.0015).position.z=-.004;
+  const hut=piece(head,kopfputz(i===4?KREMPE:BARETT),filz,0,0,.002,i===1?1.09:1.03,1.03,1.05);hut.rotation.z=i===1?.07:-.04;
+  // Das Band liegt knapp außen auf dem Hut und macht dessen Falten und Neigung mit.
+  piece(hut,kopfputz(i===4?[[.108,.064],[.1135,.066],[.1125,.082],[.106,.084]]:[[.105,.048],[.112,.05],[.112,.067],[.104,.07]]),stitched(i),0,0,0);
  }
  if(!man&&i!==5){
   const coif=garment(head,sleeve,[[-.169,.078],[-.13,.098],[-.05,.112],[.023,.113],[.078,.09],[.096,.059]],1,.003,1.64);
