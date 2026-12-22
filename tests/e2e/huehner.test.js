@@ -61,7 +61,9 @@ test('jedes Huhn flieht flatternd vor dem Spieler und kehrt danach zurück', asy
 test('an einer Hauswand entkommt ein Huhn, statt hin und her zu zittern', async () => {
   // Plätze an Hauswänden, an denen die Flucht früher hängen blieb. Das Huhn steht dort, der Spieler einen Meter daneben auf der Seite des Hofs.
   const faelle = await spiel.page.evaluate(() => [[-43.24, .16], [-42.97, .33], [-12.67, -6.52], [-12.73, -6.64], [-12.76, -7.12]].map(([x, z]) => {
-    const alle = jettenburg.huehner(), i = alle.findIndex(o => Math.hypot(o.hof.x - x, o.hof.z - z) < 6), { hof } = alle[i];
+    // Das Huhn des nächsten Hofs. Wo genau ein Hof liegt, hängt von Browser und Fassung ab.
+    const alle = jettenburg.huehner(), fern = o => Math.hypot(o.hof.x - x, o.hof.z - z);
+    const i = alle.reduce((b, o, k) => fern(o) < fern(alle[b]) ? k : b, 0), { hof } = alle[i];
     // Die übrigen warten an ihrer Hofmitte und stehen nicht im Weg.
     alle.forEach((o, k) => jettenburg.setzeHuhn(k, o.hof.x, o.hof.z));
     jettenburg.setzeHuhn(i, x, z);
