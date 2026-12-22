@@ -83,6 +83,8 @@ test('alle Texturen und Klänge werden geladen, nichts liegt ungenutzt herum', a
     fs.readdirSync(path.join(wurzel, ordner)).map(name => ordner + '/' + name)
   // Stimmen lädt das Spiel erst bei Bedarf. Dass keine verwaist ist, prüft „jede Stimmdatei gehört zu einer Dialogzeile“ in tests/static/daten.test.js.
   ).filter(pfad => !STIMME.test(pfad));
+  // Das Bild des Abendhimmels lädt erst mit dem Abend.
+  await spiel.page.evaluate(() => { jettenburg.setzeLicht('abend'); jettenburg.setzeLicht('nachmittag'); });
   await warteAufDateien(erwartet);
   const geladen = new Set(protokoll.antworten.map(a => a.pfad.replace(/^\//, '')));
   const ungenutzt = erwartet.filter(pfad => !geladen.has(pfad));
