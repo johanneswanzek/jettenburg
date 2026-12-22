@@ -52,6 +52,7 @@ await spiel.page.evaluate(() => jettenburg.zustand().x);  // nur über window.je
 await spiel.schliessen();
 ```
 
+- Scheitert der Start, schließt `oeffneSpiel` selbst den bereits gestarteten Browser und stoppt den Server. Neue Startschritte gehören deshalb in den `try`-Block von `oeffneSpiel` oder nach `ladeSpiel`.
 - Neue Zugriffe auf das Spiel bekommen zuerst eine Funktion in `src/schnittstelle.js` (dünner Durchgriff, einfache Daten) und werden dann im Test über `jettenburg.…` aufgerufen. Der statische Test „Tests sprechen das Spiel nur über window.jettenburg an“ meldet jeden direkten Zugriff auf Spielglobale.
 - Tests warten auf Zustände (`page.waitForFunction`), nie auf feste Zeiten. Die Bildrate schwankt je nach Maschine stark.
 - **Das Werkzeug `tools/agent.js`** wird nie gegen das echte GitHub getestet. `tests/unit/github-attrappe.js` ist ein nachgestelltes GitHub im Testprozess (Zustand im Speicher, Hilfen für Ausgangszustand und Fehler). `JETTENBURG_API=http://127.0.0.1:<Port>/` schickt die Anfragen des Werkzeugs dorthin und gilt nur für den eigenen Rechner. Ein Endpunkt, den die Attrappe nicht kennt, erscheint in `unbekannt` und lässt den Test scheitern. Neue Aufrufe in `agent.js` brauchen daher auch eine Route in der Attrappe.
