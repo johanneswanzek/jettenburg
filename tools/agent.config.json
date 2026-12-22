@@ -13,10 +13,11 @@
   "sperreMinuten": 45,
   "logbuchIssue": 208,
   "pruefer": "claude",
-  "wipLimit": 10,
+  "wipLimit": 25,
   "parallel": {
-    "umsetzer": 5,
+    "umsetzer": 20,
     "antwortMinuten": 60,
+    "dateischutz": false,
     "sammelstellen": ["index.html", "src/spiel.js", "src/schnittstelle.js", "werkstatt/offline.js", "docs/ARCHITEKTUR.md", "docs/TESTEN.md", "docs/ZIELE.md", "Quellen.txt", "tests/static/struktur.test.js"]
   },
   "paketStandard": {
@@ -42,6 +43,7 @@
     ["bereit", "0e8a16", "Arbeitspaket ist ausformuliert und kann begonnen werden"],
     ["in-arbeit", "1d76db", "Wird gerade bearbeitet"],
     ["blockiert", "b60205", "Kann nicht weitergehen. Grund steht im Issue"],
+    ["unklar", "e4e669", "Ein Umsetzer gab das Paket zurück. Die Leitung arbeitet den Text nach"],
     ["idee", "bfdadc", "Vorschlag. Die Leitung bewertet und schärft ihn"],
     ["prio:1", "b60205", "Zuerst"],
     ["prio:2", "d93f0b", "Bald"],

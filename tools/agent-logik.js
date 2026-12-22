@@ -165,6 +165,8 @@ const lebt = a => a.lebend === 'aktiv' || a.lebend === 'wartet';
 // Module, die ein Paket ändert: die Dateien seines Abschnitts Umsetzung, ohne die Sammelstellen, in die fast jedes Paket eine Zeile einträgt.
 // Verglichen wird der Dateiname, denn Pakete nennen ihn mal mit und mal ohne Ordner.
 function moduleAus(dateien, konfig) {
+  // Ohne Dateischutz überschneidet sich nichts: Konflikte löst jeder Umsetzer in seinem PR (Vorgabe des Eigentümers).
+  if (!konfig.parallel.dateischutz) return [];
   const kurz = d => d.split('/').pop(), sammel = new Set(konfig.parallel.sammelstellen.map(kurz));
   const alle = [...new Set(dateien.map(kurz))], eigen = alle.filter(d => !sammel.has(d));
   // Ein Paket, das nur Sammelstellen ändert, hat dort seinen Schwerpunkt. Zwei solche Pakete laufen nicht gleichzeitig.
@@ -588,6 +590,8 @@ function empfehlungen(lage, ich, konfig, rolle, hoechstens = 5) {
   const bereit = meinVorrat.filter(fertig);
   const laufend = [...lage.issues.filter(i => i.labels.includes('in-arbeit') && !i.labels.includes('blockiert')), ...meine];
   // Ausarbeiten ist Planung, keine Umsetzung. Es steht deshalb vor der WIP-Grenze und bleibt auch bei erreichter Grenze stehen.
+  for (const i of lage.issues.filter(i => i.labels.includes('unklar') && !i.extern).sort((a, b) => rang(a) - rang(b) || prio(a.labels) - prio(b.labels)).slice(0, 5))
+    dazu('ausarbeiten', 'Paket #' + i.nummer + ' „' + i.titel + '“ gab ein Umsetzer zurück, der Grund steht im Kommentar. Text nacharbeiten, dann `paket ausarbeiten ' + i.nummer + ' --datei paket.md --bereit`.', i.nummer);
   for (const i of meinVorrat.filter(i => !fertig(i)).slice(0, 5))
     dazu('ausarbeiten', 'Paket #' + i.nummer + ' „' + i.titel + '“ trägt bereit, genügt aber dem Paket-Standard nicht (' + i.luecken.slice(0, 3).join('; ') + (i.luecken.length > 3 ? '; …' : '') +
       '). Nach docs/PAKETVORLAGE.md ausarbeiten, dann `paket ausarbeiten ' + i.nummer + ' --datei paket.md`.', i.nummer);
@@ -603,11 +607,11 @@ function empfehlungen(lage, ich, konfig, rolle, hoechstens = 5) {
   const soll = ki => konfig.vorratJeKi?.[ki] ?? 0;
   if ([ich, du].some(ki => vorrat(ki) < soll(ki)))
     dazu('planen', 'Vorrat auffüllen: ' + [ich, du].filter(ki => soll(ki) > 0).map(ki => 'für ' + (ki === ich ? 'dich' : konfig.kis[ki].name) + ' ' + vorrat(ki) + ' (Soll ' + soll(ki) + ')').join(', ') + '. Spieltest machen, Ziele prüfen, neue Pakete als Issues anlegen.');
-  // Genug Pakete, aber zu wenige, die neben die laufende Arbeit passen: Dann bleiben Plätze leer, obwohl der Vorrat voll ist.
+  // Der Vorrat ist voll, reicht aber nicht für alle Plätze. Mit Dateischutz zählt nur, was neben die laufende Arbeit passt.
   else if (rolle === 'leitung' && ich === konfig.pruefer && !lage.umsetzerLuecke && lage.main.ci !== 'rot') {
     const plaetze = Math.min(konfig.parallel.umsetzer - umsetzer.filter(a => a.lebend === 'aktiv').length, konfig.wipLimit - wip), leer = plaetze - startbar(lage, ich, konfig).length;
     const belegt = [...new Set([...laufend, ...bereit].flatMap(e => e.module || []))].sort();
-    if (leer > 0) dazu('planen', leer + (leer === 1 ? ' Platz bleibt' : ' Plätze bleiben') + ' leer: Die übrigen Pakete ändern dieselben Dateien wie laufende oder andere bereite Arbeit. Aus den Ideen Pakete ausarbeiten, die andere Dateien ändern (schon belegt: ' + (belegt.join(', ') || '–') + '). Höchstens ' + leer + ', einmal je Lauf.');
+    if (leer > 0) dazu('planen', leer + (leer === 1 ? ' Platz bleibt' : ' Plätze bleiben') + ' leer: Es sind zu wenige Pakete bereit. Aus den Ideen weitere ausarbeiten' + (belegt.length ? ', die andere Dateien ändern (schon belegt: ' + belegt.join(', ') + ')' : '') + '. Höchstens ' + Math.min(leer, 5) + ', einmal je Lauf.');
   }
   // Standortbestimmung: nur mit Rolle. Fehlt das Feld standort in der Lage, ist nichts bekannt und nichts fällig.
   const standort = lage.standort ? lage.standort[ich] ?? null : undefined;

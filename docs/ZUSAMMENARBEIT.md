@@ -29,8 +29,8 @@ Das Werkzeug lehnt Befehle der anderen Rolle ab. Die Rolle kommt aus `--rolle le
 **Mehrere Umsetzer.** Ein Umsetzer, ein Vorgang, eine Sitzung: Er baut das Paket, wartet auf das Urteil, bessert nach und bleibt zuständig bis zum Merge.
 
 - **Anspruch.** `lauf start --rolle umsetzung` wählt den nächsten freien Vorgang und hält ihn mit einem eigenen Kommentar am Paket (bei einem PR ohne Paket dort, bei rotem `main` am Status-Issue #42). Starten mehrere gleichzeitig, gilt der frühere Kommentar, die anderen bekommen den nächsten Vorgang.
-- **Höchstens 5 bauen gleichzeitig** (`parallel.umsetzer`). Wer auf das Urteil wartet, belegt keinen Platz. Nacharbeit und die Reparatur von `main` warten auf keinen Platz, dann arbeiten kurz auch mehr. Für alles Offene zusammen gilt die WIP-Grenze.
-- **Nie zwei an denselben Dateien.** Verglichen werden die Dateien aus dem Abschnitt „Umsetzung“ der Pakete und die geänderten Dateien offener PRs. Ausgenommen sind Sammelstellen, in die fast jedes Paket eine Zeile einträgt (`parallel.sammelstellen`). Dort entstehen kleine Konflikte, die der Umsetzer beim Einmischen von `main` löst.
+- **Höchstens 20 bauen gleichzeitig** (`parallel.umsetzer`). Wer auf das Urteil wartet, belegt keinen Platz. Nacharbeit und die Reparatur von `main` warten auf keinen Platz, dann arbeiten kurz auch mehr. Für alles Offene zusammen gilt die WIP-Grenze.
+- **Gleiche Dateien sind kein Grund zu warten** (Vorgabe des Eigentümers, 22.12.2026). Reserviert ist nur das Paket. Ändert ein anderer PR dieselbe Datei, löst der Umsetzer den Konflikt beim Einmischen von `main` und prüft danach, dass auch die Änderung des anderen noch wirkt. Mit `parallel.dateischutz` lässt sich der frühere Schutz wieder einschalten.
 - **Übernahme.** Wer baut und 45 Minuten keinen Puls schreibt, verliert den Vorgang. Wer wartet, verliert ihn, wenn sein PR 60 Minuten lang Änderungswünsche oder rotes CI hat, ohne dass er sich meldet. Der nächste Umsetzer setzt die Arbeit fort. PRs von Sitzungen außerhalb der geplanten Läufe tragen keinen Anspruch. Ein Umsetzer greift sie erst auf, wenn sie 60 Minuten unbewegt sind oder die Leitung Änderungen verlangt.
 
 ## 2. Ein Lauf
@@ -43,7 +43,7 @@ Das Werkzeug lehnt Befehle der anderen Rolle ab. Die Rolle kommt aus `--rolle le
 2. Eigentümer beantworten und sein Feedback als Paket ausarbeiten (Abschnitt 6).
 3. Liegt ein angemeldeter PR ohne Prüfer: „Jettenburg · Claude-Leitung“ einmal anstoßen, nicht selbst prüfen.
 4. Vorschläge von ChatGPT bewerten (Abschnitt 3).
-5. Unfertige Pakete ausarbeiten, Vorrat auffüllen (Abschnitt 3). Bleiben Plätze leer, weil alle Pakete dieselben Dateien ändern, Pakete für andere Dateien ausarbeiten.
+5. Unfertige Pakete ausarbeiten, Vorrat auffüllen (Abschnitt 3). Bleiben Plätze der Umsetzer leer, weitere Pakete ausarbeiten.
 6. Standortbestimmung und Zielrevision, wenn sie fällig sind (Abschnitt 8).
 
 **Umsetzung**, je Lauf genau ein Vorgang. Das Werkzeug vergibt ihn beim Start in dieser Reihenfolge, ohne das, was andere Umsetzer halten:
@@ -59,7 +59,7 @@ Setzt sie einen bestehenden Zweig fort, mischt sie als Erstes `origin/main` ein.
 
 **Pause.** Solange ein offenes Issue das Label `pause` trägt, wird nichts geändert. Steht dort „UNBEKANNT“, ließ sich die Liste nicht vollständig lesen: Lagebild neu laden, vorher nichts ändern.
 
-**So greifen die Läufe ineinander.** Alle Plätze sollen belegt sein. Deshalb stößt jeder Umsetzer gleich nach `lauf start`, noch vor dem Bauen, den nächsten an, solange das Werkzeug einen freien Vorgang nennt. Dasselbe gilt nach `pr anmelden`, denn dann wird sein Platz frei. Vorher stößt er dort die Leitung an, damit der PR sofort seinen Prüfer bekommt. Nach dem Merge oder dem Planen nennt `lauf ende` der Leitung, ob wieder etwas frei ist oder Planung ansteht. Immer genau ein Anstoß, die Kette füllt den Rest. Findet ein Anstoß nichts, endet er sofort. Der stündliche Takt fängt alles Übrige auf.
+**So greifen die Läufe ineinander.** Alle Plätze sollen belegt sein. Deshalb stößt jeder Umsetzer gleich nach `lauf start`, noch vor dem Bauen, den nächsten an, solange das Werkzeug einen freien Vorgang nennt. Wer mit `--paket N` gestartet ist, zieht niemanden nach. Dasselbe gilt nach `pr anmelden`, denn dann wird sein Platz frei. Vorher stößt er dort die Leitung an, damit der PR sofort seinen Prüfer bekommt. Nach dem Merge oder dem Planen nennt `lauf ende` der Leitung, ob wieder etwas frei ist oder Planung ansteht. Immer genau ein Anstoß, die Kette füllt den Rest. Findet ein Anstoß nichts, endet er sofort. Der stündliche Takt fängt alles Übrige auf.
 
 ## 3. Arbeitspakete
 
@@ -96,8 +96,8 @@ Regeln:
 - **Vorschläge von ChatGPT** kommen als Issue mit `idee` und `ki:claude`. Das Lagebild nennt der Leitung jeden, bis sie dort geschrieben hat. Sie prüft die Fundstellen im Code, verbessert den Text, setzt die Priorität und macht ihn mit `paket ausarbeiten N --datei paket.md --bereit` zum Paket. Kern und Gestaltungsvorgaben bleiben erhalten. Zurückstellen und Ablehnen begründet sie mit `notiz "Bewertung" --zu N --text "…"`. Ein Nachtrag von ChatGPT legt den Vorschlag erneut vor. Ohne Bewertung wird kein Vorschlag umgesetzt.
 - **Dateien nennen.** Der Abschnitt „Umsetzung“ nennt jede Datei, die sich ändert, in Backticks. Daran erkennt das Werkzeug, was gleichzeitig gebaut werden darf. Baut ein Paket auf einem anderen auf, trägt es `blockiert`.
 - **Zuweisen.** Alle Pakete setzt Claude um. ChatGPT bekommt keine.
-- **Nicht raten.** Reicht der Text nicht: `paket abgeben N --grund "…"`. Es wird wieder `idee`, bis die Leitung es nachgearbeitet hat. Was nebenbei auffällt, wird mit `--idee` festgehalten.
-- **WIP-Grenze.** Höchstens 10 eigene offene PRs und begonnene Pakete zusammen. Danach beginnt die Umsetzung nichts Neues.
+- **Nicht raten.** Reicht der Text nicht: `paket abgeben N --grund "…"`. Es trägt dann `unklar`, und das Lagebild nennt es der Leitung, bis sie den Text nachgearbeitet hat. Was nebenbei auffällt, wird mit `--idee` festgehalten.
+- **WIP-Grenze.** Höchstens 25 eigene offene PRs und begonnene Pakete zusammen. Danach beginnt die Umsetzung nichts Neues.
 - **Vorrat.** Für Claude liegen möglichst 3 Pakete bereit.
 - **Spiel vor Harness.** Ein Paket mit `bereich:harness` entsteht nur, wenn etwas die Arbeit wirklich blockiert oder ein Fehler sich wiederholt.
 - **Realismus.** Solange eine Referenzansicht ein Merkmal der Prüfliste auf Stufe 0 oder 1 hat, hebt mindestens jedes zweite neue Paket den Realismus-Stand ([GRAFIK.md](GRAFIK.md)).

@@ -299,8 +299,10 @@ test('Anspruch: Der frühere Kommentar gilt, die Obergrenze und gleiche Module s
 
 test('Module eines Pakets: Dateien aus dem Abschnitt Umsetzung, auch aus Unterabschnitten, ohne Sammelstellen', () => {
   const text = '## Ausgangslage\n\n`src/licht.js`\n\n## Umsetzung\n\nIn `src/alltag.js` und `index.html`.\n\n### 1. Mehr\n\n[wiese.js](https://x.y/wiese.js), `spiel.js`, `alltag.js`\n\n## Tests\n\n`tests/unit/neu.test.js`';
-  assert.deepEqual(L.paketModule(text, konfig), ['alltag.js', 'wiese.js']);
-  assert.deepEqual(L.paketModule('## Umsetzung\n\n`src/spiel.js`', konfig), ['spiel.js'], 'nur Sammelstellen: dort liegt der Schwerpunkt');
+  const schutz = { ...konfig, parallel: { ...konfig.parallel, dateischutz: true } };
+  assert.deepEqual(L.paketModule(text, schutz), ['alltag.js', 'wiese.js']);
+  assert.deepEqual(L.paketModule(text, { ...konfig, parallel: { ...konfig.parallel, dateischutz: false } }), [], 'ohne Dateischutz hält keine Datei ein Paket auf');
+  assert.deepEqual(L.paketModule('## Umsetzung\n\n`src/spiel.js`', schutz), ['spiel.js'], 'nur Sammelstellen: dort liegt der Schwerpunkt');
   for (const datei of konfig.parallel.sammelstellen) assert.ok(require('node:fs').existsSync(require('node:path').resolve(__dirname, '../..', datei)), datei);
 });
 
@@ -347,6 +349,8 @@ test('Leere Plätze: Passt zu wenig neben die laufende Arbeit, arbeitet die Leit
   const planen = (felder, kk = k, rolle = 'leitung') => L.empfehlungen(lage({ issues: pakete, ...felder }), 'claude', kk, rolle).find(e => e.art === 'planen')?.text;
   assert.match(planen({}), /^2 Plätze bleiben leer: .*schon belegt: alltag\.js.*Höchstens 2, einmal je Lauf/);
   assert.match(planen({ umsetzer: [anspruch(50, 'aktiv')] }), /^1 Platz bleibt leer/);
+  assert.match(planen({ issues: [bereitesPaket(13, [])] }, { ...k, vorratJeKi: { claude: 1 } }), /^2 Plätze bleiben leer: Es sind zu wenige Pakete bereit\. Aus den Ideen weitere ausarbeiten\. Höchstens 2/);
+  assert.match(planen({}, { ...k, parallel: { ...k.parallel, umsetzer: 20 } }), /^19 .*Höchstens 5,/);
   assert.equal(planen({ umsetzer: [50, 51, 52].map(n => anspruch(n, 'aktiv')) }), undefined, 'alle Plätze sind belegt');
   assert.equal(planen({}, { ...k, wipLimit: 1 }), undefined, 'die WIP-Grenze lässt ohnehin nur eines zu');
   assert.equal(planen({ umsetzerLuecke: true }), undefined);

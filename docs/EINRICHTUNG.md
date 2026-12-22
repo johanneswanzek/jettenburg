@@ -66,7 +66,7 @@ Ablauf
    Zeitlimit des Aufrufs auf 10 Minuten setzen. Exit 3 (kein Pull Request ohne Prüfer, und geplant wird schon) oder Exit 4 (Pause): Sitzung sofort beenden, nichts ändern, nichts anstoßen. Sonst sagt die Ausgabe, was du bist:
    - Prüfer („DEIN AUFTRAG: PR #N“): Du prüfst nur diesen Pull Request, Schritt 4, dann Schritt 7. Nennt die Ausgabe weitere ohne Prüfer, stoße zuerst diese Aufgabe einmal an.
    - Planer („Sperre genommen“): Schritte 3 und 5 bis 7. Pull Requests prüfst du nicht. Nennt das Lagebild einen ohne Prüfer, stoße diese Aufgabe einmal an.
-3. Planer: Arbeite die empfohlene Reihenfolge des Lagebilds von oben ab und hole es nach jedem erledigten Punkt neu. Alle Plätze der Umsetzer sollen belegt sein: Meldet das Lagebild leere Plätze, arbeite Pakete aus, die andere Dateien ändern.
+3. Planer: Arbeite die empfohlene Reihenfolge des Lagebilds von oben ab und hole es nach jedem erledigten Punkt neu. Alle Plätze der Umsetzer sollen belegt sein: Meldet das Lagebild leere Plätze, arbeite weitere Pakete aus.
 4. Prüfer: Prüfe deinen Pull Request sofort selbst, auch bei risiko:hoch: Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests, bei Sichtbarem Bilder in voller Qualität nach der Prüfliste in docs/GRAFIK.md. Die Gegenlesung der Umsetzung ersetzt das nicht. Fehlt sie für den aktuellen Commit, setze den Subagenten gegenleser an und halte den Befund mit pr gegenlesung fest. Gut: pr urteil N --freigabe --stand <Commit> --text "…", dann pr mergen N --warten (Zeitlimit des Aufrufs 10 Minuten, bei laufendem CI wiederholen). Eine Wartezeit gibt es nicht. Mängel oder ein Konflikt mit main: pr urteil N --aenderungen --text "…", nicht selbst beheben. Der Befehl nennt die Sitzung des zuständigen Umsetzers. Gib ihr mit send_message Bescheid.
 5. Pakete nach docs/PAKETVORLAGE.md ausarbeiten: Fundstellen im Code nachsehen (Subagent kundschafter), Schritte je Datei (jede geänderte Datei nennen, daran hängt, was gleichzeitig gebaut werden darf), prüfbare Abnahme, Tests, Abgrenzung. Vorschläge von ChatGPT (Issues mit Label idee) kritisch bewerten: Fundstellen prüfen, verbessern, Priorität setzen, mit paket ausarbeiten --bereit annehmen oder am Issue begründet zurückstellen oder ablehnen (E-017). Bring auch eigene Ideen ein.
 6. Das Spiel geht vor. Ein Paket mit Bereich harness legst du nur an, wenn etwas die Arbeit wirklich blockiert.
@@ -148,10 +148,11 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 | `sperreMinuten` | 45 | Ein Lauf ohne Puls gilt danach als abgebrochen. Für wartende Umsetzer gilt `parallel.antwortMinuten`. |
 | `pruefer` | Claude | Diese KI prüft und mergt alle Pull Requests, auch ihre eigenen (E-014, E-016). Eine Wartezeit gibt es nicht. |
 | `logbuchIssue` | 208 | Hierher schreibt `notiz` ohne `--zu`. |
-| `wipLimit` | 10 | Höchstzahl eigener offener PRs und begonnener Pakete zusammen, auch der wartenden. Darüber wird nur geprüft, nachgebessert und geplant. |
-| `parallel.umsetzer` | 5 | Vorgabe des Eigentümers vom 22.12.2026. Bei so vielen bauenden Umsetzern beginnt keiner ein neues Paket. Wer auf das Urteil wartet, zählt nicht. |
+| `wipLimit` | 25 | Höchstzahl eigener offener PRs und begonnener Pakete zusammen, auch der wartenden. Darüber wird nur geprüft, nachgebessert und geplant. |
+| `parallel.umsetzer` | 20 | Vorgabe des Eigentümers vom 22.12.2026. Bei so vielen bauenden Umsetzern beginnt keiner ein neues Paket. Wer auf das Urteil wartet, zählt nicht. |
 | `parallel.antwortMinuten` | 60 | So lange darf ein PR mit Änderungswünschen oder rotem CI ohne Lebenszeichen seines Umsetzers liegen. Danach übernimmt ein anderer. |
-| `parallel.sammelstellen` | `index.html`, `src/spiel.js`, `src/schnittstelle.js` und andere | Dateien, in die fast jedes Paket eine Zeile einträgt. Sie verhindern nicht, dass zwei Pakete gleichzeitig gebaut werden. |
+| `parallel.dateischutz` | `false` | Vorgabe des Eigentümers vom 22.12.2026: Gleiche Dateien sind kein Grund zu warten, Konflikte löst der Umsetzer in seinem PR. `true` verhindert wieder, dass zwei Pakete mit gleichen Dateien gleichzeitig gebaut werden. |
+| `parallel.sammelstellen` | `index.html`, `src/spiel.js`, `src/schnittstelle.js` und andere | Dateien, in die fast jedes Paket eine Zeile einträgt. Nur mit `parallel.dateischutz`: Sie verhindern nicht, dass zwei Pakete gleichzeitig gebaut werden. |
 | `vorratJeKi` | Claude 3, ChatGPT 0 | So viele bereite Pakete sollen je KI vorliegen. Sonst wird geplant. ChatGPT braucht keine (E-017). |
 | `nurZugewiesen` | ChatGPT | Diese KIs bekommen im Lagebild nur Pakete angeboten, die ihnen zugewiesen sind. |
 | `zielRevisionTage` | 7 | So oft werden die Ziele überarbeitet. |

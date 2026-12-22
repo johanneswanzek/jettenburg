@@ -78,11 +78,12 @@ const PAKET = (...dateien) => signiert(konfig.paketStandard.abschnitte.map(name 
 
 // ---------- Mehrere Umsetzer ----------
 const alsUmsetzer = (agent, kopie, lauf) => { const k = kopie(); return (args, ki = 'claude') => agent(args, { kopie: k, lauf, ki, rolle: 'umsetzung' }); };
+const mitParallel = (k, felder) => { fs.writeFileSync(path.join(k.wurzel, 'tools/agent.config.json'), JSON.stringify({ ...konfig, parallel: { ...konfig.parallel, ...felder } })); return k; };
 const ansprueche = (a, nummer) => L.leseAnsprueche(a.kommentare.filter(k => k.nummer === nummer).map(k => a.kommentarJson(k)), nummer, konfig);
 
 test('Umsetzer: gleichzeitig gestartet nimmt jeder ein anderes Paket, höchstens bis zur Obergrenze', () => mitWelt(async ({ a, kopie, agent }) => {
-  const max = konfig.parallel.umsetzer, pakete = Array.from({ length: max + 1 }, (_, i) => a.neuesIssue({ labels: ['bereit', 'ki:claude', 'prio:2'], body: PAKET('src/modul' + i + '.js', 'index.html') }));
-  const laeufe = await Promise.all(Array.from({ length: max + 1 }, (_, i) => alsUmsetzer(agent, kopie, 'lauf-' + i)('lauf start')));
+  const max = 4, pakete = Array.from({ length: max + 1 }, (_, i) => a.neuesIssue({ labels: ['bereit', 'ki:claude', 'prio:2'], body: PAKET('src/modul' + i + '.js', 'index.html') }));
+  const laeufe = await Promise.all(Array.from({ length: max + 1 }, (_, i) => alsUmsetzer(agent, () => mitParallel(kopie(), { umsetzer: max }), 'lauf-' + i)('lauf start')));
   assert.deepEqual(laeufe.map(r => r.status).sort(), [...Array(max).fill(0), 3], laeufe.map(r => r.stdout + r.stderr).join('\n'));
   const halter = pakete.flatMap(n => ansprueche(a, n).filter(x => x.zustand === 'aktiv'));
   assert.equal(halter.length, max);
@@ -92,10 +93,10 @@ test('Umsetzer: gleichzeitig gestartet nimmt jeder ein anderes Paket, höchstens
   assert.deepEqual([a.labels(uebrig).includes('bereit'), a.labels(uebrig).includes('in-arbeit')], [true, false], 'das übrige Paket bleibt im Vorrat');
 }));
 
-test('Umsetzer: zwei Pakete mit denselben Modulen laufen nie gleichzeitig, auch bei gleichzeitigem Start', () => mitWelt(async ({ a, kopie, agent }) => {
+for (const dateischutz of [true, false]) test('Umsetzer: zwei Pakete mit denselben Dateien starten gleichzeitig, ' + (dateischutz ? 'mit Dateischutz läuft nur eines' : 'ohne Dateischutz laufen beide'), () => mitWelt(async ({ a, kopie, agent }) => {
   for (const mehr of ['src/a.js', 'src/b.js']) a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET('src/alltag.js', mehr) });
-  const laeufe = await Promise.all(['a', 'b'].map(n => alsUmsetzer(agent, kopie, 'lauf-' + n)('lauf start')));
-  assert.deepEqual(laeufe.map(r => r.status).sort(), [0, 3], laeufe.map(r => r.stdout + r.stderr).join('\n'));
+  const laeufe = await Promise.all(['a', 'b'].map(n => alsUmsetzer(agent, () => mitParallel(kopie(), { dateischutz }), 'lauf-' + n)('lauf start')));
+  assert.deepEqual(laeufe.map(r => r.status).sort(), [0, dateischutz ? 3 : 0], laeufe.map(r => r.stdout + r.stderr).join('\n'));
 }));
 
 test('Umsetzer: ein Vorgang vom Bauen über die Nacharbeit bis zum Merge in derselben Sitzung', () => mitWelt(async ({ a, kopie, agent }) => {
@@ -191,6 +192,7 @@ test('Umsetzer: Ein abgegebenes Paket geht an die Leitung zurück, nicht an den 
   erwarte(await u(['paket', 'abgeben', paket, '--grund', 'Datei fehlt']), 0);
   assert.deepEqual(['bereit', 'in-arbeit', 'idee'].map(l => a.labels(paket).includes(l)), [false, false, true]);
   erwarte(await alsUmsetzer(agent, kopie, 'lauf-2')('lauf start'), 3);
+  erwarte(await agent('lagebild', { kopie: kopie(), lauf: 'lauf-l' }), 0, new RegExp('Paket #' + paket + ' [^\\n]*gab ein Umsetzer zurück'));
 }));
 
 test('Prüfer: Ein freigegebener PR, der sich nicht mergen lässt, löst keine Kette von Läufen aus', () => mitWelt(async ({ a, kopie, agent }) => {
@@ -205,6 +207,27 @@ test('Prüfer: Ein freigegebener PR, der sich nicht mergen lässt, löst keine K
   const weiter = angemeldeterPr(a, 'src/dach.js');
   const r = await p('lauf ende');
   erwarte(r, 0, new RegExp('Claude-Leitung“ einmal anstoßen \\(ohne Prüfer: #' + weiter.nummer + '\\)'));
+}));
+
+test('Prüfer: Plant niemand, endet die Kette trotz fälliger Planung nach einem Lauf', () => mitWelt(async ({ a, kopie, agent }) => {
+  const pr = angemeldeterPr(a, 'src/tuer.js'), k = kopie(), p = args => agent(args, { kopie: k, lauf: 'lauf-p' });
+  erwarte(await p('lauf start'), 0, /gehört dir zur Prüfung/);
+  const ohne = await p('lauf ende');
+  assert.doesNotMatch(ohne.stdout, /Claude-Leitung“ einmal/, 'ohne Urteil bekäme der nächste Lauf wieder diesen PR');
+  erwarte(await p('lauf start'), 0);
+  erwarte(await p(['pr', 'urteil', pr.nummer, '--freigabe', '--stand', pr.sha, '--text', 'Gut']), 0);
+  erwarte(await p('lauf ende'), 0, /Planung steht an/);
+  // Der angestoßene Lauf plant wirklich, statt den freigegebenen PR noch einmal zu nehmen, und stößt sich nicht selbst an.
+  erwarte(await agent('lauf start', { kopie: k, lauf: 'lauf-q' }), 0, /Sperre genommen/);
+  assert.doesNotMatch((await agent('lauf ende', { kopie: k, lauf: 'lauf-q' })).stdout, /Claude-Leitung“ einmal/);
+}));
+
+test('Prüfer: Wird der PR während des Starts zurückgegeben, bekommt ihn niemand', () => mitWelt(async ({ a, kopie, agent }) => {
+  const pr = angemeldeterPr(a, 'src/tuer.js');
+  a.setzeSperre('claude', { lauf: 'lauf-plan', vorMinuten: 1 });
+  a.beiAnfrage = r => { if (r.methode === 'POST' && r.pfad.includes('/' + pr.nummer + '/comments')) { a.beiAnfrage = null; a.issues.get(pr.nummer).labels = ['ki:claude', 'aenderungen']; } };
+  erwarte(await agent('lauf start', { kopie: kopie(), lauf: 'lauf-p' }), 3);
+  assert.deepEqual(pruefungen(a, pr.nummer), []);
 }));
 
 test('Prüfer: Änderungswünsche geben den PR sofort frei, ohne lauf ende bekommt die Sitzung keinen Vorgang der Umsetzung', () => mitWelt(async ({ a, kopie, agent }) => {

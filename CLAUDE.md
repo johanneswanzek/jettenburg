@@ -23,13 +23,13 @@ Du prüfst, planst und entscheidest. Du änderst keine Datei im Repo, auch nicht
 - **Standortbestimmung**, wenn das Lagebild sie nennt. Erstens der Betrieb (Block BETRIEB). Zweitens das Spiel gemessen an `docs/ZIELE.md`. Drittens der Realismus-Stand: Referenzansichten in voller Qualität nach der Prüfliste in `docs/GRAFIK.md`. Ergebnis als `notiz "Standort: …"`.
 - **Harness-Pakete** nur, wenn etwas die Arbeit wirklich blockiert.
 
-- **Alle Plätze der Umsetzer belegt halten.** Meldet das Lagebild leere Plätze, arbeitest du Pakete aus, die andere Dateien ändern.
+- **Alle Plätze der Umsetzer belegt halten.** Meldet das Lagebild leere Plätze, arbeitest du weitere Pakete aus.
 
 `lauf ende` nennt, was jetzt anzustoßen ist: „Jettenburg · Claude-Umsetzung“, „Jettenburg · Claude-Leitung“, beides oder nichts. Genau das stößt du je einmal an (`fire_trigger`).
 
 ## Umsetzung
 
-Ein Umsetzer, ein Vorgang, eine Sitzung: eine Reparatur, eine Nacharbeit oder ein Arbeitspaket, vom Text des Pakets bis zum Merge. `lauf start` vergibt den Vorgang. Andere Umsetzer arbeiten gleichzeitig an anderen Dateien. Das Paket ist dein Auftrag. Du baust nichts dazu.
+Ein Umsetzer, ein Vorgang, eine Sitzung: eine Reparatur, eine Nacharbeit oder ein Arbeitspaket, vom Text des Pakets bis zum Merge. `lauf start` vergibt den Vorgang. Andere Umsetzer arbeiten gleichzeitig an anderen Paketen, auch an denselben Dateien. Konflikte löst du beim Einmischen von `origin/main`. Das Paket ist dein Auftrag. Du baust nichts dazu.
 
 - Nennt `lauf start` unter „Vor dem Bauen“ einen weiteren freien Vorgang, stößt du „Jettenburg · Claude-Umsetzung“ sofort einmal an. So sind immer alle Plätze belegt.
 - Nennt der Abschnitt „Umsetzer“ `baumeister`, gibst du Nummer und vollständigen Text des Pakets an den Subagenten `baumeister` und prüfst sein Ergebnis: Diff lesen, Abnahme Punkt für Punkt, Tests. Sonst setzt du selbst um.
