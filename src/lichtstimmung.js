@@ -1,4 +1,5 @@
 'use strict';
+// Lichtstimmungen als reine Daten, ohne DOM und three.js (auch im Unit-Test geladen). Wichtige Namen: STIMMUNGEN, stimmungAus.
 // Lichtstimmungen als reine Daten. Kein DOM, kein three.js: tests/unit/lichtstimmung.test.js lädt dieselbe Datei wie der Browser.
 // Farben sind Zahlen (0xrrggbb), Versätze sind [x, y, z] der Sonne relativ zum Spieler.
 // Jede Stimmung hat dieselben Felder. Eine neue Stimmung ergänzt einen Eintrag in STIMMUNGEN, mehr nicht.

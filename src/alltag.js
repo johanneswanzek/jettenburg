@@ -1,4 +1,5 @@
 'use strict';
+// Dorfplan, Wasser, Wirtshaus, Waschtag, Handwerk, Schwalben. Wichtige Namen: plot, waterAt, wirtschaft.
 let ganzeKarte=false;
 $('zoomPlan').onclick=()=>{ganzeKarte=!ganzeKarte;plot()};
 function plot(){

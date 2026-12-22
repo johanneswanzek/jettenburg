@@ -1,4 +1,5 @@
 'use strict';
+// Dunst nach Blickrichtung und Tonwertkurve: ersetzt Shader-Bausteine von three.js, muss vor dem ersten Material laufen. Wichtige Namen: LUFTFARBE.
 // Gemeinsame Luft: Dunst nach Blickrichtung für alle Stoffe und die Tonwertkurve. Muss vor dem ersten Material geladen sein.
 // Sonne und Farben liegen in Werten, die sich alle Stoffe teilen: setzeLuft() stellt sie zur Laufzeit auf eine andere Stimmung um.
 {

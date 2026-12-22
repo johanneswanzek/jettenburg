@@ -1,5 +1,5 @@
 'use strict';
-// Form der Wäsche auf der Leine als reine Funktionen ohne DOM und three.js (auch im Unit-Test geladen).
+// Form der Wäsche auf der Leine als reine Funktionen ohne DOM und three.js (auch im Unit-Test geladen): Höhe der Leine, Falten, Wind. Wichtige Namen: TUCH, leinenhoehe, tuchanlage, tuchform.
 // Punkte wie in THREE.PlaneGeometry: Reihe für Reihe von oben links. Durch die Spalten unter `klammern` laufen die Klammern.
 const TUCH={spalten:14,reihen:9,klammern:[1,13]};
 // Die Leine besteht aus geraden Abschnitten zwischen den Stützstellen [Ort, Höhe], nach dem Ort geordnet.
