@@ -168,6 +168,27 @@ test('Umsetzer: Nacharbeit an einem PR ohne Paket bleibt nach einem neuen Klon b
   erwarte(await alsUmsetzer(agent, kopie, 'lauf-v')('lauf start'), 3);
 }));
 
+test('Umsetzer: Ein verwaister PR ohne Paket wechselt ganz, der frühere Halter an #42 verliert ihn', () => mitWelt(async ({ a, kopie, agent }) => {
+  a.setzeMainCi('rot');
+  const alt = alsUmsetzer(agent, kopie, 'lauf-alt'), pr = a.neuerPr({ ki: 'claude', labels: ['ki:claude'] });
+  erwarte(await alt('lauf start'), 0, /main ist rot/);
+  a.setzeMainCi('gruen');
+  erwarte(await alt(['pr', 'anmelden', pr.nummer]), 0);
+  erwarte(await agent(['pr', 'urteil', pr.nummer, '--aenderungen', '--text', 'Mangel'], { lauf: 'lauf-l' }), 0);
+  const k = a.kommentare.find(k => k.nummer === 42);
+  k.body = k.body.replace(/(Letzter Puls \(UTC\) \| )[^|]+/, '$1' + vorMinuten(90) + ' ');
+  a.issues.get(pr.nummer).updated_at = vorMinuten(70);
+  erwarte(await alsUmsetzer(agent, kopie, 'lauf-neu')('lauf start'), 0, /übernimmst ihn von lauf-alt/);
+  erwarte(await alt('lauf puls --paket 42'), 3, /verloren/);
+}));
+
+test('Umsetzer: Nach einem abgebrochenen Start sperrt sich eine Sitzung nicht selbst aus', () => mitWelt(async ({ a, kopie, agent }) => {
+  const paket = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET() });
+  erwarte(await agent('lauf start', { kopie: kopie(), lauf: 'lauf-u', rolle: 'umsetzung' }), 0);
+  erwarte(await agent('lauf start', { kopie: kopie(), lauf: 'lauf-u', rolle: 'umsetzung' }), 0);
+  assert.deepEqual(ansprueche(a, paket).map(x => x.zustand), ['frei', 'aktiv']);
+}));
+
 test('Umsetzer: Bei Pause beginnt niemand, wer wartet, bekommt vom Hook keinen Puls', () => mitWelt(async ({ a, kopie, agent }) => {
   const paket = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET() }), k = kopie(), opt = { kopie: k, rolle: 'umsetzung' };
   erwarte(await agent('lauf start', opt), 0);

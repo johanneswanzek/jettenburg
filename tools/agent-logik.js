@@ -176,9 +176,10 @@ function kollision(module, laufend) {
 }
 // Gilt mein eben geschriebener Anspruch? Gezählt werden nur lebende Ansprüche mit kleinerer Kommentar-Nummer. So entscheiden
 // gleichzeitig startende Umsetzer ohne Absprache gleich. null heißt ja, sonst der Grund. neu: ein neues Paket, keine Reparatur und keine Nacharbeit.
-function anspruchVerloren({ meiner, alle, module, neu, dringend }, konfig) {
+// pr: der PR, den ich übernehme. Ihn kann ein anderer auch über ein anderes Issue halten.
+function anspruchVerloren({ meiner, alle, module, neu, dringend, pr = null }, konfig) {
   const vor = alle.filter(a => lebt(a) && a.lauf !== meiner.lauf && a.kommentar < meiner.kommentar);
-  const gleicher = vor.find(a => a.nummer === meiner.nummer);
+  const gleicher = vor.find(a => a.nummer === meiner.nummer || (pr && prZu(a, [pr])));
   if (gleicher) return { grund: 'vergeben', text: '#' + meiner.nummer + ' hält schon ' + gleicher.lauf };
   if (!dringend && vor.filter(a => a.lebend === 'aktiv').length >= konfig.parallel.umsetzer) return { grund: 'voll', text: 'Alle ' + konfig.parallel.umsetzer + ' Plätze sind besetzt' };
   const stoss = neu && kollision(module, vor);
@@ -188,10 +189,10 @@ function anspruchVerloren({ meiner, alle, module, neu, dringend }, konfig) {
 const VORGANG_ARTEN = ['main-rot', 'pr-rot', 'nachbessern', 'anmelden', 'fortsetzen', 'paket'];
 function startbar(lage, ich, konfig) {
   if (lage.umsetzerLuecke) return [];
-  // Die Reparatur von main wartet auf keinen Platz.
-  const dringend = lage.main.ci === 'rot' ? 1 : 0, frei = Math.max(dringend, konfig.parallel.umsetzer - (lage.umsetzer || []).filter(a => a.lebend === 'aktiv').length), gewaehlt = [];
+  const frei = konfig.parallel.umsetzer - (lage.umsetzer || []).filter(a => a.lebend === 'aktiv').length, gewaehlt = [];
   for (const e of empfehlungen({ ...lage, lauf: null }, ich, konfig, 'umsetzung', Infinity)) {
-    if (gewaehlt.length >= frei) break;
+    // Nur die Reparatur von main wartet auf keinen Platz.
+    if (gewaehlt.length >= frei && e.art !== 'main-rot') break;
     if (!VORGANG_ARTEN.includes(e.art) || gewaehlt.some(g => g.vorgang === e.vorgang)) continue;
     const module = (lage.issues.find(i => i.nummer === e.vorgang) || {}).module || [];
     if (e.art === 'paket' && kollision(module, gewaehlt)) continue;

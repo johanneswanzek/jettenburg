@@ -325,6 +325,8 @@ test('Ein PR ohne Anspruch gehört erst nach einer Stunde Stillstand den Umsetze
 test('Startbar: Rotes main braucht keinen Platz, unlesbare Ansprüche vergeben nichts', () => {
   const voll = [50, 51, 52].map(n => anspruch(n, 'aktiv')), s = felder => L.startbar(lage(felder), 'claude', konfig).map(w => w.art);
   assert.deepEqual(s({ umsetzer: voll, main: { ci: 'rot' }, issues: [bereitesPaket(13, ['a.js'])] }), ['main-rot']);
+  const nacharbeit = pr(30, 'claude', ['ki:claude', 'aenderungen']);
+  assert.deepEqual(s({ umsetzer: [anspruch(42, 'aktiv'), ...voll.slice(1)], main: { ci: 'rot' }, prs: [nacharbeit] }), [], 'die Reparatur ist vergeben, ein Extraplatz entsteht nicht');
   assert.deepEqual(s({ umsetzerLuecke: true, issues: [bereitesPaket(13, ['a.js'])] }), []);
 });
 

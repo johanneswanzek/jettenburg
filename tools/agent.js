@@ -216,7 +216,7 @@ async function umsetzungStart(ki, wunsch) {
   for (let versuch = 0; versuch < 4; versuch++) {
     const lage = await sammleLage();
     if (lage.umsetzerLuecke) ende(3, 'Die Ansprüche der anderen Umsetzer ließen sich nicht lesen. Es wird nichts vergeben. Diesen Lauf sofort beenden.');
-    const moeglich = L.empfehlungen(lage, ki, konfig, 'umsetzung', Infinity), voll = lage.umsetzer.filter(a => a.lebend === 'aktiv').length >= konfig.parallel.umsetzer;
+    const moeglich = L.empfehlungen(lage, ki, konfig, 'umsetzung', Infinity), voll = lage.umsetzer.filter(a => a.lebend === 'aktiv' && a.lauf !== lauf).length >= konfig.parallel.umsetzer;
     const schritt = moeglich.find(e => L.VORGANG_ARTEN.includes(e.art) && !gescheitert.has(e.vorgang) && (!wunsch || e.vorgang === wunsch) && (!voll || e.art === 'main-rot'));
     if (!schritt) {
       const gruende = [...gescheitert.values()], sonst = voll ? 'Alle ' + konfig.parallel.umsetzer + ' Plätze sind besetzt.' : moeglich.find(e => !L.VORGANG_ARTEN.includes(e.art))?.text;
@@ -232,18 +232,19 @@ async function umsetzungStart(ki, wunsch) {
     const inArbeit = await alle(R + '/issues?state=open&labels=in-arbeit'), module = Object.fromEntries(lage.issues.concat(lage.prs).map(e => [e.nummer, e.module]));
     const frisch = (await liesAnsprueche([nummer, konfig.rollen.umsetzung.statusIssues[ki], ...lage.umsetzer.map(u => u.nummer), ...inArbeit.map(i => i.number)]))
       .map(u => ({ ...u, lebend: L.anspruchZustand(u, lage.prs, Date.now(), konfig), module: [...(module[u.nummer] || []), ...(L.prZu(u, lage.prs)?.module || [])] }));
-    const verloren = L.anspruchVerloren({ meiner: a, alle: frisch, module: paket?.module, neu, dringend: schritt.art === 'main-rot' }, konfig);
+    const verloren = L.anspruchVerloren({ meiner: a, alle: frisch, module: paket?.module, neu, dringend: schritt.art === 'main-rot', pr }, konfig);
     if (verloren) {
-      await loescheAnspruch(a);
+      // Erst das Label, dann der Anspruch: Danach kann ein anderer das Paket gewinnen und das Label neu setzen.
       if (neu && verloren.grund !== 'vergeben') await labelWeg(nummer, 'in-arbeit');
+      await loescheAnspruch(a);
       gescheitert.set(nummer, verloren.text);
       continue;
     }
     // Auch wer den PR eines Pakets übernimmt, hält das Paket. Das Label nach dem Gewinn setzen: Ein Unterlegener kann es eben abgenommen haben.
     if (paket) { await labelDazu(nummer, ['ki:' + ki, 'in-arbeit']); await labelWeg(nummer, 'bereit'); }
-    // Verwaiste Ansprüche am selben Vorgang beenden. Wacht der frühere Umsetzer doch noch auf, sieht er: nicht mehr meiner.
-    const alte = frisch.filter(u => u.nummer === nummer && u.lauf !== lauf && u.zustand !== 'frei');
-    for (const u of alte) await still(() => schreibeAnspruch({ ...u, zustand: 'frei', notiz: 'Übernommen von ' + lauf }));
+    // Verwaiste Ansprüche am selben Vorgang oder am selben PR beenden, auch einen eigenen aus einem abgebrochenen Start. Wacht der frühere Umsetzer doch noch auf, sieht er: nicht mehr meiner.
+    const zuvor = frisch.filter(u => u.kommentar !== a.kommentar && u.zustand !== 'frei' && (u.nummer === nummer || (pr && L.prZu(u, [pr])))), alte = zuvor.filter(u => u.lauf !== lauf);
+    for (const u of zuvor) await still(() => schreibeAnspruch({ ...u, zustand: 'frei', notiz: 'Übernommen von ' + lauf }));
     merkeAnspruch(a);
     await merkeLetzten(a);
     console.log('Vorgang #' + nummer + ' gehört dir (' + konfig.kis[ki].name + ' · Umsetzung · ' + lauf + ').');
@@ -652,7 +653,7 @@ async function prUrteil(nummer) {
     // Der Umsetzer wartet in seiner Sitzung. Der Kommentar am PR weckt ihn, eine Nachricht an die Sitzung ist der sichere Weg.
     const lage = await still(sammleLage), halter = lage && lage.umsetzer.find(a => L.lebt(a) && L.prZu(a, lage.prs.filter(p => p.nummer === nummer)));
     console.log(halter ? 'Zuständig ist ' + halter.lauf + '. Gib ihm mit send_message Bescheid: „PR #' + nummer + ' hat Änderungswünsche. Mit lauf puls --paket ' + halter.nummer + ' weiterarbeiten.“'
-      : 'Kein Umsetzer hält diesen PR. ' + await anstossHinweis(ki, 1, lage));
+      : !lage || lage.umsetzerLuecke ? 'Wer zuständig ist, ließ sich nicht lesen. Lagebild neu holen (Zeile Umsetzer) und dort Bescheid geben.' : 'Kein Umsetzer hält diesen PR. ' + await anstossHinweis(ki, 1, lage));
   }
   console.log((nacharbeit ? 'Nacharbeit an PR #' + nummer + ' festgehalten. Die Umsetzung bessert nach und meldet neu an.' : 'Urteil an PR #' + nummer + ' festgehalten.') + (opt.freigabe ? ' Jetzt: pr mergen ' + nummer + ' --warten' : ''));
 }
