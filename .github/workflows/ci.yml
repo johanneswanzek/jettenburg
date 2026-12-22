@@ -1,6 +1,6 @@
 name: CI
 
-# Jeder Pull Request und jeder Stand von main wird geprüft. Die Namen „Tests“ und „Browser-Tests (n/3)“ stehen auch in
+# Jeder Pull Request und jeder Stand von main wird geprüft. Die Namen „Tests“ und „Browser-Tests (n/5)“ stehen auch in
 # tools/agent.config.json (ciPruefungen). Wer sie oder die Zahl der Teile ändert, ändert beide Stellen.
 on:
   pull_request:
@@ -37,17 +37,17 @@ jobs:
       - name: Schnelle Prüfungen (statisch und Unit)
         run: npm test
 
-  # Die Browser-Tests laufen in drei Teilen nebeneinander, Node verteilt ganze Testdateien reihum nach Namen.
+  # Die Browser-Tests laufen in fünf Teilen nebeneinander, Node verteilt ganze Testdateien reihum nach Namen.
   # Bewusst ohne needs: GitHub legte die Prüfungen sonst erst später an, und das Werkzeug meldete bis dahin „keine“ statt „laeuft“.
   browser:
-    name: Browser-Tests (${{ matrix.teil }}/3)
+    name: Browser-Tests (${{ matrix.teil }}/5)
     if: ${{ !contains(github.head_ref, '/log-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        teil: [1, 2, 3]
+        teil: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -82,7 +82,7 @@ jobs:
       # Derselbe Befehl wie npm run test:e2e. Der Schalter muss vor dem Dateimuster stehen, dahinter liest Node ihn nicht mehr.
       - name: Browser-Tests dieses Teils
         if: steps.umfang.outputs.e2e == 'ja'
-        run: node --test --test-concurrency=1 --test-timeout=600000 --test-shard=${{ matrix.teil }}/3 "tests/e2e/*.test.js"
+        run: node --test --test-concurrency=1 --test-timeout=600000 --test-shard=${{ matrix.teil }}/5 "tests/e2e/*.test.js"
         env:
           JETTENBURG_BILDER: test-bilder
 
