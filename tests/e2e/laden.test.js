@@ -317,17 +317,6 @@ test('Baumkronen: Zweige zeigen nach außen, am Ochsen stehen volle Kronen', asy
   assert.deepEqual(protokoll.fehler, []);
 });
 
-test('Laub: Licht und Schatten passen zur sichtbaren Karte', async () => {
-  const { page, protokoll } = spiel;
-  const b = await page.evaluate(() => jettenburg.baeume());
-  // Ist die dritte Achse anders skaliert als die zweite, kippt die Lichtnormale zur Kartenfläche.
-  assert.ok(b.kartenTiefe < 0.001, 'Karten in zweiter und dritter Achse gleich skaliert: ' + b.kartenTiefe);
-  assert.equal(b.schattenPasst, true, 'der Schatten nutzt den Ausschnitt der Laubkarte');
-  assert.ok(b.fern > 45000 && b.fern <= 55000, 'Fern-Laubkarten: ' + b.fern);
-  assert.equal(b.nah, 28160, 'Nah-Laubkarten');
-  assert.deepEqual(protokoll.fehler, []);
-});
-
 test('Kirchhecke steht frei vor dem Sockel, das übrige Dorf bleibt gleich', async () => {
   const { page, protokoll } = spiel;
   const h = await page.evaluate(() => jettenburg.kirchhecke());
@@ -344,5 +333,37 @@ test('Kirchhecke steht frei vor dem Sockel, das übrige Dorf bleibt gleich', asy
   h.nachbar.forEach((mitte, i) => mitte.forEach((wert, k) => assert.ok(Math.abs(wert - vorher[i][k]) < .001, 'Karte ' + i + ': ' + mitte + ' statt ' + vorher[i])));
   // Die Gesamtzahl weicht im CI ab (623 statt 626), Ursache offen. Deshalb nur die Standorte der Hecke.
   assert.equal(h.hindernisse, 0, 'kein Hindernis an den Standorten der Hecke');
+  assert.deepEqual(protokoll.fehler, []);
+});
+
+test('Laub: Licht und Schatten passen zur sichtbaren Karte', async () => {
+  const { page, protokoll } = spiel;
+  const b = await page.evaluate(() => jettenburg.baeume());
+  // Ist die dritte Achse anders skaliert als die zweite, kippt die Lichtnormale zur Kartenfläche.
+  assert.ok(b.kartenTiefe < 0.001, 'Karten in zweiter und dritter Achse gleich skaliert: ' + b.kartenTiefe);
+  assert.equal(b.schattenPasst, true, 'der Schatten nutzt den Ausschnitt der Laubkarte');
+  assert.ok(b.fern > 45000 && b.fern <= 55000, 'Fern-Laubkarten: ' + b.fern);
+  assert.equal(b.nah, 28160, 'Nah-Laubkarten');
+  assert.deepEqual(protokoll.fehler, []);
+});
+
+test('Agnes verliert den Reflex beim Weggehen', async () => {
+  const { page, protokoll } = spiel;
+  // Ein früherer Test lässt die gemeinsame Seite pausiert zurück.
+  if (!(await spiel.zustand()).playing) await spiel.betreten();
+  await spiel.beginneGespraech(0);
+  await page.waitForFunction(() => jettenburg.augenlicht(0).gewicht > .3, null, { timeout: 90000 });
+  const nah = await page.evaluate(() => jettenburg.augenlicht(0));
+  assert.ok([nah.x, nah.y, nah.gewicht, nah.abstand, ...nah.blick].every(Number.isFinite), JSON.stringify(nah));
+  assert.ok(nah.abstand < 3 && nah.y > .5 && nah.y < 3.1, JSON.stringify(nah));
+  assert.equal(await page.evaluate(() => jettenburg.augenlicht(99)), null);
+  await page.evaluate(() => {
+    jettenburg.ueberspringe();
+    const p = jettenburg.personen()[0], z = jettenburg.zustand(), dx = z.x - p.x, dz = z.z - p.z, l = Math.hypot(dx, dz);
+    jettenburg.versetze({ x: p.x + dx / l * 4, z: p.z + dz / l * 4, yaw: Math.atan2(-dx, dz), pitch: 0 });
+  });
+  // Ein Abstand ab 3 m belegt, dass der Kopf wirklich noch einmal gezeichnet wurde.
+  await page.waitForFunction(() => jettenburg.augenlicht(0).abstand >= 3, null, { timeout: 90000 });
+  assert.equal(await page.evaluate(() => jettenburg.augenlicht(0).gewicht), 0);
   assert.deepEqual(protokoll.fehler, []);
 });
