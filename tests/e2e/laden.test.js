@@ -345,3 +345,24 @@ test('Wiese: ein Feld, volle Dichte, bei niedriger Qualität ausgedünnt', async
   await stelle('auto');
   assert.deepEqual(protokoll.fehler, []);
 });
+
+test('Agnes verliert den Reflex beim Weggehen', async () => {
+  const { page, protokoll } = spiel;
+  // Ein früherer Test lässt die gemeinsame Seite pausiert zurück.
+  if (!(await spiel.zustand()).playing) await spiel.betreten();
+  await spiel.beginneGespraech(0);
+  await page.waitForFunction(() => jettenburg.augenlicht(0).gewicht > .3, null, { timeout: 90000 });
+  const nah = await page.evaluate(() => jettenburg.augenlicht(0));
+  assert.ok([nah.x, nah.y, nah.gewicht, nah.abstand, ...nah.blick].every(Number.isFinite), JSON.stringify(nah));
+  assert.ok(nah.abstand < 3 && nah.y > .5 && nah.y < 3.1, JSON.stringify(nah));
+  assert.equal(await page.evaluate(() => jettenburg.augenlicht(99)), null);
+  await page.evaluate(() => {
+    jettenburg.ueberspringe();
+    const p = jettenburg.personen()[0], z = jettenburg.zustand(), dx = z.x - p.x, dz = z.z - p.z, l = Math.hypot(dx, dz);
+    jettenburg.versetze({ x: p.x + dx / l * 4, z: p.z + dz / l * 4, yaw: Math.atan2(-dx, dz), pitch: 0 });
+  });
+  // Ein Abstand ab 3 m belegt, dass der Kopf wirklich noch einmal gezeichnet wurde.
+  await page.waitForFunction(() => jettenburg.augenlicht(0).abstand >= 3, null, { timeout: 90000 });
+  assert.equal(await page.evaluate(() => jettenburg.augenlicht(0).gewicht), 0);
+  assert.deepEqual(protokoll.fehler, []);
+});
