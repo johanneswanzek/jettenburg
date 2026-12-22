@@ -147,6 +147,33 @@ test('Sehenswürdigkeiten der Karte liegen begehbar und innerhalb der Welt', asy
   }
 });
 
+test('Blickrichtung bleibt nach dem Betreten und nach jeder Rückkehr aus der Pause unverändert', async () => {
+  // Eigene Seite: Geprüft wird auch das erste Betreten.
+  const eigen = await oeffneSpiel({ breite: 640, hoehe: 360 });
+  try {
+    const { page, protokoll } = eigen;
+    const blick = () => page.evaluate(() => { const { yaw, pitch } = jettenburg.zustand(); return { yaw, pitch }; });
+    // Die störende Mausbewegung kam verspätet. Hier genügt es deshalb nicht, auf einen Zustand zu warten.
+    const spaeter = async () => { await page.waitForTimeout(400); return blick(); };
+    const anfangs = await blick();
+    await eigen.betreten();
+    assert.deepEqual(await blick(), anfangs, 'unmittelbar nach dem Betreten');
+    assert.deepEqual(await spaeter(), anfangs, 'kurz nach dem Betreten');
+    for (let n = 1; n <= 5; n++) {
+      await page.click('#stop');
+      await page.waitForFunction(() => !jettenburg.zustand().playing);
+      await page.click('#start');
+      await page.waitForFunction(() => jettenburg.zustand().playing);
+      assert.deepEqual(await spaeter(), anfangs, 'nach Pause ' + n);
+    }
+    // Ohne Zeigersperre läuft das Spiel weiter, statt sich selbst zu pausieren.
+    const vorher = await page.evaluate(() => jettenburg.zustand().sceneTime);
+    await page.waitForFunction(alt => jettenburg.zustand().playing && jettenburg.zustand().sceneTime > alt + .2, vorher);
+    assert.equal(await page.evaluate(() => document.pointerLockElement), null);
+    assert.deepEqual(protokoll.fehler, []);
+  } finally { await eigen.schliessen(); }
+});
+
 test('Testschnittstelle liefert einfache Daten', async () => {
   const d = await spiel.page.evaluate(() => JSON.parse(JSON.stringify({ z: jettenburg.zustand(), p: jettenburg.personen(), a: jettenburg.auftraege(), o: jettenburg.orte() })));
   assert.equal(typeof d.z.stage, 'number');
