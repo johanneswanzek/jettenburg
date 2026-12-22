@@ -82,6 +82,25 @@ test('drei Kerben je Laib, nur am besonderen sind alle offen und die mittlere is
   }
 });
 
+test('die Krustenkarte liegt auch an den runden Enden ohne grobe Verzerrung auf', () => {
+  for (const [j, k] of PLAETZE) {
+    const g = laibGitter(j, k, besonders(j, k));
+    let flaeche = 0, verzogen = 0;
+    for (let i = 0; i < g.indizes.length; i += 3) {
+      const ecken = g.indizes.slice(i, i + 3), [p, q, r] = ecken.map(n => g.positionen.slice(3 * n, 3 * n + 3)), [a, b, c] = ecken.map(n => g.uv.slice(2 * n, 2 * n + 2).map(v => v * .4));
+      if (Math.min(p[1], q[1], r[1]) < .012) continue;
+      // Streckung der Karte auf dem Dreieck: Verhältnis der beiden Hauptdehnungen.
+      const u = q.map((v, n) => v - p[n]), v = r.map((w, n) => w - p[n]), [s, t] = [[b[0] - a[0], b[1] - a[1]], [c[0] - a[0], c[1] - a[1]]];
+      const det = s[0] * t[1] - s[1] * t[0], du = u.map((w, n) => (w * t[1] - v[n] * s[1]) / det), dv = u.map((w, n) => (v[n] * s[0] - w * t[0]) / det);
+      const e = Math.hypot(...du) ** 2, f = du.reduce((n, w, m) => n + w * dv[m], 0), h = Math.hypot(...dv) ** 2, wurzel = Math.sqrt((e - h) ** 2 / 4 + f * f);
+      const kreuz = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
+      flaeche += kreuz;
+      if (!(Math.sqrt(((e + h) / 2 + wurzel) / ((e + h) / 2 - wurzel)) <= 4)) verzogen += kreuz;
+    }
+    assert.ok(verzogen / flaeche < .035, 'Platz ' + [j, k] + ': ' + verzogen / flaeche + ' der Kruste mehr als 4:1 verzogen');
+  }
+});
+
 test('Dreiecke bleiben im Budget, dieselbe Eingabe ergibt dasselbe Gitter', () => {
   for (const [sparsam, hoechstens] of [[false, 10400], [true, 5200]]) {
     const zahl = PLAETZE.reduce((n, [j, k]) => n + laibGitter(j, k, besonders(j, k), sparsam).indizes.length / 3, 2);

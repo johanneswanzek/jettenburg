@@ -25,10 +25,11 @@ const stationenImBild = () => spiel.page.evaluate(() => jettenburg.stationenSich
 // Agnes' Brote am Stand, gelesen aus den gebauten Netzen. Vor der Übergabe fünfzehn, danach fehlt genau der Laib vorn in der Mitte.
 const PLAETZE = [-2, -1, 0, 1, 2].flatMap(j => [-1, 0, 1].map(k => j + '/' + k));
 const pruefeBrote = async (anzahl, wann) => {
-  const { besonderer, plaetze, tiefste } = await spiel.page.evaluate(() => jettenburg.brotstand());
+  const { besonderer, abdruck, plaetze, tiefste } = await spiel.page.evaluate(() => jettenburg.brotstand());
   assert.equal(plaetze.length, anzahl, wann + ': Brote am Stand');
   assert.deepEqual(plaetze.map(p => p.join('/')).sort(), PLAETZE.filter(p => anzahl === 15 || p !== '0/1').sort(), wann + ': belegte Plätze');
   assert.equal(besonderer, anzahl === 15, wann + ': der besondere Laib');
+  assert.equal(abdruck, anzahl === 14, wann + ': Fingerspuren und Krümel im Mehl');
   assert.ok(Math.abs(tiefste) <= .0005, wann + ': die Brote liegen auf der Platte, Abstand ' + tiefste);
 };
 // Die Hinweisrolle blendet sich nach gut vier Sekunden selbst aus. Wer nur nachsieht, ob sie gerade da ist, kommt unter

@@ -120,6 +120,11 @@ function laibGitter(j,k,fein=false,sparsam=false){
   reihe.forEach((o,m)=>{positionen.push(o.x,o.y,o.z);uv.push(o.x/BROT_KACHEL+versatz[0],lauf[m]/BROT_KACHEL+versatz[1]);farben.push(...o.farbe)})
  }
  const zeile=ny+1;
+ // Auch längs zählt der Weg auf der Kruste, von der Mitte zu den Enden. Mit x allein zöge sich die Karte dort in Streifen.
+ for(const r of [1,-1])for(let i=nx/2+r;i>=0&&i<=nx;i+=r)for(let m=0;m<=ny;m++){
+  const a=3*(i*zeile+m),b=a-3*r*zeile;
+  uv[2*a/3]=uv[2*b/3]+r*Math.hypot(...[0,1,2].map(q=>positionen[a+q]-positionen[b+q]))/BROT_KACHEL
+ }
  for(let i=0;i<nx;i++)for(let m=0;m<ny;m++){
   const a=i*zeile+m,b=a+zeile;
   if(i<nx-1)indizes.push(a,b,b+1);
@@ -228,7 +233,7 @@ function mehlKarte(form){
    // Draußen ist das Mehl weggewischt und staut sich am Rand der Spur. Unter den Laib haben die Finger einen Schleier gezogen.
    mehl*=1-.96*spur;
    if(d>0)mehl+=.55*rand*(z>von&&z<bis)*Math.exp(-(((quer-.0068)/.0016)**2));
-   else mehl+=.8*spur*brotStufe(0,.35,lauf)*brotStufe(0,.014,-d)*(.35+.9*korn[o]*fein[o])
+   else mehl+=.8*spur*brotStufe(0,.35,lauf)*brotStufe(0,.014,-d)*(.62+.6*korn[o]*fein[o])
   }
   let k=0;
   for(const [kx,kz,r,flach] of kruemel)k=Math.max(k,1-brotStufe(r*.7,r*1.15,Math.sqrt((x-kx)**2+((z-kz)*flach)**2)*(.8+.4*fein[o])));
@@ -298,6 +303,6 @@ function brotLage(){
    tiefste=Math.min(tiefste,b.min.y-BROT_PLATTE);b.getCenter(ecke);plaetze.push([Math.round(ecke.x/.44),Math.round(ecke.z/.28)])
   }
  }
- return {besonderer:besonderer.visible,plaetze,tiefste,dreiecke:[...sichtbar,mehl].reduce((n,m)=>n+m.geometry.index.count/3,0)}
+ return {besonderer:besonderer.visible,abdruck:!mehl.material.userData.laibLiegt.value,plaetze,tiefste,dreiecke:[...sichtbar,mehl].reduce((n,m)=>n+m.geometry.index.count/3,0)}
 }
 if(typeof module==='object')module.exports={BROT_PLATTE,laibForm,laibGitter,laibLiegt};
