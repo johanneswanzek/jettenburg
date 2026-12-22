@@ -40,9 +40,11 @@ const STANDARD_STIMMUNG = 'nachmittag';
 
 // Liest `licht=<name>` aus dem Abfrageteil einer Adresse (etwa `location.search`).
 // Unbekanntes, Leeres und alles, was kein Name einer vorhandenen Stimmung ist, ergibt den Standard.
-function stimmungAus(suche) {
+function stimmungAus(suche) { return stimmungGenannt(suche) || STANDARD_STIMMUNG; }
+// Wie stimmungAus, ergibt aber null, wenn die Adresse keine vorhandene Stimmung nennt.
+function stimmungGenannt(suche) {
   const wert = new URLSearchParams(typeof suche === 'string' ? suche : '').get('licht');
-  return typeof wert === 'string' && Object.prototype.hasOwnProperty.call(STIMMUNGEN, wert) ? wert : STANDARD_STIMMUNG;
+  return typeof wert === 'string' && Object.prototype.hasOwnProperty.call(STIMMUNGEN, wert) ? wert : null;
 }
 
-if (typeof module === 'object') module.exports = { STIMMUNGEN, STANDARD_STIMMUNG, stimmungAus };
+if (typeof module === 'object') module.exports = { STIMMUNGEN, STANDARD_STIMMUNG, stimmungAus, stimmungGenannt };

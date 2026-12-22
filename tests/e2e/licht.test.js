@@ -169,3 +169,47 @@ test('sparsame Fassung: Der Himmel brennt nicht aus, und das Himmelslicht übers
     assert.ok(Math.abs(nachher.mittel - vorher.mittel) < 6, 'Helligkeit ' + vorher.mittel + ' wird nach dem Kontextverlust ' + nachher.mittel);
   } finally { await spiel.schliessen(); }
 });
+
+// Licht und Dunst stehen auf den Werten der Stimmung. `liest` belegt, dass der Shader der Himmelskugel den gemeinsamen Wert benutzt.
+async function pruefeWahl(spiel, name) {
+  const { licht, dunst, feld } = await spiel.page.evaluate(() => ({ licht: jettenburg.licht(), dunst: jettenburg.luftSonne(), feld: document.getElementById('licht').value }));
+  const soll = STIMMUNGEN[name], laenge = Math.hypot(...soll.sonneVersatz);
+  assert.equal(feld, name, 'Auswahlfeld');
+  assert.equal(licht.name, name);
+  assert.equal(licht.sonneFarbe, soll.sonneFarbe, 'Farbe der Sonne');
+  assert.ok(nah(licht.sonneStaerke, soll.sonneStaerke), 'Stärke der Sonne');
+  soll.sonneVersatz.forEach((v, i) => {
+    assert.ok(nah(licht.sonne[i], v), 'Sonnenversatz ' + 'xyz'[i] + ': ' + licht.sonne[i] + ' statt ' + v);
+    assert.ok(nah(dunst.wert['xyz'[i]], v / laenge), 'Dunst ' + 'xyz'[i] + ': ' + dunst.wert['xyz'[i]] + ' statt ' + v / laenge);
+  });
+  assert.equal(dunst.liest, true, 'der Shader liest luftSonne');
+}
+
+test('Licht im Menü: Wahl, Dunst, Spielstand und Vorrang der Adresse', async () => {
+  const spiel = await oeffneSpiel({ breite: 640, hoehe: 360 });
+  const gespeichert = async () => (await spiel.gespeichert()).settings.licht;
+  try {
+    await spiel.betreten();
+    await spiel.pausieren();
+    await spiel.stelle('licht', 'abend');
+    await pruefeWahl(spiel, 'abend');
+    assert.equal(await gespeichert(), 'abend');
+    await spiel.neuLaden();
+    await pruefeWahl(spiel, 'abend');
+
+    // Ein Link mit ?licht= gilt, überschreibt aber die eigene Wahl nicht.
+    const { page } = spiel;
+    await page.goto(new URL('?licht=nachmittag', page.url()).href, { waitUntil: 'load', timeout: 180000 });
+    await page.waitForFunction(() => !document.getElementById('start').disabled, null, { timeout: 180000 });
+    await spiel.betreten();
+    await spiel.pausieren();
+    await pruefeWahl(spiel, 'nachmittag');
+    assert.equal(await gespeichert(), 'abend');
+
+    await spiel.stelle('licht', 'abend');
+    await spiel.stelle('licht', 'nachmittag');
+    assert.equal(await gespeichert(), 'nachmittag');
+    await pruefeWahl(spiel, 'nachmittag');
+    assert.deepEqual(spiel.protokoll.fehler, []);
+  } finally { await spiel.schliessen(); }
+});

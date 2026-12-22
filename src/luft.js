@@ -1,14 +1,17 @@
 'use strict';
 // Gemeinsame Luft: Dunst nach Blickrichtung für alle Stoffe und die Tonwertkurve. Muss vor dem ersten Material geladen sein.
-// Die Sonnenrichtung wird nur einmal beim Laden aus ?licht= gelesen und steht fest im Shader. setzeStimmung() ändert sie nicht:
-// Wer die Stimmung zur Laufzeit wechselt (heute nur die Testschnittstelle), braucht hier zuerst einen gemeinsamen Uniform-Wert.
+// Die Sonnenrichtung liegt in einem Wert, den sich alle Stoffe teilen: setzeLuftSonne() dreht Dunst und Horizont zur Laufzeit.
 {
- const st=STIMMUNGEN[stimmungAus(location.search)],v=new THREE.Vector3(...st.sonneVersatz).normalize();
- const s='vec3('+[v.x,v.y,v.z].map(n=>n.toFixed(4))+')';
+ // Kein THREE.Vector3: three.js klont Vektoren beim Bau eines Materials, dann käme ein Wechsel nicht an.
+ const luftSonne={x:0,y:1,z:0};
+ window.setzeLuftSonne=([x,y,z])=>{const l=Math.hypot(x,y,z);luftSonne.x=x/l;luftSonne.y=y/l;luftSonne.z=z/l};
+ setzeLuftSonne(STIMMUNGEN[stimmungAus(location.search)].sonneVersatz);
+ for(const lib of Object.values(THREE.ShaderLib))lib.uniforms.luftSonne={value:luftSonne};
  // r = Blickrichtung in Weltachsen. Kühl von der Sonne weg, warm und hell zur Sonne hin.
  window.LUFTFARBE=`
+ uniform vec3 luftSonne;
  vec3 luftfarbe(vec3 r){
-  float zurSonne=max(dot(normalize(vec3(r.x,0.,r.z)),normalize(vec3(${s}.x,0.,${s}.z))),0.);
+  float zurSonne=max(dot(normalize(vec3(r.x,0.,r.z)),normalize(vec3(luftSonne.x,0.,luftSonne.z))),0.);
   return mix(vec3(.38,.50,.66),vec3(.98,.83,.64),.16+.84*zurSonne*zurSonne*zurSonne)*.92;
  }`;
  const c=THREE.ShaderChunk;

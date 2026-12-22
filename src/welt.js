@@ -76,6 +76,7 @@ function setzeStimmung(name){
  const st=STIMMUNGEN[name];
  stimmungName=name;if(umgebung)himmelslicht();sonneVersatz=st.sonneVersatz.slice();stelleSonne();
  sonneRichtung.value.set(...st.sonneVersatz).normalize();
+ setzeLuftSonne(st.sonneVersatz);
  renderer.toneMappingExposure=st.belichtung;
  scene.fog.color.setHex(st.nebelFarbe);scene.fog.density=st.nebelDichte;
  sun.color.setHex(st.sonneFarbe);sun.intensity=st.sonneStaerke;
