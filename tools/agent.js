@@ -242,7 +242,7 @@ const schreibeAnspruch = a => api('PATCH', R + '/issues/comments/' + a.kommentar
 const loescheAnspruch = a => api('DELETE', R + '/issues/comments/' + a.kommentar).catch(() => still(() => schreibeAnspruch({ ...a, zustand: 'frei', notiz: 'Nicht zum Zug gekommen' })));
 // Der jüngste nicht beendete Anspruch dieses Laufs an einem Vorgang, sonst null.
 const meinAnspruch = async (lauf, nummer, r) => lauf && nummer ? (await liesAnsprueche([nummer], r)).filter(a => a.lauf === lauf && a.zustand !== 'frei').pop() || null : null;
-const merkeAnspruch = a => schreibeMarke({ wache: liesMarke()?.wache, ki: a.ki, rolle: a.rolle || 'umsetzung', lauf: a.lauf, sitzung: sitzungsKennung(), puls: a.puls, [a.rolle === 'leitung' ? 'pruefung' : 'vorgang']: a.nummer, zustand: a.zustand });
+const merkeAnspruch = a => schreibeMarke({ wache: liesMarke()?.wache, geurteilt: liesMarke()?.lauf === a.lauf ? liesMarke().geurteilt : undefined, ki: a.ki, rolle: a.rolle || 'umsetzung', lauf: a.lauf, sitzung: sitzungsKennung(), puls: a.puls, [a.rolle === 'leitung' ? 'pruefung' : 'vorgang']: a.nummer, zustand: a.zustand });
 // Das Status-Issue der Umsetzung sperrt nichts mehr. Es zeigt nur, wann zuletzt jemand umgesetzt hat.
 // Übergang: Hält dort ein Lauf mit dem früheren Werkzeug noch die alte Sperre, bleibt sie stehen. Sonst verlöre er sein Paket.
 const merkeLetzten = a => still(async () => { if ((await liesSperre(a.ki, 'umsetzung')).zustand !== 'aktiv') await schreibeSperre({ ...a, rolle: 'umsetzung', zustand: 'frei', paket: a.nummer }); });
@@ -416,7 +416,7 @@ async function leitungsPuls(ki, lauf, r, gilt) {
 }
 
 async function laufEnde() {
-  const ki = ich(), r = rolle() || 'leitung', geprueft_ = r === 'leitung' ? liesMarke()?.pruefung : null;
+  const ki = ich(), r = rolle() || 'leitung', { pruefung: geprueft_, geurteilt } = r === 'leitung' ? liesMarke() || {} : {};
   await nacheinander(meinLauf(true), () => laufEndeJetzt(ki, r));
   if (r !== 'leitung' || ki !== konfig.pruefer) return;
   const lage = await still(sammleLage);
@@ -425,6 +425,8 @@ async function laufEnde() {
   // Ein eben angemeldeter PR bekommt seinen Prüfer vom Umsetzer. Nur was länger liegt, braucht einen weiteren Anstoß.
   // Der eigene PR und freigegebene, die sich noch nicht mergen lassen, zählen nie: Sonst stießen sich Läufe ohne Ende an. Sie holt der stündliche Takt.
   const schritte = L.empfehlungen({ ...lage, pruefung: null, plant: false }, ki, konfig, 'leitung', Infinity);
+  // Wer seinen PR ohne eigenes Urteil offen zurücklässt, stößt niemanden an. Der nächste Lauf bekäme denselben PR.
+  if (geprueft_ && geurteilt !== geprueft_ && schritte.some(e => L.PRUEF_ARTEN.includes(e.art) && e.ziel === geprueft_)) return;
   const liegt = schritte.filter(e => e.art === 'review' && e.ziel !== geprueft_ && lage.prs.find(p => p.nummer === e.ziel).reviewSeitStunden * 60 >= 5);
   // Prüfer planen nicht. Steht Planung an und niemand plant, holt der Prüfer die Leitung, der Planer selbst nie.
   // Wartet noch ein PR auf seine Prüfung, bekäme der neue Lauf ihn statt der Planung, und die Anstöße hörten nicht auf.
@@ -704,8 +706,7 @@ async function paketAusarbeiten(nummer) {
     ende(1, 'Nichts geändert. Der Wortlaut des Eigentümers wäre im neuen Text nicht als eigener Abschnitt lesbar. Wahrscheinlich ist darin ein Codeblock (``` oder ~~~) nicht geschlossen.');
   await api('PATCH', R + '/issues/' + nummer, { body });
   if (ergebnis.eigentuemer) await labelDazu(nummer, ['eigentuemer']);
-  if (issue.labels.some(l => l.name === 'unklar')) await labelWeg(nummer, 'unklar');
-  if (opt.bereit) { await labelWeg(nummer, 'idee'); await labelDazu(nummer, ['bereit']); }
+  if (opt.bereit) { for (const l of ['idee', 'unklar']) if (issue.labels.some(e => e.name === l)) await labelWeg(nummer, l); await labelDazu(nummer, ['bereit']); }
   await kommentiere(nummer, 'Ausgearbeitet nach Paket-Standard (docs/PAKETVORLAGE.md).', ki);
   console.log('#' + nummer + ' ausgearbeitet.' + (ergebnis.eigentuemer ? ' Der Wortlaut des Eigentümers steht als Zitat im Text.' : ''));
 }
@@ -791,6 +792,7 @@ async function prUrteil(nummer) {
     await labelDazu(nummer, ['aenderungen']);
     for (const label of labels.filter(l => l.startsWith('review:'))) await labelWeg(nummer, label);
   }
+  if (liesMarke()?.pruefung === nummer) schreibeMarke({ ...liesMarke(), geurteilt: nummer });
   if (opt.aenderungen) await pruefungFrei(nummer);
   if (opt.aenderungen && ki === autor) {
     // Der Umsetzer wartet in seiner Sitzung. Der Kommentar am PR weckt ihn, eine Nachricht an die Sitzung ist der sichere Weg.

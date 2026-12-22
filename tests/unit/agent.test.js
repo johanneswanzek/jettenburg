@@ -222,6 +222,16 @@ test('Prüfer: Plant niemand, endet die Kette trotz fälliger Planung nach einem
   assert.doesNotMatch((await agent('lauf ende', { kopie: k, lauf: 'lauf-q' })).stdout, /Claude-Leitung“ einmal/);
 }));
 
+test('Prüfer: Wer ohne Urteil endet, stößt auch für einen anderen liegenden PR niemanden an', () => mitWelt(async ({ a, kopie, agent }) => {
+  const prs = [angemeldeterPr(a, 'src/tuer.js'), angemeldeterPr(a, 'src/dach.js')], k = kopie(), p = args => agent(args, { kopie: k, lauf: 'lauf-p' });
+  a.setzeSperre('claude', { lauf: 'lauf-plan', vorMinuten: 1 });
+  erwarte(await p('lauf start'), 0, /gehört dir zur Prüfung/);
+  assert.doesNotMatch((await p('lauf ende')).stdout, /Claude-Leitung“ einmal/);
+  const start = await p('lauf start'), meiner = prs.find(x => start.stdout.includes('PR #' + x.nummer + ' gehört dir'));
+  erwarte(await p(['pr', 'urteil', meiner.nummer, '--aenderungen', '--text', 'Klemmt']), 0);
+  erwarte(await p('lauf ende'), 0, /Claude-Leitung“ einmal anstoßen \(ohne Prüfer/);
+}));
+
 test('Prüfer: Wird der PR während des Starts zurückgegeben, bekommt ihn niemand', () => mitWelt(async ({ a, kopie, agent }) => {
   const pr = angemeldeterPr(a, 'src/tuer.js');
   a.setzeSperre('claude', { lauf: 'lauf-plan', vorMinuten: 1 });

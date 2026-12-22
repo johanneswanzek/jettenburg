@@ -45,7 +45,7 @@ Die Leitung schreibt das Paket, die Umsetzung setzt es in einer anderen Sitzung 
 |---|---|
 | Ziel | Was danach anders ist und wem es nützt. Herkunft: Kommt das Paket aus einem Wort des Eigentümers, einem Review oder einem Spieltest, steht die Quelle mit Nummer hier. |
 | Ausgangslage | Jede betroffene Datei und Funktion mit einem Satz, was sie heute tut. Bezeichner wörtlich: Funktionsnamen, Schlüssel, Label, Befehle. Wo es hilft, ein kurzer Ausschnitt des heutigen Codes. |
-| Umsetzung | Jede geänderte Datei in Backticks: Daran erkennt das Werkzeug, welche Pakete gleichzeitig gebaut werden dürfen. Schritte auf der Ebene „in Datei X die Funktion Y so ändern, dass Z“. Neue Funktionen, Dateien, Schlüssel und Texte sind benannt. Dazu Randfälle und Stolperfallen: was leicht kaputtgeht, was nicht angefasst werden darf, welche Reihenfolge zählt. |
+| Umsetzung | Jede geänderte Datei in Backticks: So sieht jeder, wo beim Einmischen Konflikte entstehen können. Schritte auf der Ebene „in Datei X die Funktion Y so ändern, dass Z“. Neue Funktionen, Dateien, Schlüssel und Texte sind benannt. Dazu Randfälle und Stolperfallen: was leicht kaputtgeht, was nicht angefasst werden darf, welche Reihenfolge zählt. |
 | Abnahme | Mindestens drei Punkte, darunter die Randfälle. Jeder Punkt nennt seinen Beleg: Test, Befehl oder Bild. |
 | Tests | Datei und Name jedes neuen Tests und was er zeigt. Bei einem Fehler zuerst der Test, der ihn zeigt. |
 | Grafik (`bereich:grafik`) | Zusätzlich: Vorbild und Maße in Metern, Budgets (Dreiecke, Kartengröße), Ansicht mit Befehl, Merkmal und Zielstufe nach `docs/GRAFIK.md`, was ausdrücklich noch nicht erreicht wird. |
