@@ -14,7 +14,7 @@ src/welt.js
 data/formen.js  data/werkstuecke.js   src/details.js
 data/hand.js  data/koepfe.js   src/mimik.js  src/webtakt.js  src/leben.js  src/licht.js
 src/fassade.js  src/ort.js  src/siedlung.js  src/schwalbenflug.js  src/alltag.js
-data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/bewohner.js
+data/schneider.js  data/kleider6.js   src/griffe.js  src/saum.js  src/schritte.js  src/bewohner.js
 src/auftragsdaten.js  src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js  src/schnittstelle.js
 src/spiel.js        ← baut die Welt auf und startet die Schleife
 ```
@@ -37,6 +37,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `siedlung.js` | Übrige Häuser aus Kataster-Umrissen samt Kollision | `siedlung` `hausTest` `einzelbau` |
 | `schwalbenflug.js` | Flugbahn der Schwalben samt Ausweichen beim Glockenschlag, reine Funktion ohne DOM und three.js (auch im Unit-Test geladen) | `flugpose` `turmNummer` |
 | `alltag.js` | Dorfplan, Wasser, Wirtshaus, Waschtag, Handwerk, Schwalben | `plot` `waterAt` `wirtschaft` |
+| `saum.js` | Nachlauf von Lenes Rocksaum hinter ihrer Körperdrehung als reine Funktion ohne DOM (auch im Unit-Test geladen) | `SAUM_GRENZE` `saumSchritt` |
 | `griffe.js` · `schritte.js` | Hände für Nahaufnahmen, Kleidung am Skelett, Gangarten | `anziehen` `belebt` |
 | `bewohner.js` | Passanten, Kinder und Hühner ohne Sprechrolle | `mehrLeben` `belebeDorf` `passantImWeg` |
 | `auftragsdaten.js` | Die Aufträge als Tabelle und die Gesprächsregel als reine Funktion ohne DOM | `AUFTRAEGE` `STUFEN` `PLAUDERN` `gespraechsSchritt` `folgeErreicht` |
