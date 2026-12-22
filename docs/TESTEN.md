@@ -29,6 +29,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Logbuch über git | `tests/unit/agent-git.test.js` | Eintrag als Commit auf neuem Zweig gegen ein lokales Repo, Arbeitsbaum und Index bleiben unberührt |
 | Werkzeug gegen nachgestelltes GitHub | `tests/unit/agent.test.js` | `tools/agent.js` als Kindprozess: Lauf-Sperre (gleichzeitige Läufe, verwaist, Pause), Merge-Regeln in allen Zweigen, Logbuch mit Wiederholung, `paket neu`, Lagebild, Schutz der Umleitung `JETTENBURG_API` |
 | Laden und Bedienung | `tests/e2e/laden.test.js` | Fehlerfreier Start, jede Datei wird geladen und keine liegt ungenutzt herum, Pause, Karte, Auftragsbuch, Fotomodus, Ton, Baumkronen |
+| Volle und sparsame Fassung | `tests/e2e/fassung.test.js` | Mit acht gemeldeten Kernen baut das Spiel die volle Fassung, mit vier die sparsame. `kerne` und `vorab` wirken zusammen |
 | Bedienung am Handy | `tests/e2e/handy.test.js` | Mit echten Berührungen: betreten, Steuerkreis, Wischen, Ansprechen. Im Hoch- und Querformat ragt keine Anzeige aus dem Bild oder überdeckt den Steuerkreis |
 | Aufträge | `tests/e2e/auftraege.test.js` | Stimmige Auftragstabellen. Kompletter Durchlauf aller Stufen bis zum Abschluss |
 | Speichern und Fortsetzen | `tests/e2e/spielstand.test.js` | Beschädigter Eintrag, Schreiben bei Stufenwechsel und in Abständen, Fortsetzen nach dem Neuladen, zweiter Tab, Neuladen mitten im Gespräch, „Neu beginnen“ vom Titelbild und aus der Pause, voller und gesperrter Speicher |
@@ -77,9 +78,10 @@ node tools/schnappschuss.js --mobil --breite 390 --hoehe 844     # Handy-Hochfor
 node tools/schnappschuss.js --ort 7 --qualitaet hoch --ohne-anzeigen --out ../bilder/hoch.png   # Qualität: hoch, auto (Vorgabe), niedrig
 node tools/schnappschuss.js --referenz ../referenz               # alle festen Ansichten aus tools/referenzansichten.json in voller Qualität
 node tools/schnappschuss.js --referenz ../referenz --nur kirche,person-nah   # nur diese Ansichten
+node tools/schnappschuss.js --referenz ../sparsam --nur hollbach --sparsam   # Fassung für schwache Rechner
 ```
 
-Ohne Grafikkarte regelt das Spiel bei `auto` die Auflösung weit herunter, die Bilder sind dann grob gerastert. Über Kanten, Material und Licht urteilst du nur an Bildern mit `--qualitaet hoch`. Der Referenzlauf schreibt `ORDNER/<name>.png` je Eintrag, blendet die Anzeigen aus und braucht ohne Grafikkarte rund eine Minute je Ansicht. Der Ordner muss außerhalb des Repos liegen, sonst bricht der Befehl ab. Neue Ansichten kommen in `tools/referenzansichten.json` (`name` und genau eine Ortsangabe: `ort`, `person` oder `x` und `z` mit `yaw` und `pitch`), ein statischer Test prüft die Liste.
+Ohne Grafikkarte regelt das Spiel bei `auto` die Auflösung weit herunter, die Bilder sind dann grob gerastert. Über Kanten, Material und Licht urteilst du nur an Bildern mit `--qualitaet hoch`. Sie zeigen wie der Referenzlauf die volle Fassung, auch auf Rechnern mit vier Kernen. Mit `--sparsam` entsteht die Fassung für schwache Rechner, mit `--mobil` die für Handys. Welche es ist, steht auf stderr. Der Referenzlauf schreibt `ORDNER/<name>.png` je Eintrag, blendet die Anzeigen aus und braucht ohne Grafikkarte rund 30 Sekunden je Ansicht (alle neun in 4 Minuten 41 Sekunden auf vier Kernen, wenn nichts anderes läuft). Der Ordner muss außerhalb des Repos liegen, sonst bricht der Befehl ab. Neue Ansichten kommen in `tools/referenzansichten.json` (`name` und genau eine Ortsangabe: `ort`, `person` oder `x` und `z` mit `yaw` und `pitch`), ein statischer Test prüft die Liste.
 
 Bei sichtbaren Änderungen gehört ein Vorher-Nachher-Paar in den PR. Bilder werden nicht ins Repo eingecheckt, sondern im PR beschrieben oder dort hochgeladen. Einzige Ausnahme ist das Titelbild der README in `docs/bilder/`.
 
