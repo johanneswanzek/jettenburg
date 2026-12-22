@@ -325,6 +325,13 @@ function winds(m,amount){
 }
 const leaf=new T.MeshLambertMaterial({map:foliageTexture(),side:T.DoubleSide,alphaTest:.47});
 winds(leaf,'0.04');
+// Laub wird nach der Richtung seines Zweigs beleuchtet (lokale Hochachse der Karte), nicht nach der Kartenfläche.
+// So hat die Krone eine Licht- und eine Schattenseite. Der runde Ausschnitt nimmt der Karte den geraden Rand.
+{const wind=leaf.onBeforeCompile;
+leaf.onBeforeCompile=s=>{wind(s);
+ s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n objectNormal=normalize(vec3(0.,1.,0.)+objectNormal*.3);');
+ s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal*=faceDirection;\n#endif').replace('#include <alphatest_fragment>','diffuseColor.a*=1.-smoothstep(.4,.54,length(vMapUv-vec2(.5,.56)));\n#include <alphatest_fragment>')};
+leaf.customProgramCacheKey=()=>'laub'}
 function flora(){
  for(let [x,z,h] of [[-51,-6.8,11],[-49,-31,10],[-34,-17,8],[-36.9,19,10.6],[-31,36,9.4],[-20,52,10.3],[-.64,47.87,8.2],[1.68,22.26,9.4],[-1.4,8.86,7.89],[-24.99,-39.62,9.3],[-61,-20,9],[-36,24,12],[11,8,7],[30,22,10],[-29,-45,10],[4,-33,12]])if(!intersects(x,z,.33)&&!onRoad(x,z,-.75))greenery(x,z,h);
  for(let [x,z] of KAT.trees)if(!intersects(x,z,.45)&&!onRoad(x,z,-.38))greenery(x,z,range(5.5,10));

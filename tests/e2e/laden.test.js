@@ -103,6 +103,45 @@ test('jedes Werkstück aus Blender ist gebaut', async () => {
   assert.deepEqual(protokoll.fehler, []);
 });
 
+test('Laufbrunnen: Wellen laufen vom Auftreffpunkt des Strahls aus und halten bei Pause an', async () => {
+  const { page, protokoll } = spiel;
+  assert.ok(await page.evaluate(() => jettenburg.laufwasser()), 'das Wasser am Laufbrunnen steht still: kein Strahl und keine Welle, die sich bewegen');
+  // Mitschrift über gut einen Umlauf der Welle, ein Eintrag alle 0,2 bis 0,3 Sekunden Spielzeit. Ein Bild rückt sie um höchstens 0,072 vor.
+  const reihe = await page.evaluate(() => new Promise(fertig => {
+    const reihe = [jettenburg.laufwasser()];
+    const schau = () => {
+      const w = jettenburg.laufwasser();
+      if (w.sceneTime >= reihe.at(-1).sceneTime + .2) reihe.push(w);
+      if (reihe.length < 7) requestAnimationFrame(schau); else fertig(reihe);
+    };
+    requestAnimationFrame(schau);
+  }));
+  for (const [i, w] of reihe.entries()) {
+    const { muendung: m, auftreffpunkt: a } = w;
+    assert.ok(Math.hypot(m.x - a.x, m.z - a.z) <= .005, 'Strahl und Wellenmitte liegen übereinander');
+    assert.ok(m.y > a.y + .5, 'das Wasser fällt vom Rohr auf den Spiegel');
+    assert.ok(w.radius > 0 && w.radius <= .29, 'die Welle bleibt vor der Wand des Trogs: ' + w.radius);
+    assert.ok(w.staerke >= 0 && w.staerke <= 1);
+    if (!i) continue;
+    // Am Ende eines Umlaufs springt der Radius zurück. Deshalb zählt nur, dass sich etwas ändert.
+    const v = reihe[i - 1];
+    assert.ok(Math.abs(w.radius - v.radius) > .01 || Math.abs(w.staerke - v.staerke) > .05, 'die Welle bewegt sich zwischen ' + v.sceneTime + ' und ' + w.sceneTime);
+  }
+  assert.ok(reihe.some(w => w.staerke > .2), 'die Welle ist zu sehen');
+
+  await spiel.pausieren();
+  const [vorher, nachher] = await page.evaluate(() => new Promise(fertig => {
+    const vorher = jettenburg.laufwasser();
+    let bilder = 6;
+    const schau = () => --bilder ? requestAnimationFrame(schau) : fertig([vorher, jettenburg.laufwasser()]);
+    requestAnimationFrame(schau);
+  }));
+  assert.deepEqual(nachher, vorher, 'bei Pause steht das Wasser');
+  await page.click('#start');
+  await page.waitForFunction(() => jettenburg.zustand().playing);
+  assert.deepEqual(protokoll.fehler, []);
+});
+
 test('Pause, Karte, Auftragsbuch, Fotomodus und Stummschaltung reagieren', async () => {
   const { page } = spiel;
   const offen = id => page.evaluate(i => document.getElementById(i).open, id);
@@ -156,4 +195,18 @@ test('Testschnittstelle liefert einfache Daten', async () => {
   assert.ok(d.p.every(p => typeof p.name === 'string' && Number.isFinite(p.x) && Number.isFinite(p.z)));
   assert.equal(d.a.aufgaben.length, 11, 'elf Aufgabentexte');
   assert.ok(d.o.length >= 5);
+});
+
+test('Baumkronen: Zweige zeigen nach außen, am Ochsen stehen volle Kronen', async () => {
+  const { page, protokoll } = spiel;
+  const b = await page.evaluate(() => jettenburg.baeume());
+  // Mit zufällig gedrehten Karten läge der Wert bei rund 0,28.
+  assert.ok(b.auswaerts > 0.8, 'Zweige zeigen von der Kronenmitte nach außen: ' + b.auswaerts);
+  assert.ok(b.kronen >= 3, 'volle Kronen: ' + b.kronen);
+  assert.equal(b.nah, b.kronen * 440, 'jede volle Krone hat alle Zweigkarten');
+  assert.ok(b.amOchsen >= 440, 'Zweigkarten am Ochsen: ' + b.amOchsen);
+  assert.ok(b.staemme >= 3, 'Stämme: ' + b.staemme);
+  assert.ok(b.nah >= 20000 && b.nah <= 31000, 'Nah-Laubkarten: ' + b.nah);
+  assert.ok(b.fern > 0, 'Fern-Laubkarten: ' + b.fern);
+  assert.deepEqual(protokoll.fehler, []);
 });

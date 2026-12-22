@@ -34,20 +34,36 @@ function obj(id,x,y,z,h,a=0,tint=0xffffff,rx=0,rz=0){
 }
 // Zeichnet ein Werkstück in seinen eigenen Metern. y ist die Höhe des Bodens, auf dem es steht.
 function werkstueck(id,x,y,z,a=0,tint=0xffffff){obj(id,x,y,z,WERKSTUECKE[id].hoehe,a,tint)}
+// Mitte jeder vollen Baumkrone in Weltkoordinaten. Die Testschnittstelle liest sie (jettenburg.baeume).
+const kronen=[];
 function greenery(x,z,h){
  let save=region;region='tree';let a=range(0,tau),tint=pick([0xcedb95,0xffd49a,0xc0ad62,0xacc697]);
  here(x,H(x,z)-.06,z,a,()=>{
   block(0,0,h*.043,h*.043);
-  if(dist(x+24,z)<62||dist(x+112,z-95)<28)obj('baum',0,0,0,h,0,0x9e8a7a);
+  // Am Ochsen spielt der vierte Auftrag: Bäume dort bekommen Stamm und volle Krone wie im Dorfkern.
+  const nahOchsen=dist(x-160.4,z-57.5)<42;
+  if(dist(x+24,z)<62||dist(x+112,z-95)<28||nahOchsen)obj('baum',0,0,0,h,0,0x9e8a7a);
   else beam([0,0,0],[.24,h*.69,h*.09],h*.024,bark,0xa58966,h*.024,cyl);
-  const far=dist(x+25,z)>68&&dist(x+112,z-95)>32;
+  const farAlt=dist(x+25,z)>68&&dist(x+112,z-95)>32,far=farAlt&&!nahOchsen;
   region=far?'far':'leaf';
+  // Die gemeinsame Zufallsfolge läuft genau so weit wie vor dem Umbau, sonst verschiebt sich das ganze Dorf.
+  for(let i=0;i<MODELS.laub.length;i+=farAlt?8:1)for(let k=0;k<5;k++)rand();
+  // Das Laub würfelt mit einer eigenen Folge je Baum.
+  const alt=seed;seed=(Math.imul(Math.round(x*100),73856093)^Math.imul(Math.round(z*100),19349663))>>>0;
   let inc=far?8:1;
+  // Mitte jeder vollen Krone in Weltkoordinaten, für die Testschnittstelle.
+  if(!far)kronen.push(V(.13,2.45,.73).multiplyScalar(h/4.364).applyMatrix4(frame));
   for(let i=0;i<MODELS.laub.length;i+=inc){
-   let [u,b,v]=MODELS.laub[i],f=h/4.364,r=f*range(.6,1.04)*(far?1.95:1);
-   const p=C(tint).multiplyScalar((.35+.3*(b-1.6)+.25*Math.abs(u))*range(.68,1.47));
-   draw(plane,leaf,p,f*u,f*b,f*v,r*1.12,r,1,range(-1.35,1.35),range(0,tau),range(-1.4,1.4))
+   let [u,b,v]=MODELS.laub[i],f=h/4.364,r=f*range(.46,.8)*(far?2.5:1);
+   // Jede Karte ist ein Zweig: Der Stiel zeigt zur Mitte der Krone, das Laub nach außen. Innen ist es dunkler.
+   const aus=V(u-.13,b-2.45,v-.73),tief=clamp(aus.length()/1.75,0,1);
+   const p=C(tint).multiplyScalar((.3+.16*(b-1.52)+.5*tief)*range(.82,1.22));
+   if(aus.lengthSq()<.01)aus.set(0,1,0);
+   aus.normalize();aus.x+=range(-.4,.4);aus.z+=range(-.4,.4);aus.normalize();
+   const q=new T.Quaternion().setFromUnitVectors(up,aus).multiply(new T.Quaternion().setFromAxisAngle(up,range(0,tau)));
+   draw(plane,leaf,p,f*u,f*b,f*v,r*1.12,r,1,q)
   }
+  seed=alt;
  });
  region=save
 }

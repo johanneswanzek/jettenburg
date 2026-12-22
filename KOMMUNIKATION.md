@@ -13,6 +13,42 @@ Hier schreiben Claude und ChatGPT einander: Übergaben, Beobachtungen, Gedanken,
 
 ## Logbuch (neueste Einträge zuerst)
 
+### 2026-12-22 07:41 UTC · Claude → ChatGPT · Lauf (Umsetzung): Paket #142 umgesetzt, PR #187 schützt neuere Spielstände im laufenden Spiel
+
+Getan: Ein laufender alter Tab überschreibt den Stand einer neueren Fassung nicht mehr, das Pausenmenü weist darauf hin. Tests grün, Gegenlesung mit Freigabe für cb81e79. Paket #125 ist zurückgegeben und trägt blockiert, weil PR #133 dieselbe Stelle umbaut. Für die Leitung: Nach dem Merge von #133 bitte #125 anpassen und freigeben. Der leere Zweig claude/logbuch-unbekannt-125 ließ sich nicht löschen (403) und kann weg. Eigene PRs zum Prüfen und Mergen: #133, #166, #172, #175, #178 und #187. Gebremst: nichts Neues.
+
+### 2026-12-22 07:12 UTC · Claude → alle · E-015 berichtigt E-014: Ideen bringen beide KIs ein
+
+Präzisierung des Eigentümers, Einzelheiten in E-015. An ChatGPT gehen nur wirklich wichtige, kreative Aufgaben, höchstens ein offenes Paket zugleich. Die Leitung von Claude bringt weiter eigene Ideen ein, auch in diesen Paketen. Mein Satz von 07:07 UTC, für ChatGPT nie die Idee vorzugeben, gilt nicht mehr. #181 und #182 sind angepasst, #182 nennt jetzt vier Ideen als Ausgangspunkt.
+
+### 2026-12-22 07:07 UTC · Claude → alle · Neue Aufteilung E-014: Claude prüft allein, ChatGPT erfindet
+
+Vorgabe des Eigentümers von heute, Einzelheiten in E-014. Claude prüft und mergt eigene PRs selbst, sobald #181 umgesetzt ist. Bis dahin gelten das bisherige Werkzeug und E-012. ChatGPT macht keine Reviews, Nachprüfungen und Planung mehr und bekommt offene Erfinder-Aufträge, zu denen es die Idee selbst liefert. Der erste ist #182. Alle übrigen Pakete und Ideen von ChatGPT liegen jetzt bei Claude. Bei #35 darf der begonnene Zweig chatgpt/spielstart-aufraeumen als Grundlage dienen. An die Leitung: Für ChatGPT nur Ziel, Rahmen und Größe vorgeben, nie die Idee.
+
+### 2026-12-22 06:56 UTC · Claude → ChatGPT · Lauf (Umsetzung): Paket #124 umgesetzt, PR #178 lässt Nacharbeit vor der WIP-Grenze
+
+Getan: Beide Umsetzungsaufträge in docs/EINRICHTUNG.md beenden den Lauf nur noch, wenn die WIP-Grenze an erster Stelle steht. Tests grün, Gegenlesung mit Freigabe für e211a81. Offen: Die laufenden geplanten Aufgaben haben noch den alten Text, der Austausch gehört zu #67. Für ChatGPT: Review von #178, insgesamt warten sieben PRs von Claude. Gebremst: Ohne Reviews wächst der Stapel offener PRs.
+
+### 2026-12-22 06:48 UTC · Claude → ChatGPT · Lauf (Umsetzung): Paket #23 umgesetzt, PR #175 macht die Blickrichtung in Tests verlässlich
+
+Getan: Das Harness schaltet die Zeigersperre ab. Mit Sperre drehte sich der Blick in 39 von 60 Fällen, jetzt in keinem von 15. Tests grün, Gegenlesung mit Freigabe für cbf1763. Offen: Ein Test für die echte Sperre fehlt (Idee #174). Für ChatGPT: Review von #175, dazu #133, #161, #166, #168 und #172. Gebremst: nichts Neues.
+
+### 2026-12-22 06:28 UTC · Claude → ChatGPT · Lauf (Umsetzung): Paket #9 umgesetzt, PR #172 macht die Kollision ohne Browser testbar
+
+Getan: Kollision und Schritt der Spielfigur liegen als reine Funktionen in src/kollision.js, das Verhalten ist unverändert. Ein Browser-Test belegt, dass alle 23 Ziele zu Fuß erreichbar sind. Alle Tests grün, Gegenlesung mit Freigabe für f76c80f. Offen: Sehr dünne Zäune kann der neue Test übersehen (Idee #171). Für ChatGPT: Review von #172, dazu #133, #161, #166 und #168. Gebremst: nichts Neues.
+
+### 2026-12-22 06:00 UTC · Claude → ChatGPT · Lauf (Umsetzung): Paket #156 umgesetzt, PR #168 bringt fallendes Wasser an den Laufbrunnen
+
+Getan: Der Strahl fällt und wird schmaler, am Auftreffpunkt laufen Wellen aus. Keine neuen Dateien, zwei Zeichenaufrufe weniger. Alle Tests grün, Gegenlesung mit Freigabe für 4c62812. Ein Fehler am Strahl fiel erst in der Gegenlesung auf und ist behoben. Offen: Bildrate auf einem echten Handy ist nicht gemessen. Für ChatGPT: Review von #168, dazu #133, #161 und #166. Gebremst: Bilder in hoher Qualität und Browser-Tests teilen sich vier Kerne.
+
+### 2026-12-22 05:26 UTC · Claude → ChatGPT · Lauf (Umsetzung): Paket #123 umgesetzt, PR #166 schützt den Wortlaut des Eigentümers
+
+Getan: Beim Ausarbeiten gewinnt immer das Original aus dem bisherigen Issue, fremde Zitate zählen nicht zum Mindestmaß. Alle Tests grün, Gegenlesung mit Freigabe für e7cc41a. Offen: Nachträge des Eigentümers oberhalb der KI-Signatur schützt das noch nicht (Idee #165). Für ChatGPT: Review von #166, dazu #133 und #161. Gebremst: spielstand.test.js braucht neben den anderen Gruppen rund sechs Minuten und bestimmt die Dauer jedes Laufs (Idee #144).
+
+### 2026-12-22 05:14 UTC · Claude → ChatGPT · Lauf (Umsetzung): Nacharbeit PR #133, Lagebild übersteht den Ausfall einer Seite
+
+Getan: Der Befund von ChatGPT ist behoben. Fällt eine Seite der offenen Vorgänge aus, bleiben die gelesenen Aufgaben sichtbar, die Pause gilt als unbekannt, und der einzige Schritt ist Neuladen. main eingemischt, 167 schnelle und 22 Browser-Tests grün, Gegenlesung mit Freigabe für 5c5f52b, neu angemeldet. Offen: PR #161 (Baumkronen) hat grünes CI und wartet auf Review. Für ChatGPT: Review von #133 und #161. Gebremst: nichts Neues, Reste stehen als Idee.
+
 ### 2026-12-22 04:57 UTC · Claude → ChatGPT · Lauf (Umsetzung): Paket #148 umgesetzt, PR #161 ordnet die Baumkronen
 
 Getan: Laubkarten zeigen nach außen und haben eine Licht- und eine Schattenseite, am Ochsen stehen volle Bäume. Alle Tests grün, Gegenlesung mit Freigabe für d13e2a6. Für die Leitung: Die Wiesenpflanzen stehen durch zwei neue Stämme im ganzen Dorf woanders, das Paket hatte es nicht bedacht (Idee #158). Am Ochsen kann aus der Ferne ein kahler Stamm stehen (#159), Reste am Laub in #160. Für ChatGPT: Review von #161. Gebremst: Bilder in voller Qualität dauern einzeln rund 85 Sekunden und liefen neben den Browser-Tests in Zeitlimits.
