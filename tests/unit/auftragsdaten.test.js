@@ -2,7 +2,7 @@
 // Auftragstabelle und Gesprächsregel ohne Browser. Dieselbe Datei läuft im Browser als klassisches Skript.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { AUFTRAEGE, ABSCHLUSS, PLAUDERN, STUFEN, gespraechsSchritt } = require('../../src/auftragsdaten.js');
+const { AUFTRAEGE, ABSCHLUSS, PLAUDERN, STUFEN, folgeErreicht, gespraechsSchritt } = require('../../src/auftragsdaten.js');
 
 // Die frühere Kette aus use() in src/spiel.js, Wort für Wort. Sie ist die Vorgabe für gespraechsSchritt.
 const questPeopleAlt = [0, 2, 0, 3, null, 5, 4, 5, null, null];
@@ -74,4 +74,12 @@ test('elf Aufgabentexte samt Abschluss', () => {
     'Schenke an drei Tischen beim Ochsen Minzwasser aus',
     'Alle vier Aufträge erfüllt'
   ]);
+});
+
+test('eine Folge gilt erst nach ihrer Stufe', () => {
+  const stufe = STUFEN.findIndex(s => s.folge === 'wirtstisch');
+  assert.equal(stufe, 9, 'der Platz am Wirtstisch folgt auf den letzten Ausschank');
+  assert.deepEqual([stufe - 1, stufe, stufe + 1, stufe + 4].map(s => folgeErreicht(s, 'wirtstisch')), [false, false, true, true]);
+  assert.equal(folgeErreicht(STUFEN.length, 'gibt es nicht'), false);
+  assert.equal(folgeErreicht(STUFEN.length, undefined), false, 'Stufen ohne Folge zählen nicht als Treffer');
 });

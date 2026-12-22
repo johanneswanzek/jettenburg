@@ -18,13 +18,18 @@ const AUFTRAEGE=[
  ]},
  {titel:'Durst im Ochsen',lohn:'Ein Platz am Wirtstisch',stufen:[
   {aufgabe:'Fülle den Krug am Brunnen in der Brunnenstraße',art:'stationen'},
-  {aufgabe:'Schenke an drei Tischen beim Ochsen Minzwasser aus',art:'stationen'}
+  {aufgabe:'Schenke an drei Tischen beim Ochsen Minzwasser aus',art:'stationen',folge:'wirtstisch'}
  ]}
 ];
 const ABSCHLUSS='Alle vier Aufträge erfüllt';
 // Was Agnes und Konrad sagen, wenn sie gerade nicht dran sind. Der erste passende Eintrag gilt.
 const PLAUDERN=[{person:0,abStufe:3,zeile:30},{person:2,abStufe:2,zeile:31}];
 const STUFEN=AUFTRAEGE.flatMap(a=>a.stufen);
+// Eine Stufe mit folge verändert die Welt, sobald sie abgeschlossen ist.
+function folgeErreicht(stufe,folge){
+ const i=STUFEN.findIndex(s=>s.folge&&s.folge===folge);
+ return i>=0&&stufe>i
+}
 // Welche Zeile spricht person in dieser Stufe, und welche Stufe folgt danach (null: keine).
 function gespraechsSchritt(stufe,person){
  const s=STUFEN[stufe];
@@ -32,4 +37,4 @@ function gespraechsSchritt(stufe,person){
  const p=PLAUDERN.find(e=>e.person===person&&stufe>=e.abStufe);
  return {zeile:p?p.zeile:person+3,naechste:null}
 }
-if(typeof module==='object')module.exports={AUFTRAEGE,ABSCHLUSS,PLAUDERN,STUFEN,gespraechsSchritt};
+if(typeof module==='object')module.exports={AUFTRAEGE,ABSCHLUSS,PLAUDERN,STUFEN,folgeErreicht,gespraechsSchritt};
