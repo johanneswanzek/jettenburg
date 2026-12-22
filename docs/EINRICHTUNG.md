@@ -45,6 +45,8 @@ Zwei geplante Aufgaben mit denselben Einstellungen, nur Name, Modell und Prompt 
 
 **So greifen die Läufe ineinander.**
 
+Seit dem 22.12.2026 ruht „Jettenburg · Claude-Umsetzung“ (`parallel.anstoss: false`, Abschnitt 4). Umsetzer startet der Projekt-Chat, nach jedem Merge einen. Das Folgende zum Anstoßen von Umsetzern gilt, wenn die Aufgabe wieder läuft.
+
 - **Umsetzung:** ein Vorgang je Sitzung, bis zum Merge. Gleich nach dem Start stößt jeder Umsetzer den nächsten an, solange ein Platz und ein passendes Paket frei sind. Ist der Pull Request gegengelesen und angemeldet, stößt er die Leitung an und wieder einen Umsetzer, denn sein Platz ist jetzt frei. Dann wartet er in derselben Sitzung auf das Urteil und setzt Befunde selbst um.
 - **Leitung:** Jeder Lauf bekommt entweder einen PR zur Prüfung oder die Planung. Prüfer laufen gleichzeitig, je PR einer. Er mergt bei Freigabe ohne Wartezeit (E-016) und gibt Mängel an die Sitzung des Umsetzers zurück. Geplant wird immer nur von einem Lauf. Am Ende stößt jeder an, was `lauf ende` nennt.
 - Findet ein Anstoß keinen freien Vorgang, endet er nach kurzer Zeit. Der stündliche Takt fängt auf, was liegen blieb, auch nach einem leeren Kontingent.
@@ -149,7 +151,8 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 | `pruefer` | Claude | Diese KI prüft und mergt alle Pull Requests, auch ihre eigenen (E-014, E-016). Eine Wartezeit gibt es nicht. |
 | `logbuchIssue` | 208 | Hierher schreibt `notiz` ohne `--zu`. |
 | `wipLimit` | 25 | Höchstzahl eigener offener PRs und begonnener Pakete zusammen, auch der wartenden. Darüber wird nur geprüft, nachgebessert und geplant. |
-| `parallel.umsetzer` | 20 | Vorgabe des Eigentümers vom 22.12.2026. Bei so vielen bauenden Umsetzern beginnt keiner ein neues Paket. Wer auf das Urteil wartet, zählt nicht. |
+| `parallel.anstoss` | `false` | Entscheidung des Eigentümers vom 22.12.2026: „Jettenburg · Claude-Umsetzung“ ruht, weil ihre Läufe im Projekt mit Opus statt mit dem eingestellten Sonnet starteten. Neue Umsetzer startet der Projekt-Chat auf Sonnet 5.6. `true`: Jeder Lauf nennt wieder, wann ein Umsetzer anzustoßen ist. |
+| `parallel.umsetzer` | 12 | Gemessen am 22.12.2026: Das Konto trägt rund 20 Sitzungen gleichzeitig, weitere bekommen keine Cloud-Umgebung. Der Rest bleibt für Prüfer, Planer und Threads des Eigentümers. Bei so vielen bauenden Umsetzern beginnt keiner ein neues Paket. Wer auf das Urteil wartet, zählt nicht. |
 | `parallel.antwortMinuten` | 60 | So lange darf ein PR mit Änderungswünschen oder rotem CI ohne Lebenszeichen seines Umsetzers liegen. Danach übernimmt ein anderer. |
 | `parallel.dateischutz` | `false` | Vorgabe des Eigentümers vom 22.12.2026: Gleiche Dateien sind kein Grund zu warten, Konflikte löst der Umsetzer in seinem PR. `true` verhindert wieder, dass zwei Pakete mit gleichen Dateien gleichzeitig gebaut werden. |
 | `parallel.sammelstellen` | `index.html`, `src/spiel.js`, `src/schnittstelle.js` und andere | Dateien, in die fast jedes Paket eine Zeile einträgt. Nur mit `parallel.dateischutz`: Sie verhindern nicht, dass zwei Pakete gleichzeitig gebaut werden. |
