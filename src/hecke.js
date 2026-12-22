@@ -1,5 +1,5 @@
 'use strict';
-// Wildrosenhecke vor dem Sockel von St. Ulrich: Ruten als Röhren, Laub aus gebogenen Karten, Hagebutten. Steht still und in Weltkoordinaten.
+// Wildrosenhecke vor dem Sockel von St. Ulrich: Ruten als Röhren, Laub aus gebogenen Karten, Hagebutten. Steht still und in Weltkoordinaten. Wichtige Namen: kirchhecke.
 function kirchhecke(){
  let folge=1264;
  const wurf=()=>(folge=Math.imul(folge,1664525)+1013904223>>>0)/4294967296,zw=(a,b)=>a+(b-a)*wurf(),wahl=l=>l[Math.floor(wurf()*l.length)];

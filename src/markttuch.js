@@ -1,4 +1,5 @@
 'use strict';
+// Tuch über dem Brotstand: ein bewegtes Netz mit Böe, Nähten und Durchlicht. Die Form ist eine reine Funktion (auch im Unit-Test geladen). Wichtige Namen: spanneMarkttuch, tuchPunkt, tuchRaster.
 // Die Bespannung des Brotstands: ein zusammenhängendes Tuch aus elf Leinenbahnen, das über zwei Stangen liegt und vorn überhängt.
 // Beim Einlesen entsteht nichts. tuchPunkt() und tuchRaster() kommen ohne DOM und three.js aus, tests/unit/markttuch.test.js lädt dieselbe Datei.
 // Alle Maße in Metern des Standes: x quer, y über dem Boden, z nach vorn. Das Holz dazu steht in stall() in welt.js.

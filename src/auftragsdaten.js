@@ -1,4 +1,5 @@
 'use strict';
+// Die Aufträge als Tabelle (Stufen, Stationen, Hinweise, Abschlusstexte), ihre Ableitungen und die Gesprächsregel als reine Funktion ohne DOM. Wichtige Namen: AUFTRAEGE, STUFEN, KAPITEL, PERSONEN, PLAUDERN, gespraechsSchritt, folgeErreicht.
 // Die Aufträge als Daten. Der Index in STUFEN ist der Wert von stage. Kein DOM und keine anderen Globalen: läuft auch in Node.
 // Stationen: ort heißt die Station im Wegweiser, hoehe ist die Höhe der Markierung über dem Boden, orte sind [x,z].
 // danach sagt, was mit dem gegenstand an einer erledigten Station geschieht: 'weg' (geerntet) oder 'da' (abgestellt).

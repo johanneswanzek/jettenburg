@@ -1,4 +1,5 @@
 'use strict';
+// Wegweiser an Kreuzungen. Wichtige Namen: wegweiser.
 function wegweiser(){
  // KAT road nodes, preferred verge relative to the junction, destination indices.
  const sites=[
