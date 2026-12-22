@@ -124,6 +124,34 @@ test('Link-Vorschau ist vollständig', () => {
   assert.equal(meta('og:url'), praefix, 'og:url passt nicht zu CNAME');
 });
 
+// Liefert den Text der einzigen Angabe mit diesem Schlüssel. Verglichen wird das ganze Meta-Element, damit og:description keine fehlende description verdeckt.
+function einzigeAngabe(html, attribut, schluessel) {
+  const wert = (element, name) => new RegExp('\\s' + name + '="([^"]*)"').exec(element)?.[1];
+  const treffer = [...html.matchAll(/<meta\s(?:"[^"]*"|[^">])*>/g)].map(m => m[0]).filter(element => wert(element, attribut) === schluessel);
+  assert.equal(treffer.length, 1, attribut + '="' + schluessel + '" steht ' + treffer.length + '-mal im Kopf, erwartet ist genau eine Angabe');
+  const text = (wert(treffer[0], 'content') || '').trim();
+  assert.ok(text, attribut + '="' + schluessel + '" ist leer');
+  return text;
+}
+
+test('Beschreibungen sind eindeutig und erzählen den Botengang', () => {
+  const html = lies('index.html');
+  const beschreibung = einzigeAngabe(html, 'name', 'description'), vorschau = einzigeAngabe(html, 'property', 'og:description');
+  assert.equal(vorschau, beschreibung, 'description und og:description weichen voneinander ab');
+  for (const wort of ['Agnes', 'Konrad', 'Kirche']) assert.ok(beschreibung.includes(wort), 'Die Beschreibung nennt ' + wort + ' nicht');
+  assert.doesNotMatch(beschreibung, /\bbacken\b/i, 'Die Beschreibung verspricht eine Backhandlung, die es im Spiel nicht gibt');
+
+  // Gegenprobe: Fehlende, doppelte und leere Angaben fallen auf, auch wenn der jeweils andere Schlüssel stimmt.
+  const standard = '<meta name="description" content="Brot">', og = '<meta property="og:description" content="Brot">';
+  for (const [attribut, schluessel, gut, anderer] of [['name', 'description', standard, og], ['property', 'og:description', og, standard]]) {
+    assert.equal(einzigeAngabe(anderer + gut, attribut, schluessel), 'Brot');
+    assert.throws(() => einzigeAngabe(anderer, attribut, schluessel), /steht 0-mal/, schluessel + ' fehlt');
+    assert.throws(() => einzigeAngabe(anderer + gut + gut, attribut, schluessel), /steht 2-mal/, schluessel + ' doppelt');
+    for (const leer of ['content=""', 'content=" "', ''])
+      assert.throws(() => einzigeAngabe(anderer + gut.replace('content="Brot"', leer), attribut, schluessel), /ist leer/, schluessel + ' leer');
+  }
+});
+
 test('Pflichtdokumente für die Zusammenarbeit sind vorhanden', () => {
   for (const datei of ['AGENTS.md', 'CLAUDE.md', 'README.md', 'KOMMUNIKATION.md', 'docs/ZIELE.md', 'docs/ZUSAMMENARBEIT.md', 'docs/ARCHITEKTUR.md', 'docs/TESTEN.md', 'docs/EINRICHTUNG.md'])
     assert.ok(fs.existsSync(path.join(wurzel, datei)), datei + ' fehlt');
