@@ -13,24 +13,24 @@
 //   rauchFarbe                 Farbe des Rauchs über den Dächern
 //   schattenWeite              halbe Kantenlänge der Schattenkamera der Sonne
 const STIMMUNGEN = {
-  // Standard: später Nachmittag. Diese Werte sind die Zahlen, die früher fest in welt.js und spiel.js standen.
+  // Standard: später Nachmittag. Sonne und Himmel sind auf die Tonwertkurve aus luft.js und das Himmelslicht (scene.environment) abgestimmt.
   nachmittag: {
-    belichtung: 1.02,
+    belichtung: 1.42,
     nebelFarbe: 0xe9dfc6, nebelDichte: .0071,
-    sonneFarbe: 0xffdfa1, sonneStaerke: 3.85, sonneVersatz: [39, 43, -34],
-    himmelOben: 0xd3e0ff, himmelUnten: 0xe3c7b2, himmelStaerke: 1.42,
-    aufhellerFarbe: 0xffefd2, aufhellerStaerke: .83,
+    sonneFarbe: 0xffe6bd, sonneStaerke: 5.2, sonneVersatz: [39, 43, -34],
+    himmelOben: 0xd3e0ff, himmelUnten: 0xe3c7b2, himmelStaerke: .62,
+    aufhellerFarbe: 0xffefd2, aufhellerStaerke: .22,
     himmelToenung: 0xfff7ea, spiegelToenung: 0xffffff,
     rauchFarbe: 0xdbd6c6,
     schattenWeite: 38
   },
   // Früher Abend: tiefe, warme Sonne, lange Schatten, kühlerer und dunklerer Himmel, etwas dichterer rötlicher Nebel.
   abend: {
-    belichtung: 1.0,
+    belichtung: 1.32,
     nebelFarbe: 0xe6c9a8, nebelDichte: .0082,
-    sonneFarbe: 0xffb877, sonneStaerke: 3.1, sonneVersatz: [52, 17, -20],
-    himmelOben: 0xb9c6ee, himmelUnten: 0xd9b59c, himmelStaerke: 1.25,
-    aufhellerFarbe: 0xffd7b0, aufhellerStaerke: .83,
+    sonneFarbe: 0xffb877, sonneStaerke: 4.6, sonneVersatz: [52, 17, -20],
+    himmelOben: 0xb9c6ee, himmelUnten: 0xd9b59c, himmelStaerke: .55,
+    aufhellerFarbe: 0xffd7b0, aufhellerStaerke: .2,
     himmelToenung: 0xf0d6c2, spiegelToenung: 0xe8c4a8,
     rauchFarbe: 0xd2c0ac,
     schattenWeite: 60

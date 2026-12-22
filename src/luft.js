@@ -1,0 +1,28 @@
+'use strict';
+// Gemeinsame Luft: Dunst nach Blickrichtung für alle Stoffe und die Tonwertkurve. Muss vor dem ersten Material geladen sein.
+// Die Sonnenrichtung wird nur einmal beim Laden aus ?licht= gelesen und steht fest im Shader. setzeStimmung() ändert sie nicht:
+// Wer die Stimmung zur Laufzeit wechselt (heute nur die Testschnittstelle), braucht hier zuerst einen gemeinsamen Uniform-Wert.
+{
+ const st=STIMMUNGEN[stimmungAus(location.search)],v=new THREE.Vector3(...st.sonneVersatz).normalize();
+ const s='vec3('+[v.x,v.y,v.z].map(n=>n.toFixed(4))+')';
+ // r = Blickrichtung in Weltachsen. Kühl von der Sonne weg, warm und hell zur Sonne hin.
+ window.LUFTFARBE=`
+ vec3 luftfarbe(vec3 r){
+  float zurSonne=max(dot(normalize(vec3(r.x,0.,r.z)),normalize(vec3(${s}.x,0.,${s}.z))),0.);
+  return mix(vec3(.38,.50,.66),vec3(.98,.83,.64),.16+.84*zurSonne*zurSonne*zurSonne)*.92;
+ }`;
+ const c=THREE.ShaderChunk;
+ c.fog_pars_vertex='#ifdef USE_FOG\n varying vec3 vLuft;\n#endif';
+ c.fog_vertex='#ifdef USE_FOG\n vLuft=(vec4(mvPosition.xyz,0.)*viewMatrix).xyz;\n#endif';
+ c.fog_pars_fragment='#ifdef USE_FOG\n uniform vec3 fogColor;uniform float fogDensity;varying vec3 vLuft;'+LUFTFARBE+'\n#endif';
+ c.fog_fragment=`#ifdef USE_FOG
+  float weit=max(length(vLuft)-30.,0.);
+  float dunst=1.-exp(-weit*fogDensity*.5);
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,luftfarbe(vLuft),dunst*.93);
+ #endif`;
+ // Eine Tonwertkurve für beide Wege (mit und ohne Nachbearbeitung), also auch auf dem Handy.
+ c.tonemapping_pars_fragment=c.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping(vec3 color){
+  vec3 k=AgXToneMapping(color);
+  k=pow(k,vec3(1.22));float l=dot(k,vec3(.2126,.7152,.0722));
+  return clamp(mix(vec3(l),k,1.12)*1.07,0.,1.);}`);
+}

@@ -20,6 +20,7 @@ async function pruefe(abfrage, name) {
     assert.ok(nah(licht.sonneStaerke, soll.sonneStaerke), 'Stärke der Sonne');
     assert.ok(nah(licht.belichtung, soll.belichtung), 'Belichtung');
     assert.ok(nah(licht.nebelDichte, soll.nebelDichte, 1e-6), 'Nebeldichte');
+    assert.equal(licht.umgebung, true, 'Himmelslicht (scene.environment) ist nach dem Laden gesetzt');
     soll.sonneVersatz.forEach((v, i) => assert.ok(nah(licht.sonne[i], v), 'Sonnenversatz ' + 'xyz'[i] + ': ' + licht.sonne[i] + ' statt ' + v));
     assert.deepEqual(spiel.protokoll.fehler, [], 'Konsole bleibt frei von Fehlern');
     return licht;
