@@ -84,6 +84,7 @@ window.jettenburg={
       proben:anzahl?[reihe[0],reihe[anzahl-1]].map(({quelle,alter,x,y,z,radius,alpha,abstand})=>({id:quelle.id,alter,x,y,z,radius,alpha,abstand})):[]}},
   statistik:()=>!!dorfStatistik,
   huehner:()=>dorfStatistik().filter(o=>o[0]==='Huhn').map(([,x,z,,,hof,flattert])=>({x,z,hof:{x:hof[0],z:hof[1]},flattert,imWeg:passantImWeg(x,z)})),
+  setzeHuhn:(i,x,z)=>stelleHuhn(i,x,z),
   // Rechnet das Treiben der Statisten in kleinen Schritten weiter, ohne Bilder und ohne Warten.
   belebe:s=>{for(let k=0;k<s*20;k++){sceneTime+=.05;belebeDorf(sceneTime,.05)}},
   foto:an=>photograph(an),

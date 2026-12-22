@@ -163,7 +163,7 @@ Der Fortschritt liegt im `localStorage` des Browsers unter dem Schlüssel `jette
 
 ## Hühner
 
-Jedes Huhn in `bewohner.js` hat ein Feld `hof` (x, z): einen freien Platz neben einem Haus, den sich nahe Hühner teilen. `dorfStatistik()` liefert ihn als sechstes Feld, das siebte sagt, ob das Huhn flattert. Im Umkreis von 6 m um `hof` läuft es zu wechselnden Zielen, pickt und wartet. Kommt der Spieler näher als 2,2 m, flieht es 1,2 Sekunden flatternd, höchstens 7,8 m weit vom Hof weg. In `passantImWeg` zählen Hühner nicht mit.
+Jedes Huhn in `bewohner.js` hat ein Feld `hof` (x, z): einen freien Platz neben einem Haus, den sich nahe Hühner teilen. `dorfStatistik()` liefert ihn als sechstes Feld, das siebte sagt, ob das Huhn flattert. Im Umkreis von 6 m um `hof` läuft es zu wechselnden Zielen, pickt und wartet. Kommt der Spieler näher als 2,2 m, flieht es 1,2 Sekunden flatternd, höchstens 7,8 m weit vom Hof weg. `fluchtweg()` wählt dafür die gerade Strecke, an deren Ende der Spieler am weitesten weg ist, auch an ihm vorbei. Das Huhn behält sie, bis sie versperrt ist. In `passantImWeg` zählen Hühner nicht mit.
 
 ## Eine Dialogzeile ergänzen (heutiger Weg)
 
@@ -186,6 +186,6 @@ Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg`
 - `kamerabild()`: Ort, Blick und Bildwinkel der Kamera, Fokus, Weg des letzten Bildes (`nachbearbeitung` oder `direkt`), Puffergröße, dazu Fokus und Nahbild-Gewicht, mit denen die Nachbearbeitung lief.
 - `orte()`: Sehenswürdigkeiten mit Ort und Hindernis-Prüfung. `besuche(i)`: springt zu einem Ort. `foto(an)`: Fotomodus. `statistik()`: ob Statisten angelegt sind.
 - `rauchbild()`: Mündungen der Rauchquellen, Zahl der gezeichneten Partikel (0 in der sparsamen Fassung) und Werte des hintersten und des vordersten.
-- `huehner()`: je Huhn Ort, Hof, ob es flattert, und ob an seiner Stelle ein Mensch den Weg sperrt. `belebe(s)`: rechnet das Treiben der Statisten um `s` Sekunden weiter, ohne Bilder.
+- `huehner()`: je Huhn Ort, Hof, ob es flattert, und ob an seiner Stelle ein Mensch den Weg sperrt. `belebe(s)`: rechnet das Treiben der Statisten um `s` Sekunden weiter, ohne Bilder. `setzeHuhn(i,x,z)`: stellt Huhn `i` ruhig an eine Stelle.
 - `laufwasser()`: Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
 - `standSchluessel()`, `standWelt()`: Schlüssel und Weltangaben des Spielstands. `tonspuren()`: die Audioelemente.

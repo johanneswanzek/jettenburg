@@ -1,6 +1,6 @@
 'use strict';
 // Separate Statisten. Die Gelenke bleiben außerhalb der Szene.
-const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}=(()=>{
+const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,kinderInfo}=(()=>{
  const names=['Ursula Schmid','Jörg Karrer','Greta Haug','Lienhart Renz','Anna Sauter','Michel Beck','Barbara Küfer','Hans Binder','Ottilie Reiff','Ulrich Schütz','Margreth Kurz','Balthasar Maier','Katharina Bühler','Klaus Gerber','Verena Braun','Endres Dietrich','Dorothea Schlayer','Martin Weiß','Agatha Lutz','Dietrich Schmid','Klara Bader','Heinz Seiler','Ursula Bühler','Hans Vischer','Elsa Kraus','Wendel Braun','Regina Wolf','Caspar Koch','Lisbeth Lutz','Peter Haug','Gertrud Roth','Heinrich Wagner','Walpurga Ott','Matthias Kern'];
  const folk=[],palette=[0x693936,0x405450,0x865126,0x414868,0x657040,0x653f2d,0x315965];
  const linen=0xe0d3b5,hide=0x42291e,straw=0xb4894c;
@@ -261,18 +261,37 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
  function hennenfrei(o,x,z){
   return !intersects(x,z,o.r)&&!o.schar.some(q=>q!==o&&dist(x-q.x,z-q.z)<Math.min(.42,closeTo(o,q)))
  }
- function huhn(o,t,dt){
+ // Ein Platz, an den ein Huhn fliehen darf: nicht zu weit vom Hof, frei, mit etwas Luft vor dem Schnabel und nicht dicht am Spieler vorbei.
+ function fluchtfrei(o,x,z,u,v){
+  const weit=dist(x-o.hof.x,z-o.hof.z);
+  return !(weit>FLUCHTGRENZE&&weit>closeTo(o,o.hof))&&hennenfrei(o,x,z)&&!intersects(x+.3*u,z+.3*v,o.r)&&
+   dist(x-player.x,z-player.z)>=Math.min(.5,closeTo(o,player))
+ }
+ // Die gerade Strecke, an deren Ende der Spieler am weitesten weg ist. s ist der nächste Schritt, er muss selbst frei sein. Bringt keine Strecke etwas, bleibt das Huhn stehen (null).
+ function fluchtweg(o,s){
   const weg=Math.atan2(o.x-player.x,o.z-player.z);
+  let best=null,beste=closeTo(o,player)+.1;
+  for(let k=0;k<16;k++){
+   const a=weg+k*tau/16,u=sin(a),v=cos(a);
+   let d=0;
+   if(!fluchtfrei(o,o.x+s*u,o.z+s*v,u,v))continue;
+   while(d<2.4&&fluchtfrei(o,o.x+(d+.15)*u,o.z+(d+.15)*v,u,v))d+=.15;
+   const fern=dist(o.x+d*u-player.x,o.z+d*v-player.z);
+   if(fern>beste){beste=fern;best={u,v}}
+  }
+  return best
+ }
+ function huhn(o,t,dt){
   let stride=0;
-  if(o.flucht<=0&&closeTo(o,player)<SCHEU)o.flucht=1.2;
+  if(o.flucht<=0&&closeTo(o,player)<SCHEU){o.flucht=1.2;o.weg=null}
   if(o.flucht>0){
-   const s=3*o.speed*dt,fern=closeTo(o,o.hof);
-   // Vom Spieler weg, vor einem Hindernis seitlich vorbei. Die einmal gewählte Seite bleibt.
-   for(const k of [0,.5,-.5,1,-1,1.5,-1.5,2,-2]){
-    const a=weg+k*(o.seite||1),u=sin(a),v=cos(a),x=o.x+s*u,z=o.z+s*v,weit=dist(x-o.hof.x,z-o.hof.z);
-    if(weit>FLUCHTGRENZE&&weit>fern||!hennenfrei(o,x,z)||intersects(o.x+.3*u,o.z+.3*v,o.r))continue;
-    if(k<0)o.seite=-(o.seite||1);
-    o.x=x;o.z=z;stride=s;turnTo(o,{x:x+u,z:z+v},dt*2);break
+   const s=3*o.speed*dt;
+   // Die einmal gewählte Richtung bleibt, bis sie versperrt ist. Sonst zittert das Huhn an einer Wand hin und her.
+   for(let n=0;n<2&&!stride;n++){
+    if(n||!o.weg)o.weg=fluchtweg(o,s);
+    if(!o.weg)break;
+    const {u,v}=o.weg,x=o.x+s*u,z=o.z+s*v;
+    if(fluchtfrei(o,x,z,u,v)){o.x=x;o.z=z;stride=s;turnTo(o,{x:x+u,z:z+v},dt*2)}
    }
    o.flucht-=dt;
    if(o.flucht<=0){o.wait=1+rand()*4;o.goal=null}
@@ -296,6 +315,8 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
   o.step+=stride*30/o.root.scale.x;
   o.root.position.set(o.x,H(o.x,o.z)+o.flattern*(.05+.015*sin(t*36)),o.z)
  }
+ // Stellt ein Huhn ruhig an einen Ort, nur für die Browser-Tests.
+ function stelleHuhn(i,x,z){Object.assign(folk.filter(o=>o.bird)[i],{x,z,flucht:0,wait:0,goal:null})}
  function closeTo(o,q){return dist(o.x-q.x,o.z-q.z)}
  const games=[];
  let quietUntil=0;
@@ -558,6 +579,6 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
   }
   return result
  }
- return {kinderInfo,dorfStatistik:()=>folk.filter(o=>!o.child).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner,o.hof?[o.hof.x,o.hof.z]:null,o.flattern>.5]),mehrLeben:init,belebeDorf:animate,passantenName:name,passantImWeg:(x,z)=>folk.some(o=>!o.bird&&dist(o.x-x,o.z-z)<o.r+.23)}
+ return {kinderInfo,dorfStatistik:()=>folk.filter(o=>!o.child).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner,o.hof?[o.hof.x,o.hof.z]:null,o.flattern>.5]),stelleHuhn,mehrLeben:init,belebeDorf:animate,passantenName:name,passantImWeg:(x,z)=>folk.some(o=>!o.bird&&dist(o.x-x,o.z-z)<o.r+.23)}
 })();
 
