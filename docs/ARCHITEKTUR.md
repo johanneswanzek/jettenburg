@@ -2,54 +2,15 @@
 
 Jettenburg ist eine statische Seite ohne Build-Schritt. `index.html` lädt three.js und danach klassische Skripte, die sich einen globalen Namensraum teilen. Es gibt keine Module und keine Abhängigkeiten zur Laufzeit. GitHub Pages liefert das Wurzelverzeichnis von `main` aus.
 
-## Ladereihenfolge
+## Ladereihenfolge und Module
 
-`index.html` bindet die Skripte in dieser Reihenfolge ein. Spätere Dateien benutzen Namen aus früheren. `tests/static/struktur.test.js` wacht darüber.
+`index.html` bindet die Skripte in fester Reihenfolge ein, je Zeile eines. Spätere Dateien benutzen Namen aus früheren: zuerst `vendor/three.min.js`, die Daten vor ihren Nutzern, zuletzt `src/spiel.js`, das die Welt aufbaut und die Schleife startet. `tests/static/struktur.test.js` wacht darüber.
 
+Was ein Modul tut und welche Namen andere daraus benutzen, steht in seiner zweiten Zeile. Eine Liste hier gibt es mit Absicht nicht: An einer gemeinsamen Tabelle gerieten gleichzeitige Pull Requests immer wieder in Konflikt. Der Überblick über alle Module:
+
+```bash
+awk 'FNR==2 {print FILENAME ": " $0}' src/*.js
 ```
-vendor/three.min.js
-data/dorf.js  data/kataster.js
-src/kollision.js  src/lichtstimmung.js  src/luft.js
-src/welt.js
-data/formen.js  data/werkstuecke.js   src/rauch.js  src/details.js
-data/hand.js  data/koepfe.js   src/mimik.js  src/webtakt.js  src/leben.js  src/licht.js
-src/fassade.js  src/ort.js  src/siedlung.js  src/schwalbenflug.js  src/waeschetuch.js  src/alltag.js
-data/schneider.js  data/kleider6.js   src/griffe.js  src/saum.js  src/schritte.js  src/bewohner.js
-src/auftragsdaten.js  src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js  src/schnittstelle.js
-src/spiel.js        ← baut die Welt auf und startet die Schleife
-```
-
-## Module in `src/`
-
-| Datei | Aufgabe | Wichtige Namen |
-|---|---|---|
-| `kollision.js` | Kollision als reine Funktionen ohne DOM und three.js (auch im Unit-Test geladen): Weltgrenzen, Häuser, gedrehte Rechtecke, Schritt der Spielfigur | `GRENZEN` `inDerWelt` `baueHausTest` `trifftRechteck` `trifft` `schritt` |
-| `lichtstimmung.js` | Lichtstimmungen als reine Daten, ohne DOM und three.js (auch im Unit-Test geladen) | `STIMMUNGEN` `stimmungAus` |
-| `luft.js` | Dunst nach Blickrichtung und Tonwertkurve: ersetzt Shader-Bausteine von three.js, muss vor dem ersten Material laufen | `LUFTFARBE` |
-| `welt.js` | Fundament: Kurzformen, Zufall, Szene, Licht, Texturen, Instanz-Zeichnen, Kollision, Gelände, Boden, Markt, Bewuchs | `T` `$` `V` `C` `rand` `tex` `file` `draw` `box` `here` `flush` `block` `intersects` `H` `onRoad` |
-| `rauch.js` | Rauchfahnen über den Dächern: Bahn eines Partikels als reine Funktion (auch im Unit-Test geladen), Darstellung aller Quellen in einem Stapel. `atmosphere()` baut sie, `paint()` richtet sie nach `cull()` aus. Die sparsame Fassung bleibt ohne Rauch | `rauchProbe` `baueRauch` `richteRauch` |
-| `details.js` | Gegenstände aus `MODELS` (Fass, Korb, Leiter), Werkstücke aus `WERKSTUECKE` in eigenen Metern, Atmosphäre, Feinschliff | `obj` `werkstueck` `objects` `details` `atmosphere` |
-| `mimik.js` | Köpfe, Haare, Bärte, Gesichtsformen | `besetzeKopf` |
-| `webtakt.js` | Lenes Arbeitstakt am Webstuhl als reine Funktion ohne DOM (auch im Unit-Test geladen): Fällt zwischen zwei Bildern ein Schlag? | `webtakt` |
-| `leben.js` | Die sechs sprechenden Bewohner und ihr Tagesablauf | `resident` `duty` `villagers` |
-| `licht.js` | Bildausgabe mit Kontaktschatten und Hintergrundunschärfe im Gespräch | `paint` `cull` |
-| `fassade.js` | Alterung der Wände und Bleiglas als GLSL-Bausteine, ohne eigene Karten und Geometrie | `FASSADE` `BLEIGLAS` |
-| `ort.js` | Karte der Sehenswürdigkeiten, Fassaden-Baukasten, die fünf Einzelbauten | `landmarks` `ortskern` `streetscape` |
-| `siedlung.js` | Übrige Häuser aus Kataster-Umrissen samt Kollision | `siedlung` `hausTest` `einzelbau` |
-| `schwalbenflug.js` | Flugbahn der Schwalben samt Ausweichen beim Glockenschlag, reine Funktion ohne DOM und three.js (auch im Unit-Test geladen) | `flugpose` `turmNummer` |
-| `waeschetuch.js` | Form der Wäsche auf der Leine als reine Funktionen ohne DOM und three.js (auch im Unit-Test geladen): Höhe der Leine, Falten, Wind | `TUCH` `leinenhoehe` `tuchanlage` `tuchform` |
-| `alltag.js` | Dorfplan, Wasser, Wirtshaus, Waschtag, Handwerk, Schwalben | `plot` `waterAt` `wirtschaft` |
-| `saum.js` | Nachlauf von Lenes Rocksaum hinter ihrer Körperdrehung als reine Funktion ohne DOM (auch im Unit-Test geladen) | `SAUM_GRENZE` `saumSchritt` |
-| `griffe.js` · `schritte.js` | Hände für Nahaufnahmen, Kleidung am Skelett, Gangarten | `anziehen` `belebt` |
-| `bewohner.js` | Passanten, Kinder und Hühner ohne Sprechrolle | `mehrLeben` `belebeDorf` `passantImWeg` |
-| `auftragsdaten.js` | Die Aufträge als Tabelle (Stufen, Stationen, Hinweise, Abschlusstexte), ihre Ableitungen und die Gesprächsregel als reine Funktion ohne DOM | `AUFTRAEGE` `STUFEN` `KAPITEL` `PERSONEN` `PLAUDERN` `gespraechsSchritt` `folgeErreicht` |
-| `auftrag.js` | Auftragssystem, Stationen samt Gegenständen, Hinweisrolle, Minikarte | `chapters` `questPeople` `errands` `GEGENSTAENDE` `questGoal` `interactSite` |
-| `gruen.js` · `wegweiser.js` | Baumkronen, Wegweiser an Kreuzungen | `begruenen` `wegweiser` |
-| `tagwerk.js` | Werkzeuge und Werkstücke, Wegfindung der Bewohner | `bereiteWege` `weg` `beiseite` |
-| `regie.js` | Gesprächskamera, Weiterschalten der Aufträge, Auftragsbuch, Schritt der Spielfigur | `startFilm` `fulfill` `journal` `walkStep` |
-| `spielstand.js` | Speicherform des Spielstands als reine Funktionen ohne DOM: packen, lesen, prüfen, migrieren | `STAND_SCHLUESSEL` `packeStand` `leseStand` `migriereStand` |
-| `schnittstelle.js` | `window.jettenburg`: dünne Durchgriffe für Browser-Tests und `tools/schnappschuss.js`, nur zu deren Gebrauch, das Spiel ruft sie nie | `jettenburg.zustand()` `versetze` `personen` `auftraege` `orte` |
-| `spiel.js` | Spielzustand, Klang, Dialoge, Anzeige, Eingabe, Schleife, Aufbau der Welt, Sichern und Fortsetzen | `player` `stage` `use` `line` `hud` `loop` `sichern` `setzeStand` |
 
 ## Daten in `data/`
 
@@ -176,19 +137,4 @@ Jedes Huhn in `bewohner.js` hat ein Feld `hof` (x, z): einen freien Platz neben 
 
 ## Tests greifen so zu
 
-Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg` (`src/schnittstelle.js`) ins Spiel, nie über dessen globale Namen. Die Schnittstelle ist nur für Tests und Werkzeuge da, liest die Namen erst beim Aufruf und liefert, mit Ausnahme von `tonspuren()` und `standWelt()` (Verweise für Aufrufe in der Seite), einfache Daten. Ein statischer Test in `tests/static/struktur.test.js` meldet jeden direkten Zugriff. Mehr dazu in [TESTEN.md](TESTEN.md). Die Funktionen:
-
-- `zustand()`: flacher Überblick (Stufe, Gespräch, Kamerafahrt, Kapitel, Ort und Blick, Spielzeit, stumm, Hinweis, Stationen, Schlusstext, ob der Spieler am Wirtstisch sitzt, Höhe der Kamera über dem Boden).
-- `versetze({x,z,yaw,pitch})`: setzt die übergebenen Felder der Spielfigur. `spule(s)`: lässt Spielzeit verstreichen.
-- `personen()`: Name und Ort der Bewohner. `nah()`: das aktuelle Gegenüber oder `null`. `gegenueber(i)`: ob Person `i` das Gegenüber ist.
-- `stelleVorPerson(i)`, `stelleVorStation()`: stellen die Figur vor eine Person oder die nächste offene Station. `offeneStationen()`, `stationBereit()`: Stand der Stationen.
-- `benutze()`: wie die Aktionstaste. `ueberspringe()`: beendet Vertonung und Kamerafahrt. `gespraech()`: Gesprächsstand. `bankTon()`: wie oft die Bank geknarrt hat. `webstuhl()`: ob der Keil sitzt, dazu die gezählten Anschläge und Nachschläge an Lenes Webstuhl. `steheFest()`: ob die Spielfigur in einem Hindernis steht.
-- `auftraege()`: Aufgabentexte, Personen, Kapitel und Stationen je Stufe. `stationenSichtbar()`: Sichtbarkeit der Werkstücke.
-- `erreichbar()`: Flutfüllung vom Startpunkt aus. Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.
-- `kamerabild()`: Ort, Blick und Bildwinkel der Kamera, Fokus, Weg des letzten Bildes (`nachbearbeitung` oder `direkt`), Puffergröße, dazu Fokus und Nahbild-Gewicht, mit denen die Nachbearbeitung lief.
-- `orte()`: Sehenswürdigkeiten mit Ort und Hindernis-Prüfung. `besuche(i)`: springt zu einem Ort. `foto(an)`: Fotomodus. `statistik()`: ob Statisten angelegt sind.
-- `rauchbild()`: Mündungen der Rauchquellen, Zahl der gezeichneten Partikel (0 in der sparsamen Fassung) und Werte des hintersten und des vordersten.
-- `huehner()`: je Huhn Ort, Hof, ob es flattert, und ob an seiner Stelle ein Mensch den Weg sperrt. `belebe(s)`: rechnet das Treiben der Statisten um `s` Sekunden weiter, ohne Bilder.
-- `laufwasser()`: Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
-- `saum(i)`: für Person `i` mit Leinenrock (nur Lene, 5) die beiden Gewichte des Saum-Nachlaufs, Körperrichtung, Weltposition und Abstand zur Spielfigur, sonst `null`.
-- `standSchluessel()`, `standWelt()`: Schlüssel und Weltangaben des Spielstands. `tonspuren()`: die Audioelemente.
+Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg` (`src/schnittstelle.js`) ins Spiel, nie über dessen globale Namen. Die Schnittstelle ist nur für Tests und Werkzeuge da, liest die Namen erst beim Aufruf und liefert, mit Ausnahme von `tonspuren()` und `standWelt()` (Verweise für Aufrufe in der Seite), einfache Daten. Ein statischer Test in `tests/static/struktur.test.js` meldet jeden direkten Zugriff. Mehr dazu in [TESTEN.md](TESTEN.md). Was eine Funktion liefert, steht als Kommentar über ihr. Die Einträge sind nach dem Alphabet sortiert, ein neuer kommt an seinen Platz und nicht ans Ende.

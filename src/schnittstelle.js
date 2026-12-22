@@ -3,49 +3,46 @@
 // Jede Funktion ist ein dünner Durchgriff. Die Namen des Spiels werden erst beim Aufruf gelesen, nie beim Laden.
 // Rückgaben sind einfache Daten. Das Spiel selbst ruft nichts hiervon auf.
 window.jettenburg={
-  zustand:()=>({playing,started,stage,finale,direct,film:!!film,activeLine,silent,notice,
-    kapitel:chapter(Math.min(stage,finale-1))[1],x:player.x,z:player.z,yaw:player.yaw,pitch:player.pitch,sceneTime,t,
-    sitzt:!!sitz&&sitz.weg===1,kameraHoehe:cam.position.y-H(player.x,player.z),
-    stationen:(errands[stage]||[]).map(o=>o.done),aufgabenText:D.tasks[finale]}),
-  versetze:o=>{for(const k of ['x','z','yaw','pitch'])if(o[k]!==undefined)player[k]=o[k]},
-  spule:s=>{t+=s},
-  schwalben:()=>({schrecks:schwalbenSchrecks,beginn:schwalbenBeginn}),
-  personen:()=>villagers.map(v=>({i:v.i,name:v.name,x:v.root.position.x,z:v.root.position.z})),
-  nah:()=>near?{i:near.i,name:near.name,aktion:near.action||null,erledigt:!!near.done}:null,
-  stelleVorPerson:i=>{
-    // Die Bewohner gehen umher. Der Standpunkt liegt auf der Seite, die am weitesten von den übrigen entfernt ist.
-    const p=villagers[i].root.position;let bester=null;
-    for(let k=0;k<8;k++){
-      const x=p.x+1.6*Math.cos(k*Math.PI/4),z=p.z+1.6*Math.sin(k*Math.PI/4);
-      const frei=Math.min(...villagers.filter(v=>v.i!==i).map(v=>Math.hypot(v.root.position.x-x,v.root.position.z-z)));
-      if(!bester||frei>bester.frei)bester={x,z,frei};
-    }
-    player.x=bester.x;player.z=bester.z;player.pitch=0;player.yaw=Math.atan2(p.x-player.x,player.z-p.z);
-  },
-  gegenueber:i=>near===villagers[i],
-  stelleVorStation:()=>{const ziel=errands[stage].find(o=>!o.done).root.position;player.x=ziel.x+.6;player.z=ziel.z+.6},
-  offeneStationen:()=>(errands[stage]||[]).filter(o=>!o.done).length,
-  stationBereit:()=>!!(near&&near.action&&!near.done),
-  benutze:()=>use(),
-  ueberspringe:()=>{hush();endFilm(true)},
-  bankTon:()=>bankToene,
-  // Nachlauf des Rocksaums: Gewichte der beiden Formziele, wie sie gezeichnet werden. Ohne eigenen Rock null.
-  saum:i=>{
-    const o=villagers[i],rock=o?.puppe.rock;if(!rock)return null;
-    const {x,y,z}=o.root.position;
-    // Größter Abstand zwischen erstem und letztem Meridian, so wie gezeichnet: offen sieht man durch den Rock.
-    let naht=0;const a=new T.Vector3(),b=new T.Vector3();
-    for(let i=0,n=rock.geometry.attributes.position.count;i<17;i++)naht=Math.max(naht,rock.getVertexPosition(i,a).distanceTo(rock.getVertexPosition(n-17+i,b)));
-    return {naht,gewichte:[...rock.morphTargetInfluences],richtung:o.root.rotation.y,x,y,z,abstand:dist(player.x-x,player.z-z)};
-  },
-  webstuhl:()=>({fest:folgeErreicht(stage,'webstuhl-fest'),anschlaege,nachschlaege}),
-  steheFest:()=>intersects(player.x,player.z,.285),
-  gespraech:()=>({direct,zeile:activeLine}),
+  // Aufgestellte Stücke eines Werkstücks, je Zeichenaufruf eine Liste mit Drehung und Weltmaßen.
+  aufstellung:name=>{const aufrufe=[];scene.traverse(m=>{
+    if(!m.isInstancedMesh||!assets[name].some(([g])=>g===m.geometry))return;
+    m.geometry.computeBoundingBox();
+    aufrufe.push(Array.from({length:m.count},(_,i)=>{const m4=new T.Matrix4();m.getMatrixAt(i,m4);
+      const {min,max}=m.geometry.boundingBox.clone().applyMatrix4(m4);
+      return {matrix:m4.toArray(),min:min.toArray(),max:max.toArray()}}))});return aufrufe},
+  // Aufgabentexte, Personen, Kapitel und Stationen je Stufe.
   auftraege:()=>({finale,aufgaben:D.tasks.slice(),personen:questPeople.slice(),
     kapitel:chapters.map(([erste,titel,lohn])=>({erste,titel,lohn})),
     stationen:Object.fromEntries(Object.entries(errands).map(([s,orte])=>[s,orte.map(o=>({name:o.name,aktion:o.action,x:o.root.position.x,z:o.root.position.z,done:!!o.done,gegenstand:!!o.prop}))])),
     bewohner:villagers.length}),
-  stationenSichtbar:()=>Object.fromEntries(['minze','becher'].map(g=>[g,errands[STUFEN.findIndex(s=>s.gegenstand===g)].map(o=>o.prop.visible)])),
+  // Je Steinform Dreiecke, Längen der Normalen, Radien und Sichtweite.
+  bachsteine:()=>[...bachsteine,...kiesel].map(g=>{
+    const laengen=k=>{const a=g.attributes[k];return Array.from({length:a.count},(_,i)=>dist(a.getX(i),a.getY(i),a.getZ(i)))};
+    const n=laengen('normal'),r=laengen('position');
+    return {dreiecke:n.length/3,normaleMin:Math.min(...n),normaleMax:Math.max(...n),radiusMin:Math.min(...r),radiusMax:Math.max(...r),sicht:g.userData.range};
+  }),
+  // Liest die gebaute Szene: Wie viele Laubkarten und Stämme es gibt und wie gut die Hochachse jeder Nah-Karte von der nächsten Kronenmitte nach außen zeigt.
+  baeume:()=>{let nah=0,fern=0,amOchsen=0,staemme=0,summe=0,schattenPasst=true,kartenTiefe=0;const m4=new T.Matrix4(),ort=V(0,0,0),hoch=V(0,0,0);
+    scene.traverse(m=>{if(!m.isInstancedMesh)return;const n=m.instanceMatrix.count;
+      if(m.geometry===assets.baum[0][0])staemme+=n;
+      if(m.material!==leaf)return;
+      if(m.customDepthMaterial!==laubSchatten)schattenPasst=false;
+      for(let i=0;i<n;i++){m.getMatrixAt(i,m4);const e=m4.elements;kartenTiefe=Math.max(kartenTiefe,Math.abs(Math.hypot(e[4],e[5],e[6])-Math.hypot(e[8],e[9],e[10])))}
+      if(!leaves.includes(m)){fern+=n;return}
+      nah+=n;for(let i=0;i<n;i++){m.getMatrixAt(i,m4);ort.setFromMatrixPosition(m4);hoch.setFromMatrixColumn(m4,1).normalize();
+        if(dist(ort.x-160.4,ort.z-57.5)<45)amOchsen++;
+        let mitte=kronen[0];for(const k of kronen)if(k.distanceToSquared(ort)<mitte.distanceToSquared(ort))mitte=k;
+        summe+=hoch.dot(ort.sub(mitte).normalize())}});
+    return {nah,fern,amOchsen,staemme,kronen:kronen.length,auswaerts:nah?summe/nah:0,schattenPasst,kartenTiefe}},
+  // Wie oft die Bank geknarrt hat.
+  bankTon:()=>bankToene,
+  // Rechnet das Treiben der Statisten um `s` Sekunden weiter, in kleinen Schritten, ohne Bilder und ohne Warten.
+  belebe:s=>{for(let k=0;k<s*20;k++){sceneTime+=.05;belebeDorf(sceneTime,.05)}},
+  // Wie die Aktionstaste.
+  benutze:()=>use(),
+  // Springt zur Sehenswürdigkeit `i`.
+  besuche:i=>visit(i),
+  // Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.
   // Flutfüllung über ein Raster von 0,75 m vom Startpunkt aus, vier Nachbarn je Zelle. `abstand` ist der Weg in Luftlinie
   // von einem Ziel zur nächsten erreichten Zelle, ohne jede erreichte Zelle Infinity.
   // `fest` prüft Figuren mit 0,19 m, dem kleinsten Abstand, den das Spiel ihnen zu Wänden lässt (Hühner).
@@ -73,57 +70,100 @@ window.jettenburg={
     const figuren=[...personen,...dorfStatistik().map(([name,x,z])=>({name,x,z}))].map(({name,x,z})=>({name,x,z,fest:intersects(x,z,.19)}));
     return {erreicht,ziele,figuren};
   },
-  orte:()=>landmarks.map(([name,,,x,z])=>({name,x,z,fest:intersects(x,z,.285)})),
-  besuche:i=>visit(i),
-  werkstuecke:()=>Object.keys(WERKSTUECKE).map(name=>({name,teile:(assets[name]||[]).length,
-    karten:(assets[name]||[]).reduce((n,[,m])=>n+[m.map,m.normalMap,m.aoMap,m.roughnessMap].filter(Boolean).length,0)})),
-  // Aufgestellte Stücke eines Werkstücks, je Zeichenaufruf eine Liste mit Drehung und Weltmaßen.
-  aufstellung:name=>{const aufrufe=[];scene.traverse(m=>{
-    if(!m.isInstancedMesh||!assets[name].some(([g])=>g===m.geometry))return;
-    m.geometry.computeBoundingBox();
-    aufrufe.push(Array.from({length:m.count},(_,i)=>{const m4=new T.Matrix4();m.getMatrixAt(i,m4);
-      const {min,max}=m.geometry.boundingBox.clone().applyMatrix4(m4);
-      return {matrix:m4.toArray(),min:min.toArray(),max:max.toArray()}}))});return aufrufe},
-  bachsteine:()=>[...bachsteine,...kiesel].map(g=>{
-    const laengen=k=>{const a=g.attributes[k];return Array.from({length:a.count},(_,i)=>dist(a.getX(i),a.getY(i),a.getZ(i)))};
-    const n=laengen('normal'),r=laengen('position');
-    return {dreiecke:n.length/3,normaleMin:Math.min(...n),normaleMax:Math.max(...n),radiusMin:Math.min(...r),radiusMax:Math.max(...r),sicht:g.userData.range};
-  }),
+  // Ob das Spiel die sparsame Fassung gebaut hat, und die Größe der Schattenkarte.
+  fassung:()=>({sparsam:small,schattenkarte:sun.shadow.mapSize.x}),
+  // Schaltet den Fotomodus.
+  foto:an=>photograph(an),
+  // Ob Person `i` das Gegenüber ist.
+  gegenueber:i=>near===villagers[i],
+  // Gesprächsstand.
+  gespraech:()=>({direct,zeile:activeLine}),
+  // Je Huhn Ort, Hof, ob es flattert und ob an seiner Stelle ein Mensch den Weg sperrt.
+  huehner:()=>dorfStatistik().filter(o=>o[0]==='Huhn').map(([,x,z,,,hof,flattert])=>({x,z,hof:{x:hof[0],z:hof[1]},flattert,imWeg:passantImWeg(x,z)})),
+  // Kamera und Bildweg des letzten Bildes. `schaerfe` und `gewicht` sind die Werte, mit denen die Nachbearbeitung lief, ohne sie 0.
+  kamerabild:()=>({ort:cam.position.toArray(),blick:cam.quaternion.toArray(),winkel:cam.fov,fokus:cameraFocus.value,
+    pfad:nachbearbeitet?'nachbearbeitung':'direkt',puffer:[renderer.domElement.width,renderer.domElement.height],
+    schaerfe:nachbearbeitet?ao.uniforms.depthFocus.value:0,gewicht:nachbearbeitet?ao.uniforms.closeUp.value:0}),
+  // Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
   laufwasser:()=>{
     if(!laufwasser)return null;
     const {strahl,spiegel,mitte,wellen}=laufwasser,{x,y,z}=strahl.position;
     return {sceneTime,muendung:{x,y,z},auftreffpunkt:{x:mitte.x,y:spiegel.position.y,z:mitte.y},radius:wellen[0].x,staerke:wellen[0].y};
   },
+  // Name und Werte der geltenden Lichtstimmung.
+  licht:()=>({name:stimmungName,sonneFarbe:sun.color.getHex(),sonneStaerke:sun.intensity,sonne:sun.position.toArray().map((v,i)=>v-[sun.target.position.x,0,sun.target.position.z][i]),belichtung:renderer.toneMappingExposure,nebelDichte:scene.fog.density,umgebung:!!scene.environment&&umgebungMitHimmel,sonneRichtung:sonneRichtung.value.toArray()}),
+  // Zahl der bewegten Tücher, Dreiecke, die zwei Bindepunkte und die Mitte des Saums.
+  // Gelesen aus dem gezeichneten Netz: die beiden Bindepunkte am Saum und die Mitte des Saums in Weltmetern.
+  markttuch:()=>{const tuecher=scene.children.filter(m=>m.geometry?.userData.markttuch);if(!tuecher.length)return null;
+    const {geometry:g,matrixWorld}=tuecher[0],{spalten,zeilen}=g.userData.markttuch,x=g.attributes.position;
+    const saum=quer=>{let k=(zeilen-1)*spalten;for(let i=k;i<x.count;i++)if(Math.abs(x.getX(i)-quer)<Math.abs(x.getX(k)-quer))k=i;return V(0,0,0).fromBufferAttribute(x,k).applyMatrix4(matrixWorld).toArray()};
+    return {tuecher:tuecher.length,dreiecke:g.index.count/3,bindungen:[saum(-1.66),saum(1.66)],saum:saum(0)}},
+  // Das aktuelle Gegenüber oder null.
+  nah:()=>near?{i:near.i,name:near.name,aktion:near.action||null,erledigt:!!near.done}:null,
+  // Zahl der offenen Stationen dieser Stufe.
+  offeneStationen:()=>(errands[stage]||[]).filter(o=>!o.done).length,
+  // Sehenswürdigkeiten mit Ort und Hindernis-Prüfung.
+  orte:()=>landmarks.map(([name,,,x,z])=>({name,x,z,fest:intersects(x,z,.285)})),
+  // Name und Ort der Bewohner.
+  personen:()=>villagers.map(v=>({i:v.i,name:v.name,x:v.root.position.x,z:v.root.position.z})),
   // Mündungen, Zahl der gezeichneten Partikel und Werte des hintersten und vordersten, so wie das letzte Bild sie zeigt.
   rauchbild:()=>{const {quellen,anzahl,reihe}=rauch;
     return {quellen:quellen.map(({id,x,y,z})=>({id,x,y,z})),partikel:anzahl,
       proben:anzahl?[reihe[0],reihe[anzahl-1]].map(({quelle,alter,x,y,z,radius,alpha,abstand})=>({id:quelle.id,alter,x,y,z,radius,alpha,abstand})):[]}},
-  statistik:()=>!!dorfStatistik,
-  huehner:()=>dorfStatistik().filter(o=>o[0]==='Huhn').map(([,x,z,,,hof,flattert])=>({x,z,hof:{x:hof[0],z:hof[1]},flattert,imWeg:passantImWeg(x,z)})),
-  // Rechnet das Treiben der Statisten in kleinen Schritten weiter, ohne Bilder und ohne Warten.
-  belebe:s=>{for(let k=0;k<s*20;k++){sceneTime+=.05;belebeDorf(sceneTime,.05)}},
-  foto:an=>photograph(an),
-  licht:()=>({name:stimmungName,sonneFarbe:sun.color.getHex(),sonneStaerke:sun.intensity,sonne:sun.position.toArray().map((v,i)=>v-[sun.target.position.x,0,sun.target.position.z][i]),belichtung:renderer.toneMappingExposure,nebelDichte:scene.fog.density,umgebung:!!scene.environment&&umgebungMitHimmel,sonneRichtung:sonneRichtung.value.toArray()}),
-  // Kamera und Bildweg des letzten Bildes. `schaerfe` und `gewicht` sind die Werte, mit denen die Nachbearbeitung lief, ohne sie 0.
-  kamerabild:()=>({ort:cam.position.toArray(),blick:cam.quaternion.toArray(),winkel:cam.fov,fokus:cameraFocus.value,
-    pfad:nachbearbeitet?'nachbearbeitung':'direkt',puffer:[renderer.domElement.width,renderer.domElement.height],
-    schaerfe:nachbearbeitet?ao.uniforms.depthFocus.value:0,gewicht:nachbearbeitet?ao.uniforms.closeUp.value:0}),
-  fassung:()=>({sparsam:small,schattenkarte:sun.shadow.mapSize.x}),
-  // Liest die gebaute Szene: Wie viele Laubkarten und Stämme es gibt und wie gut die Hochachse jeder Nah-Karte von der nächsten Kronenmitte nach außen zeigt.
-  baeume:()=>{let nah=0,fern=0,amOchsen=0,staemme=0,summe=0,schattenPasst=true,kartenTiefe=0;const m4=new T.Matrix4(),ort=V(0,0,0),hoch=V(0,0,0);
-    scene.traverse(m=>{if(!m.isInstancedMesh)return;const n=m.instanceMatrix.count;
-      if(m.geometry===assets.baum[0][0])staemme+=n;
-      if(m.material!==leaf)return;
-      if(m.customDepthMaterial!==laubSchatten)schattenPasst=false;
-      for(let i=0;i<n;i++){m.getMatrixAt(i,m4);const e=m4.elements;kartenTiefe=Math.max(kartenTiefe,Math.abs(Math.hypot(e[4],e[5],e[6])-Math.hypot(e[8],e[9],e[10])))}
-      if(!leaves.includes(m)){fern+=n;return}
-      nah+=n;for(let i=0;i<n;i++){m.getMatrixAt(i,m4);ort.setFromMatrixPosition(m4);hoch.setFromMatrixColumn(m4,1).normalize();
-        if(dist(ort.x-160.4,ort.z-57.5)<45)amOchsen++;
-        let mitte=kronen[0];for(const k of kronen)if(k.distanceToSquared(ort)<mitte.distanceToSquared(ort))mitte=k;
-        summe+=hoch.dot(ort.sub(mitte).normalize())}});
-    return {nah,fern,amOchsen,staemme,kronen:kronen.length,auswaerts:nah?summe/nah:0,schattenPasst,kartenTiefe}},
+  // Nachlauf des Rocksaums von Person i: Gewichte der beiden Formziele, Offenheit der Naht, Richtung, Ort und Abstand. Ohne eigenen Rock null.
+  saum:i=>{
+    const o=villagers[i],rock=o?.puppe.rock;if(!rock)return null;
+    const {x,y,z}=o.root.position;
+    // Größter Abstand zwischen erstem und letztem Meridian, so wie gezeichnet: offen sieht man durch den Rock.
+    let naht=0;const a=new T.Vector3(),b=new T.Vector3();
+    for(let i=0,n=rock.geometry.attributes.position.count;i<17;i++)naht=Math.max(naht,rock.getVertexPosition(i,a).distanceTo(rock.getVertexPosition(n-17+i,b)));
+    return {naht,gewichte:[...rock.morphTargetInfluences],richtung:o.root.rotation.y,x,y,z,abstand:dist(player.x-x,player.z-z)};
+  },
+  // Zahl der Schrecken durch die Glocke und Beginn des letzten.
+  schwalben:()=>({schrecks:schwalbenSchrecks,beginn:schwalbenBeginn}),
+  // Wechselt die Lichtstimmung.
   setzeLicht:name=>setzeStimmung(name),
+  // Lässt `s` Sekunden Spielzeit verstreichen.
+  spule:s=>{t+=s},
+  // Schlüssel des Spielstands im Speicher.
   standSchluessel:()=>STAND_SCHLUESSEL,
+  // Weltangaben zum Prüfen des Spielstands. Ein Verweis für Aufrufe in der Seite, keine einfachen Daten.
   standWelt:()=>standWelt,
-  tonspuren:()=>Object.values(tracks)
+  // Ob das Gegenüber eine Aktion anbietet, die noch offen ist: eine Station oder der Platz am Wirtstisch.
+  stationBereit:()=>!!(near&&near.action&&!near.done),
+  // Sichtbarkeit der Werkstücke an den Stationen.
+  stationenSichtbar:()=>Object.fromEntries(['minze','becher'].map(g=>[g,errands[STUFEN.findIndex(s=>s.gegenstand===g)].map(o=>o.prop.visible)])),
+  // Ob Statisten angelegt sind.
+  statistik:()=>!!dorfStatistik,
+  // Ob die Spielfigur in einem Hindernis steht.
+  steheFest:()=>intersects(player.x,player.z,.285),
+  // Stellt die Figur vor eine Person.
+  stelleVorPerson:i=>{
+    // Die Bewohner gehen umher. Der Standpunkt liegt auf der Seite, die am weitesten von den übrigen entfernt ist.
+    const p=villagers[i].root.position;let bester=null;
+    for(let k=0;k<8;k++){
+      const x=p.x+1.6*Math.cos(k*Math.PI/4),z=p.z+1.6*Math.sin(k*Math.PI/4);
+      const frei=Math.min(...villagers.filter(v=>v.i!==i).map(v=>Math.hypot(v.root.position.x-x,v.root.position.z-z)));
+      if(!bester||frei>bester.frei)bester={x,z,frei};
+    }
+    player.x=bester.x;player.z=bester.z;player.pitch=0;player.yaw=Math.atan2(p.x-player.x,player.z-p.z);
+  },
+  // Stellt die Figur vor die nächste offene Station.
+  stelleVorStation:()=>{const ziel=errands[stage].find(o=>!o.done).root.position;player.x=ziel.x+.6;player.z=ziel.z+.6},
+  // Die Audioelemente. Verweise für Aufrufe in der Seite, keine einfachen Daten.
+  tonspuren:()=>Object.values(tracks),
+  // Beendet Vertonung und Kamerafahrt.
+  ueberspringe:()=>{hush();endFilm(true)},
+  // Setzt die übergebenen Felder der Spielfigur.
+  versetze:o=>{for(const k of ['x','z','yaw','pitch'])if(o[k]!==undefined)player[k]=o[k]},
+  // Ob der Keil sitzt, dazu die gezählten Anschläge und Nachschläge an Lenes Webstuhl.
+  webstuhl:()=>({fest:folgeErreicht(stage,'webstuhl-fest'),anschlaege,nachschlaege}),
+  // Je Werkstück aus Blender die Zahl der gebauten Teile und ihrer Karten.
+  werkstuecke:()=>Object.keys(WERKSTUECKE).map(name=>({name,teile:(assets[name]||[]).length,
+    karten:(assets[name]||[]).reduce((n,[,m])=>n+[m.map,m.normalMap,m.aoMap,m.roughnessMap].filter(Boolean).length,0)})),
+  // Flacher Überblick: Stufe, Gespräch, Kamerafahrt, Kapitel, Ort und Blick, Spielzeit, stumm, Hinweis, Stationen, Schlusstext, Platz am Wirtstisch, Höhe der Kamera über dem Boden.
+  zustand:()=>({playing,started,stage,finale,direct,film:!!film,activeLine,silent,notice,
+    kapitel:chapter(Math.min(stage,finale-1))[1],x:player.x,z:player.z,yaw:player.yaw,pitch:player.pitch,sceneTime,t,
+    sitzt:!!sitz&&sitz.weg===1,kameraHoehe:cam.position.y-H(player.x,player.z),
+    stationen:(errands[stage]||[]).map(o=>o.done),aufgabenText:D.tasks[finale]}),
 };

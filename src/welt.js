@@ -1,4 +1,5 @@
 'use strict';
+// Fundament: Kurzformen, Zufall, Szene, Licht, Texturen, Instanz-Zeichnen, Kollision, Gelände, Boden, Markt, Bewuchs. Wichtige Namen: T, $, V, C, rand, tex, file, draw, box, here, flush, block, intersects, H, onRoad.
 const T=THREE, $=id=>document.getElementById(id), pi=Math.PI, tau=2*pi, V=(x,y,z)=>new T.Vector3(x,y,z), C=x=>new T.Color(x),clamp=T.MathUtils.clamp;
 const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1, small=mobile||navigator.hardwareConcurrency<=4;
 let seed=72127;
@@ -243,7 +244,8 @@ function stall(x,z,a,type){
    beam([-1.76,2.72-.33*i,1.17*i],[1.76,2.72-.33*i,1.17*i],.09);
    beam([i*1.66,2.34,1.21],[i*1.66,3.04,-1.23],.1);
   }
-  for(let j=-5;j<=5;j++){
+  if(type===0)spanneMarkttuch(frame.clone());
+  else for(let j=-5;j<=5;j++){
    let c=j%2===0?0xffe6b3:[0xa55138,0x557268,0x58728a][type];
    box(plain,c,j*.34,2.74,0,.345,.034,2.77,.27);
    box(plain,c,j*.34,2.24,1.33,.342,.26,.04);

@@ -1,4 +1,5 @@
 'use strict';
+// Kleidung am Skelett, Gangarten. Wichtige Namen: anziehen, belebt.
 // Imported, weighted meshes and joint tracks. All joints use the common rest axes in metres.
 const schneiderei={};
 // Local body axes, neckline height and shoulder span for each garment.

@@ -1,4 +1,5 @@
 'use strict';
+// Übrige Häuser aus Kataster-Umrissen samt Kollision. Wichtige Namen: siedlung, hausTest, einzelbau.
 // X nach Osten, Z nach Süden, Y Höhe. Die fünf fotografisch modellierten Häuser haben eigene Kollisionen.
 const einzelbau=new Set([35404726,35404730,35404731,35538707,76765563]);
 const bauteile=[],hausTest=baueHausTest(KAT.buildings,einzelbau);

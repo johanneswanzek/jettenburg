@@ -1,5 +1,6 @@
 'use strict';
-// Nachlauf des Rocksaums hinter der Körperdrehung. Kein DOM und keine anderen Globalen: läuft auch in Node.
+// Nachlauf des Rocksaums hinter der Körperdrehung als reine Funktion ohne DOM (auch im Unit-Test geladen). Wichtige Namen: SAUM_GRENZE, saumSchritt.
+// Kein DOM und keine anderen Globalen: läuft auch in Node.
 // Winkel in rad, Tempo in rad/s, dt in Sekunden. `lage` ist die Drehung des Saums gegenüber dem Körper:
 // Eine positive Körperdrehung lässt ihn zuerst negativ zurückbleiben.
 const SAUM_GRENZE=.16;
