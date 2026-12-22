@@ -26,6 +26,7 @@ async function pruefe(abfrage, name) {
     assert.ok(nah(licht.sonneStaerke, soll.sonneStaerke), 'Stärke der Sonne');
     assert.ok(nah(licht.belichtung, soll.belichtung), 'Belichtung');
     assert.ok(nah(licht.nebelDichte, soll.nebelDichte, 1e-6), 'Nebeldichte');
+    assert.equal(licht.umgebung, true, 'Himmelslicht (scene.environment) ist nach dem Laden gesetzt');
     soll.sonneVersatz.forEach((v, i) => assert.ok(nah(licht.sonne[i], v), 'Sonnenversatz ' + 'xyz'[i] + ': ' + licht.sonne[i] + ' statt ' + v));
     pruefeRichtung(licht);
     assert.deepEqual(spiel.protokoll.fehler, [], 'Konsole bleibt frei von Fehlern');
@@ -78,5 +79,42 @@ test('Hollbach: kein Wasserstück liegt doppelt, und der übersetzte Shader lies
     assert.deepEqual(doppelt, [], 'zwei Wasserstücke am selben Ort flimmern gegeneinander');
     assert.ok(liest, 'der Sonnenglanz im Wasser hängt an sonneRichtung');
     assert.deepEqual(spiel.protokoll.fehler, []);
+  } finally { await spiel.schliessen(); }
+});
+
+// Helligkeit des fertigen Bildes: Mittelwert und Anteil reinweißer Bildpunkte.
+async function bildwerte(spiel) {
+  const png = (await spiel.page.locator('#game').screenshot()).toString('base64');
+  return spiel.page.evaluate(async daten => {
+    const bild = new Image(); bild.src = 'data:image/png;base64,' + daten; await bild.decode();
+    const c = document.createElement('canvas'); c.width = bild.width; c.height = bild.height;
+    const g = c.getContext('2d'); g.drawImage(bild, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height).data; let summe = 0, weiss = 0;
+    for (let i = 0; i < d.length; i += 4) { summe += d[i] + d[i + 1] + d[i + 2]; if (Math.min(d[i], d[i + 1], d[i + 2]) >= 253) weiss++; }
+    return { mittel: summe / (d.length / 4 * 3), weiss: weiss / (d.length / 4) };
+  }, png);
+}
+
+test('sparsame Fassung: Der Himmel brennt nicht aus, und das Himmelslicht übersteht einen Kontextverlust', async () => {
+  const spiel = await oeffneSpiel({ breite: 640, hoehe: 360, kerne: 4 });
+  try {
+    await spiel.betreten();
+    assert.equal(await spiel.page.evaluate(() => jettenburg.fassung().sparsam), true);
+    await spiel.page.evaluate(() => {
+      const q = document.getElementById('quality'); q.value = 'low'; q.onchange();
+      jettenburg.foto(true); jettenburg.besuche(0);
+    });
+    await spiel.page.waitForTimeout(1500);
+    const vorher = await bildwerte(spiel);
+    assert.ok(vorher.weiss < .01, 'reinweißer Anteil mit Blick zur Sonne: ' + vorher.weiss);
+    await spiel.page.evaluate(() => new Promise(fertig => {
+      const c = document.getElementById('game'), e = c.getContext('webgl2').getExtension('WEBGL_lose_context');
+      c.addEventListener('webglcontextrestored', () => fertig(), { once: true });
+      c.addEventListener('webglcontextlost', () => setTimeout(() => e.restoreContext(), 100), { once: true });
+      e.loseContext();
+    }));
+    await spiel.page.waitForTimeout(4000);
+    const nachher = await bildwerte(spiel);
+    assert.ok(Math.abs(nachher.mittel - vorher.mittel) < 6, 'Helligkeit ' + vorher.mittel + ' wird nach dem Kontextverlust ' + nachher.mittel);
   } finally { await spiel.schliessen(); }
 });

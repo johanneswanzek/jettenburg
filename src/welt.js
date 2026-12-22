@@ -7,7 +7,7 @@ const range=(a,b)=>a+(b-a)*rand(),pick=l=>l[Math.floor(rand()*l.length)],sin=Mat
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(65,1,.045,620);
 const renderer=new T.WebGLRenderer({canvas:$('game'),powerPreference:'high-performance',antialias:!small,alpha:false});
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
-renderer.toneMapping=T.ACESFilmicToneMapping;
+renderer.toneMapping=T.CustomToneMapping;
 // Alle Lichtwerte stehen in src/lichtstimmung.js. setzeStimmung() überträgt eine Stimmung auf Belichtung, Nebel und Lichter.
 const stimmung0=STIMMUNGEN[stimmungAus(location.search)];
 scene.fog=new T.FogExp2(stimmung0.nebelFarbe,stimmung0.nebelDichte);
@@ -33,16 +33,43 @@ function tex(n,normal=false){
  if(!normal)t.colorSpace=T.SRGBColorSpace;
  t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;jobs.push(t);return t
 }
-const sky=new T.Mesh(new T.SphereGeometry(505,48,30),new T.MeshBasicMaterial({map:tex('himmel'),side:T.BackSide,fog:false,toneMapped:false,color:stimmung0.himmelToenung}));
+const sky=new T.Mesh(new T.SphereGeometry(505,48,30),new T.MeshBasicMaterial({map:tex('himmel'),side:T.BackSide,fog:false,color:stimmung0.himmelToenung}));
+sky.material.onBeforeCompile=s=>{
+ s.vertexShader='varying vec3 blick;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n blick=mat3(modelMatrix)*position;');
+ s.fragmentShader='varying vec3 blick;\n'+LUFTFARBE+`
+ float kamm(float a,float k){return sin(a*3.+k)*.5+sin(a*7.+k*2.1)*.27+sin(a*17.+k*3.7)*.12+sin(a*41.+k)*.05;}
+ `+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  vec3 r=normalize(blick);float az=atan(r.x,-r.z),h=r.y/max(length(r.xz),.001);
+  vec3 luft=luftfarbe(r);
+  diffuseColor.rgb=pow(diffuseColor.rgb,vec3(.86))*1.55;
+  diffuseColor.rgb=mix(diffuseColor.rgb,luft,1.-smoothstep(-.02,.26,h));
+  float sued=smoothstep(-.35,.75,-cos(az));
+  for(int i=0;i<3;i++){float f=float(i);
+   float hoehe=mix(.018,.078-.021*f,sued)+(.012-.002*f)*kamm(az,f*4.3+1.);
+   float in1=1.-smoothstep(hoehe-.0012,hoehe+.0012,h);
+   vec3 wald=vec3(.07,.11,.085)*(.8+.4*sin(az*260.+f*9.)*sin(az*91.));
+   diffuseColor.rgb=mix(diffuseColor.rgb,mix(wald,luft,.80-.13*f),in1);}
+ `)};
 sky.rotation.y=-2.44;sky.scale.y=.74;sky.scale.x=-1;sky.material.side=T.BackSide;scene.add(sky);
 // Farbfaktor der Himmelsspiegelung in Wasser und Fensterglas (Shader lesen ihn) und Stoffe des Rauchs (details.js trägt sie ein).
 const spiegelToenung={value:new T.Color(stimmung0.spiegelToenung)},rauchStoffe=[];
 // Richtung zur Sonne für den Glanz im Wasser. setzeStimmung hält sie auf dem Versatz der Stimmung.
 const sonneRichtung={value:V(...stimmung0.sonneVersatz).normalize()};
 let stimmungName=stimmungAus(location.search),sonneVersatz=stimmung0.sonneVersatz.slice();
+let umgebung=null,umgebungMitHimmel=false;
+// Umgebungskarte aus der Himmelskugel für alle PBR-Stoffe. spiel.js ruft sie zweimal: vor dem ersten Bild als Platzhalter ohne
+// Himmelsbild und noch einmal nach dem Laden. Ohne den Platzhalter übersetzt der Browser jeden Shader doppelt (ohne und mit Umgebung).
+function himmelslicht(){
+ const pm=new T.PMREMGenerator(renderer),s=new T.Scene();
+ const k=sky.clone();k.material=new T.MeshBasicMaterial({map:sky.material.map,side:T.BackSide,fog:false,toneMapped:false,color:STIMMUNGEN[stimmungName].himmelToenung});k.position.set(0,0,0);k.scale.multiplyScalar(.1);k.updateMatrixWorld();
+ const b=new T.Mesh(new T.SphereGeometry(20,24,12,0,tau,pi*.5,pi*.5),new T.MeshBasicMaterial({color:0x8d8468,side:T.BackSide,toneMapped:false}));
+ s.add(k,b);umgebung?.dispose();umgebung=pm.fromScene(s,.03,.1,120);scene.environment=umgebung.texture;umgebungMitHimmel=!!sky.material.map.image;pm.dispose();k.material.dispose();b.material.dispose();b.geometry.dispose()
+}
+// Handys verlieren im Hintergrund gelegentlich den WebGL-Kontext und damit den Inhalt der Umgebungskarte.
+renderer.domElement.addEventListener('webglcontextrestored',himmelslicht);
 function setzeStimmung(name){
  const st=STIMMUNGEN[name];if(!st)return false;
- stimmungName=name;sonneVersatz=st.sonneVersatz.slice();
+ stimmungName=name;if(umgebung)himmelslicht();sonneVersatz=st.sonneVersatz.slice();
  sonneRichtung.value.set(...st.sonneVersatz).normalize();
  renderer.toneMappingExposure=st.belichtung;
  scene.fog.color.setHex(st.nebelFarbe);scene.fog.density=st.nebelDichte;
