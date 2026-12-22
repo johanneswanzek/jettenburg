@@ -150,7 +150,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
  }
  // Einzelne Härchen statt eines gemalten Balkens.
  function brauen(){
-  const m=new T.MeshStandardMaterial({map:portr.maps.braue,side:T.DoubleSide,alphaTest:.03,transparent:true,opacity:.8,depthWrite:false,roughness:.9});
+  const m=new T.MeshStandardMaterial({map:portr.maps.braue,side:T.DoubleSide,alphaTest:.03,transparent:true,opacity:small?.8:1,depthWrite:false,roughness:.9});
   m.forceSinglePass=true;return m
  }
  // Die Haarkarte ist fast schwarz. Der Ton jeder Figur hellt sie auf wie bei den sechs Hauptfiguren.

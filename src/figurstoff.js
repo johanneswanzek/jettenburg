@@ -1,5 +1,5 @@
 'use strict';
-// Haut, Gewebe, Leder und Kopfbedeckungen der Figuren, dazu der Schatten unter ihren Füßen. Ohne eigene Karten.
+// Haut, Gewebe, Leder und Kopfbedeckungen der Figuren, dazu der Schatten unter ihren Füßen. Ohne eigene Karten. Wichtige Namen: gesichtshaut, hautlicht, gewebe, kopfputz, kopftuch, standflecken.
 // Licht dringt in die Haut ein: Rot läuft an der Schattengrenze am weitesten herum, Blau am wenigsten.
 const STREULICHT=(teil=>{
  const alt='reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );';
