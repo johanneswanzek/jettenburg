@@ -98,7 +98,7 @@ Ablauf
 0. Liegt das Repo nicht im Arbeitsverzeichnis oder fehlt dort tools/agent.js: Sitzung sofort und still beenden. Nichts ändern, nichts anstoßen.
 1. CLAUDE.md und AGENTS.md sind deine verbindliche Arbeitsanweisung. Details: docs/ZUSAMMENARBEIT.md.
 2. Starte mit: node tools/agent.js lauf start --ki claude --rolle umsetzung
-   Zeitlimit des Aufrufs auf 10 Minuten setzen, bei mehreren gleichzeitigen Starts dauert die Vergabe. Das Werkzeug wählt den Vorgang und nennt ihn unter „DEIN AUFTRAG“. Exit 3 (kein Platz oder keine passende Arbeit) oder Exit 4 (Pause): Sitzung sofort still beenden, nichts ändern, nichts anstoßen.
+   Zeitlimit des Aufrufs auf 10 Minuten setzen, bei mehreren gleichzeitigen Starts dauert die Vergabe. Das Werkzeug wählt den Vorgang und nennt ihn unter „DEIN AUFTRAG“. N ist im Folgenden immer die Nummer aus „Vorgang #N gehört dir“, auch wenn es kein Paket ist. Exit 3 (kein Platz oder keine passende Arbeit) oder Exit 4 (Pause): Sitzung sofort still beenden, nichts ändern, nichts anstoßen.
 3. Lies den vollständigen Text des Pakets und seine Kommentare. Setzt du einen bestehenden Zweig fort, mische als Erstes origin/main ein, noch vor jedem anderen Schritt.
 4. Umsetzen, wie es im Paket steht. Halte dich an seine Dateien, andere Umsetzer arbeiten gleichzeitig an anderen. Nennt der Abschnitt „Umsetzer“ baumeister, gibst du Nummer und vollständigen Text an den Subagenten baumeister und prüfst sein Ergebnis. Reicht der Text nicht, rätst du nicht: node tools/agent.js paket abgeben N --grund "…", Sitzung beenden. Was nicht zum Paket gehört, wird eine Idee: node tools/agent.js paket neu "Titel" --idee --text "…"
 5. Prüfen: Abnahme Punkt für Punkt, npm test und npm run test:e2e grün, Sichtbares mit node tools/schnappschuss.js ansehen. Tests nie abschwächen oder überspringen, um grün zu werden. Vor dem Push origin/main einmischen und node tools/agent.js lauf puls --ki claude --rolle umsetzung --paket N aufrufen: Exit 3 (ein anderer hat übernommen) oder Exit 4 (Pause) heißt Arbeit sichern und aufhören.
@@ -107,6 +107,7 @@ Ablauf
 8. Auf das Urteil warten: Beende nur den Zug, nicht die Zuständigkeit. Kein lauf ende, keine Schleife, kein sleep. Stelle mit send_later einen Wecker auf 60 Minuten, danach auf 2 und 4 Stunden. Dich weckt ein Ereignis am Pull Request, eine Nachricht der Leitung oder der Wecker. Lies dann den Stand des Pull Requests:
    - Änderungswünsche (Label aenderungen), rotes CI oder Konflikt mit main: zuerst node tools/agent.js lauf puls --ki claude --rolle umsetzung --paket N. Bei Exit 3 hat ein anderer übernommen, dann Sitzung beenden. Sonst auf dem Zweig des Pull Requests nachbessern und weiter mit Schritt 5, 6 und 7.
    - Gemergt: kurzer Bericht am Paket (node tools/agent.js notiz "Betreff" --zu N --text "…"), dann node tools/agent.js lauf ende --ki claude --rolle umsetzung --paket N. Fertig, erst jetzt den Thread schließen.
+   - Ohne Merge geschlossen: Grund am Pull Request lesen, kurzer Bericht am Paket, lauf ende wie oben.
    - Noch ohne Urteil: weiter warten. Beim dritten Wecker ohne Urteil die Leitung noch einmal anstoßen.
 9. Benachrichtige den Eigentümer nur, wenn er etwas entscheiden oder tun muss.
 
@@ -188,7 +189,7 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 | Lange kein Lauf | Kontingent leer oder Aufgabe deaktiviert. [#1](https://github.com/johanneswanzek/jettenburg/issues/1) zeigt den letzten Puls der Leitung, [#42](https://github.com/johanneswanzek/jettenburg/issues/42) Beginn oder Ende des letzten Umsetzers. Wer gerade baut, steht als Kommentar an den begonnenen Paketen. [#2](https://github.com/johanneswanzek/jettenburg/issues/2) und [#43](https://github.com/johanneswanzek/jettenburg/issues/43) von ChatGPT ruhen. |
 | Pakete liegen bereit, aber nichts wird umgesetzt | Die Umsetzungs-Aufgabe läuft nicht. Der Block BETRIEB im Lagebild der Leitung meldet das als Stillstand. Aufgabe prüfen (Repo, Modell, aktiviert). |
 | Pull Requests warten lange auf Merge | Die Leitungs-Aufgabe von Claude läuft nicht. Auch das meldet der Block BETRIEB. |
-| Status zeigt `aktiv`, aber nichts geschieht | Abgebrochener Lauf. Die Sperre verfällt nach 45 Minuten von selbst. Sofort lösen: im Status-Issue dieser Rolle in der Zeile „Zustand“ `frei` eintragen. |
+| Status zeigt `aktiv`, aber nichts geschieht | Abgebrochener Lauf. Die Sperre verfällt von selbst 45 Minuten nach dem letzten Puls, spätestens nach knapp drei Stunden, falls die Wache im Hintergrund weiterlebt. Sofort lösen: in der Zeile „Zustand“ `frei` eintragen, bei der Leitung in Issue #1, bei einem Umsetzer in seinem Kommentar am Paket. |
 | CI auf `main` rot | Der nächste Lauf repariert das zuerst. Schneller: den letzten Merge per „Revert“ zurücknehmen. |
 | ChatGPT fällt länger aus | Nichts zu tun. Claude plant, baut, prüft und mergt ohne ChatGPT. Es fehlen dann nur neue Vorschläge. |
 | Ein PR von Claude hängt | `pr mergen` nennt den Grund: fehlende Freigabe oder Gegenlesung, rotes CI, Änderungswünsche oder eine unbeantwortete Nachricht von dir. |

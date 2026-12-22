@@ -263,13 +263,18 @@ async function umsetzungStart(ki, wunsch) {
 async function aendereAnspruch(ki, lauf, nummer, felder, gilt = () => true) {
   const a = await meinAnspruch(lauf, nummer);
   if (!a) { const fehler = new Error('Vorgang ' + (nummer ? '#' + nummer + ' ' : '') + 'verloren: Dieser Lauf hält ihn nicht mehr. Arbeit sichern (commit, push), dann diesen Lauf beenden.'); fehler.verloren = true; throw fehler; }
+  const gelesen = a.zustand;
   // Ein frischer Klon steht auf main. Das ist nie der Zweig der Arbeit.
   const zweig = git('branch', '--show-current');
   Object.assign(a, { ki, puls: iso(), zweig: zweig && zweig !== konfig.hauptzweig ? zweig : a.zweig }, felder);
+  // Die Wache weckt niemanden auf: Hat dieselbe Sitzung aus einem anderen Klon „wartet“ geschrieben, bleibt es dabei.
+  if (gilt.wache && gelesen === 'wartet') { const fehler = new Error('Der Vorgang wartet auf die Prüfung.'); fehler.verloren = true; throw fehler; }
   // Erst die Marke, dann der Anspruch: Die Wache schreibt nur, solange die Marke „aktiv“ sagt. So überholt sie ein „wartet“ nicht.
   if (!gilt()) return a;
   merkeAnspruch(a);
   await schreibeAnspruch(a);
+  // Hat der Lauf sich gemeldet oder beendet, während dieser Puls unterwegs war, gilt sein Stand.
+  if (!gilt()) await schreibeAnspruch({ ...a, zustand: liesMarke()?.zustand || 'frei' });
   return a;
 }
 // Was ist nach diesem Schritt anzustoßen? Die Leitung prüft, weitere Umsetzer starten nur, wenn Platz und passende Arbeit da sind.
@@ -306,25 +311,27 @@ async function laufPuls() {
 // ---------- Wache ----------
 // Sitzungen in einem Projekt-Thread starten oberhalb des Repos. Dort greift der Hook aus .claude/settings.json nicht, und ein Lauf verlöre nach
 // 45 Minuten Bauen seinen Vorgang. Deshalb hält ein eigener Prozess den Puls, solange der Container lebt und die Marke diesen Lauf als aktiv zeigt.
-// Er endet mit lauf ende, beim Warten auf die Prüfung, bei verlorener Sperre und spätestens nach sechs Stunden.
+// Er endet mit lauf ende, beim Warten auf die Prüfung, bei verlorener Sperre und spätestens nach zwei Stunden.
+// Jeder Aufruf von lauf puls beginnt die Frist neu. Ein abgestürzter Lauf blockiert so nicht den ganzen Tag.
 const WACHE_MS = Number(process.env.JETTENBURG_WACHE_MS) || (attrappe ? 0 : 10 * 60000);
-const lebtProzess = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const WACHE_BIS = 2 * 3600000;
 function starteWache() {
   const marke = liesMarke();
-  if (!WACHE_MS || !marke || (marke.wache && lebtProzess(marke.wache))) return;
+  // Immer eine frische: Eine frühere sieht in der Marke, dass sie abgelöst ist, und endet beim nächsten Takt.
+  if (!WACHE_MS || !marke) return;
   const kind = spawn(process.execPath, [__filename, 'lauf', 'wache'], { cwd: WURZEL, detached: true, stdio: 'ignore' });
   kind.on('error', () => {});
   if (kind.pid) schreibeMarke({ ...marke, wache: kind.pid });
   kind.unref();
 }
 async function laufWache() {
-  const { lauf } = liesMarke() || {}, bis = Date.now() + 6 * 3600000;
+  const { lauf } = liesMarke() || {}, bis = Date.now() + WACHE_BIS;
   const meine = () => { const m = liesMarke(); return m && m.lauf === lauf && m.wache === process.pid && m.zustand !== 'wartet' ? m : null; };
   while (lauf && Date.now() < bis) {
     await warte(WACHE_MS);
     const marke = meine();
     if (!marke) return;
-    try { await puls(marke.ki, lauf, marke.rolle || 'leitung', () => !!meine()); } catch (fehler) { if (fehler.verloren) return; }
+    try { await puls(marke.ki, lauf, marke.rolle || 'leitung', Object.assign(() => !!meine(), { wache: true })); } catch (fehler) { if (fehler.verloren) return; }
   }
 }
 async function puls(ki, lauf, r, gilt = () => true) {
@@ -340,6 +347,7 @@ async function puls(ki, lauf, r, gilt = () => true) {
   status.zweig = git('branch', '--show-current') || status.zweig;
   if (!gilt()) return;
   await schreibeSperre(status);
+  if (!gilt()) { if (!liesMarke()) await schreibeSperre({ ...status, zustand: 'frei', notiz: 'Lauf beendet' }); return; }
   schreibeMarke({ ...(liesMarke() || {}), ki, rolle: r, lauf, puls: status.puls });
 }
 

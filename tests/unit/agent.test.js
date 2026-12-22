@@ -198,9 +198,16 @@ test('Wache: hält den Puls im Hintergrund und endet beim Warten und mit lauf en
   const erste = liesMarke(k).wache;
   for (let i = 0; i < 100 && pulse() < 2; i++) await pause(50);
   assert.ok(pulse() >= 2, 'die Wache schreibt den Puls');
-  const pr = a.neuerPr({ ki: 'claude', labels: ['ki:claude'], body: 'Closes #' + paket });
-  erwarte(await agent(['pr', 'anmelden', pr.nummer], opt), 0);
-  assert.ok(await endet(erste), 'wer wartet, braucht keine Wache');
+  // Ein zweiter Puls löst die erste Wache ab.
+  erwarte(await agent('lauf puls', opt), 0);
+  assert.notEqual(liesMarke(k).wache, erste);
+  assert.ok(await endet(erste), 'eine abgelöste Wache endet');
+  const pr = a.neuerPr({ ki: 'claude', labels: ['ki:claude'], body: 'Closes #' + paket }), abgeloest = liesMarke(k).wache;
+  // Anmeldung aus einem anderen Klon derselben Sitzung: Die Wache hier darf „wartet“ nicht überschreiben.
+  const k2 = kopie(), dort = { ...opt, kopie: k2, env: {} };
+  erwarte(await agent(['lauf', 'puls', '--paket', paket], dort), 0);
+  erwarte(await agent(['pr', 'anmelden', pr.nummer], dort), 0);
+  assert.ok(await endet(abgeloest), 'wer wartet, braucht keine Wache');
   assert.equal(ansprueche(a, paket)[0].zustand, 'wartet');
   erwarte(await agent('lauf puls', opt), 0);
   const zweite = liesMarke(k).wache;
