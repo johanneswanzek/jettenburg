@@ -61,7 +61,10 @@ function shoot(){
 function fulfill(){
  const completed=afterLine;afterLine=null;
  if(completed!==null){
+  const warFest=folgeErreicht(stage,'webstuhl-fest');
   stage=completed;displayStage=completed;questAt=t+.49;
+  // Lene hält kurz inne, bevor der erste Schlag ohne Nachklappern kommt.
+  if(!warFest&&folgeErreicht(stage,'webstuhl-fest'))villagers[5].innehalten=t+2.6;
   if(stage===2){ringAt=t+.35;ringCount=3;glockeNeu=true}
   sichern()
  }

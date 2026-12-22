@@ -12,7 +12,7 @@ data/dorf.js  data/kataster.js
 src/kollision.js  src/lichtstimmung.js  src/luft.js
 src/welt.js
 data/formen.js  data/werkstuecke.js   src/details.js
-data/hand.js  data/koepfe.js   src/mimik.js  src/leben.js  src/licht.js
+data/hand.js  data/koepfe.js   src/mimik.js  src/webtakt.js  src/leben.js  src/licht.js
 src/fassade.js  src/ort.js  src/siedlung.js  src/schwalbenflug.js  src/alltag.js
 data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/bewohner.js
 src/auftragsdaten.js  src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js  src/schnittstelle.js
@@ -29,6 +29,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `welt.js` | Fundament: Kurzformen, Zufall, Szene, Licht, Texturen, Instanz-Zeichnen, Kollision, Gelände, Boden, Markt, Bewuchs | `T` `$` `V` `C` `rand` `tex` `file` `draw` `box` `here` `flush` `block` `intersects` `H` `onRoad` |
 | `details.js` | Gegenstände aus `MODELS` (Fass, Korb, Leiter), Werkstücke aus `WERKSTUECKE` in eigenen Metern, Atmosphäre, Feinschliff | `obj` `werkstueck` `objects` `details` `atmosphere` |
 | `mimik.js` | Köpfe, Haare, Bärte, Gesichtsformen | `besetzeKopf` |
+| `webtakt.js` | Lenes Arbeitstakt am Webstuhl als reine Funktion ohne DOM (auch im Unit-Test geladen): Fällt zwischen zwei Bildern ein Schlag? | `webtakt` |
 | `leben.js` | Die sechs sprechenden Bewohner und ihr Tagesablauf | `resident` `duty` `villagers` |
 | `licht.js` | Bildausgabe mit Kontaktschatten | `paint` `cull` |
 | `fassade.js` | Alterung der Wände und Bleiglas als GLSL-Bausteine, ohne eigene Karten und Geometrie | `FASSADE` `BLEIGLAS` |
@@ -97,7 +98,7 @@ Der Fortschritt ist eine Zahl: `stage` von 0 bis `finale`. Je Stufe gibt es entw
 
 So greift es ineinander: Welche Person in welcher Stufe welche Zeile spricht und welche Stufe folgt, steht in der Tabelle `AUFTRAEGE` in `src/auftragsdaten.js`. `gespraechsSchritt()` entscheidet daraus, `use()` in `spiel.js` spricht die Zeile und merkt die nächste Stufe vor. `auftrag.js` leitet `chapters`, `questPeople`, `finale` und `D.tasks` aus der Tabelle ab. `fulfill()` in `regie.js` schaltet nach dem Gespräch weiter. `interactSite()` in `auftrag.js` erledigt Stationen. `questNotice()` zeigt die Hinweisrolle.
 
-Eine Stufe kann mit `folge` einen Schlüssel tragen: `folgeErreicht(stage,schluessel)` sagt, ob sie abgeschlossen ist und die Welt sich deshalb ändert, heute der Platz am Wirtstisch (`'wirtstisch'`). Ein Ziel in `near` darf statt einer Station eine eigene Funktion `tue` mitbringen, die `use()` aufruft: So setzt `hinsetzen()` den Zustand `sitz`, mit dem `move()` nur die Kamera auf die Bank führt, während die Spielfigur davor stehen bleibt.
+Eine Stufe kann mit `folge` einen Schlüssel tragen: `folgeErreicht(stage,schluessel)` sagt, ob sie abgeschlossen ist und die Welt sich deshalb ändert, heute der Platz am Wirtstisch (`'wirtstisch'`) und Lenes Webstuhl, dessen loser Keil nach der Reparatur nicht mehr nachklappert (`'webstuhl-fest'`). Ein Ziel in `near` darf statt einer Station eine eigene Funktion `tue` mitbringen, die `use()` aufruft: So setzt `hinsetzen()` den Zustand `sitz`, mit dem `move()` nur die Kamera auf die Bank führt, während die Spielfigur davor stehen bleibt.
 
 **Bekannte Schulden**, jeweils als Issue erfasst:
 
@@ -165,7 +166,7 @@ Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg`
 - `versetze({x,z,yaw,pitch})`: setzt die übergebenen Felder der Spielfigur. `spule(s)`: lässt Spielzeit verstreichen.
 - `personen()`: Name und Ort der Bewohner. `nah()`: das aktuelle Gegenüber oder `null`. `gegenueber(i)`: ob Person `i` das Gegenüber ist.
 - `stelleVorPerson(i)`, `stelleVorStation()`: stellen die Figur vor eine Person oder die nächste offene Station. `offeneStationen()`, `stationBereit()`: Stand der Stationen.
-- `benutze()`: wie die Aktionstaste. `ueberspringe()`: beendet Vertonung und Kamerafahrt. `gespraech()`: Gesprächsstand. `bankTon()`: wie oft die Bank geknarrt hat. `steheFest()`: ob die Spielfigur in einem Hindernis steht.
+- `benutze()`: wie die Aktionstaste. `ueberspringe()`: beendet Vertonung und Kamerafahrt. `gespraech()`: Gesprächsstand. `bankTon()`: wie oft die Bank geknarrt hat. `webstuhl()`: ob der Keil sitzt, dazu die gezählten Anschläge und Nachschläge an Lenes Webstuhl. `steheFest()`: ob die Spielfigur in einem Hindernis steht.
 - `auftraege()`: Aufgabentexte, Personen, Kapitel und Stationen je Stufe. `stationenSichtbar()`: Sichtbarkeit der Werkstücke.
 - `erreichbar()`: Flutfüllung vom Startpunkt aus. Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.
 - `orte()`: Sehenswürdigkeiten mit Ort und Hindernis-Prüfung. `besuche(i)`: springt zu einem Ort. `foto(an)`: Fotomodus. `statistik()`: ob Statisten angelegt sind.

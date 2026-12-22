@@ -29,6 +29,7 @@ window.jettenburg={
   benutze:()=>use(),
   ueberspringe:()=>{hush();endFilm(true)},
   bankTon:()=>bankToene,
+  webstuhl:()=>({fest:folgeErreicht(stage,'webstuhl-fest'),anschlaege,nachschlaege}),
   steheFest:()=>intersects(player.x,player.z,.285),
   gespraech:()=>({direct,zeile:activeLine}),
   auftraege:()=>({finale,aufgaben:D.tasks.slice(),personen:questPeople.slice(),

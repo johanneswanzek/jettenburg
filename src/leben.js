@@ -266,6 +266,8 @@ const saetze=D.lines.map(([,text],id)=>{
    open:/\?|hände|drei ellen|zeig|nimm|gib her/i.test(part),side:(id+n)%2}
  })
 });
+// Anschläge an Lenes Webstuhl und wie viele davon der lose Keil nachklappern ließ.
+let anschlaege=0,nachschlaege=0;
 function duty(o,t,dt){
  const {person,path,lens,i,root,body,arms,legs,head,tool}=o;
  const engaged=direct&&activeLine>=0&&D.lines[activeLine][0]===i;
@@ -330,7 +332,20 @@ function duty(o,t,dt){
  if(hammer&&playing&&impact!==o.blow&&rest<.21&&!walking&&!engage&&o.distance<16)effect('Holz',$('ambient').value*.004*clamp(1-o.distance/17,0,1),false,anglePan(x,z));
  o.blow=impact;
  const beat=hammer?1-2*Math.pow(.5+.5*cos(cycle),4):sin(t*[2,0,1.72,2.4,0,3.54][i]+i);
- const work=!walking&&!engage;
+ const work=!walking&&!engage&&!(t<o.innehalten);
+ if(i===5){
+  const webphase=t*3.54+5,{streichen,anschlag}=webtakt(o.webphase,webphase);
+  o.webphase=webphase;
+  o.nachgriff=(o.nachgriff||0)*Math.exp(-dt*9);
+  if(playing&&work&&rest<.21&&!direct&&o.distance<12){
+   if(streichen)webklang('faden');
+   if(anschlag){
+    anschlaege++;webklang('klack');
+    // Der lose Keil schlägt nach, und die Hand mit der Garnspule fasst nach.
+    if(!folgeErreicht(stage,'webstuhl-fest')){nachschlaege++;webklang('tack',.115);o.nachgriff=1}
+   }
+  }
+ }
  o.work=(o.work||0)+ease*(Number(work)*(1-rest)-(o.work||0));
  o.gesture=(o.gesture||0)+ease*(Number(talking)- (o.gesture||0));
  const w=o.work,g=o.gesture,hip=.868-.043*step*step;
@@ -398,7 +413,7 @@ function duty(o,t,dt){
   let shoulder=-.38,flex=-.89;
   if(hammer){shoulder=k?-.48:-.58-.44*beat;flex=k?-.64:-.76-.52*beat}
   else if(i===2){shoulder-=.24*beat;flex+=.12*beat}
-  else if(i===5){shoulder+=s*.21*beat;flex-=s*.29*beat}
+  else if(i===5){shoulder+=s*.21*beat;flex-=s*.29*beat;if(!k)flex-=.16*o.nachgriff*w}
   else {shoulder+=.13*beat;flex+=k?.23*sin(t*3+i):-.12*beat}
   arm.rotation.x=.027-.27*s*cos(stride*tau-.185)*pace-.53*wave-.22*palm+w*(shoulder+.07)+.026*sin(2*t+i+k);
   arm.rotation.z=s*(.12+.114*wave+.093*palm-.052*w+.018*sin(t*1.82+k));
