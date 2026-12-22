@@ -1,5 +1,5 @@
 'use strict';
-// Rechnung für das Ballspiel der Kinder am Dorfbrunnen als reine Funktionen ohne DOM und three.js (auch im Unit-Test geladen): Bahn des Balls, Wahl des Kindes, freie Strecke. Wichtige Namen: ballbahn, waehleKind, streckeFrei.
+// Rechnung für das Ballspiel der Kinder am Dorfbrunnen als reine Funktionen ohne DOM und three.js (auch im Unit-Test geladen): Bahn des Balls, Wahl des Kindes, freie Strecke. Wichtige Namen: BALL_AM_FUSS, ballbahn, punktAuf, waehleKind, streckeFrei, abstandZurStrecke, schussplatz.
 // Der Lederball liegt so weit vor dem Kind, das ihn hat. So weit bleibt eine Bahn an beiden Enden von ihren Punkten weg.
 const BALL_AM_FUSS=.29;
 // Bahn des Balls zwischen zwei Punkten zum Anteil f (0 bis 1) der Flugzeit `dauer`: Lage x, z, Höhe h über dem Rollen und Strecke s ab `von`.
