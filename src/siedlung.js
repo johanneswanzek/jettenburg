@@ -136,11 +136,10 @@ function siedlung(){
      for(let j=enter?1:0;j<(tall?2:1);j++){
       let m=j?2.77:0,v=m+(j?1.35:1.55),w=Math.min(.91,step*.41),h=j?1.21:1.09;
       region='trim';
-      if(central&&step>1.89)pane(u,v,w,h,step>2.48&&rand()<.52?paint:0,0,post);
+      // Ohne Fachwerk sitzt das Fenster in der Wand statt bündig mit den Balken.
+      if(central&&step>1.89){const laden=step>2.48&&rand()<.52?paint:0;here(0,0,fach?0:-.1,0,()=>pane(u,v,w,h,laden,0,post))}
       else{
-       plank(post,u,v,w+.16,h+.16);box(panes,0x293437,u,v,.139,w,h,.067);
-       plank(post,u,v,w,.053,.08,.173);plank(post,u,v,.051,h,.08,.175);
-       plank(post,u,v-h/2-.067,w+.29,.119,.32,.101);
+       here(0,0,fach?0:-.1,0,()=>fenster(u,v,w,h,0,post,2));
        if(step>2.4&&rand()<.34)for(let f of [-1,1])plank(paint,u+f*(w*.75+.1),v,w*.46,h+.12)
       }
       if(fach&&step>1.94){

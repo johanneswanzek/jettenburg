@@ -67,25 +67,6 @@ function scan(id,repeat,gain=1,n=.72,grain=false){
 }
 const oak=scan('rough_wood',1.18,2.1,.65,true),lime=scan('grey_plaster_02',2.45,2.16,1.5,'putz'),quarry=scan('sandstone_blocks_04',1.65,1.13),rubble=scan('old_stone_wall',2.25,1.38),grey=scan('grey_plaster_02',2.66,1.36),clay=scan('biber',2.6,.62,1.1),mossRoof=scan('roof_07',2.06,1.04,.83),terra=scan('biber',2.6,.5,1.1);
 const whitewash=0xfff9eb,ashlar=0xe6d6c3,oxblood=0xda6e64,walnut=0x886354,bottle=0x38504a;
-const panes=new T.MeshStandardMaterial({roughness:.22,metalness:.18});
-panes.onBeforeCompile=s=>{
- s.uniforms.reflection={value:sky.material.map};s.uniforms.spiegelToenung=spiegelToenung;
- s.vertexShader='varying vec2 scheibe;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-  // Lage entlang der eigenen Wand, sonst trügen Wände längs der z-Achse überall dieselben Rauten.
-  scheibe=position.xy*vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz))+vec2(dot(instanceMatrix[3].xyz,normalize(instanceMatrix[0].xyz)),instanceMatrix[3].y);`);
- s.fragmentShader='varying vec2 scheibe;uniform sampler2D reflection;uniform vec3 spiegelToenung;\n'+FASSADE+BLEIGLAS+s.fragmentShader.replace('#include <opaque_fragment>',`
-  // Jede Raute sitzt etwas schief im Blei und spiegelt deshalb einen anderen Fleck Himmel.
-  vec4 g=bleiglas(scheibe);
-  vec3 krumm=normalize(normal+vec3(g.y-.5,g.z-.5,0.)*.34);
-  vec3 refl=inverseTransformDirection(reflect(-normalize(vViewPosition),krumm),viewMatrix);
-  vec2 uvSky=vec2(atan(refl.z,refl.x)*.159155+.12,clamp(.507+refl.y*.42,.462,.98));
-  float fres=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
-  vec3 himmel=textureLod(reflection,uvSky,4.).rgb*spiegelToenung;
-  vec3 glas=mix(vec3(.030,.036,.026),vec3(.075,.078,.048),g.w)+himmel*vec3(.80,.88,.78)*(.03+.17*g.y*g.y*smoothstep(-.1,.4,refl.y)+.22*fres)+min(outgoingLight*.05,vec3(.3));
-  outgoingLight=mix(glas,vec3(.045,.044,.040)+min(outgoingLight*.10,vec3(.05)),g.x);
-  #include <opaque_fragment>`)
-};
-
 function facade(x,z,a,fn){here(x,0,z,a,fn)}
 function place(i,a,w,d,fn){
  const [name,x,z]=landmarks[i];footprints.push([x,z,a,w,d,name]);
@@ -100,16 +81,9 @@ function brace(col,x,y,u,v,r=.12,z=.05){
 }
 function pane(x,y,w,h,shut=0,mode=0,frameColor=0x926548,bars=2){
  here(x,y,0,0,()=>{
-  const border=mode===2?quarry:oak;
-  box(border,mode===2?ashlar:frameColor,0,0,.042,w+.16,h+.16,.17);
-  box(plain,0x211c19,0,0,.136,w+.036,h+.036,.032);
-  let rows=Math.max(2,Math.round(h/.415));
-  for(let k=0;k<bars;k++)for(let q=0;q<rows;q++){
-   box(panes,pick([0x3e4544,0x3e4143,0x37302c,0x2c3333]),(k+.5)*w/bars-w/2,(q+.5)*h/rows-h/2,.154,w/bars-.013,h/rows-.012,.032,range(-.022,.022),range(-.04,.04))
-  }
-  for(let q=1;q<bars;q++)plank(frameColor,q*w/bars-w/2,0,.031,h,.041,.191);
-  for(let q=1;q<rows;q++)plank(frameColor,0,q*h/rows-h/2,w,.033,.039,.19);
-  box(border,mode===2?ashlar:frameColor,0,-h/2-.078,.14,w+.26,.078,.31);
+  fenster(0,0,w,h,mode,frameColor,bars);
+  // So viele Zufallszahlen verbrauchten die einzeln gebauten Scheiben. Ohne sie rücken in siedlung.js Farben, Läden und Häuser.
+  for(let n=3*bars*Math.max(2,Math.round(h/.415));n;n--)rand();
   if(shut){
    for(let j of [-1,1]){
     if(mode===1&&j<0||mode===-1&&j>0)continue;
