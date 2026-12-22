@@ -315,7 +315,8 @@ function pause(){
  if(document.pointerLockElement)document.exitPointerLock();
  for(let tr of Object.values(tracks))tr.pause();context?.suspend();
  $('hud').hidden=true;$('menu').hidden=false;$('label').textContent='Weitergehen';$('fresh').hidden=false;
- sichern()
+ // Without a change of its own the game does not write and hence does not look. The menu tells of a newer record all the same.
+ sichern();liesStand()
 }
 function openDialog(id){
  let d=$(id);if(d.open)return;
@@ -328,7 +329,7 @@ $('start').onclick=()=>{
  const first=!started;
  // The title may have waited while another tab played on. Enter the village where that one left off.
  if(first&&standVeraltet()){ladeStand();resize()}
- if(first&&fremderStand)return openDialog('neustart');
+ if(first){liesStand();if(fremderStand)return frageNeustart()}
  if(first)tipps();
  // A resumed village announces nothing anew. The mission line already names the goal.
  play();if(first){if(!fortgesetzt)questNotice(0);nextTalk=t+4.5}
@@ -341,7 +342,7 @@ $('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();e
 if(!document.fullscreenEnabled)$('full').hidden=true;
 for(let id of ['music','voice','ambient'])$(id).oninput=volume;
 $('quality').onchange=resize;$('score').onchange=volume;
-$('settings').addEventListener('change',sichern);
+$('settings').addEventListener('change',()=>sichern());
 window.addEventListener('keydown',e=>{
  if(e.repeat)return;
  if(document.querySelector('dialog[open]')){if(e.code==='KeyM'&&$('atlas').open)closeDialog($('atlas'));if(e.code==='KeyJ'&&$('tagebuch').open)closeDialog($('tagebuch'));return}
@@ -401,22 +402,39 @@ objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegw
 // Without localStorage (private window, policy) `speicher` stays empty and the game runs as before.
 const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:[-224,228,-184,347],wahl:{score:[...$('score').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value)}};
 // `gemerkt` is the record as this tab last read or wrote it. `fremderStand`: it belongs to a newer version of the game
-// and stays untouched until the player deliberately starts over.
-let speicher=null,gemerkt=null,merkenAb=0,fortgesetzt=false,fremderStand=false;
+// and stays untouched until the player deliberately starts over. `gewarnt`: the very text the open question warned about.
+let speicher=null,gemerkt=null,merkenAb=0,fortgesetzt=false,fremderStand=false,gewarnt=null;
 try{speicher=window.localStorage}catch{}
-function sichern(){
+// `ersetzbar` is the one text of a newer version that the player has just agreed to give up. Only neuBeginnen passes it.
+function sichern(ersetzbar=null){
  merkenAb=t+12;
- if(!speicher||fremderStand)return;
+ if(!speicher)return;
  const einstellungen={silent};
  for(const id of ['music','voice','ambient'])einstellungen[id]=+$(id).value;
  for(const id in standWelt.wahl)einstellungen[id]=$(id).value;
  // Progress is only worth a record once the village was entered. Sound settings count from the title screen on.
  const text=packeStand({fortschritt:started||fortgesetzt?{stage,done:(errands[stage]||[]).map(o=>o.done),player}:null,einstellungen});
- if(text===gemerkt)return;
+ if(text===gemerkt&&ersetzbar===null)return;
+ // Another tab may have written at any time. Without a look at what is there now, nothing gets written.
+ const vorhanden=liesStand();
+ if(vorhanden===undefined)return;
  // A tab that only shows the title must not overwrite what another tab has played since.
- if(!started&&standVeraltet())return;
- try{speicher.setItem(STAND_SCHLUESSEL,text);gemerkt=text}catch{}
+ if(!started&&vorhanden!==gemerkt)return;
+ if(fremderStand&&vorhanden!==ersetzbar){
+  // This state gave way for good. Should a known record return, only what is played from here on may replace it.
+  if(started)gemerkt=text;
+  return
+ }
+ try{speicher.setItem(STAND_SCHLUESSEL,text);gemerkt=text;meldeFremd(false)}catch{}
 }
+// Looks at the record without taking anything over from it. `undefined` means it cannot be read, and what was known of it still holds.
+function liesStand(){
+ let text;
+ try{text=speicher.getItem(STAND_SCHLUESSEL)}catch{return}
+ meldeFremd(leseStand(text,standWelt).fremd);
+ return text
+}
+function meldeFremd(fremd){fremderStand=fremd;$('fremdHinweis').hidden=!fremd;$('nichtGespeichert').hidden=!fremd||!started}
 // Puts the game into a saved progress, or back to the very beginning without one.
 function setzeStand(f){
  stage=f?f.stage:0;
@@ -429,25 +447,31 @@ function setzeStand(f){
 }
 // Offered in the pause menu and, with a saved game, on the title screen before the village was entered.
 function neuBeginnen(){
- const first=!started;
+ const first=!started,vorhanden=liesStand();
+ // Agreed was to give up the record named in the question. If a newer one turned up or changed since, ask again before anything is reset.
+ if(vorhanden!==undefined&&vorhanden!==gewarnt&&(fremderStand||gewarnt!==null)){
+  gewarnt=fremderStand?vorhanden:null;$('neustart').querySelector('.close').focus();return
+ }
  afterLine=null;stopRuf();hush();endFilm(true);
- displayStage=null;ringCount=0;near=null;tipEnd=0;fortgesetzt=fremderStand=false;$('fremdHinweis').hidden=true;
+ displayStage=null;ringCount=0;near=null;tipEnd=0;fortgesetzt=false;
  setzeStand(null);$('neustart').close();
  if(first)tipps();
- play();questNotice(0);nextTalk=t+4.5;sichern()
+ play();questNotice(0);nextTalk=t+4.5;sichern(gewarnt);gewarnt=null
 }
-$('fresh').onclick=()=>{
+function frageNeustart(){
  // Another tab may have saved since. The question has to name what is really at stake.
  if(!started&&standVeraltet()){ladeStand();resize()}
+ const vorhanden=liesStand();gewarnt=fremderStand&&vorhanden||null;
  openDialog('neustart')
-};
+}
+$('fresh').onclick=frageNeustart;
 $('reset').onclick=neuBeginnen;
-window.addEventListener('pagehide',sichern);
+window.addEventListener('pagehide',()=>sichern());
 function standVeraltet(){try{return !!speicher&&speicher.getItem(STAND_SCHLUESSEL)!==gemerkt}catch{return false}}
 function ladeStand(){
  try{gemerkt=speicher?.getItem(STAND_SCHLUESSEL)??null}catch{}
  const {fortschritt,einstellungen,fremd}=leseStand(gemerkt,standWelt);
- fremderStand=fremd;$('fremdHinweis').hidden=!fremd;
+ meldeFremd(fremd);
  if('silent' in einstellungen){silent=einstellungen.silent;$('mute').classList.toggle('silent',silent)}
  for(const id of ['music','voice','ambient','score','quality'])if(id in einstellungen)$(id).value=einstellungen[id];
  fortgesetzt=!!fortschritt;setzeStand(fortschritt);$('fresh').hidden=!fortgesetzt&&!fremd;
