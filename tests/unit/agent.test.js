@@ -490,7 +490,7 @@ test('pr mergen: ein roter oder fehlender Browser-Teil sperrt den Merge', () => 
       assert.equal(a.issues.get(pr.nummer).state, 'open', teil + ': ' + ergebnis);
     }
   assert.deepEqual(a.merges, []);
-  // Gegenprobe: Wird derselbe Teil in der Wiederholung grün, geht der PR durch.
+  // Gegenprobe: Ist derselbe Teil grün statt rot, geht der PR durch.
   const pr = prVonClaude(a);
   a.setzePruefung(pr.sha, 'Browser-Tests (2/3)', 'rot');
   erwarte(await agent(['pr', 'mergen', pr.nummer]), 1, /CI ist rot/);

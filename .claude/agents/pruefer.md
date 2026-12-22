@@ -17,7 +17,7 @@ Befehle:
 - Einzelne Datei: `node --test tests/unit/agent-logik.test.js`, für Browser-Tests `node --test --test-timeout=600000 tests/e2e/laden.test.js`.
 - Mit `JETTENBURG_BILDER=<ordner>` vor dem Befehl bleibt vom Ende jedes Browser-Tests ein Bild zurück. Sieh es dir bei Fehlschlägen mit dem Lesewerkzeug an.
 
-Führe aus, was der Auftrag nennt. Ohne Angabe: erst `npm test`, bei Erfolg `npm run test:e2e`.
+Führe aus, was der Auftrag nennt. Ohne Angabe: erst `npm test`, bei Erfolg die Browser-Tests in drei Teilen.
 
 Antwortformat:
 
