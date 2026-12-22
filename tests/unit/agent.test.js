@@ -206,8 +206,30 @@ test('Prüfer: Ein freigegebener PR, der sich nicht mergen lässt, löst keine K
   erwarte(await p('lauf start'), 0);
   erwarte(await p(['pr', 'urteil', pr.nummer, '--freigabe', '--stand', pr.sha, '--text', 'Gut']), 0);
   const weiter = angemeldeterPr(a, 'src/dach.js');
-  const r = await p('lauf ende');
-  erwarte(r, 0, new RegExp('Claude-Leitung“ einmal anstoßen \\(ohne Prüfer: #' + weiter.nummer + '\\)'));
+  erwarte(await p('lauf ende'), 0, new RegExp('Weiter in dieser Sitzung: [^\\n]*\\(ohne Prüfer: #' + weiter.nummer + '\\)'));
+  // Der ungeprüfte kommt zuerst, sonst bekäme die Sitzung immer wieder den, der sich nicht mergen lässt.
+  erwarte(await p('lauf start'), 0, new RegExp('DEIN AUFTRAG: PR #' + weiter.nummer));
+}));
+
+test('Prüfer: Höchstens parallel.pruefer gleichzeitig, die Anmeldung stößt dann niemanden an, und einer nimmt nacheinander mehrere PRs', () => mitWelt(async ({ a, kopie, agent }) => {
+  const prs = [1, 2].map(i => angemeldeterPr(a, 'src/p' + i + '.js')), k = mitParallel(kopie(), { pruefer: 1 }), p = args => agent(args, { kopie: k, lauf: 'lauf-p' });
+  const melde = async nummer => (await agent(['pr', 'anmelden', nummer], { kopie: k, lauf: 'lauf-u', rolle: 'umsetzung' })).stdout;
+  assert.match(await melde(prs[0].nummer), /Claude-Leitung“ einmal anstoßen/);
+  const start = await p('lauf start');
+  erwarte(start, 0, /DEIN AUFTRAG: PR #/);
+  const [eins, zwei] = [...prs].sort((x, y) => start.stdout.includes('AUFTRAG: PR #' + y.nummer) - start.stdout.includes('AUFTRAG: PR #' + x.nummer));
+  assert.doesNotMatch(start.stdout, /Vor dem Prüfen: „/);
+  assert.match(await melde(zwei.nummer), /Claude-Leitung“ nicht anstoßen: 1 Prüfer/);
+  // Der nächste Lauf plant trotz des freien PRs und holt keinen weiteren Prüfer, der übernächste endet.
+  const k2 = mitParallel(kopie(), { pruefer: 1 }), planer = await agent('lauf start', { kopie: k2, lauf: 'lauf-plan' });
+  erwarte(planer, 0, /Sperre genommen/);
+  assert.doesNotMatch(planer.stdout, /hat keinen Prüfer/);
+  erwarte(await agent('lauf start', { kopie: mitParallel(kopie(), { pruefer: 1 }), lauf: 'lauf-x' }), 3, /oder es prüfen schon 1/);
+  erwarte(await p(['pr', 'urteil', eins.nummer, '--aenderungen', '--text', 'Klemmt']), 0);
+  const schluss = await p('lauf ende');
+  erwarte(schluss, 0, new RegExp('Weiter in dieser Sitzung: [^\\n]*#' + zwei.nummer));
+  assert.doesNotMatch(schluss.stdout, /Claude-Leitung“ einmal/);
+  erwarte(await p('lauf start'), 0, new RegExp('DEIN AUFTRAG: PR #' + zwei.nummer));
 }));
 
 test('Prüfer: Plant niemand, endet die Kette trotz fälliger Planung nach einem Lauf', () => mitWelt(async ({ a, kopie, agent }) => {
@@ -230,7 +252,7 @@ test('Prüfer: Wer ohne Urteil endet, stößt auch für einen anderen liegenden 
   assert.doesNotMatch((await p('lauf ende')).stdout, /Claude-Leitung“ einmal/);
   const start = await p('lauf start'), meiner = prs.find(x => start.stdout.includes('PR #' + x.nummer + ' gehört dir'));
   erwarte(await p(['pr', 'urteil', meiner.nummer, '--aenderungen', '--text', 'Klemmt']), 0);
-  erwarte(await p('lauf ende'), 0, /Claude-Leitung“ einmal anstoßen \(ohne Prüfer/);
+  erwarte(await p('lauf ende'), 0, /Weiter in dieser Sitzung: [^\n]*ohne Prüfer/);
 }));
 
 test('Prüfer: Wird der PR während des Starts zurückgegeben, bekommt ihn niemand', () => mitWelt(async ({ a, kopie, agent }) => {
@@ -1144,7 +1166,7 @@ test('Geordneter Abbruch nach HTTP-Antwort: Pause, Exit 4', () => mitWelt(async 
 test('Geordneter Abbruch nach HTTP-Antwort: fremde Sperre, Exit 3', () => mitWelt(async ({ a, kopie, agent }) => {
   a.setzeSperre('claude', { lauf: 'lauf-alt', vorMinuten: 5 });
   const puls = a.sperre('claude').puls, sperre = 'GET /issues/' + konfig.rollen.leitung.statusIssues.claude, k = kopie();
-  erwarteAbbruch(await agent('lauf start', { kopie: k, lauf: 'lauf-neu' }), 3, 'Kein PR wartet auf einen Prüfer, und geplant wird schon. Ein anderer Leitungs-Lauf von Claude ist aktiv (lauf-alt, letzter Puls ' + puls + '). Diesen Lauf sofort beenden, nichts ändern.');
+  erwarteAbbruch(await agent('lauf start', { kopie: k, lauf: 'lauf-neu' }), 3, 'Kein PR wartet auf einen Prüfer, oder es prüfen schon 4, und geplant wird schon. Ein anderer Leitungs-Lauf von Claude ist aktiv (lauf-alt, letzter Puls ' + puls + '). Diesen Lauf sofort beenden, nichts ändern.');
   assert.equal(abfrage(a.anfragen.at(-1)), sperre, 'die Antwort zur Sperre ist die letzte');
   // Hier fällt der Abbruch, während der Lauf seine Sperrdatei hält. Bliebe sie liegen, wartete der nächste Befehl fünf Minuten.
   const tmp = path.join(k.wurzel, 'tmp'), env = { TMPDIR: tmp, TMP: tmp, TEMP: tmp };

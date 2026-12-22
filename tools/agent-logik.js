@@ -27,6 +27,8 @@ const andere = (ki, konfig) => Object.keys(konfig.kis).find(k => k !== ki);
 
 // Alle PRs prüft und mergt dieselbe KI (konfig.pruefer), auch ihre eigenen (E-014, E-016). null: unbekannte Kennung.
 const prueferVon = (autor, konfig) => Object.hasOwn(konfig.kis, autor ?? '') ? konfig.pruefer : null;
+// Ein Prüfer nimmt sich nacheinander alle angemeldeten PRs vor. Mehr als parallel.pruefer zugleich nähmen den Umsetzern die Sitzungen weg.
+const prueferPlatz = (lage, konfig, eigener) => lage.prs.filter(p => p.pruefung && p.pruefung !== eigener).length < konfig.parallel.pruefer;
 // Ist ein PR angemeldet? Übergang: Jedes Label review:<ki> zählt, denn ältere PRs tragen noch das der anderen KI.
 const angemeldet = (labels, konfig) => Object.keys(konfig.kis).some(ki => labels.includes('review:' + ki));
 // Gehört dieses Paket zum Vorrat der KI? KIs in nurZugewiesen nehmen keine freien Pakete (E-017).
@@ -703,8 +705,8 @@ function empfehlungen(lage, ich, konfig, rolle, hoechstens = 5) {
     const eigene = liste.filter(e => PRUEF_ARTEN.includes(e.art) && e.ziel === lage.pruefung);
     return eigene.length ? eigene : [{ art: 'leerlauf', ziel: null, text: 'An PR #' + lage.pruefung + ' ist für dich nichts mehr zu tun. `lauf ende`.' }];
   }
-  // Ist unbekannt, wer prüft, stößt der Planer nichts an.
-  if (rolle === 'leitung' && lage.plant && lage.pruefungLuecke) for (let i = liste.length; i--;) if (PRUEF_ARTEN.includes(liste[i].art)) liste.splice(i, 1);
+  // Ist unbekannt, wer prüft, oder prüfen schon genug, stößt der Planer nichts an.
+  if (rolle === 'leitung' && lage.plant && (lage.pruefungLuecke || !prueferPlatz(lage, konfig))) for (let i = liste.length; i--;) if (PRUEF_ARTEN.includes(liste[i].art)) liste.splice(i, 1);
   if (rolle === 'leitung' && lage.plant) for (const e of liste.filter(e => PRUEF_ARTEN.includes(e.art)))
     e.text = 'PR #' + e.ziel + ' hat keinen Prüfer. Nicht selbst prüfen: „Jettenburg · Claude-Leitung“ einmal anstoßen, falls das für ihn noch nicht geschehen ist, dann hier weiter mit dem nächsten Punkt.';
   if (rolle) {
@@ -743,4 +745,4 @@ function baumWarnung({ kopf, zweig, prKopf, prZweig }) {
 
 const zeitstempel = d => d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
-module.exports = { vorgangText, warumNicht, leseAnsprueche, prZu, anspruchZustand, anspruchVerloren, lebt, moduleAus, paketModule, kollision, startbar, VORGANG_ARTEN, PRUEF_ARTEN, leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, offeneRolle, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, paketReife, wortlautDesEigentuemers, ohneWortlaut, ausgearbeitet, gespraeche, istAntwort, istVorschlag, berichte, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, urteilErlaubt, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, prueferVon, stunden, prio, sauber };
+module.exports = { prueferPlatz, vorgangText, warumNicht, leseAnsprueche, prZu, anspruchZustand, anspruchVerloren, lebt, moduleAus, paketModule, kollision, startbar, VORGANG_ARTEN, PRUEF_ARTEN, leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, offeneRolle, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, paketReife, wortlautDesEigentuemers, ohneWortlaut, ausgearbeitet, gespraeche, istAntwort, istVorschlag, berichte, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, urteilErlaubt, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, prueferVon, stunden, prio, sauber };

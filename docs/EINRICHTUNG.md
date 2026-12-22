@@ -47,8 +47,8 @@ Zwei geplante Aufgaben mit denselben Einstellungen, nur Name, Modell und Prompt 
 
 Seit dem 22.12.2026 ruht „Jettenburg · Claude-Umsetzung“ (`parallel.anstoss: false`, Abschnitt 4). Umsetzer startet der Projekt-Chat, nach jedem Merge einen. Das Folgende zum Anstoßen von Umsetzern gilt, wenn die Aufgabe wieder läuft.
 
-- **Umsetzung:** ein Vorgang je Sitzung, bis zum Merge. Gleich nach dem Start stößt jeder Umsetzer den nächsten an, solange ein Platz und ein passendes Paket frei sind. Ist der Pull Request gegengelesen und angemeldet, stößt er die Leitung an und wieder einen Umsetzer, denn sein Platz ist jetzt frei. Dann wartet er in derselben Sitzung auf das Urteil und setzt Befunde selbst um.
-- **Leitung:** Jeder Lauf bekommt entweder einen PR zur Prüfung oder die Planung. Prüfer laufen gleichzeitig, je PR einer. Er mergt bei Freigabe ohne Wartezeit (E-016) und gibt Mängel an die Sitzung des Umsetzers zurück. Geplant wird immer nur von einem Lauf. Am Ende stößt jeder an, was `lauf ende` nennt.
+- **Umsetzung:** ein Vorgang je Sitzung, bis zum Merge. Gleich nach dem Start stößt jeder Umsetzer den nächsten an, solange ein Platz und ein passendes Paket frei sind. Ist der Pull Request gegengelesen und angemeldet, stößt er die Leitung an, wenn `pr anmelden` es sagt, und wieder einen Umsetzer, denn sein Platz ist jetzt frei. Dann wartet er in derselben Sitzung auf das Urteil und setzt Befunde selbst um.
+- **Leitung:** Jeder Lauf bekommt entweder einen PR zur Prüfung oder die Planung. Höchstens `parallel.pruefer` prüfen gleichzeitig, jeder mehrere PRs nacheinander in derselben Sitzung. Er mergt bei Freigabe ohne Wartezeit (E-016) und gibt Mängel an die Sitzung des Umsetzers zurück. Geplant wird immer nur von einem Lauf. Am Ende stößt jeder an, was `lauf ende` nennt.
 - Findet ein Anstoß keinen freien Vorgang, endet er nach kurzer Zeit. Der stündliche Takt fängt auf, was liegen blieb, auch nach einem leeren Kontingent.
 
 **Prompts der Aufgaben.** Bewusst kurz: Die Anleitung jeder Rolle steht nur in [rollen/leitung.md](rollen/leitung.md) und [rollen/umsetzung.md](rollen/umsetzung.md). `lauf start` gibt sie aus, samt Paket. So liest jeder Lauf nur, was er braucht. Die letzten Zeilen tragen die Kennungen für `fire_trigger`. Sie stehen nur in den Aufgaben, nicht im Repo.
@@ -64,7 +64,7 @@ Du prüfst und mergst jeden Pull Request, antwortest dem Eigentümer, arbeitest 
 Ablauf
 0. Liegt das Repo nicht im Arbeitsverzeichnis oder fehlt dort tools/agent.js: Sitzung sofort und still beenden. Nichts ändern, nichts anstoßen.
 1. Lies vorher nichts. Starte mit: node tools/agent.js lauf start --ki claude --rolle leitung
-   Zeitlimit des Aufrufs auf 10 Minuten setzen. Exit 3 (kein Pull Request ohne Prüfer, und geplant wird schon) oder Exit 4 (Pause): Sitzung sofort beenden, nichts ändern, nichts anstoßen.
+   Zeitlimit des Aufrufs auf 10 Minuten setzen. Exit 3 (kein Pull Request frei oder genug Prüfer, und geplant wird schon) oder Exit 4 (Pause): Sitzung sofort beenden, nichts ändern, nichts anstoßen.
 2. Die Ausgabe enthält die Anleitung deiner Rolle (docs/rollen/leitung.md) und deinen Auftrag: einen Pull Request prüfen oder planen. Folge ihr bis lauf ende und stoße danach genau das an, was lauf ende nennt (fire_trigger, Kennungen unten).
 3. Benachrichtige den Eigentümer nur, wenn er etwas entscheiden oder tun muss.
 
@@ -134,6 +134,7 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 | `wipLimit` | 25 | Höchstzahl eigener offener PRs und begonnener Pakete zusammen, auch der wartenden. Darüber wird nur geprüft, nachgebessert und geplant. |
 | `parallel.anstoss` | `false` | Entscheidung des Eigentümers vom 22.12.2026: „Jettenburg · Claude-Umsetzung“ ruht, weil ihre Läufe im Projekt mit Opus statt mit dem eingestellten Sonnet starteten. Neue Umsetzer startet der Projekt-Chat auf Sonnet 5.6. `true`: Jeder Lauf nennt wieder, wann ein Umsetzer anzustoßen ist. |
 | `parallel.umsetzer` | 12 | Gemessen am 22.12.2026: Das Konto trägt rund 20 Sitzungen gleichzeitig, weitere bekommen keine Cloud-Umgebung. Der Rest bleibt für Prüfer, Planer und Threads des Eigentümers. Bei so vielen bauenden Umsetzern beginnt keiner ein neues Paket. Wer auf das Urteil wartet, zählt nicht. |
+| `parallel.pruefer` | 4 | So viele Läufe der Leitung prüfen höchstens gleichzeitig. Am 22.12.2026 startete jede Anmeldung einen eigenen: 11 zugleich, die meisten ohne Cloud-Umgebung. Sind alle belegt, stößt `pr anmelden` niemanden an, und wer fertig ist, nimmt den nächsten PR. Starten mehrere im selben Augenblick, können es kurz mehr sein. |
 | `parallel.antwortMinuten` | 60 | So lange darf ein PR mit Änderungswünschen oder rotem CI ohne Lebenszeichen seines Umsetzers liegen. Danach übernimmt ein anderer. |
 | `parallel.dateischutz` | `false` | Vorgabe des Eigentümers vom 22.12.2026: Gleiche Dateien sind kein Grund zu warten, Konflikte löst der Umsetzer in seinem PR. `true` verhindert wieder, dass zwei Pakete mit gleichen Dateien gleichzeitig gebaut werden. |
 | `parallel.sammelstellen` | `index.html`, `src/spiel.js`, `src/schnittstelle.js` und andere | Dateien, in die fast jedes Paket eine Zeile einträgt. Nur mit `parallel.dateischutz`: Sie verhindern nicht, dass zwei Pakete gleichzeitig gebaut werden. |
