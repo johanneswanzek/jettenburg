@@ -182,13 +182,15 @@ function use(){
  line(n,true);afterLine=change;nextTalk=until+5.1
 }
 const inHoerweite=v=>Math.min(v.distance,villagers[v.i+1].distance)<=10;
-// Ein Treffen beginnt bei Phase 32. Käme seine erste Stimme erst beim Sprechen, verlängerte sie ihre Zeile und die nächste fiele aus.
-// Die übrigen Stimmen der Runde folgen, sobald die erste Zeile läuft.
+// Sekunden seit Beginn der ersten Zeile eines Treffens. Agnes und Jakob warten beim ersten Mal, bis der Spieler angekommen ist.
+const treffenSeit=v=>v.phase-32-(v.i===0&&v.round===0?5:0);
+// Käme eine Stimme erst beim Sprechen, verlängerte sie ihre Zeile und die nächste fiele aus. Vor dem Treffen lädt deshalb die erste Zeile,
+// mit seinem Beginn der Rest der Runde, auch wenn der Spieler die erste verpasst.
 function ladeTreffenVor(){
  for(const v of villagers){
   if(v.i%2||v.phase<26||v.phase>=59||!inHoerweite(v))continue;
   const runde=D.talks[v.i>>1][v.round%2];
-  ladeStimmenVor(runde.some(id=>v.lastLine===v.round+'-'+id)?runde:runde.slice(0,1))
+  ladeStimmenVor(treffenSeit(v)>=0?runde:runde.slice(0,1))
  }
 }
 function dialogue(){
@@ -199,7 +201,7 @@ function dialogue(){
  if(activeLine<0&&!ruf&&t>nextTalk&&!$('questScroll')&&!film){
   for(let v of villagers){
    if(v.i%2||!v.meeting||!inHoerweite(v))continue;
-   let dt=v.phase-32-(v.i===0&&v.round===0?5:0);
+   let dt=treffenSeit(v);
    for(let id of D.talks[v.i>>1][v.round%2]){
     if(dt>=0&&dt<.4&&v.lastLine!==v.round+'-'+id){
      v.lastLine=v.round+'-'+id;line(id);nextTalk=until+.031;return
