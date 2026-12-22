@@ -80,7 +80,7 @@ test('Jede Datendatei hat einen dokumentierten Erzeuger in der Werkstatt', () =>
 });
 
 test('alle Skripte sind syntaktisch gültig', () => {
-  for (const ordner of ['src', 'data', 'tools', 'werkstatt', 'tests/static', 'tests/unit', 'tests/e2e']) {
+  for (const ordner of ['src', 'data', 'tools', 'werkstatt', 'tests/static', 'tests/unit', 'tests/e2e', 'tests/e2e/fassung']) {
     if (!fs.existsSync(path.join(wurzel, ordner))) continue;
     for (const name of liste(ordner).filter(n => n.endsWith('.js'))) {
       const code = lies(ordner + '/' + name).replace(/^#!.*/, '');
@@ -391,12 +391,26 @@ test('Wer Pakete baut, lädt Ponytail, und das Paket hat dabei Vorrang', () => {
     assert.ok(vorspann.includes(stelle), pfad + ': im Vorspann fehlt „' + stelle + '“');
 });
 
+// Eine gemeinsame Liste oder ein gemeinsames Ende bringt gleichzeitige Pull Requests in Konflikt. Deshalb beschreibt sich jedes Modul selbst.
+test('Jedes Modul in src/ sagt in der zweiten Zeile, was es tut', () => {
+  const stumm = liste('src').filter(n => n.endsWith('.js') && n !== 'schnittstelle.js' && !/^\/\/ \S.* Wichtige Namen: \S/.test(lies('src/' + n).split(/\r?\n/)[1]));
+  assert.deepEqual(stumm, [], 'Zeile 1 ist \'use strict\', Zeile 2 heißt „// Aufgabe. Wichtige Namen: a, b.“');
+});
+
+test('Die Testschnittstelle ist nach dem Alphabet sortiert und beschrieben', () => {
+  const zeilen = lies('src/schnittstelle.js').split('\n'), eintraege = zeilen.map((z, i) => ({ name: z.match(/^  (\w+)\s*[:(]/)?.[1], davor: zeilen[i - 1] })).filter(e => e.name);
+  const namen = eintraege.map(e => e.name);
+  assert.ok(namen.length > 30, 'Einträge gefunden');
+  assert.deepEqual(namen, [...new Set(namen)].sort(), 'Neue Einträge kommen an ihren Platz im Alphabet, nicht ans Ende, und keiner steht doppelt');
+  assert.deepEqual(eintraege.filter(e => !/^  \/\/ \S/.test(e.davor)).map(e => e.name), [], 'Über jedem Eintrag steht als Kommentar, was er liefert');
+});
+
 test('Tests sprechen das Spiel nur über window.jettenburg an', () => {
   const globale = ['player', 'stage', 'finale', 'villagers', 'errands', 'questPeople', 'chapters', 'landmarks', 'near', 'playing', 'started', 'direct', 'activeLine', 'sceneTime', 'dorfStatistik', 'intersects', 'use', 'hush', 'endFilm', 'visit', 'photograph', 'chapter', 'STAND_SCHLUESSEL', 'standWelt', 'notice', 'tracks'];
   const muster = new RegExp('(?<![\\w$.])(' + globale.join('|') + ')(?![\\w$])(?!\\s*:)', 'g');
   // Kommentare und Zeichenketten werden durch Leerraum gleicher Länge ersetzt, damit die Zeilen stimmen.
   const leer = t => t.replace(/[^\n]/g, ' ');
-  const dateien = [...liste('tests/e2e').filter(n => n.endsWith('.js')).map(n => 'tests/e2e/' + n), 'tools/schnappschuss.js'];
+  const dateien = [...['tests/e2e', 'tests/e2e/fassung'].flatMap(ordner => liste(ordner).filter(n => n.endsWith('.js')).map(n => ordner + '/' + n)), 'tools/schnappschuss.js'];
   const funde = [];
   for (const datei of dateien) {
     const code = lies(datei).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\[\s\S])*`/g, leer);
