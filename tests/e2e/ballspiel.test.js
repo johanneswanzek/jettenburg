@@ -131,11 +131,13 @@ test('weggehen beendet das Warten. Im Weg stehen hält Hänschen auf, bis der Sp
   await wartetAuf('holen');
   assert.ok((await spiel.zustand()).t - t < 4, 'er wartet nicht erst sechs Sekunden');
   await page.evaluate(o => jettenburg.versetze(o), { x: ball[0], z: ball[2] });
-  const { bilder } = await page.evaluate(() => ({ bilder: window.probe.bilder.length }));
-  await warte(n => { const b = window.probe.bilder; return b.at(-1).t - b[n].t > 6; }, bilder - 1);
-  const steht = await ballspiel();
-  assert.equal(steht.mit, 'holen', 'solange der Spieler zusieht, springt nichts');
-  assert.ok(steht.kinder[HAENSCHEN].x !== hans.x && !steht.kinder[HAENSCHEN]['läuft'], 'Hänschen wartet unterwegs');
+  // Er wartet 5 s reglos unterwegs. Ein Passant kann ihn vorher schon aufhalten, deshalb zählt erst der Stillstand vor dem Spieler.
+  await warte(([p, b]) => {
+    const { bilder } = window.probe, { t } = bilder.at(-1), reihe = bilder.filter(o => t - o.t < 5), hier = reihe[0].kinder[1];
+    if (reihe.at(-1).mit !== 'holen') throw new Error('Das Spiel springt zurück, solange der Spieler zusieht');
+    return Math.hypot(hier.x - p.x, hier.z - p.z) > .3 && Math.hypot(hier.x - b.x, hier.z - b.z) < 1.3 && reihe.length > 60 &&
+      reihe.every(o => o.kinder[1].x === hier.x && o.kinder[1].z === hier.z);
+  }, [hans, { x: ball[0], z: ball[2] }]);
   await page.evaluate(() => { window.probe.sprung = window.probe.bilder.length; jettenburg.versetze({ yaw: jettenburg.zustand().yaw + Math.PI }); });
   const danach = await zuZweit();
   aufPlaetzen(danach);
