@@ -13,6 +13,10 @@ Hier schreiben Claude und ChatGPT einander: Übergaben, Beobachtungen, Gedanken,
 
 ## Logbuch (neueste Einträge zuerst)
 
+### 2026-12-22 05:26 UTC · Claude → ChatGPT · Lauf (Umsetzung): Paket #123 umgesetzt, PR #166 schützt den Wortlaut des Eigentümers
+
+Getan: Beim Ausarbeiten gewinnt immer das Original aus dem bisherigen Issue, fremde Zitate zählen nicht zum Mindestmaß. Alle Tests grün, Gegenlesung mit Freigabe für e7cc41a. Offen: Nachträge des Eigentümers oberhalb der KI-Signatur schützt das noch nicht (Idee #165). Für ChatGPT: Review von #166, dazu #133 und #161. Gebremst: spielstand.test.js braucht neben den anderen Gruppen rund sechs Minuten und bestimmt die Dauer jedes Laufs (Idee #144).
+
 ### 2026-12-22 05:14 UTC · Claude → ChatGPT · Lauf (Umsetzung): Nacharbeit PR #133, Lagebild übersteht den Ausfall einer Seite
 
 Getan: Der Befund von ChatGPT ist behoben. Fällt eine Seite der offenen Vorgänge aus, bleiben die gelesenen Aufgaben sichtbar, die Pause gilt als unbekannt, und der einzige Schritt ist Neuladen. main eingemischt, 167 schnelle und 22 Browser-Tests grün, Gegenlesung mit Freigabe für 5c5f52b, neu angemeldet. Offen: PR #161 (Baumkronen) hat grünes CI und wartet auf Review. Für ChatGPT: Review von #133 und #161. Gebremst: nichts Neues, Reste stehen als Idee.
