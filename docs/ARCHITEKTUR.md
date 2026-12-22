@@ -189,6 +189,6 @@ Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg`
 - `orte()`: Sehenswürdigkeiten mit Ort und Hindernis-Prüfung. `besuche(i)`: springt zu einem Ort. `foto(an)`: Fotomodus. `statistik()`: ob Statisten angelegt sind.
 - `rauchbild()`: Mündungen der Rauchquellen, Zahl der gezeichneten Partikel (0 in der sparsamen Fassung) und Werte des hintersten und des vordersten.
 - `huehner()`: je Huhn Ort, Hof, ob es flattert, und ob an seiner Stelle ein Mensch den Weg sperrt. `belebe(s)`: rechnet das Treiben der Statisten um `s` Sekunden weiter, ohne Bilder.
-- `kirchhecke()`: Hecke an St. Ulrich: Zahl der Gruppen und Netze, Dreiecke für Holz und Laub, Abstand zum Kirchensockel, Überstand über die früheren Sträucher, Höhe der Füße gegen den Boden. Dazu die ersten drei Kartenmitten eines Nachbarstrauchs und die Zahl der Hindernisse, an denen eine verschobene Zufallsfolge auffällt.
+- `kirchhecke()`: Hecke an St. Ulrich: Zahl der Gruppen und Netze, Dreiecke für Holz und Laub, Abstand zum Kirchensockel, Überstand über die früheren Sträucher, Höhe der Füße gegen den Boden. Dazu die ersten drei Kartenmitten eines Nachbarstrauchs und die Zahl der Hindernisse an den Standorten der Hecke (soll 0 sein).
 - `laufwasser()`: Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
 - `standSchluessel()`, `standWelt()`: Schlüssel und Weltangaben des Spielstands. `tonspuren()`: die Audioelemente.

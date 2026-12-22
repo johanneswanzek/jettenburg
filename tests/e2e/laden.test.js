@@ -277,7 +277,7 @@ test('Kirchhecke steht frei vor dem Sockel, das übrige Dorf bleibt gleich', asy
   const vorher = [[-10.067227, .214742, 8.29], [-10.491018, -.429919, 8.538276], [-10.195553, -.00849, 8.01142]];
   assert.equal(h.nachbar.length, 3);
   h.nachbar.forEach((mitte, i) => mitte.forEach((wert, k) => assert.ok(Math.abs(wert - vorher[i][k]) < .001, 'Karte ' + i + ': ' + mitte + ' statt ' + vorher[i])));
-  // Die Gesamtzahl der Hindernisse hängt vom Browser ab (CI 623, lokal 626), deshalb nur die Standorte der Hecke.
+  // Die Gesamtzahl weicht im CI ab (623 statt 626), Ursache offen. Deshalb nur die Standorte der Hecke.
   assert.equal(h.hindernisse, 0, 'kein Hindernis an den Standorten der Hecke');
   assert.deepEqual(protokoll.fehler, []);
 });
