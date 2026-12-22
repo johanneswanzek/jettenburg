@@ -360,6 +360,7 @@ test('Prüfer: Jeder sieht nur seinen PR, wer plant, prüft nicht, und vergebene
   assert.deepEqual(l({ lauf: 'lauf-p', pruefung: 20 }).map(e => [e.art, e.ziel]), [['review', 20]]);
   assert.match(l({ lauf: 'lauf-p', pruefung: 22 })[0].text, /nichts mehr zu tun\. `lauf ende`/, 'nach dem Merge fängt ein Prüfer nicht an zu planen');
   assert.match(l({ lauf: 'lauf-x', plant: true }).find(e => e.ziel === 21).text, /keinen Prüfer\. Nicht selbst prüfen/);
+  assert.ok(!l({ lauf: 'lauf-x', plant: true, pruefungLuecke: true }).some(e => L.PRUEF_ARTEN.includes(e.art)), 'unbekannt ist nicht „ohne Prüfer“');
   const kopf = L.schreibeStatus({ ki: 'claude', rolle: 'leitung', zustand: 'aktiv', paket: 20 }, konfig, true) + '\n\n— 🤖 Claude';
   assert.equal(L.istAntwort(kopf), false, 'ein Anspruch beantwortet keine Frage des Eigentümers');
   assert.equal(L.istAntwort('Danke, mache ich.\n\n— 🤖 Claude'), true);

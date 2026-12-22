@@ -133,6 +133,7 @@ test('Prüfer: gleichzeitig gestartet prüft jeder einen anderen PR, der nächst
   const start = i => agent('lauf start', { kopie: kopien[i], lauf: 'lauf-' + i });
   const laeufe = await Promise.all([0, 1, 2].map(start));
   for (const r of laeufe) erwarte(r, 0, /gehört dir zur Prüfung/);
+  assert.ok(laeufe.some(r => /Vor dem Prüfen: „Jettenburg · Claude-Leitung“ einmal anstoßen/.test(r.stdout)));
   const halter = prs.flatMap(n => pruefungen(a, n).filter(x => x.zustand === 'aktiv'));
   assert.deepEqual([halter.length, new Set(halter.map(h => h.lauf)).size, new Set(halter.map(h => h.nummer)).size], [3, 3, 3], 'kein PR ist doppelt vergeben');
   assert.notEqual(a.sperre('claude')?.zustand, 'aktiv', 'Prüfer nehmen die Sperre der Planung nicht');
@@ -164,6 +165,56 @@ test('Prüfer: Ein abgebrochener wird nach 45 Minuten ersetzt, und eine Frage de
   angemeldeterPr(a, 'src/dach.js');
   a.neuesIssue({ titel: 'Frage', body: 'Warum ist es dunkel?' });
   erwarte(await agent('lauf start', { kopie: kopie(), lauf: 'lauf-plan' }), 0, /Sperre genommen[^]*Nicht selbst prüfen/);
+}));
+
+test('Planung: Wer nach der Suche nach einem PR eine frische Sperre findet, plant nicht', () => mitWelt(async ({ a, kopie, agent }) => {
+  const k = kopie(), langsam = agent('lauf start', { kopie: k, lauf: 'lauf-spaet' });
+  // Während der langsame Lauf sein Lagebild liest, nimmt ein anderer die Sperre.
+  a.beiAnfrage = r => { if (/state=closed/.test(r.pfad)) { a.setzeSperre('claude', { lauf: 'lauf-frueh', vorMinuten: 0 }); a.beiAnfrage = null; } };
+  erwarte(await langsam, 3, /geplant wird schon/);
+  assert.equal(a.sperre('claude').lauf, 'lauf-frueh');
+}));
+
+test('Prüfer: Unlesbare Ansprüche vergeben nichts, auch nicht zwischen Anspruch und Kontrolle', () => mitWelt(async ({ a, kopie, agent }) => {
+  const pr = angemeldeterPr(a, 'src/tuer.js'), muster = new RegExp('^/issues/' + pr.nummer + '/comments'), start = () => agent('lauf start', { kopie: kopie(), lauf: 'lauf-p' });
+  a.erzwinge('GET', muster, 500);
+  erwarte(await start(), 3, /ließ sich nicht lesen/);
+  a.erzwungen.length = 0;
+  a.beiAnfrage = r => { if (r.methode === 'POST' && r.pfad.includes('/' + pr.nummer + '/comments')) a.erzwinge('GET', muster, 500); };
+  erwarte(await start(), 3, /ließ sich nicht lesen/);
+  assert.deepEqual(pruefungen(a, pr.nummer), [], 'kein verwaister Anspruch bleibt zurück');
+}));
+
+test('Umsetzer: Ein abgegebenes Paket geht an die Leitung zurück, nicht an den nächsten Umsetzer', () => mitWelt(async ({ a, kopie, agent }) => {
+  const paket = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET('src/a.js') }), u = alsUmsetzer(agent, kopie, 'lauf-1');
+  erwarte(await u('lauf start'), 0);
+  erwarte(await u(['paket', 'abgeben', paket, '--grund', 'Datei fehlt']), 0);
+  assert.deepEqual(['bereit', 'in-arbeit', 'idee'].map(l => a.labels(paket).includes(l)), [false, false, true]);
+  erwarte(await alsUmsetzer(agent, kopie, 'lauf-2')('lauf start'), 3);
+}));
+
+test('Prüfer: Ein freigegebener PR, der sich nicht mergen lässt, löst keine Kette von Läufen aus', () => mitWelt(async ({ a, kopie, agent }) => {
+  const pr = angemeldeterPr(a, 'src/tuer.js'), k = kopie(), p = args => agent(args, { kopie: k, lauf: 'lauf-p' });
+  a.setzeSperre('claude', { lauf: 'lauf-plan', vorMinuten: 1 });
+  erwarte(await p('lauf start'), 0);
+  const ohne = await p('lauf ende');
+  erwarte(ohne, 0);
+  assert.doesNotMatch(ohne.stdout, /Claude-Leitung“ einmal/, 'der eigene PR ohne Urteil');
+  erwarte(await p('lauf start'), 0);
+  erwarte(await p(['pr', 'urteil', pr.nummer, '--freigabe', '--stand', pr.sha, '--text', 'Gut']), 0);
+  const weiter = angemeldeterPr(a, 'src/dach.js');
+  const r = await p('lauf ende');
+  erwarte(r, 0, new RegExp('Claude-Leitung“ einmal anstoßen \\(ohne Prüfer: #' + weiter.nummer + '\\)'));
+}));
+
+test('Prüfer: Änderungswünsche geben den PR sofort frei, ohne lauf ende bekommt die Sitzung keinen Vorgang der Umsetzung', () => mitWelt(async ({ a, kopie, agent }) => {
+  const pr = angemeldeterPr(a, 'src/tuer.js'), k = kopie(), p = (args, mehr = {}) => agent(args, { kopie: k, lauf: 'lauf-p', ...mehr });
+  a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET('src/dach.js') });
+  erwarte(await p('lauf start'), 0);
+  erwarte(await p('lauf start', { rolle: 'umsetzung' }), 1, /prüft noch PR/);
+  erwarte(await p(['pr', 'urteil', pr.nummer, '--aenderungen', '--text', 'Klemmt']), 0);
+  assert.equal(pruefungen(a, pr.nummer).at(-1).zustand, 'frei');
+  erwarte(await p('lauf ende'), 0, /Claude-Leitung“ einmal anstoßen \(Planung steht an\)/);
 }));
 
 test('Umsetzer: Jeder nennt nach seinem Start den nächsten freien Vorgang, bis nichts mehr passt', () => mitWelt(async ({ a, kopie, agent }) => {

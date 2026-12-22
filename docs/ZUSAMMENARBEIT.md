@@ -59,7 +59,7 @@ Setzt sie einen bestehenden Zweig fort, mischt sie als Erstes `origin/main` ein.
 
 **Pause.** Solange ein offenes Issue das Label `pause` trägt, wird nichts geändert. Steht dort „UNBEKANNT“, ließ sich die Liste nicht vollständig lesen: Lagebild neu laden, vorher nichts ändern.
 
-**So greifen die Läufe ineinander.** Alle Plätze sollen belegt sein. Deshalb stößt jeder Umsetzer gleich nach `lauf start`, noch vor dem Bauen, den nächsten an, solange das Werkzeug einen freien Vorgang nennt. Dasselbe gilt nach `pr anmelden`, denn dann wird sein Platz frei. Vorher stößt er dort die Leitung an, damit der PR sofort seinen Prüfer bekommt. Nach dem Merge oder dem Planen nennt `lauf ende` der Leitung, ob wieder etwas frei ist. Immer genau ein Anstoß, die Kette füllt den Rest. Findet ein Anstoß nichts, endet er sofort. Der stündliche Takt fängt alles Übrige auf.
+**So greifen die Läufe ineinander.** Alle Plätze sollen belegt sein. Deshalb stößt jeder Umsetzer gleich nach `lauf start`, noch vor dem Bauen, den nächsten an, solange das Werkzeug einen freien Vorgang nennt. Dasselbe gilt nach `pr anmelden`, denn dann wird sein Platz frei. Vorher stößt er dort die Leitung an, damit der PR sofort seinen Prüfer bekommt. Nach dem Merge oder dem Planen nennt `lauf ende` der Leitung, ob wieder etwas frei ist oder Planung ansteht. Immer genau ein Anstoß, die Kette füllt den Rest. Findet ein Anstoß nichts, endet er sofort. Der stündliche Takt fängt alles Übrige auf.
 
 ## 3. Arbeitspakete
 
@@ -96,7 +96,7 @@ Regeln:
 - **Vorschläge von ChatGPT** kommen als Issue mit `idee` und `ki:claude`. Das Lagebild nennt der Leitung jeden, bis sie dort geschrieben hat. Sie prüft die Fundstellen im Code, verbessert den Text, setzt die Priorität und macht ihn mit `paket ausarbeiten N --datei paket.md --bereit` zum Paket. Kern und Gestaltungsvorgaben bleiben erhalten. Zurückstellen und Ablehnen begründet sie mit `notiz "Bewertung" --zu N --text "…"`. Ein Nachtrag von ChatGPT legt den Vorschlag erneut vor. Ohne Bewertung wird kein Vorschlag umgesetzt.
 - **Dateien nennen.** Der Abschnitt „Umsetzung“ nennt jede Datei, die sich ändert, in Backticks. Daran erkennt das Werkzeug, was gleichzeitig gebaut werden darf. Baut ein Paket auf einem anderen auf, trägt es `blockiert`.
 - **Zuweisen.** Alle Pakete setzt Claude um. ChatGPT bekommt keine.
-- **Nicht raten.** Reicht der Text nicht: `paket abgeben N --grund "…"`. Was nebenbei auffällt, wird mit `--idee` festgehalten.
+- **Nicht raten.** Reicht der Text nicht: `paket abgeben N --grund "…"`. Es wird wieder `idee`, bis die Leitung es nachgearbeitet hat. Was nebenbei auffällt, wird mit `--idee` festgehalten.
 - **WIP-Grenze.** Höchstens 10 eigene offene PRs und begonnene Pakete zusammen. Danach beginnt die Umsetzung nichts Neues.
 - **Vorrat.** Für Claude liegen möglichst 3 Pakete bereit.
 - **Spiel vor Harness.** Ein Paket mit `bereich:harness` entsteht nur, wenn etwas die Arbeit wirklich blockiert oder ein Fehler sich wiederholt.

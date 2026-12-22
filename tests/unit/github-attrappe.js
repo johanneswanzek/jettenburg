@@ -142,7 +142,7 @@ class Attrappe {
     this.commits = new Map(); this.pruefungen = new Map(); this.refs = new Map(); this.baeume = new Map();
     this.dateien = new Map(); this.mainVerlauf = [];
     this.anfragen = []; this.unbekannt = []; this.defekt = []; this.merges = [];
-    this.mergeFehler = []; this.erzwungen = []; this.mainCiNeu = 'gruen'; this.pulsDauer = 0;
+    this.mergeFehler = []; this.erzwungen = []; this.mainCiNeu = 'gruen'; this.pulsDauer = 0; this.beiAnfrage = null;
     this.zaehler = 0; this.naechste = 1;
     const baum = new Map([['KOMMUNIKATION.md', LOGBUCH], ['docs/ENTSCHEIDUNGEN.md', ENTSCHEIDUNGEN], ['docs/ZIELE.md', '# Ziele\n']]);
     this.pruefung(this.commit(HAUPT, { baum, vorStunden: 72 }), 'gruen', 72);
@@ -185,6 +185,8 @@ class Attrappe {
     try {
       const body = roh ? JSON.parse(roh) : undefined;
       this.anfragen.push({ methode: req.method, pfad: url.pathname + url.search, body });
+      // beiAnfrage: Damit ändert ein Test den Stand mitten in einem laufenden Befehl.
+      this.beiAnfrage?.(this.anfragen.at(-1));
       antwort = this.route(req.method, url.pathname, url.searchParams, body);
     } catch (fehler) {
       this.defekt.push(req.method + ' ' + url.pathname + ': ' + (fehler.stack || fehler));

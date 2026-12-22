@@ -320,8 +320,7 @@ function ausgearbeitet(alt, neu) {
 
 // Fasst alle Beiträge (Kommentare, Zeilenkommentare, Reviews) je Issue oder PR zusammen.
 // eigentuemerWartet: Der Eigentümer hat etwas geschrieben, auf das noch keine KI geantwortet hat.
-// Der Anspruch eines Laufs ist auch keine Antwort: Sonst verdeckte er eine Frage des Eigentümers.
-const istAntwort = text => !!signiertVon(text) && !URTEIL.test(text) && !KOPF.test(text);
+const istAntwort = text => !!signiertVon(text) && !URTEIL.test(text);
 function gespraeche(beitraege, eigentuemer) {
   const karte = new Map();
   for (const b of beitraege) {
@@ -629,6 +628,8 @@ function empfehlungen(lage, ich, konfig, rolle, hoechstens = 5) {
     const eigene = liste.filter(e => PRUEF_ARTEN.includes(e.art) && e.ziel === lage.pruefung);
     return eigene.length ? eigene : [{ art: 'leerlauf', ziel: null, text: 'An PR #' + lage.pruefung + ' ist für dich nichts mehr zu tun. `lauf ende`.' }];
   }
+  // Ist unbekannt, wer prüft, stößt der Planer nichts an.
+  if (rolle === 'leitung' && lage.plant && lage.pruefungLuecke) for (let i = liste.length; i--;) if (PRUEF_ARTEN.includes(liste[i].art)) liste.splice(i, 1);
   if (rolle === 'leitung' && lage.plant) for (const e of liste.filter(e => PRUEF_ARTEN.includes(e.art)))
     e.text = 'PR #' + e.ziel + ' hat keinen Prüfer. Nicht selbst prüfen: „Jettenburg · Claude-Leitung“ einmal anstoßen, falls das für ihn noch nicht geschehen ist, dann hier weiter mit dem nächsten Punkt.';
   if (rolle) {

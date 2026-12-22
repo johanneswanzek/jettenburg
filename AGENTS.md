@@ -25,7 +25,7 @@ node tools/agent.js lauf ende --ki <kennung>
 
 Die Rangfolge im Lagebild ist verbindlich:
 
-- **Leitung:** rotes `main`, Eigentümer beantworten, angemeldete PRs prüfen und mergen, dann Pakete ausarbeiten, planen, Standort, Ziele.
+- **Leitung:** Beim Start vergibt das Werkzeug entweder einen angemeldeten PR zum Prüfen und Mergen oder die Planung. Planung: rotes `main`, Eigentümer beantworten, Vorschläge bewerten, Pakete ausarbeiten, planen, Standort, Ziele.
 - **Umsetzung:** rotes `main` reparieren, verwaiste Nacharbeit, verwaistes Paket, dann das nächste fertige Paket. Den Vorgang vergibt `lauf start`, der Umsetzer behält ihn bis zum Merge.
 
 Alle Regeln stehen in [docs/ZUSAMMENARBEIT.md](docs/ZUSAMMENARBEIT.md).
