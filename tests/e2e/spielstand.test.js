@@ -286,7 +286,7 @@ test('ein Spielstand einer neueren Fassung bleibt bis zum bewussten Neubeginn un
 
   // Schreibt ein anderer Tab eine bekannte Fassung, gilt sie. Wird sie wieder neuer, warnt auch „Neu beginnen“.
   const beschriftung = () => page.evaluate(() => document.getElementById('label').textContent);
-  for (const [eintrag, fremd, knopftext] of [['{"v":1,"settings":{},"progress":{"stage":3,"done":[]}}', false, 'Weitergehen'], [weiter, true, 'Dorf betreten']]) {
+  for (const [eintrag, fremd, knopftext] of [['{"v":1,"settings":{"music":44},"progress":{"stage":3,"done":[]}}', false, 'Weitergehen'], [weiter, true, 'Dorf betreten']]) {
     await page.evaluate(text => localStorage.setItem(jettenburg.standSchluessel(), text), eintrag);
     await page.click('#fresh');
     assert.deepEqual(await lage(), { spielt: false, begonnen: false, dialog: true, hinweis: fremd });
@@ -295,15 +295,191 @@ test('ein Spielstand einer neueren Fassung bleibt bis zum bewussten Neubeginn un
     await page.click('#neustart .close');
   }
   await page.click('#start');
+  // Spielt der andere Tab weiter, während die Frage offen ist, galt die Warnung einem Stand, den es nicht mehr gibt.
+  await page.evaluate(text => localStorage.setItem(jettenburg.standSchluessel(), text), neuer);
+  await page.click('#reset');
+  assert.deepEqual(await lage(), { spielt: false, begonnen: false, dialog: true, hinweis: true }, 'der erste Klick fragt erneut');
+  await unberuehrt('Klick bei geändertem Stand');
   await page.click('#reset');
   await page.waitForFunction(() => jettenburg.zustand().playing);
   assert.equal((await spiel.zustand()).stage, 0);
   const eintrag = await spiel.gespeichert();
   assert.deepEqual({ v: eintrag.v, stage: eintrag.progress.stage }, { v: 1, stage: 0 }, 'erst der Neubeginn überschreibt den fremden Stand');
+  assert.equal(eintrag.settings.music, 44, 'es bleiben die Einstellungen des letzten bekannten Standes, nicht die des fremden');
   await spiel.pausieren();
   await page.click('#fresh');
   assert.deepEqual(await lage(), { spielt: false, begonnen: true, dialog: true, hinweis: false }, 'der Hinweis gilt nur für den fremden Stand');
   await page.click('#neustart .close');
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});
+
+// Spielt ein laufendes Spiel und einen anderen Tab gegeneinander. Der andere Tab ist hier ein Text, der in den Speicher gelegt wird.
+const NEUER = '{"v":2,"settings":{"silent":true,"music":77},"progress":{"stage":7,"done":[],"player":{"x":0,"z":0,"yaw":0,"pitch":0}},"truhe":["Leinen"]}';
+const HINWEIS = 'Ein anderer Tab hat mit einer neueren Fassung gespeichert. Dein Rundgang hier wird nicht gespeichert. Lade die Seite neu, um den neueren Stand zu öffnen.';
+const pausenHinweis = () => spiel.page.evaluate(() => { const p = document.getElementById('nichtGespeichert'); return p?.checkVisibility() ? p.textContent : null; });
+const verlassen = () => spiel.page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+const weitergehen = async () => {
+  await spiel.page.click('#start');
+  await spiel.page.waitForFunction(() => jettenburg.zustand().playing);
+};
+// Ein Schritt zur Seite, hin und her. Danach unterscheidet sich der Ort sicher vom zuletzt gespeicherten.
+let seite = 1;
+const schritt = () => spiel.page.evaluate(s => jettenburg.versetze({ x: jettenburg.zustand().x + s * .3 }), seite = -seite);
+const platz = async () => { const z = await spiel.zustand(); return { stage: z.stage, x: z.x, z: z.z }; };
+
+test('Neuere Fassung während des Rundgangs', async () => {
+  const { page } = spiel;
+  await weitergehen();
+  await schritt();
+  await spiel.pausieren();
+  assert.equal((await spiel.gespeichert()).v, 1, 'der Rundgang beginnt mit einem bekannten Stand');
+  assert.equal(await pausenHinweis(), null, 'und ohne Hinweis');
+  await weitergehen();
+  const unberuehrt = async schreibweg => assert.equal(await roh(), NEUER, 'bytegleich nach: ' + schreibweg);
+
+  // Jeder Schreibweg für sich, jeweils mit einer Änderung, die ohne den Schutz einen neuen Eintrag ergäbe.
+  await schritt();
+  await spiel.speichere(NEUER);
+  await spiel.pausieren();
+  await unberuehrt('Pausieren');
+  assert.equal(await pausenHinweis(), HINWEIS, 'das Pausenmenü sagt, warum nicht gespeichert wird');
+  await spiel.stelle('voice', 71);
+  await unberuehrt('Einstellung im Pausenmenü');
+  const vorher = await platz();
+  await weitergehen();
+  assert.deepEqual(await platz(), vorher, 'Fortsetzen behält Ort und Stufe');
+
+  await schritt();
+  const { t } = await spiel.zustand();
+  await spiel.spule(13);
+  // Zwei Bilder nach dem Vorspulen ist das ruhige Sichern sicher an der Reihe gewesen.
+  await page.evaluate(() => new Promise(fertig => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(fertig)))));
+  assert.ok((await spiel.zustand()).t >= t + 13, 'die Spieluhr ist weiter');
+  assert.notEqual((await platz()).x, vorher.x, 'die Figur steht woanders');
+  await unberuehrt('Sichern in ruhigen Abständen');
+  await spiel.stelle('voice', 72);
+  await unberuehrt('Einstellung im laufenden Spiel');
+  await page.keyboard.press('KeyQ');
+  await unberuehrt('Stummschalten');
+  await spiel.sprichMit(0);
+  assert.equal((await platz()).stage, 1, 'das Spiel geht trotz der Sperre weiter');
+  await unberuehrt('Stufenwechsel');
+  for (const [taste, dialog] of [['KeyM', 'atlas'], ['KeyJ', 'tagebuch']]) {
+    await schritt();
+    await page.keyboard.press(taste);
+    await page.waitForFunction(id => document.getElementById(id).open, dialog);
+    await unberuehrt('Öffnen von ' + dialog);
+    await page.keyboard.press(taste);
+    await page.waitForFunction(() => jettenburg.zustand().playing);
+  }
+  await schritt();
+  await verlassen();
+  await unberuehrt('Verlassen der Seite');
+  await schritt();
+  await spiel.pausieren();
+
+  // Ein anderer Tab legt wieder eine bekannte Fassung ab. Die ruhende Sitzung ersetzt sie nicht, erst die weitergespielte.
+  const bekannt = '{"v":1,"settings":{},"progress":{"stage":3,"done":[]}}';
+  await spiel.speichere(bekannt);
+  await verlassen();
+  assert.equal(await roh(), bekannt, 'was während der Sperre geschah, überschreibt den bekannten Stand nicht nachträglich');
+  // Bekannt, beschädigt oder gelöscht: Nichts davon sperrt den Rundgang.
+  for (const eintrag of [bekannt, BESCHAEDIGT, null]) {
+    await weitergehen();
+    await page.evaluate(text => text === null ? localStorage.removeItem(jettenburg.standSchluessel()) : localStorage.setItem(jettenburg.standSchluessel(), text), eintrag);
+    await schritt();
+    await spiel.pausieren();
+    const { v, progress } = await spiel.gespeichert();
+    assert.deepEqual({ v, stage: progress.stage }, { v: 1, stage: 1 }, 'der weitergespielte Rundgang wird gespeichert, vorher lag da: ' + eintrag);
+    assert.equal(await pausenHinweis(), null, 'ohne neueren Stand kein Hinweis');
+  }
+
+  // Lässt sich der Speicher gerade nicht lesen, wird nicht blind geschrieben, sondern beim nächsten Mal.
+  const eigener = await roh();
+  await page.evaluate(() => { window.echtesGetItem = Storage.prototype.getItem; Storage.prototype.getItem = () => { throw new DOMException('Zugriff verweigert', 'SecurityError'); }; });
+  await spiel.stelle('voice', 73);
+  await page.evaluate(() => { Storage.prototype.getItem = window.echtesGetItem; });
+  assert.equal(await roh(), eigener, 'ohne Blick in den Speicher kein Schreiben');
+  await verlassen();
+  assert.equal((await spiel.gespeichert()).settings.voice, 73, 'danach wird nachgetragen');
+
+  // Der Hinweis erscheint auch, wenn sich hier seit dem letzten Sichern nichts geändert hat.
+  // Sichern, fremder Eintrag und Pause im selben Aufruf: Dazwischen vergeht kein Bild, in dem sich der Blick noch drehen könnte.
+  await weitergehen();
+  await page.evaluate(text => {
+    window.dispatchEvent(new Event('pagehide'));
+    localStorage.setItem(jettenburg.standSchluessel(), text);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+  }, NEUER);
+  assert.equal(await pausenHinweis(), HINWEIS);
+  await unberuehrt('Pausieren ohne eigene Änderung');
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});
+
+test('Neuerer Stand nach Öffnen des Dialogs', async () => {
+  const { page } = spiel;
+  const lage = () => page.evaluate(() => ({ spielt: jettenburg.zustand().playing, dialog: document.getElementById('neustart').open, hinweis: document.getElementById('fremdHinweis').checkVisibility(), fokus: document.activeElement.textContent }));
+  const gefragt = { spielt: false, dialog: true, hinweis: true, fokus: 'Zurück' };
+  const NOCHMALS = NEUER.replace('"stage":7', '"stage":8');
+  await spiel.speichere('{"v":1,"settings":{},"progress":{"stage":3,"done":[]}}');
+  const vorher = await platz();
+  assert.equal(vorher.stage, 1);
+  const nichtsGeschehen = async (text, wann) => {
+    assert.equal(await roh(), text, 'bytegleich nach: ' + wann);
+    assert.deepEqual(await platz(), vorher, 'Ort und Stufe bleiben nach: ' + wann);
+  };
+
+  // Der neuere Stand taucht erst auf, während die Frage schon offen ist.
+  await page.click('#fresh');
+  assert.equal((await lage()).hinweis, false, 'beim Öffnen gibt es nichts zu warnen');
+  await spiel.speichere(NEUER);
+  await page.click('#reset');
+  assert.deepEqual(await lage(), gefragt, 'statt zu beginnen fragt das Spiel erneut, der Fokus liegt auf „Zurück“');
+  await nichtsGeschehen(NEUER, 'erster Klick auf „Neu beginnen“');
+  await page.click('#neustart .close');
+  assert.equal((await lage()).dialog, false);
+  assert.equal(await pausenHinweis(), HINWEIS, 'auch das Pausenmenü weiß jetzt davon');
+  await nichtsGeschehen(NEUER, '„Zurück“');
+
+  // Er ändert sich, nachdem vor ihm gewarnt wurde. Die Warnung galt dem alten Text.
+  await page.click('#fresh');
+  assert.deepEqual(await lage(), gefragt, 'jetzt warnt die Frage von Anfang an');
+  await spiel.speichere(NOCHMALS);
+  await page.click('#reset');
+  assert.deepEqual(await lage(), gefragt);
+  await nichtsGeschehen(NOCHMALS, 'Klick bei geändertem Stand');
+  await page.keyboard.press('Escape');
+  assert.equal((await lage()).dialog, false);
+  await nichtsGeschehen(NOCHMALS, 'Escape');
+
+  // Scheitert das bestätigte Ersetzen, gilt die Erlaubnis nicht für spätere Schreibwege.
+  await page.click('#fresh');
+  await page.evaluate(() => { window.echtesSetItem = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new DOMException('Speicher voll', 'QuotaExceededError'); }; });
+  await page.click('#reset');
+  await page.waitForFunction(() => jettenburg.zustand().playing);
+  await page.evaluate(() => { Storage.prototype.setItem = window.echtesSetItem; });
+  await verlassen();
+  await spiel.pausieren();
+  assert.equal(await roh(), NOCHMALS, 'ohne neue Bestätigung wird nicht nachgetragen');
+  assert.equal(await pausenHinweis(), HINWEIS);
+
+  // Taucht er im offenen Dialog auf, schreibt erst die zweite, bewusste Bestätigung.
+  await page.click('#fresh');
+  await spiel.speichere(NEUER);
+  await page.click('#reset');
+  assert.deepEqual(await lage(), gefragt);
+  assert.equal(await roh(), NEUER);
+  await page.click('#reset');
+  await page.waitForFunction(() => jettenburg.zustand().playing);
+  const { v, progress } = await spiel.gespeichert();
+  assert.deepEqual({ v, stage: progress.stage }, { v: 1, stage: 0 }, 'die Bestätigung ersetzt genau diesen Stand');
+
+  // Einmalig: Schreibt der andere Tab danach denselben Text noch einmal, ist er wieder geschützt.
+  await spiel.speichere(NEUER);
+  await schritt();
+  await verlassen();
+  await spiel.pausieren();
+  assert.equal(await roh(), NEUER);
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
 
