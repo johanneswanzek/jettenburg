@@ -260,7 +260,7 @@ function visit(i){
 }
 landmarks.forEach(([name],i)=>{let b=document.createElement('button');b.textContent=name;b.onclick=()=>visit(i);$('visits').append(b)});
 function lightAt(x,z){
- sun.position.set(x+sonneVersatz[0],sonneVersatz[1],z+sonneVersatz[2]);sun.target.position.set(x,0,z);sun.target.updateMatrixWorld();lastShadow=[x,z]
+ sun.target.position.set(x,0,z);sun.target.updateMatrixWorld();stelleSonne();lastShadow=[x,z]
 }
 function resize(){
  let quality=$('quality').value;
