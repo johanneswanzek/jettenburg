@@ -9,6 +9,7 @@ window.jettenburg={
     stationen:(errands[stage]||[]).map(o=>o.done),aufgabenText:D.tasks[finale]}),
   versetze:o=>{for(const k of ['x','z','yaw','pitch'])if(o[k]!==undefined)player[k]=o[k]},
   spule:s=>{t+=s},
+  schwalben:()=>({schrecks:schwalbenSchrecks,beginn:schwalbenBeginn}),
   personen:()=>villagers.map(v=>({i:v.i,name:v.name,x:v.root.position.x,z:v.root.position.z})),
   nah:()=>near?{i:near.i,name:near.name,aktion:near.action||null,erledigt:!!near.done}:null,
   stelleVorPerson:i=>{
