@@ -156,12 +156,19 @@ test('Pflichtdokumente für die Zusammenarbeit sind vorhanden', () => {
   for (const datei of ['AGENTS.md', 'CLAUDE.md', 'README.md', 'KOMMUNIKATION.md', 'docs/ZIELE.md', 'docs/ZUSAMMENARBEIT.md', 'docs/ARCHITEKTUR.md', 'docs/TESTEN.md', 'docs/EINRICHTUNG.md'])
     assert.ok(fs.existsSync(path.join(wurzel, datei)), datei + ' fehlt');
   assert.match(lies('CLAUDE.md'), /@AGENTS\.md/, 'CLAUDE.md bindet AGENTS.md ein');
+  // Beide Dateien liest jede Sitzung vor dem ersten Schritt. Was nur eine Rolle braucht, gehört nach docs/rollen/, `lauf start` gibt es aus.
+  const grundlast = Buffer.byteLength(lies('CLAUDE.md') + lies('AGENTS.md'));
+  assert.ok(grundlast <= 10500, 'CLAUDE.md und AGENTS.md sind zusammen ' + grundlast + ' Bytes groß, erlaubt sind 10500');
+  for (const rolle of ['leitung', 'umsetzung']) {
+    assert.ok(lies('CLAUDE.md').includes('docs/rollen/' + rolle + '.md'), 'CLAUDE.md nennt die Anleitung der Rolle ' + rolle + ' nicht');
+    assert.ok(Buffer.byteLength(lies('docs/rollen/' + rolle + '.md')) <= 4500, 'docs/rollen/' + rolle + '.md: höchstens 4500 Bytes, jeder Lauf liest sie');
+  }
 });
 
 test('CI, Werkzeug und Claude-Konfiguration passen zusammen', () => {
   const konfig = JSON.parse(lies('tools/agent.config.json')), ci = lies('.github/workflows/ci.yml');
   // Jede Prüfung des CI sperrt den Merge, bis auf die genannte Ausnahme. Fehlte ein Browser-Teil in ciPruefungen, ließe sich ein PR mit rotem Teil mergen.
-  const nurHinweis = ['Tests (Windows)'], teile = /^ {8}teil: \[([\d, ]+)\]$/m.exec(ci)?.[1].split(',').map(Number) || [];
+  const nurHinweis = ['Tests (Windows)', 'Tests (Windows, Node 24)'], teile = /^ {8}teil: \[([\d, ]+)\]$/m.exec(ci)?.[1].split(',').map(Number) || [];
   const nenner = Number(/^ {4}name: Browser-Tests \(\$\{\{ matrix\.teil \}\}\/(\d+)\)$/m.exec(ci)?.[1]);
   assert.ok(teile.length > 1, 'ci.yml: Matrix der Browser-Tests (teil: [ … ]) nicht gefunden');
   assert.deepEqual(teile, Array.from({ length: nenner }, (_, i) => i + 1), 'ci.yml: Die Matrix läuft lückenlos von 1 bis zum Nenner im Jobnamen, sonst entfallen Tests');
@@ -205,18 +212,20 @@ test('Prüfung ohne Wartezeit, ChatGPT gestaltet (E-014, E-016, E-017): Stellgr�
   assert.equal(wert('betrieb.reviewStunden'), String(rest.betrieb.reviewStunden));
   assert.equal(wert('vorratJeKi'), 'Claude 3, ChatGPT 0');
   assert.equal(wert('nurZugewiesen'), 'ChatGPT');
-  for (const datei of ['AGENTS.md', 'CLAUDE.md', 'docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md', '.claude/skills/lauf/SKILL.md']) {
+  for (const datei of ['AGENTS.md', 'docs/rollen/leitung.md', 'docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md']) {
     for (const regel of [/E-016/, /E-017/, /--freigabe|Freigabe/]) assert.match(lies(datei), regel, datei + ' nennt ' + regel + ' nicht');
+  }
+  for (const datei of ['AGENTS.md', 'CLAUDE.md', 'docs/rollen/leitung.md', 'docs/rollen/umsetzung.md', 'docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md', '.claude/skills/lauf/SKILL.md']) {
     assert.doesNotMatch(lies(datei), /--selbst|--notfall|E-012|Selbst-Merge|Nachprüfung:/, datei + ' beschreibt noch die alten Merge-Regeln');
     assert.doesNotMatch(lies(datei), /Review macht ChatGPT|ChatGPT prüft nach|falls ChatGPT nicht prüft/, datei + ' erwartet noch ein Review oder eine Nachprüfung von ChatGPT');
   }
   // ChatGPT schreibt Vorschläge und bekommt keine Pakete (E-017).
   assert.match(lies('docs/PAKETVORLAGE.md'), /^## Vorschlag von ChatGPT\n[\s\S]*?E-017[\s\S]*?mindestens drei unterschiedliche Lösungsansätze/m, 'docs/PAKETVORLAGE.md');
-  for (const datei of ['AGENTS.md', 'CLAUDE.md', 'README.md', 'docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md', 'docs/PAKETVORLAGE.md', '.claude/skills/lauf/SKILL.md']) {
-    assert.match(lies(datei), /E-017/, datei);
+  for (const datei of ['AGENTS.md', 'README.md', 'docs/rollen/leitung.md', 'docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md', 'docs/PAKETVORLAGE.md']) assert.match(lies(datei), /E-017/, datei);
+  for (const datei of ['AGENTS.md', 'CLAUDE.md', 'README.md', 'docs/rollen/leitung.md', 'docs/rollen/umsetzung.md', 'docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md', 'docs/PAKETVORLAGE.md', '.claude/skills/lauf/SKILL.md']) {
     assert.doesNotMatch(lies(datei), /Erfinder|E-015|spielbare[rn]? Prototyp/, datei + ' beschreibt noch die alte Rolle von ChatGPT');
   }
-  for (const datei of ['AGENTS.md', 'CLAUDE.md', 'docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md', '.claude/skills/lauf/SKILL.md', '.claude/skills/spieltest/SKILL.md'])
+  for (const datei of ['AGENTS.md', 'CLAUDE.md', 'docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md', 'docs/rollen/leitung.md', 'docs/rollen/umsetzung.md', '.claude/skills/lauf/SKILL.md', '.claude/skills/spieltest/SKILL.md'])
     assert.doesNotMatch(lies(datei), /--fuer chatgpt|Gestaltung und Inhalt gehen an/, datei + ' weist ChatGPT gewöhnliche Pakete zu');
   for (const datei of ['docs/ZIELE.md', '.github/pull_request_template.md'])
     assert.doesNotMatch(lies(datei), /Die andere KI prüft|solange von der anderen KI|die andere KI besonders/, datei + ' erwartet noch ein Review der anderen KI');
@@ -234,8 +243,7 @@ test('Doku nennt die Stellgrößen für mehrere Umsetzer', () => {
 });
 
 test('Nach einem Pull Request stößt die Umsetzung zuerst die Leitung an, Berichte brauchen keinen PR', () => {
-  for (const datei of ['CLAUDE.md', '.claude/skills/lauf/SKILL.md']) assert.match(lies(datei), /erst „Jettenburg · Claude-Leitung“[^\n]*dann „Jettenburg · Claude-Umsetzung“/, datei);
-  assert.match(auftragstexte().find(t => t.includes('--ki claude --rolle umsetzung')), /anstoßen: zuerst „Jettenburg · Claude-Leitung“/);
+  for (const datei of ['docs/rollen/umsetzung.md']) assert.match(lies(datei), /erst „Jettenburg · Claude-Leitung“[^\n]*dann „Jettenburg · Claude-Umsetzung“/, datei);
   const { logbuchIssue } = JSON.parse(lies('tools/agent.config.json'));
   for (const datei of ['docs/ZUSAMMENARBEIT.md', 'README.md', 'KOMMUNIKATION.md']) assert.ok(lies(datei).includes('/issues/' + logbuchIssue), datei + ' verweist nicht auf das Logbuch-Issue');
 });
@@ -252,8 +260,8 @@ test('Paketvorlage und Regeln nennen die Abschnitte des Paket-Standards', () => 
 });
 
 test('Die Leitung gibt nur reife Pakete frei: Maßstab, Abläufe und Probeleser passen zusammen', () => {
-  for (const datei of ['CLAUDE.md', 'docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md', '.claude/skills/lauf/SKILL.md', 'docs/PAKETVORLAGE.md'])
-    for (const stelle of ['„Reif für bereit“', 'PAKETVORLAGE.md']) if (datei !== 'docs/PAKETVORLAGE.md') assert.ok(lies(datei).includes(stelle), datei + ' nennt ' + stelle + ' nicht');
+  for (const datei of ['docs/rollen/leitung.md', 'docs/ZUSAMMENARBEIT.md'])
+    for (const stelle of ['„Reif für bereit“', 'PAKETVORLAGE.md', datei.includes('rollen') ? '`probeleser`' : 'Probelesung']) assert.ok(lies(datei).includes(stelle), datei + ' nennt ' + stelle + ' nicht');
   assert.match(lies('docs/PAKETVORLAGE.md'), /^## Reif für bereit$/m);
   // Die Probelesung taugt nur, wenn sie mit dem Modell der Umsetzer geschieht und nichts ändern kann.
   const kopf = name => /^---\n([\s\S]*?)\n---/.exec(lies('.claude/agents/' + name + '.md'))[1], feld = (name, f) => new RegExp('^' + f + ': (.+)$', 'm').exec(kopf(name))[1];
@@ -286,7 +294,9 @@ test('Der Grafik-Standard ist in Zielen und Abläufen verankert', () => {
   // Je Datei die Stelle, an der der Standard in den Ablauf greift. Ein bloßer Verweis genügt nicht.
   const verankert = {
     'AGENTS.md': ['AAA-Realismus', '12. **Grafik am Zielbild messen.**'],
-    'CLAUDE.md': ['Drittens der Realismus-Stand', 'Referenzansichten nach der Prüfliste', 'gegen die Prüfliste', '`--qualitaet hoch`'],
+    'CLAUDE.md': ['`--qualitaet hoch`'],
+    'docs/rollen/leitung.md': ['Drittens der Realismus-Stand', 'Referenzansichten in voller Qualität nach der Prüfliste', 'gegen die Prüfliste', 'Bei `risiko:hoch` jede Zeile lesen', 'Würde der Test fehlschlagen', 'im Paket genannte Stufe', '`Quellen.txt`'],
+    'docs/rollen/umsetzung.md': ['Sichtbares mit `node tools/schnappschuss.js` ansehen'],
     'docs/ZIELE.md': ['Zielbild der Grafik (Vorgabe vom 21.12.2026, E-013): AAA-Realismus', '**Realismus und Schönheit**', '| Z-4 | **Realismus auf AAA-Niveau.**', '| 2026-12-21 | Zielbild AAA-Realismus'],
     'docs/PAKETVORLAGE.md': ['- [ ] Bei Grafik die Bildabnahme', '| Grafik (`bereich:grafik`) |', 'Ein Grafik-Paket nennt Ansicht, Merkmal und Zielstufe.'],
     'docs/ZUSAMMENARBEIT.md': ['**Realismus.**', 'Bei Grafik: die Befehle für Vorher und Nachher', '4. Grafik: Vorher und Nachher in voller Qualität', 'Drittens den Realismus-Stand'],
@@ -352,14 +362,15 @@ test('Zwei Rollen je KI: eigene Status-Issues, Regeln und Einrichtung nennen bei
 test('Umsetzer: Der Auftrag reicht vom zugeteilten Vorgang über das Warten bis zum Merge', () => {
   const texte = auftragstexte().filter(t => /lauf start --ki \S+ --rolle umsetzung/.test(t));
   assert.equal(texte.length, 1, 'docs/EINRICHTUNG.md: ein Auftrag für die Umsetzung, der von Claude');
-  // Die Rangfolge steht nur noch im Werkzeug (empfehlungen in tools/agent-logik.js). Der Auftrag schreibt den Ablauf danach vor.
-  const stellen = [/DEIN AUFTRAG/, /Exit 3 \(kein Platz/, /subscribe_pr_activity/, /pr gegenlesung/, /pr anmelden/, /Claude-Leitung“ einmal/, /Auf das Urteil warten/, /Kein lauf ende, keine Schleife/, /zuerst node tools\/agent.js lauf puls [^\n]*--paket N/, /Gemergt: [^\n]*lauf ende/].map(m => texte[0].search(m));
-  assert.ok(stellen.every((stelle, i) => stelle > (stellen[i - 1] ?? -1)), 'Schritte fehlen oder stehen in falscher Reihenfolge: ' + stellen);
+  // Die Rangfolge steht im Werkzeug (empfehlungen in tools/agent-logik.js), der Ablauf danach in docs/rollen/umsetzung.md. Der Auftrag führt dorthin.
+  const folge = (text, muster) => { const stellen = muster.map(m => text.search(m)); assert.ok(stellen.every((stelle, i) => stelle > (stellen[i - 1] ?? -1)), 'Schritte fehlen oder stehen in falscher Reihenfolge: ' + stellen); };
+  folge(texte[0], [/lauf start/, /Exit 3 \(kein Platz/, /docs\/rollen\/umsetzung\.md/, /DEIN AUFTRAG/, /bis zum Merge/]);
+  folge(lies('docs/rollen/umsetzung.md'), [/Vor dem Bauen/, /subscribe_pr_activity/, /pr gegenlesung/, /pr anmelden/, /erst „Jettenburg · Claude-Leitung“/, /Auf das Urteil warten/, /Kein `lauf ende`, keine Schleife/, /zuerst `lauf puls --paket N`/, /gemergt oder geschlossen[^\n]*lauf ende/]);
 });
 
 test('Die Umsetzung meldet erst nach der Gegenlesung an', () => {
   // Sonst könnte die Leitung mergen, während die Gegenlesung noch läuft.
-  const texte = { 'Prompt B': auftragstexte().find(t => t.includes('--rolle umsetzung')), 'CLAUDE.md': lies('CLAUDE.md').split('\n## Umsetzung\n')[1].split('\n## ')[0], SKILL: lies('.claude/skills/lauf/SKILL.md').split('## 3. Umsetzung')[1].split('## 4.')[0], REGELN: lies('docs/ZUSAMMENARBEIT.md').split('## 5. Review und Merge')[1].split('**Was das Review')[0] };
+  const texte = { ANLEITUNG: lies('docs/rollen/umsetzung.md'), REGELN: lies('docs/ZUSAMMENARBEIT.md').split('## 5. Review und Merge')[1].split('**Was das Review')[0] };
   for (const [name, text] of Object.entries(texte)) {
     const lesung = text.search(/pr gegenlesung/), anmeldung = text.search(/pr anmelden/);
     assert.ok(lesung > 0 && anmeldung > lesung, name + ': erst pr gegenlesung, dann pr anmelden');
@@ -368,8 +379,8 @@ test('Die Umsetzung meldet erst nach der Gegenlesung an', () => {
 
 test('Wer Pakete baut, lädt Ponytail, und das Paket hat dabei Vorrang', () => {
   const pfad = '.claude/skills/ponytail/SKILL.md', skill = lies(pfad);
-  // Der Skill lädt sich erfahrungsgemäß nicht von selbst. Deshalb nennen ihn die Anweisungen der Umsetzung selbst. Prompt B verweist auf CLAUDE.md.
-  const wege = { 'CLAUDE.md': lies('CLAUDE.md').split('\n## Umsetzung\n')[1].split('\n## ')[0], lauf: lies('.claude/skills/lauf/SKILL.md').split('## 3. Umsetzung')[1].split('## 4.')[0], baumeister: lies('.claude/agents/baumeister.md'), umsetzer: lies('.claude/agents/umsetzer.md') };
+  // Der Skill lädt sich erfahrungsgemäß nicht von selbst. Deshalb nennen ihn die Anweisungen der Umsetzung selbst. Prompt B und der Skill lauf führen über `lauf start` dorthin.
+  const wege = { umsetzung: lies('docs/rollen/umsetzung.md'), baumeister: lies('.claude/agents/baumeister.md'), umsetzer: lies('.claude/agents/umsetzer.md') };
   for (const [name, text] of Object.entries(wege)) assert.ok(text.includes(pfad), name + ' nennt ' + pfad + ' nicht');
   const vorspann = skill.split('\n# Ponytail\n')[0];
   for (const stelle of ['dann das Paket, zuletzt Ponytail', 'Jeder Punkt des Pakets und seiner Abnahme ist verlangt', '`docs/GRAFIK.md`', 'Neues Verhalten bekommt einen Test', '`paket abgeben`'])

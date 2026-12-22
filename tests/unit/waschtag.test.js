@@ -95,7 +95,7 @@ test('der Stoff dehnt sich kaum, klappt nirgends um und bleibt im eigenen Platz 
     for (let j = 0; j <= TUCH.reihen; j++) {
       let faden = 0;
       for (let c = 1; c < BREIT; c++) faden += laenge(p(c, j), p(c - 1, j));
-      // Schwankt mit den Böen. Bis Dezember 2026 waren es bis zu 36 %.
+      // Schwankt mit den Böen, außerhalb der Auswahl bis 34 %. Die frühere Formel kam auf 36 %.
       assert.ok(faden / tuch.breite > .9 && faden / tuch.breite < 1.2, wo + ' Reihe ' + j + ': Schussfaden ' + faden + ' statt ' + tuch.breite);
       for (let c = 0; c < BREIT; c++) assert.ok(Math.abs(p(c, j)[0] - tuch.mitte) < LAENGE / ANZAHL / 2, wo + ' ragt zum Nachbarn');
     }
@@ -113,4 +113,29 @@ test('auch bei schwachem Wind hängt der Saum unter der Leine', () => {
     const p = tuch.zur(t);
     for (let c = 0; c < BREIT; c++) assert.ok(p(c, 0)[1] - p(c, TUCH.reihen)[1] > .7 * tuch.hoehe, wo + ' Spalte ' + c);
   });
+});
+
+// Stärke und Vorlauf eines Takts (rad/s) in einem Verlauf über die Zeit, gemittelt über 20 Böen.
+function takt(tuch, spalten, reihe, kreis) {
+  const dauer = 20 * 2 * Math.PI / .71, schritte = 4000;
+  let s = 0, c = 0, min = Infinity, max = -Infinity;
+  for (let i = 0; i < schritte; i++) {
+    const t = i * dauer / schritte, p = tuch.zur(t), z = spalten.reduce((summe, spalte) => summe + p(spalte, reihe)[2], 0) / spalten.length;
+    s += z * Math.sin(kreis * t); c += z * Math.cos(kreis * t); min = Math.min(min, z); max = Math.max(max, z);
+  }
+  return { staerke: 2 * Math.hypot(s, c) / schritte, phase: Math.atan2(c, s), spanne: max - min };
+}
+
+test('eine Böe hebt den Saum weit aus, und zwar vor der Mitte des Tuchs', () => {
+  const tuch = haenge(2), alleSpalten = Array.from({ length: BREIT }, (_, c) => c);
+  const saum = takt(tuch, alleSpalten, TUCH.reihen, .71), mitte = takt(tuch, alleSpalten, 5, .71);
+  assert.ok(saum.spanne > .1, 'Saum schwankt nur um ' + saum.spanne);
+  const vorlauf = Math.atan2(Math.sin(saum.phase - mitte.phase), Math.cos(saum.phase - mitte.phase));
+  assert.ok(vorlauf > .2, 'Vorlauf ' + vorlauf);
+});
+
+test('die freien Ecken schlagen schnell, die Mitte des Saums nicht', () => {
+  const tuch = haenge(2);
+  for (const ecke of [0, TUCH.spalten]) assert.ok(takt(tuch, [ecke], TUCH.reihen, 4.6).staerke > .01);
+  assert.ok(takt(tuch, [TUCH.spalten / 2], TUCH.reihen, 4.6).staerke < .005);
 });

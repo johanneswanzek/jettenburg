@@ -13,7 +13,7 @@ function pruefeRichtung(licht) {
   licht.sonne.forEach((v, i) => assert.ok(nah(licht.sonneRichtung[i], v / laenge, .01), 'Sonnenglanz ' + 'xyz'[i] + ': ' + licht.sonneRichtung[i] + ' statt ' + v / laenge));
 }
 
-async function pruefe(abfrage, name) {
+async function pruefe(abfrage, name, danach) {
   const spiel = await oeffneSpiel({ breite: 640, hoehe: 360, abfrage });
   try {
     await spiel.betreten();
@@ -29,19 +29,60 @@ async function pruefe(abfrage, name) {
     assert.equal(licht.umgebung, true, 'Himmelslicht (scene.environment) ist nach dem Laden gesetzt');
     soll.sonneVersatz.forEach((v, i) => assert.ok(nah(licht.sonne[i], v), 'Sonnenversatz ' + 'xyz'[i] + ': ' + licht.sonne[i] + ' statt ' + v));
     pruefeRichtung(licht);
+    if (danach) await danach(spiel);
     assert.deepEqual(spiel.protokoll.fehler, [], 'Konsole bleibt frei von Fehlern');
-    return licht;
   } finally { await spiel.schliessen(); }
 }
 
-test('ohne Angabe gilt der Nachmittag', async () => { await pruefe('', 'nachmittag'); });
+// Zwischen Setzen und Lesen liegt kein Bild, kein Besuch und keine Bewegung: alles geschieht in einem Aufruf im Browser.
+async function wechselOhneBewegung(spiel) {
+  const { vorher, hin, abend, zurueck, nachher } = await spiel.page.evaluate(() => {
+    const vorher = jettenburg.licht();
+    const hin = jettenburg.setzeLicht('abend'), abend = jettenburg.licht();
+    const zurueck = jettenburg.setzeLicht('nachmittag');
+    return { vorher, hin, abend, zurueck, nachher: jettenburg.licht() };
+  });
+  assert.equal(hin, true);
+  assert.equal(abend.name, 'abend');
+  STIMMUNGEN.abend.sonneVersatz.forEach((v, i) => assert.ok(nah(abend.sonne[i], v), 'Abendsonne ' + 'xyz'[i] + ' sofort: ' + abend.sonne[i] + ' statt ' + v));
+  pruefeRichtung(abend);
+  assert.equal(zurueck, true);
+  assert.deepEqual(nachher, vorher, 'der Rückwechsel stellt alle Werte sofort wieder her');
+  const spaeter = await spiel.page.evaluate(() => { jettenburg.besuche(5); return jettenburg.licht(); });
+  STIMMUNGEN.nachmittag.sonneVersatz.forEach((v, i) => assert.ok(nah(spaeter.sonne[i], v), 'Sonne ' + 'xyz'[i] + ' nach weiterem Besuch: ' + spaeter.sonne[i] + ' statt ' + v));
+  pruefeRichtung(spaeter);
+}
+
+// Ein falscher Name, auch ein geerbter wie „constructor“, darf an der aktiven Stimmung nichts ändern.
+async function ungueltigeNamen(spiel) {
+  const versuche = await spiel.page.evaluate(() => {
+    jettenburg.setzeLicht('abend');
+    return ['constructor', '__proto__', 'gibtesnicht', '', null].map(name => {
+      const vorher = jettenburg.licht();
+      let ergebnis;
+      try { ergebnis = jettenburg.setzeLicht(name); } catch (e) { ergebnis = 'Ausnahme: ' + e.message; }
+      return { name, ergebnis, vorher, nachher: jettenburg.licht() };
+    });
+  });
+  for (const { name, ergebnis, vorher, nachher } of versuche) {
+    assert.equal(ergebnis, false, 'setzeLicht(' + JSON.stringify(name) + ')');
+    assert.deepEqual(nachher, vorher, JSON.stringify(name) + ' lässt die Stimmung stehen');
+  }
+}
+
+test('ohne Angabe gilt der Nachmittag, und ein Lichtwechsel wirkt sofort', async t => {
+  await pruefe('', 'nachmittag', async spiel => {
+    await t.test('Lichtwechsel ohne Bewegung', () => wechselOhneBewegung(spiel));
+    await t.test('Ungültige Namen erhalten die Stimmung', () => ungueltigeNamen(spiel));
+  });
+});
 test('?licht=abend setzt Sonne, Belichtung und Nebel des Abends', async () => { await pruefe('?licht=abend', 'abend'); });
 
 test('Sonnenglanz im Wasser folgt dem Lichtwechsel', async () => {
   const spiel = await oeffneSpiel({ breite: 640, hoehe: 360 });
   try {
     await spiel.betreten();
-    // Der Ortswechsel führt die Sonne nach. Erst danach steht sie an der Stelle der neuen Stimmung.
+    // Auch nach einem Ortswechsel zeigen Glanz und Sonnenlicht in dieselbe Richtung.
     const { unbekannt, vorher, nachher, abend } = await spiel.page.evaluate(() => {
       const vorher = jettenburg.licht().sonneRichtung;
       const unbekannt = jettenburg.setzeLicht('gibtesnicht'), nachher = jettenburg.licht().sonneRichtung;

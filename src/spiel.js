@@ -1,6 +1,6 @@
 'use strict';
 const anfang={x:-36,z:-14,yaw:-.88,pitch:0},player={...anfang},keys={},vel=new T.Vector2(),pad=new T.Vector2();
-let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,nextTalk=0,tipEnd=0,silent=false;
+let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,glockeNeu=false,nextTalk=0,tipEnd=0,silent=false;
 // Solange der Spieler am Wirtstisch sitzt: weg von 0 (steht) bis 1 (sitzt), auf (steht gerade auf), gehoert (Bank hat geknarrt).
 // impulsVerbraucht: Der Gehimpuls zum Aufstehen bewegt die Figur nicht. Erst nach dem Loslassen zählt der nächste.
 let sitz=null,bankToene=0,impulsVerbraucht=false;
@@ -132,6 +132,36 @@ async function effect(n,g=.5,voice=false,pan=0){
  }
  node.start()
 }
+// Lenes Webstuhl steht hinter der Hauswand und klingt deshalb gedämpft und immer vom selben Ort.
+// Der eigene kleine Zufallsgenerator lässt die Folge von rand() unberührt.
+let webstuhl=null,websaat=1520;
+const webzufall=()=>((websaat=Math.imul(websaat,1664525)+1013904223>>>0)/4294967296);
+function webklang(art,verzug=0){
+ const x=-19.2,z=-31.6,laut=$('ambient').value*.0022*clamp(1-dist(player.x-x,player.z-z)/12,0,1)**1.4;
+ if(!context||silent||!laut)return;
+ if(!webstuhl){
+  const wand=context.createBiquadFilter(),rauschen=context.createBuffer(1,Math.floor(context.sampleRate*.3),context.sampleRate),c=rauschen.getChannelData(0);
+  wand.frequency.value=2600;wand.connect(bus);
+  for(let k=0;k<c.length;k++)c[k]=2*webzufall()-1;
+  webstuhl={wand,rauschen}
+ }
+ const ab=context.currentTime+verzug,hoehe=.96+.08*webzufall(),pegel=laut*(.85+.3*webzufall()),pan=context.createStereoPanner?.(),ziel=pan||webstuhl.wand;
+ if(pan){pan.pan.value=anglePan(x,z);pan.connect(webstuhl.wand)}
+ // Jede Quelle endet mit ihrer Hüllkurve, damit sich keine Knoten ansammeln. klang ist der Ausgang der Quelle, etwa hinter einem Filter.
+ const spiele=(quelle,dauer,klang=quelle)=>{const h=context.createGain();klang.connect(h);h.connect(ziel);quelle.start(ab);quelle.stop(ab+dauer);return h.gain};
+ const rausche=()=>{const q=context.createBufferSource();q.buffer=webstuhl.rauschen;q.playbackRate.value=hoehe;return q};
+ const schwinge=(hz,g,dauer)=>{
+  const o=context.createOscillator();o.frequency.value=hz*hoehe;
+  const h=spiele(o,dauer);h.setValueAtTime(g,ab);h.exponentialRampToValueAtTime(g*.001,ab+dauer)
+ };
+ if(art==='faden'){
+  const q=rausche(),band=context.createBiquadFilter();band.type='bandpass';band.frequency.value=1900*hoehe;q.connect(band);
+  const h=spiele(q,.28,band);h.setValueAtTime(0,ab);h.linearRampToValueAtTime(pegel*.5,ab+.12);h.linearRampToValueAtTime(0,ab+.28)
+ }else if(art==='klack'){
+  schwinge(172,pegel*.6,.11);schwinge(318,pegel*.4,.11);
+  const h=spiele(rausche(),.006);h.setValueAtTime(pegel*.5,ab);h.linearRampToValueAtTime(0,ab+.006)
+ }else schwinge(910,pegel*.45,.035)
+}
 let roundSound=0;
 function articulation(dt){
  let aim=0,lip=0;
@@ -190,7 +220,7 @@ function dialogue(){
  ladeTreffenVor();
  if(displayStage!==null&&!direct&&t>=questAt){questNotice(displayStage);displayStage=null}
  if(activeLine>=0&&(t>=until||!direct&&villagers[D.lines[activeLine][0]].distance>14))hush();
- if(ringCount&&t>=ringAt){effect('Glocke',$('ambient').value*.009*clamp(1.27-dist(player.x+3.7,player.z+6.6)/48,.14,1),false,anglePan(-3.7,-6.6)*.62);ringAt=t+1.79;ringCount--}
+ if(ringCount&&t>=ringAt){effect('Glocke',$('ambient').value*.009*clamp(1.27-dist(player.x+3.7,player.z+6.6)/48,.14,1),false,anglePan(-3.7,-6.6)*.62);if(glockeNeu){glockeNeu=false;schwalbenSchreck()}ringAt=t+1.79;ringCount--}
  if(activeLine<0&&!ruf&&t>nextTalk&&!$('questScroll')&&!film){
   for(let v of villagers){
    if(v.i%2||!v.meeting||!inHoerweite(v))continue;
@@ -260,7 +290,7 @@ function visit(i){
 }
 landmarks.forEach(([name],i)=>{let b=document.createElement('button');b.textContent=name;b.onclick=()=>visit(i);$('visits').append(b)});
 function lightAt(x,z){
- sun.position.set(x+sonneVersatz[0],sonneVersatz[1],z+sonneVersatz[2]);sun.target.position.set(x,0,z);sun.target.updateMatrixWorld();lastShadow=[x,z]
+ sun.target.position.set(x,0,z);sun.target.updateMatrixWorld();stelleSonne();lastShadow=[x,z]
 }
 function resize(){
  let quality=$('quality').value;
@@ -470,7 +500,7 @@ function liesStand(){
 function meldeFremd(fremd){fremderStand=fremd;$('fremdHinweis').hidden=!fremd;$('nichtGespeichert').hidden=!fremd||!started}
 // Puts the game into a saved progress, or back to the very beginning without one.
 function setzeStand(f){
- sitz=null;
+ sitz=null;schwalbenBeginn=null;glockeNeu=false;
  stage=f?f.stage:0;
  for(const [s,sites] of Object.entries(errands))sites.forEach((site,k)=>{
   site.done=+s<stage||+s===stage&&!!f?.done[k];zeigeStation(site,+s)
