@@ -174,9 +174,9 @@ test('Mehrere Prüfer: Jeder erscheint mit seinem Pull Request, neben dem warten
   assert.deepEqual([D.anspruchAus(amPull).lauf.slice(-1), D.anspruchAus(amPull, 'leitung').lauf.slice(-1)], ['U', 'P']);
   const github = werte({
     issues: [issue(14, ['in-arbeit']), issue(15, ['in-arbeit'])], offenePulls: [pull(21, 'claude/b', ['review:claude'], 14), pull(22, 'claude/c', ['review:claude'], 15)],
-    pruefer: { 21: D.anspruchAus(amPull, 'leitung'), 22: D.anspruchAus([anspruch('leitung', 'Q', 22)], 'leitung'), 23: null }
+    pruefungen: { 21: { pruefer: D.anspruchAus(amPull, 'leitung') }, 22: { pruefer: D.anspruchAus([anspruch('leitung', 'Q', 22)], 'leitung'), umsetzer: D.anspruchAus([anspruch('umsetzung', 'V', 22)]) }, 23: { umsetzer: null, pruefer: null } }
   });
-  assert.deepEqual(D.agentenListe([], github, JETZT).map(a => [a.link.slice(-1), a.rolle, a.aufgabe]), [['P', 'leitung', 14], ['Q', 'leitung', 15]]);
+  assert.deepEqual(D.agentenListe([], github, JETZT).map(a => [a.link.slice(-1), a.rolle, a.aufgabe]), [['P', 'leitung', 14], ['V', 'umsetzung', 15], ['Q', 'leitung', 15]]);
   const m = (id, mehr) => ({ link: 'https://claude.ai/code/session_' + id, puls: vor(1), zweig: null, imLauf: true, ...mehr });
   const liste = D.agentenListe([m('R', { rolle: 'leitung', zustand: 'arbeitet', vorgang: 21 }), m('U', { rolle: 'umsetzung', zustand: 'wartet', vorgang: 14, puls: vor(90) }), m('F', { rolle: 'leitung', zustand: 'wartet', vorgang: 22, puls: vor(40) })], werte({ issues: [issue(14, ['in-arbeit']), issue(15, ['in-arbeit'])], offenePulls: [pull(21, 'claude/b', ['review:claude'], 14), pull(22, 'claude/c', ['review:claude'], 15)] }), JETZT);
   assert.deepEqual(liste.map(a => [a.link.slice(-1), a.aufgabe, a.wegAb]), [['R', 14, null], ['U', 14, null]], 'der Prüfer verdrängt den Umsetzer nicht, ein fertiger Prüfer geht');
@@ -185,11 +185,23 @@ test('Mehrere Prüfer: Jeder erscheint mit seinem Pull Request, neben dem warten
 test('Der eigene Vorgang der Sitzung gilt vor dem Stand von GitHub', () => {
   const github = werte({ issues: [issue(14, ['in-arbeit']), issue(15, ['in-arbeit']), statusIssue('claude', 'umsetzung', { paket: 14 })] });
   const aufgabe = mehr => D.agentenListe([{ link: 'https://claude.ai/code/session_A', zustand: 'arbeitet', puls: vor(1), zweig: null, imLauf: true, rolle: 'umsetzung', ...mehr }], github, JETZT)[0].aufgabe;
-  assert.deepEqual([aufgabe({}), aufgabe({ vorgang: 15 }), aufgabe({ vorgang: null }), aufgabe({ vorgang: konfig.rollen.umsetzung.statusIssues.claude })], [14, 15, null, null]);
+  assert.deepEqual([aufgabe({}), aufgabe({ vorgang: 15 }), aufgabe({ vorgang: null }), aufgabe({ vorgang: konfig.rollen.umsetzung.statusIssues.claude }), aufgabe({ vorgang: null, imLauf: false })], [14, 15, null, null, 14], 'ohne Marke, etwa in einem zweiten Klon, gilt GitHub');
 });
 
 test('Die Tätigkeit nennt, was der Lauf tut, nicht nur seinen Start', () => {
   const pruefer = { rolle: 'leitung', pruefung: 21 }, umsetzer = { rolle: 'umsetzung', vorgang: 14 };
   assert.deepEqual([D.taetigkeit('lauf start', pruefer), D.taetigkeit('lauf start', umsetzer), D.taetigkeit('lagebild', { rolle: 'leitung' }), D.taetigkeit('lauf start', { rolle: 'umsetzung', vorgang: konfig.rollen.umsetzung.statusIssues.claude })], ['prüft einen Pull Request', 'setzt um', 'plant', 'repariert main']);
   assert.deepEqual([D.taetigkeit('lagebild', null), D.taetigkeit('lauf puls', umsetzer, null), D.taetigkeit('pr mergen', pruefer), D.taetigkeit(null, umsetzer, 'schreibt einen Bericht')], ['liest das Lagebild', 'setzt um', 'mergt Pull Requests', 'schreibt einen Bericht']);
+});
+
+test('Die Meldung übernimmt den Vorgang aus der Marke, auch nach einem Rollenwechsel', t => {
+  const ordner = ordnerNeu(t), datei = path.join(ordner, 'agenten', 'session_A.json');
+  const melde = (befehl, marke) => { D.meldeAgent(ordner, 'session_A', befehl, JETZT, marke); return lies(datei); };
+  const kurz = m => [m.rolle, m.vorgang, m.tut, m.imLauf];
+  assert.deepEqual(kurz(melde('lauf start', { rolle: 'leitung', pruefung: 21 })), ['leitung', 21, 'prüft einen Pull Request', true]);
+  const github = werte({ issues: [issue(14, ['in-arbeit'])], offenePulls: [pull(21, 'claude/b', ['review:claude'], null)], pruefungen: { 21: { pruefer: { ki: 'claude', rolle: 'leitung', zustand: 'aktiv', lauf: 'https://claude.ai/code/session_A', seit: vor(9), puls: vor(1), paket: 21, zweig: null } } } });
+  const danach = melde('lauf start', { rolle: 'umsetzung', vorgang: 14 });
+  assert.deepEqual(kurz(danach), ['umsetzung', 14, 'setzt um', true]);
+  assert.deepEqual(D.agentenListe([danach], github, JETZT).map(a => [a.rolle, a.aufgabe]), [['umsetzung', 14]]);
+  assert.deepEqual(kurz(melde('lauf ende', null)), ['umsetzung', null, null, false]);
 });

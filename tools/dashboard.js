@@ -46,8 +46,8 @@ function anspruchAus(kommentare, rolle = 'umsetzung') {
   return eigene.map(k => L.leseStatus(k.body, 'claude', rolle)).filter(Boolean).sort((a, b) => Date.parse(b.puls) - Date.parse(a.puls))[0] || null;
 }
 
-// issues und pulls: Antworten der GitHub-API. pruefungen: je PR-Nummer { ci, konflikt }. ansprueche: je Paket oder PR der Umsetzer, pruefer: je PR der Prüfer, beides aus anspruchAus.
-function werteAus({ issues, offenePulls, geschlossenePulls, pruefungen = {}, ansprueche = {}, pruefer = {}, main = null, jetzt }) {
+// issues und pulls: Antworten der GitHub-API. pruefungen: je PR-Nummer { ci, konflikt, umsetzer, pruefer }. ansprueche: je Paket. Ansprüche kommen aus anspruchAus.
+function werteAus({ issues, offenePulls, geschlossenePulls, pruefungen = {}, ansprueche = {}, main = null, jetzt }) {
   const eigene = x => x.user?.login === konfig.eigentuemer;
   const prs = offenePulls.filter(eigene).map(p => ({
     nr: p.number, titel: p.title, zweig: p.head.ref, entwurf: !!p.draft, labels: namen(p.labels), paket: paketAus(p.body), seit: p.updated_at,
@@ -66,7 +66,7 @@ function werteAus({ issues, offenePulls, geschlossenePulls, pruefungen = {}, ans
   const gemergt = geschlossenePulls.filter(p => eigene(p) && p.merged_at && jetzt - Date.parse(p.merged_at) < 24 * STUNDE && !/^(Logbuch|Entscheidung):/.test(p.title))
     .sort((a, b) => Date.parse(b.merged_at) - Date.parse(a.merged_at)).map(p => ({ nr: p.number, titel: p.title, paket: paketAus(p.body), am: p.merged_at }));
   const lauf = (status, paket) => status && { ki: status.ki, rolle: status.rolle, zustand: status.zustand === 'wartet' ? 'wartet' : L.sperreZustand(status, jetzt, konfig.sperreMinuten), lauf: status.lauf, paket: status.paket || paket, zweig: status.zweig, puls: status.puls, seit: status.seit };
-  const amPaket = [ansprueche, pruefer].flatMap(Object.entries).map(([nummer, status]) => lauf(status, Number(nummer))).filter(Boolean);
+  const amPaket = [...Object.entries(ansprueche), ...Object.entries(pruefungen).flatMap(([nr, p]) => [[nr, p.umsetzer], [nr, p.pruefer]])].map(([nummer, status]) => lauf(status, Number(nummer))).filter(Boolean);
   const imStatusIssue = Object.entries(konfig.rollen).flatMap(([rolle, r]) => Object.entries(r.statusIssues).map(([ki, nummer]) => lauf(L.leseStatus(issues.find(i => i.number === nummer)?.body, ki, rolle), null)));
   // Bearbeitet eine Sitzung zwei Pakete nacheinander, gilt der jüngste Puls. Ein beendeter Anspruch verdeckt nie einen laufenden.
   const laeufe = [];
@@ -85,8 +85,8 @@ function agentenListe(meldungen, github, jetzt) {
   const liste = meldungen.filter(m => jetzt - Date.parse(m.puls) < AGENT_VERGESSEN).map(m => {
     const lauf = laeufe.find(l => l.lauf === m.link), stillAb = Date.parse(m.puls) + STILL_NACH;
     const zustand = m.zustand === 'arbeitet' && jetzt > stillAb ? 'still' : m.zustand;
-    // Die Sitzung kennt ihren Vorgang selbst, GitHub hinkt hinterher. Nur Meldungen älterer Werkzeuge nennen keinen.
-    const vorgang = m.vorgang === undefined ? lauf?.paket : m.vorgang, rolle = (m.imLauf && m.rolle) || lauf?.rolle || m.rolle || null;
+    // Im Lauf kennt die Sitzung ihren Vorgang selbst, GitHub hinkt hinterher. Ein Befehl aus einem zweiten Klon ohne Marke und ältere Werkzeuge nennen keinen.
+    const vorgang = m.imLauf && m.vorgang !== undefined ? m.vorgang : lauf?.paket, rolle = (m.imLauf && m.rolle) || lauf?.rolle || m.rolle || null;
     return { ...m, zustand, stillAb: zeitpunkt(stillAb), ki: 'claude', rolle, aufgabe: MAIN_REPARATUR.has(vorgang) ? null : aufgabeVon(vorgang, m.zweig)?.nr || vorgang || null };
   }).map((a, i, alle) => {
     // Wer nicht mehr arbeitet, bleibt nur stehen, solange seine Aufgabe offen ist, je Aufgabe der jüngste Umsetzer. Prüfer warten auf nichts. Sonst ist er nach kurzer Zeit fertig.
@@ -128,8 +128,8 @@ const marke = id => { const m = lies(path.join(git('rev-parse', '--absolute-git-
 const agentenDatei = (ordner, id) => path.join(ordner, 'agenten', id + '.json');
 
 // befehl null: Puls der Wache. Er ändert nur, was sich ohne neuen Befehl ändern kann.
-function meldeAgent(ordner, id, befehl, jetzt) {
-  const datei = agentenDatei(ordner, id), alt = lies(datei), zeit = zeitpunkt(jetzt), lauf = marke(id), ende = ruht(befehl, lauf);
+function meldeAgent(ordner, id, befehl, jetzt, lauf = marke(id)) {
+  const datei = agentenDatei(ordner, id), alt = lies(datei), zeit = zeitpunkt(jetzt), ende = ruht(befehl, lauf);
   const neu = {
     sitzung: id, link: 'https://claude.ai/code/' + id, rolle: lauf?.rolle || alt?.rolle || null, zweig: git('branch', '--show-current') || null,
     zustand: ende ? 'wartet' : 'arbeitet', beginn: alt?.beginn || zeit, puls: zeit, befehlAm: befehl === null ? alt?.befehlAm || zeit : zeit,
@@ -164,8 +164,7 @@ async function holeGithub(jetzt) {
   })));
   const inArbeit = issues.filter(i => !i.pull_request && namen(i.labels).includes('in-arbeit'));
   const ansprueche = Object.fromEntries(await Promise.all(inArbeit.map(async i => [i.number, anspruchAus(await juengsteKommentare(i.number, i.comments))])));
-  const amPull = feld => Object.fromEntries(Object.entries(pruefungen).map(([nr, p]) => [nr, p[feld]]));
-  return werteAus({ issues, offenePulls, geschlossenePulls, pruefungen, ansprueche: { ...ansprueche, ...amPull('umsetzer') }, pruefer: amPull('pruefer'), main, jetzt });
+  return werteAus({ issues, offenePulls, geschlossenePulls, pruefungen, ansprueche, main, jetzt });
 }
 
 // Getrennte Dateien, damit sich gleichzeitige Sitzungen nichts überschreiben: github.json schreibt nur, wer gerade abgefragt hat,
