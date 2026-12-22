@@ -86,6 +86,14 @@ window.jettenburg={
         let mitte=kronen[0];for(const k of kronen)if(k.distanceToSquared(ort)<mitte.distanceToSquared(ort))mitte=k;
         summe+=hoch.dot(ort.sub(mitte).normalize())}});
     return {nah,fern,amOchsen,staemme,kronen:kronen.length,auswaerts:nah?summe/nah:0}},
+  // Zahl der Hauben namens `baeckerhaube` bei Agnes und Elsbeth. Maße der von Agnes in Metern im Raum des Kopfes,
+  // `schutz` ist ihr tiefster Punkt über den Brauen.
+  haube:()=>{
+    const [agnes,elsbeth]=[0,3].map(i=>villagers[i].head.getObjectsByProperty('name','baeckerhaube'));
+    const g=agnes[0].geometry,p=g.attributes.position,box=new T.Box3().setFromBufferAttribute(p);let schutz=Infinity;
+    for(let k=0;k<p.count;k++)if(Math.abs(p.getX(k))<=.048&&p.getZ(k)>.06)schutz=Math.min(schutz,p.getY(k));
+    return {agnes:agnes.length,elsbeth:elsbeth.length,dreiecke:g.index.count/3,breite:box.max.x-box.min.x,schutz};
+  },
   setzeLicht:name=>setzeStimmung(name),
   standSchluessel:()=>STAND_SCHLUESSEL,
   standWelt:()=>standWelt,
