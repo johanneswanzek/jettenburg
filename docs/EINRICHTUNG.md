@@ -22,7 +22,7 @@ Jede KI arbeitet in zwei Rollen mit je einer eigenen geplanten Aufgabe. Die **Le
 | Aufgabe | Modell | Aufwand |
 |---|---|---|
 | Claude · Leitung | Fable 5.2 | hoch |
-| Claude · Umsetzung | Sonnet. Schwere Pakete gibt sie an den Subagenten `baumeister` (Opus) | nicht vorgegeben |
+| Claude · Umsetzung | Opus 5.6. Pakete, die `baumeister` nennen, gibt sie an diesen Subagenten (Opus, hoher Aufwand) | mittel |
 | ChatGPT · Leitung | 6.3 Astra | Reasoning hoch |
 | ChatGPT · Umsetzung | 6.3 Astra | geringstes Reasoning |
 
