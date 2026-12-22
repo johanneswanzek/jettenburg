@@ -728,7 +728,7 @@ test('pr mergen, E-016: Jede Bedingung verhindert den Merge für sich, eine Able
 
 test('pr mergen: ein roter oder fehlender Browser-Teil sperrt den Merge', () => mitWelt(async ({ a, agent }) => {
   // Die Namen stehen hier ausgeschrieben: Fehlt einer in ciPruefungen, fällt es auf.
-  for (const teil of ['Browser-Tests (1/3)', 'Browser-Tests (2/3)', 'Browser-Tests (3/3)'])
+  for (const teil of ['Browser-Tests (1/5)', 'Browser-Tests (2/5)', 'Browser-Tests (3/5)', 'Browser-Tests (4/5)', 'Browser-Tests (5/5)'])
     for (const [ergebnis, muster] of [['rot', /CI ist rot/], [null, /CI ist keine/], ['abgebrochen', /CI ist keine/], ['laeuft', /CI ist laeuft/]]) {
       const pr = prVonClaude(a);
       a.setzePruefung(pr.sha, teil, ergebnis);
@@ -738,9 +738,9 @@ test('pr mergen: ein roter oder fehlender Browser-Teil sperrt den Merge', () => 
   assert.deepEqual(a.merges, []);
   // Gegenprobe: Ist derselbe Teil grün statt rot, geht der PR durch.
   const pr = prVonClaude(a);
-  a.setzePruefung(pr.sha, 'Browser-Tests (2/3)', 'rot');
+  a.setzePruefung(pr.sha, 'Browser-Tests (2/5)', 'rot');
   erwarte(await agent(['pr', 'mergen', pr.nummer]), 1, /CI ist rot/);
-  a.setzePruefung(pr.sha, 'Browser-Tests (2/3)', 'gruen');
+  a.setzePruefung(pr.sha, 'Browser-Tests (2/5)', 'gruen');
   erwarte(await agent(['pr', 'mergen', pr.nummer]), 0, /gemergt/);
 }));
 

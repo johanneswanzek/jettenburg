@@ -12,7 +12,7 @@ data/dorf.js  data/kataster.js
 src/kollision.js  src/lichtstimmung.js  src/luft.js
 src/welt.js
 data/formen.js  data/werkstuecke.js   src/rauch.js  src/details.js
-data/hand.js  data/koepfe.js   src/mimik.js  src/webtakt.js  src/leben.js  src/licht.js
+data/hand.js  data/koepfe.js   src/mimik.js  src/webtakt.js  src/leben.js  src/markttuch.js  src/licht.js
 src/fassade.js  src/ort.js  src/hecke.js  src/siedlung.js  src/schwalbenflug.js  src/waeschetuch.js  src/alltag.js
 data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/bewohner.js
 src/auftragsdaten.js  src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js  src/schnittstelle.js
@@ -32,6 +32,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `mimik.js` | Köpfe, Haare, Bärte, Gesichtsformen | `besetzeKopf` |
 | `webtakt.js` | Lenes Arbeitstakt am Webstuhl als reine Funktion ohne DOM (auch im Unit-Test geladen): Fällt zwischen zwei Bildern ein Schlag? | `webtakt` |
 | `leben.js` | Die sechs sprechenden Bewohner und ihr Tagesablauf | `resident` `duty` `villagers` |
+| `markttuch.js` | Tuch über dem Brotstand: ein bewegtes Netz mit Böe, Nähten und Durchlicht. Die Form ist eine reine Funktion (auch im Unit-Test geladen) | `spanneMarkttuch` `tuchPunkt` `tuchRaster` |
 | `licht.js` | Bildausgabe mit Kontaktschatten und Hintergrundunschärfe im Gespräch | `paint` `cull` |
 | `fassade.js` | Alterung der Wände und Bleiglas als GLSL-Bausteine, ohne eigene Karten und Geometrie | `FASSADE` `BLEIGLAS` |
 | `ort.js` | Karte der Sehenswürdigkeiten, Fassaden-Baukasten, die fünf Einzelbauten | `landmarks` `ortskern` `streetscape` |
@@ -191,4 +192,5 @@ Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg`
 - `huehner()`: je Huhn Ort, Hof, ob es flattert, und ob an seiner Stelle ein Mensch den Weg sperrt. `belebe(s)`: rechnet das Treiben der Statisten um `s` Sekunden weiter, ohne Bilder.
 - `kirchhecke()`: Hecke an St. Ulrich: Zahl der Gruppen und Netze, Dreiecke für Holz und Laub, Abstand zum Kirchensockel, Überstand über die früheren Sträucher, Höhe der Füße gegen den Boden. Dazu die ersten drei Kartenmitten eines Nachbarstrauchs und die Zahl der Hindernisse an den Standorten der Hecke (soll 0 sein).
 - `laufwasser()`: Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
+- `markttuch()`: Zahl der bewegten Tücher, Dreiecke, die zwei Bindepunkte und die Mitte des Saums, gelesen aus dem gezeichneten Netz.
 - `standSchluessel()`, `standWelt()`: Schlüssel und Weltangaben des Spielstands. `tonspuren()`: die Audioelemente.
