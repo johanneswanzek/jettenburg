@@ -1,14 +1,22 @@
 # Testen
 
-Kein Merge ohne grüne Tests. Das CI führt bei jedem PR dieselben Befehle aus wie unten.
+Kein Merge ohne grüne Tests. Das CI führt bei jedem PR dieselben Tests aus wie unten.
 
 ## Befehle
 
 ```bash
 npm test             # statische Prüfungen und Unit-Tests, rund 15 Sekunden, keine Installation nötig
-npm run test:e2e     # Browser-Tests im kopflosen Chromium, rund 90 Sekunden
+npm run test:e2e     # Browser-Tests im kopflosen Chromium, am Stück 11 bis 21 Minuten
 npm run test:all     # beides
 ```
+
+Die Dauer der Browser-Tests ist am 22.12.2026 im CI gemessen (38 Tests, 668 bis 1265 Sekunden), je nach Rechner schwankt sie bis zum Doppelten. Wie im CI lassen sie sich auch lokal aufteilen, etwa wenn ein Aufruf höchstens 10 Minuten dauern darf:
+
+```bash
+node --test --test-concurrency=1 --test-timeout=600000 --test-shard=1/3 "tests/e2e/*.test.js"   # danach 2/3 und 3/3
+```
+
+Der Schalter steht vor dem Dateimuster. Dahinter liest Node ihn nicht mehr, `npm run test:e2e -- --test-shard=1/3` lässt deshalb alles laufen.
 
 Die schnellen Tests brauchen nur Node 22. Git-Tests laufen mit einer leeren Konfigurationsdatei aus `tests/unit/git-umgebung.js`, das CI führt `npm test` zusätzlich unter Windows aus. Die Browser-Tests brauchen Playwright mit Chromium:
 
@@ -26,14 +34,15 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Daten | `tests/static/daten.test.js` | Jede Dialogzeile hat Sprecher, Dauer und Tondatei. Zwiegespräche, Bewohner, Kataster, Lizenzdateien |
 | Spielstand | `tests/unit/spielstand.test.js` | Speicherform: Hin und zurück, beschädigte Einträge, unbekannte Version, Grenzen von Stufe, Ort und Einstellungen, Umzug älterer Formate |
 | Regeln | `tests/unit/agent-logik.test.js` | Lauf-Sperre, Ansprüche mehrerer Umsetzer und gemeinsame Dateien, Rollen und erlaubte Befehle je Rolle, Signaturen, Erkennen von Eigentümer-Feedback, Auswertung des CI, Merge-Regeln, Rangfolge im Lagebild je Rolle, Standortbestimmung, Betriebsbild, Paket-Standard, Berichte |
-| Leitstand | `tests/unit/dashboard.test.js` | Phase je Paket, Zuordnung der Agenten, Meldung und Wache je Sitzung, Ausfall von GitHub, stört nie |
+| Leitstand | `tests/unit/dashboard.test.js` | Phase je Paket, Zuordnung der Agenten samt Prüfern, Meldung und Wache je Sitzung, Ausfall von GitHub, stört nie |
 | Entscheidungen über git | `tests/unit/agent-git.test.js` | Eintrag als Commit auf neuem Zweig gegen ein lokales Repo, Arbeitsbaum und Index bleiben unberührt |
-| Werkzeug gegen nachgestelltes GitHub | `tests/unit/agent.test.js` | `tools/agent.js` als Kindprozess: Lauf-Sperre (gleichzeitige Läufe, verwaist, Pause), mehrere Umsetzer (gleichzeitiger Start, Obergrenze, Nacharbeit, Übernahme), Merge-Regeln in allen Zweigen (auch Änderungen zwischen Prüfung und Merge), Berichte als Kommentare, Entscheidungen mit Wiederholung, `paket neu`, Lagebild, Schutz der Umleitung `JETTENBURG_API` |
+| Werkzeug gegen nachgestelltes GitHub | `tests/unit/agent.test.js` | `tools/agent.js` als Kindprozess: Lauf-Sperre (gleichzeitige Läufe, verwaist, Pause), mehrere Prüfer (je PR einer, Planung nur einmal), mehrere Umsetzer (gleichzeitiger Start, Obergrenze, Nacharbeit, Übernahme), Merge-Regeln in allen Zweigen (auch Änderungen zwischen Prüfung und Merge), Berichte als Kommentare, Entscheidungen mit Wiederholung, `paket neu`, Lagebild, Schutz der Umleitung `JETTENBURG_API` |
 | Laden und Bedienung | `tests/e2e/laden.test.js` | Fehlerfreier Start, jede Datei wird geladen und keine liegt ungenutzt herum, Pause, Karte, Auftragsbuch, Fotomodus, Ton, Baumkronen |
 | Volle und sparsame Fassung | `tests/e2e/fassung.test.js` | Mit acht gemeldeten Kernen baut das Spiel die volle Fassung, mit vier die sparsame. `kerne` und `vorab` wirken zusammen |
 | Bedienung am Handy | `tests/e2e/handy.test.js` | Mit echten Berührungen: betreten, Steuerkreis, Wischen, Ansprechen. Im Hoch- und Querformat ragt keine Anzeige aus dem Bild oder überdeckt den Steuerkreis |
 | Aufträge | `tests/e2e/auftraege.test.js` | Stimmige Auftragstabellen. Kompletter Durchlauf aller Stufen bis zum Abschluss |
 | Hühner | `tests/e2e/huehner.test.js` | Sieben Hühner bleiben an ihrem Hof, weichen dem Spieler flatternd aus und halten ihn nicht auf |
+| Platz am Wirtstisch | `tests/e2e/wirtstisch.test.js` | Erst nach dem letzten Ausschank, hinsetzen, umsehen, aufstehen, Abbruch, Kartensprung, Neuladen, reduzierte Bewegung |
 | Speichern und Fortsetzen | `tests/e2e/spielstand.test.js` | Beschädigter Eintrag, Schreiben bei Stufenwechsel und in Abständen, Fortsetzen nach dem Neuladen, zweiter Tab, Neuladen mitten im Gespräch, „Neu beginnen“ vom Titelbild und aus der Pause, voller und gesperrter Speicher |
 
 ## Neue Tests schreiben
@@ -90,6 +99,8 @@ Bei sichtbaren Änderungen gehört ein Vorher-Nachher-Paar in den PR. Bilder wer
 
 ## CI
 
-`.github/workflows/ci.yml` startet bei jedem Pull Request und bei jedem Push auf `main` den Job **Tests**. Die schnellen Prüfungen laufen immer. Die Browser-Tests entfallen nur in einem Pull Request, der ausschließlich Markdown ändert. Auf `main` laufen sie nach jedem Push, auch nach einem Eintrag in den Entscheidungen, und kein Lauf wird dort abgebrochen: Der Stand des neuesten geprüften Commits steht für den ganzen Zweig. Einträge in den Entscheidungen (Zweige `…/log-…`) werden erst auf `main` geprüft.
+`.github/workflows/ci.yml` startet bei jedem Pull Request und bei jedem Push auf `main` nebeneinander den Job **Tests** mit den schnellen Prüfungen und drei Jobs **Browser-Tests (1/3)** bis **(3/3)**. `--test-shard` verteilt ganze Testdateien reihum nach Namen, eine neue Datei verschiebt also die Aufteilung. Braucht ein Teil über 15 Minuten, wird neu aufgeteilt: Matrix, Jobname und Schalter in `ci.yml`, dazu `ciPruefungen` in `tools/agent.config.json`. Ein statischer Test vergleicht beide.
 
-Das Werkzeug mergt nur, wenn der Job gelaufen und bestanden ist. Ein übersprungener oder abgebrochener Job gilt nicht als grün. Wird ein Lauf wiederholt, zählt der spätere. Schlägt ein Browser-Test im CI fehl, lädt der Job ein Bild des Spiels als Artefakt hoch.
+Die schnellen Prüfungen laufen immer. Die Browser-Tests entfallen nur in einem Pull Request, der ausschließlich Markdown ändert. Auf `main` laufen sie nach jedem Push, auch nach einem Eintrag in den Entscheidungen, und kein Lauf wird dort abgebrochen: Der Stand des neuesten geprüften Commits steht für den ganzen Zweig. Einträge in den Entscheidungen (Zweige `…/log-…`) werden erst auf `main` geprüft.
+
+Das Werkzeug mergt nur, wenn alle vier Jobs gelaufen und bestanden sind. Ein offener PR, dessen Zweig die Browser-Jobs noch nicht kennt, mischt `main` ein. Ein übersprungener oder abgebrochener Job gilt nicht als grün. Wird ein Lauf wiederholt, zählt der spätere. Schlägt ein Browser-Test im CI fehl, lädt der Job ein Bild des Spiels als Artefakt `test-bilder-<Teil>` hoch.

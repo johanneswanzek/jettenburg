@@ -5,6 +5,7 @@
 window.jettenburg={
   zustand:()=>({playing,started,stage,finale,direct,film:!!film,activeLine,silent,notice,
     kapitel:chapter(Math.min(stage,finale-1))[1],x:player.x,z:player.z,yaw:player.yaw,pitch:player.pitch,sceneTime,t,
+    sitzt:!!sitz&&sitz.weg===1,kameraHoehe:cam.position.y-H(player.x,player.z),
     stationen:(errands[stage]||[]).map(o=>o.done),aufgabenText:D.tasks[finale]}),
   versetze:o=>{for(const k of ['x','z','yaw','pitch'])if(o[k]!==undefined)player[k]=o[k]},
   spule:s=>{t+=s},
@@ -26,6 +27,8 @@ window.jettenburg={
   stationBereit:()=>!!(near&&near.action&&!near.done),
   benutze:()=>use(),
   ueberspringe:()=>{hush();endFilm(true)},
+  bankTon:()=>bankToene,
+  steheFest:()=>intersects(player.x,player.z,.285),
   gespraech:()=>({direct,zeile:activeLine}),
   auftraege:()=>({finale,aufgaben:D.tasks.slice(),personen:questPeople.slice(),
     kapitel:chapters.map(([erste,titel,lohn])=>({erste,titel,lohn})),
@@ -73,7 +76,7 @@ window.jettenburg={
   // Rechnet das Treiben der Statisten in kleinen Schritten weiter, ohne Bilder und ohne Warten.
   belebe:s=>{for(let k=0;k<s*20;k++){sceneTime+=.05;belebeDorf(sceneTime,.05)}},
   foto:an=>photograph(an),
-  licht:()=>({name:stimmungName,sonneFarbe:sun.color.getHex(),sonneStaerke:sun.intensity,sonne:sun.position.toArray().map((v,i)=>v-[sun.target.position.x,0,sun.target.position.z][i]),belichtung:renderer.toneMappingExposure,nebelDichte:scene.fog.density,umgebung:!!scene.environment&&umgebungMitHimmel}),
+  licht:()=>({name:stimmungName,sonneFarbe:sun.color.getHex(),sonneStaerke:sun.intensity,sonne:sun.position.toArray().map((v,i)=>v-[sun.target.position.x,0,sun.target.position.z][i]),belichtung:renderer.toneMappingExposure,nebelDichte:scene.fog.density,umgebung:!!scene.environment&&umgebungMitHimmel,sonneRichtung:sonneRichtung.value.toArray()}),
   fassung:()=>({sparsam:small,schattenkarte:sun.shadow.mapSize.x}),
   // Liest die gebaute Szene: Wie viele Laubkarten und Stämme es gibt und wie gut die Hochachse jeder Nah-Karte von der nächsten Kronenmitte nach außen zeigt.
   baeume:()=>{let nah=0,fern=0,amOchsen=0,staemme=0,summe=0;const m4=new T.Matrix4(),ort=V(0,0,0),hoch=V(0,0,0);

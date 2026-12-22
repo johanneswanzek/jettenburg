@@ -78,10 +78,13 @@ function alltag(){
  for(let pts of KAT.streams)for(let i=1;i<pts.length;i++){
   const [a,b]=pts[i-1],[u,v]=pts[i];
   let d=dist(a-u,b-v),n=Math.ceil(d/.7);
+  // Am Knick gehört das Wasser beiden Abschnitten: ein einziges Stück, um den halben Winkel gedreht und so lang, dass außen keine Lücke bleibt.
+  const weiter=pts[i+1],winkel=weiter?Math.atan2(weiter[0]-u,weiter[1]-v)-Math.atan2(u-a,v-b):0,knick=Math.atan2(sin(winkel),cos(winkel))/2;
   for(let j=0;j<=n;j++){
    let x=a+(u-a)*j/n,z=b+(v-b)*j/n;
    here(x,H(x,z),z,Math.atan2(u-a,v-b),()=>{
-    box(wasserGlanz,0xffffff,0,.012,0,1.574,.086,.914);
+    const dreh=j===n?knick:0;
+    if(j||i===1)box(wasserGlanz,0xffffff,0,.012,0,1.574,.086,.914+1.574*Math.tan(Math.abs(dreh)/2),0,dreh);
     for(let k of [-1,1]){
      draw(round,rubble,pick([0x998e6d,0xcac2a9,0x9b9976]),k*range(.762,1.062),.033,0,.338,range(.12,.246),.441,.127,rand(),.075);
      for(let q=0;q<4;q++)draw(rock,stone,0xaaa783,k*range(.63,1.21),.074,range(-.34,.34),.091,.082,.107,rand(),rand(),.44);
@@ -243,21 +246,37 @@ function wirtschaft(){
   })
  }
 }
-// Visible sections of the Hollbach. Moving sky reflections and ripples follow the channel.
-const wasserGlanz=new T.MeshStandardMaterial({color:0x586752,roughness:.27,metalness:.1});
+// Sichtbare Stücke des Hollbachs: Zwei Lagen weichen Rauschens wandern im Wechsel mit der Strömung, damit das Muster nicht mit der Zeit verzerrt.
+// In flacher Spiegelung zeigt das Wasser den dunklen Baumsaum statt des Himmels.
+const wasserGlanz=new T.MeshStandardMaterial({color:0x4a4a34,roughness:.2});
 wasserGlanz.onBeforeCompile=s=>{
- s.uniforms.himmel={value:sky.material.map};s.uniforms.seconds=tickUniform;s.uniforms.spiegelToenung=spiegelToenung;
- s.vertexShader='varying vec3 worldPos;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nworldPos=(instanceMatrix*vec4(transformed,1.)).xyz;');
- s.fragmentShader='varying vec3 worldPos;uniform float seconds;uniform sampler2D himmel;uniform vec3 spiegelToenung;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-  vec2 p=worldPos.xz;
-  float phase=seconds*2.7;
-  vec3 n=normalize(vec3(.065*sin(15.*p.x+phase+sin(p.y*6.)),1.,.092*cos(27.*p.y+phase*1.6+sin(8.*p.x-phase))));
-  vec3 v=normalize(worldPos-cameraPosition),r=reflect(v,n);
-  vec2 u=vec2(atan(r.z,r.x)*.159+.12,.49+max(0.,r.y)*.39);
-  vec3 s=texture2D(himmel,u).rgb*spiegelToenung;
-  float f=.057+.83*pow(1.-clamp(-dot(v,n),0.,1.),4.);
-  outgoingLight=mix(outgoingLight*.63,s*vec3(.69,.8,.86),f);
-  outgoingLight+=vec3(.85,.76,.53)*pow(max(0.,dot(r,normalize(vec3(.84,.9,-.74)))),124.);
+ s.uniforms.himmel={value:sky.material.map};s.uniforms.seconds=tickUniform;s.uniforms.spiegelToenung=spiegelToenung;s.uniforms.sonneRichtung=sonneRichtung;
+ s.vertexShader='varying vec3 worldPos;varying vec2 lauf;varying float quer;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nworldPos=(instanceMatrix*vec4(transformed,1.)).xyz;lauf=normalize(instanceMatrix[2].xz);quer=transformed.x*2.;');
+ s.fragmentShader=`varying vec3 worldPos;varying vec2 lauf;varying float quer;uniform float seconds;uniform sampler2D himmel;uniform vec3 spiegelToenung,sonneRichtung;
+ float wuerfel(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13+p.y*3.71);}
+ vec3 rauschen(vec2 p){
+  vec2 i=floor(p),f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.),d=30.*f*f*(f*(f-2.)+1.);
+  float a=wuerfel(i),b=wuerfel(i+vec2(1,0)),c=wuerfel(i+vec2(0,1)),e=wuerfel(i+vec2(1,1));
+  return vec3(a+(b-a)*u.x+(c-a)*u.y+(a-b-c+e)*u.x*u.y,d*(vec2(b-a,c-a)+(a-b-c+e)*u.yx));
+ }
+ vec3 wellen(vec2 p){return rauschen(p*3.1)+.55*rauschen(p.yx*7.3+4.7).xzy+.3*rauschen(p*17.+9.1);}
+`+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  float rand=abs(quer),takt=seconds*.55;
+  float a=fract(takt),b=fract(takt+.5),mischung=abs(a*2.-1.),tempo=1.15*(1.-.55*rand*rand);
+  vec3 welle=mix(wellen(worldPos.xz-lauf*a*tempo),wellen(worldPos.xz+vec2(3.7,1.9)-lauf*b*tempo),mischung);
+  float kiesel=rauschen(worldPos.xz*9.+welle.yz*.12).x;
+  diffuseColor.rgb*=mix(.5,1.35,smoothstep(.35,1.,rand)*.6+kiesel*.5);`)
+ .replace('#include <opaque_fragment>',`
+  vec3 n=normalize(vec3(-welle.y*.085,1.,-welle.z*.085)),v=normalize(worldPos-cameraPosition),r=reflect(v,n);
+  float w=atan(r.z,r.x)*.159155+.12,w2=fract(w);
+  vec3 s=texture2D(himmel,vec2(fwidth(w)<fwidth(w2)?w:w2,.49+max(0.,r.y)*.39)).rgb*spiegelToenung;
+  float f=.04+.7*pow(1.-clamp(-dot(v,n),0.,1.),4.);
+  float ufer=smoothstep(.55,1.,rand),laub=1.-smoothstep(.2,.62,r.y);
+  s=mix(s*vec3(.62,.7,.72),vec3(.045,.06,.03)*spiegelToenung,laub*.72);
+  outgoingLight=mix(totalDiffuse,s,f*(1.-.4*ufer));
+  outgoingLight+=vec3(.85,.76,.53)*.6*pow(max(0.,dot(r,sonneRichtung)),160.);
+  float schaum=smoothstep(.72,.98,rand+.32*(welle.x/1.85-.5));
+  outgoingLight=mix(outgoingLight,vec3(.42,.45,.42)*spiegelToenung,schaum*.22);
   #include <opaque_fragment>
  `)
 };

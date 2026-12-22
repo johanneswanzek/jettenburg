@@ -14,15 +14,23 @@ after(async () => { await spiel?.schliessen(); });
 const abstand = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 test('sieben Hühner bleiben an zwei bis drei Höfen', async () => {
-  const { vorher, nachher } = await spiel.page.evaluate(() => {
+  const { vorher, nachher, weiteste } = await spiel.page.evaluate(() => {
     const vorher = jettenburg.huehner();
     jettenburg.belebe(20);
-    return { vorher, nachher: jettenburg.huehner() };
+    const nachher = jettenburg.huehner();
+    // Über fünf Minuten liefe ein Huhn ohne Bindung an seinen Hof weit fort.
+    let weiteste = 0;
+    for (let k = 0; k < 60; k++) {
+      jettenburg.belebe(5);
+      for (const o of jettenburg.huehner()) weiteste = Math.max(weiteste, Math.hypot(o.x - o.hof.x, o.z - o.hof.z));
+    }
+    return { vorher, nachher, weiteste };
   });
   assert.equal(nachher.length, 7);
   const hoefe = new Set(nachher.map(o => o.hof.x + ' ' + o.hof.z)).size;
   assert.ok(hoefe >= 2 && hoefe <= 3, hoefe + ' Höfe');
   for (const o of nachher) assert.ok(abstand(o, o.hof) <= 8, 'Huhn ' + abstand(o, o.hof).toFixed(2) + ' m vom Hof entfernt');
+  assert.ok(weiteste <= 6.01, 'in fünf Minuten bis zu ' + weiteste.toFixed(2) + ' m vom Hof entfernt');
   assert.ok(nachher.filter((o, i) => abstand(o, vorher[i]) > .1).length >= 3, 'die Hühner laufen umher');
 });
 

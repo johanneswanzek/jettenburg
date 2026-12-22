@@ -261,7 +261,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
  function hennenfrei(o,x,z){
   return !intersects(x,z,o.r)&&!o.schar.some(q=>q!==o&&dist(x-q.x,z-q.z)<Math.min(.42,closeTo(o,q)))
  }
- function huhn(o,dt){
+ function huhn(o,t,dt){
   const weg=Math.atan2(o.x-player.x,o.z-player.z);
   let stride=0;
   if(o.flucht<=0&&closeTo(o,player)<SCHEU)o.flucht=1.2;
@@ -294,7 +294,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
   o.walk+=(Number(stride>0)-o.walk)*(1-Math.exp(-dt*12));
   o.flattern+=(Number(o.flucht>0)-o.flattern)*(1-Math.exp(-dt*14));
   o.step+=stride*30/o.root.scale.x;
-  o.root.position.set(o.x,H(o.x,o.z),o.z)
+  o.root.position.set(o.x,H(o.x,o.z)+o.flattern*(.05+.015*sin(t*36)),o.z)
  }
  function closeTo(o,q){return dist(o.x-q.x,o.z-q.z)}
  const games=[];
@@ -479,7 +479,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
   }
   for(let o of folk){
    if(!o.child&&!o.bird)acknowledge(o,dt);
-   if(o.bird)huhn(o,dt);else advance(o,dt);
+   if(o.bird)huhn(o,t,dt);else advance(o,dt);
    let d=dist(cam.position.x-o.x,cam.position.z-o.z);
    if(!o.bird)o.root.visible=d<(qualityLevel?44:72);
    if(d>(o.bird?34:qualityLevel?44:73))continue;
@@ -491,10 +491,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
    o.body.rotation.y=.105*w*sin(s)+.05*sin(p*1.5);
    o.body.rotation.z=.024*w*sin(s+.66)+.014*sin(p*.8);
    o.body.rotation.x=(o.child?.14:.066)*w+.043*g+.018*sin(p*2.7)-.14*kick;
-   if(o.bird){
-    o.body.position.y+=o.flattern*(.05+.015*sin(t*36));
-    for(const {wing,j} of o.fluegel){wing.rotation.z=j*o.flattern*(1.05+.75*sin(t*36));wing.scale.y=1+.7*o.flattern}
-   }
+   if(o.bird)for(const {wing,j} of o.fluegel){wing.rotation.z=j*o.flattern*(1.05+.75*sin(t*36));wing.scale.y=1+.7*o.flattern}
    if(o.eye){
     o.blink=Math.pow(Math.max(0,cos(p*1.65+.55*sin(.97*p)+.33*cos(.521*p))),390);
     o.eye.scale.y=1-.976*o.blink;
@@ -504,7 +501,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
    let look=dist(o.x-player.x,o.z-player.z),da=Math.atan2(player.x-o.x,player.z-o.z)-o.root.rotation.y;
    let attention=clamp(1.42-look*.251,0,1)*clamp(1.3+cos(da),0,1)*(1-g);
    o.head.rotation.y=(.147-.087*g)*sin(p*1.12)+.043*sin(p*2.25)+attention*clamp(Math.atan2(sin(da),cos(da)),-.84,.84);
-   o.head.rotation.x=o.bird?(1-w)*1.99*Math.pow(Math.max(0,sin(p*4)),3)+w*.17*sin(2*s):.05*sin(p*1.7)+g*(.064+.079*sin(p*5.3));
+   o.head.rotation.x=o.bird?(1-w)*(1-o.flattern)*1.99*Math.pow(Math.max(0,sin(p*4)),3)+w*.17*sin(2*s):.05*sin(p*1.7)+g*(.064+.079*sin(p*5.3));
    if(o.child)o.head.rotation.x+=(o.game.chase?0:.32)*(1-wave)-wave*.3;
    else if(!o.bird)o.head.rotation.x+=.12*rest+.14*wave*sin(6*o.wave);
    for(let l of o.limbs){
@@ -561,6 +558,6 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
   }
   return result
  }
- return {kinderInfo,dorfStatistik:()=>folk.filter(o=>!o.child).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner,o.hof?[o.hof.x,o.hof.z]:null,o.flucht>0]),mehrLeben:init,belebeDorf:animate,passantenName:name,passantImWeg:(x,z)=>folk.some(o=>!o.bird&&dist(o.x-x,o.z-z)<o.r+.23)}
+ return {kinderInfo,dorfStatistik:()=>folk.filter(o=>!o.child).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner,o.hof?[o.hof.x,o.hof.z]:null,o.flattern>.5]),mehrLeben:init,belebeDorf:animate,passantenName:name,passantImWeg:(x,z)=>folk.some(o=>!o.bird&&dist(o.x-x,o.z-z)<o.r+.23)}
 })();
 

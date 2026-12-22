@@ -25,14 +25,14 @@ node tools/agent.js lauf ende --ki <kennung>
 
 Die Rangfolge im Lagebild ist verbindlich:
 
-- **Leitung:** rotes `main`, Eigentümer beantworten, angemeldete PRs prüfen und mergen, dann Pakete ausarbeiten, planen, Standort, Ziele.
+- **Leitung:** Beim Start vergibt das Werkzeug entweder einen angemeldeten PR zum Prüfen und Mergen oder die Planung. Planung: rotes `main`, Eigentümer beantworten, Vorschläge bewerten, Pakete ausarbeiten, planen, Standort, Ziele.
 - **Umsetzung:** rotes `main` reparieren, verwaiste Nacharbeit, verwaistes Paket, dann das nächste fertige Paket. Den Vorgang vergibt `lauf start`, der Umsetzer behält ihn bis zum Merge.
 
 Alle Regeln stehen in [docs/ZUSAMMENARBEIT.md](docs/ZUSAMMENARBEIT.md).
 
 ## Regeln, die immer gelten
 
-1. **Eine Leitung, mehrere Umsetzer.** Die Leitung arbeitet in höchstens einem Lauf. Umsetzer laufen gleichzeitig, jeder an einem eigenen Vorgang bis zum Merge. Das Werkzeug vergibt sie. Wer nichts bekommt, hört auf.
+1. **Eine Planung, mehrere Umsetzer und Prüfer.** Umsetzer laufen gleichzeitig, Prüfer auch, jeder an einem eigenen Vorgang oder PR. Nur geplant wird von höchstens einem Lauf. Das Werkzeug vergibt alles beim Start. Wer nichts bekommt, hört auf.
 2. **`main` ist live.** Nie direkt auf `main` pushen. Änderungen kommen nur über Pull Requests mit grünem CI hinein.
 3. **Kein Merge ohne Prüfung, keine Wartezeit danach.** Gemergt wird nur mit grünem CI und einer Freigabe der Leitung von Claude für den aktuellen Commit, bei PRs von Claude zusätzlich mit einer unabhängigen Gegenlesung. Liegt beides vor, wird sofort gemergt, auch bei `risiko:hoch` (E-016).
 4. **Der Eigentümer hat Vorrang.** Seine Issues und Kommentare werden vor allem anderen beantwortet und umgesetzt.
@@ -63,7 +63,7 @@ Claude arbeitet in beiden Rollen, jede mit ihrer eigenen geplanten Aufgabe. Nenn
 | `data/` | Erzeugte Daten: Geometrie, Kleidung, Köpfe, Kataster, Erzähldaten | Mehrere MB je Datei. Nie ganz lesen |
 | `assets/` | `textures/`, `audio/`, `fonts/` | Pfade vergibt `file()` in `src/welt.js` |
 | `vendor/` | three.js r160 | Nicht ändern |
-| `tests/` | `static/` und `unit/` (Sekunden), `e2e/` (Browser, rund 90 Sekunden) | [docs/TESTEN.md](docs/TESTEN.md) |
+| `tests/` | `static/` und `unit/` (Sekunden), `e2e/` (Browser, am Stück 11 bis 21 Minuten) | [docs/TESTEN.md](docs/TESTEN.md) |
 | `tools/` | `agent.js` (Zusammenarbeit), `schnappschuss.js` (Bilder aus dem Spiel), `dashboard.js` (Stand für den Leitstand des Eigentümers), `server.js` | |
 | `werkstatt/` | Erzeuger der Datendateien, Blender-Werkstatt für Modelle und Texturen, Offline-Export | [Bauanleitung](werkstatt/README.md), Ausgaben außerhalb des Repos |
 | `docs/` | Ziele, Grafik-Standard, Zusammenarbeit, Architektur, Testen, Einrichtung, Entscheidungen | |

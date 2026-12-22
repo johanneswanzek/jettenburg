@@ -78,11 +78,12 @@ const PAKET = (...dateien) => signiert(konfig.paketStandard.abschnitte.map(name 
 
 // ---------- Mehrere Umsetzer ----------
 const alsUmsetzer = (agent, kopie, lauf) => { const k = kopie(); return (args, ki = 'claude') => agent(args, { kopie: k, lauf, ki, rolle: 'umsetzung' }); };
+const mitParallel = (k, felder) => { fs.writeFileSync(path.join(k.wurzel, 'tools/agent.config.json'), JSON.stringify({ ...konfig, parallel: { ...konfig.parallel, ...felder } })); return k; };
 const ansprueche = (a, nummer) => L.leseAnsprueche(a.kommentare.filter(k => k.nummer === nummer).map(k => a.kommentarJson(k)), nummer, konfig);
 
 test('Umsetzer: gleichzeitig gestartet nimmt jeder ein anderes Paket, höchstens bis zur Obergrenze', () => mitWelt(async ({ a, kopie, agent }) => {
-  const max = konfig.parallel.umsetzer, pakete = Array.from({ length: max + 1 }, (_, i) => a.neuesIssue({ labels: ['bereit', 'ki:claude', 'prio:2'], body: PAKET('src/modul' + i + '.js', 'index.html') }));
-  const laeufe = await Promise.all(Array.from({ length: max + 1 }, (_, i) => alsUmsetzer(agent, kopie, 'lauf-' + i)('lauf start')));
+  const max = 4, pakete = Array.from({ length: max + 1 }, (_, i) => a.neuesIssue({ labels: ['bereit', 'ki:claude', 'prio:2'], body: PAKET('src/modul' + i + '.js', 'index.html') }));
+  const laeufe = await Promise.all(Array.from({ length: max + 1 }, (_, i) => alsUmsetzer(agent, () => mitParallel(kopie(), { umsetzer: max }), 'lauf-' + i)('lauf start')));
   assert.deepEqual(laeufe.map(r => r.status).sort(), [...Array(max).fill(0), 3], laeufe.map(r => r.stdout + r.stderr).join('\n'));
   const halter = pakete.flatMap(n => ansprueche(a, n).filter(x => x.zustand === 'aktiv'));
   assert.equal(halter.length, max);
@@ -92,10 +93,10 @@ test('Umsetzer: gleichzeitig gestartet nimmt jeder ein anderes Paket, höchstens
   assert.deepEqual([a.labels(uebrig).includes('bereit'), a.labels(uebrig).includes('in-arbeit')], [true, false], 'das übrige Paket bleibt im Vorrat');
 }));
 
-test('Umsetzer: zwei Pakete mit denselben Modulen laufen nie gleichzeitig, auch bei gleichzeitigem Start', () => mitWelt(async ({ a, kopie, agent }) => {
+for (const dateischutz of [true, false]) test('Umsetzer: zwei Pakete mit denselben Dateien starten gleichzeitig, ' + (dateischutz ? 'mit Dateischutz läuft nur eines' : 'ohne Dateischutz laufen beide'), () => mitWelt(async ({ a, kopie, agent }) => {
   for (const mehr of ['src/a.js', 'src/b.js']) a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET('src/alltag.js', mehr) });
-  const laeufe = await Promise.all(['a', 'b'].map(n => alsUmsetzer(agent, kopie, 'lauf-' + n)('lauf start')));
-  assert.deepEqual(laeufe.map(r => r.status).sort(), [0, 3], laeufe.map(r => r.stdout + r.stderr).join('\n'));
+  const laeufe = await Promise.all(['a', 'b'].map(n => alsUmsetzer(agent, () => mitParallel(kopie(), { dateischutz }), 'lauf-' + n)('lauf start')));
+  assert.deepEqual(laeufe.map(r => r.status).sort(), [0, dateischutz ? 3 : 0], laeufe.map(r => r.stdout + r.stderr).join('\n'));
 }));
 
 test('Umsetzer: ein Vorgang vom Bauen über die Nacharbeit bis zum Merge in derselben Sitzung', () => mitWelt(async ({ a, kopie, agent }) => {
@@ -122,6 +123,137 @@ test('Umsetzer: ein Vorgang vom Bauen über die Nacharbeit bis zum Merge in ders
   erwarte(await leitung(['pr', 'mergen', pr.nummer]), 0, /gemergt/);
   erwarte(await neu('lauf ende'), 0, /freigegeben/);
   assert.equal(zustand(), 'frei');
+}));
+
+// ---------- Mehrere Prüfer ----------
+const pruefungen = (a, nummer) => L.leseAnsprueche(a.kommentare.filter(k => k.nummer === nummer).map(k => a.kommentarJson(k)), nummer, konfig, 'leitung');
+const angemeldeterPr = (a, datei) => { const pr = a.neuerPr({ ki: 'claude', labels: ['ki:claude', 'review:claude'], dateien: [datei] }); a.gegenlesung(pr.nummer); return pr; };
+
+test('Prüfer: gleichzeitig gestartet prüft jeder einen anderen PR, der nächste Lauf plant, der übernächste endet', () => mitWelt(async ({ a, kopie, agent }) => {
+  const prs = [1, 2, 3].map(i => angemeldeterPr(a, 'src/p' + i + '.js').nummer), kopien = [0, 1, 2, 3, 4].map(() => kopie());
+  const start = i => agent('lauf start', { kopie: kopien[i], lauf: 'lauf-' + i });
+  const laeufe = await Promise.all([0, 1, 2].map(start));
+  for (const r of laeufe) erwarte(r, 0, /gehört dir zur Prüfung/);
+  assert.ok(laeufe.some(r => /Vor dem Prüfen: „Jettenburg · Claude-Leitung“ einmal anstoßen/.test(r.stdout)));
+  const halter = prs.flatMap(n => pruefungen(a, n).filter(x => x.zustand === 'aktiv'));
+  assert.deepEqual([halter.length, new Set(halter.map(h => h.lauf)).size, new Set(halter.map(h => h.nummer)).size], [3, 3, 3], 'kein PR ist doppelt vergeben');
+  assert.notEqual(a.sperre('claude')?.zustand, 'aktiv', 'Prüfer nehmen die Sperre der Planung nicht');
+  erwarte(await start(3), 0, /Sperre genommen/);
+  erwarte(await start(4), 3, /Kein PR wartet auf einen Prüfer/);
+}));
+
+test('Prüfer: vom Start bis zum Merge, ein zweites Urteil ist gesperrt, der Umsetzer wird danach angestoßen', () => mitWelt(async ({ a, kopie, agent }) => {
+  const pr = angemeldeterPr(a, 'src/tuer.js'), paket = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET('src/dach.js') }), k = kopie(), p = args => agent(args, { kopie: k, lauf: 'lauf-p' });
+  erwarte(await p('lauf start'), 0, new RegExp('DEIN AUFTRAG: PR #' + pr.nummer));
+  erwarte(await p('lauf start'), 1, /prüft schon PR/);
+  erwarte(await p('lauf puls'), 0);
+  erwarte(await agent(['pr', 'urteil', pr.nummer, '--freigabe', '--stand', pr.sha, '--text', 'Gut'], { kopie: kopie(), lauf: 'lauf-q' }), 1, /prüft gerade lauf-p/);
+  erwarte(await p(['pr', 'urteil', pr.nummer, '--freigabe', '--stand', pr.sha, '--text', 'Gut']), 0);
+  erwarte(await p(['pr', 'mergen', pr.nummer]), 0, /gemergt/);
+  erwarte(await p('lagebild'), 0, /nichts mehr zu tun/);
+  erwarte(await p('lauf ende'), 0, new RegExp('freigegeben[^]*Claude-Umsetzung“ einmal anstoßen \\(frei: #' + paket));
+  assert.equal(pruefungen(a, pr.nummer).at(-1).zustand, 'frei');
+}));
+
+test('Prüfer: Ein abgebrochener wird nach 45 Minuten ersetzt, und eine Frage des Eigentümers geht vor', () => mitWelt(async ({ a, kopie, agent }) => {
+  const pr = angemeldeterPr(a, 'src/tuer.js'), k = kopie();
+  erwarte(await agent('lauf start', { kopie: k, lauf: 'lauf-alt' }), 0);
+  const kommentar = a.kommentare.filter(x => x.nummer === pr.nummer && /arbeitet/.test(x.body)).at(-1);
+  kommentar.body = kommentar.body.replace(/(Letzter Puls \(UTC\) \| )[^|]+/, '$1' + vorMinuten(46) + ' ');
+  erwarte(await agent('lauf start', { kopie: kopie(), lauf: 'lauf-neu' }), 0, new RegExp('PR #' + pr.nummer + ' gehört dir zur Prüfung'));
+  erwarte(await agent('lauf puls', { kopie: k, lauf: 'lauf-alt' }), 3, /verloren/);
+  assert.deepEqual(pruefungen(a, pr.nummer).filter(x => x.zustand === 'aktiv').map(x => x.lauf), ['lauf-neu']);
+  angemeldeterPr(a, 'src/dach.js');
+  a.neuesIssue({ titel: 'Frage', body: 'Warum ist es dunkel?' });
+  erwarte(await agent('lauf start', { kopie: kopie(), lauf: 'lauf-plan' }), 0, /Sperre genommen[^]*Nicht selbst prüfen/);
+}));
+
+test('Planung: Wer nach der Suche nach einem PR eine frische Sperre findet, plant nicht', () => mitWelt(async ({ a, kopie, agent }) => {
+  const k = kopie(), langsam = agent('lauf start', { kopie: k, lauf: 'lauf-spaet' });
+  // Während der langsame Lauf sein Lagebild liest, nimmt ein anderer die Sperre.
+  a.beiAnfrage = r => { if (/state=closed/.test(r.pfad)) { a.setzeSperre('claude', { lauf: 'lauf-frueh', vorMinuten: 0 }); a.beiAnfrage = null; } };
+  erwarte(await langsam, 3, /geplant wird schon/);
+  assert.equal(a.sperre('claude').lauf, 'lauf-frueh');
+}));
+
+test('Prüfer: Unlesbare Ansprüche vergeben nichts, auch nicht zwischen Anspruch und Kontrolle', () => mitWelt(async ({ a, kopie, agent }) => {
+  const pr = angemeldeterPr(a, 'src/tuer.js'), muster = new RegExp('^/issues/' + pr.nummer + '/comments'), start = () => agent('lauf start', { kopie: kopie(), lauf: 'lauf-p' });
+  a.erzwinge('GET', muster, 500);
+  erwarte(await start(), 3, /ließ sich nicht lesen/);
+  a.erzwungen.length = 0;
+  a.beiAnfrage = r => { if (r.methode === 'POST' && r.pfad.includes('/' + pr.nummer + '/comments')) a.erzwinge('GET', muster, 500); };
+  erwarte(await start(), 3, /ließ sich nicht lesen/);
+  assert.deepEqual(pruefungen(a, pr.nummer), [], 'kein verwaister Anspruch bleibt zurück');
+}));
+
+test('Umsetzer: Ein abgegebenes Paket geht an die Leitung zurück, nicht an den nächsten Umsetzer', () => mitWelt(async ({ a, kopie, agent }) => {
+  const paket = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET('src/a.js') }), u = alsUmsetzer(agent, kopie, 'lauf-1');
+  erwarte(await u('lauf start'), 0);
+  erwarte(await u(['paket', 'abgeben', paket, '--grund', 'Datei fehlt']), 0);
+  assert.deepEqual(['bereit', 'in-arbeit', 'idee'].map(l => a.labels(paket).includes(l)), [false, false, true]);
+  erwarte(await alsUmsetzer(agent, kopie, 'lauf-2')('lauf start'), 3);
+  erwarte(await agent('lagebild', { kopie: kopie(), lauf: 'lauf-l' }), 0, new RegExp('Paket #' + paket + ' [^\\n]*gab ein Umsetzer zurück'));
+}));
+
+test('Prüfer: Ein freigegebener PR, der sich nicht mergen lässt, löst keine Kette von Läufen aus', () => mitWelt(async ({ a, kopie, agent }) => {
+  const pr = angemeldeterPr(a, 'src/tuer.js'), k = kopie(), p = args => agent(args, { kopie: k, lauf: 'lauf-p' });
+  a.setzeSperre('claude', { lauf: 'lauf-plan', vorMinuten: 1 });
+  erwarte(await p('lauf start'), 0);
+  const ohne = await p('lauf ende');
+  erwarte(ohne, 0);
+  assert.doesNotMatch(ohne.stdout, /Claude-Leitung“ einmal/, 'der eigene PR ohne Urteil');
+  erwarte(await p('lauf start'), 0);
+  erwarte(await p(['pr', 'urteil', pr.nummer, '--freigabe', '--stand', pr.sha, '--text', 'Gut']), 0);
+  const weiter = angemeldeterPr(a, 'src/dach.js');
+  const r = await p('lauf ende');
+  erwarte(r, 0, new RegExp('Claude-Leitung“ einmal anstoßen \\(ohne Prüfer: #' + weiter.nummer + '\\)'));
+}));
+
+test('Prüfer: Plant niemand, endet die Kette trotz fälliger Planung nach einem Lauf', () => mitWelt(async ({ a, kopie, agent }) => {
+  const pr = angemeldeterPr(a, 'src/tuer.js'), k = kopie(), p = args => agent(args, { kopie: k, lauf: 'lauf-p' });
+  erwarte(await p('lauf start'), 0, /gehört dir zur Prüfung/);
+  const ohne = await p('lauf ende');
+  assert.doesNotMatch(ohne.stdout, /Claude-Leitung“ einmal/, 'ohne Urteil bekäme der nächste Lauf wieder diesen PR');
+  erwarte(await p('lauf start'), 0);
+  erwarte(await p(['pr', 'urteil', pr.nummer, '--freigabe', '--stand', pr.sha, '--text', 'Gut']), 0);
+  erwarte(await p('lauf ende'), 0, /Planung steht an/);
+  // Der angestoßene Lauf plant wirklich, statt den freigegebenen PR noch einmal zu nehmen, und stößt sich nicht selbst an.
+  erwarte(await agent('lauf start', { kopie: k, lauf: 'lauf-q' }), 0, /Sperre genommen/);
+  assert.doesNotMatch((await agent('lauf ende', { kopie: k, lauf: 'lauf-q' })).stdout, /Claude-Leitung“ einmal/);
+}));
+
+test('Prüfer: Wer ohne Urteil endet, stößt auch für einen anderen liegenden PR niemanden an', () => mitWelt(async ({ a, kopie, agent }) => {
+  const prs = [angemeldeterPr(a, 'src/tuer.js'), angemeldeterPr(a, 'src/dach.js')], k = kopie(), p = args => agent(args, { kopie: k, lauf: 'lauf-p' });
+  a.setzeSperre('claude', { lauf: 'lauf-plan', vorMinuten: 1 });
+  erwarte(await p('lauf start'), 0, /gehört dir zur Prüfung/);
+  assert.doesNotMatch((await p('lauf ende')).stdout, /Claude-Leitung“ einmal/);
+  const start = await p('lauf start'), meiner = prs.find(x => start.stdout.includes('PR #' + x.nummer + ' gehört dir'));
+  erwarte(await p(['pr', 'urteil', meiner.nummer, '--aenderungen', '--text', 'Klemmt']), 0);
+  erwarte(await p('lauf ende'), 0, /Claude-Leitung“ einmal anstoßen \(ohne Prüfer/);
+}));
+
+test('Prüfer: Wird der PR während des Starts zurückgegeben, bekommt ihn niemand', () => mitWelt(async ({ a, kopie, agent }) => {
+  const pr = angemeldeterPr(a, 'src/tuer.js');
+  a.setzeSperre('claude', { lauf: 'lauf-plan', vorMinuten: 1 });
+  a.beiAnfrage = r => { if (r.methode === 'POST' && r.pfad.includes('/' + pr.nummer + '/comments')) { a.beiAnfrage = null; a.issues.get(pr.nummer).labels = ['ki:claude', 'aenderungen']; } };
+  erwarte(await agent('lauf start', { kopie: kopie(), lauf: 'lauf-p' }), 3);
+  assert.deepEqual(pruefungen(a, pr.nummer), []);
+}));
+
+test('Prüfer: Änderungswünsche geben den PR sofort frei, ohne lauf ende bekommt die Sitzung keinen Vorgang der Umsetzung', () => mitWelt(async ({ a, kopie, agent }) => {
+  const pr = angemeldeterPr(a, 'src/tuer.js'), k = kopie(), p = (args, mehr = {}) => agent(args, { kopie: k, lauf: 'lauf-p', ...mehr });
+  a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET('src/dach.js') });
+  erwarte(await p('lauf start'), 0);
+  erwarte(await p('lauf start', { rolle: 'umsetzung' }), 1, /prüft noch PR/);
+  erwarte(await p(['pr', 'urteil', pr.nummer, '--aenderungen', '--text', 'Klemmt']), 0);
+  assert.equal(pruefungen(a, pr.nummer).at(-1).zustand, 'frei');
+  erwarte(await p('lauf ende'), 0, /Claude-Leitung“ einmal anstoßen \(Planung steht an\)/);
+}));
+
+test('Umsetzer: Jeder nennt nach seinem Start den nächsten freien Vorgang, bis nichts mehr passt', () => mitWelt(async ({ a, kopie, agent }) => {
+  const [eins, zwei] = ['src/a.js', 'src/b.js'].map(d => a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET(d) }));
+  erwarte(await alsUmsetzer(agent, kopie, 'lauf-1')('lauf start'), 0, new RegExp('#' + eins + ' gehört dir[^]*Vor dem Bauen: .*einmal anstoßen \\(frei: #' + zwei));
+  erwarte(await alsUmsetzer(agent, kopie, 'lauf-2')('lauf start'), 0, new RegExp('#' + zwei + ' gehört dir[^]*Vor dem Bauen: .*nicht anstoßen'));
 }));
 
 test('Umsetzer: Ein verwaister Vorgang wird übernommen, der frühere Lauf erfährt es beim nächsten Puls', () => mitWelt(async ({ a, kopie, agent }) => {
@@ -399,13 +531,13 @@ test('pr mergen: Änderungswünsche per pr urteil sperren den PR bis zur neuen A
   erwarte(await agent(['pr', 'mergen', pr.nummer]), 1, /verlangt Änderungen/);
 }));
 
-test('pr mergen: ein PR, der nur Markdown ändert, gilt wie jeder andere (das CI-Gate bleibt der Job Tests)', () => mitWelt(async ({ a, agent }) => {
-  // ci.yml lässt bei reinen Markdown-PRs nur die Browser-Tests entfallen. Der Job Tests läuft und wird grün, das Werkzeug verlangt ihn wie immer.
+test('pr mergen: ein PR, der nur Markdown ändert, gilt wie jeder andere (das CI-Gate bleibt dasselbe)', () => mitWelt(async ({ a, agent }) => {
+  // ci.yml überspringt bei reinen Markdown-PRs nur die Schritte der Browser-Tests. Alle Jobs laufen und werden grün, das Werkzeug verlangt sie wie immer.
   const gut = a.neuerPr({ ki: 'chatgpt', dateien: ['README.md', 'docs/NEU.md'] });
   erwarte(await agent(['pr', 'mergen', gut.nummer]), 1, /Deine Freigabe fehlt/);
   a.urteil(gut.nummer);
   erwarte(await agent(['pr', 'mergen', gut.nummer]), 0, /gemergt/);
-  // Ohne grünen Job Tests ist auch ein Markdown-PR nicht mergebar.
+  // Ohne grüne Prüfungen ist auch ein Markdown-PR nicht mergebar.
   const ohne = a.neuerPr({ ki: 'chatgpt', dateien: ['README.md'], ci: 'uebersprungen' });
   a.urteil(ohne.nummer);
   erwarte(await agent(['pr', 'mergen', ohne.nummer]), 1, /CI ist keine/);
@@ -478,6 +610,24 @@ test('pr mergen, E-016: Jede Bedingung verhindert den Merge für sich, eine Able
   erwarte(await agent(['pr', 'mergen', prVonClaude(a).nummer]), 4, /PAUSE/);
   assert.deepEqual(schreibend(a), []);
   assert.deepEqual(a.merges, []);
+}));
+
+test('pr mergen: ein roter oder fehlender Browser-Teil sperrt den Merge', () => mitWelt(async ({ a, agent }) => {
+  // Die Namen stehen hier ausgeschrieben: Fehlt einer in ciPruefungen, fällt es auf.
+  for (const teil of ['Browser-Tests (1/3)', 'Browser-Tests (2/3)', 'Browser-Tests (3/3)'])
+    for (const [ergebnis, muster] of [['rot', /CI ist rot/], [null, /CI ist keine/], ['abgebrochen', /CI ist keine/], ['laeuft', /CI ist laeuft/]]) {
+      const pr = prVonClaude(a);
+      a.setzePruefung(pr.sha, teil, ergebnis);
+      erwarte(await agent(['pr', 'mergen', pr.nummer]), 1, muster);
+      assert.equal(a.issues.get(pr.nummer).state, 'open', teil + ': ' + ergebnis);
+    }
+  assert.deepEqual(a.merges, []);
+  // Gegenprobe: Ist derselbe Teil grün statt rot, geht der PR durch.
+  const pr = prVonClaude(a);
+  a.setzePruefung(pr.sha, 'Browser-Tests (2/3)', 'rot');
+  erwarte(await agent(['pr', 'mergen', pr.nummer]), 1, /CI ist rot/);
+  a.setzePruefung(pr.sha, 'Browser-Tests (2/3)', 'gruen');
+  erwarte(await agent(['pr', 'mergen', pr.nummer]), 0, /gemergt/);
 }));
 
 // Führt tue einmal aus, unmittelbar bevor das Werkzeug den PR zum zweiten Mal liest.
@@ -823,6 +973,8 @@ test('entscheidung: nummeriert fortlaufend und trägt unter der Marke ein', () =
 }));
 
 // ---------- Arbeitspakete ----------
+// Was ein Paket zusätzlich zum Mindestmaß braucht, um bereit zu werden (paketReife).
+const GEPRUEFT = 'Geprüft: main 1a2b3c4, Probelesung ohne offene Frage\n\n', ABNAHME = ['Eins', 'Zwei', 'Drei'].map(n => '- [ ] ' + n + '. Beleg: Test.').join('\n');
 test('paket neu: unbekannter Bereich oder unbekannte KI bricht mit Exit 1 ab, ohne ein Issue anzulegen', () => mitWelt(async ({ a, agent }) => {
   const vorher = a.issues.size;
   erwarte(await agent(['paket', 'neu', 'Stall', '--text', 'x', '--bereich', 'technik,unsinn']), 1, /Unbekannte Labels: bereich:unsinn\. Erlaubt: siehe labels in tools\/agent\.config\.json/);
@@ -836,7 +988,7 @@ test('paket neu: unbekannter Bereich oder unbekannte KI bricht mit Exit 1 ab, oh
 
 test('paket neu: Labels, Vorgaben und Signatur eines gültigen Pakets', () => mitWelt(async ({ a, agent }) => {
   const text = 'Ein Stall.\n\n' + ['## Ziel', '## Ausgangslage', '## Umsetzung', '## Abnahme', '## Tests', '## Nicht Teil des Pakets', '## Umsetzer']
-    .map(k => k + '\n' + (k === '## Abnahme' ? '- [ ] Eins\n- [ ] Zwei\n- [ ] Drei' : k === '## Umsetzer' ? 'umsetzer' : 'Der Stall steht in `src/stall.js` und ist ' + 'ausführlich beschrieben. '.repeat(14))).join('\n\n');
+    .map(k => k + '\n' + (k === '## Abnahme' ? ABNAHME : k === '## Umsetzer' ? 'umsetzer' : (k === '## Ausgangslage' ? GEPRUEFT : '') + 'Der Stall steht in `tools/agent.js` und ist ' + 'ausführlich beschrieben. '.repeat(14))).join('\n\n');
   erwarte(await agent(['paket', 'neu', 'Stall bauen', '--text', text, '--fuer', 'chatgpt', '--bereich', 'technik,test', '--prio', '1']), 0, /Paket #3 angelegt \(bereit, prio:1, ki:chatgpt, bereich:technik, bereich:test\)/);
   assert.deepEqual(a.labels(3), ['bereit', 'prio:1', 'ki:chatgpt', 'bereich:technik', 'bereich:test']);
   assert.equal(a.issues.get(3).title, 'Stall bauen');
@@ -847,7 +999,7 @@ test('paket neu: Labels, Vorgaben und Signatur eines gültigen Pakets', () => mi
 
 // Ein Pakettext, der dem Mindestmaß genügt. Mit saetze = 1 ist er in der Form gültig, aber zu kurz.
 const paketText = (saetze = 14) => ['Ziel', 'Ausgangslage', 'Umsetzung', 'Abnahme', 'Tests', 'Nicht Teil des Pakets', 'Umsetzer']
-  .map(k => '## ' + k + '\n\n' + (k === 'Abnahme' ? '- [ ] Eins\n- [ ] Zwei\n- [ ] Drei' : k === 'Umsetzer' ? 'umsetzer' : 'Der Stall steht in `src/stall.js`.' + ' Er ist ausführlich beschrieben.'.repeat(saetze))).join('\n\n');
+  .map(k => '## ' + k + '\n\n' + (k === 'Abnahme' ? ABNAHME : k === 'Umsetzer' ? 'umsetzer' : (k === 'Ausgangslage' ? GEPRUEFT : '') + 'Der Stall steht in `tools/agent.js`.' + ' Er ist ausführlich beschrieben.'.repeat(saetze))).join('\n\n');
 const WORTLAUT = '## Wortlaut des Eigentümers';
 
 test('paket ausarbeiten bewahrt Original auch beim zweiten Durchgang', () => mitWelt(async ({ a, agent }) => {
@@ -862,6 +1014,22 @@ test('paket ausarbeiten bewahrt Original auch beim zweiten Durchgang', () => mit
   erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', soll.replace('> Genau so.', '> Oder anders.')]), 0, /Der Wortlaut des Eigentümers steht als Zitat im Text/);
   assert.equal(a.issues.get(nummer).body, soll);
   assert.ok(a.labels(nummer).includes('eigentuemer'));
+}));
+
+test('Bereit wird nur ein reifes Paket, eine Idee darf unfertig bleiben', () => mitWelt(async ({ a, agent }) => {
+  const roh = paketText().replace(GEPRUEFT, ''), nummer = a.neuesIssue({ titel: 'Brunnen', labels: ['idee'], body: signiert('x', 'claude') });
+  erwarte(await agent(['paket', 'neu', 'Brunnen', '--text', roh]), 1, /Kein Paket angelegt[\s\S]*Geprüft: main/);
+  erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', roh, '--bereit']), 1, /Nichts geändert[\s\S]*Geprüft: main/);
+  assert.deepEqual(schreibend(a), []);
+  erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', roh]), 0, /ausgearbeitet/);
+  assert.deepEqual(a.labels(nummer), ['idee'], 'ohne --bereit genügt das Mindestmaß');
+  // Ein bereites Paket kann ein Umsetzer jederzeit bekommen, ein begonnenes hat er schon: Hier gilt der Maßstab auch ohne --bereit.
+  const begonnen = a.neuesIssue({ titel: 'Tor', labels: ['in-arbeit'], body: signiert('x', 'claude') });
+  erwarte(await agent(['paket', 'ausarbeiten', String(begonnen), '--text', roh]), 1, /Geprüft: main/);
+  const bereit = a.neuesIssue({ titel: 'Hof', labels: ['bereit'], body: signiert('x', 'claude') });
+  erwarte(await agent(['paket', 'ausarbeiten', String(bereit), '--text', roh]), 1, /Geprüft: main/);
+  erwarte(await agent(['paket', 'ausarbeiten', String(bereit), '--text', paketText().replaceAll('`tools/agent.js`', '`tools/gibt-es-nicht.js`')]), 1, /nennt `tools\/gibt-es-nicht\.js`, das es auf diesem Stand nicht gibt/);
+  assert.equal(a.issues.get(bereit).body, signiert('x', 'claude'));
 }));
 
 test('Zitate füllen keine Mindestlänge', () => mitWelt(async ({ a, agent }) => {
