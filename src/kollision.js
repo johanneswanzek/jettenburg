@@ -1,4 +1,5 @@
 'use strict';
+// Kollision als reine Funktionen ohne DOM und three.js (auch im Unit-Test geladen): Weltgrenzen, Häuser, gedrehte Rechtecke, Schritt der Spielfigur. Wichtige Namen: GRENZEN, inDerWelt, baueHausTest, trifftRechteck, trifft, schritt.
 // Kollision als reine Rechnung über Daten, ohne DOM und three.js. tests/unit/kollision.test.js lädt dieselbe Datei in Node.
 // Begehbar ist die Welt zwischen diesen Grenzen: West, Ost, Nord, Süd.
 const GRENZEN=[-224,228,-184,347];
