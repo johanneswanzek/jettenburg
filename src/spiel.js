@@ -2,7 +2,8 @@
 const anfang={x:-36,z:-14,yaw:-.88,pitch:0},player={...anfang},keys={},vel=new T.Vector2(),pad=new T.Vector2();
 let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,nextTalk=0,tipEnd=0,silent=false;
 // Solange der Spieler am Wirtstisch sitzt: weg von 0 (steht) bis 1 (sitzt), auf (steht gerade auf), gehoert (Bank hat geknarrt).
-let sitz=null,bankToene=0;
+// impulsVerbraucht: Der Gehimpuls zum Aufstehen bewegt die Figur nicht. Erst nach dem Loslassen zählt der nächste.
+let sitz=null,bankToene=0,impulsVerbraucht=false;
 let factor=1,fps=60,measure=0,frames=0,good=0,lastShadow=[999,999],suppressLock=false,lockRequested=false;
 if(mobile)document.body.classList.add('finger');
 const audio={},tracks={};
@@ -301,9 +302,11 @@ function sitzen(dt){
 }
 function move(dt){
  const s=sin(player.yaw),c=cos(player.yaw);
- const ax=+!!(keys.KeyD||keys.ArrowRight)-!!(keys.KeyA||keys.ArrowLeft)+pad.x,az=+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown)-pad.y;
+ let ax=+!!(keys.KeyD||keys.ArrowRight)-!!(keys.KeyA||keys.ArrowLeft)+pad.x,az=+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown)-pad.y;
+ const impuls=Math.hypot(ax,az)>.3;
+ if(!impuls)impulsVerbraucht=false;else if(sitz){impulsVerbraucht=true;aufstehen()}
+ if(impulsVerbraucht)ax=az=0;
  if(sitz){
-  if(Math.hypot(ax,az)>.3)aufstehen();
   sitzen(dt)
  }else{
   let speed=keys.ShiftLeft||keys.ShiftRight||pad.length()>.91?4.65:2.38;

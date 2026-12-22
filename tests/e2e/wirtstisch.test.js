@@ -87,10 +87,14 @@ test('hinsetzen, umsehen und auf zwei Wegen aufstehen, wiederholt', async () => 
 
   await setzDich();
   await page.keyboard.down('KeyS');
-  await sitzt(false);
-  await page.keyboard.up('KeyS');
   await steht();
-  assert.deepEqual(await fest(), vorher, 'nach dem Gehimpuls');
+  await bilder(5);
+  assert.deepEqual(await fest(), vorher, 'der Gehimpuls zum Aufstehen ist verbraucht, auch wenn die Taste gedrückt bleibt');
+  await page.keyboard.up('KeyS');
+  await bilder(2);
+  await page.keyboard.down('KeyS');
+  await page.waitForFunction(a => Math.hypot(jettenburg.zustand().x - a.x, jettenburg.zustand().z - a.z) > .1, vorher);
+  await page.keyboard.up('KeyS');
   assert.equal(await bankTon(), toene + 2);
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
