@@ -134,7 +134,7 @@ function flush(){
   let m=new T.InstancedMesh(geo,mat,data.length);
   for(let i=0;i<data.length;i++){m.setMatrixAt(i,data[i][0]);m.setColorAt(i,data[i][1])}
   m.castShadow=region!=='far'&&region!=='meadow'&&region!=='horizon';m.receiveShadow=true;m.computeBoundingSphere();scene.add(m);
-  if(mat===leaf)m.customDepthMaterial=laubSchatten;
+  if(mat.userData.laub)m.customDepthMaterial=laubSchatten;
   let cutoff=geo.userData.range||({far:205,tree:185,trim:70,stud:112,detail:45}[region])||(region==='meadow'?56:(region==='leaf'?89:0));
   if(cutoff){
    const blocks=new Map();
@@ -351,13 +351,11 @@ const LAUBKANTE='{vec3 kante=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosit
 const laubzweige=tex('laub_zweige');laubzweige.wrapS=laubzweige.wrapT=T.ClampToEdgeWrapping;
 // Kronen, Sträucher und Ranken teilen sich die Zweigkarte. wind: Ausschlag in Metern.
 function laubstoff(wind){
- const m=new T.MeshLambertMaterial({map:laubzweige,side:T.DoubleSide,alphaTest:.4});m.color.setRGB(1.55,1.62,1.75);
+ const m=new T.MeshLambertMaterial({map:laubzweige,side:T.DoubleSide,alphaTest:.4});m.color.setRGB(1.55,1.62,1.75);m.userData.laub=true;
  winds(m,wind);const weht=m.onBeforeCompile;
  m.onBeforeCompile=s=>{weht(s);
   s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n objectNormal=normalize(vec3(0.,1.,0.)+objectNormal*.3);');
-  s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal*=faceDirection;\n#endif')
-  // Blätter lassen Sonne durch: Auch die abgewandte Seite der Krone leuchtet noch.
-  .replace('#include <lights_lambert_pars_fragment>',T.ShaderChunk.lights_lambert_pars_fragment.replace('saturate( dot( geometryNormal, directLight.direction ) )','saturate( dot( geometryNormal, directLight.direction )*.68+.32 )'));
+  s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal*=faceDirection;\n#endif');
   laubkarte(s);s.fragmentShader=s.fragmentShader.replace(LAUBSCHNITT,LAUBKANTE+LAUBSCHNITT)};
  m.customProgramCacheKey=()=>'laub'+wind;return m
 }

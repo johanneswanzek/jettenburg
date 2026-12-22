@@ -25,8 +25,8 @@ window.jettenburg={
   baeume:()=>{let nah=0,fern=0,amOchsen=0,staemme=0,summe=0,schattenPasst=true,kartenTiefe=0;const m4=new T.Matrix4(),ort=V(0,0,0),hoch=V(0,0,0);
     scene.traverse(m=>{if(!m.isInstancedMesh)return;const n=m.instanceMatrix.count;
       if(m.geometry===assets.baum[0][0])staemme+=n;
+      if(m.material.userData.laub&&m.customDepthMaterial!==laubSchatten)schattenPasst=false;
       if(m.material!==leaf)return;
-      if(m.customDepthMaterial!==laubSchatten)schattenPasst=false;
       for(let i=0;i<n;i++){m.getMatrixAt(i,m4);const e=m4.elements;kartenTiefe=Math.max(kartenTiefe,Math.abs(Math.hypot(e[4],e[5],e[6])-Math.hypot(e[8],e[9],e[10])))}
       if(!leaves.includes(m)){fern+=n;return}
       nah+=n;for(let i=0;i<n;i++){m.getMatrixAt(i,m4);ort.setFromMatrixPosition(m4);hoch.setFromMatrixColumn(m4,1).normalize();
