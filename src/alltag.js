@@ -78,10 +78,13 @@ function alltag(){
  for(let pts of KAT.streams)for(let i=1;i<pts.length;i++){
   const [a,b]=pts[i-1],[u,v]=pts[i];
   let d=dist(a-u,b-v),n=Math.ceil(d/.7);
+  // Am Knick gehört das Wasser beiden Abschnitten: ein einziges Stück, um den halben Winkel gedreht und so lang, dass außen keine Lücke bleibt.
+  const weiter=pts[i+1],winkel=weiter?Math.atan2(weiter[0]-u,weiter[1]-v)-Math.atan2(u-a,v-b):0,knick=Math.atan2(sin(winkel),cos(winkel))/2;
   for(let j=0;j<=n;j++){
    let x=a+(u-a)*j/n,z=b+(v-b)*j/n;
    here(x,H(x,z),z,Math.atan2(u-a,v-b),()=>{
-    box(wasserGlanz,0xffffff,0,.012,0,1.574,.086,.914);
+    const dreh=j===n?knick:0;
+    if(j||i===1)box(wasserGlanz,0xffffff,0,.012,0,1.574,.086,.914+1.574*Math.tan(Math.abs(dreh)/2),0,dreh);
     for(let k of [-1,1]){
      draw(round,rubble,pick([0x998e6d,0xcac2a9,0x9b9976]),k*range(.762,1.062),.033,0,.338,range(.12,.246),.441,.127,rand(),.075);
      for(let q=0;q<4;q++)draw(rock,stone,0xaaa783,k*range(.63,1.21),.074,range(-.34,.34),.091,.082,.107,rand(),rand(),.44);

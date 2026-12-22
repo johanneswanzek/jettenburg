@@ -57,3 +57,26 @@ test('Sonnenglanz im Wasser folgt dem Lichtwechsel', async () => {
     assert.deepEqual(spiel.protokoll.fehler, []);
   } finally { await spiel.schliessen(); }
 });
+
+test('Hollbach: kein Wasserstück liegt doppelt, und der übersetzte Shader liest die Richtung der Sonne', async () => {
+  const spiel = await oeffneSpiel({ breite: 640, hoehe: 360 });
+  try {
+    await spiel.betreten();
+    const { stuecke, doppelt, liest } = await spiel.page.evaluate(() => {
+      const orte = [], m4 = new THREE.Matrix4();
+      scene.traverse(m => {
+        if (!m.isInstancedMesh || m.material !== wasserGlanz) return;
+        for (let i = 0; i < m.instanceMatrix.count; i++) { m.getMatrixAt(i, m4); orte.push([m4.elements[12], m4.elements[14]]); }
+      });
+      const doppelt = orte.filter(([x, z], i) => orte.some(([u, v], j) => j < i && Math.hypot(x - u, z - v) < .05));
+      // Eine Uniform, die der Shader nicht benutzt, wirft der Übersetzer weg. Steht sie hier, hängt das Bild von ihr ab.
+      renderer.compile(scene, cam);
+      const liest = 'sonneRichtung' in renderer.properties.get(wasserGlanz).currentProgram.getUniforms().map;
+      return { stuecke: orte.length, doppelt, liest };
+    });
+    assert.ok(stuecke > 50, 'der Bach ist gebaut: ' + stuecke);
+    assert.deepEqual(doppelt, [], 'zwei Wasserstücke am selben Ort flimmern gegeneinander');
+    assert.ok(liest, 'der Sonnenglanz im Wasser hängt an sonneRichtung');
+    assert.deepEqual(spiel.protokoll.fehler, []);
+  } finally { await spiel.schliessen(); }
+});
