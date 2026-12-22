@@ -291,6 +291,25 @@ test('Blickrichtung bleibt nach dem Betreten und nach jeder Rückkehr aus der Pa
   } finally { await eigen.schliessen(); }
 });
 
+test('Kirchhecke steht frei vor dem Sockel, das übrige Dorf bleibt gleich', async () => {
+  const { page, protokoll } = spiel;
+  const h = await page.evaluate(() => jettenburg.kirchhecke());
+  assert.equal(h.gruppen, 1);
+  assert.equal(h.netze, 2, 'Holz und Laub, je ein Zeichenaufruf');
+  assert.equal(h.schatten, true);
+  assert.equal(h.imSockel, 0, 'kein Punkt im Kirchensockel');
+  assert.ok(h.naechstesV <= -3.9, 'Abstand zur Längsseite: ' + h.naechstesV);
+  assert.ok(h.ueberstand <= .08, 'der Weg bleibt frei: ' + h.ueberstand);
+  assert.ok(h.fuesse.length >= 12 && h.fuesse.every(y => y >= -.08 && y <= -.02), 'Füße im Boden: ' + h.fuesse);
+  // Gemessen auf main vor der Hecke. Weicht der Nachbarstrauch ab, hat sich die gemeinsame Zufallsfolge verschoben und mit ihr das Dorf.
+  const vorher = [[-10.067227, .214742, 8.29], [-10.491018, -.429919, 8.538276], [-10.195553, -.00849, 8.01142]];
+  assert.equal(h.nachbar.length, 3);
+  h.nachbar.forEach((mitte, i) => mitte.forEach((wert, k) => assert.ok(Math.abs(wert - vorher[i][k]) < .001, 'Karte ' + i + ': ' + mitte + ' statt ' + vorher[i])));
+  // Die Gesamtzahl weicht im CI ab (623 statt 626), Ursache offen. Deshalb nur die Standorte der Hecke.
+  assert.equal(h.hindernisse, 0, 'kein Hindernis an den Standorten der Hecke');
+  assert.deepEqual(protokoll.fehler, []);
+});
+
 test('Testschnittstelle liefert einfache Daten', async () => {
   const d = await spiel.page.evaluate(() => JSON.parse(JSON.stringify({ z: jettenburg.zustand(), p: jettenburg.personen(), a: jettenburg.auftraege(), o: jettenburg.orte(), b: jettenburg.bachsteine() })));
   assert.equal(typeof d.z.stage, 'number');
@@ -332,25 +351,6 @@ test('Baumkronen: Zweige zeigen nach außen, am Ochsen stehen volle Kronen', asy
   assert.ok(b.staemme >= 3, 'Stämme: ' + b.staemme);
   assert.ok(b.nah >= 20000 && b.nah <= 31000, 'Nah-Laubkarten: ' + b.nah);
   assert.ok(b.fern > 0, 'Fern-Laubkarten: ' + b.fern);
-  assert.deepEqual(protokoll.fehler, []);
-});
-
-test('Kirchhecke steht frei vor dem Sockel, das übrige Dorf bleibt gleich', async () => {
-  const { page, protokoll } = spiel;
-  const h = await page.evaluate(() => jettenburg.kirchhecke());
-  assert.equal(h.gruppen, 1);
-  assert.equal(h.netze, 2, 'Holz und Laub, je ein Zeichenaufruf');
-  assert.equal(h.schatten, true);
-  assert.equal(h.imSockel, 0, 'kein Punkt im Kirchensockel');
-  assert.ok(h.naechstesV <= -3.9, 'Abstand zur Längsseite: ' + h.naechstesV);
-  assert.ok(h.ueberstand <= .08, 'der Weg bleibt frei: ' + h.ueberstand);
-  assert.ok(h.fuesse.length >= 12 && h.fuesse.every(y => y >= -.08 && y <= -.02), 'Füße im Boden: ' + h.fuesse);
-  // Gemessen auf main vor der Hecke. Weicht der Nachbarstrauch ab, hat sich die gemeinsame Zufallsfolge verschoben und mit ihr das Dorf.
-  const vorher = [[-10.067227, .214742, 8.29], [-10.491018, -.429919, 8.538276], [-10.195553, -.00849, 8.01142]];
-  assert.equal(h.nachbar.length, 3);
-  h.nachbar.forEach((mitte, i) => mitte.forEach((wert, k) => assert.ok(Math.abs(wert - vorher[i][k]) < .001, 'Karte ' + i + ': ' + mitte + ' statt ' + vorher[i])));
-  // Die Gesamtzahl weicht im CI ab (623 statt 626), Ursache offen. Deshalb nur die Standorte der Hecke.
-  assert.equal(h.hindernisse, 0, 'kein Hindernis an den Standorten der Hecke');
   assert.deepEqual(protokoll.fehler, []);
 });
 
