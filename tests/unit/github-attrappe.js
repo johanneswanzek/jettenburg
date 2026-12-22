@@ -17,7 +17,7 @@ const blobKennung = text => kennung('blob ' + Buffer.byteLength(text) + '\0' + t
 const seite = (liste, q) => { const n = Number(q.get('per_page')) || 30, s = Number(q.get('page')) || 1; return liste.slice((s - 1) * n, s * n); };
 const signiert = (text, ki) => text + '\n\n— 🤖 ' + konfig.kis[ki].name;
 
-const LOGBUCH = ['# Logbuch', '', konfig.logbuchMarke, '', '### 2026-01-01 00:00 UTC · Claude → ChatGPT · Alter Eintrag', '', 'Ältester Text.', ''].join('\n');
+const LOGBUCH = ['# Logbuch', '', '## Logbuch (neueste Einträge zuerst)', '', '### 2026-01-01 00:00 UTC · Claude → ChatGPT · Alter Eintrag', '', 'Ältester Text.', ''].join('\n');
 const ENTSCHEIDUNGEN = ['# Entscheidungen', '', konfig.entscheidungsMarke, '', '### E-004 · 2026-01-01 · Alt', '', 'Text.', ''].join('\n');
 
 // Die Endpunkte: [Methode, Muster auf dem Pfad hinter repos/<eigentümer>/<repo>, Antwort]. Antwort: [Statuscode, JSON oder null].

@@ -14,7 +14,7 @@ Closes #
 
 ## Risiko
 
-Niedrig, mittel oder hoch, mit einem Satz Begründung. Bei „hoch“ das Label `risiko:hoch` setzen: Dann gilt die längere Wartezeit, und `--notfall` ist ausgeschlossen (`docs/ZUSAMMENARBEIT.md`, Abschnitt 5). Berührt der PR CI, Merge-Regeln oder Auslieferung, setzt `pr anmelden` das Label von selbst.
+Niedrig, mittel oder hoch, mit einem Satz Begründung. Bei „hoch“ das Label `risiko:hoch` setzen: Dann liest die Leitung jede Zeile (`docs/ZUSAMMENARBEIT.md`, Abschnitt 5). Berührt der PR CI, Merge-Regeln oder Auslieferung, setzt `pr anmelden` das Label von selbst.
 
 ## Hinweise fürs Review
 

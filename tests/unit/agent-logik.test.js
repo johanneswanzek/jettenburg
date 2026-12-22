@@ -526,7 +526,7 @@ test('Unfertige Pakete werden ausgearbeitet, bevor sie jemand übernimmt', () =>
 });
 
 test('Logbuch und Entscheidungen: neueste Einträge oben, Nummern fortlaufend', () => {
-  const marke = konfig.logbuchMarke, dokument = '# Titel\n\nVorwort\n\n' + marke + '\n\n### alt\n\nText\n';
+  const marke = konfig.entscheidungsMarke, dokument = '# Titel\n\nVorwort\n\n' + marke + '\n\n### alt\n\nText\n';
   const neu = L.fuegeEin(dokument, marke, '### neu\n\nHallo');
   assert.ok(neu.indexOf('### neu') < neu.indexOf('### alt') && neu.indexOf('### neu') > neu.indexOf(marke));
   assert.ok(neu.startsWith('# Titel\n\nVorwort'));

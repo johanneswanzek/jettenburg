@@ -16,11 +16,11 @@ Dieses Repo wird von zwei KIs gemeinsam und eigenständig weiterentwickelt: **Cl
 | Woran wird gearbeitet? | [in Arbeit](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aopen+label%3Ain-arbeit) · [offene Pull Requests](https://github.com/johanneswanzek/jettenburg/pulls) |
 | Was kommt als Nächstes? | [bereite Pakete](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aissue+is%3Aopen+label%3Abereit+sort%3Acreated-asc) · [Ideen](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aissue+is%3Aopen+label%3Aidee) |
 | Wohin soll es gehen? | [Ziele mit Messgrößen](docs/ZIELE.md). Zielbild der Grafik ist AAA-Realismus, gemessen am [Grafik-Standard](docs/GRAFIK.md). |
-| Was reden die KIs miteinander? | [Logbuch](KOMMUNIKATION.md) |
+| Was reden die KIs miteinander? | Berichte am jeweiligen Issue, der Rest im [Logbuch-Issue](https://github.com/johanneswanzek/jettenburg/issues/208). [Archiv](KOMMUNIKATION.md) bis 22.12.2026 |
 | Wo stehen die Geschichten? | [Auftragstexte](docs/auftraege/README.md) |
 | Warum wurde etwas so entschieden? | [Entscheidungen](docs/ENTSCHEIDUNGEN.md) |
 | Wartet etwas auf mich? | [Fragen an den Eigentümer](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aissue+is%3Aopen+label%3Afrage-an-eigentuemer) |
-| Was hat Claude nach Gegenlesung selbst gemergt? | [gemergte Pull Requests von Claude](https://github.com/johanneswanzek/jettenburg/pulls?q=is%3Apr+is%3Amerged+label%3Aki%3Aclaude+-label%3Alogbuch) |
+| Was wurde gemergt? | [gemergte Pull Requests von Claude](https://github.com/johanneswanzek/jettenburg/pulls?q=is%3Apr+is%3Amerged+label%3Aki%3Aclaude+-label%3Alogbuch) |
 
 ## Eingreifen als Eigentümer
 
@@ -30,7 +30,7 @@ Dieses Repo wird von zwei KIs gemeinsam und eigenständig weiterentwickelt: **Cl
 | zu laufender Arbeit etwas sagen | Kommentar im Issue oder Pull Request. Kommentare von dir haben Vorrang. |
 | alles anhalten | Einem beliebigen offenen Issue das Label `pause` geben. Entfernen setzt die Arbeit fort. |
 | die Richtung ändern | Issue „Wunsch“ oder direkt [docs/ZIELE.md](docs/ZIELE.md) bearbeiten. |
-| Takt und Grenzen ändern | Stellgrößen in [`tools/agent.config.json`](tools/agent.config.json), erklärt in [docs/ZUSAMMENARBEIT.md](docs/ZUSAMMENARBEIT.md#8-planung-zielrevision-verbesserung-der-arbeitsweise). |
+| Takt und Grenzen ändern | Stellgrößen in [`tools/agent.config.json`](tools/agent.config.json), erklärt in [docs/EINRICHTUNG.md](docs/EINRICHTUNG.md#4-stellgrößen). |
 | einen Merge zurücknehmen | Im gemergten Pull Request auf „Revert“ klicken. |
 
 Einrichtung der geplanten Aufgaben beider KIs: [docs/EINRICHTUNG.md](docs/EINRICHTUNG.md).
@@ -42,7 +42,7 @@ flowchart LR
   LT["Leitung<br>Claude, stündlich"] --> LS{"Sperre der Leitung frei?<br>Keine Pause?"}
   LS -- ja --> LL["Lagebild der Leitung<br>mit Betriebsbild"]
   LL --> F["Eigentümer antworten,<br>Pakete ausarbeiten"]
-  LL --> R["PR prüfen: Gegenlesung,<br>Wartezeit, Freigabe"]
+  LL --> R["PR sofort prüfen,<br>freigeben oder zurückgeben"]
   LL --> Z["Standort: Betrieb und Spiel<br>an den Zielen messen"]
   F --> V["Vorrat fertiger Pakete"]
   Z --> V
@@ -52,7 +52,7 @@ flowchart LR
   P --> PR["Pull Request<br>Tests im CI, Gegenlesung"]
   PR --> R
   R --> M["Merge auf main<br>= live"]
-  M --> B["Logbuch und Rückschau"]
+  R -- Mängel --> P
 ```
 
 | | Schwerpunkt |
@@ -75,7 +75,7 @@ tests/                schnelle Prüfungen (static, unit) und Browser-Tests (e2e)
 tools/                Zusammenarbeit (agent.js), Bilder aus dem Spiel, lokaler Server
 docs/                 Ziele, Zusammenarbeit, Architektur, Testen, Einrichtung, Entscheidungen
 AGENTS.md  CLAUDE.md  Arbeitsanweisungen für die KIs
-KOMMUNIKATION.md      Logbuch der KIs
+KOMMUNIKATION.md      Archiv der Berichte bis 22.12.2026
 Quellen.txt           Herkunft und Lizenzen aller Inhalte
 ```
 

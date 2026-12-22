@@ -121,7 +121,6 @@ test('CI, Werkzeug und Claude-Konfiguration passen zusammen', () => {
   for (const name of konfig.ciPruefungen) assert.ok(ci.includes('name: ' + name), 'ci.yml enthält keinen Job mit dem Namen ' + name + ' (tools/agent.config.json, ciPruefungen)');
   assert.match(ci, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/, 'auf main darf kein Lauf abgebrochen werden, sonst bleibt ein roter Stand unbemerkt');
   assert.match(ci, /github\.event_name \}\}" != "pull_request"/, 'auf main laufen die Browser-Tests immer');
-  assert.ok(lies('KOMMUNIKATION.md').includes('\n' + konfig.logbuchMarke + '\n'), 'KOMMUNIKATION.md: Marke für neue Einträge fehlt (tools/agent.config.json, logbuchMarke)');
   assert.ok(lies('docs/ENTSCHEIDUNGEN.md').includes('\n' + konfig.entscheidungsMarke + '\n'), 'docs/ENTSCHEIDUNGEN.md: Marke für neue Einträge fehlt (entscheidungsMarke)');
   for (const pfad of konfig.risikoPfade) assert.ok(fs.existsSync(path.join(wurzel, pfad)), 'risikoPfade nennt ' + pfad + ', das es nicht gibt');
   assert.doesNotMatch(lies('.github/pull_request_template.md'), /^[—–-]+\s*🤖/m, 'die PR-Vorlage darf keine Signatur enthalten, sonst gilt jeder PR als KI-Text');
@@ -138,29 +137,24 @@ test('CI, Werkzeug und Claude-Konfiguration passen zusammen', () => {
   }
 });
 
-test('Abwesenheits-Regel (E-012): Stellgrößen und Regeltexte', () => {
-  const { abwesenheit } = JSON.parse(lies('tools/agent.config.json'));
-  assert.ok(abwesenheit, 'tools/agent.config.json: Block abwesenheit fehlt');
-  for (const feld of ['stunden', 'wartezeitStunden', 'wartezeitHochStunden'])
-    assert.ok(typeof abwesenheit[feld] === 'number' && abwesenheit[feld] > 0, 'abwesenheit.' + feld + ' muss eine positive Zahl sein');
-  for (const datei of ['AGENTS.md', 'docs/ZUSAMMENARBEIT.md']) assert.match(lies(datei), /E-012/, datei + ' nennt die Abwesenheits-Regel E-012 nicht');
-});
-
-test('Eigenprüfung und Erfinder-Pakete (E-014, E-015): Stellgrößen, Tabellen und Regeltexte stimmen überein', () => {
-  const { eigenpruefung, vorratJeKi, nurZugewiesen, kis } = JSON.parse(lies('tools/agent.config.json'));
-  assert.deepEqual(eigenpruefung, { claude: { wartezeitStunden: 1, wartezeitHochStunden: 3 } }, 'nur Claude, mit den Werten aus E-014');
+test('Prüfung ohne Wartezeit und Erfinder-Pakete (E-014 bis E-016): Stellgrößen, Tabellen und Regeltexte stimmen überein', () => {
+  const { pruefer, logbuchIssue, vorratJeKi, nurZugewiesen, kis, ...rest } = JSON.parse(lies('tools/agent.config.json'));
+  assert.equal(pruefer, 'claude');
+  assert.ok(Number.isInteger(logbuchIssue) && logbuchIssue > 0);
+  for (const alt of ['reviewWartezeitStunden', 'eigenpruefung', 'abwesenheit']) assert.equal(rest[alt], undefined, 'Wartezeit und Abwesenheit gibt es nicht mehr: ' + alt);
   assert.deepEqual(Object.keys(vorratJeKi), Object.keys(kis), 'vorratJeKi nennt jede KI');
   assert.deepEqual(vorratJeKi, { claude: 3, chatgpt: 1 });
   assert.deepEqual(nurZugewiesen, ['chatgpt']);
-  for (const datei of ['docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md']) {
-    const wert = name => new RegExp('^\\| `' + name.replace(/\./g, '\\.') + '` \\| ([^|]+?) \\|', 'm').exec(lies(datei))?.[1];
-    assert.equal(wert('eigenpruefung.claude.wartezeitStunden'), String(eigenpruefung.claude.wartezeitStunden), datei);
-    assert.equal(wert('eigenpruefung.claude.wartezeitHochStunden'), String(eigenpruefung.claude.wartezeitHochStunden), datei);
-    assert.equal(wert('vorratJeKi'), 'Claude 3, ChatGPT 1', datei);
-    assert.equal(wert('nurZugewiesen'), 'ChatGPT', datei);
-  }
+  // Die Stellgrößen stehen nur an einer Stelle erklärt.
+  const wert = name => new RegExp('^\\| `' + name + '` \\| ([^|]+?) \\|', 'm').exec(lies('docs/EINRICHTUNG.md'))?.[1];
+  assert.equal(wert('pruefer'), kis[pruefer].name);
+  assert.equal(wert('logbuchIssue'), String(logbuchIssue));
+  assert.equal(wert('betrieb.reviewStunden'), String(rest.betrieb.reviewStunden));
+  assert.equal(wert('vorratJeKi'), 'Claude 3, ChatGPT 1');
+  assert.equal(wert('nurZugewiesen'), 'ChatGPT');
   for (const datei of ['AGENTS.md', 'CLAUDE.md', 'docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md', '.claude/skills/lauf/SKILL.md']) {
-    assert.match(lies(datei), /E-014/, datei + ' nennt die Eigenprüfung nicht');
+    for (const regel of [/E-014/, /E-016/, /--freigabe|Freigabe/]) assert.match(lies(datei), regel, datei + ' nennt ' + regel + ' nicht');
+    assert.doesNotMatch(lies(datei), /--selbst|--notfall|E-012|Selbst-Merge|Nachprüfung:/, datei + ' beschreibt noch die alten Merge-Regeln');
     assert.doesNotMatch(lies(datei), /Review macht ChatGPT|ChatGPT prüft nach|falls ChatGPT nicht prüft/, datei + ' erwartet noch ein Review oder eine Nachprüfung von ChatGPT');
   }
   assert.match(lies('docs/PAKETVORLAGE.md'), /^## Erfinder-Paket für ChatGPT\n[^#]*höchstens ein offenes Paket zugleich[^#]*E-015[^#]*werkstatt\/prototypen\/<name>\//m, 'docs/PAKETVORLAGE.md');
@@ -172,6 +166,13 @@ test('Eigenprüfung und Erfinder-Pakete (E-014, E-015): Stellgrößen, Tabellen 
   // Der alte Name des Labels steht nur noch dort, wo der Übergang erklärt wird.
   for (const datei of ['AGENTS.md', 'CLAUDE.md', 'README.md', ...liste('docs').filter(n => n.endsWith('.md') && n !== 'ENTSCHEIDUNGEN.md').map(n => 'docs/' + n), '.claude/skills/lauf/SKILL.md'])
     for (const zeile of lies(datei).split('\n').filter(z => z.includes('review:chatgpt'))) assert.match(zeile, /Übergang/, datei + ': ' + zeile.slice(0, 120));
+});
+
+test('Nach einem Pull Request stößt die Umsetzung zuerst die Leitung an, Berichte brauchen keinen PR', () => {
+  for (const datei of ['CLAUDE.md', '.claude/skills/lauf/SKILL.md']) assert.match(lies(datei), /erst „Jettenburg · Claude-Leitung“[^\n]*dann „Jettenburg · Claude-Umsetzung“/, datei);
+  assert.match(auftragstexte().find(t => t.includes('--ki claude --rolle umsetzung')), /anstoßen: zuerst „Jettenburg · Claude-Leitung“/);
+  const { logbuchIssue } = JSON.parse(lies('tools/agent.config.json'));
+  for (const datei of ['docs/ZUSAMMENARBEIT.md', 'README.md', 'KOMMUNIKATION.md']) assert.ok(lies(datei).includes('/issues/' + logbuchIssue), datei + ' verweist nicht auf das Logbuch-Issue');
 });
 
 test('Paketvorlage und Regeln nennen die Abschnitte des Paket-Standards', () => {
