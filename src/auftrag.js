@@ -1,4 +1,5 @@
 'use strict';
+// Auftragssystem, Stationen samt Gegenständen, Hinweisrolle, Minikarte. Wichtige Namen: chapters, questPeople, errands, GEGENSTAENDE, questGoal, interactSite.
 function questNotice(stage){
  if(!D.tasks[stage])return;
  const previous=stage===finale||chapter(stage)[0]===stage&&stage>0?chapter(stage-1):null,done=!!previous,hud=$('hud');
