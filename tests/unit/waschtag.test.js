@@ -130,6 +130,7 @@ test('eine Böe hebt den Saum weit aus, und zwar vor der Mitte des Tuchs', () =>
   const tuch = haenge(2), alleSpalten = Array.from({ length: BREIT }, (_, c) => c);
   const saum = takt(tuch, alleSpalten, TUCH.reihen, .71), mitte = takt(tuch, alleSpalten, 5, .71);
   assert.ok(saum.spanne > .1, 'Saum schwankt nur um ' + saum.spanne);
+  assert.ok(saum.staerke > .05, 'Böe zu schwach: ' + saum.staerke);
   const vorlauf = Math.atan2(Math.sin(saum.phase - mitte.phase), Math.cos(saum.phase - mitte.phase));
   assert.ok(vorlauf > .2, 'Vorlauf ' + vorlauf);
 });
