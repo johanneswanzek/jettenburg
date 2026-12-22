@@ -310,7 +310,7 @@ $('start').onclick=()=>{
  const first=!started;
  // The title may have waited while another tab played on. Enter the village where that one left off.
  if(first&&standVeraltet()){ladeStand();resize()}
- if(first&&fremderStand){$('label').textContent='Dorf betreten';return openDialog('neustart')}
+ if(first&&fremderStand)return openDialog('neustart');
  if(first)tipps();
  // A resumed village announces nothing anew. The mission line already names the goal.
  play();if(first){if(!fortgesetzt)questNotice(0);nextTalk=t+4.5}
@@ -327,7 +327,11 @@ $('settings').addEventListener('change',sichern);
 window.addEventListener('keydown',e=>{
  if(e.repeat)return;
  if(document.querySelector('dialog[open]')){if(e.code==='KeyM'&&$('atlas').open)closeDialog($('atlas'));if(e.code==='KeyJ'&&$('tagebuch').open)closeDialog($('tagebuch'));return}
- if(!playing){if(e.code==='Enter'&&document.activeElement===document.body)$('start').click();return}
+ if(!playing){
+  // Without preventDefault the same key press would also hit the button that a dialog opened by it has just focused.
+  if(e.code==='Enter'&&document.activeElement===document.body){e.preventDefault();$('start').click()}
+  return
+ }
  keys[e.code]=true;
  if(e.code==='KeyF')photograph(!cleanView);
  if(e.code==='KeyE')use();
@@ -414,7 +418,12 @@ function neuBeginnen(){
  if(first)tipps();
  play();questNotice(0);nextTalk=t+4.5;sichern()
 }
-$('fresh').onclick=()=>openDialog('neustart');$('reset').onclick=neuBeginnen;
+$('fresh').onclick=()=>{
+ // Another tab may have saved since. The question has to name what is really at stake.
+ if(!started&&standVeraltet()){ladeStand();resize()}
+ openDialog('neustart')
+};
+$('reset').onclick=neuBeginnen;
 window.addEventListener('pagehide',sichern);
 function standVeraltet(){try{return !!speicher&&speicher.getItem(STAND_SCHLUESSEL)!==gemerkt}catch{return false}}
 function ladeStand(){
@@ -423,7 +432,8 @@ function ladeStand(){
  fremderStand=fremd;$('fremdHinweis').hidden=!fremd;
  if('silent' in einstellungen){silent=einstellungen.silent;$('mute').classList.toggle('silent',silent)}
  for(const id of ['music','voice','ambient','score','quality'])if(id in einstellungen)$(id).value=einstellungen[id];
- fortgesetzt=!!fortschritt;setzeStand(fortschritt);$('fresh').hidden=!fortgesetzt&&!fremd
+ fortgesetzt=!!fortschritt;setzeStand(fortschritt);$('fresh').hidden=!fortgesetzt&&!fremd;
+ if(!$('start').disabled)$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten'
 }
 ladeStand();
 resize();home();requestAnimationFrame(loop);

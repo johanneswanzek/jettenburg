@@ -244,6 +244,20 @@ test('ein Spielstand einer neueren Fassung bleibt bis zum bewussten Neubeginn un
   assert.equal(await page.evaluate(() => document.getElementById('label').textContent), 'Dorf betreten');
   assert.equal((await spiel.zustand()).stumm, false, 'Einstellungen des fremden Standes gelten nicht');
 
+  // Ein Tastendruck öffnet die Rückfrage, ohne sie im selben Zug zu beantworten. Auch ein zweiter bestätigt sie nicht.
+  await page.keyboard.press('Enter');
+  assert.deepEqual(await lage(), { spielt: false, begonnen: false, dialog: true, hinweis: true }, 'Eingabetaste auf dem Titelbild');
+  await unberuehrt('Eingabetaste');
+  await page.keyboard.press('Enter');
+  assert.deepEqual(await lage(), { spielt: false, begonnen: false, dialog: false, hinweis: false }, 'die Eingabetaste trifft „Zurück“');
+  await unberuehrt('zweite Eingabetaste');
+  await page.focus('#start');
+  await page.keyboard.press('Enter');
+  assert.equal((await lage()).dialog, true, 'mit dem Fokus auf dem Startknopf');
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await lage(), { spielt: false, begonnen: false, dialog: false, hinweis: false });
+  await unberuehrt('Escape');
+
   await spiel.stelle('music', 12);
   await unberuehrt('Ändern der Lautstärke');
   await page.evaluate(() => document.getElementById('mute').click());
@@ -265,6 +279,19 @@ test('ein Spielstand einer neueren Fassung bleibt bis zum bewussten Neubeginn un
   await page.click('#start');
   assert.deepEqual(await lage(), { spielt: false, begonnen: false, dialog: true, hinweis: true });
   assert.equal(await roh(), weiter, 'auch der jüngere Eintrag des anderen Tabs bleibt bytegleich');
+  await page.click('#neustart .close');
+
+  // Schreibt ein anderer Tab eine bekannte Fassung, gilt sie. Wird sie wieder neuer, warnt auch „Neu beginnen“.
+  const beschriftung = () => page.evaluate(() => document.getElementById('label').textContent);
+  for (const [eintrag, fremd, knopftext] of [['{"v":1,"settings":{},"progress":{"stage":3,"done":[]}}', false, 'Weitergehen'], [weiter, true, 'Dorf betreten']]) {
+    await page.evaluate(text => localStorage.setItem(jettenburg.standSchluessel(), text), eintrag);
+    await page.click('#fresh');
+    assert.deepEqual(await lage(), { spielt: false, begonnen: false, dialog: true, hinweis: fremd });
+    assert.equal(await beschriftung(), knopftext);
+    assert.equal(await roh(), eintrag);
+    await page.click('#neustart .close');
+  }
+  await page.click('#start');
   await page.click('#reset');
   await page.waitForFunction(() => jettenburg.zustand().playing);
   assert.equal((await spiel.zustand()).stage, 0);
