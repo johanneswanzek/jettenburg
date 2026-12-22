@@ -205,9 +205,28 @@ async function laufStart() {
   starteWache();
   console.log('Sperre genommen: ' + konfig.kis[ki].name + ' · ' + rollenName(r) + ' · ' + lauf);
   if (zustand === 'verwaist') console.log('ACHTUNG: Der vorige Lauf brach ohne Abmeldung ab (Paket ' + (alt.paket ? '#' + alt.paket : '–') + ', Zweig ' + (alt.zweig || '–') + ', Notiz: ' + (alt.notiz || '–') + '). Dessen Arbeit zuerst sichten und fortsetzen.');
+  zeigeAnleitung(r);
   console.log('');
   await lagebild(ki, r);
   if (!angegeben) console.log('\nKeine Rolle angegeben, es gilt leitung.');
+  console.log(SCHLUSS);
+}
+
+// ---------- Einarbeitung ----------
+// Die letzte Zeile jedes gelungenen Starts. Fehlt sie, hat die Sitzung die Ausgabe abgeschnitten.
+const SCHLUSS = '\n===== ENDE DER AUSGABE =====';
+// Die Anleitung der Rolle steht nur in docs/rollen/ und kommt erst mit der Arbeit: Wer nichts bekommt, liest sie nicht.
+function zeigeAnleitung(r) {
+  const datei = 'docs/rollen/' + r + '.md';
+  try { console.log('\n===== ANLEITUNG (' + datei + ') =====\n' + fs.readFileSync(path.join(WURZEL, datei), 'utf8').trim() + '\n===== ENDE DER ANLEITUNG ====='); }
+  catch { console.log('\nAnleitung ' + datei + ' fehlt in diesem Klon. Zuerst origin/main einmischen und sie lesen.'); }
+}
+// Text und Kommentare eines Vorgangs, bei einem PR auch Reviews und Zeilenkommentare. Scheitert das Lesen, gilt der Anspruch trotzdem.
+async function zeigeVorgang(nummer, art) {
+  const pfade = ['/issues/' + nummer + '/comments', ...(art === 'PULL REQUEST' ? ['/pulls/' + nummer + '/reviews', '/pulls/' + nummer + '/comments'] : [])];
+  const [vorgang, listen] = await Promise.all([still(() => api('GET', R + '/issues/' + nummer)), still(() => Promise.all(pfade.map(p => alle(R + p))))]);
+  if (!vorgang) return console.log('\n' + art + ' #' + nummer + ' ließ sich nicht lesen. Vor dem nächsten Schritt nachholen: gh api ' + R + '/issues/' + nummer + ' --jq .body   (Kommentare: ' + R + '/issues/' + nummer + '/comments --paginate)');
+  console.log('\n' + L.vorgangText(vorgang, listen && listen.flat().filter(k => k.body).map(k => ({ ...k, created_at: k.created_at || k.submitted_at })), art, konfig));
 }
 
 // ---------- Mehrere Prüfer: je PR ein Anspruch ----------
@@ -240,8 +259,14 @@ async function pruefungStart(ki, lauf, planung) {
     for (const b of andere.filter(b => b.kommentar < a.kommentar)) await still(() => schreibeAnspruch({ ...b, zustand: 'frei', notiz: 'Übernommen von ' + lauf }));
     merkeAnspruch(a);
     starteWache();
-    console.log('PR #' + a.nummer + ' gehört dir zur Prüfung (' + konfig.kis[ki].name + ' · Leitung · ' + lauf + ').\n\nDEIN AUFTRAG: ' + schritt.text + '\nNur diesen PR. Du planst nichts. Nach Merge oder Rückgabe: lauf ende.');
+    console.log('PR #' + a.nummer + ' gehört dir zur Prüfung (' + konfig.kis[ki].name + ' · Leitung · ' + lauf + ').');
+    zeigeAnleitung('leitung');
+    console.log('\nDEIN AUFTRAG: ' + schritt.text + '\nNur diesen PR. Du planst nichts. Nach Merge oder Rückgabe: lauf ende.');
     if (offen.length > 1) console.log('\nVor dem Prüfen: „Jettenburg · Claude-Leitung“ einmal anstoßen (ohne Prüfer: ' + offen.slice(1).map(e => '#' + e.ziel).join(', ') + ').');
+    // Der Prüfer braucht den PR und die Abnahme des Pakets.
+    for (const n of new Set(lage.prs.find(p => p.nummer === a.nummer)?.schliesst.filter(n => lage.issues.some(i => i.nummer === n && !i.extern)))) await zeigeVorgang(n, 'PAKET');
+    await zeigeVorgang(a.nummer, 'PULL REQUEST');
+    console.log(SCHLUSS);
     return true;
   }
   return false;
@@ -279,7 +304,7 @@ async function umsetzungStart(ki, wunsch) {
     const schritt = moeglich.find(e => L.VORGANG_ARTEN.includes(e.art) && !gescheitert.has(e.vorgang) && (!wunsch || e.vorgang === wunsch) && (!voll || e.art === 'main-rot'));
     if (!schritt) {
       const gruende = [...gescheitert.values()], sonst = voll ? 'Alle ' + konfig.parallel.umsetzer + ' Plätze sind besetzt.' : moeglich.find(e => !L.VORGANG_ARTEN.includes(e.art))?.text;
-      ende(3, 'Kein Vorgang ' + (wunsch ? '#' + wunsch + ' ' : '') + 'zu vergeben. ' + (gruende.join('. ') || (wunsch && !voll ? 'Er ist vergeben, blockiert, nicht bereit' + (konfig.parallel.dateischutz ? ' oder berührt dieselben Dateien wie laufende Arbeit' : '') + '.' : sonst || '')) + ' Diesen Lauf sofort beenden, nichts ändern.');
+      ende(3, 'Kein Vorgang ' + (wunsch ? '#' + wunsch + ' ' : '') + 'zu vergeben. ' + (gruende.join('. ') || (wunsch && L.warumNicht(lage, wunsch, ki, konfig)) || sonst || 'Nichts davon passt gerade zu diesem Lauf.') + ' Diesen Lauf sofort beenden, nichts ändern.');
     }
     const nummer = schritt.vorgang, paket = lage.issues.find(i => i.nummer === nummer), pr = lage.prs.find(p => p.nummer === schritt.ziel), neu = schritt.art === 'paket';
     // Erst das Label, dann der Anspruch: So findet jeder gleichzeitig startende Umsetzer diesen Vorgang in der Liste „in Arbeit“.
@@ -308,13 +333,18 @@ async function umsetzungStart(ki, wunsch) {
     starteWache();
     await merkeLetzten(a);
     console.log('Vorgang #' + nummer + ' gehört dir (' + konfig.kis[ki].name + ' · Umsetzung · ' + lauf + ').');
+    zeigeAnleitung('umsetzung');
     if (alte.length) console.log('ACHTUNG: Du übernimmst ihn von ' + alte.at(-1).lauf + ' (Zweig ' + (alte.at(-1).zweig || '–') + ', Notiz: ' + (alte.at(-1).notiz || '–') + '). Dessen Arbeit zuerst sichten und fortsetzen.');
     console.log('\nDEIN AUFTRAG: ' + schritt.text + (paket && schritt.ziel !== nummer ? '\nPaket: #' + nummer + ' ' + paket.titel : '') + (pr ? '\nZweig des PRs: ' + pr.zweig : ''));
-    if (paket) console.log('Vollständiger Text: gh api ' + R + '/issues/' + nummer + ' --jq .body   (Kommentare: ' + R + '/issues/' + nummer + '/comments)');
     const andere_ = lage.umsetzer.filter(L.lebt).filter(u => u.nummer !== nummer);
     if (andere_.length) console.log('Gleichzeitig in Arbeit: ' + andere_.map(u => '#' + u.nummer + (u.module.length ? ' (' + u.module.join(', ') + ')' : '')).join(' · ') + '. Halte dich an die Dateien deines Pakets.');
     // Wer ein bestimmtes Paket bekam, gehört zu einer Gruppe, die ein Mensch oder die Leitung gestartet hat. Er zieht niemanden nach.
     if (!wunsch) console.log('\nVor dem Bauen: ' + await anstossHinweis(ki));
+    // Alles, was der Umsetzer zum Anfangen braucht, in einer Ausgabe. Jede weitere Leserunde kostet jeden Umsetzer Zeit und Kontext.
+    // Die Texte stehen am Ende: Schneidet die Sitzung eine lange Ausgabe ab, bleiben Auftrag und Anstoß erhalten.
+    if (paket) await zeigeVorgang(nummer, 'PAKET');
+    if (pr) await zeigeVorgang(pr.nummer, 'PULL REQUEST');
+    console.log(SCHLUSS);
     return;
   }
   ende(3, 'Kein Vorgang bekommen, andere Umsetzer waren jedes Mal schneller: ' + [...gescheitert.values()].join('. ') + '. Diesen Lauf sofort beenden.');

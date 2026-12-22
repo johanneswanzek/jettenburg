@@ -35,7 +35,7 @@ Das Werkzeug lehnt Befehle der anderen Rolle ab. Die Rolle kommt aus `--rolle le
 
 ## 2. Ein Lauf
 
-`node tools/agent.js` zeigt alle Befehle. Jeder Lauf beginnt mit `lauf start --ki <ich> --rolle <rolle>` und endet mit `lauf ende`.
+`node tools/agent.js` zeigt alle Befehle. Jeder Lauf beginnt mit `lauf start --ki <ich> --rolle <rolle>` und endet mit `lauf ende`. `lauf start` gibt die Anleitung der Rolle aus ([rollen/leitung.md](rollen/leitung.md), [rollen/umsetzung.md](rollen/umsetzung.md)), dazu Paket und Pull Request samt Kommentaren. Nur dort stehen die Handgriffe. Dieses Dokument erklärt die Regeln dahinter und ist zum Nachschlagen da, nicht zum Einlesen.
 
 **Leitung.** Ein Prüfer hat nur seinen PR (Abschnitt 5). Wer plant, arbeitet, bis nichts mehr ansteht, mit neuem Lagebild nach jedem Schritt:
 
