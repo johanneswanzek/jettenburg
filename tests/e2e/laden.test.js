@@ -103,6 +103,22 @@ test('jedes Werkstück aus Blender ist gebaut', async () => {
   assert.deepEqual(protokoll.fehler, []);
 });
 
+test('Brunnendach: zwei gedrehte Hälften decken den Marktbrunnen in einem Zeichenaufruf', async () => {
+  const aufrufe = await spiel.page.evaluate(() => jettenburg.aufstellung('brunnendach'));
+  assert.deepEqual(aufrufe.map(a => a.length), [2], 'ein Aufruf mit zwei Hälften');
+  const [a, b] = aufrufe[0], nah = (ist, soll, grenze, was) => assert.ok(Math.abs(ist - soll) <= grenze, was + ': ' + ist + ' statt ' + soll);
+  for (const [i, soll] of [[0, 1], [8, 0], [2, 0], [10, 1]]) {
+    nah(a.matrix[i] / a.matrix[5], soll, 1e-6, 'erste Hälfte ungedreht');
+    nah(b.matrix[i] / b.matrix[5], -soll, 1e-6, 'zweite Hälfte um 180° gedreht');
+  }
+  // Der Brunnen steht bei (−41, −21), sein Boden liegt auf 0,841. Der First läuft entlang x.
+  const min = k => Math.min(a.min[k], b.min[k]), max = k => Math.max(a.max[k], b.max[k]);
+  for (const [k, mitte, spanne, grenze] of [[0, -41, 4.4, .03], [2, -21, 2.68, .08]]) {
+    nah((min(k) + max(k)) / 2, mitte, .01, 'Mitte'); nah(max(k) - min(k), spanne, grenze, 'Spanne');
+  }
+  nah(max(1), .841 + 4.35, .02, 'First'); assert.ok(min(1) > .841 + 2.6, 'über der Welle');
+});
+
 test('Laufbrunnen: Wellen laufen vom Auftreffpunkt des Strahls aus und halten bei Pause an', async () => {
   const { page, protokoll } = spiel;
   assert.ok(await page.evaluate(() => jettenburg.laufwasser()), 'das Wasser am Laufbrunnen steht still: kein Strahl und keine Welle, die sich bewegen');

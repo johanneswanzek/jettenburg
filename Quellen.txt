@@ -91,7 +91,7 @@ Vogelstimmen, Wind und fließendes Wasser, Thimras, Park Ambiences, CC0. Die Nat
 https://opengameart.org/content/park-ambiences
 Glocken, Handwerksgeräusche und musikalische Signale für den Auftrag wurden lokal synthetisiert.
 
-Laufbrunnen in der Brunnenstraße, eigenes Modell mit eigenen Texturen für Jettenburg. Geometrie und Karten erzeugt werkstatt/blender mit Blender 5.3 (GPL, nur Werkzeug, kein Bestandteil des Spiels).
+Laufbrunnen in der Brunnenstraße und Ziegeldach des Marktbrunnens, eigene Modelle mit eigenen Texturen für Jettenburg. Geometrie und Karten erzeugt werkstatt/blender mit Blender 5.3 (GPL, nur Werkzeug, kein Bestandteil des Spiels).
 https://www.blender.org/
 
 Three.js r160, MIT. Siehe vendor/THREE-LICENSE.txt.
