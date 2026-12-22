@@ -29,6 +29,8 @@ const andere = (ki, konfig) => Object.keys(konfig.kis).find(k => k !== ki);
 const prueferVon = (autor, konfig) => Object.hasOwn(konfig.kis, autor ?? '') ? konfig.pruefer : null;
 // Ein Prüfer nimmt sich nacheinander alle angemeldeten PRs vor. Mehr als parallel.pruefer zugleich nähmen den Umsetzern die Sitzungen weg.
 const prueferPlatz = (lage, konfig, eigener) => lage.prs.filter(p => p.pruefung && p.pruefung !== eigener).length < konfig.parallel.pruefer;
+// Freigegeben und nichts klemmt: Es fehlt nur noch der Merge. Mit rotem CI oder Konflikt muss ein Prüfer ihn zurückgeben.
+const wartetAufMerge = p => !!p?.freigegeben && p.ci !== 'rot' && p.mergebar !== 'dirty';
 // Ist ein PR angemeldet? Übergang: Jedes Label review:<ki> zählt, denn ältere PRs tragen noch das der anderen KI.
 const angemeldet = (labels, konfig) => Object.keys(konfig.kis).some(ki => labels.includes('review:' + ki));
 // Gehört dieses Paket zum Vorrat der KI? KIs in nurZugewiesen nehmen keine freien Pakete (E-017).
@@ -745,4 +747,4 @@ function baumWarnung({ kopf, zweig, prKopf, prZweig }) {
 
 const zeitstempel = d => d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
-module.exports = { prueferPlatz, vorgangText, warumNicht, leseAnsprueche, prZu, anspruchZustand, anspruchVerloren, lebt, moduleAus, paketModule, kollision, startbar, VORGANG_ARTEN, PRUEF_ARTEN, leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, offeneRolle, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, paketReife, wortlautDesEigentuemers, ohneWortlaut, ausgearbeitet, gespraeche, istAntwort, istVorschlag, berichte, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, urteilErlaubt, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, prueferVon, stunden, prio, sauber };
+module.exports = { prueferPlatz, wartetAufMerge, vorgangText, warumNicht, leseAnsprueche, prZu, anspruchZustand, anspruchVerloren, lebt, moduleAus, paketModule, kollision, startbar, VORGANG_ARTEN, PRUEF_ARTEN, leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, offeneRolle, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, paketReife, wortlautDesEigentuemers, ohneWortlaut, ausgearbeitet, gespraeche, istAntwort, istVorschlag, berichte, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, urteilErlaubt, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, prueferVon, stunden, prio, sauber };

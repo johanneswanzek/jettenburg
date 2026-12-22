@@ -225,6 +225,24 @@ test('Prüfer: Ein freigegebener PR ohne Gegenlesung hält die Sitzung nicht in 
   assert.equal(new Set(geprueft).size, 2, 'jeder PR genau einmal');
 }));
 
+test('Prüfer: Ein schon freigegebener PR löst ohne eigenes Urteil keine Planung aus, der nächste PR und einer mit Konflikt kommen trotzdem dran', () => mitWelt(async ({ a, kopie, agent }) => {
+  // Bei einem PR von Claude läge der Konflikt ohne wartenden Umsetzer bei der Umsetzung.
+  const frei = a.neuerPr({ ki: 'chatgpt', labels: ['ki:chatgpt', 'review:claude'], dateien: ['src/tuer.js'] }), k = kopie(), p = args => agent(args, { kopie: k, lauf: 'lauf-p' });
+  a.setzeSperre('claude', { lauf: 'lauf-plan', vorMinuten: 1 });
+  erwarte(await agent(['pr', 'urteil', frei.nummer, '--freigabe', '--stand', frei.sha, '--text', 'Gut'], { kopie: kopie(), lauf: 'lauf-alt' }), 0);
+  erwarte(await p('lauf start'), 0, new RegExp('DEIN AUFTRAG: PR #' + frei.nummer));
+  a.setzeSperre('claude', { zustand: 'frei', lauf: 'lauf-plan', vorMinuten: 1 });
+  assert.doesNotMatch((await p('lauf ende')).stdout, /Claude-Leitung“ einmal|Weiter in dieser/, 'sonst wechselten sich Prüfer und Planer ohne Ende ab');
+  a.setzeSperre('claude', { lauf: 'lauf-plan', vorMinuten: 1 });
+  erwarte(await p('lauf start'), 0, new RegExp('DEIN AUFTRAG: PR #' + frei.nummer));
+  const neu = angemeldeterPr(a, 'src/dach.js');
+  erwarte(await p('lauf ende'), 0, new RegExp('Weiter in dieser Sitzung: [^\\n]*\\(ohne Prüfer: #' + neu.nummer + '\\)'));
+  erwarte(await p('lauf start'), 0, new RegExp('DEIN AUFTRAG: PR #' + neu.nummer));
+  a.issues.get(frei.nummer).pull.mergebar = 'dirty';
+  erwarte(await p(['pr', 'urteil', neu.nummer, '--aenderungen', '--text', 'Klemmt']), 0);
+  erwarte(await p('lauf ende'), 0, new RegExp('Weiter in dieser Sitzung: [^\\n]*\\(ohne Prüfer: #' + frei.nummer + '\\)'));
+}));
+
 test('Prüfer: Höchstens parallel.pruefer gleichzeitig, die Anmeldung stößt dann niemanden an, und einer nimmt nacheinander mehrere PRs', () => mitWelt(async ({ a, kopie, agent }) => {
   const prs = [1, 2].map(i => angemeldeterPr(a, 'src/p' + i + '.js')), k = mitParallel(kopie(), { pruefer: 1 }), p = args => agent(args, { kopie: k, lauf: 'lauf-p' });
   const melde = async nummer => (await agent(['pr', 'anmelden', nummer], { kopie: k, lauf: 'lauf-u', rolle: 'umsetzung' })).stdout;
