@@ -19,17 +19,17 @@ test('beide Stimmungen haben dieselben Felder', () => {
 test('der Standard ist der Nachmittag mit genau diesen Werten', () => {
   assert.equal(STANDARD_STIMMUNG, 'nachmittag');
   const n = STIMMUNGEN.nachmittag;
-  assert.equal(n.belichtung, 1.42);
+  assert.equal(n.belichtung, 1.62);
   assert.equal(n.nebelFarbe, 0xe9dfc6);
   assert.equal(n.nebelDichte, .0071);
   assert.equal(n.sonneFarbe, 0xffe6bd);
-  assert.equal(n.sonneStaerke, 5.2);
+  assert.equal(n.sonneStaerke, 5.8);
   assert.deepEqual(n.sonneVersatz, [39, 43, -34]);
   assert.equal(n.himmelOben, 0xd3e0ff);
-  assert.equal(n.himmelUnten, 0xe3c7b2);
+  assert.equal(n.himmelUnten, 0xe8c39a);
   assert.equal(n.himmelStaerke, .62);
   assert.equal(n.aufhellerFarbe, 0xffefd2);
-  assert.equal(n.aufhellerStaerke, .22);
+  assert.equal(n.aufhellerStaerke, .16);
   assert.equal(n.himmelToenung, 0xfff7ea, 'Farbe der Himmelskugel wie bisher');
   assert.equal(n.spiegelToenung, 0xffffff, 'Spiegelung unverändert');
   assert.equal(n.rauchFarbe, 0xdbd6c6);

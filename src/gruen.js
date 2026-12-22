@@ -53,7 +53,7 @@ function begruenen(){
   if(j%14===0)thicket(x,z,range(.43,.86));
   // Nesseln und Farn stehen in Gruppen, Löwenzahn und Ampfer locker verteilt.
   const mal={ampfer:3.2,loewenzahn:2.4,klee:3.4,nessel:3.6,immergruen:1.5,ringelblume:2.2,farn:1.5}[type];
-  for(let n=0;n<(small?3:6);n++){
+  for(let n=0;n<(small?2:6);n++){
    const r=range(-1.1,1.1),u=x+r*sin(a)+range(-.5,.5),v=z+r*cos(a)+range(-.5,.5);
    if(road(u,v)>89||hausTest(u,v,.09)||valley&&waterAt(u,v)[2]<1.14)continue;
    pflanze(type,u,H(u,v),v,mal*range(.75,1.25),rand()*tau,pick([0xfff6df,0xf0edd0,0xffffff,0xe6f3df]),range(-.12,.12))

@@ -5,7 +5,7 @@ const wiesenton=`
  float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x),f.y);}
  vec3 wiesenton(vec2 p){
   float a=wn(p*.11)*.6+wn(p*.37+7.)*.4,b=wn(p*1.3+3.);
-  vec3 c=mix(vec3(.070,.105,.036),vec3(.150,.150,.070),smoothstep(.42,.88,a));
+  vec3 c=mix(vec3(.084,.103,.031),vec3(.150,.150,.070),smoothstep(.42,.88,a));
   return c*(.78+.44*b);
  }`;
 let wiesenmaske,wiesenhalme=null;
