@@ -83,6 +83,8 @@ test('alle Texturen und Klänge werden geladen, nichts liegt ungenutzt herum', a
     fs.readdirSync(path.join(wurzel, ordner)).map(name => ordner + '/' + name)
   // Stimmen lädt das Spiel erst bei Bedarf. Dass keine verwaist ist, prüft „jede Stimmdatei gehört zu einer Dialogzeile“ in tests/static/daten.test.js.
   ).filter(pfad => !STIMME.test(pfad));
+  // Das Bild des Abendhimmels lädt erst mit dem Abend.
+  await spiel.page.evaluate(() => { jettenburg.setzeLicht('abend'); jettenburg.setzeLicht('nachmittag'); });
   await warteAufDateien(erwartet);
   const geladen = new Set(protokoll.antworten.map(a => a.pfad.replace(/^\//, '')));
   const ungenutzt = erwartet.filter(pfad => !geladen.has(pfad));
@@ -362,6 +364,24 @@ test('Laub: Licht und Schatten passen zur sichtbaren Karte', async () => {
   assert.equal(b.schattenPasst, true, 'der Schatten nutzt den Ausschnitt der Laubkarte');
   assert.ok(b.fern > 45000 && b.fern <= 55000, 'Fern-Laubkarten: ' + b.fern);
   assert.equal(b.nah, 28160, 'Nah-Laubkarten');
+  assert.deepEqual(protokoll.fehler, []);
+});
+
+test('Wiese: ein Feld, volle Dichte, bei niedriger Qualität ausgedünnt', async () => {
+  const { page, protokoll } = spiel;
+  const gesamt = await page.evaluate(() => jettenburg.fassung().sparsam) ? 12100 : 55696;
+  // Pausiert zeichnet das Spiel nicht, und cull() läuft mit jedem Bild.
+  if (!(await spiel.zustand()).playing) await spiel.betreten();
+  const stelle = wert => page.evaluate(w => { const q = document.getElementById('quality'); q.value = w; q.dispatchEvent(new Event('change')); }, wert);
+  const erwarte = async (wert, bueschel) => {
+    await stelle(wert);
+    // Die Zahl folgt mit dem nächsten Bild, sobald cull() die Stufe neu bestimmt.
+    await page.waitForFunction(n => jettenburg.wiese().bueschel === n, bueschel);
+    assert.deepEqual(await page.evaluate(() => jettenburg.wiese()), { bueschel, gesamt });
+  };
+  await erwarte('low', Math.round(gesamt * .45));
+  await erwarte('high', gesamt);
+  await stelle('auto');
   assert.deepEqual(protokoll.fehler, []);
 });
 

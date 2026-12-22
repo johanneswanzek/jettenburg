@@ -268,6 +268,8 @@ function hud(){
   return score(a)-score(b)
  })[0];
  if(sitz)near={action:'Aufstehen',tue:aufstehen};else if(!near)near=platzAnbieten()||ritzungAnbieten();
+ // Der Ball am Fuß geht vor, wenn niemand sonst gemeint ist: Das Auftragsziel weicht ihm nur am Rand des Blicks, Stationen und Sitzplatz nie.
+ if(!near?.action&&(near!==o||cos(angle)<cos(25*pi/180)))near=ballAngebot()||near;
  if(near&&!near.action)ladeStimmenVor([gespraechsSchritt(stage,near.i).zeile]);
  $('use').hidden=!near||direct;$('nameTag').textContent=near||direct?'':aimed;
  if(near)$('use').textContent=(mobile?'':'E   ·   ')+(near.action||near.name+(mobile?'':' ansprechen'));
@@ -286,7 +288,7 @@ $('game').addEventListener('pointerup',e=>{if(cleanView&&mobile&&e.pointerType==
 let shotX=0,shotY=0;
 $('game').addEventListener('pointerdown',e=>{shotX=e.clientX;shotY=e.clientY});
 function visit(i){
- const [name,,,x,z,tx,tz,ty]=landmarks[i];stopRuf();hush();clearInput();sitz=null;
+ const [name,,,x,z,tx,tz,ty]=landmarks[i];stopRuf();hush();clearInput();sitz=null;ballspielAus();
  Object.assign(player,{x,z,yaw:Math.atan2(tx-x,z-tz),pitch:Math.atan2(ty+H(tx,tz)-H(x,z)-1.65,dist(tx-x,tz-z))});
  for(let v of villagers)v.distance=dist(player.x-v.root.position.x,player.z-v.root.position.z);
  lightAt(x,z);hint(name,3);closeDialog($('atlas'))
@@ -513,7 +515,7 @@ function liesStand(){
 function meldeFremd(fremd){fremderStand=fremd;$('fremdHinweis').hidden=!fremd;$('nichtGespeichert').hidden=!fremd||!started}
 // Puts the game into a saved progress, or back to the very beginning without one.
 function setzeStand(f){
- sitz=null;schwalbenBeginn=null;glockeNeu=false;
+ sitz=null;ballspielAus(true);schwalbenBeginn=null;glockeNeu=false;
  stage=f?f.stage:0;mausfund=f?.mausfund===true;
  for(const [s,sites] of Object.entries(errands))sites.forEach((site,k)=>{
   site.done=+s<stage||+s===stage&&!!f?.done[k];zeigeStation(site,+s)

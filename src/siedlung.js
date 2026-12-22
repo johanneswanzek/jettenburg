@@ -43,7 +43,7 @@ function siedlung(){
    fach=!barn&&rand()>.18,
    baseMat=barn?boards:lime,col=C(barn?pick([0x9c7658,0xb39373,0x7d6146]):plaster),
    rm=pick([clay,clay,terra,mossRoof]),tint=C(pick([0xe9c5ae,0xe9ab90,0xfbdabe,0xb89c89,0xe2c3b7])),
-   unit=rm===clay?2.15:rm===terra?3.3:2.06,scale=1+.48/Math.max(3,width);
+   unit=rm===mossRoof?2.06:2.6,scale=1+.48/Math.max(3,width);
   // Cut each triangle on the ridge, even on L-shaped and concave plans.
   function roofPt(q){
    return [x+(q[0]-x)*scale,y+ry(q)+.025,z+(q[1]-z)*scale,along(q)/unit,-Math.abs(span(q))*Math.hypot(1,2*lift/width)/unit]
@@ -176,7 +176,7 @@ function siedlung(){
   g.computeVertexNormals();g.computeBoundingSphere();
   if(!materials.has(mat)){
    let m=mat.clone();m.vertexColors=true;m.side=T.DoubleSide;
-   m.onBeforeCompile=s=>{if(m.roughnessMap)s.fragmentShader=(mat===lime?'varying vec3 localPoint,wandNormale;\n'+FASSADE:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);'+(mat===lime?'\n diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint,wandNormale);':''));
+   m.onBeforeCompile=s=>{if(m.roughnessMap)s.fragmentShader=(mat===lime?'varying vec3 localPoint,wandNormale;\n'+FASSADE:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n '+(mat===lime?PUTZ:'')+'\n diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);'+(mat===lime?'\n diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint,wandNormale);':''));
     if(mat===lime)s.vertexShader='varying vec3 localPoint,wandNormale;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n localPoint=position;wandNormale=normal;')};
    m.customProgramCacheKey=()=>'siedlung_'+(mat===lime?'putz':'rest');
    materials.set(mat,m)

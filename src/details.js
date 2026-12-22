@@ -24,6 +24,11 @@ function objects(){
    return [geom,mat]
   })
  }
+ // Pflanzen von Poly Haven als echte Blätter statt gemalter Karten. Je Art mehrere Wuchsformen, Höhe 1. Die letzte ist die leichte für die sparsame Fassung.
+ for(const [key,formen] of Object.entries(PFLANZEN)){
+  const mat=new T.MeshLambertMaterial({map:tex('pfl_'+key),side:T.DoubleSide,alphaTest:.45});winds(mat,'0.03');
+  assets['pfl_'+key]=(small?formen.slice(-1):formen.slice(0,-1)).map(([hoehe,v,f])=>{const g=koerper(v,f);g.userData.range=small?28:30;return [g,mat,hoehe]})
+ }
  // Werkstücke aus Blender bringen eigene Karten mit. In _orm liegt die Verdeckung im roten und die Rauheit im grünen Kanal.
  for(let [key,{teile}] of Object.entries(WERKSTUECKE))assets[key]=teile.map(([name,v,f])=>{
   const orm=tex(name+'_orm',true);
@@ -32,6 +37,11 @@ function objects(){
 }
 function obj(id,x,y,z,h,a=0,tint=0xffffff,rx=0,rz=0){
  for(let [g,m] of assets[id])draw(g,m,tint,x,y,z,h,h,h,rx,a,rz)
+}
+// Setzt eine Pflanze. mal vergrößert ihre natürliche Höhe.
+function pflanze(art,x,y,z,mal,a=0,tint=0xffffff,neig=0){
+ const l=assets['pfl_'+art],[g,m,hoehe]=l[Math.abs(Math.floor(x*37+z*91))%l.length],h=hoehe*mal;
+ draw(g,m,tint,x,y-.01,z,h,h,h,neig,a,neig*.6)
 }
 // Zeichnet ein Werkstück in seinen eigenen Metern. y ist die Höhe des Bodens, auf dem es steht.
 function werkstueck(id,x,y,z,a=0,tint=0xffffff){obj(id,x,y,z,WERKSTUECKE[id].hoehe,a,tint)}
@@ -122,8 +132,20 @@ function atmosphere(){
  let pts=[],buf=new T.BufferGeometry();
  for(let i=0;i<460;i++)pts.push(range(-64,16),range(.3,8),range(-33,21));
  buf.setAttribute('position',new T.Float32BufferAttribute(pts,3));
- let dust=new T.Points(buf,new T.PointsMaterial({color:0xffe6b2,map:png,opacity:.64,transparent:true,size:.048,depthWrite:false}));
- scene.add(dust);animated.push(t=>dust.position.set(sin(t*.4),.35*sin(t),cos(t*.65)))
+ // Schwebeteilchen: Ein Würfel von 22 m wandert mit der Kamera, jedes Teilchen kommt am anderen Rand wieder herein. Gegen die Sonne leuchten sie.
+ const staub=new T.PointsMaterial({color:0xffe6b2,map:png,opacity:1,transparent:true,size:.05,depthWrite:false});
+ staub.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,{seconds:tickUniform,sonneRichtung});
+  s.vertexShader='uniform float seconds;uniform vec3 sonneRichtung;varying float glimmen;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+  vec3 zug=vec3(.23*seconds+.5*sin(seconds*.4+position.y*3.),.3*sin(seconds*.31+position.x),.4*cos(seconds*.27+position.z));
+  vec3 transformed=mod(position*vec3(1.,2.7,1.)+zug-cameraPosition+11.,22.)-11.;
+  float nah=length(transformed);
+  glimmen=(.16+.84*pow(max(dot(transformed/max(nah,.01),sonneRichtung),0.),3.))*smoothstep(.7,2.,nah)*(1.-smoothstep(7.,11.,nah));
+  transformed+=cameraPosition;`);
+  s.fragmentShader='varying float glimmen;\n'+s.fragmentShader.replace('#include <map_particle_fragment>','#include <map_particle_fragment>\n diffuseColor.a*=glimmen;')
+ };
+ const dust=new T.Points(buf,staub);dust.frustumCulled=false;scene.add(dust);
+ baueStrahlen(kronen)
 }
 
 function finishing(){

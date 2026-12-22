@@ -47,6 +47,7 @@ test('am Handy: betreten, laufen, umsehen, ansprechen', async () => {
   assert.equal(await page.evaluate(() => document.body.classList.contains('finger')), true, 'das Spiel erkennt das Handy');
   await betrittPerTipp();
   assert.equal(await page.isVisible('#pad'), true, 'der Steuerkreis ist sichtbar');
+  assert.equal((await page.evaluate(() => jettenburg.wiese())).gesamt, 12100, 'Büschel der Wiese am Handy');
   assert.equal((await page.evaluate(() => jettenburg.baeume())).fern, 24530, 'am Handy bleibt jede achte ferne Laubkarte');
 
   const kreis = await page.locator('#pad').boundingBox(), mitte = { x: kreis.x + kreis.width / 2, y: kreis.y + kreis.height / 2 };
@@ -140,6 +141,41 @@ test('am Handy überdeckt nichts den Steuerkreis', async () => {
       assert.ok(r.links >= -.5 && r.oben >= -.5 && r.rechts <= format.width + .5 && r.unten <= format.height + .5, stelle + ' ragt aus dem Bild');
       if (id !== 'pad') assert.ok(r.rechts <= pad.links || r.links >= pad.rechts || r.unten <= pad.oben || r.oben >= pad.unten, stelle + ' überdeckt den Steuerkreis ' + JSON.stringify(pad));
     }
+  }
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});
+
+test('am Handy: der Ball der Kinder geht per Tipp zurück', async () => {
+  const { page } = spiel;
+  await page.setViewportSize(HOCH);
+  if (!(await spiel.zustand()).playing) await betrittPerTipp();
+  for (const kind of [0, 1]) {
+    // Neben Hänschen am Rand der Bahn, mal auf der einen, mal auf der anderen Seite. Geht dort jemand vorbei, laden die Kinder nicht ein.
+    // Das Warten rechnet in Schritten vor, ohne zu zeichnen. Liegt der Ball da, wendet sich der Blick dem Kind zu, das ihn bekommen soll.
+    const vorher = await page.evaluate(i => {
+      window.ballprobe = () => jettenburg.kinder().find(g => g.spiel === 'Ball');
+      window.ballschritt = () => { jettenburg.rechne(.05); };
+      for (let k = 0; k < 2400; k++) {
+        const b = window.ballprobe(), { x: hier, z: da } = jettenburg.zustand();
+        if (b.mit === 'amFuss') { jettenburg.versetze({ yaw: Math.atan2(b.kinder[i].x - hier, da - b.kinder[i].z) }); return b; }
+        if (!b.mit && k % 140 === 0) {
+          const [p, o] = b.kinder, d = Math.hypot(p.x - o.x, p.z - o.z), quer = k % 280 ? -2 : 2;
+          const x = o.x + (p.x - o.x) / d + (p.z - o.z) / d * quer, z = o.z + (p.z - o.z) / d - (p.x - o.x) / d * quer;
+          jettenburg.versetze({ x, z, yaw: Math.atan2(o.x - x, z - o.z), pitch: 0 }); jettenburg.spule(12);
+        }
+        window.ballschritt();
+      }
+      throw new Error('keine Einladung: ' + JSON.stringify(window.ballprobe()));
+    }, kind);
+    await page.waitForFunction(name => { const knopf = document.getElementById('use'); return !knopf.hidden && knopf.textContent === 'Zu ' + name + ' spielen'; }, vorher.kinder[kind].name.split(' ')[0]);
+    await page.tap('#use');
+    const nachher = await page.evaluate(() => {
+      for (let k = 0; k < 1200 && window.ballprobe().mit; k++) window.ballschritt();
+      return window.ballprobe();
+    });
+    assert.equal(nachher.mit, null);
+    assert.deepEqual([nachher.runden, nachher.zusammen], [vorher.runden + 1, vorher.zusammen + 1]);
+    assert.ok(Math.hypot(nachher.kinder[kind].x - nachher.ball[0], nachher.kinder[kind].z - nachher.ball[2]) < .4, nachher.kinder[kind].name + ' hat den Ball');
   }
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
