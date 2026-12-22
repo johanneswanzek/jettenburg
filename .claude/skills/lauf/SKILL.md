@@ -30,7 +30,7 @@ Prüfer („DEIN AUFTRAG: PR #N“): nur die Zeile „PR prüfen“ für diesen 
 Ein Umsetzer, ein Vorgang, bis zum Merge. Setzt du einen Zweig fort, zuerst `origin/main` einmischen.
 
 1. Paket und Kommentare lesen. Reicht der Text nicht: `paket abgeben N --grund "…"`.
-2. Erst der Test, dann die Änderung. Nennt das Paket `baumeister`, setzt dieser Subagent um, und du prüfst.
+2. Skill `ponytail` laden (`.claude/skills/ponytail/SKILL.md`). Erst der Test, dann die Änderung. Nennt das Paket `baumeister`, setzt dieser Subagent um, und du prüfst.
 3. Abnahme Punkt für Punkt, `npm test` und `npm run test:e2e` grün, Sichtbares mit `node tools/schnappschuss.js` ansehen.
 4. Pushen, PR öffnen (Vorlage, `Closes #N`, signiert).
 5. `gegenleser` auf genau diesen Commit, Mängel beheben, dann `pr gegenlesung <PR> --stand <Commit> --text "…"`.
