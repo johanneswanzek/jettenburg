@@ -100,7 +100,8 @@ async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1, 
       for (const art of ['input', 'change']) feld.dispatchEvent(new Event(art, { bubbles: true }));
     }, [id, wert]),
     // Stellt die Spielfigur vor einen Dorfbewohner und spricht ihn an. Gespräch und Kamerafahrt laufen danach weiter.
-    async beginneGespraech(index) {
+    // Mit anhalten pausiert das Spiel im selben Aufruf wie das Ansprechen. Dazwischen vergeht kein Bild, das Gespräch bleibt beliebig lange offen.
+    async beginneGespraech(index, { anhalten = false } = {}) {
       // Die Bewohner gehen umher. Deshalb wird bei jedem Bild neu ausgerichtet, bis das Spiel die Person als Gegenüber erkennt.
       // Der Standpunkt liegt auf der Seite, die am weitesten von den übrigen Bewohnern entfernt ist.
       await page.waitForFunction(i => {
@@ -110,8 +111,12 @@ async function oeffneSpiel({ breite = 800, hoehe = 450, mobil = false, dpr = 1, 
         jettenburg.stelleVorPerson(i);
         return false;
       }, index, { timeout: 90000 });
-      await page.evaluate(() => jettenburg.benutze());
-      return page.evaluate(() => ({ ...jettenburg.gespraech(), text: document.getElementById('sub').textContent, sprecher: document.getElementById('speaker').textContent }));
+      return page.evaluate(halt => {
+        jettenburg.benutze();
+        const gelesen = { ...jettenburg.gespraech(), text: document.getElementById('sub').textContent, sprecher: document.getElementById('speaker').textContent, film: jettenburg.zustand().film };
+        if (halt) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+        return { ...gelesen, spielt: jettenburg.zustand().playing };
+      }, anhalten);
     },
     // Wie beginneGespraech, überspringt danach aber die vertonte Zeile.
     async sprichMit(index) {

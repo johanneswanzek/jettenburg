@@ -58,6 +58,7 @@ await spiel.schliessen();
 - Jeder Seitenaufruf kostet rund 15 Sekunden, im CI bis zu 35. Mehrere Prüfungen teilen sich deshalb eine geladene Seite (`before`/`after`). Wer einen Zustand vor dem ersten Laden braucht, gibt `oeffneSpiel({ vorab })` ein Skript mit, statt dafür neu zu laden.
 - Ein Bild dauert unter SwiftShader rund eine halbe Sekunde, im CI länger. Tests, denen das Aussehen gleich ist, öffnen ein kleines Fenster (`oeffneSpiel({ breite: 640, hoehe: 360 })`).
 - Nach `betreten()` ist die Blickrichtung nicht verlässlich: Kopfloses Chromium meldet beim Erteilen der Zeigersperre gelegentlich eine Mausbewegung. Blick vorher vergleichen oder danach selbst setzen.
+- Ein Gespräch läuft in Echtzeit weiter, während der Test zum Browser unterwegs ist. Eine Zeile dauert drei bis sechs Sekunden, danach gilt die Stufe als erfüllt. Wer einen Zustand mitten im Gespräch prüfen will, hält es mit `beginneGespraech(i, { anhalten: true })` im selben Aufruf an.
 
 ## Selbst hinsehen
 
