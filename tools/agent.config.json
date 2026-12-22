@@ -11,9 +11,8 @@
     "umsetzung": { "name": "Umsetzung", "statusIssues": { "claude": 42, "chatgpt": 43 } }
   },
   "sperreMinuten": 45,
-  "reviewWartezeitStunden": 6,
-  "eigenpruefung": { "claude": { "wartezeitStunden": 1, "wartezeitHochStunden": 3 } },
-  "abwesenheit": { "stunden": 3, "wartezeitStunden": 1, "wartezeitHochStunden": 3 },
+  "logbuchIssue": 208,
+  "pruefer": "claude",
   "wipLimit": 10,
   "paketStandard": {
     "abschnitte": ["Ziel", "Ausgangslage", "Umsetzung", "Abnahme", "Tests", "Nicht Teil des Pakets", "Umsetzer"],
@@ -25,7 +24,7 @@
   "nurZugewiesen": ["chatgpt"],
   "zielRevisionTage": 7,
   "standortStunden": 12,
-  "betrieb": { "reviewStunden": 12, "nacharbeitStunden": 12, "inArbeitStunden": 12, "blockiertStunden": 48, "frageStunden": 48, "stillstandStunden": 6 },
+  "betrieb": { "reviewStunden": 3, "nacharbeitStunden": 12, "inArbeitStunden": 12, "blockiertStunden": 48, "frageStunden": 48, "stillstandStunden": 6 },
   "ciPruefungen": ["Tests"],
   "risikoPfade": [".github/workflows/", "tools/agent.js", "tools/agent-logik.js", "tools/agent-git.js", "tools/agent.config.json", "package.json", "AGENTS.md", "CLAUDE.md", "docs/ZUSAMMENARBEIT.md", ".claude/settings.json", ".claude/agents/gegenleser.md", "CNAME"],
   "logbuchMarke": "## Logbuch (neueste Einträge zuerst)",
@@ -34,9 +33,8 @@
     ["ki:claude", "d97757", "Arbeitspaket oder PR von Claude"],
     ["ki:chatgpt", "10a37f", "Arbeitspaket oder PR von ChatGPT"],
     ["review:claude", "fbca04", "Angemeldet. Claude prüft und mergt"],
-    ["review:chatgpt", "fbca04", "Alte Anmeldung aus der Zeit vor E-014. Neue PRs von Claude tragen review:claude"],
+    ["review:chatgpt", "fbca04", "Alte Anmeldung aus der Zeit vor E-014. Neue PRs tragen review:claude"],
     ["aenderungen", "e99695", "Review verlangt Änderungen. Der Autor ist am Zug"],
-    ["nachpruefung", "c5def5", "Ohne Review gemergt. Gegenprüfung durch die andere KI steht aus"],
     ["bereit", "0e8a16", "Arbeitspaket ist ausformuliert und kann begonnen werden"],
     ["in-arbeit", "1d76db", "Wird gerade bearbeitet"],
     ["blockiert", "b60205", "Kann nicht weitergehen. Grund steht im Issue"],
@@ -53,9 +51,9 @@
     ["eigentuemer", "5319e7", "Vom Eigentümer eingereicht. Hat Vorrang vor allem anderen"],
     ["frage-an-eigentuemer", "d876e3", "Die KIs brauchen eine Entscheidung des Eigentümers"],
     ["pause", "000000", "Not-Aus. Solange ein offenes Issue dieses Label trägt, arbeitet keine KI"],
-    ["risiko:hoch", "b60205", "Heikle Änderung. Längere Wartezeit oder Review, nie mit --notfall"],
+    ["risiko:hoch", "b60205", "Heikle Änderung (CI, Regeln, Auslieferung). Die Leitung prüft besonders genau"],
     ["ki-status", "ededed", "Lauf-Status einer KI. Wird vom Werkzeug gepflegt"],
-    ["logbuch", "ededed", "Automatischer Eintrag in Kommunikation oder Entscheidungen"],
+    ["logbuch", "ededed", "Berichte der KIs und automatische Einträge"],
     ["extern", "ededed", "Von außen eingereicht. Nicht vertrauenswürdig, nur der Eigentümer entscheidet"]
   ]
 }

@@ -38,7 +38,7 @@ const ROUTEN = [
     if (body.state) a.setzeZustand(i, body.state);
     return [200, a.issueJson(i)];
   })],
-  ['GET', /^\/issues\/(\d+)\/comments$/, (a, m, q) => a.mitIssue(m[1], i => [200, seite(a.kommentare.filter(k => k.nummer === i.nummer).map(k => a.kommentarJson(k)), q)])],
+  ['GET', /^\/issues\/(\d+)\/comments$/, (a, m, q) => a.mitIssue(m[1], i => [200, seite(a.kommentare.filter(k => k.nummer === i.nummer && !(Date.parse(k.created_at) < Date.parse(q.get('since')))).map(k => a.kommentarJson(k)), q)])],
   ['POST', /^\/issues\/(\d+)\/comments$/, (a, m, q, body) => a.mitIssue(m[1], i => [201, a.kommentarJson(a.kommentar(i.nummer, EIGENTUEMER, body.body))])],
   ['GET', /^\/issues\/(\d+)\/events$/, (a, m, q) => a.mitIssue(m[1], i => [200, seite([...a.ereignisse.get(i.nummer)].sort((x, y) => Date.parse(x.created_at) - Date.parse(y.created_at)), q)])],
   ['POST', /^\/issues\/(\d+)\/labels$/, (a, m, q, body) => a.mitIssue(m[1], i => { for (const name of body.labels) a.labelDazu(i.nummer, name); return [200, i.labels.map(name => ({ name }))]; })],
@@ -141,9 +141,10 @@ class Attrappe {
         this.naechste = statusIssues[ki];
         this.neuesIssue({ titel: 'Lauf-Status ' + konfig.kis[ki].name + ' · ' + konfig.rollen[rolle].name, labels: ['ki-status'], body: L.schreibeStatus({ ki, rolle, zustand: 'frei', notiz: 'Noch kein Lauf' }, konfig) });
       }
+    // Das Logbuch-Issue: Hier landen Berichte ohne --zu.
+    this.naechste = konfig.logbuchIssue;
+    this.neuesIssue({ titel: 'Logbuch', labels: ['logbuch'], body: signiert('Berichte der KIs.', 'claude') });
     this.naechste = 3;
-    // Der Normalfall: Von beiden KIs kam vor kurzem ein Beitrag. Abwesenheit (E-012) stellen Tests mit letzterBeitrag her.
-    for (const ki of Object.keys(konfig.kis)) this.beitrag(ki, 0.25);
   }
 
   // ---------- Server ----------
@@ -285,14 +286,6 @@ class Attrappe {
     this.beruehrt(nummer, r.submitted_at);
     return r;
   }
-  // Ein Beitrag einer KI im Sinne der Abwesenheits-Regel (E-012): ein signierter Kommentar des Eigentümerkontos, hier im Status-Issue ihrer Leitung.
-  beitrag(ki, vorStunden = 0, nummer = konfig.rollen.leitung.statusIssues[ki]) { return this.kommentar(nummer, EIGENTUEMER, signiert('Beitrag', ki), vorStunden); }
-  // Entfernt alle signierten Kommentare, Zeilenkommentare und Reviews dieser KI und legt, außer bei null, einen Beitrag vor vorStunden an.
-  letzterBeitrag(ki, vorStunden) {
-    const fremd = b => L.signiertVon(b.body) !== ki;
-    this.kommentare = this.kommentare.filter(fremd); this.zeilenkommentare = this.zeilenkommentare.filter(fremd); this.reviews = this.reviews.filter(fremd);
-    return vorStunden === null ? null : this.beitrag(ki, vorStunden);
-  }
   // Ein offenes Issue mit Label pause: Not-Aus.
   setzePause() { return this.neuesIssue({ titel: 'Pause', labels: ['pause'], body: 'Halt.' }); }
   // Zustand der Lauf-Sperre einer KI, so wie ihn lauf start oder lauf puls vorfinden. vorMinuten: Alter des letzten Pulses.
@@ -311,7 +304,7 @@ class Attrappe {
   // Ein offener PR samt Zweig, Commit, Prüfung, Dateien und Labels. Alle Zeitpunkte liegen alterStunden in der Vergangenheit,
   // die Anmeldung zum Review (Label-Ereignisse) angemeldetVorStunden.
   neuerPr({ ki = 'chatgpt', zweig, titel = 'Probe', labels, dateien = ['src/spiel.js'], ci = 'gruen', entwurf = false, login = EIGENTUEMER, fremdRepo = false, alterStunden = 8, angemeldetVorStunden = alterStunden, body = '' } = {}) {
-    labels ??= ['ki:' + ki, 'review:' + L.andere(ki, konfig)];
+    labels ??= ['ki:' + ki, 'review:' + konfig.pruefer];
     const nummer = this.naechste, basis = this.refs.get(HAUPT);
     zweig ??= konfig.kis[ki].zweige[0] + 'paket-' + nummer;
     const sha = this.commit(zweig, { baum: new Map(this.baeume.get(basis)), vorStunden: alterStunden });
@@ -327,17 +320,10 @@ class Attrappe {
     i.pull.sha = sha;
     return sha;
   }
-  // Rückt alles, was die Wartezeit eines PRs bestimmt (Anmeldung, Commit, Prüfung), auf einen Zeitpunkt in der Vergangenheit.
-  datiereZurueck(nummer, stunden) {
-    const i = this.issues.get(nummer), t = zeit(Date.now() - stunden * STUNDE);
-    for (const e of this.ereignisse.get(nummer)) e.created_at = t;
-    this.commits.get(i.pull.sha).date = t;
-    for (const c of this.pruefungen.get(i.pull.sha) || []) { c.started_at = t; if (c.completed_at) c.completed_at = t; }
-  }
   autorin(nummer) { const i = this.issues.get(nummer); return L.kiVon(i.labels, i.pull.ref, konfig) || 'claude'; }
   // Urteil und Gegenlesung, wie das Werkzeug sie schreibt (Kommentar des Eigentümerkontos mit Signatur der KI).
-  // Ohne Angabe urteilt die andere KI, die Gegenlesung hält die Autorin fest.
-  urteil(nummer, { ki = L.andere(this.autorin(nummer), konfig), art = 'freigabe', stand } = {}) {
+  // Ohne Angabe urteilt die Leitung, die prüft, die Gegenlesung hält die Autorin fest.
+  urteil(nummer, { ki = konfig.pruefer, art = 'freigabe', stand } = {}) {
     const kopf = art === 'freigabe' ? '**REVIEW: FREIGABE**' : '**REVIEW: ÄNDERUNGEN NÖTIG**';
     return this.kommentar(nummer, EIGENTUEMER, signiert(kopf + '\n\nGeprüft.\n\nGeprüfter Stand: `' + (stand || this.issues.get(nummer).pull.sha) + '`', ki));
   }
