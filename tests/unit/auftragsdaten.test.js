@@ -2,7 +2,7 @@
 // Auftragstabelle und Gesprächsregel ohne Browser. Dieselbe Datei läuft im Browser als klassisches Skript.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { AUFTRAEGE, ABSCHLUSS, PLAUDERN, STUFEN, folgeErreicht, gespraechsSchritt } = require('../../src/auftragsdaten.js');
+const { PLAUDERN, STUFEN, KAPITEL, PERSONEN, AUFGABEN, ABSCHLUSS, ABSCHLUSS_KURZ, abschluss, folgeErreicht, gespraechsSchritt } = require('../../src/auftragsdaten.js');
 
 // Die frühere Kette aus use() in src/spiel.js, Wort für Wort. Sie ist die Vorgabe für gespraechsSchritt.
 const questPeopleAlt = [0, 2, 0, 3, null, 5, 4, 5, null, null];
@@ -16,10 +16,6 @@ function alteRegel(stage, i) {
   else if (i === 2 && stage >= 2) n = 31;
   return { zeile: n, naechste: change };
 }
-
-// So leitet src/auftrag.js die Werte für den Rest des Spiels ab.
-const kapitel = () => { let erste = 0; return AUFTRAEGE.map(a => { const k = [erste, a.titel, a.lohn]; erste += a.stufen.length; return k }) };
-const personen = () => STUFEN.map(s => s.art === 'gespraech' ? s.person : null);
 
 test('jede Kombination aus Stufe und Person wie bisher', () => {
   let faelle = 0;
@@ -38,7 +34,7 @@ test('Stufen der Art stationen haben keine Auftragsperson', () => {
     for (let person = 0; person <= 5; person++) assert.equal(gespraechsSchritt(stufe, person).naechste, null, 'Stufe ' + stufe + ', Person ' + person);
   }
   for (const s of STUFEN) assert.ok(['gespraech', 'stationen'].includes(s.art), s.aufgabe);
-  assert.deepEqual(personen(), questPeopleAlt);
+  assert.deepEqual(PERSONEN, questPeopleAlt);
 });
 
 test('nach dem Abschluss wird nur geplaudert', () => {
@@ -52,7 +48,7 @@ test('nach dem Abschluss wird nur geplaudert', () => {
 });
 
 test('abgeleitete Kapitel beginnen bei 0, 3, 5, 8', () => {
-  assert.deepEqual(kapitel(), [
+  assert.deepEqual(KAPITEL, [
     [0, 'Der erste Laib', 'Ein Stück Zwetschgenfladen'],
     [3, 'Minze am Hollbach', 'Drei Zweige Bachminze'],
     [5, 'Der lose Keil', 'Ein Stück blaues Leinen'],
@@ -61,7 +57,7 @@ test('abgeleitete Kapitel beginnen bei 0, 3, 5, 8', () => {
 });
 
 test('elf Aufgabentexte samt Abschluss', () => {
-  assert.deepEqual([...STUFEN.map(s => s.aufgabe), ABSCHLUSS], [
+  assert.deepEqual(AUFGABEN, [
     'Sprich mit Agnes Beck am Brunnen',
     'Bring Konrad Sauter das Brot zur Kirche',
     'Kehre zu Agnes Beck zurück',
@@ -85,4 +81,33 @@ test('eine Folge gilt erst nach ihrer Stufe', () => {
   assert.deepEqual([0, keil - 1, keil, keil + 1, STUFEN.length].map(s => folgeErreicht(s, 'webstuhl-fest')), [false, false, false, true, true]);
   assert.equal(folgeErreicht(STUFEN.length, 'gibt es nicht'), false);
   assert.equal(folgeErreicht(STUFEN.length, undefined), false, 'Stufen ohne Folge zählen nicht als Treffer');
+});
+
+const felder = namen => STUFEN.flatMap((s, i) => namen.some(n => n in s) ? [[i, ...namen.map(n => s[n])]] : []);
+
+test('Stationen wie bisher', () => {
+  assert.deepEqual(felder(['ort', 'aktion', 'hoehe', 'gegenstand', 'danach', 'orte']), [
+    [4, 'Hollbach', 'Minze pflücken', .98, 'minze', 'weg', [[-119, 96.2], [-112, 94.6], [-105, 98.5]]],
+    [8, 'Brunnenstraße', 'Krug füllen', 1.96, undefined, undefined, [[56.58, 31.14]]],
+    [9, 'Zum Ochsen', 'Minzwasser ausschenken', 1.63, 'becher', 'da', [[146.09, 53.01], [151.64, 49.12], [141.95, 54.32]]]
+  ]);
+});
+
+test('Hinweise und Glocke wie bisher', () => {
+  assert.deepEqual(felder(['hinweis']), [
+    [1, 'Erhalten · Ein warmer Brotlaib'],
+    [2, 'Überbracht · Ein warmer Brotlaib'],
+    [4, 'Karte · Hollbach'],
+    [7, 'Erhalten · Ein Keil aus Eiche'],
+    [9, 'Gefüllt · Ein Krug mit frischer Minze']
+  ]);
+  assert.deepEqual(felder(['glocke']), [[2, 3]]);
+});
+
+test('Abschlusstexte folgen der Zahl der Aufträge', () => {
+  assert.equal(ABSCHLUSS, 'Alle vier Aufträge erfüllt');
+  assert.equal(ABSCHLUSS_KURZ, 'Vier Aufträge erfüllt');
+  assert.equal(abschluss(5), 'fünf Aufträge erfüllt');
+  assert.equal(abschluss(12), 'zwölf Aufträge erfüllt');
+  assert.equal(abschluss(13), '13 Aufträge erfüllt');
 });
