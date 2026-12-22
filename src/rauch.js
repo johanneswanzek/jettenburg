@@ -79,7 +79,7 @@ function rauchStoff(){
   // Unten reicht er von Partikel zu Partikel durch, sonst zerfiele der Faden in Perlen.
   float kern=1.-smoothstep(.1,1.,length((fleck+.08*zurSonne)*vec2(1.,mix(.15,.8,smoothstep(1.,5.,rauchTeil.z)))));
   diffuseColor.rgb*=mix(1.08,.5,kern);
-  diffuseColor.a*=maske*rauchTeil.x*smoothstep(-.02,.1,ueberRohr);`)
+  diffuseColor.a*=1.5*maske*rauchTeil.x*smoothstep(-.02,.1,ueberRohr);`)
  };
  stoff.customProgramCacheKey=()=>'rauch';
  return stoff

@@ -1,6 +1,6 @@
 'use strict';
-// Lichtstrahlen unter den Baumkronen: schmale Bahnen, die vom Laub aus dem Sonnenlicht folgen. atmosphere() baut sie einmal.
-// Ein einziger Zeichenaufruf ohne Nachbearbeitung, damit das Handy sie auch zeigt. Die Bahnen richten sich im Shader zur Kamera aus.
+// Lichtstrahlen unter den Baumkronen: schmale Bahnen, die vom Laub aus dem Sonnenlicht folgen. Wichtige Namen: baueStrahlen.
+// atmosphere() baut sie einmal als einen Zeichenaufruf, ohne Nachbearbeitung, damit auch das Handy sie zeigt. Der Shader richtet sie zur Kamera aus.
 const STRAHLEN_JE_KRONE=7;
 // kronen: Mitten der vollen Baumkronen in Weltmetern. Würfelt mit eigener Folge, die gemeinsame bleibt unberührt.
 function baueStrahlen(kronen){

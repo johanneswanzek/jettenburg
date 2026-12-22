@@ -51,7 +51,7 @@ const LUFTWERTE = {
   nachmittag: {
     kuehl: [.40, .52, .68], warm: [1.0, .84, .62], glut: [1.0, .82, .55], glutStaerke: .22,
     dunst: .72, strahlen: .5,
-    himmelBild: 'himmel', himmelDrehung: 4.497, himmelNeigung: 0, himmelHoehe: 1.02, himmelKontrast: 1.12, himmelHelle: 1.42
+    himmelBild: 'himmel', himmelDrehung: 4.497, himmelNeigung: 0, himmelHoehe: 1.02, himmelKontrast: 1.12, himmelHelle: 1.22
   },
   abend: {
     kuehl: [.40, .43, .60], warm: [1.22, .70, .36], glut: [1.5, .78, .30], glutStaerke: .55,
