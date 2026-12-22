@@ -73,30 +73,28 @@ test('GitHub wird innerhalb der Frist nicht erneut gefragt', async t => {
   assert.equal(rufe, 2);
 });
 
-test('Eine Sitzung meldet Arbeit gedrosselt, das Ende eines Zugs sofort und behält ihren Beginn', t => {
-  const ordner = ordnerNeu(t), alt = process.env.CLAUDE_CODE_REMOTE_SESSION_ID;
-  t.after(() => alt === undefined ? delete process.env.CLAUDE_CODE_REMOTE_SESSION_ID : process.env.CLAUDE_CODE_REMOTE_SESSION_ID = alt);
-  process.env.CLAUDE_CODE_REMOTE_SESSION_ID = 'cse_X1';
-  const datei = path.join(ordner, 'agenten', 'session_X1.json'), arbeit = { hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { description: 'Tests ausführen' } };
-  assert.equal(D.meldeAgent(ordner, arbeit, JETZT), true);
-  assert.deepEqual([lies(datei).zustand, lies(datei).tut], ['arbeitet', 'Tests ausführen']);
-  assert.equal(D.meldeAgent(ordner, arbeit, JETZT + 5000), false);
-  assert.equal(D.meldeAgent(ordner, { hook_event_name: 'Stop' }, JETZT + 6000), true);
-  assert.deepEqual([lies(datei).zustand, lies(datei).tut, lies(datei).beginn], ['wartet', null, new Date(JETZT).toISOString()]);
-  assert.equal(D.meldeAgent(ordner, arbeit, JETZT + 7000), true);
+test('Ein Befehl meldet Arbeit, der Puls der Wache behält Tätigkeit und Beginn, lauf ende meldet Warten', t => {
+  const ordner = ordnerNeu(t), datei = path.join(ordner, 'agenten', 'session_X1.json');
+  D.meldeAgent(ordner, 'session_X1', 'pr urteil', JETZT);
+  D.meldeAgent(ordner, 'session_X1', null, JETZT + 60000);
+  const a = lies(datei), zeit = ms => new Date(JETZT + ms).toISOString();
+  assert.deepEqual([a.zustand, a.tut, a.beginn, a.befehlAm, a.puls], ['arbeitet', 'prüft Pull Requests', zeit(0), zeit(0), zeit(60000)]);
+  assert.equal(D.wacht(a, JETZT + 60000), true);
+  assert.equal(D.wacht(a, JETZT + 121 * 60000), false, 'ohne neuen Befehl endet die Wache');
+  D.meldeAgent(ordner, 'session_X1', 'lauf ende', JETZT + 120000);
+  assert.deepEqual([lies(datei).zustand, lies(datei).tut], ['wartet', null]);
+  assert.equal(D.wacht(lies(datei), JETZT + 120000), false);
+  assert.equal(D.wacht(null, JETZT), false);
 });
 
-test('Nur GitHub-Änderungen und das Ende eines Zugs sind eilig', () => {
-  const bash = command => ({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: { command } });
-  assert.deepEqual([bash('node tools/agent.js pr anmelden 5'), bash('git push -u origin x'), { hook_event_name: 'Stop' }, bash('npm test'), bash('node tools/agent.js lagebild')].map(D.eilig), [true, true, true, false, false]);
+test('Die Meldung stört nie: ohne Projektordner Exit 0 ohne Ausgabe', t => {
+  const r = spawnSync(process.execPath, [path.join(__dirname, '../../tools/dashboard.js'), '--melde', 'lagebild'], { encoding: 'utf8', env: { ...process.env, JETTENBURG_DASHBOARD: path.join(ordnerNeu(t), 'fehlt', 'dashboard') } });
+  assert.deepEqual([r.status, r.stdout, r.stderr], [0, '', '']);
 });
 
-test('Der Hook stört nie: ohne Projektordner und bei kaputter Eingabe Exit 0 ohne Ausgabe', t => {
-  const ordner = ordnerNeu(t);
-  for (const [ziel, input] of [[path.join(ordner, 'fehlt', 'dashboard'), '{}'], [path.join(ordner, 'neu'), 'kein json']]) {
-    const r = spawnSync(process.execPath, [path.join(__dirname, '../../tools/dashboard.js'), '--hook'], { input, encoding: 'utf8', env: { ...process.env, JETTENBURG_DASHBOARD: ziel } });
-    assert.deepEqual([r.status, r.stdout, r.stderr], [0, '', '']);
-  }
+test('Zwei offene PRs am selben Paket erscheinen beide', () => {
+  const github = werte({ issues: [issue(14, ['in-arbeit'])], offenePulls: [pull(21, 'claude/b', ['review:claude'], 14), pull(22, 'claude/c', [], 14)] });
+  assert.deepEqual(github.aufgaben.map(a => [a.nr, a.pr.nr]), [[14, 21], [22, 22]]);
 });
 
 test('Mehrere Umsetzer: Der jüngste eigene Anspruch am Paket verbindet Agent und Aufgabe', () => {
@@ -143,15 +141,6 @@ test('Zwei Pakete nacheinander in einer Sitzung: der jüngste laufende Anspruch 
   assert.deepEqual(aufgabe({ ansprueche: { 14: s({ zustand: 'frei' }) }, issues: [statusIssue('claude', 'umsetzung', { paket: 15 })] }), [15]);
 });
 
-test('Der Hook-Befehl bleibt still, auch wenn das Skript auf einem älteren Zweig fehlt', () => {
-  const { hooks } = JSON.parse(fs.readFileSync(path.join(__dirname, '../../.claude/settings.json'), 'utf8'));
-  const befehle = ['PostToolUse', 'Stop'].map(e => hooks[e].flatMap(h => h.hooks).find(h => h.command.includes('dashboard.js')).command);
-  for (const befehl of befehle) {
-    const r = spawnSync('bash', ['-c', befehl], { input: '{}', encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: '/gibt/es/nicht' } });
-    assert.deepEqual([r.status, r.stdout, r.stderr], [0, '', '']);
-  }
-});
-
 test('Wer selbst nicht fragt, fasst den Stand von GitHub nie an und leert bei einem Lesefehler nichts', async t => {
   const ordner = ordnerNeu(t), datei = n => path.join(ordner, n + '.json');
   await D.schreibeStand(ordner, JETZT, 0, async () => werte({ issues: [statusIssue('claude', 'umsetzung')] }));
@@ -170,4 +159,11 @@ test('Ein fertiger Agent kommt nicht über seine vergessene Sperre als „arbeit
   const m = minuten => [{ link: 'https://claude.ai/code/session_A', zustand: 'wartet', puls: vor(minuten), zweig: null }];
   assert.deepEqual(D.agentenListe(m(35), github, JETZT), []);
   assert.equal(D.agentenListe(m(10), github, JETZT)[0].wegAb, new Date(JETZT + 20 * 60000).toISOString());
+});
+
+test('Wer auf die Prüfung wartet, meldet Warten, auch nach einem Bericht', () => {
+  assert.deepEqual([D.ruht('notiz', { zustand: 'wartet' }), D.ruht(null, { zustand: 'wartet' }), D.ruht('lauf ende', null), D.ruht('lauf puls', { zustand: 'aktiv' }), D.ruht('lagebild', null)], [true, true, true, false, false]);
+  const wartend = { ki: 'claude', rolle: 'umsetzung', zustand: 'wartet', lauf: 'https://claude.ai/code/session_W', seit: vor(90), puls: vor(20), paket: 14, zweig: 'claude/b', notiz: '' };
+  const github = werte({ issues: [issue(14, ['in-arbeit'])], ansprueche: { 14: wartend } });
+  assert.deepEqual(D.agentenListe([], github, JETZT).map(a => [a.zustand, a.aufgabe]), [['wartet', 14]]);
 });
