@@ -9,7 +9,7 @@ Jettenburg ist eine statische Seite ohne Build-Schritt. `index.html` lädt three
 ```
 vendor/three.min.js
 data/dorf.js  data/kataster.js
-src/kollision.js  src/lichtstimmung.js
+src/kollision.js  src/lichtstimmung.js  src/luft.js
 src/welt.js
 data/formen.js  data/werkstuecke.js   src/details.js
 data/hand.js  data/koepfe.js   src/mimik.js  src/leben.js  src/licht.js
@@ -25,6 +25,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 |---|---|---|
 | `kollision.js` | Kollision als reine Funktionen ohne DOM und three.js (auch im Unit-Test geladen): Weltgrenzen, Häuser, gedrehte Rechtecke, Schritt der Spielfigur | `GRENZEN` `inDerWelt` `baueHausTest` `trifftRechteck` `trifft` `schritt` |
 | `lichtstimmung.js` | Lichtstimmungen als reine Daten, ohne DOM und three.js (auch im Unit-Test geladen) | `STIMMUNGEN` `stimmungAus` |
+| `luft.js` | Dunst nach Blickrichtung und Tonwertkurve: ersetzt Shader-Bausteine von three.js, muss vor dem ersten Material laufen | `LUFTFARBE` |
 | `welt.js` | Fundament: Kurzformen, Zufall, Szene, Licht, Texturen, Instanz-Zeichnen, Kollision, Gelände, Boden, Markt, Bewuchs | `T` `$` `V` `C` `rand` `tex` `file` `draw` `box` `here` `flush` `block` `intersects` `H` `onRoad` |
 | `details.js` | Gegenstände aus `MODELS` (Fass, Korb, Leiter), Werkstücke aus `WERKSTUECKE` in eigenen Metern, Atmosphäre, Feinschliff | `obj` `werkstueck` `objects` `details` `atmosphere` |
 | `mimik.js` | Köpfe, Haare, Bärte, Gesichtsformen | `besetzeKopf` |
@@ -105,6 +106,9 @@ Alle Lichtwerte stehen an einer Stelle: `STIMMUNGEN` in `src/lichtstimmung.js`. 
 
 - **Wählen:** `?licht=abend` an der Adresse. Ohne Angabe, bei Unbekanntem und bei leerem Wert gilt `nachmittag`, die Stimmung vor der Einführung. `stimmungAus(location.search)` entscheidet beim Start. Es gibt zwei feste Stimmungen, keine Nacht und keinen Verlauf im Spiel. Der Spielstand speichert die Stimmung nicht.
 - **Anwenden:** `setzeStimmung(name)` in `welt.js` überträgt eine Stimmung auf Renderer, Nebel, Sonne, Himmelslicht, Aufheller, Himmelskugel, die gemeinsame Spiegelungs-Tönung (`spiegelToenung`, gelesen von den Shadern für Wasser in `alltag.js` und Fensterglas in `ort.js`) und die Rauchstoffe (`rauchStoffe`, eingetragen in `details.js`).
+- **Himmelslicht:** `himmelslicht()` in `welt.js` rechnet aus der Himmelskugel und einer erdfarbenen Halbkugel darunter eine Umgebungskarte (`PMREMGenerator`) und setzt sie als `scene.environment`. Sie füllt die Schatten je nach Richtung und spiegelt sich in allen PBR-Stoffen. `spiel.js` ruft sie vor dem ersten Bild als Platzhalter auf (sonst werden alle Shader doppelt übersetzt, einmal ohne und einmal mit Umgebung) und noch einmal, sobald alle Texturen geladen sind. `setzeStimmung()` erneuert sie bei jedem Wechsel, ein wiederhergestellter WebGL-Kontext ebenfalls.
+- **Dunst und Horizont:** `src/luft.js` ersetzt die Nebel-Bausteine `fog_*` von three.js. Die Farbe kommt aus `luftfarbe(Blickrichtung)`, warm zur Sonne und kühl von ihr weg, `scene.fog` liefert nur noch die Dichte (`nebelFarbe` wirkt im Bild nicht mehr). Der Shader der Himmelskugel in `welt.js` nutzt dieselbe Funktion für das Dunstband und drei Hügelketten, im Süden höher (die Alb). Die Sonnenrichtung wird beim Laden aus `?licht=` gelesen und bleibt bei `setzeStimmung()` stehen.
+- **Tonwerte:** `CustomToneMapping` (AgX mit etwas mehr Kontrast) aus `src/luft.js` gilt mit und ohne Nachbearbeitung, also auch in der sparsamen Fassung.
 - **Ergänzen:** einen Eintrag in `STIMMUNGEN` mit allen Feldern anlegen und die Liste der Namen in `tests/unit/lichtstimmung.test.js` ergänzen. Der Test verlangt dieselben Felder und sichert die Werte des Standards einzeln zu.
 - **Ansehen:** `node tools/schnappschuss.js --ort 2 --licht abend`. Browser-Test: `tests/e2e/licht.test.js`.
 
