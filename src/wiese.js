@@ -1,5 +1,5 @@
 'use strict';
-// Grasfläche auf der Grafikkarte: ein Ausschnitt um die Kamera, jeder Halm steht fest in der Welt. Kein Neuaufbau beim Gehen.
+// Grasfläche auf der Grafikkarte: ein Ausschnitt um die Kamera, jeder Halm steht fest in der Welt. Kein Neuaufbau beim Gehen. Wichtige Namen: wiese, wiesenton.
 const wiesenton=`
  float wh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13+p.y*3.71);}
  float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x),f.y);}

@@ -1,4 +1,5 @@
 'use strict';
+// Bildausgabe mit Kontaktschatten und Hintergrundunschärfe im Gespräch. Wichtige Namen: paint, cull.
 // Depth-based contact shadows. Full resolution for PC, bypassed in the power-saving profile.
 const post=renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float');
 let framebuffer,screenScene,screenCam,ao,nachbearbeitet=false;
