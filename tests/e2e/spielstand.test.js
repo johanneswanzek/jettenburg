@@ -1,5 +1,5 @@
 'use strict';
-// Spielstand: Wer neu lädt, macht dort weiter, wo er war. Ein Browser, eine Seite, fünf Neuladungen.
+// Spielstand: Wer neu lädt, macht dort weiter, wo er war. Ein Browser, eine Seite, sechs Neuladungen.
 // Die Prüfungen bauen aufeinander auf und laufen in dieser Reihenfolge. Jedes Neuladen kostet im CI rund eine halbe Minute,
 // deshalb teilen sich mehrere Fragen einen Ladevorgang. Das kleine Fenster hält die Bildzeit unter SwiftShader niedrig.
 const { test, before, after } = require('node:test');
@@ -50,6 +50,7 @@ test('ein beschädigter Eintrag führt zu einem sauberen Neustart', async () => 
   await zaehleSchreiben();
   await beobachteRolle();
   await spiel.betreten();
+  assert.equal(await page.evaluate(() => document.getElementById('neustart').open), false, 'der Startknopf beginnt das Spiel direkt, ohne Rückfrage');
   const z = await spiel.zustand();
   assert.equal(z.stage, 0);
   assert.ok(nah(z.spieler.x, ANFANG.x, .5) && nah(z.spieler.z, ANFANG.z, .5));
@@ -231,6 +232,78 @@ test('der Abschluss übersteht das Neuladen, „Neu beginnen“ fragt nach und b
   assert.deepEqual(await page.evaluate(() => { const z = jettenburg.zustand(); return { stage: z.stage, started: z.started }; }), { stage: 1, started: false });
   await neustart();
   assert.match(await page.evaluate(() => jettenburg.zustand().notice), /umsehen/, 'der Bedienhinweis des ersten Betretens erscheint');
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});
+
+test('ein Spielstand einer neueren Fassung bleibt bis zum bewussten Neubeginn unberührt', async () => {
+  const { page } = spiel;
+  const neuer = '{"v":2,"settings":{"silent":true,"music":77},"progress":{"stage":7,"done":[],"player":{"x":0,"z":0,"yaw":0,"pitch":0}},"truhe":["Leinen"]}';
+  // Das laufende Spiel sichert beim Verlassen der Seite. Der fremde Eintrag folgt unmittelbar danach.
+  await page.evaluate(text => window.addEventListener('pagehide', () => localStorage.setItem(jettenburg.standSchluessel(), text)), neuer);
+  await spiel.neuLaden();
+  const unberuehrt = async schritt => assert.equal(await roh(), neuer, 'bytegleich nach: ' + schritt);
+  const lage = () => page.evaluate(() => ({ spielt: jettenburg.zustand().playing, begonnen: jettenburg.zustand().started, dialog: document.getElementById('neustart').open, hinweis: !!document.getElementById('fremdHinweis')?.checkVisibility() }));
+  await unberuehrt('Laden der Seite');
+  assert.equal(await page.evaluate(() => document.getElementById('label').textContent), 'Dorf betreten');
+  assert.equal((await spiel.zustand()).stumm, false, 'Einstellungen des fremden Standes gelten nicht');
+
+  // Ein Tastendruck öffnet die Rückfrage, ohne sie im selben Zug zu beantworten. Auch ein zweiter bestätigt sie nicht.
+  await page.keyboard.press('Enter');
+  assert.deepEqual(await lage(), { spielt: false, begonnen: false, dialog: true, hinweis: true }, 'Eingabetaste auf dem Titelbild');
+  await unberuehrt('Eingabetaste');
+  await page.keyboard.press('Enter');
+  assert.deepEqual(await lage(), { spielt: false, begonnen: false, dialog: false, hinweis: false }, 'die Eingabetaste trifft „Zurück“');
+  await unberuehrt('zweite Eingabetaste');
+  await page.focus('#start');
+  await page.keyboard.press('Enter');
+  assert.equal((await lage()).dialog, true, 'mit dem Fokus auf dem Startknopf');
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await lage(), { spielt: false, begonnen: false, dialog: false, hinweis: false });
+  await unberuehrt('Escape');
+
+  await spiel.stelle('music', 12);
+  await unberuehrt('Ändern der Lautstärke');
+  await page.evaluate(() => document.getElementById('mute').click());
+  await unberuehrt('Stummschalten');
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await unberuehrt('Verlassen der Seite');
+  assert.equal(await knopf('fresh'), true, '„Neu beginnen“ steht bereit');
+  await page.click('#start');
+  assert.deepEqual(await lage(), { spielt: false, begonnen: false, dialog: true, hinweis: true }, 'statt zu beginnen fragt das Spiel nach');
+  await unberuehrt('Klick auf „Dorf betreten“');
+  await page.click('#neustart .close');
+  assert.deepEqual(await lage(), { spielt: false, begonnen: false, dialog: false, hinweis: false });
+  await unberuehrt('Schließen ohne Bestätigung');
+
+  // Ein anderer Tab mit der neueren Fassung spielt inzwischen weiter.
+  const weiter = neuer.replace('"stage":7', '"stage":8');
+  await page.evaluate(text => localStorage.setItem(jettenburg.standSchluessel(), text), weiter);
+  await spiel.stelle('music', 13);
+  await page.click('#start');
+  assert.deepEqual(await lage(), { spielt: false, begonnen: false, dialog: true, hinweis: true });
+  assert.equal(await roh(), weiter, 'auch der jüngere Eintrag des anderen Tabs bleibt bytegleich');
+  await page.click('#neustart .close');
+
+  // Schreibt ein anderer Tab eine bekannte Fassung, gilt sie. Wird sie wieder neuer, warnt auch „Neu beginnen“.
+  const beschriftung = () => page.evaluate(() => document.getElementById('label').textContent);
+  for (const [eintrag, fremd, knopftext] of [['{"v":1,"settings":{},"progress":{"stage":3,"done":[]}}', false, 'Weitergehen'], [weiter, true, 'Dorf betreten']]) {
+    await page.evaluate(text => localStorage.setItem(jettenburg.standSchluessel(), text), eintrag);
+    await page.click('#fresh');
+    assert.deepEqual(await lage(), { spielt: false, begonnen: false, dialog: true, hinweis: fremd });
+    assert.equal(await beschriftung(), knopftext);
+    assert.equal(await roh(), eintrag);
+    await page.click('#neustart .close');
+  }
+  await page.click('#start');
+  await page.click('#reset');
+  await page.waitForFunction(() => jettenburg.zustand().playing);
+  assert.equal((await spiel.zustand()).stage, 0);
+  const eintrag = await spiel.gespeichert();
+  assert.deepEqual({ v: eintrag.v, stage: eintrag.progress.stage }, { v: 1, stage: 0 }, 'erst der Neubeginn überschreibt den fremden Stand');
+  await spiel.pausieren();
+  await page.click('#fresh');
+  assert.deepEqual(await lage(), { spielt: false, begonnen: true, dialog: true, hinweis: false }, 'der Hinweis gilt nur für den fremden Stand');
+  await page.click('#neustart .close');
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
 
