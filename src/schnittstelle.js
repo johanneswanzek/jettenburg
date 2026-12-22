@@ -75,12 +75,12 @@ window.jettenburg={
   }),
   // Liest die gebaute Szene: Zahl der Wiesenblumen je Art, Dreiecke je Blume, größter Abstand eines Stielfußes vom Boden, Höhen der Köpfe.
   wiesenblumen:()=>{
-    const arten=[],m4=new T.Matrix4();let fuss=0,tief=Infinity,hoch=0;
+    const arten=[];let fuss=0,tief=Infinity,hoch=0;
     scene.traverse(m=>{
       if(!m.isInstancedMesh||!m.geometry.userData.blume)return;
       const items=m.userData.blocks.flatMap(b=>b.items);
       for(const [matrix] of items){const e=matrix.elements,h=Math.hypot(e[4],e[5],e[6]);fuss=Math.max(fuss,Math.abs(e[13]-H(e[12],e[14])));tief=Math.min(tief,h);hoch=Math.max(hoch,h)}
-      arten.push({name:m.geometry.userData.blume,zahl:items.length,dreiecke:m.geometry.attributes.position.count/3});
+      arten.push({name:m.geometry.userData.blume,zahl:items.length,dreiecke:m.geometry.attributes.position.count/3,unten:Math.min(...Array.from({length:m.geometry.attributes.position.count},(_,i)=>m.geometry.attributes.position.getY(i)))});
     });
     return {arten:arten.sort((a,b)=>a.name<b.name?-1:1),fuss,tief,hoch};
   },

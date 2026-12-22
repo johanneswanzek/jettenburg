@@ -258,6 +258,7 @@ test('Wiesenblumen: drei Arten, jede mit Stiel bis zum Boden', async () => {
   for (const a of b.arten) {
     assert.ok(a.zahl > 200, a.name + ' nur ' + a.zahl + '-mal');
     assert.ok(a.dreiecke >= 25 && a.dreiecke <= 60, a.name + ': ' + a.dreiecke + ' Dreiecke');
+    assert.equal(a.unten, 0, a.name + ': der Stiel beginnt nicht am Fuß');
   }
   assert.ok(b.fuss < .001, 'ein Stiel endet ' + b.fuss.toFixed(3) + ' m neben dem Boden');
   assert.ok(b.tief >= .089 && b.hoch <= .85, 'Höhen von ' + b.tief + ' bis ' + b.hoch + ' m');

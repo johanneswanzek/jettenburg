@@ -190,5 +190,5 @@ Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg`
 - `rauchbild()`: Mündungen der Rauchquellen, Zahl der gezeichneten Partikel (0 in der sparsamen Fassung) und Werte des hintersten und des vordersten.
 - `huehner()`: je Huhn Ort, Hof, ob es flattert, und ob an seiner Stelle ein Mensch den Weg sperrt. `belebe(s)`: rechnet das Treiben der Statisten um `s` Sekunden weiter, ohne Bilder.
 - `laufwasser()`: Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
-- `wiesenblumen()`: Zahl und Dreiecke je Blumenart, größter Abstand eines Stielfußes vom Boden, kleinste und größte Höhe.
+- `wiesenblumen()`: Zahl, Dreiecke und tiefster Punkt je Blumenart, größter Abstand eines Stielfußes vom Boden, kleinste und größte Höhe.
 - `standSchluessel()`, `standWelt()`: Schlüssel und Weltangaben des Spielstands. `tonspuren()`: die Audioelemente.
