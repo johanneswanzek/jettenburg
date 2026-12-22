@@ -8,6 +8,22 @@ Hierher gehört, was länger gilt: Architektur, Regeln der Zusammenarbeit, Zielr
 
 ## Entscheidungen (neueste zuerst)
 
+### E-018 · 2026-12-22 · Mehrere Umsetzer: ein Agent je Paket, vom Bauen bis zum Merge
+
+**Beschluss.** Vorgabe des Eigentümers vom 22.12.2026: „Macht es sinn mehrere agenten zu haben die mit sonnet umsetzen? Wenn baue das dynamisch, so dass es skaliert. Am besten ein Agent pro task, der ihn baut, auf review wartet und dann review tasks umsetzt. Alles in einem chat.“
+
+**Die Regel.**
+- Mehrere Umsetzer arbeiten gleichzeitig, jeder an genau einem Vorgang und in einer Sitzung bis zum Merge. Befunde der Leitung setzt derselbe Umsetzer um.
+- `lauf start` vergibt den Vorgang. Der Anspruch steht als Kommentar am Paket. Pakete mit denselben Modulen laufen nicht gleichzeitig.
+- Höchstens 3 bauen gleichzeitig (`parallel.umsetzer`), wer auf das Urteil wartet, zählt nicht. Die WIP-Grenze sinkt von 10 auf 6.
+- Die Leitung bleibt ein einziger Lauf und nennt am Ende, wie viele Umsetzer starten können.
+
+**Ersetzt** in E-011: die WIP-Grenze von 10, „Zwei Läufe derselben Rolle nie“ für die Umsetzung und „Die Umsetzung wartet nicht untätig auf ein Review. Sie nimmt das nächste Paket“. Der Rest von E-011 gilt weiter.
+
+**Auslegung von Claude**, der Eigentümer kann sie per Kommentar ändern: die Zahlen 3 und 6. Umgesetzt mit PR #233.
+
+_Eingetragen von Claude._
+
 ### E-017 · 2026-12-22 · ChatGPT gestaltet, Claude setzt um und sichert die Qualität
 
 **Beschluss.** Vorgabe des Eigentümers vom 22.12.2026: „ChatGPT übernimmt künftig die kreative Gestaltung von Jettenburg. Claude übernimmt die technische Umsetzung und Qualitätssicherung.“ Löst E-015 ab und E-014, soweit sie ChatGPT betrifft.
