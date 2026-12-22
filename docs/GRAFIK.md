@@ -67,6 +67,8 @@ node tools/schnappschuss.js --referenz ORDNER           # alle Referenzansichten
 
 - Ein Grafik-Paket nennt Ansicht, Merkmal und Zielstufe.
 - Der Pull Request nennt die Befehle für Vorher und Nachher und die Stufen vorher und nachher.
+- `--qualitaet hoch` und `--referenz` zeigen die volle Fassung des Spiels, wie sie ein gewöhnlicher Rechner zeigt. `--sparsam` zeigt die Fassung für schwache Rechner, `--mobil` die für Handys. Vorher und Nachher entstehen immer in derselben Fassung.
+- Für einen Teil der Referenzansichten genügt `--nur`, zum Beispiel `--referenz ORDNER --nur kirche,hollbach`.
 - Bilder liegen nie im Repo.
 
 ## Budgets
@@ -87,7 +89,7 @@ Die Reihenfolge ist ein Vorschlag. Die Leitung nimmt jeweils das Merkmal mit der
 
 ## Erster Befund
 
-Befund vom 21.12.2026 an fünf Bildern in voller Qualität. Licht, Schatten und die fünf Hauptgebäude tragen schon. Am weitesten vom Zielbild entfernt sind:
+Befund vom 21.12.2026 an fünf Bildern in voller Qualität. Diese Bilder entstanden in der sparsamen Fassung. Licht, Schatten und die fünf Hauptgebäude tragen schon. Am weitesten vom Zielbild entfernt sind:
 
 - Dinge aus rohen Quadern im Nahbereich (Laufbrunnen, Bänke, Stände)
 - Bäume aus flachen Laubkarten

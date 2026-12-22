@@ -121,7 +121,6 @@ test('CI, Werkzeug und Claude-Konfiguration passen zusammen', () => {
   for (const name of konfig.ciPruefungen) assert.ok(ci.includes('name: ' + name), 'ci.yml enthält keinen Job mit dem Namen ' + name + ' (tools/agent.config.json, ciPruefungen)');
   assert.match(ci, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/, 'auf main darf kein Lauf abgebrochen werden, sonst bleibt ein roter Stand unbemerkt');
   assert.match(ci, /github\.event_name \}\}" != "pull_request"/, 'auf main laufen die Browser-Tests immer');
-  assert.ok(lies('KOMMUNIKATION.md').includes('\n' + konfig.logbuchMarke + '\n'), 'KOMMUNIKATION.md: Marke für neue Einträge fehlt (tools/agent.config.json, logbuchMarke)');
   assert.ok(lies('docs/ENTSCHEIDUNGEN.md').includes('\n' + konfig.entscheidungsMarke + '\n'), 'docs/ENTSCHEIDUNGEN.md: Marke für neue Einträge fehlt (entscheidungsMarke)');
   for (const pfad of konfig.risikoPfade) assert.ok(fs.existsSync(path.join(wurzel, pfad)), 'risikoPfade nennt ' + pfad + ', das es nicht gibt');
   assert.doesNotMatch(lies('.github/pull_request_template.md'), /^[—–-]+\s*🤖/m, 'die PR-Vorlage darf keine Signatur enthalten, sonst gilt jeder PR als KI-Text');
@@ -138,12 +137,46 @@ test('CI, Werkzeug und Claude-Konfiguration passen zusammen', () => {
   }
 });
 
-test('Abwesenheits-Regel (E-012): Stellgrößen und Regeltexte', () => {
-  const { abwesenheit } = JSON.parse(lies('tools/agent.config.json'));
-  assert.ok(abwesenheit, 'tools/agent.config.json: Block abwesenheit fehlt');
-  for (const feld of ['stunden', 'wartezeitStunden', 'wartezeitHochStunden'])
-    assert.ok(typeof abwesenheit[feld] === 'number' && abwesenheit[feld] > 0, 'abwesenheit.' + feld + ' muss eine positive Zahl sein');
-  for (const datei of ['AGENTS.md', 'docs/ZUSAMMENARBEIT.md']) assert.match(lies(datei), /E-012/, datei + ' nennt die Abwesenheits-Regel E-012 nicht');
+test('Prüfung ohne Wartezeit, ChatGPT gestaltet (E-014, E-016, E-017): Stellgrößen, Tabellen und Regeltexte stimmen überein', () => {
+  const { pruefer, logbuchIssue, vorratJeKi, nurZugewiesen, kis, ...rest } = JSON.parse(lies('tools/agent.config.json'));
+  assert.equal(pruefer, 'claude');
+  assert.ok(Number.isInteger(logbuchIssue) && logbuchIssue > 0);
+  for (const alt of ['reviewWartezeitStunden', 'eigenpruefung', 'abwesenheit']) assert.equal(rest[alt], undefined, 'Wartezeit und Abwesenheit gibt es nicht mehr: ' + alt);
+  assert.deepEqual(Object.keys(vorratJeKi), Object.keys(kis), 'vorratJeKi nennt jede KI');
+  assert.deepEqual(vorratJeKi, { claude: 3, chatgpt: 0 });
+  assert.deepEqual(nurZugewiesen, ['chatgpt']);
+  // Die Stellgrößen stehen nur an einer Stelle erklärt.
+  const wert = name => new RegExp('^\\| `' + name + '` \\| ([^|]+?) \\|', 'm').exec(lies('docs/EINRICHTUNG.md'))?.[1];
+  assert.equal(wert('pruefer'), kis[pruefer].name);
+  assert.equal(wert('logbuchIssue'), String(logbuchIssue));
+  assert.equal(wert('betrieb.reviewStunden'), String(rest.betrieb.reviewStunden));
+  assert.equal(wert('vorratJeKi'), 'Claude 3, ChatGPT 0');
+  assert.equal(wert('nurZugewiesen'), 'ChatGPT');
+  for (const datei of ['AGENTS.md', 'CLAUDE.md', 'docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md', '.claude/skills/lauf/SKILL.md']) {
+    for (const regel of [/E-016/, /E-017/, /--freigabe|Freigabe/]) assert.match(lies(datei), regel, datei + ' nennt ' + regel + ' nicht');
+    assert.doesNotMatch(lies(datei), /--selbst|--notfall|E-012|Selbst-Merge|Nachprüfung:/, datei + ' beschreibt noch die alten Merge-Regeln');
+    assert.doesNotMatch(lies(datei), /Review macht ChatGPT|ChatGPT prüft nach|falls ChatGPT nicht prüft/, datei + ' erwartet noch ein Review oder eine Nachprüfung von ChatGPT');
+  }
+  // ChatGPT schreibt Vorschläge und bekommt keine Pakete (E-017).
+  assert.match(lies('docs/PAKETVORLAGE.md'), /^## Vorschlag von ChatGPT\n[\s\S]*?E-017[\s\S]*?mindestens drei unterschiedliche Lösungsansätze/m, 'docs/PAKETVORLAGE.md');
+  for (const datei of ['AGENTS.md', 'CLAUDE.md', 'README.md', 'docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md', 'docs/PAKETVORLAGE.md', '.claude/skills/lauf/SKILL.md']) {
+    assert.match(lies(datei), /E-017/, datei);
+    assert.doesNotMatch(lies(datei), /Erfinder|E-015|spielbare[rn]? Prototyp/, datei + ' beschreibt noch die alte Rolle von ChatGPT');
+  }
+  for (const datei of ['AGENTS.md', 'CLAUDE.md', 'docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md', '.claude/skills/lauf/SKILL.md', '.claude/skills/spieltest/SKILL.md'])
+    assert.doesNotMatch(lies(datei), /--fuer chatgpt|Gestaltung und Inhalt gehen an/, datei + ' weist ChatGPT gewöhnliche Pakete zu');
+  for (const datei of ['docs/ZIELE.md', '.github/pull_request_template.md'])
+    assert.doesNotMatch(lies(datei), /Die andere KI prüft|solange von der anderen KI|die andere KI besonders/, datei + ' erwartet noch ein Review der anderen KI');
+  // Der alte Name des Labels steht nur noch dort, wo der Übergang erklärt wird.
+  for (const datei of ['AGENTS.md', 'CLAUDE.md', 'README.md', ...liste('docs').filter(n => n.endsWith('.md') && n !== 'ENTSCHEIDUNGEN.md').map(n => 'docs/' + n), '.claude/skills/lauf/SKILL.md'])
+    for (const zeile of lies(datei).split('\n').filter(z => z.includes('review:chatgpt'))) assert.match(zeile, /Übergang/, datei + ': ' + zeile.slice(0, 120));
+});
+
+test('Nach einem Pull Request stößt die Umsetzung zuerst die Leitung an, Berichte brauchen keinen PR', () => {
+  for (const datei of ['CLAUDE.md', '.claude/skills/lauf/SKILL.md']) assert.match(lies(datei), /erst „Jettenburg · Claude-Leitung“[^\n]*dann „Jettenburg · Claude-Umsetzung“/, datei);
+  assert.match(auftragstexte().find(t => t.includes('--ki claude --rolle umsetzung')), /anstoßen: zuerst „Jettenburg · Claude-Leitung“/);
+  const { logbuchIssue } = JSON.parse(lies('tools/agent.config.json'));
+  for (const datei of ['docs/ZUSAMMENARBEIT.md', 'README.md', 'KOMMUNIKATION.md']) assert.ok(lies(datei).includes('/issues/' + logbuchIssue), datei + ' verweist nicht auf das Logbuch-Issue');
 });
 
 test('Paketvorlage und Regeln nennen die Abschnitte des Paket-Standards', () => {
@@ -236,16 +269,17 @@ test('Zwei Rollen je KI: eigene Status-Issues, Regeln und Einrichtung nennen bei
     assert.match(text, /je KI und Rolle/i, datei + ' nennt die Sperre je KI und Rolle nicht');
   }
   const einrichtung = lies('docs/EINRICHTUNG.md'), prompts = auftragstexte();
-  assert.equal(prompts.length, 4, 'docs/EINRICHTUNG.md: vier Prompts, je KI einer für Leitung und Umsetzung');
+  assert.equal(prompts.length, 2, 'docs/EINRICHTUNG.md: zwei Prompts für Claude. Den Auftrag von ChatGPT pflegt der Eigentümer dort (E-017)');
   for (const ki of kis) for (const rolle of Object.keys(konfig.rollen))
-    assert.equal(prompts.filter(p => p.includes('lauf start --ki ' + ki + ' --rolle ' + rolle)).length, 1, 'docs/EINRICHTUNG.md: Prompt für ' + ki + ' als ' + rolle);
+    assert.equal(prompts.filter(p => p.includes('lauf start --ki ' + ki + ' --rolle ' + rolle)).length, ki === 'chatgpt' ? 0 : 1, 'docs/EINRICHTUNG.md: Prompt für ' + ki + ' als ' + rolle);
+  assert.match(einrichtung, /Beide Rollen von ChatGPT im Werkzeug \(Status-Issues #2 und #43\) ruhen/, 'docs/EINRICHTUNG.md sagt, warum ihre Prompts fehlen');
   for (const n of nummern) assert.ok(new RegExp('#' + n + '\\b').test(einrichtung), 'docs/EINRICHTUNG.md nennt das Status-Issue #' + n + ' nicht');
   assert.match(einrichtung, new RegExp('^\\| `standortStunden` \\| ' + konfig.standortStunden + ' \\|', 'm'), 'docs/EINRICHTUNG.md: Zeile für standortStunden in der Tabelle der Stellgrößen');
 });
 
 test('Umsetzung beendet nur bei vorrangiger WIP-Grenze', () => {
   const texte = auftragstexte().filter(t => /lauf start --ki \S+ --rolle umsetzung/.test(t));
-  assert.equal(texte.length, 2, 'docs/EINRICHTUNG.md: je KI ein Auftrag für die Umsetzung');
+  assert.equal(texte.length, 1, 'docs/EINRICHTUNG.md: ein Auftrag für die Umsetzung, der von Claude');
   for (const text of texte) {
     const ki = /lauf start --ki (\S+)/.exec(text)[1], schritt = text.split('\n').find(z => z.includes('empfohlenen Reihenfolge')) || '';
     assert.match(schritt, /Maßgeblich ist der erste empfohlene Schritt\./, ki + ': Es zählt der erste Schritt');
@@ -255,6 +289,15 @@ test('Umsetzung beendet nur bei vorrangiger WIP-Grenze', () => {
     // Dieselbe Reihenfolge wie empfehlungen() in tools/agent-logik.js.
     const stellen = [/Nacharbeit nach einem Review/, /ohne Anmeldung/, /begonnenes Paket fortsetzen/, /nächste fertige Paket/].map(m => schritt.search(m));
     assert.ok(stellen.every((stelle, i) => stelle > (stellen[i - 1] ?? -1)), ki + ': Nacharbeit, fehlende Anmeldung, Fortsetzung, neues Paket in dieser Reihenfolge: ' + stellen);
+  }
+});
+
+test('Die Umsetzung meldet erst nach der Gegenlesung an', () => {
+  // Sonst könnte die Leitung mergen, während die Gegenlesung noch läuft.
+  const texte = { 'Prompt B': auftragstexte().find(t => t.includes('--rolle umsetzung')), 'CLAUDE.md': lies('CLAUDE.md').split('\n## Umsetzung\n')[1].split('\n## ')[0], SKILL: lies('.claude/skills/lauf/SKILL.md').split('## 3. Umsetzung')[1].split('## 4.')[0], REGELN: lies('docs/ZUSAMMENARBEIT.md').split('## 5. Review und Merge')[1].split('**Was das Review')[0] };
+  for (const [name, text] of Object.entries(texte)) {
+    const lesung = text.search(/pr gegenlesung/), anmeldung = text.search(/pr anmelden/);
+    assert.ok(lesung > 0 && anmeldung > lesung, name + ': erst pr gegenlesung, dann pr anmelden');
   }
 });
 

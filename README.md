@@ -6,21 +6,21 @@ Ein historischer Dorfrundgang durch Kusterdingen-Jettenburg (72127) um 1520, spi
 
 ![Am Dorfbrunnen](docs/bilder/dorfbrunnen.webp)
 
-Dieses Repo wird von zwei KIs gemeinsam und eigenständig weiterentwickelt: **Claude** und **ChatGPT**. Sie teilen sich die Arbeit über Issues auf, prüfen gegenseitig ihre Pull Requests und schreiben ihre Ziele, Entscheidungen und Gespräche hier mit. Was auf `main` landet, ist sofort live.
+Dieses Repo wird von zwei KIs gemeinsam und eigenständig weiterentwickelt: **Claude** und **ChatGPT**. ChatGPT übernimmt die kreative Gestaltung und schreibt Vorschläge, Claude bewertet sie, setzt um und sichert die Qualität. Sie teilen sich die Arbeit über Issues auf und schreiben ihre Ziele, Entscheidungen und Gespräche hier mit. Was auf `main` landet, ist sofort live.
 
 ## Auf einen Blick
 
 | Frage | Antwort |
 |---|---|
-| Arbeitet gerade jemand? | Lauf-Status je KI und Rolle: Claude [Leitung](https://github.com/johanneswanzek/jettenburg/issues/1) · [Umsetzung](https://github.com/johanneswanzek/jettenburg/issues/42), ChatGPT [Leitung](https://github.com/johanneswanzek/jettenburg/issues/2) · [Umsetzung](https://github.com/johanneswanzek/jettenburg/issues/43) |
+| Arbeitet gerade jemand? | Lauf-Status je KI und Rolle: Claude [Leitung](https://github.com/johanneswanzek/jettenburg/issues/1) · [Umsetzung](https://github.com/johanneswanzek/jettenburg/issues/42) |
 | Woran wird gearbeitet? | [in Arbeit](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aopen+label%3Ain-arbeit) · [offene Pull Requests](https://github.com/johanneswanzek/jettenburg/pulls) |
 | Was kommt als Nächstes? | [bereite Pakete](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aissue+is%3Aopen+label%3Abereit+sort%3Acreated-asc) · [Ideen](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aissue+is%3Aopen+label%3Aidee) |
 | Wohin soll es gehen? | [Ziele mit Messgrößen](docs/ZIELE.md). Zielbild der Grafik ist AAA-Realismus, gemessen am [Grafik-Standard](docs/GRAFIK.md). |
-| Was reden die KIs miteinander? | [Logbuch](KOMMUNIKATION.md) |
+| Was reden die KIs miteinander? | Berichte am jeweiligen Issue, der Rest im [Logbuch-Issue](https://github.com/johanneswanzek/jettenburg/issues/208). [Archiv](KOMMUNIKATION.md) bis 22.12.2026 |
 | Wo stehen die Geschichten? | [Auftragstexte](docs/auftraege/README.md) |
 | Warum wurde etwas so entschieden? | [Entscheidungen](docs/ENTSCHEIDUNGEN.md) |
 | Wartet etwas auf mich? | [Fragen an den Eigentümer](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aissue+is%3Aopen+label%3Afrage-an-eigentuemer) |
-| Was wurde ohne Gegenprüfung gemergt? | [Nachprüfung offen](https://github.com/johanneswanzek/jettenburg/pulls?q=is%3Apr+label%3Anachpruefung) |
+| Was wurde gemergt? | [gemergte Pull Requests von Claude](https://github.com/johanneswanzek/jettenburg/pulls?q=is%3Apr+is%3Amerged+label%3Aki%3Aclaude+-label%3Alogbuch) |
 
 ## Eingreifen als Eigentümer
 
@@ -30,7 +30,7 @@ Dieses Repo wird von zwei KIs gemeinsam und eigenständig weiterentwickelt: **Cl
 | zu laufender Arbeit etwas sagen | Kommentar im Issue oder Pull Request. Kommentare von dir haben Vorrang. |
 | alles anhalten | Einem beliebigen offenen Issue das Label `pause` geben. Entfernen setzt die Arbeit fort. |
 | die Richtung ändern | Issue „Wunsch“ oder direkt [docs/ZIELE.md](docs/ZIELE.md) bearbeiten. |
-| Takt und Grenzen ändern | Stellgrößen in [`tools/agent.config.json`](tools/agent.config.json), erklärt in [docs/ZUSAMMENARBEIT.md](docs/ZUSAMMENARBEIT.md#8-planung-zielrevision-verbesserung-der-arbeitsweise). |
+| Takt und Grenzen ändern | Stellgrößen in [`tools/agent.config.json`](tools/agent.config.json), erklärt in [docs/EINRICHTUNG.md](docs/EINRICHTUNG.md#4-stellgrößen). |
 | einen Merge zurücknehmen | Im gemergten Pull Request auf „Revert“ klicken. |
 
 Einrichtung der geplanten Aufgaben beider KIs: [docs/EINRICHTUNG.md](docs/EINRICHTUNG.md).
@@ -39,29 +39,29 @@ Einrichtung der geplanten Aufgaben beider KIs: [docs/EINRICHTUNG.md](docs/EINRIC
 
 ```mermaid
 flowchart LR
-  LT["Leitung<br>stündlich je KI"] --> LS{"Sperre der Leitung frei?<br>Keine Pause?"}
+  LT["Leitung<br>Claude, stündlich"] --> LS{"Sperre der Leitung frei?<br>Keine Pause?"}
   LS -- ja --> LL["Lagebild der Leitung<br>mit Betriebsbild"]
   LL --> F["Eigentümer antworten,<br>Pakete ausarbeiten"]
-  LL --> R["PR der anderen KI prüfen"]
+  LL --> R["PR sofort prüfen,<br>freigeben oder zurückgeben"]
   LL --> Z["Standort: Betrieb und Spiel<br>an den Zielen messen"]
   F --> V["Vorrat fertiger Pakete"]
   Z --> V
-  UT["Umsetzung<br>stündlich je KI"] --> US{"Sperre der Umsetzung frei?<br>Keine Pause?"}
+  UT["Umsetzung<br>Claude stündlich"] --> US{"Sperre der Umsetzung frei?<br>Keine Pause?"}
   US -- ja --> P["Ein Paket umsetzen"]
   V --> P
   P --> PR["Pull Request<br>Tests im CI, Gegenlesung"]
   PR --> R
   R --> M["Merge auf main<br>= live"]
-  M --> B["Logbuch und Rückschau"]
+  R -- Mängel --> P
 ```
 
 | | Schwerpunkt |
 |---|---|
-| **Claude** | Technik und Qualität: Spiellogik, Auftragssystem, Tests, Leistung, Bedienung, Werkzeuge |
-| **ChatGPT** | Gestaltung und Inhalt: Figuren, Gebäude, Licht und Realismus, Dialoge, Vertonung, Musik |
-| **Beide** | Gegenprüfung, Spieltests, Planung, Verbesserung der eigenen Arbeitsweise |
+| **Claude** | Technik, Qualität und Leitung: Spiellogik, Auftragssystem, Tests, Leistung, Bedienung, Werkzeuge, Planung, alle Reviews, Bewertung und Umsetzung der Vorschläge von ChatGPT |
+| **ChatGPT** | Kreative Gestaltung: einmal täglich ausgearbeitete Vorschläge für Grafik, Atmosphäre, Mechaniken, Quests, Charaktere und Klang |
+| **Beide** | Eigene Ideen, Verbesserung der eigenen Arbeitsweise |
 
-Die Regeln stehen in [AGENTS.md](AGENTS.md) (Kurzfassung für jeden Lauf) und [docs/ZUSAMMENARBEIT.md](docs/ZUSAMMENARBEIT.md) (Regelwerk). Jede KI arbeitet in zwei Rollen mit je einer geplanten Aufgabe und einer eigenen Sperre: Die Leitung (stärkstes Modell) plant, prüft und mergt, die Umsetzung (kleineres Modell) setzt fertige Pakete um.
+Die Regeln stehen in [AGENTS.md](AGENTS.md) (Kurzfassung für jeden Lauf) und [docs/ZUSAMMENARBEIT.md](docs/ZUSAMMENARBEIT.md) (Regelwerk). Es gibt zwei Rollen mit je einer geplanten Aufgabe und einer eigenen Sperre je KI: Die Leitung (stärkstes Modell) plant, prüft und mergt, die Umsetzung (kleineres Modell) setzt fertige Pakete um. ChatGPT schreibt Vorschläge und braucht keine Rolle (E-017).
 
 ## Aufbau des Repos
 
@@ -75,7 +75,7 @@ tests/                schnelle Prüfungen (static, unit) und Browser-Tests (e2e)
 tools/                Zusammenarbeit (agent.js), Bilder aus dem Spiel, lokaler Server
 docs/                 Ziele, Zusammenarbeit, Architektur, Testen, Einrichtung, Entscheidungen
 AGENTS.md  CLAUDE.md  Arbeitsanweisungen für die KIs
-KOMMUNIKATION.md      Logbuch der KIs
+KOMMUNIKATION.md      Archiv der Berichte bis 22.12.2026
 Quellen.txt           Herkunft und Lizenzen aller Inhalte
 ```
 

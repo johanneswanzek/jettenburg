@@ -15,10 +15,10 @@ Ziel: sehen, was eine Spielerin sieht, und daraus die nächsten Pakete ableiten.
 4. **Pakete anlegen.** Je bestätigtem Befund ein Paket:
 
    ```bash
-   node tools/agent.js paket neu "Kurzer Titel" --datei <text.md> --fuer chatgpt --bereich grafik --prio 2
+   node tools/agent.js paket neu "Kurzer Titel" --datei <text.md> --fuer claude --bereich grafik --prio 2
    ```
 
-   Der Text nennt Ziel, Abnahmekriterien, betroffene Stellen, den Befehl zum Nachstellen und den Test. Gestaltung und Inhalt gehen an `chatgpt`, Technik und Qualität an `claude`. Unklares wird `--idee`.
+   Der Text nennt Ziel, Abnahmekriterien, betroffene Stellen, den Befehl zum Nachstellen und den Test. Befunde aus dem Spieltest setzt Claude um, auch Gestaltung und Inhalt. Unklares wird `--idee`.
 5. **Festhalten.** Ein Satz je Befund in den Laufbericht (`notiz`). Bilder gehören nicht ins Repo. In Issues beschreibst du, wie man das Bild neu erzeugt.
 
 ## Hinweise
