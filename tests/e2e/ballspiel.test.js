@@ -145,7 +145,10 @@ test('hinter Trine liegen gelassen, versperren sich die Kinder auf dem Heimweg n
     const fort = { x: p.x - u.x * 1.3 + u.z * 3.2, z: p.z - u.z * 1.3 - u.x * 3.2 };
     await spiel.page.evaluate(ort => jettenburg.versetze(ort), { ...fort, yaw: Math.atan2(p.x - fort.x, fort.z - p.z) });
     await wartetAuf('holen');
+    const von = (await spiel.zustand()).t;
     aufPlaetzen(await zuZweit());
+    const dauer = (await spiel.zustand()).t - von;
+    assert.ok(dauer < 30, 'nach ' + dauer.toFixed(1) + ' s spielen sie wieder allein');
   }
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
