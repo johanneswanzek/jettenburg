@@ -64,7 +64,7 @@ function tuchDaten(){
  const kette=Array.from({length:n},(_,i)=>wurf(i,1)),schuss=Array.from({length:n},(_,i)=>wurf(i,2));
  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
   // Wolkige Ungleichheit aus ganzzahligen Wellen, damit die Kachel nahtlos bleibt.
-  const a=i/n*tau,b=j/n*tau,wolke=.5+.25*(Math.sin(a*2+1.7*Math.sin(b))+Math.sin(b*3+1.3*Math.sin(a*2)+2));
+  const a=i/n*tau,b=j/n*tau,wolke=.25*(Math.sin(a*2+1.7*Math.sin(b))+Math.sin(b*3+1.3*Math.sin(a*2)+2));
   const faden=.5*kette[i]+.5*schuss[j],rand1=Math.min(i+.5,n-i-.5)/n*.34,naht=1-tuchWeich(.003,.008,rand1),k=(j*n+i)*4;
   px[k]=255*(1-.16*faden-.34*naht);
   px[k+1]=255*Math.min(.94,.70+.12*wolke+.08*faden+.12*naht);
@@ -139,7 +139,7 @@ function tuchStoff(){
   // Darunterliegendes Holz, der Flicken und die doppelte Lage der Naht lassen weniger durch.
   if(!gl_FrontFacing){
    float sonne=max(dot(-normal,normalize((viewMatrix*vec4(sonneRichtung,0.)).xyz)),0.);
-   vec3 durch=tuchGrund*sonnenfarbe*vec3(1.,.80,.56)*sonne*.95;
+   vec3 durch=tuchGrund*sonnenfarbe*vec3(1.,.80,.56)*sonne*.75;
    durch*=.16/max(.16,max(durch.r,max(durch.g,durch.b)));
    totalEmissiveRadiance+=durch*mix(1.,.15,tuchHolz)*mix(1.,.35,tuchFlicken)*mix(1.,.25,tuchNaht);
   }
@@ -178,4 +178,4 @@ function spanneMarkttuch(matrix){
   position.needsUpdate=true;geo.computeVertexNormals()
  })
 }
-if(typeof module==='object')module.exports={tuchPunkt,tuchRaster,tuchLaenge};
+if(typeof module==='object')module.exports={tuchPunkt,tuchRaster};
