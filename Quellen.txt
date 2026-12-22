@@ -57,9 +57,11 @@ Modelle, Material und Ton
 Powered by Poly Haven – CC0
 https://polyhaven.com/license
 Texturen und Himmel
-kloofendal_38d_partly_cloudy_puresky, medieval_wood, old_stone_wall_02, white_plaster_rough_01, clay_roof_tiles_02, reed_roof_04, wooden_rough_planks, bark_brown_02, grass_ground, stony_dirt_path, cobblestone_floor_05, rough_linen, poly_wool_herringbone, brown_leather, brown_mud_dry, rough_wood, plastered_wall_04, sandstone_blocks_04, old_stone_wall, roof_tiles_14, roof_07, grey_plaster_02, clay_roof_tiles.
+kloofendal_38d_partly_cloudy_puresky, medieval_wood, old_stone_wall_02, white_plaster_rough_01, clay_roof_tiles_02, reed_roof_04, bark_brown_02, grass_ground, cobblestone_floor_05, rough_linen, poly_wool_herringbone, brown_leather, brown_mud_dry, rough_wood, sandstone_blocks_04, old_stone_wall, roof_07, grey_plaster_02.
+Dazu clay_roof_tiles_03 (im Spiel ph_biber), grass_path_2 (ph_trampelpfad) und weathered_brown_planks.
 Für das Spiel bearbeitete Modelle
 island_tree_01 (Laub), tree_small_02, shrub_02, grass_medium_01, wooden_barrels_01, wooden_lantern_01, wooden_bucket_01, wicker_basket_01, wooden_ladder, wooden_crate_01, jug_01, ceramic_pot.
+Pflanzen in data/pflanzen.js, vereinfacht mit werkstatt/modelle/pflanzen.py: weed_plant_02, nettle_plant, dandelion_01, periwinkle_plant, flower_ursinia, shrub_sorrel_01, fern_02.
 Jedes Asset ist über https://polyhaven.com/a/ und den jeweiligen Namen zu finden.
 
 MakeHuman Community, CC0. Aus dem Grundmodell hm08 wurden Köpfe und die Handgeometrie für Nahaufnahmen abgeleitet. Die sechs Gesprächsfiguren verwenden unterschiedliche Mischungen aus Formparametern. Aus dem Systempaket stammen Hauttexturen, Augen, Augenbrauen und Haare. Mimik, Gesten, Fingerbewegungen und Handwerksgegenstände wurden für das Spiel gestaltet.

@@ -346,6 +346,24 @@ test('Laub: Licht und Schatten passen zur sichtbaren Karte', async () => {
   assert.deepEqual(protokoll.fehler, []);
 });
 
+test('Wiese: ein Feld, volle Dichte, bei niedriger Qualität ausgedünnt', async () => {
+  const { page, protokoll } = spiel;
+  const gesamt = await page.evaluate(() => jettenburg.fassung().sparsam) ? 12100 : 55696;
+  // Pausiert zeichnet das Spiel nicht, und cull() läuft mit jedem Bild.
+  if (!(await spiel.zustand()).playing) await spiel.betreten();
+  const stelle = wert => page.evaluate(w => { const q = document.getElementById('quality'); q.value = w; q.dispatchEvent(new Event('change')); }, wert);
+  const erwarte = async (wert, bueschel) => {
+    await stelle(wert);
+    // Die Zahl folgt mit dem nächsten Bild, sobald cull() die Stufe neu bestimmt.
+    await page.waitForFunction(n => jettenburg.wiese().bueschel === n, bueschel);
+    assert.deepEqual(await page.evaluate(() => jettenburg.wiese()), { bueschel, gesamt });
+  };
+  await erwarte('low', Math.round(gesamt * .45));
+  await erwarte('high', gesamt);
+  await stelle('auto');
+  assert.deepEqual(protokoll.fehler, []);
+});
+
 test('Agnes verliert den Reflex beim Weggehen', async () => {
   const { page, protokoll } = spiel;
   // Ein früherer Test lässt die gemeinsame Seite pausiert zurück.

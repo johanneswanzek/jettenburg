@@ -178,7 +178,6 @@ function waschtag(){
 // Low, woven hurdles, staked plants, wood piles and apple crates on the courtyard edges.
 function handwerk(){
  region='detail';
- const broad=new T.MeshLambertMaterial({side:T.DoubleSide,map:leaf.map,alphaTest:.47});winds(broad,'0.035');
  for(let [x,z,a,len] of [[-53.91,-15.86,.19,4.81],[-46.87,-28.48,-.17,5.3],[-37.62,-29.89,-.29,4.61],[-57.52,-.527,.31,5.6],[-36.8,13.22,1.28,5.12],[-43.62,29.52,-.32,6.17],[-26.3,59.86,1.61,4.34],[9.81,31.12,1,5.86],[33.74,35.04,-.23,4.18],[-13.52,-43.27,.39,4.18],[135.31,66.65,.55,4.51],[-103.7,87.6,-.61,4.18]]){
   if(intersects(x,z,1.3)||onRoad(x,z,1.2))continue;
   here(x,H(x,z),z,a,()=>{
@@ -191,15 +190,14 @@ function handwerk(){
      beam([u,o,j*.571+b],[u+len/10,o,j*.571-b],.048,wood,pick([0xb9864c,0x906037,0xa27b4f]),.036)
     }
    }
-   let cols=[0xa9b567,0x659449,0x839c52,0xc39c43,0x937846];
-   for(let i=-len*.44;i<len*.46;i+=.3)for(let k of [-.25,.25]){
-    const h=range(.52,.96);
-    for(let j=0;j<3;j++)draw(plane,broad,pick(cols),i,h*.57,k,h*1.1,h,1,range(-.33,.33),j*1.06,range(-.31,.31));
-    if(rand()<.4){
-     pole(plain,0x647233,i,h*.6,k,.009,h);
-     for(let n=0;n<6;n++)draw(round,plain,n===5?0xd39b2d:pick([0xfacb93,0xe68c47,0xd66a48]),i+sin(n*1.26)*.046,h*1.08+range(0,.026),k+cos(n*1.26)*.046,.043,.027,.039)
-    }
+   // Die gemeinsame Zufallsfolge läuft so weit wie mit den früheren Karten, sonst verschiebt sich das ganze Dorf.
+   for(let i=-len*.44;i<len*.46;i+=.3)for(let k=0;k<2;k++){for(let j=0;j<10;j++)rand();if(rand()<.4)for(let j=0;j<11;j++)rand()}
+   const alt=seed;seed=Math.round(x*971+z*577)>>>0;
+   for(let i=-len*.46;i<len*.47;i+=small?.26:.155)for(let k of small?[-.3,.3]:[-.4,-.14,.13,.4]){
+    const art=pick(['ringelblume','ringelblume','ringelblume','ampfer','immergruen','nessel','klee','farn']);
+    pflanze(art,i+range(-.06,.06),.13,k+range(-.05,.05),{ringelblume:4.3,ampfer:6,immergruen:2.6,nessel:4.4,klee:9,farn:1.7}[art]*range(.8,1.2),rand()*tau,0xffffff,range(-.14,.14))
    }
+   seed=alt
   })
  }
  for(let [x,z,a] of [[-49,-13.75,.181],[-46.66,-25.72,.473],[-52,-19.53,.39],[-31.1,-23.67,-.23],[-36.8,-1.99,.64],[-15.17,-32.62,.29],[-25.51,55.55,.116],[51.57,32.16,.64],[143.95,51.58,.53],[156.31,48.69,.2]]){
@@ -429,32 +427,4 @@ function auen(){
   greenery(x,z,range(5,12))
  }
  region='core';seed=saved
-}
-// Keep individual, wind-animated grass clumps in a moving grid around the walker.
-function bodenwuchs(grass,pixels){
- const N=small?47:69,spacing=small?.639:.469,layer=new T.InstancedMesh(plane,grass,(2*N+1)**2*2);
- layer.frustumCulled=false;layer.receiveShadow=true;scene.add(layer);
- const tint=[0xa8ac67,0xced184,0x98b569,0xe9d988,0xb7b861].map(C);
- let ox=999,oz=999;
- animated.push(()=>{
-  let cx=Math.round(cam.position.x/(spacing*8))*8,cz=Math.round(cam.position.z/(spacing*8))*8;
-  if(ox===cx&&oz===cz)return;
-  ox=cx;oz=cz;let count=0,saved=seed;
-  for(let i=cx-N;i<=cx+N;i++)for(let j=cz-N;j<=cz+N;j++){
-   let d=(i-cx)**2+(j-cz)**2;if(d>N*N)continue;
-   seed=(Math.imul(i,1376312589)^Math.imul(j,103117781))>>>0;
-   let x=(i+rand())*spacing,z=(j+rand())*spacing;
-   let n=pixels[4*(Math.floor((z+220)*2048/600)*2048+Math.floor((x+300)*2048/600))];
-   if(n>159||hausTest(x,z,.052))continue;
-   let valley=x<-86&&x>-203&&z>75&&z<132;
-   if(valley&&waterAt(x,z)[2]<.947)continue;
-   const h=range(.12,.387)*(1+.36*sin(x*1.641)*cos(z*2.16))*(valley?1.87:1),y=H(x,z);
-   for(let f=0;f<(d<300||valley?2:1);f++){
-    scratch.position.set(x,y+.326*h,z);scratch.scale.set(h*range(1.48,2.86),h,1);
-    scratch.rotation.set(range(-.24,.24),rand()*pi,range(-.17,.17),'YXZ');scratch.updateMatrix();
-    layer.setMatrixAt(count,scratch.matrix);layer.setColorAt(count++,pick(tint))
-   }
-  }
-  layer.count=count;layer.instanceMatrix.needsUpdate=true;if(layer.instanceColor)layer.instanceColor.needsUpdate=true;seed=saved
- })
 }

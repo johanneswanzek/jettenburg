@@ -14,31 +14,61 @@ const landmarks=[
  ['Hollbach',-112,93,-112,96.4,-121,93,.7]
 ];
 const footprints=[],front=pi/2;
+// Kalkputz: zwei Maßstäbe derselben Aufnahme, der zweite gedreht. Das Relief bleibt fein, die Flecken wiederholen sich nicht sichtbar.
+// Der Farbton kommt vom Haus, die Aufnahme liefert nur Hell und Dunkel. siedlung.js benutzt denselben Baustein.
+const PUTZ=`{
+    vec3 nah=texture2D(map,vMapUv).rgb,fern=texture2D(map,vMapUv.yx*.37+.31).rgb;
+    float korn=dot(nah,vec3(.3,.6,.1))/.225,fleck=dot(fern,vec3(.3,.6,.1))/.225;
+    diffuseColor.rgb*=vec3(.285)*pow(korn,.55)*pow(fleck,.4)/max(nah,vec3(.02));
+   }`;
+// Gebrochene, von Hand behauene Kanten ohne zusätzliche Dreiecke: Nahe der Kante kippt die Normale zur Nachbarfläche,
+// die Kantenlinie ist unruhig, und das Holz ist dort heller abgestoßen.
+const KANTEN=`
+ vec3 gebrochen(vec3 n,vec3 glatt,inout vec3 farbe){
+  vec3 rest=kanteMass-abs(kantePunkt),seite=sign(kantePunkt);
+  float r=min(.022,.32*min(kanteMass.x,min(kanteMass.y,kanteMass.z))),lauf=dot(kantePunkt,vec3(1.))+dot(localPoint,vec3(.37));
+  vec3 e=1.-smoothstep(vec3(0.),vec3(r)*(.55+.9*fn(vec2(lauf*7.,localPoint.y*3.+2.))),rest);
+  vec3 k=vec3(0.);
+  for(int i=0;i<3;i++){vec3 a=kanteAchsen[i]*seite[i];k+=a*e[i]*(1.-step(.95,abs(dot(glatt,kanteAchsen[i]))));}
+  float s=clamp(length(k),0.,1.);
+  farbe*=1.+.55*s*s*fn(vec2(lauf*19.,localPoint.x*11.));
+  return normalize(n+k*.95);
+ }
+`;
 function scan(id,repeat,gain=1,n=.72,grain=false){
- let key='ph_'+id,packed=tex(key+'_arm',true);
+ let key='ph_'+id,putz=grain==='putz',packed=tex(key+'_arm',true);
  let mat=new T.MeshStandardMaterial({color:C(0xffffff).multiplyScalar(gain),map:tex(key),normalMap:tex(key+'_n',true),roughnessMap:packed,normalScale:new T.Vector2(n,n),roughness:1});
- mat.customProgramCacheKey=()=>key;
+ mat.customProgramCacheKey=()=>key+(putz?'_putz':'');
  mat.onBeforeCompile=s=>{
-  s.vertexShader='varying vec3 localPoint,wandNormale;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+  s.vertexShader='varying vec3 localPoint,wandNormale,kantePunkt,kanteMass;varying mat3 kanteAchsen;varying float kantig;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
   #ifdef USE_INSTANCING
    localPoint=(instanceMatrix*vec4(position,1.)).xyz;
    vec3 sides=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
    wandNormale=mat3(instanceMatrix)*(normal/(sides*sides));
+   // Lage im Balken in Metern und seine Achsen im Blickraum, für gebrochene Kanten. Rundhölzer (Radius 1) bleiben außen vor.
+   kantePunkt=position*sides;kanteMass=sides*.5;kantig=step(max(abs(position.x),abs(position.z)),.51);
+   kanteAchsen=normalMatrix*mat3(instanceMatrix[0].xyz/sides.x,instanceMatrix[1].xyz/sides.y,instanceMatrix[2].xyz/sides.z);
    vec2 len=abs(normal.x)>.88?sides.zy:(abs(normal.y)>.88?sides.xz:sides.xy);
    vec2 realuv=len*uv;
-   ${grain?'if(len.x>len.y*1.6)realuv=realuv.yx;':''}
+   ${grain===true?'if(len.x>len.y*1.6)realuv=realuv.yx;':''}
    vMapUv=realuv/${repeat.toFixed(3)}+instanceMatrix[3].xz*vec2(.397,.253);
    vNormalMapUv=vMapUv;vRoughnessMapUv=vMapUv;
   #endif`);
-  s.fragmentShader='varying vec3 localPoint,wandNormale;\n'+FASSADE+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  s.fragmentShader='varying vec3 localPoint,wandNormale,kantePunkt,kanteMass;varying mat3 kanteAchsen;varying float kantig;\n'+FASSADE+(['rough_wood','sandstone_blocks_04'].includes(id)?KANTEN:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+   ${putz?PUTZ:''}
    diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);
    roughnessFactor=clamp(roughnessFactor,.41,1.);
-   ${['plastered_wall_04','sandstone_blocks_04','grey_plaster_02'].includes(id)?`
+   ${['sandstone_blocks_04','grey_plaster_02'].includes(id)?`
     diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint,wandNormale);
    `:''}`)
+ 
+  if(['rough_wood','sandstone_blocks_04'].includes(id))s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+   if(kantig>.99)normal=gebrochen(normal,normalize(vNormal),diffuseColor.rgb);`)
  };return mat
 }
-const oak=scan('rough_wood',1.18,2.1,.65,true),lime=scan('plastered_wall_04',2.45,2.16,.52),quarry=scan('sandstone_blocks_04',1.65,1.13),rubble=scan('old_stone_wall',2.25,1.38),grey=scan('grey_plaster_02',2.66,1.36),clay=scan('roof_tiles_14',2.15,1.19,.88),mossRoof=scan('roof_07',2.06,1.04,.83),terra=scan('clay_roof_tiles',3.3,1.21,.8);
+const oak=scan('rough_wood',1.18,2.1,.65,true),lime=scan('grey_plaster_02',2.45,2.16,1.5,'putz'),quarry=scan('sandstone_blocks_04',1.65,1.13),rubble=scan('old_stone_wall',2.25,1.38),grey=scan('grey_plaster_02',2.66,1.36),clay=scan('biber',2.6,.62,1.1),mossRoof=scan('roof_07',2.06,1.04,.83),terra=scan('biber',2.6,.5,1.1);
+// Gebrannter Ton ist selten rein rot: beide Dächer etwas ins Braune.
+clay.color.multiply(C(0xdcf2f2));terra.color.multiply(C(0xf0ecec));
 const whitewash=0xfff9eb,ashlar=0xe6d6c3,oxblood=0xda6e64,walnut=0x886354,bottle=0x38504a;
 const panes=new T.MeshStandardMaterial({roughness:.22,metalness:.18});
 panes.onBeforeCompile=s=>{

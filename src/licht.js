@@ -35,7 +35,7 @@ if(post){
     sum+=horizon(p,norm,delta,radius)+horizon(p,norm,-delta,radius);
     spin=mat2(-.737,.676,-.676,-.737)*spin;
    }
-   contact=exp(-.18*sum*(1.-smoothstep(28.,55.,-p.z)));rgb*=contact;
+   contact=exp(-.30*sum*(1.-smoothstep(28.,55.,-p.z)));rgb*=contact;
   }
   if(closeUp>0.){
    // Nahbild: zwölf feste Proben. Die scharfe Ebene gibt keine Farbe ab: An der Figur kommen Tiefe und Farbe vom selben Texel.
@@ -116,6 +116,7 @@ function cull(){
    const b=m.geometry.boundingSphere,d=cam.position.distanceTo(b.center)-b.radius;
    m.visible=d<(low?138:253);m.castShadow=d<79
   }
+  if(wiesenhalme)wiesenhalme.instanceCount=Math.round(wiesenhalme.attributes.zelle.count*(low?.45:1));
   sun.shadow.autoUpdate=!low;
  }
  for(let v of villagers)v.root.visible=v.root.position.distanceToSquared(cam.position)<(low?1600:4900);

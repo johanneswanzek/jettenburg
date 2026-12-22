@@ -22,7 +22,10 @@ scene.add(hemi,sun,sun.target,bounce);
 const loader=new T.TextureLoader(),jobs=[];
 // Assets liegen nach Typ sortiert unter assets/. Das Einzeldatei-Paket (window.bundle) schlägt weiter über den bloßen Dateinamen nach.
 const ordner={webp:'assets/textures/',mp3:'assets/audio/'},file=f=>window.bundle?.[f]||(ordner[f.slice(f.lastIndexOf('.')+1)]||'')+f;
+// Jede Karte wird nur einmal geladen, auch wenn mehrere Stoffe sie benutzen.
+const karten=new Map();
 function tex(n,normal=false){
+ const schluessel=n+normal;if(karten.has(schluessel))return karten.get(schluessel);
  const t=loader.load(file(n+'.webp'),()=>{
   const im=t.image;
   if(small&&im&&Math.max(im.width,im.height)>1024&&n!=='himmel'){
@@ -33,7 +36,7 @@ function tex(n,normal=false){
   loaded++;progress()
  },undefined,()=>{loaded++;progress()});
  if(!normal)t.colorSpace=T.SRGBColorSpace;
- t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;jobs.push(t);return t
+ t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;jobs.push(t);karten.set(schluessel,t);return t
 }
 const sky=new T.Mesh(new T.SphereGeometry(505,48,30),new T.MeshBasicMaterial({map:tex('himmel'),side:T.BackSide,fog:false,color:stimmung0.himmelToenung}));
 sky.material.onBeforeCompile=s=>{
@@ -104,7 +107,7 @@ function surface(name,span,ns=.55){
  #endif`)};
  m.customProgramCacheKey=()=>name;return m
 }
-const wood=surface('medieval_wood',1.25),walls=surface('white_plaster_rough_01',2.2,.36),stone=surface('old_stone_wall_02',3.3),tile=surface('clay_roof_tiles_02',3.25,.78),reed=surface('reed_roof_04',2.7),boards=surface('wooden_rough_planks',2),bark=surface('bark_brown_02',2.6);
+const wood=surface('medieval_wood',1.25),walls=surface('white_plaster_rough_01',2.2,.36),stone=surface('old_stone_wall_02',3.3),tile=surface('clay_roof_tiles_02',3.25,.78),reed=surface('reed_roof_04',2.7),boards=surface('weathered_brown_planks',2,.9),bark=surface('bark_brown_02',2.6);
 let batches=new Map(),frame=new T.Matrix4(),obstacles=[],houses=[],smoke=[],trees=[],leaves=[],animated=[],shadows=[],region='core';
 function frameAt(x,y,z,a=0){return new T.Matrix4().makeRotationY(a).setPosition(x,y,z)}
 function here(x,y,z,a,fn){let saved=frame;frame=saved.clone().multiply(frameAt(x,y,z,a));fn();frame=saved}
@@ -147,7 +150,7 @@ function flush(){
  }
  batches.clear()
 }
-// Den nahen Teil dieser Formel wiederholt wandhoehe() in fassade.js als GLSL. Beide Stellen zusammen ändern.
+// wandhoehe() in fassade.js (nur den nahen Teil) und boden() in wiese.js wiederholen diese Formel als GLSL. Alle Stellen zusammen ändern.
 function H(x,z){return -.016*(x+35)-.016*z+.55*sin(.037*x)*sin(.04*z)+Math.pow(Math.max(0,dist(x,z-75)-335),1.18)*(.023+.021*sin(x*.034)*cos(z*.028))}
 const roads=KAT.roads;
 let mask,maskCtx;
@@ -168,17 +171,18 @@ function ground(){
   }
  });mask.flipY=false;
  let earth=tex('brown_mud_dry'),en=tex('brown_mud_dry_n',true);
- let dirt=tex('stony_dirt_path'),grass=tex('grass_ground'),dn=tex('stony_dirt_path_n',true),gn=tex('grass_ground_n',true),cob=tex('cobblestone_floor_05'),cn=tex('cobblestone_floor_05_n',true);
- const mat=new T.MeshStandardMaterial({map:grass,normalMap:gn,roughness:.95,normalScale:new T.Vector2(.56,.56)});
+ let dirt=tex('ph_trampelpfad'),grass=tex('grass_ground'),dn=tex('ph_trampelpfad_n',true),gn=tex('grass_ground_n',true),cob=tex('cobblestone_floor_05'),cn=tex('cobblestone_floor_05_n',true);
+ const mat=new T.MeshStandardMaterial({map:grass,normalMap:gn,roughness:.95,normalScale:new T.Vector2(1.,1.)});
  mat.onBeforeCompile=s=>{
   Object.assign(s.uniforms,{earth:{value:earth},en:{value:en},contact:{value:contact},dirt:{value:dirt},mask:{value:mask},dn:{value:dn},cob:{value:cob},cn:{value:cn}});
-  s.fragmentShader='uniform sampler2D dirt,mask,dn,cob,cn,contact,earth,en;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+  s.fragmentShader=wiesenton+'uniform sampler2D dirt,mask,dn,cob,cn,contact,earth,en;\n'+s.fragmentShader.replace('#include <map_fragment>',`
   vec2 p=vMapUv;
   vec3 meadow=texture2D(map,p/4.).rgb;
   float noise=texture2D(map,p/21.).r;
   vec2 jitter=texture2D(map,p/13.).rg*.55;
-  vec3 rock=mix(texture2D(dirt,p/3.8+jitter*.12).rgb,texture2D(dirt,p.yx/8.5+jitter*.2).rgb,.42);
-  rock=mix(rock,texture2D(earth,p/4.5+.05*jitter).rgb,clamp(.63+noise*1.1-.09*meadow.g,.42,.92));
+  vec3 rock=mix(texture2D(dirt,p/1.9+jitter*.06).rgb,texture2D(dirt,p.yx/5.3+jitter*.1).rgb,.38);
+  rock=mix(rock,texture2D(earth,p/4.5+.05*jitter).rgb,clamp(.05+noise*1.1-.09*meadow.g,.05,.4));
+  rock=pow(rock/.24,vec3(1.55))*.24;
   rock=mix(rock,vec3(dot(rock,vec3(.3,.55,.15))),.22);
   
   float path=smoothstep(.15,.83,texture2D(mask,vec2(.5,.36666667)+p/600.+(meadow.rg-.13)*.002).r+.55*(rock.r-.28));
@@ -189,7 +193,7 @@ function ground(){
   path=max(path,apron);plaza=max(plaza,apron*.93);
   float edge=min(length(p-vec2(-15.,-4.)),length(p-vec2(-15.,-20.)));
   plaza=max(plaza,1.-smoothstep(4.5,10.,edge+meadow.g*4.));
-  vec3 soil=mix(rock*vec3(1.52,1.42,1.32),texture2D(cob,p/4.).rgb,plaza*.74);
+  vec3 soil=mix(rock*vec3(.80,.78,.80),texture2D(cob,p/4.).rgb,plaza*.74);
   vec2 texel=vec2(1./600.,0.);
   vec2 mp=vec2(.5,.36666667)+p/600.;
   vec2 side=vec2(texture2D(mask,mp+texel).r-texture2D(mask,mp-texel).r,texture2D(mask,mp+texel.yx).r-texture2D(mask,mp-texel.yx).r);
@@ -199,9 +203,11 @@ function ground(){
   float debris=smoothstep(.05,.46,noise+meadow.r*.23);
   meadow=mix(meadow,meadow*vec3(1.36,1.03,.82),debris);
   soil*=.94+.28*texture2D(earth,p/1.76).r;
-  diffuseColor.rgb*=mix(meadow*vec3(.99,1.11,.67),soil,path)*(.675+noise*1.72)*texture2D(contact,vec2(.5,.36666667)+p/600.).r;
+  float korn=.6+1.6*texture2D(map,p/1.7).g;
+  vec3 gras=wiesenton(p)*korn;
+  diffuseColor.rgb*=mix(gras,soil*(.675+noise*1.72)*.92,path)*texture2D(contact,vec2(.5,.36666667)+p/600.).r;
   `).replace('#include <normal_fragment_maps>',`
-  vec3 mapN=mix(texture2D(normalMap,p/4.).xyz,mix(mix(texture2D(dn,p/3.5).xyz,texture2D(en,p/4.5).xyz,.76),texture2D(cn,p/4.).xyz,plaza*.74),path)*2.-1.;
+  vec3 mapN=mix(texture2D(normalMap,p/4.).xyz,mix(mix(texture2D(dn,p/1.9+jitter*.06).xyz,texture2D(en,p/4.5).xyz,.25),texture2D(cn,p/4.).xyz,plaza*.74),path)*2.-1.;
   mapN.xy*=normalScale;normal=normalize(tbn*mapN);
   `)
  };
@@ -380,7 +386,7 @@ function flora(){
   }
  });grassTex.colorSpace=T.SRGBColorSpace;
  const grass=new T.MeshLambertMaterial({side:T.DoubleSide,map:grassTex,alphaTest:.47});winds(grass,'0.063');
- const pixels=maskCtx.getImageData(0,0,2048,2048).data;bodenwuchs(grass,pixels);
+ const pixels=maskCtx.getImageData(0,0,2048,2048).data;wiese();
  for(let i=0;i<(small?22500:42500);i++){
   let x=i%3?range(-96,85):range(-237,242),z=i%3?range(-80,84):range(-192,350);
   const road=pixels[4*(Math.floor((z+220)*2048/600)*2048+Math.floor((x+300)*2048/600))];
