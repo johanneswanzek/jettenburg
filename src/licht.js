@@ -94,7 +94,7 @@ function cull(){
  if(low&&renderer.info.render.frame%4===0)sun.shadow.needsUpdate=true
 }
 function paint(){
- cull();
+ cull();richteRauch();
  if(post&&($('quality').value==='high'||(!small&&$('quality').value==='auto'&&factor>.62))){
   let w=renderer.domElement.width,h=renderer.domElement.height;
   ao.uniforms.depthFocus.value=cameraFocus.value;framebuffer.setSize(w,h);ao.uniforms.size.value.set(w,h);
