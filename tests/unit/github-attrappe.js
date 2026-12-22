@@ -224,7 +224,7 @@ class Attrappe {
   }
   prJson(i) {
     return {
-      ...this.issueJson(i), merged: i.pull.gemergt, draft: i.pull.entwurf, mergeable_state: 'clean',
+      ...this.issueJson(i), merged: i.pull.gemergt, draft: i.pull.entwurf, mergeable_state: i.pull.mergebar || 'clean',
       head: { ref: i.pull.ref, sha: i.pull.sha, repo: { full_name: i.pull.fremdRepo ? 'fremder/jettenburg' : konfig.repo } }, base: { ref: HAUPT }
     };
   }

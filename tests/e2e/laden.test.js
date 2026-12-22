@@ -7,8 +7,6 @@ const path = require('node:path');
 const { oeffneSpiel } = require('./harness.js');
 
 const wurzel = path.resolve(__dirname, '../..');
-// Dateien, die derzeit kein Modul lädt. Nicht erweitern: Ungenutztes löschen oder einbinden (siehe Issue „Ungenutzte Texturen“).
-const BEKANNT_UNGENUTZT = new Set(['assets/textures/cobblestone_floor_05_n.webp', 'assets/textures/worn_plaster_wall.webp', 'assets/textures/worn_plaster_wall_n.webp']);
 const STIMME = /assets\/audio\/v\d+\.mp3$/;
 
 let spiel;
@@ -84,7 +82,7 @@ test('alle Texturen und Klänge werden geladen, nichts liegt ungenutzt herum', a
   const erwartet = ['assets/textures', 'assets/audio'].flatMap(ordner =>
     fs.readdirSync(path.join(wurzel, ordner)).map(name => ordner + '/' + name)
   // Stimmen lädt das Spiel erst bei Bedarf. Dass keine verwaist ist, prüft „jede Stimmdatei gehört zu einer Dialogzeile“ in tests/static/daten.test.js.
-  ).filter(pfad => !BEKANNT_UNGENUTZT.has(pfad) && !STIMME.test(pfad));
+  ).filter(pfad => !STIMME.test(pfad));
   await warteAufDateien(erwartet);
   const geladen = new Set(protokoll.antworten.map(a => a.pfad.replace(/^\//, '')));
   const ungenutzt = erwartet.filter(pfad => !geladen.has(pfad));
@@ -117,6 +115,20 @@ test('Brunnendach: zwei gedrehte Hälften decken den Marktbrunnen in einem Zeich
     nah((min(k) + max(k)) / 2, mitte, .01, 'Mitte'); nah(max(k) - min(k), spanne, grenze, 'Spanne');
   }
   nah(max(1), .841 + 4.35, .02, 'First'); assert.ok(min(1) > .841 + 2.6, 'über der Welle');
+});
+
+test('Bachsteine: Normalen vollständig, Maße und Budget eingehalten', async () => {
+  const { page, protokoll } = spiel;
+  const { steine, sparsam } = await page.evaluate(() => ({ steine: jettenburg.bachsteine(), sparsam: jettenburg.fassung().sparsam }));
+  assert.equal(steine.length, 6, 'drei große und drei kleine Formen');
+  for (const [i, s] of steine.entries()) {
+    const gross = i < 3, name = (gross ? 'großer' : 'kleiner') + ' Stein ' + (i % 3 + 1);
+    assert.equal(s.dreiecke, gross ? (sparsam ? 80 : 180) : (sparsam ? 20 : 80), name + ': Dreiecke');
+    assert.ok(Math.abs(s.normaleMin - 1) <= .001 && Math.abs(s.normaleMax - 1) <= .001, name + ': Normalen der Länge 1, sind ' + s.normaleMin + ' bis ' + s.normaleMax);
+    assert.ok(s.radiusMin >= .7 && s.radiusMax <= 1.3, name + ': Radien ' + s.radiusMin + ' bis ' + s.radiusMax);
+    assert.equal(s.sicht, gross ? 120 : 45, name + ': Sichtweite');
+  }
+  assert.deepEqual(protokoll.fehler, []);
 });
 
 test('Laufbrunnen: Wellen laufen vom Auftreffpunkt des Strahls aus und halten bei Pause an', async () => {
@@ -231,7 +243,7 @@ test('Blickrichtung bleibt nach dem Betreten und nach jeder Rückkehr aus der Pa
 });
 
 test('Testschnittstelle liefert einfache Daten', async () => {
-  const d = await spiel.page.evaluate(() => JSON.parse(JSON.stringify({ z: jettenburg.zustand(), p: jettenburg.personen(), a: jettenburg.auftraege(), o: jettenburg.orte() })));
+  const d = await spiel.page.evaluate(() => JSON.parse(JSON.stringify({ z: jettenburg.zustand(), p: jettenburg.personen(), a: jettenburg.auftraege(), o: jettenburg.orte(), b: jettenburg.bachsteine() })));
   assert.equal(typeof d.z.stage, 'number');
   assert.equal(typeof d.z.playing, 'boolean');
   assert.equal(typeof d.z.kapitel, 'string');
@@ -239,6 +251,7 @@ test('Testschnittstelle liefert einfache Daten', async () => {
   assert.ok(d.p.every(p => typeof p.name === 'string' && Number.isFinite(p.x) && Number.isFinite(p.z)));
   assert.equal(d.a.aufgaben.length, 11, 'elf Aufgabentexte');
   assert.ok(d.o.length >= 5);
+  assert.ok(d.b.every(s => Object.values(s).every(Number.isFinite)));
 });
 
 test('Baumkronen: Zweige zeigen nach außen, am Ochsen stehen volle Kronen', async () => {
@@ -252,5 +265,16 @@ test('Baumkronen: Zweige zeigen nach außen, am Ochsen stehen volle Kronen', asy
   assert.ok(b.staemme >= 3, 'Stämme: ' + b.staemme);
   assert.ok(b.nah >= 20000 && b.nah <= 31000, 'Nah-Laubkarten: ' + b.nah);
   assert.ok(b.fern > 0, 'Fern-Laubkarten: ' + b.fern);
+  assert.deepEqual(protokoll.fehler, []);
+});
+
+test('Laub: Licht und Schatten passen zur sichtbaren Karte', async () => {
+  const { page, protokoll } = spiel;
+  const b = await page.evaluate(() => jettenburg.baeume());
+  // Ist die dritte Achse anders skaliert als die zweite, kippt die Lichtnormale zur Kartenfläche.
+  assert.ok(b.kartenTiefe < 0.001, 'Karten in zweiter und dritter Achse gleich skaliert: ' + b.kartenTiefe);
+  assert.equal(b.schattenPasst, true, 'der Schatten nutzt den Ausschnitt der Laubkarte');
+  assert.ok(b.fern > 45000 && b.fern <= 55000, 'Fern-Laubkarten: ' + b.fern);
+  assert.equal(b.nah, 28160, 'Nah-Laubkarten');
   assert.deepEqual(protokoll.fehler, []);
 });

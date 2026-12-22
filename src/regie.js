@@ -3,6 +3,12 @@ let film=null,shots=0,afterLine=null,questAt=Infinity,displayStage=null;
 const still=matchMedia('(prefers-reduced-motion: reduce)');
 const flatFov=()=>cam.aspect<.88?84:65;
 const cameraFocus={value:0};
+// Anteil der Gesprächskamera am laufenden Bild, geglättet: 0 freier Gang, 1 ganz im Gespräch.
+let kameraAnteil=0;
+// Gewicht der Hintergrundunschärfe im Nahbild. Der Ersatz mit 48° und die Halbtotale bekommen keine.
+function nahbildGewicht(){
+ return film&&film.last===film.close&&film.last.fov===33&&!still.matches&&cameraFocus.value>0?kameraAnteil:0
+}
 function startFilm(v){
  clearInput();sitz=null;
  $('questScroll')?.remove();
@@ -37,7 +43,7 @@ function endFilm(immediate=false){
  if(!film)return;
  document.body.classList.remove('cinema');
  film.end=t;
- if(immediate){film=null;cameraFocus.value=0;cam.fov=flatFov();cam.updateProjectionMatrix()}
+ if(immediate){film=null;cameraFocus.value=kameraAnteil=0;cam.fov=flatFov();cam.updateProjectionMatrix()}
 }
 function shoot(){
  if(!film)return;
@@ -48,7 +54,7 @@ function shoot(){
  const close=elapsed>film.cut&&!still.matches&&!exit;
  if(!exit)film.last=close?film.close:film.wide;
  const shot=film.last||film.wide;
- const w=pct*pct*(3-2*pct);
+ const w=kameraAnteil=pct*pct*(3-2*pct);
  const pos=shot.pos.clone(),aim=shot.focus.clone();
  if(!still.matches){
   pos.lerp(aim,.025*sin(elapsed*.89));aim.y+=.007*sin(elapsed*.95)
@@ -56,20 +62,24 @@ function shoot(){
  const facing=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(pos,aim,up));
  cam.position.lerp(pos,w);cam.quaternion.slerp(facing,w);
  cam.fov=T.MathUtils.lerp(flatFov(),shot.fov+(cam.aspect<.87?13:0),w);cam.updateProjectionMatrix();sky.position.copy(cam.position);
- cameraFocus.value=w>.7?cam.position.distanceTo(aim):0
+ cameraFocus.value=w>.7||exit&&film.last===film.close?cam.position.distanceTo(aim):0
 }
 function fulfill(){
  const completed=afterLine;afterLine=null;
  if(completed!==null){
+  const warFest=folgeErreicht(stage,'webstuhl-fest');
   stage=completed;displayStage=completed;questAt=t+.49;
-  if(stage===2){ringAt=t+.35;ringCount=3;glockeNeu=true}
+  // Lene hält kurz inne, bevor der erste Schlag ohne Nachklappern kommt.
+  if(!warFest&&folgeErreicht(stage,'webstuhl-fest'))villagers[5].innehalten=t+2.6;
+  const schlaege=STUFEN[stage]?.glocke;
+  if(schlaege){ringAt=t+.35;ringCount=schlaege;glockeNeu=true}
   sichern()
  }
  endFilm()
 }
 function journal(){
  const log=$('eintraege');log.replaceChildren();
- $('tagebuch').querySelector('h2').textContent=stage===finale?'Vier Aufträge erfüllt':chapter(stage)[1];
+ $('tagebuch').querySelector('h2').textContent=stage===finale?ABSCHLUSS_KURZ:chapter(stage)[1];
  for(let i=0;i<=Math.min(stage,finale-1);i++){
   const [first,title,reward]=chapter(i);
   if(first===i){

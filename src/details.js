@@ -50,18 +50,18 @@ function greenery(x,z,h){
   for(let i=0;i<MODELS.laub.length;i+=farAlt?8:1)for(let k=0;k<5;k++)rand();
   // Das Laub würfelt mit einer eigenen Folge je Baum.
   const alt=seed;seed=(Math.imul(Math.round(x*100),73856093)^Math.imul(Math.round(z*100),19349663))>>>0;
-  let inc=far?8:1;
+  let inc=far?(mobile?8:4):1;
   // Mitte jeder vollen Krone in Weltkoordinaten, für die Testschnittstelle.
   if(!far)kronen.push(V(.13,2.45,.73).multiplyScalar(h/4.364).applyMatrix4(frame));
   for(let i=0;i<MODELS.laub.length;i+=inc){
-   let [u,b,v]=MODELS.laub[i],f=h/4.364,r=f*range(.46,.8)*(far?2.5:1);
+   let [u,b,v]=MODELS.laub[i],f=h/4.364,r=f*range(.46,.8)*(far?(mobile?2.5:1.85):1);
    // Jede Karte ist ein Zweig: Der Stiel zeigt zur Mitte der Krone, das Laub nach außen. Innen ist es dunkler.
    const aus=V(u-.13,b-2.45,v-.73),tief=clamp(aus.length()/1.75,0,1);
    const p=C(tint).multiplyScalar((.3+.16*(b-1.52)+.5*tief)*range(.82,1.22));
    if(aus.lengthSq()<.01)aus.set(0,1,0);
    aus.normalize();aus.x+=range(-.4,.4);aus.z+=range(-.4,.4);aus.normalize();
    const q=new T.Quaternion().setFromUnitVectors(up,aus).multiply(new T.Quaternion().setFromAxisAngle(up,range(0,tau)));
-   draw(plane,leaf,p,f*u,f*b,f*v,r*1.12,r,1,q)
+   draw(plane,leaf,p,f*u,f*b,f*v,r*1.12,r,r,q)
   }
   seed=alt;
  });
@@ -117,13 +117,7 @@ function contactMap(){
 }
 function atmosphere(){
  let png=canvas(128,128,g=>{let grad=g.createRadialGradient(64,64,0,64,64,63);grad.addColorStop(0,'#fff');grad.addColorStop(.4,'#ffffff90');grad.addColorStop(1,'#ffffff00');g.fillStyle=grad;g.fillRect(0,0,128,128)});
- const haze=new T.SpriteMaterial({map:png,color:STIMMUNGEN[stimmungName].rauchFarbe,opacity:.08,transparent:true,depthWrite:false});
- for(let o of smoke.sort((a,b)=>a.lengthSq()-b.lengthSq()).slice(0,9))for(let k=0;k<5;k++){
-  const m=new T.Sprite(haze.clone());rauchStoffe.push(m.material);scene.add(m);animated.push(t=>{
-   let f=(t*.081+k/5)%1;m.position.copy(o).add(V(f*f*6+.34*sin(f*7),f*7,-f*1.3));
-   m.scale.setScalar(.6+f*4);m.material.opacity=.19*(1-f)
-  })
- }
+ baueRauch(smoke.sort((a,b)=>a.ort.lengthSq()-b.ort.lengthSq()).slice(0,9).map(({id,auslass:{x,y,z}})=>({id,x,y,z})));
  let pts=[],buf=new T.BufferGeometry();
  for(let i=0;i<460;i++)pts.push(range(-64,16),range(.3,8),range(-33,21));
  buf.setAttribute('position',new T.Float32BufferAttribute(pts,3));

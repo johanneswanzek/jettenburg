@@ -38,7 +38,19 @@ Die Rolle kommt aus --rolle, sonst aus JETTENBURG_ROLLE, sonst aus dem laufenden
 
 // ---------- Aufrufzeile ----------
 const { opt, worte } = L.leseAufruf(process.argv.slice(2));
-const ende = (code, text) => { if (text) (code ? console.error : console.log)(text); process.exitCode = code; process.exit(code); };
+// Mit ende() hört ein Befehl auf, auch mitten in einem Ausdruck. Es wirft nur, Ausgabe und Exitcode setzt allein abschluss().
+// Der Prozess läuft danach von selbst aus: Ein erzwungenes Ende bei noch offener Verbindung stürzt unter Windows mit Node 24 ab (#154).
+// Wer Fehler abfängt, wirft einen Abbruch weiter. Sonst liefe der Befehl nach einer Pause oder einer verlorenen Sperre weiter.
+class Abbruch extends Error { constructor(code, text) { super(text); this.code = code; this.text = text; } }
+const ende = (code, text) => { throw new Abbruch(code, text); };
+// beendet: Gleichzeitig laufende Abfragen senden danach nichts mehr.
+let beendet = null;
+function abschluss(fehler) {
+  beendet = fehler;
+  const { code, text } = fehler instanceof Abbruch ? fehler : { code: 1, text: 'Fehler: ' + fehler.message };
+  (code ? console.error : console.log)(text);
+  process.exitCode = code;
+}
 const ich = () => {
   const ki = opt.ki || process.env.JETTENBURG_KI;
   if (!konfig.kis[ki]) ende(1, 'Kennung fehlt. --ki claude oder --ki chatgpt angeben (oder JETTENBURG_KI setzen).');
@@ -62,13 +74,13 @@ const git = (...args) => { const r = spawnSync('git', args, { cwd: WURZEL, encod
 // ---------- GitHub ----------
 // Für Tests: JETTENBURG_API leitet alle Anfragen an eine Attrappe auf dem eigenen Rechner um (tests/unit/github-attrappe.js).
 // Andere Adressen werden abgewiesen, bevor etwas gesendet wird. So gehen weder Schreibzugriffe noch Zugangsdaten an einen fremden Server.
+const UNZULAESSIG = 'unzulässige Adresse'; // haupt() bricht damit ab. Nie null: Das hieße, GitHub selbst anzusprechen.
 const attrappe = (() => {
   const roh = process.env.JETTENBURG_API;
   if (!roh) return null;
   let adresse = null;
   try { adresse = new URL(roh); } catch { /* wird unten abgewiesen */ }
-  if (!adresse || !/^https?:$/.test(adresse.protocol) || !['127.0.0.1', 'localhost'].includes(adresse.hostname))
-    ende(1, 'JETTENBURG_API gilt nur für Adressen auf dem eigenen Rechner (127.0.0.1 oder localhost). Es wurde nichts gesendet.');
+  if (!adresse || !/^https?:$/.test(adresse.protocol) || !['127.0.0.1', 'localhost'].includes(adresse.hostname)) return UNZULAESSIG;
   return adresse.href.replace(/\/?$/, '/');
 })();
 let ghVorhanden = attrappe ? false : null;
@@ -78,6 +90,7 @@ const ghWartende = [];
 async function gh(args, daten) {
   if (ghOffen >= 8) await new Promise(weiter => ghWartende.push(weiter)); else ghOffen++;
   try {
+    if (beendet) throw beendet;
     return await new Promise(fertig => {
       const kind = spawn('gh', args, { timeout: 45000 }), aus = [], fehler = [];
       kind.stdout.on('data', t => aus.push(t));
@@ -90,6 +103,7 @@ async function gh(args, daten) {
   } finally { const naechster = ghWartende.shift(); if (naechster) naechster(); else ghOffen--; }
 }
 async function api(methode, pfad, daten) {
+  if (beendet) throw beendet;
   if (ghVorhanden === null) ghVorhanden = spawnSync('gh', ['--version']).status === 0;
   if (ghVorhanden) {
     const args = ['api', '-X', methode, pfad];
@@ -120,7 +134,7 @@ async function alle(pfad, seiten = 10, sammlung = []) {
   }
   return sammlung;
 }
-const still = async versuch => { try { return await versuch(); } catch { return null; } };
+const still = async versuch => { try { return await versuch(); } catch (fehler) { if (fehler instanceof Abbruch) throw fehler; return null; } };
 const kommentiere = (nummer, inhalt, ki) => api('POST', R + '/issues/' + nummer + '/comments', { body: inhalt + signatur(ki) });
 const labelNamen = e => e.labels.map(l => l.name);
 const labelDazu = (nummer, labels) => api('POST', R + '/issues/' + nummer + '/labels', { labels });
@@ -181,7 +195,7 @@ async function laufStart() {
   // Die Suche nach einem PR dauert. Wer inzwischen plant, steht erst im frischen Stand.
   ({ status: alt, zustand } = await liesSperre(ki, r));
   if (zustand === 'aktiv' && alt.lauf !== lauf)
-    ende(3, (ki === konfig.pruefer ? 'Kein PR wartet auf einen Prüfer, und geplant wird schon. ' : '') + 'Ein anderer ' + rollenName(r) + 's-Lauf von ' + konfig.kis[ki].name + ' ist aktiv (' + alt.lauf + ', letzter Puls ' + alt.puls + '). Diesen Lauf sofort beenden, nichts ändern.');
+    ende(3, (ki === konfig.pruefer ? 'Kein PR wartet auf einen Prüfer, oder es prüfen schon ' + konfig.parallel.pruefer + ', und geplant wird schon. ' : '') + 'Ein anderer ' + rollenName(r) + 's-Lauf von ' + konfig.kis[ki].name + ' ist aktiv (' + alt.lauf + ', letzter Puls ' + alt.puls + '). Diesen Lauf sofort beenden, nichts ändern.');
   const jetzt = iso(), neu = { ki, rolle: r, zustand: 'aktiv', lauf, seit: zustand === 'aktiv' ? alt.seit : jetzt, puls: jetzt, paket: null, zweig: git('branch', '--show-current') || null, notiz: typeof opt.notiz === 'string' ? opt.notiz : 'Lauf beginnt' };
   await schreibeSperre(neu);
   // Zwei gleichzeitig startende Läufe überschreiben sich gegenseitig. Nach kurzer Zufallspause gilt, wer zuletzt geschrieben hat.
@@ -191,9 +205,28 @@ async function laufStart() {
   starteWache();
   console.log('Sperre genommen: ' + konfig.kis[ki].name + ' · ' + rollenName(r) + ' · ' + lauf);
   if (zustand === 'verwaist') console.log('ACHTUNG: Der vorige Lauf brach ohne Abmeldung ab (Paket ' + (alt.paket ? '#' + alt.paket : '–') + ', Zweig ' + (alt.zweig || '–') + ', Notiz: ' + (alt.notiz || '–') + '). Dessen Arbeit zuerst sichten und fortsetzen.');
+  zeigeAnleitung(r);
   console.log('');
   await lagebild(ki, r);
   if (!angegeben) console.log('\nKeine Rolle angegeben, es gilt leitung.');
+  console.log(SCHLUSS);
+}
+
+// ---------- Einarbeitung ----------
+// Die letzte Zeile jedes gelungenen Starts. Fehlt sie, hat die Sitzung die Ausgabe abgeschnitten.
+const SCHLUSS = '\n===== ENDE DER AUSGABE =====';
+// Die Anleitung der Rolle steht nur in docs/rollen/ und kommt erst mit der Arbeit: Wer nichts bekommt, liest sie nicht.
+function zeigeAnleitung(r) {
+  const datei = 'docs/rollen/' + r + '.md';
+  try { console.log('\n===== ANLEITUNG (' + datei + ') =====\n' + fs.readFileSync(path.join(WURZEL, datei), 'utf8').trim() + '\n===== ENDE DER ANLEITUNG ====='); }
+  catch { console.log('\nAnleitung ' + datei + ' fehlt in diesem Klon. Zuerst origin/main einmischen und sie lesen.'); }
+}
+// Text und Kommentare eines Vorgangs, bei einem PR auch Reviews und Zeilenkommentare. Scheitert das Lesen, gilt der Anspruch trotzdem.
+async function zeigeVorgang(nummer, art) {
+  const pfade = ['/issues/' + nummer + '/comments', ...(art === 'PULL REQUEST' ? ['/pulls/' + nummer + '/reviews', '/pulls/' + nummer + '/comments'] : [])];
+  const [vorgang, listen] = await Promise.all([still(() => api('GET', R + '/issues/' + nummer)), still(() => Promise.all(pfade.map(p => alle(R + p))))]);
+  if (!vorgang) return console.log('\n' + art + ' #' + nummer + ' ließ sich nicht lesen. Vor dem nächsten Schritt nachholen: gh api ' + R + '/issues/' + nummer + ' --jq .body   (Kommentare: ' + R + '/issues/' + nummer + '/comments --paginate)');
+  console.log('\n' + L.vorgangText(vorgang, listen && listen.flat().filter(k => k.body).map(k => ({ ...k, created_at: k.created_at || k.submitted_at })), art, konfig));
 }
 
 // ---------- Mehrere Prüfer: je PR ein Anspruch ----------
@@ -208,7 +241,10 @@ async function pruefungStart(ki, lauf, planung) {
     const lage = await sammleLage(), liste = L.empfehlungen({ ...lage, pruefung: null, plant: false }, ki, konfig, 'leitung', Infinity);
     if (planung !== 'aktiv' && liste.some(e => ['eigentuemer', 'einordnen'].includes(e.art))) return false;
     if (lage.pruefungLuecke) ende(3, 'Wer welchen PR prüft, ließ sich nicht lesen. Es wird nichts vergeben. Diesen Lauf sofort beenden.');
-    const offen = liste.filter(e => L.PRUEF_ARTEN.includes(e.art) && !gescheitert.has(e.ziel)), schritt = offen[0];
+    if (!L.prueferPlatz(lage, konfig, lauf)) return false;
+    // Ungeprüfte zuerst: Ein freigegebener PR, der noch nicht mergebar ist, käme sonst immer wieder zum selben Prüfer zurück.
+    const wartet = e => L.wartetAufMerge(lage.prs.find(p => p.nummer === e.ziel));
+    const offen = liste.filter(e => L.PRUEF_ARTEN.includes(e.art) && !gescheitert.has(e.ziel)).sort((x, y) => wartet(x) - wartet(y)), schritt = offen[0];
     if (!schritt) return false;
     // Ein freigegebener PR, der sich noch nicht mergen lässt, verdrängt keine fällige Planung. Der Planer holt für ihn einen Prüfer.
     if (planung !== 'aktiv' && offen.every(e => e.art === 'mergen') && liste.some(e => PLANUNG.includes(e.art))) return false;
@@ -226,8 +262,15 @@ async function pruefungStart(ki, lauf, planung) {
     for (const b of andere.filter(b => b.kommentar < a.kommentar)) await still(() => schreibeAnspruch({ ...b, zustand: 'frei', notiz: 'Übernommen von ' + lauf }));
     merkeAnspruch(a);
     starteWache();
-    console.log('PR #' + a.nummer + ' gehört dir zur Prüfung (' + konfig.kis[ki].name + ' · Leitung · ' + lauf + ').\n\nDEIN AUFTRAG: ' + schritt.text + '\nNur diesen PR. Du planst nichts. Nach Merge oder Rückgabe: lauf ende.');
-    if (offen.length > 1) console.log('\nVor dem Prüfen: „Jettenburg · Claude-Leitung“ einmal anstoßen (ohne Prüfer: ' + offen.slice(1).map(e => '#' + e.ziel).join(', ') + ').');
+    console.log('PR #' + a.nummer + ' gehört dir zur Prüfung (' + konfig.kis[ki].name + ' · Leitung · ' + lauf + ').');
+    zeigeAnleitung('leitung');
+    console.log('\nDEIN AUFTRAG: ' + schritt.text + '\nNur diesen PR. Du planst nichts. Nach Merge oder Rückgabe: lauf ende. Es nennt, ob du in dieser Sitzung den nächsten PR prüfst.');
+    lage.prs.find(p => p.nummer === a.nummer).pruefung = lauf;
+    if (offen.length > 1 && L.prueferPlatz(lage, konfig)) console.log('\nVor dem Prüfen: „Jettenburg · Claude-Leitung“ einmal anstoßen (ohne Prüfer: ' + offen.slice(1).map(e => '#' + e.ziel).join(', ') + ').');
+    // Der Prüfer braucht den PR und die Abnahme des Pakets.
+    for (const n of new Set(lage.prs.find(p => p.nummer === a.nummer)?.schliesst.filter(n => lage.issues.some(i => i.nummer === n && !i.extern)))) await zeigeVorgang(n, 'PAKET');
+    await zeigeVorgang(a.nummer, 'PULL REQUEST');
+    console.log(SCHLUSS);
     return true;
   }
   return false;
@@ -265,7 +308,7 @@ async function umsetzungStart(ki, wunsch) {
     const schritt = moeglich.find(e => L.VORGANG_ARTEN.includes(e.art) && !gescheitert.has(e.vorgang) && (!wunsch || e.vorgang === wunsch) && (!voll || e.art === 'main-rot'));
     if (!schritt) {
       const gruende = [...gescheitert.values()], sonst = voll ? 'Alle ' + konfig.parallel.umsetzer + ' Plätze sind besetzt.' : moeglich.find(e => !L.VORGANG_ARTEN.includes(e.art))?.text;
-      ende(3, 'Kein Vorgang ' + (wunsch ? '#' + wunsch + ' ' : '') + 'zu vergeben. ' + (gruende.join('. ') || (wunsch && !voll ? 'Er ist vergeben, blockiert, nicht bereit' + (konfig.parallel.dateischutz ? ' oder berührt dieselben Dateien wie laufende Arbeit' : '') + '.' : sonst || '')) + ' Diesen Lauf sofort beenden, nichts ändern.');
+      ende(3, 'Kein Vorgang ' + (wunsch ? '#' + wunsch + ' ' : '') + 'zu vergeben. ' + (gruende.join('. ') || (wunsch && L.warumNicht(lage, wunsch, ki, konfig)) || sonst || 'Nichts davon passt gerade zu diesem Lauf.') + ' Diesen Lauf sofort beenden, nichts ändern.');
     }
     const nummer = schritt.vorgang, paket = lage.issues.find(i => i.nummer === nummer), pr = lage.prs.find(p => p.nummer === schritt.ziel), neu = schritt.art === 'paket';
     // Erst das Label, dann der Anspruch: So findet jeder gleichzeitig startende Umsetzer diesen Vorgang in der Liste „in Arbeit“.
@@ -294,13 +337,18 @@ async function umsetzungStart(ki, wunsch) {
     starteWache();
     await merkeLetzten(a);
     console.log('Vorgang #' + nummer + ' gehört dir (' + konfig.kis[ki].name + ' · Umsetzung · ' + lauf + ').');
+    zeigeAnleitung('umsetzung');
     if (alte.length) console.log('ACHTUNG: Du übernimmst ihn von ' + alte.at(-1).lauf + ' (Zweig ' + (alte.at(-1).zweig || '–') + ', Notiz: ' + (alte.at(-1).notiz || '–') + '). Dessen Arbeit zuerst sichten und fortsetzen.');
     console.log('\nDEIN AUFTRAG: ' + schritt.text + (paket && schritt.ziel !== nummer ? '\nPaket: #' + nummer + ' ' + paket.titel : '') + (pr ? '\nZweig des PRs: ' + pr.zweig : ''));
-    if (paket) console.log('Vollständiger Text: gh api ' + R + '/issues/' + nummer + ' --jq .body   (Kommentare: ' + R + '/issues/' + nummer + '/comments)');
     const andere_ = lage.umsetzer.filter(L.lebt).filter(u => u.nummer !== nummer);
     if (andere_.length) console.log('Gleichzeitig in Arbeit: ' + andere_.map(u => '#' + u.nummer + (u.module.length ? ' (' + u.module.join(', ') + ')' : '')).join(' · ') + '. Halte dich an die Dateien deines Pakets.');
     // Wer ein bestimmtes Paket bekam, gehört zu einer Gruppe, die ein Mensch oder die Leitung gestartet hat. Er zieht niemanden nach.
     if (!wunsch) console.log('\nVor dem Bauen: ' + await anstossHinweis(ki));
+    // Alles, was der Umsetzer zum Anfangen braucht, in einer Ausgabe. Jede weitere Leserunde kostet jeden Umsetzer Zeit und Kontext.
+    // Die Texte stehen am Ende: Schneidet die Sitzung eine lange Ausgabe ab, bleiben Auftrag und Anstoß erhalten.
+    if (paket) await zeigeVorgang(nummer, 'PAKET');
+    if (pr) await zeigeVorgang(pr.nummer, 'PULL REQUEST');
+    console.log(SCHLUSS);
     return;
   }
   ende(3, 'Kein Vorgang bekommen, andere Umsetzer waren jedes Mal schneller: ' + [...gescheitert.values()].join('. ') + '. Diesen Lauf sofort beenden.');
@@ -335,6 +383,12 @@ async function aendereAnspruchJetzt(ki, lauf, nummer, felder, gilt = () => true,
   await schreibeAnspruch(a);
   return a;
 }
+// Braucht ein eben angemeldeter PR eine neue Sitzung der Leitung? Prüfen schon genug, nimmt ihn der nächste von ihnen mit. Unlesbar heißt: anstoßen.
+async function prueferHinweis() {
+  const halter = await still(async () => liesAnsprueche((await alle(R + '/issues?state=open')).filter(p => p.pull_request && p.labels.some(l => l.name.startsWith('review:'))).map(p => p.number), 'leitung'));
+  const pruefen = new Set((halter || []).filter(a => L.sperreZustand(a, Date.now(), konfig.sperreMinuten) === 'aktiv').map(a => a.nummer)).size;
+  return pruefen < konfig.parallel.pruefer ? '„Jettenburg · Claude-Leitung“ einmal anstoßen.' : '„Jettenburg · Claude-Leitung“ nicht anstoßen: ' + pruefen + ' Prüfer arbeiten schon, der nächste freie nimmt diesen PR.';
+}
 // Was ist nach diesem Schritt anzustoßen? Die Leitung prüft, weitere Umsetzer starten nur, wenn Platz und passende Arbeit da sind.
 // Immer nur einer: Jeder neue Umsetzer stößt nach seinem Start den nächsten an. So füllen sich alle Plätze ohne Läufe, die leer ausgehen.
 async function anstossHinweis(ki, gelesen) {
@@ -360,12 +414,12 @@ async function laufPuls() {
     const pause = await still(pauseIssue);
     if (pause) warne('PAUSE: Issue #' + pause + ' trägt das Label pause. Arbeit sichern (commit, push), nichts mergen, Lauf beenden (lauf ende).');
     // Die Rolle steht in der Marke. Marken ohne Rolle stammen von Läufen vor der Trennung: Leitung.
-    try { await puls(marke.ki, marke.lauf, marke.rolle || 'leitung'); } catch (fehler) { if (fehler.verloren) warne(fehler.message); }
+    try { await puls(marke.ki, marke.lauf, marke.rolle || 'leitung'); } catch (fehler) { if (fehler instanceof Abbruch) throw fehler; if (fehler.verloren) warne(fehler.message); }
     return;
   }
   const ki = ich(), r = rolle() || 'leitung', pause = await pauseIssue();
   if (pause) ende(4, 'PAUSE: Issue #' + pause + ' trägt das Label pause. Arbeit sichern (commit, push), nichts mergen, Lauf beenden (lauf ende).');
-  await puls(ki, meinLauf(true), r).catch(fehler => ende(fehler.verloren ? 3 : 1, fehler.message));
+  await puls(ki, meinLauf(true), r).catch(fehler => { if (fehler instanceof Abbruch) throw fehler; ende(fehler.verloren ? 3 : 1, fehler.message); });
   starteWache();
   console.log('Puls geschrieben (' + rollenName(r) + ').');
 }
@@ -392,7 +446,7 @@ async function laufWache() {
     await warte(WACHE_MS);
     const marke = meine();
     if (!marke) return;
-    try { await puls(marke.ki, lauf, marke.rolle || 'leitung', Object.assign(() => !!meine(), { wache: true })); } catch (fehler) { if (fehler.verloren) return; }
+    try { await puls(marke.ki, lauf, marke.rolle || 'leitung', Object.assign(() => !!meine(), { wache: true })); } catch (fehler) { if (fehler instanceof Abbruch) throw fehler; if (fehler.verloren) return; }
   }
 }
 async function puls(ki, lauf, r, gilt = () => true) {
@@ -424,15 +478,20 @@ async function laufEnde() {
   const lage = await still(sammleLage);
   console.log('Zum Schluss: ' + await anstossHinweis(ki, lage));
   if (!lage || lage.pruefungLuecke) return;
-  // Ein eben angemeldeter PR bekommt seinen Prüfer vom Umsetzer. Nur was länger liegt, braucht einen weiteren Anstoß.
+  // Ein Prüfer macht selbst mit dem nächsten PR weiter, ohne neue Sitzung. Der Planer holt einen Prüfer, aber nur für PRs, die länger liegen:
+  // Für einen eben angemeldeten hat es der Umsetzer getan.
   // Der eigene PR und freigegebene, die sich noch nicht mergen lassen, zählen nie: Sonst stießen sich Läufe ohne Ende an. Sie holt der stündliche Takt.
   const schritte = L.empfehlungen({ ...lage, pruefung: null, plant: false }, ki, konfig, 'leitung', Infinity);
   // Wer seinen PR ohne eigenes Urteil offen zurücklässt, stößt niemanden an. Der nächste Lauf bekäme denselben PR.
-  if (geprueft_ && geurteilt !== geprueft_ && schritte.some(e => L.PRUEF_ARTEN.includes(e.art) && e.ziel === geprueft_)) return;
-  const liegt = schritte.filter(e => e.art === 'review' && e.ziel !== geprueft_ && lage.prs.find(p => p.nummer === e.ziel).reviewSeitStunden * 60 >= 5);
+  // Ist er schon freigegeben, geht es nur mit dem nächsten PR weiter: Der kommt vor ihm dran.
+  const prVon = nummer => lage.prs.find(p => p.nummer === nummer);
+  const ohneUrteil = geprueft_ && geurteilt !== geprueft_ && schritte.some(e => L.PRUEF_ARTEN.includes(e.art) && e.ziel === geprueft_);
+  if (ohneUrteil && !L.wartetAufMerge(prVon(geprueft_))) return;
+  const liegt = !L.prueferPlatz(lage, konfig) ? [] : schritte.filter(e => e.art === 'review' && e.ziel !== geprueft_ && (geprueft_ ? !L.wartetAufMerge(prVon(e.ziel)) : prVon(e.ziel).reviewSeitStunden * 60 >= 5));
+  if (geprueft_ && liegt.length) return console.log('Weiter in dieser Sitzung: node tools/agent.js lauf start --rolle leitung (ohne Prüfer: ' + liegt.map(e => '#' + e.ziel).join(', ') + '). Für den nächsten PR niemanden anstoßen.');
   // Prüfer planen nicht. Steht Planung an und niemand plant, holt der Prüfer die Leitung, der Planer selbst nie.
   // Wartet noch ein PR auf seine Prüfung, bekäme der neue Lauf ihn statt der Planung, und die Anstöße hörten nicht auf.
-  const planung = geprueft_ && !schritte.some(e => e.art === 'review') && lage.status[ki].leitung.zustand !== 'aktiv' && schritte.some(e => PLANUNG.includes(e.art));
+  const planung = geprueft_ && !ohneUrteil && !schritte.some(e => e.art === 'review') && lage.status[ki].leitung.zustand !== 'aktiv' && schritte.some(e => PLANUNG.includes(e.art));
   if (liegt.length || planung) console.log('Dazu „Jettenburg · Claude-Leitung“ einmal anstoßen (' + [liegt.length && 'ohne Prüfer: ' + liegt.map(e => '#' + e.ziel).join(', '), planung && 'Planung steht an'].filter(Boolean).join(', ') + ').');
 }
 async function laufEndeJetzt(ki, r) {
@@ -773,11 +832,11 @@ async function prAnmelden(nummer) {
   warneBaum(pr);
   // Ab jetzt wartet der Umsetzer in derselben Sitzung auf das Urteil. Sein Platz zum Bauen ist frei.
   const vorgang = liesMarke()?.rolle === 'umsetzung' ? liesMarke().vorgang : null;
-  const wartet = vorgang ? await aendereAnspruch(ki, meinLauf(true), vorgang, { zustand: 'wartet', pr: nummer, notiz: 'PR #' + nummer + ' liegt bei der Leitung' }).catch(fehler => { console.error('WARNUNG: ' + fehler.message); return null; }) : null;
+  const wartet = vorgang ? await aendereAnspruch(ki, meinLauf(true), vorgang, { zustand: 'wartet', pr: nummer, notiz: 'PR #' + nummer + ' liegt bei der Leitung' }).catch(fehler => { if (fehler instanceof Abbruch) throw fehler; console.error('WARNUNG: ' + fehler.message); return null; }) : null;
   console.log('PR #' + nummer + ' angemeldet. Die Leitung von ' + konfig.kis[pruefer].name + ' prüft und mergt ihn ohne Wartezeit (E-016).' +
     (regeln ? ' risiko:hoch gesetzt: Der PR berührt CI, Regeln oder Auslieferung oder löscht Tests.' : '') +
-    (ki === pruefer ? ' Fehlt die Gegenlesung für diesen Stand noch, jetzt nachholen (pr gegenlesung). Danach die Aufgabe „Jettenburg · Claude-Leitung“ einmal anstoßen.' : ''));
-  if (wartet) console.log('Dein Vorgang #' + wartet.nummer + ' wartet jetzt auf das Urteil. Bleib in dieser Sitzung zuständig bis zum Merge. ' + await anstossHinweis(ki));
+    (ki === pruefer ? ' Fehlt die Gegenlesung für diesen Stand noch, jetzt nachholen (pr gegenlesung). Danach ' + await prueferHinweis() : ''));
+  if (wartet) console.log('Dein Vorgang #' + wartet.nummer + ' wartet jetzt auf das Urteil. Bleib in dieser Sitzung zuständig bis zum Merge, beende aber nach Anstoß und Wecker sofort den Zug samt eigenen Hintergrundprozessen: Eine laufende Sitzung nimmt anderen den Platz. ' + await anstossHinweis(ki));
 }
 // Mit dem Urteil „Änderungen“ oder dem Merge ist die Prüfung vorbei. Der PR wird sofort frei: Eine schnelle neue Anmeldung fände sonst keinen Prüfer.
 const pruefungFrei = nummer => liesMarke()?.pruefung !== nummer ? null : still(() => nacheinander(meinLauf(true), async () => {
@@ -878,7 +937,7 @@ async function schreibeEintrag(ki, pfad, marke, baue, betreff) {
       catch (fehler) { await still(() => api('PATCH', R + '/pulls/' + pr.number, { state: 'closed' })); throw fehler; }
       return pr.number;
     } catch (fehler) {
-      if (versuch === 3) throw fehler;
+      if (versuch === 3 || fehler instanceof Abbruch) throw fehler;
       await warte(2000 * versuch);
     } finally { await loescheZweig(zweig); }
   }
@@ -925,15 +984,19 @@ const befehle = {
   'pr anmelden': () => prAnmelden(Number(worte[2])), 'pr urteil': () => prUrteil(Number(worte[2])), 'pr gegenlesung': () => prGegenlesung(Number(worte[2])), 'pr mergen': () => prMergen(Number(worte[2])),
   notiz: () => notiz(worte[1]), entscheidung: () => entscheidung(worte[1]), einrichten
 };
-const befehlName = befehle[worte.slice(0, 2).join(' ')] ? worte.slice(0, 2).join(' ') : worte[0], befehl = befehle[befehlName];
-if (!befehl) ende(worte.length ? 1 : 0, HILFE);
-// Jeder Befehl nur in seiner Rolle (Regel in befehlErlaubt). Nur der Puls aus dem Hook prüft nichts: Er darf die Arbeit nie stören.
-if (!(befehlName === 'lauf puls' && opt.auto)) { const grund = L.befehlErlaubt(befehlName, rolle(), opt); if (grund) ende(1, grund); }
-// Wer gerade umsetzt, gibt nicht frei und mergt nicht, auch nicht mit --rolle leitung. Sonst prüfte die Umsetzung ihre eigene Arbeit (E-016).
-if (['pr urteil', 'pr mergen'].includes(befehlName) && (process.env.JETTENBURG_ROLLE === 'umsetzung' || L.rolleVon({ marke: liesMarke(), sitzung: sitzungsKennung(), rollen: konfig.rollen, jetzt: Date.now(), minuten: konfig.sperreMinuten }) === 'umsetzung'))
-  ende(1, '`' + befehlName + '` ist in einem Lauf der Umsetzung gesperrt, auch mit --rolle leitung. Das macht die Leitung in einem eigenen Lauf mit frischem Kontext.');
-// Der Leitstand des Eigentümers erfährt von jedem gelungenen Befehl (tools/dashboard.js). Abgekoppelt: Er hält nichts auf, und ein Fehler dort bleibt dort.
-if (!attrappe && process.env.CLAUDE_CODE_REMOTE_SESSION_ID && befehlName !== 'lauf wache' && !opt.auto) process.on('exit', code => {
-  if (!code) try { spawn(process.execPath, [path.join(__dirname, 'dashboard.js'), '--melde', befehlName], { detached: true, stdio: 'ignore' }).unref(); } catch { /* nur Anzeige */ }
-});
-befehl().catch(fehler => ende(1, 'Fehler: ' + fehler.message));
+async function haupt() {
+  if (attrappe === UNZULAESSIG) ende(1, 'JETTENBURG_API gilt nur für Adressen auf dem eigenen Rechner (127.0.0.1 oder localhost). Es wurde nichts gesendet.');
+  const befehlName = befehle[worte.slice(0, 2).join(' ')] ? worte.slice(0, 2).join(' ') : worte[0], befehl = befehle[befehlName];
+  if (!befehl) ende(worte.length ? 1 : 0, HILFE);
+  // Jeder Befehl nur in seiner Rolle (Regel in befehlErlaubt). Nur der Puls aus dem Hook prüft nichts: Er darf die Arbeit nie stören.
+  if (!(befehlName === 'lauf puls' && opt.auto)) { const grund = L.befehlErlaubt(befehlName, rolle(), opt); if (grund) ende(1, grund); }
+  // Wer gerade umsetzt, gibt nicht frei und mergt nicht, auch nicht mit --rolle leitung. Sonst prüfte die Umsetzung ihre eigene Arbeit (E-016).
+  if (['pr urteil', 'pr mergen'].includes(befehlName) && (process.env.JETTENBURG_ROLLE === 'umsetzung' || L.rolleVon({ marke: liesMarke(), sitzung: sitzungsKennung(), rollen: konfig.rollen, jetzt: Date.now(), minuten: konfig.sperreMinuten }) === 'umsetzung'))
+    ende(1, '`' + befehlName + '` ist in einem Lauf der Umsetzung gesperrt, auch mit --rolle leitung. Das macht die Leitung in einem eigenen Lauf mit frischem Kontext.');
+  // Der Leitstand des Eigentümers erfährt von jedem gelungenen Befehl (tools/dashboard.js). Abgekoppelt: Er hält nichts auf, und ein Fehler dort bleibt dort.
+  if (!attrappe && process.env.CLAUDE_CODE_REMOTE_SESSION_ID && befehlName !== 'lauf wache' && !opt.auto) process.on('exit', code => {
+    if (!code) try { spawn(process.execPath, [path.join(__dirname, 'dashboard.js'), '--melde', befehlName], { detached: true, stdio: 'ignore' }).unref(); } catch { /* nur Anzeige */ }
+  });
+  await befehl();
+}
+haupt().catch(abschluss);
