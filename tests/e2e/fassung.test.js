@@ -56,6 +56,14 @@ const bilderNach = (spiel, sekunden, bisEnde) => spiel.page.evaluate(([s, ganz])
   requestAnimationFrame(lies);
 }), [sekunden, bisEnde]);
 const folgebild = async (spiel, sekunden = 0) => (await bilderNach(spiel, sekunden, false))[0];
+// Mittlere Helligkeit der Zeichenfläche, gelesen im selben Bild, in dem das Spiel sie gemalt hat. Danach ist sie leer.
+// Der Bildpuffer der Nachbearbeitung hat verkleinerte Stufen. Fehlen sie nach dem Anlegen, bleibt das Bild schwarz.
+const helligkeit = spiel => spiel.page.evaluate(() => new Promise(fertig => requestAnimationFrame(() => {
+  const g = Object.assign(document.createElement('canvas'), { width: 64, height: 36 }).getContext('2d');
+  g.drawImage(document.getElementById('game'), 0, 0, 64, 36);
+  const d = g.getImageData(0, 0, 64, 36).data;
+  fertig(d.reduce((summe, w, i) => i % 4 < 3 ? summe + w : summe, 0) / (64 * 36 * 3));
+})));
 const VOLLES_NAHBILD = 2.4;   // Sekunden nach Beginn: Der Schnitt kommt spätestens nach 2,26.
 
 test('Gegenschnitt trennt Agnes vom Markt', async () => {
@@ -65,6 +73,14 @@ test('Gegenschnitt trennt Agnes vom Markt', async () => {
     const frei = await folgebild(spiel);
     assert.deepEqual([frei.pfad, frei.fokus, frei.schaerfe, frei.gewicht], ['nachbearbeitung', 0, 0, 0], 'freier Gang');
     assert.ok(frei.puffer[0] >= 320 && frei.puffer[1] >= 180, 'Puffer: ' + frei.puffer);
+    const hell = await helligkeit(spiel);
+    assert.ok(hell > 20, 'freier Gang ist gemalt, Helligkeit ' + hell);
+    // Eine neue Fenstergröße legt den Bildpuffer ohne Gewicht neu an.
+    await page.setViewportSize({ width: 360, height: 200 });
+    await page.waitForFunction(b => jettenburg.kamerabild().puffer[0] > b, frei.puffer[0]);
+    await folgebild(spiel);
+    const neu = await helligkeit(spiel);
+    assert.ok(neu > 20, 'neu angelegter Puffer ist gemalt, Helligkeit ' + neu);
 
     // Halbtotale, Schnitt, Nahbild.
     await spiel.beginneGespraech(0);
@@ -78,6 +94,8 @@ test('Gegenschnitt trennt Agnes vom Markt', async () => {
     assert.equal(nah.gewicht, 1, 'der Schnitt übernimmt sofort das volle Gewicht');
     assert.ok(nah.fokus > .5 && nah.fokus < 1.5, 'Fokus auf dem Gesicht: ' + nah.fokus);
     assert.equal(nah.schaerfe, nah.fokus);
+    const nahHell = await helligkeit(spiel);
+    assert.ok(nahHell > 20, 'Nahbild ist gemalt, Helligkeit ' + nahHell);
     assert.ok(Math.hypot(...nah.ort.map((w, i) => w - halbtotale.ort[i])) > .5, 'die Kamera hat geschnitten');
 
     // Die Zeile läuft aus. Das Gewicht fällt über 0,42 s ohne Sprung, auch nicht bei .7, wo der alte Filter endet.

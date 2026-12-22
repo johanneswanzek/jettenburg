@@ -14,7 +14,7 @@ if(post){
  float zAt(vec2 uv){return 27.9/(620.-texture2D(depth,uv).r*619.955);}
  vec3 pointAt(vec2 uv){float z=zAt(uv);return vec3((uv*2.-1.)*z*lens,-z);}
  float front=0.;
-  vec2 texel(vec2 q){return (clamp(q,vec2(0.),size-1.)+.5)/size;}
+ vec2 texel(vec2 q){return (clamp(q,vec2(0.),size-1.)+.5)/size;}
  float horizon(vec3 p,vec3 norm,vec2 offset,float rad){
   vec3 q=pointAt(v+offset);front=min(front,-q.z);q-=p;float r=dot(q,q);
   return max(0.,dot(q,norm)*inversesqrt(r+.000001)-.115)*max(0.,1.-r/(rad*rad));
@@ -42,12 +42,12 @@ if(post){
    if(soft>0.){
     float reach=5.4*soft*size.y/720.,level=max(0.,log2(reach*.6)),total=1.,limit=depthFocus+.65,near=limit,k[12];vec2 way[12];
     vec2 here=floor(gl_FragCoord.xy);
-    // Die Kantenglättung mischt die Figur in Texel, die schon die Tiefe dahinter melden. Nahe der Figur und ab 55 m, wo front fehlt, zählt deshalb auch die Tiefe vier Texel weiter außen.
+    // Die Kantenglättung mischt die Figur in Texel, die schon die Tiefe dahinter melden. Nahe der Figur und ab 55 m, wo front fehlt, zählt deshalb auch die Tiefe weiter außen, so weit eine verkleinerte Stufe greift.
     for(int f=0;f<12;f++){
      float a=f<4?float(f)*1.5707963:float(f)*.7853982+.3926991;
      vec2 dir=vec2(cos(a),sin(a));way[f]=dir*(f<4?.43*reach:reach);
      float z=zAt(texel(here+floor(way[f]+.5)));
-     if(front<limit)z=min(z,zAt(texel(here+floor(way[f]+dir*4.+.5))));
+     if(front<limit)z=min(z,zAt(texel(here+floor(way[f]+dir*max(4.,reach*.85)+.5))));
      near=min(near,z);k[f]=smoothstep(.35,.65,z-depthFocus);
     }
     // Abseits der Figur liest jede Probe eine verkleinerte Stufe des Bildes. Zwölf einzelne Texel ließen schmale helle Dinge in Punkte und Striche zerfallen.
