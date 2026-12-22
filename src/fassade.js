@@ -1,4 +1,5 @@
 'use strict';
+// Alterung der Wände und Bleiglas als GLSL-Bausteine, ohne eigene Karten und Geometrie. Wichtige Namen: FASSADE, BLEIGLAS.
 // Wetter an den Wänden und Bleiglas in den Fenstern, gerechnet statt gemalt. Alles in Metern der Welt, ohne neue Karten.
 // wandhoehe() wiederholt den nahen Teil von H(x,z) aus welt.js. Beide Stellen zusammen ändern.
 // Beide Bausteine enden mit einem Zeilenumbruch: three.js setzt #define-Zeilen direkt dahinter.

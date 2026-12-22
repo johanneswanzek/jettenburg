@@ -1,4 +1,5 @@
 'use strict';
+// Die Maus am Schild des Rathauses: Zeichnung und Fundbedingung, auch im Unit-Test geladen. Wichtige Namen: mausPfad, ritzFund.
 // Die Maus mit der dritten Ähre am Schild des Rathauses. mausPfad zeichnet sie in einer Vorlage von 384 × 512 Punkten,
 // für die Ritzung im Lack (ort.js) und für das Auftragsbuch (regie.js). ritzFund ist reine Rechnung und läuft auch im Unit-Test.
 function mausPfad(g){
