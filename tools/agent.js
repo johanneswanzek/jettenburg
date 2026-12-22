@@ -3,6 +3,7 @@
 // Koordinationswerkzeug für die beiden KIs. Ein Befehl je Schritt, damit kein Lauf die Regeln aus dem Kopf nachbauen muss.
 // Spricht über `gh api` mit GitHub, ersatzweise direkt mit GH_TOKEN oder GITHUB_TOKEN. Regeln: docs/ZUSAMMENARBEIT.md.
 const { spawn, spawnSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -78,7 +79,7 @@ async function gh(args, daten) {
   if (ghOffen >= 8) await new Promise(weiter => ghWartende.push(weiter)); else ghOffen++;
   try {
     return await new Promise(fertig => {
-      const kind = spawn('gh', args), aus = [], fehler = [];
+      const kind = spawn('gh', args, { timeout: 45000 }), aus = [], fehler = [];
       kind.stdout.on('data', t => aus.push(t));
       kind.stderr.on('data', t => fehler.push(t));
       kind.on('error', e => fertig({ status: 1, stdout: '', stderr: e.message }));
@@ -259,8 +260,23 @@ async function umsetzungStart(ki, wunsch) {
   }
   ende(3, 'Kein Vorgang bekommen, andere Umsetzer waren jedes Mal schneller: ' + [...gescheitert.values()].join('. ') + '. Diesen Lauf sofort beenden.');
 }
+// Die Wache und die Befehle desselben Laufs lesen, ändern und schreiben denselben Eintrag. Eine Sperrdatei je Lauf reiht sie auf, auch über
+// mehrere Klone im selben Container. Sonst schriebe ein Puls, der noch unterwegs ist, „aktiv“ über ein „wartet“ oder „frei“.
+// Nach fünf Minuten gilt sie als liegengeblieben: Länger braucht kein Schreibvorgang, gh bricht nach 45 Sekunden ab.
+async function nacheinander(lauf, tun) {
+  const datei = path.join(os.tmpdir(), 'jettenburg-' + createHash('sha1').update(String(lauf)).digest('hex').slice(0, 16) + '.lock');
+  for (;;) {
+    try { fs.writeFileSync(datei, String(process.pid), { flag: 'wx' }); break; } catch (fehler) { if (fehler.code !== 'EEXIST') throw fehler; }
+    try { if (Date.now() - fs.statSync(datei).mtimeMs > 5 * 60000) fs.rmSync(datei, { force: true }); } catch { /* eben freigegeben */ }
+    await warte(50);
+  }
+  const frei = () => fs.rmSync(datei, { force: true });
+  process.once('exit', frei);
+  try { return await tun(); } finally { process.off('exit', frei); frei(); }
+}
 // Den eigenen Anspruch ändern (Puls, Warten, Ende). Wurde er übernommen oder beendet, gibt es einen Fehler mit verloren = true.
-async function aendereAnspruch(ki, lauf, nummer, felder, gilt = () => true) {
+const aendereAnspruch = (ki, lauf, ...rest) => nacheinander(lauf, () => aendereAnspruchJetzt(ki, lauf, ...rest));
+async function aendereAnspruchJetzt(ki, lauf, nummer, felder, gilt = () => true) {
   const a = await meinAnspruch(lauf, nummer);
   if (!a) { const fehler = new Error('Vorgang ' + (nummer ? '#' + nummer + ' ' : '') + 'verloren: Dieser Lauf hält ihn nicht mehr. Arbeit sichern (commit, push), dann diesen Lauf beenden.'); fehler.verloren = true; throw fehler; }
   const gelesen = a.zustand;
@@ -269,12 +285,9 @@ async function aendereAnspruch(ki, lauf, nummer, felder, gilt = () => true) {
   Object.assign(a, { ki, puls: iso(), zweig: zweig && zweig !== konfig.hauptzweig ? zweig : a.zweig }, felder);
   // Die Wache weckt niemanden auf: Hat dieselbe Sitzung aus einem anderen Klon „wartet“ geschrieben, bleibt es dabei.
   if (gilt.wache && gelesen === 'wartet') { const fehler = new Error('Der Vorgang wartet auf die Prüfung.'); fehler.verloren = true; throw fehler; }
-  // Erst die Marke, dann der Anspruch: Die Wache schreibt nur, solange die Marke „aktiv“ sagt. So überholt sie ein „wartet“ nicht.
   if (!gilt()) return a;
   merkeAnspruch(a);
   await schreibeAnspruch(a);
-  // Hat der Lauf sich gemeldet oder beendet, während dieser Puls unterwegs war, gilt sein Stand.
-  if (!gilt()) await schreibeAnspruch({ ...a, zustand: liesMarke()?.zustand || 'frei' });
   return a;
 }
 // Was ist nach diesem Schritt anzustoßen? Die Leitung prüft, weitere Umsetzer starten nur, wenn Platz und passende Arbeit da sind.
@@ -336,6 +349,9 @@ async function laufWache() {
 }
 async function puls(ki, lauf, r, gilt = () => true) {
   if (r === 'umsetzung') return aendereAnspruch(ki, lauf, liesMarke()?.vorgang || Number(opt.paket) || null, { zustand: 'aktiv', ...(typeof opt.notiz === 'string' ? { notiz: opt.notiz } : {}) }, gilt);
+  return nacheinander(lauf, () => leitungsPuls(ki, lauf, r, gilt));
+}
+async function leitungsPuls(ki, lauf, r, gilt) {
   const { status } = await liesSperre(ki, r);
   if (!lauf || !status || status.zustand !== 'aktiv' || status.lauf !== lauf) {
     const fehler = new Error('Sperre verloren: ' + (status?.zustand === 'aktiv' ? 'Lauf ' + status.lauf + ' hat übernommen' : 'kein aktiver Lauf eingetragen') + '. Arbeit sichern (commit, push), dann diesen Lauf beenden.');
@@ -347,15 +363,18 @@ async function puls(ki, lauf, r, gilt = () => true) {
   status.zweig = git('branch', '--show-current') || status.zweig;
   if (!gilt()) return;
   await schreibeSperre(status);
-  if (!gilt()) { if (!liesMarke()) await schreibeSperre({ ...status, zustand: 'frei', notiz: 'Lauf beendet' }); return; }
   schreibeMarke({ ...(liesMarke() || {}), ki, rolle: r, lauf, puls: status.puls });
 }
 
 async function laufEnde() {
   const ki = ich(), r = rolle() || 'leitung';
+  await nacheinander(meinLauf(true), () => laufEndeJetzt(ki, r));
+  if (r === 'leitung' && ki === konfig.pruefer) console.log('Zum Schluss: ' + await anstossHinweis(ki));
+}
+async function laufEndeJetzt(ki, r) {
   if (r === 'umsetzung') {
     const nummer = Number(opt.paket) || liesMarke()?.vorgang, a = await meinAnspruch(meinLauf(true), nummer);
-    // Die Marke geht zuerst, damit die Wache den beendeten Anspruch nicht wieder aktiv schreibt.
+    // Ohne Marke endet auch die Wache.
     if ((liesMarke()?.rolle || 'leitung') === r) fs.rmSync(markenDatei(), { force: true });
     if (a) { Object.assign(a, { ki, zustand: 'frei', puls: iso(), notiz: typeof opt.notiz === 'string' ? opt.notiz : 'Lauf beendet' }); await schreibeAnspruch(a); await merkeLetzten(a); }
     console.log(a ? 'Vorgang #' + nummer + ' freigegeben.' : 'Kein eigener Vorgang eingetragen, nichts freizugeben.');
@@ -364,11 +383,9 @@ async function laufEnde() {
   const { status, zustand } = await liesSperre(ki, r);
   // Freigegeben wird nur die eigene Sperre oder eine verwaiste. Die Sperre eines anderen, lebenden Laufs bleibt unangetastet.
   if (zustand === 'aktiv' && status.lauf !== meinLauf()) ende(3, 'Die Sperre der ' + rollenName(r) + ' gehört Lauf ' + status.lauf + ' (letzter Puls ' + status.puls + '). Nichts freigegeben.');
-  // Die Marke geht zuerst, damit die Wache die freigegebene Sperre nicht wieder aktiv schreibt.
   if ((liesMarke()?.rolle || 'leitung') === r) fs.rmSync(markenDatei(), { force: true });
   await schreibeSperre({ ...(status || { ki }), ki, rolle: r, zustand: 'frei', puls: iso(), notiz: typeof opt.notiz === 'string' ? opt.notiz : 'Lauf beendet' });
   console.log('Sperre der ' + rollenName(r) + ' freigegeben.');
-  if (ki === konfig.pruefer) console.log('Zum Schluss: ' + await anstossHinweis(ki));
 }
 
 // ---------- Lagebild ----------
@@ -621,8 +638,10 @@ async function paketAbgeben(nummer) {
   await labelWeg(nummer, 'in-arbeit'); await labelWeg(nummer, 'ki:' + ki); await labelDazu(nummer, ['bereit']);
   await kommentiere(nummer, 'Zurück in den Vorrat. Grund: ' + grund, ki);
   const a = await meinAnspruch(meinLauf(true), nummer);
-  if (liesMarke()?.vorgang === nummer) fs.rmSync(markenDatei(), { force: true });
-  if (a) await schreibeAnspruch({ ...a, ki, zustand: 'frei', puls: iso(), notiz: 'Abgegeben' });
+  await nacheinander(meinLauf(true), async () => {
+    if (liesMarke()?.vorgang === nummer) fs.rmSync(markenDatei(), { force: true });
+    if (a) await schreibeAnspruch({ ...a, ki, zustand: 'frei', puls: iso(), notiz: 'Abgegeben' });
+  });
   console.log('#' + nummer + ' abgegeben.');
 }
 

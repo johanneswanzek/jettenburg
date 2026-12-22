@@ -142,7 +142,7 @@ class Attrappe {
     this.commits = new Map(); this.pruefungen = new Map(); this.refs = new Map(); this.baeume = new Map();
     this.dateien = new Map(); this.mainVerlauf = [];
     this.anfragen = []; this.unbekannt = []; this.defekt = []; this.merges = [];
-    this.mergeFehler = []; this.erzwungen = []; this.mainCiNeu = 'gruen';
+    this.mergeFehler = []; this.erzwungen = []; this.mainCiNeu = 'gruen'; this.pulsDauer = 0;
     this.zaehler = 0; this.naechste = 1;
     const baum = new Map([['KOMMUNIKATION.md', LOGBUCH], ['docs/ENTSCHEIDUNGEN.md', ENTSCHEIDUNGEN], ['docs/ZIELE.md', '# Ziele\n']]);
     this.pruefung(this.commit(HAUPT, { baum, vorStunden: 72 }), 'gruen', 72);
@@ -164,7 +164,11 @@ class Attrappe {
     this.server = http.createServer((req, res) => {
       const teile = [];
       req.on('data', t => teile.push(t));
-      req.on('end', () => this.beantworte(req, res, Buffer.concat(teile).toString('utf8')));
+      // pulsDauer: So lange ist ein Puls („arbeitet“) unterwegs, bevor er wirkt. Andere Schreibzugriffe können ihn überholen, wie im echten Netz.
+      req.on('end', () => {
+        const roh = Buffer.concat(teile).toString('utf8');
+        setTimeout(() => this.beantworte(req, res, roh), req.method === 'PATCH' && roh.includes('🟢 arbeitet') ? this.pulsDauer : 0);
+      });
     });
     await new Promise(fertig => this.server.listen(0, '127.0.0.1', fertig));
     this.port = this.server.address().port;

@@ -217,6 +217,28 @@ test('Wache: hält den Puls im Hintergrund und endet beim Warten und mit lauf en
   assert.equal(ansprueche(a, paket)[0].zustand, 'frei');
 }));
 
+test('Wache: Ein Puls, der noch unterwegs ist, überschreibt weder „wartet“ noch „frei“', () => mitWelt(async ({ a, kopie, agent }) => {
+  const paket = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET() }), env = { JETTENBURG_WACHE_MS: '60' };
+  const u = { kopie: kopie(), lauf: 'lauf-wache-u', rolle: 'umsetzung', env }, l = { kopie: kopie(), lauf: 'lauf-wache-l', rolle: 'leitung', env };
+  const pause = ms => new Promise(f => setTimeout(f, ms));
+  erwarte(await agent('lauf start', u), 0);
+  const pr = a.neuerPr({ ki: 'claude', labels: ['ki:claude'], body: 'Closes #' + paket });
+  a.pulsDauer = 400; // länger als der Takt: Fast immer ist ein Puls unterwegs, wenn der Befehl schreibt.
+  for (let runde = 0; runde < 3; runde++) {
+    erwarte(await agent('lauf puls', u), 0);
+    await pause(100 + runde * 70);
+    erwarte(await agent(['pr', 'anmelden', pr.nummer], u), 0);
+    await pause(500);
+    const x = ansprueche(a, paket).at(-1);
+    assert.deepEqual([x.zustand, x.pr], ['wartet', pr.nummer], 'Runde ' + runde);
+  }
+  erwarte(await agent('lauf start', l), 0);
+  await pause(150);
+  erwarte(await agent('lauf ende', l), 0);
+  await pause(500);
+  assert.equal(a.sperre('claude').zustand, 'frei');
+}));
+
 test('Umsetzer: Bei Pause beginnt niemand, wer wartet, bekommt vom Hook keinen Puls', () => mitWelt(async ({ a, kopie, agent }) => {
   const paket = a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET() }), k = kopie(), opt = { kopie: k, rolle: 'umsetzung' };
   erwarte(await agent('lauf start', opt), 0);
