@@ -429,31 +429,3 @@ function auen(){
  }
  region='core';seed=saved
 }
-// Keep individual, wind-animated grass clumps in a moving grid around the walker.
-function bodenwuchs(grass,pixels){
- const N=small?47:69,spacing=small?.639:.469,layer=new T.InstancedMesh(plane,grass,(2*N+1)**2*2);
- layer.frustumCulled=false;layer.receiveShadow=true;scene.add(layer);
- const tint=[0xa8ac67,0xced184,0x98b569,0xe9d988,0xb7b861].map(C);
- let ox=999,oz=999;
- animated.push(()=>{
-  let cx=Math.round(cam.position.x/(spacing*8))*8,cz=Math.round(cam.position.z/(spacing*8))*8;
-  if(ox===cx&&oz===cz)return;
-  ox=cx;oz=cz;let count=0,saved=seed;
-  for(let i=cx-N;i<=cx+N;i++)for(let j=cz-N;j<=cz+N;j++){
-   let d=(i-cx)**2+(j-cz)**2;if(d>N*N)continue;
-   seed=(Math.imul(i,1376312589)^Math.imul(j,103117781))>>>0;
-   let x=(i+rand())*spacing,z=(j+rand())*spacing;
-   let n=pixels[4*(Math.floor((z+220)*2048/600)*2048+Math.floor((x+300)*2048/600))];
-   if(n>159||hausTest(x,z,.052))continue;
-   let valley=x<-86&&x>-203&&z>75&&z<132;
-   if(valley&&waterAt(x,z)[2]<.947)continue;
-   const h=range(.12,.387)*(1+.36*sin(x*1.641)*cos(z*2.16))*(valley?1.87:1),y=H(x,z);
-   for(let f=0;f<(d<300||valley?2:1);f++){
-    scratch.position.set(x,y+.326*h,z);scratch.scale.set(h*range(1.48,2.86),h,1);
-    scratch.rotation.set(range(-.24,.24),rand()*pi,range(-.17,.17),'YXZ');scratch.updateMatrix();
-    layer.setMatrixAt(count,scratch.matrix);layer.setColorAt(count++,pick(tint))
-   }
-  }
-  layer.count=count;layer.instanceMatrix.needsUpdate=true;if(layer.instanceColor)layer.instanceColor.needsUpdate=true;seed=saved
- })
-}
