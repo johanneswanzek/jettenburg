@@ -21,24 +21,6 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/tools/agent.js\" lauf puls --auto",
             "timeout": 30
-          },
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/tools/dashboard.js\" --hook 2>/dev/null || true",
-            "async": true,
-            "timeout": 60
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/tools/dashboard.js\" --hook 2>/dev/null || true",
-            "async": true,
-            "timeout": 60
           }
         ]
       }

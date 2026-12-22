@@ -1,21 +1,25 @@
 #!/usr/bin/env node
 'use strict';
 // Schreibt den Stand für das Dashboard des Eigentümers: welcher Agent arbeitet woran, und wie weit ist jedes Paket.
-// Läuft als Hook in jeder Claude-Sitzung (.claude/settings.json) und schreibt nach /mnt/project-files/dashboard. Fehlt dieser Ordner, geschieht nichts.
-// Liest GitHub nur. Ein Fehler hier darf keine Arbeit stören: Der Hook endet immer mit 0 und ohne Ausgabe.
-//   node tools/dashboard.js          Stand sofort neu schreiben
-//   node tools/dashboard.js --hook   Aufruf aus dem Hook, Ereignis als JSON auf stdin
-const { execFile } = require('node:child_process');
+// tools/agent.js startet dieses Skript abgekoppelt nach jedem gelungenen Befehl. Danach meldet es die Sitzung jede Minute, solange ihr Container läuft.
+// Ein Hook taugt dafür nicht: Sitzungen im Claude-Projekt starten außerhalb des Repos und laden .claude/settings.json nicht.
+// Ziel ist /mnt/project-files/dashboard. Fehlt der Projektordner, geschieht nichts. Liest GitHub nur.
+//   node tools/dashboard.js                     Stand sofort neu schreiben
+//   node tools/dashboard.js --melde "<Befehl>"  Aufruf aus tools/agent.js, ohne Ausgabe und immer mit Exit 0
+const { execFile, spawnSync } = require('node:child_process');
 const { promisify } = require('node:util');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const L = require('./agent-logik.js');
 const konfig = require('./agent.config.json');
 
 const MINUTE = 60000, STUNDE = 60 * MINUTE;
-const TAKT = { agent: 20000, github: MINUTE, githubEilig: 10000 };
+const TAKT = { puls: MINUTE, github: 55000, githubEilig: 10000 };
 // Ein Lauf ohne eigene Meldung und ohne Puls ist nach zwei Stunden keine Nachricht mehr.
-const STILL_NACH = 15 * MINUTE, AGENT_VERGESSEN = 24 * STUNDE, LAUF_VERGESSEN = 2 * STUNDE, FERTIG_VERGESSEN = 30 * MINUTE;
+// Ohne neuen Befehl von agent.js endet die Wache nach zwei Stunden. Ein Gespräch ohne Lauf ruft agent.js nur beiläufig auf und meldet sich nie ab, dort viel früher.
+const WACHE_HOECHSTENS = 2 * STUNDE, WACHE_OHNE_LAUF = 10 * MINUTE;
+const STILL_NACH = 5 * MINUTE, AGENT_VERGESSEN = 24 * STUNDE, LAUF_VERGESSEN = 2 * STUNDE, FERTIG_VERGESSEN = 30 * MINUTE;
 const wurzel = () => process.env.JETTENBURG_DASHBOARD || '/mnt/project-files/dashboard';
 
 // ---------- Reine Logik (tests/unit/dashboard.test.js) ----------
@@ -56,11 +60,11 @@ function werteAus({ issues, offenePulls, geschlossenePulls, pruefungen = {}, ans
     return { nr: i.number, art: 'issues', titel: i.title, phase: phase(labels, pr), prio: Number(wert(labels, 'prio')) || null, bereich: wert(labels, 'bereich'), ki: wert(labels, 'ki'), frage: labels.includes('frage-an-eigentuemer'), seit: pr?.seit || i.updated_at, pr: kurz(pr) || null };
   });
   // PRs ohne offenes Paket sind eigene Vorgänge, zum Beispiel aus einem Gespräch mit dem Eigentümer.
-  for (const p of prs) if (!aufgaben.some(a => a.nr === p.paket))
+  for (const p of prs) if (!aufgaben.some(a => a.pr?.nr === p.nr))
     aufgaben.push({ nr: p.nr, art: 'pull', titel: p.titel, phase: phase([], p), prio: null, bereich: null, ki: wert(p.labels, 'ki'), frage: false, seit: p.seit, pr: kurz(p) });
   const gemergt = geschlossenePulls.filter(p => eigene(p) && p.merged_at && jetzt - Date.parse(p.merged_at) < 24 * STUNDE && !/^(Logbuch|Entscheidung):/.test(p.title))
     .sort((a, b) => Date.parse(b.merged_at) - Date.parse(a.merged_at)).map(p => ({ nr: p.number, titel: p.title, paket: paketAus(p.body), am: p.merged_at }));
-  const lauf = (status, paket) => status && { ki: status.ki, rolle: status.rolle, zustand: L.sperreZustand(status, jetzt, konfig.sperreMinuten), lauf: status.lauf, paket: status.paket || paket, zweig: status.zweig, puls: status.puls, seit: status.seit };
+  const lauf = (status, paket) => status && { ki: status.ki, rolle: status.rolle, zustand: status.zustand === 'wartet' ? 'wartet' : L.sperreZustand(status, jetzt, konfig.sperreMinuten), lauf: status.lauf, paket: status.paket || paket, zweig: status.zweig, puls: status.puls, seit: status.seit };
   const amPaket = Object.entries(ansprueche).map(([nummer, status]) => lauf(status, Number(nummer))).filter(Boolean);
   const imStatusIssue = Object.entries(konfig.rollen).flatMap(([rolle, r]) => Object.entries(r.statusIssues).map(([ki, nummer]) => lauf(L.leseStatus(issues.find(i => i.number === nummer)?.body, ki, rolle), null)));
   // Bearbeitet eine Sitzung zwei Pakete nacheinander, gilt der jüngste Puls. Ein beendeter Anspruch verdeckt nie einen laufenden.
@@ -87,19 +91,17 @@ function agentenListe(meldungen, github, jetzt) {
   }).filter(a => !a.wegAb || jetzt < Date.parse(a.wegAb));
   // Läufe ohne eigene Meldung: ChatGPT und Sitzungen, die vor diesem Hook begannen.
   for (const l of laeufe) if (!meldungen.some(m => m.link === l.lauf) && jetzt - Date.parse(l.puls) < LAUF_VERGESSEN)
-    liste.push({ sitzung: null, link: /^https:\/\/claude\.ai\//.test(l.lauf || '') ? l.lauf : null, zweig: l.zweig, zustand: l.zustand === 'aktiv' ? 'arbeitet' : 'still', stillAb: zeitpunkt(Date.parse(l.puls) + konfig.sperreMinuten * MINUTE), beginn: l.seit, puls: l.puls, tut: null, helfer: null, ki: l.ki, rolle: l.rolle, aufgabe: aufgabeVon(l.paket, l.zweig)?.nr || l.paket });
+    liste.push({ sitzung: null, link: /^https:\/\/claude\.ai\//.test(l.lauf || '') ? l.lauf : null, zweig: l.zweig, zustand: { aktiv: 'arbeitet', wartet: 'wartet' }[l.zustand] || 'still', stillAb: zeitpunkt(Date.parse(l.puls) + konfig.sperreMinuten * MINUTE), beginn: l.seit, puls: l.puls, tut: null, commit: null, ki: l.ki, rolle: l.rolle, aufgabe: aufgabeVon(l.paket, l.zweig)?.nr || l.paket });
   const rang = { arbeitet: 0, still: 1, wartet: 2 };
   return liste.sort((a, b) => rang[a.zustand] - rang[b.zustand] || Date.parse(b.puls) - Date.parse(a.puls));
 }
 
-const WERKZEUGE = { Read: 'liest Dateien', Grep: 'sucht im Code', Glob: 'sucht im Code', Edit: 'ändert Dateien', Write: 'schreibt Dateien', Agent: 'beauftragt einen Helfer', Task: 'beauftragt einen Helfer', Skill: 'lädt eine Anleitung' };
-function taetigkeit(ereignis) {
-  const name = ereignis.tool_name || '';
-  if (name === 'Bash') return String(ereignis.tool_input?.description || 'führt einen Befehl aus').slice(0, 100);
-  return WERKZEUGE[name] || null;
-}
-// Ändert dieser Aufruf vermutlich etwas auf GitHub? Dann soll das Dashboard nicht bis zum nächsten Takt warten.
-const eilig = ereignis => ereignis.hook_event_name !== 'PostToolUse' || /agent\.js\s+(paket|pr|lauf (start|ende))|git push|gh api .*-X (POST|PUT|PATCH|DELETE)/.test(ereignis.tool_input?.command || '');
+const TAETIGKEIT = {
+  lagebild: 'liest das Lagebild', 'lauf start': 'beginnt einen Lauf', 'paket nehmen': 'baut ein Paket', 'paket ausarbeiten': 'arbeitet Pakete aus', 'paket neu': 'legt ein Paket an', 'paket abgeben': 'gibt ein Paket zurück',
+  'pr gegenlesung': 'hält die Gegenlesung fest', 'pr anmelden': 'hat einen Pull Request zur Prüfung angemeldet', 'pr urteil': 'prüft Pull Requests', 'pr mergen': 'mergt Pull Requests', notiz: 'schreibt einen Bericht', entscheidung: 'hält eine Entscheidung fest'
+};
+// Wer seinen Pull Request angemeldet hat, wartet auf die Prüfung, auch wenn danach noch ein Bericht folgt. Das steht in der Marke des Laufs.
+const ruht = (befehl, marke) => befehl === 'lauf ende' || befehl === 'pr anmelden' || marke?.zustand === 'wartet';
 
 // ---------- Dateien ----------
 const lies = datei => { try { return JSON.parse(fs.readFileSync(datei, 'utf8')); } catch { return null; } };
@@ -111,26 +113,28 @@ function schreibe(datei, inhalt) {
 }
 const sitzung = () => (process.env.CLAUDE_CODE_REMOTE_SESSION_ID || '').replace(/^cse_/, 'session_').replace(/[^\w-]/g, '') || null;
 
-function meldeAgent(ordner, ereignis, jetzt) {
-  const id = sitzung();
-  if (!id) return false;
-  const datei = path.join(ordner, 'agenten', id + '.json');
-  const alt = lies(datei), ruht = ereignis.hook_event_name === 'Stop';
-  if (!ruht && alt?.zustand === 'arbeitet' && jetzt - Date.parse(alt.puls) < TAKT.agent) return false;
-  const kopf = (() => { try { return fs.readFileSync(path.join(__dirname, '..', '.git', 'HEAD'), 'utf8'); } catch { return ''; } })();
-  const zeit = new Date(jetzt).toISOString();
-  schreibe(datei, {
-    sitzung: id, link: 'https://claude.ai/code/' + id, rolle: marke(id)?.rolle || alt?.rolle || null,
-    zweig: /^ref: refs\/heads\/(.+)/.exec(kopf)?.[1] || null, zustand: ruht ? 'wartet' : 'arbeitet', beginn: alt?.beginn || zeit, puls: zeit,
-    tut: ruht ? null : taetigkeit(ereignis), helfer: ruht ? null : ereignis.agent_type || null
-  });
-  return true;
+const git = (...args) => { const r = spawnSync('git', args, { cwd: path.join(__dirname, '..'), encoding: 'utf8', timeout: 5000 }); return r.status === 0 ? r.stdout.trim() : ''; };
+const marke = id => { const m = lies(path.join(git('rev-parse', '--absolute-git-dir') || os.tmpdir(), 'jettenburg-lauf.json')); return m?.lauf?.endsWith(id) ? m : null; };
+const agentenDatei = (ordner, id) => path.join(ordner, 'agenten', id + '.json');
+
+// befehl null: Puls der Wache. Er ändert nur, was sich ohne neuen Befehl ändern kann.
+function meldeAgent(ordner, id, befehl, jetzt) {
+  const datei = agentenDatei(ordner, id), alt = lies(datei), zeit = zeitpunkt(jetzt), lauf = marke(id), ende = ruht(befehl, lauf);
+  const neu = {
+    sitzung: id, link: 'https://claude.ai/code/' + id, rolle: lauf?.rolle || alt?.rolle || null, zweig: git('branch', '--show-current') || null,
+    zustand: ende ? 'wartet' : 'arbeitet', beginn: alt?.beginn || zeit, puls: zeit, befehlAm: befehl === null ? alt?.befehlAm || zeit : zeit,
+    tut: ende ? null : TAETIGKEIT[befehl] || alt?.tut || null, commit: git('log', '-1', '--format=%s', 'origin/' + konfig.hauptzweig + '..HEAD').slice(0, 120) || null, imLauf: !!lauf
+  };
+  // Kam während dieses Pulses ein Befehl, etwa lauf ende, gilt der.
+  if (befehl === null && alt && lies(datei)?.befehlAm !== alt.befehlAm) return;
+  schreibe(datei, neu);
 }
-const marke = id => { const m = lies(path.join(__dirname, '..', '.git', 'jettenburg-lauf.json')); return m?.lauf?.endsWith(id) ? m : null; };
+// Soll die Wache weiter melden? Nein, sobald der Lauf beendet ist oder lange kein Befehl mehr kam.
+const wacht = (agent, jetzt) => agent?.zustand === 'arbeitet' && jetzt - Date.parse(agent.befehlAm) < (agent.imLauf ? WACHE_HOECHSTENS : WACHE_OHNE_LAUF);
 
 // ---------- GitHub ----------
 const rufe = promisify(execFile);
-const api = async pfad => JSON.parse((await rufe('gh', ['api', 'repos/' + konfig.repo + pfad], { maxBuffer: 1 << 26, timeout: 20000 })).stdout);
+const api = async pfad => JSON.parse((await rufe('gh', ['api', 'repos/' + konfig.repo + pfad], { maxBuffer: 1 << 26, timeout: 8000 })).stdout);
 async function holeGithub(jetzt) {
   const offeneIssues = async () => {
     const alle = [];
@@ -179,18 +183,41 @@ async function schreibeStand(ordner, jetzt, frist, hole = holeGithub) {
   schreibe(datei('stand'), { version: 2, stand: zeitpunkt(jetzt), repo: konfig.repo, fehler: lies(datei('versuch'))?.fehler || null, agenten: agentenListe(meldungen, github, jetzt) });
 }
 
-async function haupt() {
-  const ordner = wurzel(), hook = process.argv.includes('--hook');
-  if (!fs.existsSync(path.dirname(ordner))) return hook ? undefined : console.log('Kein Projektordner, nichts geschrieben.');
-  const ereignis = hook ? JSON.parse(fs.readFileSync(0, 'utf8') || '{}') : {};
-  fs.mkdirSync(path.join(ordner, 'agenten'), { recursive: true });
-  const jetzt = Date.now(), sofort = !hook || eilig(ereignis);
-  const gemeldet = hook && meldeAgent(ordner, ereignis, jetzt);
-  if (!gemeldet && !sofort) return;
-  await schreibeStand(ordner, jetzt, !hook ? 0 : sofort ? TAKT.githubEilig : TAKT.github);
-  if (!hook) console.log('Stand geschrieben: ' + path.join(ordner, 'stand.json'));
+// Je Container wacht ein Prozess. Der spätere tritt zurück, wenn der frühere noch lebt.
+function wirdWache(id) {
+  const datei = path.join(os.tmpdir(), 'jettenburg-leitstand-' + id + '.pid'), pid = Number((() => { try { return fs.readFileSync(datei, 'utf8'); } catch { return 0; } })());
+  if (pid) try { process.kill(pid, 0); return false; } catch { /* lebt nicht mehr */ }
+  fs.writeFileSync(datei, String(process.pid));
+  return true;
+}
+async function melde(ordner, befehl) {
+  const id = sitzung();
+  if (!id) return;
+  meldeAgent(ordner, id, befehl, Date.now());
+  const lesend = ['lagebild', 'lauf puls'].includes(befehl);
+  await schreibeStand(ordner, Date.now(), lesend ? TAKT.github : TAKT.githubEilig);
+  if (!wacht(lies(agentenDatei(ordner, id)), Date.now()) || !wirdWache(id)) return;
+  for (let blind = 0;;) {
+    await new Promise(weiter => setTimeout(weiter, TAKT.puls));
+    const agent = lies(agentenDatei(ordner, id));
+    if (!agent && ++blind < 5) continue;
+    if (!wacht(agent, Date.now())) return;
+    blind = 0;
+    // Ein einzelner Fehlschlag, etwa am Netzlaufwerk, beendet die Wache nicht.
+    try { meldeAgent(ordner, id, null, Date.now()); await schreibeStand(ordner, Date.now(), TAKT.github); } catch { /* nächster Puls */ }
+  }
 }
 
-if (require.main === module) haupt().catch(fehler => { if (process.argv.includes('--hook')) return; console.error(fehler.message); process.exitCode = 1; });
+async function haupt() {
+  const ordner = wurzel(), stelle = process.argv.indexOf('--melde');
+  if (!fs.existsSync(path.dirname(ordner))) return stelle > 0 ? undefined : console.log('Kein Projektordner, nichts geschrieben.');
+  fs.mkdirSync(path.join(ordner, 'agenten'), { recursive: true });
+  if (process.argv.includes('--hook')) return; // Sitzungen mit den Einstellungen aus #232
+  if (stelle > 0) return melde(ordner, process.argv[stelle + 1] || '');
+  await schreibeStand(ordner, Date.now(), 0);
+  console.log('Stand geschrieben: ' + path.join(ordner, 'stand.json'));
+}
 
-module.exports = { phase, anspruchAus, werteAus, agentenListe, taetigkeit, eilig, paketAus, meldeAgent, schreibeStand };
+if (require.main === module) haupt().catch(fehler => { if (process.argv.includes('--melde')) return; console.error(fehler.message); process.exitCode = 1; });
+
+module.exports = { phase, anspruchAus, werteAus, agentenListe, paketAus, meldeAgent, ruht, wacht, schreibeStand };
