@@ -33,15 +33,17 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Werkstücke | `tests/static/werkstuecke.test.js` | Geometrie aus `data/werkstuecke.js`, drei Karten je Teil, ein Modellskript je Schlüssel |
 | Daten | `tests/static/daten.test.js` | Jede Dialogzeile hat Sprecher, Dauer und Tondatei. Zwiegespräche, Bewohner, Kataster, Lizenzdateien |
 | Spielstand | `tests/unit/spielstand.test.js` | Speicherform: Hin und zurück, beschädigte Einträge, unbekannte Version, Grenzen von Stufe, Ort und Einstellungen, Umzug älterer Formate |
+| Ballspiel | `tests/unit/ballspiel.test.js` | Bahn des Balls gegen feste Werte der alten Formel, Wahl des Kindes samt Gleichstand, Hindernis auf der Strecke, Platz neben der Schussbahn |
 | Regeln | `tests/unit/agent-logik.test.js` | Lauf-Sperre, Ansprüche mehrerer Umsetzer und gemeinsame Dateien, Rollen und erlaubte Befehle je Rolle, Signaturen, Erkennen von Eigentümer-Feedback, Auswertung des CI, Merge-Regeln, Rangfolge im Lagebild je Rolle, Standortbestimmung, Betriebsbild, Paket-Standard, Berichte |
 | Leitstand | `tests/unit/dashboard.test.js` | Phase je Paket, Zuordnung der Agenten, Meldung und Wache je Sitzung, Ausfall von GitHub, stört nie |
 | Entscheidungen über git | `tests/unit/agent-git.test.js` | Eintrag als Commit auf neuem Zweig gegen ein lokales Repo, Arbeitsbaum und Index bleiben unberührt |
 | Werkzeug gegen nachgestelltes GitHub | `tests/unit/agent.test.js` | `tools/agent.js` als Kindprozess: Lauf-Sperre (gleichzeitige Läufe, verwaist, Pause), mehrere Umsetzer (gleichzeitiger Start, Obergrenze, Nacharbeit, Übernahme), Merge-Regeln in allen Zweigen (auch Änderungen zwischen Prüfung und Merge), Berichte als Kommentare, Entscheidungen mit Wiederholung, `paket neu`, Lagebild, Schutz der Umleitung `JETTENBURG_API` |
 | Laden und Bedienung | `tests/e2e/laden.test.js` | Fehlerfreier Start, jede Datei wird geladen und keine liegt ungenutzt herum, Pause, Karte, Auftragsbuch, Fotomodus, Ton, Baumkronen |
 | Volle und sparsame Fassung | `tests/e2e/fassung.test.js` | Mit acht gemeldeten Kernen baut das Spiel die volle Fassung, mit vier die sparsame. `kerne` und `vorab` wirken zusammen |
-| Bedienung am Handy | `tests/e2e/handy.test.js` | Mit echten Berührungen: betreten, Steuerkreis, Wischen, Ansprechen. Im Hoch- und Querformat ragt keine Anzeige aus dem Bild oder überdeckt den Steuerkreis |
+| Bedienung am Handy | `tests/e2e/handy.test.js` | Mit echten Berührungen: betreten, Steuerkreis, Wischen, Ansprechen, Pass zu den Kindern. Im Hoch- und Querformat ragt keine Anzeige aus dem Bild oder überdeckt den Steuerkreis |
 | Aufträge | `tests/e2e/auftraege.test.js` | Stimmige Auftragstabellen. Kompletter Durchlauf aller Stufen bis zum Abschluss |
 | Platz am Wirtstisch | `tests/e2e/wirtstisch.test.js` | Erst nach dem letzten Ausschank, hinsetzen, umsehen, aufstehen, Abbruch, Kartensprung, Neuladen, reduzierte Bewegung |
+| Ballspiel am Dorfbrunnen | `tests/e2e/ballspiel.test.js` | Pass zu beiden Kindern, Doppeldruck, liegen lassen, weggehen, im Weg stehen, Vorrang des Auftragsziels, Kartensprung, kein Sprung und kein Schweben in jedem Bild |
 | Speichern und Fortsetzen | `tests/e2e/spielstand.test.js` | Beschädigter Eintrag, Schreiben bei Stufenwechsel und in Abständen, Fortsetzen nach dem Neuladen, zweiter Tab, Neuladen mitten im Gespräch, „Neu beginnen“ vom Titelbild und aus der Pause, voller und gesperrter Speicher |
 
 ## Neue Tests schreiben

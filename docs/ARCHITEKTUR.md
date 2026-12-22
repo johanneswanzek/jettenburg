@@ -14,7 +14,7 @@ src/welt.js
 data/formen.js  data/werkstuecke.js   src/details.js
 data/hand.js  data/koepfe.js   src/mimik.js  src/leben.js  src/licht.js
 src/fassade.js  src/ort.js  src/siedlung.js  src/alltag.js
-data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/bewohner.js
+data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/ballspiel.js  src/bewohner.js
 src/auftragsdaten.js  src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js  src/schnittstelle.js
 src/spiel.js        ← baut die Welt auf und startet die Schleife
 ```
@@ -36,7 +36,8 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `siedlung.js` | Übrige Häuser aus Kataster-Umrissen samt Kollision | `siedlung` `hausTest` `einzelbau` |
 | `alltag.js` | Dorfplan, Wasser, Wirtshaus, Waschtag, Handwerk, Schwalben | `plot` `waterAt` `wirtschaft` |
 | `griffe.js` · `schritte.js` | Hände für Nahaufnahmen, Kleidung am Skelett, Gangarten | `anziehen` `belebt` |
-| `bewohner.js` | Passanten und Kinder ohne Sprechrolle | `mehrLeben` `belebeDorf` `passantImWeg` |
+| `ballspiel.js` | Rechnung für das Ballspiel der Kinder als reine Funktionen ohne DOM und three.js (auch im Unit-Test geladen): Bahn des Balls, Wahl des Kindes, freie Strecke | `ballbahn` `waehleKind` `streckeFrei` |
+| `bewohner.js` | Passanten und Kinder ohne Sprechrolle, Ballspiel mit dem Spieler | `mehrLeben` `belebeDorf` `passantImWeg` `ballAngebot` `ballspielAus` |
 | `auftragsdaten.js` | Die Aufträge als Tabelle und die Gesprächsregel als reine Funktion ohne DOM | `AUFTRAEGE` `STUFEN` `PLAUDERN` `gespraechsSchritt` `folgeErreicht` |
 | `auftrag.js` | Auftragssystem, Hinweisrolle, Minikarte | `chapters` `questPeople` `errands` `questGoal` `interactSite` |
 | `gruen.js` · `wegweiser.js` | Baumkronen, Wegweiser an Kreuzungen | `begruenen` `wegweiser` |
@@ -97,6 +98,8 @@ Der Fortschritt ist eine Zahl: `stage` von 0 bis `finale`. Je Stufe gibt es entw
 So greift es ineinander: Welche Person in welcher Stufe welche Zeile spricht und welche Stufe folgt, steht in der Tabelle `AUFTRAEGE` in `src/auftragsdaten.js`. `gespraechsSchritt()` entscheidet daraus, `use()` in `spiel.js` spricht die Zeile und merkt die nächste Stufe vor. `auftrag.js` leitet `chapters`, `questPeople`, `finale` und `D.tasks` aus der Tabelle ab. `fulfill()` in `regie.js` schaltet nach dem Gespräch weiter. `interactSite()` in `auftrag.js` erledigt Stationen. `questNotice()` zeigt die Hinweisrolle.
 
 Eine Stufe kann mit `folge` einen Schlüssel tragen: `folgeErreicht(stage,schluessel)` sagt, ob sie abgeschlossen ist und die Welt sich deshalb ändert, heute der Platz am Wirtstisch (`'wirtstisch'`). Ein Ziel in `near` darf statt einer Station eine eigene Funktion `tue` mitbringen, die `use()` aufruft: So setzt `hinsetzen()` den Zustand `sitz`, mit dem `move()` nur die Kamera auf die Bank führt, während die Spielfigur davor stehen bleibt.
+
+Ebenso der Pass am Dorfbrunnen: Bleibt der Spieler bei den Kindern stehen, führt `game.mit` in `bewohner.js` von `'zumSpieler'` über `'amFuss'` nach `'zurueck'` (die Taste ruft `tue` aus `ballAngebot()`) oder `'holen'` (der Ball blieb liegen) und wieder zu `null`, sobald beide Kinder auf ihren Plätzen stehen. `ballspielAus()` bricht das bei Kartensprung und Neubeginn sofort ab.
 
 **Bekannte Schulden**, jeweils als Issue erfasst:
 
@@ -165,4 +168,5 @@ Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg`
 - `erreichbar()`: Flutfüllung vom Startpunkt aus. Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.
 - `orte()`: Sehenswürdigkeiten mit Ort und Hindernis-Prüfung. `besuche(i)`: springt zu einem Ort. `foto(an)`: Fotomodus. `statistik()`: ob Statisten angelegt sind.
 - `laufwasser()`: Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
+- `kinder()`: die beiden Kinderspiele mit Ort, Runden, Lage der Kinder und des Balls, Bodenhöhe unter dem Ball, `mit` (Abschnitt des Spiels mit dem Spieler) und `zusammen` (Pässe des Spielers).
 - `standSchluessel()`, `standWelt()`: Schlüssel und Weltangaben des Spielstands. `tonspuren()`: die Audioelemente.

@@ -117,6 +117,33 @@ test('am Handy überdeckt nichts den Steuerkreis', async () => {
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
 
+test('am Handy: der Ball der Kinder geht per Tipp zurück', async () => {
+  const { page } = spiel;
+  await page.setViewportSize(HOCH);
+  if (!(await spiel.zustand()).playing) await betrittPerTipp();
+  for (const kind of [0, 1]) {
+    // Neben Hänschen am Rand der Bahn, mal auf der einen, mal auf der anderen Seite. Geht dort jemand vorbei, laden die Kinder nicht ein.
+    // Liegt der Ball da, wendet sich der Blick dem Kind zu, das ihn bekommen soll.
+    const vorher = await page.waitForFunction(i => {
+      const b = jettenburg.kinder().find(g => g.spiel === 'Ball'), { t, x: hier, z: da } = jettenburg.zustand(), probe = window.ballprobe ??= { seit: -Infinity, n: 0 }, knopf = document.getElementById('use');
+      if (b.mit === 'amFuss') {
+        if (!knopf.hidden && knopf.textContent === 'Zu ' + b.kinder[i].name.split(' ')[0] + ' spielen') { probe.seit = -Infinity; return b; }
+        jettenburg.versetze({ yaw: Math.atan2(b.kinder[i].x - hier, da - b.kinder[i].z) });
+      }
+      if (b.mit || t - probe.seit < 7) return false;
+      const [p, o] = b.kinder, d = Math.hypot(p.x - o.x, p.z - o.z), quer = probe.n++ % 2 ? -2 : 2;
+      const x = o.x + (p.x - o.x) / d + (p.z - o.z) / d * quer, z = o.z + (p.z - o.z) / d - (p.x - o.x) / d * quer;
+      jettenburg.versetze({ x, z, yaw: Math.atan2(o.x - x, z - o.z), pitch: 0 }); jettenburg.spule(12); probe.seit = jettenburg.zustand().t;
+      return false;
+    }, kind, { timeout: 180000 }).then(h => h.jsonValue());
+    await page.tap('#use');
+    const nachher = await page.waitForFunction(() => { const b = jettenburg.kinder().find(g => g.spiel === 'Ball'); return !b.mit && b; }, null, { timeout: 180000 }).then(h => h.jsonValue());
+    assert.deepEqual([nachher.runden, nachher.zusammen], [vorher.runden + 1, vorher.zusammen + 1]);
+    assert.ok(Math.hypot(nachher.kinder[kind].x - nachher.ball[0], nachher.kinder[kind].z - nachher.ball[2]) < .4, nachher.kinder[kind].name + ' hat den Ball');
+  }
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});
+
 test('am Handy: am Wirtstisch per Tipp hinsetzen und aufstehen', async () => {
   const { page } = spiel;
   await page.setViewportSize(HOCH);

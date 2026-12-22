@@ -28,6 +28,7 @@ window.jettenburg={
   benutze:()=>use(),
   ueberspringe:()=>{hush();endFilm(true)},
   bankTon:()=>bankToene,
+  kinder:()=>kinderInfo(),
   steheFest:()=>intersects(player.x,player.z,.285),
   gespraech:()=>({direct,zeile:activeLine}),
   auftraege:()=>({finale,aufgaben:D.tasks.slice(),personen:questPeople.slice(),

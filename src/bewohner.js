@@ -1,6 +1,6 @@
 'use strict';
 // Separate Statisten. Die Gelenke bleiben außerhalb der Szene.
-const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}=(()=>{
+const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo,ballAngebot,ballspielAus}=(()=>{
  const names=['Ursula Schmid','Jörg Karrer','Greta Haug','Lienhart Renz','Anna Sauter','Michel Beck','Barbara Küfer','Hans Binder','Ottilie Reiff','Ulrich Schütz','Margreth Kurz','Balthasar Maier','Katharina Bühler','Klaus Gerber','Verena Braun','Endres Dietrich','Dorothea Schlayer','Martin Weiß','Agatha Lutz','Dietrich Schmid','Klara Bader','Heinz Seiler','Ursula Bühler','Hans Vischer','Elsa Kraus','Wendel Braun','Regina Wolf','Caspar Koch','Lisbeth Lutz','Peter Haug','Gertrud Roth','Heinrich Wagner','Walpurga Ott','Matthias Kern'];
  const folk=[],palette=[0x693936,0x405450,0x865126,0x414868,0x657040,0x653f2d,0x315965];
  const linen=0xe0d3b5,hide=0x42291e,straw=0xb4894c;
@@ -225,11 +225,11 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
    if(clear)lane={start:{x:x-half*u,z:z-half*v},end:{x:x+half*u,z:z+half*v}}
   }
   if(!lane)return;
-  const game={place,chase,kids:[],timer:.85,turn:0,rounds:0};
+  const game={place,chase,kids:[],timer:.85,turn:0,rounds:0,mit:null,zusammen:0,steht:0,pause:0};
   games.push(game);
   for(let k=0;k<2;k++){
    const i=(chase?2:0)+k,spot=k?lane.end:lane.start,goal=k?lane.start:lane.end;
-   const o={...spot,path:lane,goal,child:true,ruf:i,r:.27,game,name:['Trine Haug','Hänschen Beck','Elslin Schmid','Fritz Karrer'][i],
+   const o={...spot,path:lane,goal,platz:spot,child:true,ruf:i,r:.27,game,name:['Trine Haug','Hänschen Beck','Elslin Schmid','Fritz Karrer'][i],
     call:['Obacht, gleich kommt der Ball!','Spielst du mit uns?','Psst, verrat mich nicht!','So schnell fängst du mich nie!'][i],
     root:joint(),parts:[],limbs:[],speed:1.88+.23*k,walk:0,step:k*pi,wait:0,wave:0,kick:0,cool:0};
    o.root.scale.setScalar([.738,.668,.708,.77][i]);person(o,[4,1,6,3][i]);
@@ -275,28 +275,128 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
    game.timer-=dt;
    return
   }
-  const prop=game.ball,d=Math.max(.01,closeTo(a,b)),u=(b.x-a.x)/d,v=(b.z-a.z)/d;
+  if(!game.mit)laedtEin(game,dt);
+  if(game.mit){spielMit(game,dt);return}
   if(!game.flight){
    if(!a.wave&&!b.wave&&closeTo(player,a)>1&&closeTo(player,b)>1)game.timer-=dt;
-   if(game.timer<=0){
-    game.flight=clamp(d/4,.72,1.5);game.timer=game.flight;game.prev=-1;a.kick=.48
-   }
+   if(game.timer<=0){schiesse(game,a,b);a.kick=.48}
   }else game.timer=Math.max(0,game.timer-dt);
-  const f=game.flight?1-game.timer/game.flight:0,s=.29+(d-.58)*(f*(1.17-.17*f));
-  const x=a.x+u*s,z=a.z+v*s;
-  // Zwei parabelförmige Sprünge, anschließend rollt der Lederball aus.
-  const h=4.905*(game.flight||0)**2*(f<.56?f*(.56-f):f<.84?(f-.56)*(.84-f):0);
+  if(fliege(game,a,b)){game.turn=1-game.turn;game.rounds++;game.flight=0;game.timer=.63+rand()*.84}
+ }
+ function schiesse(game,von,nach){
+  game.flight=clamp(closeTo(von,nach)/4,.72,1.5);game.timer=game.flight;game.prev=-1
+ }
+ // Lage und Klang des Balls zwischen zwei Punkten. Wahr, sobald er ausgerollt ist.
+ function fliege(game,von,nach){
+  const f=game.flight?1-game.timer/game.flight:0,{x,z,h}=ballbahn(von,nach,f,game.flight||0);
   if(game.flight){
    for(let [moment,level] of [[0,1],[.56,.54],[.84,.26],[1,.29]])if(game.prev<moment&&f>=moment)impact(x,z,level);
    game.prev=f
   }
-  prop.root.position.set(x,H(x,z)+.122+h,z);
-  prop.root.rotation.set(v*s/.122,0,-u*s/.122);
-  if(f===1){game.turn=1-game.turn;game.rounds++;game.flight=0;game.timer=.63+rand()*.84}
+  legeBall(game,x,z,h);
+  return f===1
+ }
+ // Gerollt wird um den Weg seit dem letzten Bild. So springt die Naht auch beim Wechsel der Richtung nicht.
+ const rollAchse=V(),rollung=new T.Quaternion();
+ function legeBall(game,x,z,h=0){
+  const {position,quaternion}=game.ball.root,dx=x-position.x,dz=z-position.z,weg=dist(dx,dz);
+  if(weg>1e-6)quaternion.premultiply(rollung.setFromAxisAngle(rollAchse.set(dz/weg,0,-dx/weg),weg/.122));
+  position.set(x,H(x,z)+.122+h,z)
+ }
+ // Das Kind nimmt den Ball am Fuß herum, bis er in Richtung `ziel` liegt. Wahr, sobald er dort ist.
+ function fuehre(game,o,ziel,dt){
+  const p=game.ball.root.position,w=Math.atan2(p.x-o.x,p.z-o.z),a=Math.atan2(ziel.x-o.x,ziel.z-o.z)-w;
+  const rest=Math.atan2(sin(a),cos(a)),neu=w+clamp(rest,-5*dt,5*dt);
+  legeBall(game,o.x+BALL_AM_FUSS*sin(neu),o.z+BALL_AM_FUSS*cos(neu));
+  return Math.abs(rest)<=5*dt
+ }
+ function imBlick(p){
+  const x=p.x-player.x,z=p.z-player.z;
+  return x*sin(player.yaw)-z*cos(player.yaw)>.35*dist(x,z)
+ }
+ function schicke(o,ziel){o.lauf=ziel;o.stuck=0;o.wait=0}
+ // Bleibt der Spieler am Rand stehen, spielt ihm Hänschen den Ball zu, nach zwei gemeinsamen Pässen Trine.
+ // Ist eine der Strecken versperrt, geschieht nichts.
+ function laedtEin(game,dt){
+  const i=game.zusammen>1?0:1,o=game.kids[i],anderes=game.kids[1-i],d=closeTo(o,player);
+  game.steht=playing&&!direct&&!film&&vel.length()<.3&&d>=1.2&&d<=3.6?game.steht+dt:0;
+  if(game.steht<.6||game.flight||game.turn!==i||t<game.pause||!imBlick(o))return;
+  game.pause=t+.5;
+  const ziel=punktAuf(player,o,.8);
+  const frei=(x,z)=>!intersects(x,z,.15)&&!villagers.some(({root:{position:p}})=>dist(p.x-x,p.z-z)<.5)&&!folk.some(q=>q.game!==game&&dist(q.x-x,q.z-z)<.5);
+  if(!streckeFrei(o,ziel,frei)||!streckeFrei(ziel,anderes,frei)||abstandZurStrecke(player,ziel,anderes).d<.35)return;
+  // Steht das Kind selbst zwischen Ziel und dem anderen Kind, macht es nach seinem Schuss einen Schritt zur Seite.
+  let seite=null;
+  const fuss=abstandZurStrecke(o,ziel,anderes);
+  if(fuss.d<.45&&closeTo(fuss,ziel)>.01){
+   const q=punktAuf({x:0,z:0},{x:anderes.x-ziel.x,z:anderes.z-ziel.z},.5),k=(o.x-fuss.x)*q.z-(o.z-fuss.z)*q.x<0?-1:1;
+   seite=[k,-k].map(j=>({x:fuss.x+j*q.z,z:fuss.z-j*q.x})).find(p=>!intersects(p.x,p.z,o.r)&&!blocked(p.x,p.z,o.r,o));
+   if(!seite)return
+  }
+  Object.assign(game,{mit:'zumSpieler',lader:o,ziel,seite,wahl:null,heimweg:false,pause:t+12});
+  for(const q of game.kids)q.blick=game.ball.root.position;
+  o.wave=o.wave||2.35
+ }
+ // Ein Bild des Spiels mit dem Spieler. game.mit: 'zumSpieler' (winken, schießen), 'amFuss', 'zurueck' oder 'holen'.
+ // Zu zweit geht es erst weiter, wenn beide Kinder auf ihren Plätzen stehen und der Ball zwischen ihnen liegt.
+ function spielMit(game,dt){
+  const {kids,lader,ziel}=game,[trine,hans]=kids,ort=game.ball.root.position,weg=closeTo(player,hans);
+  if(weg>12||kids.some(o=>o.lauf&&o.stuck>4)&&(weg>8||![ort,...kids,trine.platz,hans.platz].some(imBlick))&&!kids.some(o=>blocked(o.platz.x,o.platz.z,o.r,o))){ballspielAus();return}
+  let da=false;
+  if(game.flight){
+   game.timer=Math.max(0,game.timer-dt);da=fliege(game,game.von,game.nach);
+   if(da)game.flight=0
+  }
+  if(game.mit==='zumSpieler'){
+   if(da){game.mit='amFuss';game.bis=t+6}
+   else if(!game.flight&&fuehre(game,lader,ziel,dt)&&!lader.wave){
+    game.von={x:lader.x,z:lader.z};game.nach=punktAuf(ziel,lader,-BALL_AM_FUSS);
+    schiesse(game,game.von,game.nach);lader.kick=.48
+   }
+  }else if(game.mit==='amFuss'){
+   if(t>=game.bis||closeTo(player,ort)>3){game.mit='holen';schicke(hans,schussplatz(ort,hans,trine))}
+  }else if(da){
+   if(game.mit==='zurueck')game.zusammen++;
+   game.turn=kids.indexOf(game.nach);game.rounds++;game.heimweg=true;hans.blick=ort;
+   for(const o of kids)schicke(o,o.platz)
+  }else if(game.heimweg){
+   const liegt=fuehre(game,kids[game.turn],kids[1-game.turn],dt);
+   if(liegt&&kids.every(o=>closeTo(o,o.platz)<.12)){beende(game);game.timer=.63+rand()*.84}
+  }else if(!game.flight&&closeTo(hans,hans.lauf)<.12){
+   hans.blick=trine;
+   if(cos(Math.atan2(trine.x-hans.x,trine.z-hans.z)-hans.root.rotation.y)>.97){spieleZu(game,trine);hans.kick=.48}
+  }
+  if(game.seite&&!lader.kick&&(game.flight||game.mit==='amFuss')){schicke(lader,game.seite);game.seite=null}
+ }
+ // Vom Fleck, an dem der Ball liegt, bis vor die Füße des Kindes.
+ function spieleZu(game,kind){
+  game.von=punktAuf(game.ball.root.position,kind,-BALL_AM_FUSS);game.nach=kind;schiesse(game,game.von,kind)
+ }
+ function beende(game){
+  game.mit=null;game.flight=0;
+  for(const o of game.kids){o.lauf=o.blick=null;o.stuck=0}
+ }
+ // Bricht das Spiel mit dem Spieler ab: Die Kinder stehen wieder auf ihren Plätzen, Hänschen hat den Ball.
+ function ballspielAus(){
+  for(const game of games)if(game.mit){
+   beende(game);game.turn=1;game.timer=1;
+   for(const o of game.kids){Object.assign(o,o.platz);o.wave=o.kick=0}
+   fliege(game,game.kids[1],game.kids[0])
+  }
+ }
+ // Liegt der Ball am Fuß des Spielers, bietet die Aktionstaste den Pass zu dem Kind an, das er ansieht.
+ function ballAngebot(){
+  const game=games.find(g=>g.mit==='amFuss');
+  if(!game||direct||film||closeTo(player,game.ball.root.position)>1.4)return null;
+  const kind=game.kids[game.wahl=waehleKind(player,game.kids,game.wahl)];
+  return {action:'Zu '+kind.name.split(' ')[0]+' spielen',tue(){
+   if(game.mit!=='amFuss')return;
+   game.mit='zurueck';spieleZu(game,kind)
+  }}
  }
  function acknowledge(o,dt){
   o.wave=Math.max(0,(o.wave||0)-dt);
-  if(!playing||ruf||t<6||t<quietUntil||t<(o.wieder||0)||t<tipEnd||activeLine>=0||o.partner||o.wave||o.kick||o.game?.flight)return;
+  if(!playing||ruf||t<6||t<quietUntil||t<(o.wieder||0)||t<tipEnd||activeLine>=0||o.partner||o.wave||o.kick||o.game?.flight||o.game?.mit)return;
   let d=closeTo(o,player);
   if(d>(o.child?3.45:2.6)||d<.4)return;
   if((o.x-player.x)*sin(player.yaw)-(o.z-player.z)*cos(player.yaw)<.35*d)return;
@@ -305,8 +405,8 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
   gruesse(o)
  }
  function kinderInfo(){
-  return games.map(g=>({ort:g.place,spiel:g.chase?'Fangen':'Ball',runden:g.rounds,
-   ball:g.ball?.root.position.toArray(),kinder:g.kids.map(o=>({name:o.name,x:o.x,z:o.z,winkt:o.wave>0,läuft:o.walk>.25}))}))
+  return games.map(g=>({ort:g.place,spiel:g.chase?'Fangen':'Ball',runden:g.rounds,mit:g.mit,zusammen:g.zusammen,
+   ball:g.ball?.root.position.toArray(),boden:g.ball&&H(g.ball.root.position.x,g.ball.root.position.z),kinder:g.kids.map(o=>({name:o.name,x:o.x,z:o.z,winkt:o.wave>0,läuft:o.walk>.25}))}))
  }
  function greeting(o,dt){
   o.cool-=dt;
@@ -325,17 +425,18 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
  function advance(o,dt){
   if(!o.bird&&!o.child)greeting(o,dt);
   if(o.child)o.kick=Math.max(0,o.kick-dt);
-  let dx=o.goal.x-o.x,dz=o.goal.z-o.z,d=dist(dx,dz),a=o.root.rotation.y;
+  const zu=o.lauf||o.goal;
+  let dx=zu.x-o.x,dz=zu.z-o.z,d=dist(dx,dz),a=o.root.rotation.y;
   let turn=Math.atan2(sin(Math.atan2(dx,dz)-a),cos(Math.atan2(dx,dz)-a));
   let stride=0;
   if(o.wave)turnTo(o,player,dt);
   else if(o.partner)turnTo(o,o.partner,dt*.63);
-  else if(o.child&&!o.game.chase)turnTo(o,o.game.kids.find(q=>q!==o),dt);
+  else if(o.child&&!o.game.chase&&!o.lauf)turnTo(o,o.blick||o.game.kids.find(q=>q!==o),dt);
   else if(o.wait>0){
    o.wait-=dt;
    if(o.observe)turnTo(o,o.observe,dt*.44)
   }
-  else if(o.child&&d<.12)turnTo(o,o.game.kids.find(q=>q!==o),dt);
+  else if(o.child&&d<.12)turnTo(o,o.blick||o.game.kids.find(q=>q!==o),dt);
   else if(d<.08){
    o.goal=o.goal===o.path.start?o.path.end:o.path.start;o.wait=.8+rand()*4;
    if(!o.bird){
@@ -347,9 +448,9 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
    o.root.rotation.y+=clamp(turn,-dt*3,dt*3);
    if(Math.abs(turn)<.54){
     let s=Math.min(d,o.speed*dt),x=o.x+s*dx/d,z=o.z+s*dz/d;
-    if(!blocked(x,z,o.r,o)&&!intersects(x,z,o.r)){
+    if(!blocked(x,z,o.r,o)&&!intersects(x,z,o.lauf?.15:o.r)){
      o.x=x;o.z=z;stride=s;o.stuck=0
-    }else if((o.stuck=(o.stuck||0)+dt)>(o.child?2.3:.65)){
+    }else if((o.stuck=(o.stuck||0)+dt)>(o.child?2.3:.65)&&!o.lauf){
      o.goal=o.goal===o.path.start?o.path.end:o.path.start;o.stuck=0;o.wait=rand();
      if(o.child){
       for(let q of o.game.kids)q.goal=o.goal;
@@ -468,6 +569,6 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
   }
   return result
  }
- return {kinderInfo,dorfStatistik:()=>folk.filter(o=>!o.child).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner]),mehrLeben:init,belebeDorf:animate,passantenName:name,passantImWeg:(x,z)=>folk.some(o=>dist(o.x-x,o.z-z)<o.r+.23)}
+ return {kinderInfo,ballAngebot,ballspielAus,dorfStatistik:()=>folk.filter(o=>!o.child).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner]),mehrLeben:init,belebeDorf:animate,passantenName:name,passantImWeg:(x,z)=>folk.some(o=>dist(o.x-x,o.z-z)<o.r+.23)}
 })();
 
