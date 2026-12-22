@@ -181,10 +181,10 @@ test('Der Grafik-Standard ist in Zielen und Abläufen verankert', () => {
   // Je Datei die Stelle, an der der Standard in den Ablauf greift. Ein bloßer Verweis genügt nicht.
   const verankert = {
     'AGENTS.md': ['AAA-Realismus', '12. **Grafik am Zielbild messen.**'],
-    'CLAUDE.md': ['Drittens der Realismus-Stand', 'gegen die Prüfliste', '`--qualitaet hoch`'],
-    'docs/ZIELE.md': ['AAA-Realismus', '**Realismus und Schönheit**'],
-    'docs/PAKETVORLAGE.md': ['- [ ] Bei Grafik die Bildabnahme', 'Ein Grafik-Paket nennt Ansicht, Merkmal und Zielstufe.'],
-    'docs/ZUSAMMENARBEIT.md': ['**Realismus.**', '4. Grafik: Vorher und Nachher in voller Qualität', 'Drittens den Realismus-Stand'],
+    'CLAUDE.md': ['Drittens der Realismus-Stand', 'Referenzansichten nach der Prüfliste', 'gegen die Prüfliste', '`--qualitaet hoch`'],
+    'docs/ZIELE.md': ['Zielbild der Grafik (Vorgabe vom 21.12.2026, E-013): AAA-Realismus', '**Realismus und Schönheit**', '| Z-4 | **Realismus auf AAA-Niveau.**', '| 2026-12-21 | Zielbild AAA-Realismus'],
+    'docs/PAKETVORLAGE.md': ['- [ ] Bei Grafik die Bildabnahme', '| Grafik (`bereich:grafik`) |', 'Ein Grafik-Paket nennt Ansicht, Merkmal und Zielstufe.'],
+    'docs/ZUSAMMENARBEIT.md': ['**Realismus.**', 'Bei Grafik: die Befehle für Vorher und Nachher', '4. Grafik: Vorher und Nachher in voller Qualität', 'Drittens den Realismus-Stand'],
     '.claude/agents/spieltester.md': ['Realismus-Stand', '--referenz ORDNER'],
     '.claude/agents/gegenleser.md': ['--qualitaet hoch', 'Erreicht das Bild die im Paket genannte Stufe']
   };

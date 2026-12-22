@@ -61,7 +61,7 @@ Die Anleitung steht in `werkstatt/blender/README.md`. Blender läuft nur in der 
 Bilder immer in voller Qualität. Eine einzelne Ansicht oder alle festen Standpunkte aus [`tools/referenzansichten.json`](../tools/referenzansichten.json):
 
 ```bash
-node tools/schnappschuss.js --qualitaet hoch …          # eine Ansicht, zum Beispiel --ort 2 --out ../kirche.png
+node tools/schnappschuss.js --qualitaet hoch …          # eine Ansicht, zum Beispiel --ort 0 --out ../kirche.png
 node tools/schnappschuss.js --referenz ORDNER           # alle Referenzansichten, Ordner außerhalb des Repos
 ```
 
