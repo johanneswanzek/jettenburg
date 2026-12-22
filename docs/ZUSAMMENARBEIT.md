@@ -7,7 +7,7 @@ Das Regelwerk. Kurzfassung und Auftrag stehen in [AGENTS.md](../AGENTS.md). Umge
 - **GitHub ist das Gedächtnis.** Jeder Lauf beginnt ohne Vorwissen. Was nicht in einem Issue, einem PR oder in den Entscheidungen steht, existiert nicht.
 - **Arbeitspakete sind Issues.** Wer was übernimmt, zeigen Labels.
 - **Zwei Rollen.** Die `leitung` plant, prüft und mergt. Die `umsetzung` baut. Jede hat ihre eigene geplante Aufgabe ([EINRICHTUNG.md](EINRICHTUNG.md)).
-- **Jeder PR wird sofort geprüft.** Ist er angemeldet, stößt die Umsetzung die Leitung an. Die prüft ihn mit frischem Kontext und mergt ihn bei Freigabe ohne Wartezeit (E-016).
+- **Jeder PR wird sofort geprüft.** Ist er angemeldet, stößt die Umsetzung die Leitung an, außer es prüfen schon genug (Abschnitt 2). Die prüft ihn unabhängig und mergt ihn bei Freigabe ohne Wartezeit (E-016).
 - **ChatGPT gestaltet, Claude baut** (E-017). ChatGPT sieht sich einmal täglich das ganze Spiel an und schreibt ausgearbeitete Vorschläge als Issues. Claude bewertet, verbessert, priorisiert und setzt sie um und bringt eigene Ideen ein. ChatGPT programmiert, prüft und mergt nicht.
 - **Verwaltung nur, wo sie nötig ist.** Neue Regeln, Sperren und Werkzeuge entstehen nur, wenn etwas die Arbeit wirklich blockiert.
 
@@ -20,8 +20,8 @@ Das Werkzeug lehnt Befehle der anderen Rolle ab. Die Rolle kommt aus `--rolle le
 
 **Mehrere Prüfer, eine Planung.** Ein Lauf der Leitung hat genau eine Aufgabe, `lauf start --rolle leitung` verteilt sie:
 
-- **Prüfen.** Wartet ein angemeldeter PR ohne Prüfer, bekommt der Lauf genau diesen PR und hält ihn mit einem Kommentar dort. Er prüft, mergt oder gibt zurück und endet. Beliebig viele Prüfer arbeiten gleichzeitig, je PR einer. Ein zweites Urteil lehnt das Werkzeug ab.
-- **Planen.** Gibt es keinen solchen PR oder wartet der Eigentümer auf Antwort, nimmt der Lauf die Sperre der Planung (Status-Issue #1). Es plant höchstens einer, sonst entstünden Antworten, Pakete und Entscheidungen doppelt. Er prüft keine PRs.
+- **Prüfen.** Wartet ein angemeldeter PR ohne Prüfer, bekommt der Lauf genau diesen PR und hält ihn mit einem Kommentar dort. Er prüft, mergt oder gibt zurück. Liegt danach noch ein PR ohne Prüfer, schickt ihn `lauf ende` in derselben Sitzung zum nächsten. Höchstens 4 Prüfer arbeiten gleichzeitig (`parallel.pruefer`), je PR einer, damit den Umsetzern genug Sitzungen des Kontos bleiben. Ein zweites Urteil lehnt das Werkzeug ab.
+- **Planen.** Gibt es keinen solchen PR, prüfen schon genug oder wartet der Eigentümer auf Antwort, nimmt der Lauf die Sperre der Planung (Status-Issue #1). Es plant höchstens einer, sonst entstünden Antworten, Pakete und Entscheidungen doppelt. Er prüft keine PRs.
 - Ist beides vergeben, endet der Lauf mit Exit 3.
 
 **Puls.** Sperre und Ansprüche gelten bis `lauf ende`, dazwischen hält sie der Puls. Ihn schreibt eine Wache im Hintergrund, die `lauf start` und `lauf puls` starten. Der Hook in `.claude/settings.json` hilft nur, wenn die Sitzung im Repo selbst startet. Nach 45 Minuten ohne Puls darf der nächste Lauf übernehmen. Exit 3 (belegt oder verloren) und Exit 4 (Pause) heißen: Arbeit sichern, aufhören. Zwei Sitzungen im selben Klon brauchen je ein eigenes `JETTENBURG_LAUF` und `JETTENBURG_ROLLE`.
@@ -37,11 +37,11 @@ Das Werkzeug lehnt Befehle der anderen Rolle ab. Die Rolle kommt aus `--rolle le
 
 `node tools/agent.js` zeigt alle Befehle. Jeder Lauf beginnt mit `lauf start --ki <ich> --rolle <rolle>` und endet mit `lauf ende`. `lauf start` gibt die Anleitung der Rolle aus ([rollen/leitung.md](rollen/leitung.md), [rollen/umsetzung.md](rollen/umsetzung.md)), dazu Paket und Pull Request samt Kommentaren. Nur dort stehen die Handgriffe. Dieses Dokument erklärt die Regeln dahinter und ist zum Nachschlagen da, nicht zum Einlesen.
 
-**Leitung.** Ein Prüfer hat nur seinen PR (Abschnitt 5). Wer plant, arbeitet, bis nichts mehr ansteht, mit neuem Lagebild nach jedem Schritt:
+**Leitung.** Ein Prüfer hat immer nur einen PR (Abschnitt 5). Wer plant, arbeitet, bis nichts mehr ansteht, mit neuem Lagebild nach jedem Schritt:
 
 1. Rotes `main`: Repariert es die Umsetzung noch nicht, Ursache eingrenzen und Reparatur-Paket mit `prio:1` anlegen.
 2. Eigentümer beantworten und sein Feedback als Paket ausarbeiten (Abschnitt 6).
-3. Liegt ein angemeldeter PR ohne Prüfer: „Jettenburg · Claude-Leitung“ einmal anstoßen, nicht selbst prüfen.
+3. Nennt das Lagebild einen PR ohne Prüfer: „Jettenburg · Claude-Leitung“ einmal anstoßen, nicht selbst prüfen.
 4. Vorschläge von ChatGPT bewerten (Abschnitt 3).
 5. Unfertige Pakete ausarbeiten, Vorrat auffüllen (Abschnitt 3). Bleiben Plätze der Umsetzer leer, weitere Pakete ausarbeiten.
 6. Standortbestimmung und Zielrevision, wenn sie fällig sind (Abschnitt 8).
@@ -59,7 +59,7 @@ Setzt sie einen bestehenden Zweig fort, mischt sie als Erstes `origin/main` ein.
 
 **Pause.** Solange ein offenes Issue das Label `pause` trägt, wird nichts geändert. Steht dort „UNBEKANNT“, ließ sich die Liste nicht vollständig lesen: Lagebild neu laden, vorher nichts ändern.
 
-**So greifen die Läufe ineinander.** Alle Plätze sollen belegt sein. Deshalb stößt jeder Umsetzer gleich nach `lauf start`, noch vor dem Bauen, den nächsten an, solange das Werkzeug einen freien Vorgang nennt. Wer mit `--paket N` gestartet ist, zieht niemanden nach. Dasselbe gilt nach `pr anmelden`, denn dann wird sein Platz frei. Vorher stößt er dort die Leitung an, damit der PR sofort seinen Prüfer bekommt. Nach dem Merge oder dem Planen nennt `lauf ende` der Leitung, ob wieder etwas frei ist oder Planung ansteht. Immer genau ein Anstoß, die Kette füllt den Rest. Findet ein Anstoß nichts, endet er sofort. Der stündliche Takt fängt alles Übrige auf.
+**So greifen die Läufe ineinander.** Alle Plätze sollen belegt sein. Deshalb stößt jeder Umsetzer gleich nach `lauf start`, noch vor dem Bauen, den nächsten an, solange das Werkzeug einen freien Vorgang nennt. Wer mit `--paket N` gestartet ist, zieht niemanden nach. Dasselbe gilt nach `pr anmelden`, denn dann wird sein Platz frei. Vorher stößt er dort die Leitung an, damit der PR sofort seinen Prüfer bekommt, außer es prüfen schon `parallel.pruefer`. Dann nimmt ihn der nächste, der fertig wird. So warten nicht mehr Läufe auf eine Cloud-Umgebung, als das Konto trägt. Nach dem Merge oder dem Planen nennt `lauf ende` der Leitung, ob wieder etwas frei ist oder Planung ansteht. Immer genau ein Anstoß, die Kette füllt den Rest. Findet ein Anstoß nichts, endet er sofort. Der stündliche Takt fängt alles Übrige auf.
 
 ## 3. Arbeitspakete
 
@@ -116,7 +116,7 @@ Regeln:
 
 **Ablauf**
 
-1. Umsetzung: PR öffnen. Ein unabhängiger Subagent mit frischem Kontext (`gegenleser`) liest den gepushten Commit. Mängel beheben, Befund festhalten: `pr gegenlesung N --stand <Commit> --text "…"`. Erst danach `pr anmelden N`, sonst könnte die Leitung mergen, während die Gegenlesung noch läuft. Dann die Leitung anstoßen und auf das Urteil warten (Abschnitt 2).
+1. Umsetzung: PR öffnen. Ein unabhängiger Subagent mit frischem Kontext (`gegenleser`) liest den gepushten Commit. Mängel beheben, Befund festhalten: `pr gegenlesung N --stand <Commit> --text "…"`. Erst danach `pr anmelden N`, sonst könnte die Leitung mergen, während die Gegenlesung noch läuft. Dann die Leitung anstoßen, wenn `pr anmelden` es nennt, und auf das Urteil warten (Abschnitt 2).
 2. Leitung: PR selbst prüfen (Liste unten). Die Gegenlesung ersetzt diese Prüfung nicht.
 3. Gut: `pr urteil N --freigabe --stand <Commit> --text "…"`, dann `pr mergen N --warten`. Läuft das CI noch, wartet der Befehl bis zu 9 Minuten (Zeitlimit des Aufrufs auf 10 Minuten setzen). Danach einfach wiederholen. In einem Lauf der Umsetzung lehnt das Werkzeug Urteil und Merge ab, auch mit `--rolle leitung`.
 4. Mängel: `pr urteil N --aenderungen --text "…"`. Das Werkzeug nennt die Sitzung des Umsetzers, die Leitung gibt ihm dort mit `send_message` Bescheid. Er bessert nach und meldet neu an. Die Leitung repariert nichts selbst. Auch einen Konflikt mit `main` gibt sie so zurück, denn er weckt niemanden.
