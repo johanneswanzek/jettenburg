@@ -72,14 +72,15 @@ function fulfill(){
   zeigeLaib(stage,STUFEN);
   // Lene hält kurz inne, bevor der erste Schlag ohne Nachklappern kommt.
   if(!warFest&&folgeErreicht(stage,'webstuhl-fest'))villagers[5].innehalten=t+2.6;
-  if(stage===2){ringAt=t+.35;ringCount=3;glockeNeu=true}
+  const schlaege=STUFEN[stage]?.glocke;
+  if(schlaege){ringAt=t+.35;ringCount=schlaege;glockeNeu=true}
   sichern()
  }
  endFilm()
 }
 function journal(){
  const log=$('eintraege');log.replaceChildren();
- $('tagebuch').querySelector('h2').textContent=stage===finale?'Vier Aufträge erfüllt':chapter(stage)[1];
+ $('tagebuch').querySelector('h2').textContent=stage===finale?ABSCHLUSS_KURZ:chapter(stage)[1];
  for(let i=0;i<=Math.min(stage,finale-1);i++){
   const [first,title,reward]=chapter(i);
   if(first===i){
