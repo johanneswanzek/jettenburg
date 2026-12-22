@@ -1,4 +1,5 @@
 'use strict';
+// Karte der Sehenswürdigkeiten, Fassaden-Baukasten, die fünf Einzelbauten. Wichtige Namen: landmarks, ortskern, streetscape.
 // Reconstructed street elevations. X east, Z south, metres. Each facade is authored facing local +Z.
 const landmarks=[
  ['St. Ulrich',-10.9,-2.36,-24,-20,-6,-5,9.3],
@@ -57,7 +58,7 @@ function scan(id,repeat,gain=1,n=.72,grain=false){
    ${putz?PUTZ:''}
    diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);
    roughnessFactor=clamp(roughnessFactor,.41,1.);
-   ${['plastered_wall_04','sandstone_blocks_04','grey_plaster_02'].includes(id)?`
+   ${['sandstone_blocks_04','grey_plaster_02'].includes(id)?`
     diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint,wandNormale);
    `:''}`)
  
@@ -66,6 +67,8 @@ function scan(id,repeat,gain=1,n=.72,grain=false){
  };return mat
 }
 const oak=scan('rough_wood',1.18,2.1,.65,true),lime=scan('grey_plaster_02',2.45,2.16,1.5,'putz'),quarry=scan('sandstone_blocks_04',1.65,1.13),rubble=scan('old_stone_wall',2.25,1.38),grey=scan('grey_plaster_02',2.66,1.36),clay=scan('biber',2.6,.62,1.1),mossRoof=scan('roof_07',2.06,1.04,.83),terra=scan('biber',2.6,.5,1.1);
+// Gebrannter Ton ist selten rein rot: beide Dächer etwas ins Braune.
+clay.color.multiply(C(0xdcf2f2));terra.color.multiply(C(0xf0ecec));
 const whitewash=0xfff9eb,ashlar=0xe6d6c3,oxblood=0xda6e64,walnut=0x886354,bottle=0x38504a;
 const panes=new T.MeshStandardMaterial({roughness:.22,metalness:.18});
 panes.onBeforeCompile=s=>{

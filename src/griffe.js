@@ -1,4 +1,5 @@
 'use strict';
+// Hände für Nahaufnahmen. Wichtige Namen: feineHaende, nahOhneHaende, mitHaenden.
 // Preserve the coarse hands of the distant mesh. For close shots, re-use
 // the indexed MakeHuman surface and curl each digit about three joints.
 const fingerDaten=new Map(),schnittDaten=new WeakMap();

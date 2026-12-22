@@ -1,4 +1,5 @@
 'use strict';
+// Die sechs sprechenden Bewohner und ihr Tagesablauf. Wichtige Namen: resident, duty, villagers.
 const villagers=[],headShape=new T.BufferGeometry();
 const facePos=D.heads.map(x=>x*.000103);
 headShape.setAttribute('position',new T.Float32BufferAttribute(facePos,3));headShape.setIndex(D.faces);headShape.computeVertexNormals();
