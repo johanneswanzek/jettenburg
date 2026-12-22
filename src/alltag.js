@@ -39,7 +39,7 @@ function plot(){
  g.fillRect(20,545,k*(large?100:25),3);g.fillRect(20,539,3,9);g.fillRect(20+k*(large?100:25),539,3,9);g.fillText(large?'100 m':'25 m',67,534);
  $('zoomPlan').textContent=large?'Umgebung zeigen':'Ganzes Dorf';
  for(const button of $('visits').children)button.classList.toggle('goalVisit',button.textContent===target().name);
- $('route').textContent=stage===finale?'Alle vier Aufträge erfüllt. Erkunde das Dorf.':'Du bist der blaue Pfeil. Dein Ziel ist '+target().name+' · '+Math.round(direction().d)+' m.'
+ $('route').textContent=stage===finale?ABSCHLUSS+'. Erkunde das Dorf.':'Du bist der blaue Pfeil. Dein Ziel ist '+target().name+' · '+Math.round(direction().d)+' m.'
 }
 function waterAt(x,z){
  let closest=[-41,-21,dist(x+41,z+21)];
@@ -65,7 +65,45 @@ function wirtsschild(x,y,z){
   for(let i of [-1,1])draw(plane,schild,0xffffff,-.075,-.377,.054*i,1.21,.85,1,0,i===1?0:pi)
  })
 }
+// Bachsteine: rundgeschliffene Knollen in drei Formen. Die Beulen folgen aus der Lage, nicht aus rand().
+function bachstein(form,fein,sicht){
+ const g=new T.IcosahedronGeometry(1,fein),p=g.attributes.position,n=g.attributes.normal,q=V(0,0,0);
+ const beule=v=>v.clone().multiplyScalar(1+.13*sin(2.3*v.x+form*1.9)*cos(1.9*v.z+form)+.08*sin(3.7*v.y+2.6*v.x+form*2.7)+.05*cos(5.1*v.z-3.3*v.y+form));
+ for(let i=0;i<p.count;i++){
+  q.fromBufferAttribute(p,i).normalize();
+  const a=(Math.abs(q.y)<.8?V(0,1,0):V(1,0,0)).cross(q).normalize(),b=q.clone().cross(a),m=beule(q);
+  const u=beule(q.clone().addScaledVector(a,.02).normalize()).sub(m),v=beule(q.clone().addScaledVector(b,.02).normalize()).sub(m);
+  u.cross(v).normalize();p.setXYZ(i,m.x,m.y,m.z);n.setXYZ(i,u.x,u.y,u.z)
+ }
+ g.userData.range=sicht;return g
+}
+const bachgestein=new T.MeshStandardMaterial({roughness:.93});
+bachgestein.onBeforeCompile=s=>{
+ s.vertexShader='varying vec3 steinOrt;varying float ueberWasser,steinOben;\n'+s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+ steinOrt=(instanceMatrix*vec4(transformed,1.)).xyz;
+ ueberWasser=steinOrt.y-instanceMatrix[3].y+(length(instanceMatrix[1].xyz)<.1?.019:-.022);
+ steinOben=normalize(mat3(instanceMatrix)*(objectNormal/vec3(dot(instanceMatrix[0],instanceMatrix[0]),dot(instanceMatrix[1],instanceMatrix[1]),dot(instanceMatrix[2],instanceMatrix[2])))).y;`);
+ s.fragmentShader=`varying vec3 steinOrt;varying float ueberWasser,steinOben;
+ float korn(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z*7.);}
+ float koernung(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(mix(korn(i),korn(i+vec3(1,0,0)),f.x),mix(korn(i+vec3(0,1,0)),korn(i+vec3(1,1,0)),f.x),f.y),mix(mix(korn(i+vec3(0,0,1)),korn(i+vec3(1,0,1)),f.x),mix(korn(i+vec3(0,1,1)),korn(i+vec3(1,1,1)),f.x),f.y),f.z);}
+`+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ float grob=koernung(steinOrt*9.),mittel=koernung(steinOrt*31.),feinkorn=koernung(steinOrt*120.);
+ float nass=1.-smoothstep(.015,.05,ueberWasser+(grob-.5)*.03);
+ float moos=smoothstep(.62,.92,steinOben*.62+grob*.45+mittel*.18-.12)*(1.-nass);
+ diffuseColor.rgb*=.2+.5*grob+.3*mittel+.25*feinkorn;
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.09,.125,.03)*(.55+.9*mittel+.5*feinkorn),moos*.8);
+ diffuseColor.rgb*=mix(1.,.2,nass);`)
+ .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.45,nass);')
+ .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+ {float hoch=(mittel*.006+feinkorn*.0022)*(1.+moos);
+ vec3 px=dFdx(-vViewPosition),pz=dFdy(-vViewPosition),r1=cross(pz,normal),r2=cross(normal,px);float det=dot(px,r1);
+ normal=normalize(abs(det)*normal-sign(det)*(dFdx(hoch)*r1+dFdy(hoch)*r2));}`)
+};
+bachgestein.customProgramCacheKey=()=>'bachgestein';
+const bachsteine=[0,1,2].map(i=>bachstein(i,small?1:2,120)),kiesel=[0,1,2].map(i=>bachstein(i,small?0:1,45));
 function alltag(){
+ let nr=0;
  const x=56.58,z=31.14;
  here(x,H(x,z),z,-.53,()=>{
   block(0,0,2.42,1.23);werkstueck('laufbrunnen',0,0,0);
@@ -86,8 +124,8 @@ function alltag(){
     const dreh=j===n?knick:0;
     if(j||i===1)box(wasserGlanz,0xffffff,0,.012,0,1.574,.086,.914+1.574*Math.tan(Math.abs(dreh)/2),0,dreh);
     for(let k of [-1,1]){
-     draw(round,rubble,pick([0x998e6d,0xcac2a9,0x9b9976]),k*range(.762,1.062),.033,0,.338,range(.12,.246),.441,.127,rand(),.075);
-     for(let q=0;q<4;q++)draw(rock,stone,0xaaa783,k*range(.63,1.21),.074,range(-.34,.34),.091,.082,.107,rand(),rand(),.44);
+     draw(bachsteine[nr++%3],bachgestein,pick([0x7b7058,0x978e79,0x7d7a66]),k*range(.762,1.062),.033,0,.338,range(.12,.246),.441,.127,rand(),.075);
+     for(let q=0;q<4;q++)draw(kiesel[(nr+q)%3],bachgestein,0x877f69,k*range(.63,1.21),.074,range(-.34,.34),.091,.082,.107,rand(),rand(),.44);
      if(rand()<.4)obj('gras',1.18*k,-.05,0,range(.48,1.02),rand()*6)
     }
    })
@@ -179,6 +217,9 @@ function handwerk(){
  region='core'
 }
 const earthBed=new T.MeshStandardMaterial({map:stone.map,roughness:.97});
+// Beginn des letzten Schrecks in `sceneTime`. Gezählt wird nur für die Tests.
+let schwalbenBeginn=null,schwalbenSchrecks=0;
+function schwalbenSchreck(){schwalbenBeginn=sceneTime;schwalbenSchrecks++}
 function schwalben(){
  const pos=[],geometry=new T.BufferGeometry(),birds=small?7:15;
  for(let i=0;i<birds;i++)for(let j of [-1,1]){
@@ -190,11 +231,13 @@ function schwalben(){
  mesh.frustumCulled=false;scene.add(mesh);
  animated.push(t=>{
   for(let i=0;i<birds;i++){
-   let f=t*(.22+.049*(i%4))+i*1.37,u=21+4*(i%5),cx=i%3===0?9:-28,cz=i%3===0?32:-14;
-   let x=cx+u*sin(f),z=cz+.77*u*cos(f),y=14+(i%4)*2+3.1*sin(1.7*f),flap=sin(29*t+i)*clamp(1.2+1.4*cos(2*t+i),.04,1);
+   const p=flugpose(i,t,schwalbenBeginn,{klein:small,ruhig:still.matches}),co=cos(p.richtung),si=sin(p.richtung),nc=cos(p.neigung),ns=sin(p.neigung);
+   // Die übrigen Vögel liegen fest ein wenig in der Kurve. Am Turm ergibt sich die Schräglage aus der Bahn.
+   const schraeg=turmNummer(i,small)<0?.31:0;
    for(let j=i*24;j<(i+1)*24;j++){
-    let a=pos[j*3],b=pos[j*3+1],c=pos[j*3+2],h=b-.31*a+Math.max(0,Math.abs(a)-.088)*flap*.81;
-    attr.setXYZ(j,x+c*cos(f)-a*sin(f),y+h,z-c*sin(f)-a*cos(f))
+    let a=pos[j*3],b=pos[j*3+1],c=pos[j*3+2],h=b-schraeg*a+Math.max(0,Math.abs(a)-.088)*p.schlag*.81,q=a*nc+h*ns;
+    h=h*nc-a*ns;
+    attr.setXYZ(j,p.x+c*co-q*si,p.y+h,p.z-c*si-q*co)
    }
   }
   attr.needsUpdate=true

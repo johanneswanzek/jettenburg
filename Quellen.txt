@@ -57,7 +57,7 @@ Modelle, Material und Ton
 Powered by Poly Haven – CC0
 https://polyhaven.com/license
 Texturen und Himmel
-kloofendal_38d_partly_cloudy_puresky, medieval_wood, old_stone_wall_02, white_plaster_rough_01, clay_roof_tiles_02, reed_roof_04, wooden_rough_planks, bark_brown_02, grass_ground, stony_dirt_path, cobblestone_floor_05, rough_linen, poly_wool_herringbone, brown_leather, brown_mud_dry, worn_plaster_wall, rough_wood, plastered_wall_04, sandstone_blocks_04, old_stone_wall, roof_tiles_14, roof_07, grey_plaster_02, clay_roof_tiles.
+kloofendal_38d_partly_cloudy_puresky, medieval_wood, old_stone_wall_02, white_plaster_rough_01, clay_roof_tiles_02, reed_roof_04, wooden_rough_planks, bark_brown_02, grass_ground, stony_dirt_path, cobblestone_floor_05, rough_linen, poly_wool_herringbone, brown_leather, brown_mud_dry, rough_wood, plastered_wall_04, sandstone_blocks_04, old_stone_wall, roof_tiles_14, roof_07, grey_plaster_02, clay_roof_tiles.
 Für das Spiel bearbeitete Modelle
 island_tree_01 (Laub), tree_small_02, shrub_02, grass_medium_01, wooden_barrels_01, wooden_lantern_01, wooden_bucket_01, wicker_basket_01, wooden_ladder, wooden_crate_01, jug_01, ceramic_pot.
 Jedes Asset ist über https://polyhaven.com/a/ und den jeweiligen Namen zu finden.
@@ -96,6 +96,8 @@ Schachtring des Dorfbrunnens am Markt, eigener Entwurf ohne externe Vorlage und 
 https://www.blender.org/
 
 Three.js r160, MIT. Siehe vendor/THREE-LICENSE.txt.
+Arbeitsanweisung „Ponytail“ für die Umsetzer (kein Bestandteil des Spiels), DietrichGebert, MIT. Stand c01848810e995f356b91dfcf5d1d24fa8c5dda67, nur skills/ponytail/SKILL.md, mit eigenem Vorspann. Siehe .claude/skills/ponytail/LICENSE.
+https://github.com/DietrichGebert/ponytail
 Schriften Cinzel und Alegreya, SIL Open Font License. Siehe assets/fonts/cinzel-OFL.txt und assets/fonts/alegreya-OFL.txt.
 
 Vier Kinderrollen und sechs Begrüßungen für die Passanten wurden mit ElevenLabs v4 aus eigens geschriebenen Texten erzeugt, lokal bearbeitet und im Spiel räumlich abgemischt. Für Hänschen Beck wurde die Stimme Manni verwendet.

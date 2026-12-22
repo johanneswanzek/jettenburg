@@ -46,7 +46,7 @@ flowchart LR
   LL --> Z["Standort: Betrieb und Spiel<br>an den Zielen messen"]
   F --> V["Vorrat fertiger Pakete"]
   Z --> V
-  UT["Umsetzer<br>Claude, bis zu 20 gleichzeitig"] --> US{"Platz frei?<br>Paket bereit?<br>Keine Pause?"}
+  UT["Umsetzer<br>Claude, bis zu 12 gleichzeitig"] --> US{"Platz frei?<br>Paket bereit?<br>Keine Pause?"}
   US -- ja --> P["Je Sitzung ein Paket,<br>bis zum Merge"]
   V --> P
   P --> PR["Pull Request<br>Tests im CI, Gegenlesung"]
