@@ -193,9 +193,10 @@ function handwerk(){
    // Die gemeinsame Zufallsfolge läuft so weit wie mit den früheren Karten, sonst verschiebt sich das ganze Dorf.
    for(let i=-len*.44;i<len*.46;i+=.3)for(let k=0;k<2;k++){for(let j=0;j<10;j++)rand();if(rand()<.4)for(let j=0;j<11;j++)rand()}
    const alt=seed;seed=Math.round(x*971+z*577)>>>0;
-   for(let i=-len*.46;i<len*.47;i+=small?.26:.155)for(let k of small?[-.3,.3]:[-.4,-.14,.13,.4]){
-    const art=pick(['ringelblume','ringelblume','ringelblume','ampfer','immergruen','nessel','klee','farn']);
-    pflanze(art,i+range(-.06,.06),.13,k+range(-.05,.05),{ringelblume:4.3,ampfer:6,immergruen:2.6,nessel:4.4,klee:9,farn:1.7}[art]*range(.8,1.2),rand()*tau,0xffffff,range(-.14,.14))
+   for(let i=-len*.46;i<len*.47;i+=small?.22:.155)for(let k of small?[-.29,0,.29]:[-.4,-.14,.13,.4]){
+    // Am Handy tragen die Beete mehr Blüten, Pflanzen mit großen Blättern stehen dort nur in der Mitte, damit sie weniger durch das Geflecht stoßen.
+    const art=!small?pick(['ringelblume','ringelblume','ringelblume','ampfer','immergruen','nessel','klee','farn']):k?pick(['ringelblume','ringelblume','ringelblume','klee','nessel']):pick(['ringelblume','nessel','ampfer','farn']);
+    pflanze(art,i+range(-.06,.06),.13,k+range(-.05,.05),{ringelblume:4.3,ampfer:6,immergruen:2.6,nessel:4.4,klee:9,farn:1.7}[art]*range(.8,1.2)*(small?1.15:1),rand()*tau,0xffffff,range(-.14,.14))
    }
    seed=alt
   })
