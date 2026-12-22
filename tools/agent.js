@@ -338,6 +338,8 @@ async function aendereAnspruchJetzt(ki, lauf, nummer, felder, gilt = () => true,
 // Was ist nach diesem Schritt anzustoßen? Die Leitung prüft, weitere Umsetzer starten nur, wenn Platz und passende Arbeit da sind.
 // Immer nur einer: Jeder neue Umsetzer stößt nach seinem Start den nächsten an. So füllen sich alle Plätze ohne Läufe, die leer ausgehen.
 async function anstossHinweis(ki, gelesen) {
+  // Neue Umsetzer startet dann der Projekt-Chat: Läufe der geplanten Aufgabe nehmen im Projekt nicht das eingestellte Modell.
+  if (!konfig.parallel.anstoss) return '„Jettenburg · Claude-Umsetzung“ nicht anstoßen, neue Umsetzer startet der Projekt-Chat.';
   const lage = gelesen || await still(sammleLage);
   if (!lage || lage.umsetzerLuecke) return 'Freie Vorgänge ließen sich nicht lesen. Einmal `lagebild` holen und „Jettenburg · Claude-Umsetzung“ einmal anstoßen, wenn „Startbar“ etwas nennt.';
   const wahl = L.startbar(lage, ki, konfig);
@@ -658,6 +660,9 @@ async function lagebild(ki, r) {
 }
 
 // ---------- Arbeitspakete ----------
+// Maßgeblich ist der im Paket genannte Commit. Kennt ihn dieser Klon nicht, zählt der Arbeitsbaum.
+const gibtEs = (datei, commit) => commit && git('rev-parse', '--verify', '--quiet', commit + '^{commit}') ? !!git('cat-file', '-t', commit + ':' + datei) : fs.existsSync(path.join(WURZEL, datei));
+const reife = inhalt => L.paketReife(inhalt, konfig, gibtEs);
 async function paketNeu(titel) {
   if (!titel) ende(1, 'Titel fehlt: paket neu "Titel" --text "…" [--fuer claude|chatgpt] [--bereich technik] [--prio 2] [--idee|--frage]');
   const ki = ich(), labels = opt.frage ? ['frage-an-eigentuemer'] : [opt.idee ? 'idee' : 'bereit', 'prio:' + (['1', '2', '3'].includes(String(opt.prio)) ? opt.prio : 2)];
@@ -670,7 +675,7 @@ async function paketNeu(titel) {
   // Ein bereites Paket muss ohne Rückfrage umsetzbar sein. Die Prüfung steht vor jedem Aufruf von GitHub: Bei Lücken entsteht nichts.
   const inhalt = text();
   if (!opt.idee && !opt.frage) {
-    const luecken = L.paketLuecken(inhalt, konfig);
+    const luecken = [...L.paketLuecken(inhalt, konfig), ...reife(inhalt)];
     if (luecken.length) ende(1, 'Kein Paket angelegt. Der Text genügt dem Paket-Standard nicht:\n' + liste(luecken) +
       '\nVorlage und Maßstab: docs/PAKETVORLAGE.md. Ein unfertiger Gedanke wird mit --idee angelegt und später mit paket ausarbeiten gefüllt.');
   }
@@ -695,7 +700,8 @@ async function paketAusarbeiten(nummer) {
   if (issue.state !== 'open') ende(1, '#' + nummer + ' ist geschlossen.');
   if (issue.pull_request) ende(1, '#' + nummer + ' ist ein Pull Request, kein Paket.');
   if (issue.user.login !== konfig.eigentuemer) ende(1, '#' + nummer + ' stammt von einem fremden Konto. Solche Issues werden nicht überschrieben. Bei Bedarf ein eigenes Paket anlegen und darauf verweisen.');
-  const neu = text(), luecken = L.paketLuecken(neu, konfig);
+  // Reif sein muss der Text, sobald ihn ein Umsetzer bekommen kann oder schon hat.
+  const neu = text(), luecken = [...L.paketLuecken(neu, konfig), ...(opt.bereit || labelNamen(issue).some(l => ['bereit', 'in-arbeit'].includes(l)) ? reife(neu) : [])];
   if (luecken.length) ende(1, 'Nichts geändert. Der neue Text genügt dem Paket-Standard nicht:\n' + liste(luecken) + '\nVorlage und Maßstab: docs/PAKETVORLAGE.md.');
   // Mitgelieferte Zitate sind nicht die Arbeit der Ausarbeitung. Ohne sie muss der Text ebenso genügen.
   const eigene = L.paketLuecken(L.ohneWortlaut(neu), konfig);

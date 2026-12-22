@@ -252,6 +252,16 @@ test('Paketvorlage und Regeln nennen die Abschnitte des Paket-Standards', () => 
   for (const name of paketStandard.umsetzer) assert.ok(vorlage.includes(name), 'die Vorlage nennt den Umsetzer ' + name + ' nicht');
 });
 
+test('Die Leitung gibt nur reife Pakete frei: Maßstab, Abläufe und Probeleser passen zusammen', () => {
+  for (const datei of ['CLAUDE.md', 'docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md', '.claude/skills/lauf/SKILL.md', 'docs/PAKETVORLAGE.md'])
+    for (const stelle of ['„Reif für bereit“', 'PAKETVORLAGE.md']) if (datei !== 'docs/PAKETVORLAGE.md') assert.ok(lies(datei).includes(stelle), datei + ' nennt ' + stelle + ' nicht');
+  assert.match(lies('docs/PAKETVORLAGE.md'), /^## Reif für bereit$/m);
+  // Die Probelesung taugt nur, wenn sie mit dem Modell der Umsetzer geschieht und nichts ändern kann.
+  const kopf = name => /^---\n([\s\S]*?)\n---/.exec(lies('.claude/agents/' + name + '.md'))[1], feld = (name, f) => new RegExp('^' + f + ': (.+)$', 'm').exec(kopf(name))[1];
+  for (const f of ['model', 'effort']) assert.equal(feld('probeleser', f), feld('umsetzer', f), 'probeleser und umsetzer: ' + f);
+  assert.equal(feld('probeleser', 'tools'), 'Read, Grep, Glob');
+});
+
 test('Wer Dateien ändern darf, läuft mit Sonnet oder Opus', () => {
   const agenten = liste('.claude/agents');
   assert.ok(agenten.length >= 2);
@@ -355,6 +365,16 @@ test('Die Umsetzung meldet erst nach der Gegenlesung an', () => {
     const lesung = text.search(/pr gegenlesung/), anmeldung = text.search(/pr anmelden/);
     assert.ok(lesung > 0 && anmeldung > lesung, name + ': erst pr gegenlesung, dann pr anmelden');
   }
+});
+
+test('Wer Pakete baut, lädt Ponytail, und das Paket hat dabei Vorrang', () => {
+  const pfad = '.claude/skills/ponytail/SKILL.md', skill = lies(pfad);
+  // Der Skill lädt sich erfahrungsgemäß nicht von selbst. Deshalb nennen ihn die Anweisungen der Umsetzung selbst. Prompt B verweist auf CLAUDE.md.
+  const wege = { 'CLAUDE.md': lies('CLAUDE.md').split('\n## Umsetzung\n')[1].split('\n## ')[0], lauf: lies('.claude/skills/lauf/SKILL.md').split('## 3. Umsetzung')[1].split('## 4.')[0], baumeister: lies('.claude/agents/baumeister.md'), umsetzer: lies('.claude/agents/umsetzer.md') };
+  for (const [name, text] of Object.entries(wege)) assert.ok(text.includes(pfad), name + ' nennt ' + pfad + ' nicht');
+  const vorspann = skill.split('\n# Ponytail\n')[0];
+  for (const stelle of ['dann das Paket, zuletzt Ponytail', 'Jeder Punkt des Pakets und seiner Abnahme ist verlangt', '`docs/GRAFIK.md`', 'Neues Verhalten bekommt einen Test', '`paket abgeben`'])
+    assert.ok(vorspann.includes(stelle), pfad + ': im Vorspann fehlt „' + stelle + '“');
 });
 
 test('Tests sprechen das Spiel nur über window.jettenburg an', () => {

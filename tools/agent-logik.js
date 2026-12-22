@@ -292,6 +292,27 @@ function paketLuecken(text, konfig) {
   return luecken;
 }
 
+// Ist ein Paket reif für `bereit`? Strenger als paketLuecken und nur beim Schreiben durch die Leitung geprüft, nicht bei der Übernahme:
+// Was schon bereit ist, bleibt startbar. gibtEs(pfad, commit) sagt, ob es die Datei auf dem geprüften Stand gibt. Maßstab: docs/PAKETVORLAGE.md, „Reif für bereit“.
+// Nur zwei Ausgänge der Probelesung gelten: ohne offene Frage, oder alle Rückfragen beantwortet. Schreibweise (fett, Backticks, origin/) ist frei.
+const GEPRUEFT = /^[\s>-]*Geprüft: (?:origin\/)?main ([0-9a-f]{7,40})[,.;]?\s+Probelesung (?:ohne (?:offene )?(?:Rück)?fragen?|mit \d+ Rückfragen?, alle (?:im Text )?beantwortet)\s*[.;]?\s*$/mi;
+const ohneZier = text => text.replace(/[*`]/g, '');
+const geprueft = lage => GEPRUEFT.exec(ohneZier(lage))?.[1] || null;
+// Ein Beleg ist genannt, wenn nach dem Wort etwas steht, oder wenn der Punkt selbst den Befehl nennt, der ihn zeigt.
+const BELEG = /\b(?:Belege?|belegt|Nachweis|Bildabnahme)\b[\s:]*[\wäöüÄÖÜ„"`(\[-]|`(?:npm|node|git|grep) [^`]+`/;
+const LEER = /\b(?:Belege?|Nachweis)\b[\s:]*(?:fehlt|folgt|TODO|(?:noch )?offen|keiner?)\b/i;
+const hatBeleg = punkt => { const t = punkt.replace(/\*/g, '').replace(/\bkein(?:en)? (?:Beleg|Nachweis)\b/gi, ''); return !LEER.test(t) && BELEG.test(t); };
+function paketReife(text, konfig, gibtEs) {
+  const teile = paketTeile(ohneSignatur(text), konfig), lage = teile.get('ausgangslage') || '', luecken = [], commit = geprueft(lage);
+  if (!commit) luecken.push('Ausgangslage nennt keinen geprüften Stand mit abgeschlossener Probelesung. Verlangt ist die Zeile „Geprüft: main 1a2b3c4, Probelesung ohne offene Frage“ oder „…, Probelesung mit 3 Rückfragen, alle beantwortet“. Ist etwas offen, bleibt das Paket eine Idee');
+  // Ein Punkt reicht bis zum nächsten Kästchen am Zeilenanfang, der Beleg darf also in einer Folgezeile oder einem Unterpunkt stehen.
+  const punkte = (teile.get('abnahme') || '').split(/^(?=[-*]\s+\[[ xX]\]\s+\S)/m).filter(p => /^[-*]\s+\[[ xX]\]/.test(p));
+  punkte.forEach((p, i) => { if (!hatBeleg(p)) luecken.push('Abnahme, Punkt ' + (i + 1) + ' nennt keinen Beleg (Beleg: Test, Befehl oder Bild)'); });
+  for (const datei of new Set(dateienIn(lage))) if (datei.includes('/') && !gibtEs(datei, commit))
+    luecken.push('Ausgangslage nennt `' + datei + '`, das es auf diesem Stand nicht gibt. Neue Dateien gehören in die Umsetzung');
+  return luecken;
+}
+
 // Ein Issue, das noch zu bewerten ist: idee oder ganz ohne Zustand.
 const istVorschlag = i => i.labels.includes('idee') || !['bereit', 'in-arbeit', 'blockiert', 'frage-an-eigentuemer', 'ki-status', 'logbuch', 'pause'].some(l => i.labels.includes(l));
 
@@ -543,7 +564,7 @@ function empfehlungen(lage, ich, konfig, rolle, hoechstens = 5) {
         : '. Antworten, als Arbeitspaket einordnen (prio:1) und möglichst in diesem Lauf umsetzen.'), e.nummer);
   const eingeordnet = ['bereit', 'in-arbeit', 'blockiert', 'idee', 'frage-an-eigentuemer'];
   for (const i of lage.issues.filter(i => i.vomEigentuemer && !i.wartetAufAntwort && !i.extern && !eingeordnet.some(l => i.labels.includes(l))))
-    dazu('einordnen', 'Eigentümer-Issue #' + i.nummer + ' „' + i.titel + '“ ist beantwortet, aber nicht eingeordnet. Labels setzen (bereit, prio:1, Bereich, ki:<wer>) oder mit Bericht schließen.', i.nummer);
+    dazu('einordnen', 'Eigentümer-Issue #' + i.nummer + ' „' + i.titel + '“ ist beantwortet, aber nicht eingeordnet. Als Paket ausarbeiten (paket ausarbeiten N --datei paket.md --bereit, dazu prio:1 und Bereich) oder mit Bericht schließen.', i.nummer);
 
   const { meine, ohnePr } = imWerk(lage, ich), meinTeil = meine.filter(p => !fremd(halter(p)));
   const vorgang = p => halter(p)?.nummer ?? (p.schliesst || []).find(n => lage.issues.some(i => i.nummer === n)) ?? p.nummer;
@@ -672,4 +693,4 @@ function baumWarnung({ kopf, zweig, prKopf, prZweig }) {
 
 const zeitstempel = d => d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
-module.exports = { leseAnsprueche, prZu, anspruchZustand, anspruchVerloren, lebt, moduleAus, paketModule, kollision, startbar, VORGANG_ARTEN, PRUEF_ARTEN, leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, offeneRolle, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, wortlautDesEigentuemers, ohneWortlaut, ausgearbeitet, gespraeche, istAntwort, istVorschlag, berichte, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, urteilErlaubt, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, prueferVon, stunden, prio, sauber };
+module.exports = { leseAnsprueche, prZu, anspruchZustand, anspruchVerloren, lebt, moduleAus, paketModule, kollision, startbar, VORGANG_ARTEN, PRUEF_ARTEN, leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, offeneRolle, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, paketReife, wortlautDesEigentuemers, ohneWortlaut, ausgearbeitet, gespraeche, istAntwort, istVorschlag, berichte, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, urteilErlaubt, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, prueferVon, stunden, prio, sauber };
