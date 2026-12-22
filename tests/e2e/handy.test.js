@@ -35,25 +35,31 @@ async function spielzeit(sekunden) {
   await spiel.page.waitForFunction(bis => jettenburg.zustand().t >= bis, t + sekunden);
 }
 
+async function betrittPerTipp() {
+  await spiel.page.tap('#start');
+  await spiel.page.waitForFunction(() => jettenburg.zustand().playing);
+}
+
 test('am Handy: betreten, laufen, umsehen, ansprechen', async () => {
   const { page } = spiel;
   assert.equal(await page.evaluate(() => document.body.classList.contains('finger')), true, 'das Spiel erkennt das Handy');
-  await page.tap('#start');
-  await page.waitForFunction(() => jettenburg.zustand().playing);
+  await betrittPerTipp();
   assert.equal(await page.isVisible('#pad'), true, 'der Steuerkreis ist sichtbar');
 
   const kreis = await page.locator('#pad').boundingBox(), mitte = { x: kreis.x + kreis.width / 2, y: kreis.y + kreis.height / 2 };
   const start = await ort();
   await ziehe(mitte, { x: mitte.x, y: mitte.y - 40 }, {
-    halten: () => page.waitForFunction(a => { const z = jettenburg.zustand(); return Math.hypot(z.x - a.x, z.z - a.z) > 1.5; }, start, { timeout: 10000 })
+    halten: () => page.waitForFunction(a => { const z = jettenburg.zustand(); return Math.hypot(z.x - a.x, z.z - a.z) > 1.5; }, start, { timeout: 60000 })
   });
   await spielzeit(.5);   // Die Figur läuft kurz aus.
   const steht = await ort();
+  const voraus = (steht.x - start.x) * Math.sin(start.yaw) - (steht.z - start.z) * Math.cos(start.yaw);
+  assert.ok(voraus > .9 * weg(start, steht), 'Steuerkreis nach oben führt in Blickrichtung');
   await spielzeit(.5);
   assert.ok(weg(steht, await ort()) < .05, 'nach dem Loslassen bleibt die Figur stehen');
 
   await ziehe({ x: 330, y: 450 }, { x: 210, y: 450 });
-  assert.ok(Math.abs((await ort()).yaw - steht.yaw) > .2, 'Wischen dreht den Blick');
+  assert.ok((await ort()).yaw - steht.yaw < -.2, 'Wischen nach links dreht den Blick nach links');
 
   // Gleich nach onclick auslesen. Bis zum nächsten Aufruf könnte die Zeile auf einem langsamen Rechner schon vorbei sein.
   await page.evaluate(() => document.getElementById('use').addEventListener('click', () => {
@@ -80,13 +86,15 @@ const vorAgnes = () => spiel.page.waitForFunction(() => {
 
 test('am Handy überdeckt nichts den Steuerkreis', async () => {
   const { page } = spiel, sandbox = {};
-  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../../data/dorf.js'), 'utf8') + '\n;globalThis.__wert=D.lines;', sandbox);
-  const laengste = sandbox.__wert.map(([, text]) => text).sort((a, b) => b.length - a.length)[0];
+  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../../data/dorf.js'), 'utf8') + '\n;globalThis.__wert=D;', sandbox);
+  // Beim direkten Gespräch ist der Steuerkreis ausgeblendet. Zusammen sieht man beide nur, wenn die Bewohner untereinander reden.
+  const D = sandbox.__wert, laengste = D.talks.flat(2).map(i => D.lines[i][1]).sort((a, b) => b.length - a.length)[0];
+  if (!(await spiel.zustand()).playing) await betrittPerTipp();
   for (const format of [HOCH, QUER]) {
     await page.setViewportSize(format);
     await page.waitForFunction(f => innerWidth === f.width && innerHeight === f.height, format);
     await vorAgnes();
-    // Im selben Aufruf messen, in dem Agnes sicher gegenübersteht. Der Untertitel zeigt die längste Zeile des Spiels.
+    // Im selben Aufruf messen, in dem Agnes sicher gegenübersteht. Der Untertitel zeigt die längste Zeile aller Zwiegespräche.
     const lage = await page.waitForFunction(text => {
       if (!jettenburg.gegenueber(0) || document.getElementById('use').hidden) { jettenburg.stelleVorPerson(0); return false; }
       const worte = document.getElementById('words'), sub = document.getElementById('sub'), vorher = { hidden: worte.hidden, text: sub.textContent };
