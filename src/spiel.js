@@ -157,13 +157,7 @@ function line(index,user=false){
 function use(){
  if(!playing||!near||direct||film)return;
  if(near.action){interactSite(near);near=null;return}
- let i=near.i,n=i+3,change=null;
- if(i===0&&stage===0){change=1;n=0}
- else if(i===2&&stage===1){change=2;n=1}
- else if(i===0&&stage===2){change=3;n=2}
- else if(stage>=3&&i===questPeople[stage]){change=stage+1;n=({3:6,5:28,6:29,7:8})[stage]}
- else if(i===0&&stage>=3)n=30;
- else if(i===2&&stage>=2)n=31;
+ const {zeile:n,naechste:change}=gespraechsSchritt(stage,near.i);
  line(n,true);afterLine=change;nextTalk=until+5.1
 }
 function dialogue(){
