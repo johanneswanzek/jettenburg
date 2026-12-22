@@ -83,8 +83,8 @@ test('drei Kerben je Laib, nur am besonderen sind alle offen und die mittlere is
 });
 
 test('die Krustenkarte liegt auch an den runden Enden ohne grobe Verzerrung auf', () => {
-  for (const [j, k] of PLAETZE) {
-    const g = laibGitter(j, k, besonders(j, k));
+  for (const sparsam of FASSUNGEN) for (const [j, k] of PLAETZE) {
+    const g = laibGitter(j, k, besonders(j, k), sparsam);
     let flaeche = 0, verzogen = 0;
     for (let i = 0; i < g.indizes.length; i += 3) {
       const ecken = g.indizes.slice(i, i + 3), [p, q, r] = ecken.map(n => g.positionen.slice(3 * n, 3 * n + 3)), [a, b, c] = ecken.map(n => g.uv.slice(2 * n, 2 * n + 2).map(v => v * .4));
@@ -97,7 +97,7 @@ test('die Krustenkarte liegt auch an den runden Enden ohne grobe Verzerrung auf'
       flaeche += kreuz;
       if (!(Math.sqrt(((e + h) / 2 + wurzel) / ((e + h) / 2 - wurzel)) <= 4)) verzogen += kreuz;
     }
-    assert.ok(verzogen / flaeche < .035, 'Platz ' + [j, k] + ': ' + verzogen / flaeche + ' der Kruste mehr als 4:1 verzogen');
+    assert.ok(verzogen / flaeche < .035, 'Platz ' + [j, k] + (sparsam ? ', sparsam' : '') + ': ' + verzogen / flaeche + ' der Kruste mehr als 4:1 verzogen');
   }
 });
 

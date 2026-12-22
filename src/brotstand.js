@@ -233,7 +233,7 @@ function mehlKarte(form){
    // Draußen ist das Mehl weggewischt und staut sich am Rand der Spur. Unter den Laib haben die Finger einen Schleier gezogen.
    mehl*=1-.96*spur;
    if(d>0)mehl+=.55*rand*(z>von&&z<bis)*Math.exp(-(((quer-.0068)/.0016)**2));
-   else mehl+=.8*spur*brotStufe(0,.35,lauf)*brotStufe(0,.014,-d)*(.62+.6*korn[o]*fein[o])
+   else mehl+=.62*spur*brotStufe(0,.6,lauf)*brotStufe(0,.014,-d)*(.45+.85*korn[o]*fein[o])
   }
   let k=0;
   for(const [kx,kz,r,flach] of kruemel)k=Math.max(k,1-brotStufe(r*.7,r*1.15,Math.sqrt((x-kx)**2+((z-kz)*flach)**2)*(.8+.4*fein[o])));
