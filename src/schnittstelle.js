@@ -34,9 +34,9 @@ window.jettenburg={
   gespraech:()=>({direct,zeile:activeLine}),
   auftraege:()=>({finale,aufgaben:D.tasks.slice(),personen:questPeople.slice(),
     kapitel:chapters.map(([erste,titel,lohn])=>({erste,titel,lohn})),
-    stationen:Object.fromEntries(Object.entries(errands).map(([s,orte])=>[s,orte.map(o=>({name:o.name,aktion:o.action,x:o.root.position.x,z:o.root.position.z,done:!!o.done}))])),
+    stationen:Object.fromEntries(Object.entries(errands).map(([s,orte])=>[s,orte.map(o=>({name:o.name,aktion:o.action,x:o.root.position.x,z:o.root.position.z,done:!!o.done,gegenstand:!!o.prop}))])),
     bewohner:villagers.length}),
-  stationenSichtbar:()=>({minze:errands[4].map(o=>o.prop.visible),becher:errands[9].map(o=>o.prop.visible)}),
+  stationenSichtbar:()=>Object.fromEntries(['minze','becher'].map(g=>[g,errands[STUFEN.findIndex(s=>s.gegenstand===g)].map(o=>o.prop.visible)])),
   // Flutfüllung über ein Raster von 0,75 m vom Startpunkt aus, vier Nachbarn je Zelle. `abstand` ist der Weg in Luftlinie
   // von einem Ziel zur nächsten erreichten Zelle, ohne jede erreichte Zelle Infinity.
   // `fest` prüft Figuren mit 0,19 m, dem kleinsten Abstand, den das Spiel ihnen zu Wänden lässt (Hühner).
@@ -95,6 +95,10 @@ window.jettenburg={
     const {root,brot,tuch,q}=tragelaib;
     return {sichtbar:root.visible,lage:q,brot:messe(brot),tuch:messe(tuch)};
   },
+  // Mündungen, Zahl der gezeichneten Partikel und Werte des hintersten und vordersten, so wie das letzte Bild sie zeigt.
+  rauchbild:()=>{const {quellen,anzahl,reihe}=rauch;
+    return {quellen:quellen.map(({id,x,y,z})=>({id,x,y,z})),partikel:anzahl,
+      proben:anzahl?[reihe[0],reihe[anzahl-1]].map(({quelle,alter,x,y,z,radius,alpha,abstand})=>({id:quelle.id,alter,x,y,z,radius,alpha,abstand})):[]}},
   statistik:()=>!!dorfStatistik,
   huehner:()=>dorfStatistik().filter(o=>o[0]==='Huhn').map(([,x,z,,,hof,flattert])=>({x,z,hof:{x:hof[0],z:hof[1]},flattert,imWeg:passantImWeg(x,z)})),
   // Rechnet das Treiben der Statisten in kleinen Schritten weiter, ohne Bilder und ohne Warten.
