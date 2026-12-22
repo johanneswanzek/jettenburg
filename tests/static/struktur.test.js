@@ -80,7 +80,7 @@ test('Jede Datendatei hat einen dokumentierten Erzeuger in der Werkstatt', () =>
 });
 
 test('alle Skripte sind syntaktisch gültig', () => {
-  for (const ordner of ['src', 'data', 'tools', 'werkstatt', 'tests/static', 'tests/unit', 'tests/e2e', 'tests/e2e/fassung']) {
+  for (const ordner of ['src', 'data', 'tools', 'werkstatt', 'tests/static', 'tests/unit', 'tests/e2e', 'tests/e2e/fassung', 'tests/e2e/laden']) {
     if (!fs.existsSync(path.join(wurzel, ordner))) continue;
     for (const name of liste(ordner).filter(n => n.endsWith('.js'))) {
       const code = lies(ordner + '/' + name).replace(/^#!.*/, '');
@@ -410,7 +410,7 @@ test('Tests sprechen das Spiel nur über window.jettenburg an', () => {
   const muster = new RegExp('(?<![\\w$.])(' + globale.join('|') + ')(?![\\w$])(?!\\s*:)', 'g');
   // Kommentare und Zeichenketten werden durch Leerraum gleicher Länge ersetzt, damit die Zeilen stimmen.
   const leer = t => t.replace(/[^\n]/g, ' ');
-  const dateien = [...['tests/e2e', 'tests/e2e/fassung'].flatMap(ordner => liste(ordner).filter(n => n.endsWith('.js')).map(n => ordner + '/' + n)), 'tools/schnappschuss.js'];
+  const dateien = [...['tests/e2e', 'tests/e2e/fassung', 'tests/e2e/laden'].flatMap(ordner => liste(ordner).filter(n => n.endsWith('.js')).map(n => ordner + '/' + n)), 'tools/schnappschuss.js'];
   const funde = [];
   for (const datei of dateien) {
     const code = lies(datei).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\[\s\S])*`/g, leer);

@@ -117,19 +117,15 @@ test('Brunnendach: zwei gedrehte Hälften decken den Marktbrunnen in einem Zeich
   nah(max(1), .841 + 4.35, .02, 'First'); assert.ok(min(1) > .841 + 2.6, 'über der Welle');
 });
 
-test('Bachsteine: Normalen vollständig, Maße und Budget eingehalten', async () => {
-  const { page, protokoll } = spiel;
-  const { steine, sparsam } = await page.evaluate(() => ({ steine: jettenburg.bachsteine(), sparsam: jettenburg.fassung().sparsam }));
-  assert.equal(steine.length, 6, 'drei große und drei kleine Formen');
-  for (const [i, s] of steine.entries()) {
-    const gross = i < 3, name = (gross ? 'großer' : 'kleiner') + ' Stein ' + (i % 3 + 1);
-    assert.equal(s.dreiecke, gross ? (sparsam ? 80 : 180) : (sparsam ? 20 : 80), name + ': Dreiecke');
-    assert.ok(Math.abs(s.normaleMin - 1) <= .001 && Math.abs(s.normaleMax - 1) <= .001, name + ': Normalen der Länge 1, sind ' + s.normaleMin + ' bis ' + s.normaleMax);
-    assert.ok(s.radiusMin >= .7 && s.radiusMax <= 1.3, name + ': Radien ' + s.radiusMin + ' bis ' + s.radiusMax);
-    assert.equal(s.sicht, gross ? 120 : 45, name + ': Sichtweite');
-  }
-  assert.deepEqual(protokoll.fehler, []);
-});
+// Was ein Teil des Dorfs in der betretenen Szene zeigt, prüft seine eigene Datei in tests/e2e/laden/: `name` und `pruefe(spiel)`.
+// Am Ende dieser Datei gerieten gleichzeitige Pull Requests in Konflikt.
+for (const datei of fs.readdirSync(path.join(__dirname, 'laden')).sort()) {
+  const { name, pruefe } = require(path.join(__dirname, 'laden', datei));
+  test(name, async () => {
+    await pruefe(spiel);
+    assert.deepEqual(spiel.protokoll.fehler, []);
+  });
+}
 
 test('Laufbrunnen: Wellen laufen vom Auftreffpunkt des Strahls aus und halten bei Pause an', async () => {
   const { page, protokoll } = spiel;
@@ -167,55 +163,6 @@ test('Laufbrunnen: Wellen laufen vom Auftreffpunkt des Strahls aus und halten be
   assert.deepEqual(nachher, vorher, 'bei Pause steht das Wasser');
   await page.click('#start');
   await page.waitForFunction(() => jettenburg.zustand().playing);
-  assert.deepEqual(protokoll.fehler, []);
-});
-
-test('Ein Tuch über dem Brot: der Saum weht, die Bindungen halten, reduzierte Bewegung und Pause beruhigen ihn', async () => {
-  const { page, protokoll } = spiel;
-  const vorher = await spiel.zustand();
-  await page.evaluate(() => jettenburg.versetze({ x: -45.9, z: -16.3, yaw: -.965, pitch: .3 }));
-  // Schreibt mit, ein Eintrag je Bild, `sekunden` Spielzeit lang. Mit `genug` endet die Aufnahme, sobald die Saummitte so weit gewandert ist.
-  const schreibeMit = (sekunden, genug = Infinity) => page.evaluate(([dauer, weg]) => new Promise(fertig => {
-    const ab = jettenburg.zustand().sceneTime, reihe = [];
-    const weit = () => reihe.some(r => Math.hypot(...r.saum.map((w, i) => w - reihe.at(-1).saum[i])) >= weg);
-    const schau = () => {
-      reihe.push(jettenburg.markttuch());
-      if (jettenburg.zustand().sceneTime - ab < dauer && !weit()) requestAnimationFrame(schau); else fertig(reihe);
-    };
-    requestAnimationFrame(schau);
-  }), [sekunden, genug]);
-  const weite = punkte => Math.max(...punkte.flatMap(a => punkte.map(b => Math.hypot(...a.map((w, i) => w - b[i])))));
-  try {
-    // Erst zwei Bilder am neuen Ort, damit die Böe nach der Entfernung wirkt.
-    await schreibeMit(.2);
-    const reihe = await schreibeMit(7);
-    assert.equal(reihe[0].tuecher, 1, 'nur der Brotstand hat das neue Tuch');
-    assert.equal(reihe[0].dreiecke, (await page.evaluate(() => jettenburg.fassung().sparsam)) ? 924 : 2904);
-    assert.ok(weite(reihe.map(r => r.saum)) >= .05, 'die Saummitte bewegt sich: ' + weite(reihe.map(r => r.saum)));
-    for (const i of [0, 1]) assert.ok(weite(reihe.map(r => r.bindungen[i])) < .001, 'Bindung ' + i + ' hält');
-
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await schreibeMit(.2);
-    const ruhig = await schreibeMit(1.5);
-    assert.equal(weite(ruhig.map(r => r.saum)), 0, 'reduzierte Bewegung: der Saum steht');
-    assert.ok(Math.abs(ruhig[0].saum[0] + 46.89) < .03, 'er hängt vor den Laternen: ' + ruhig[0].saum);
-    await page.emulateMedia({ reducedMotion: null });
-    assert.ok(weite((await schreibeMit(7, .05)).map(r => r.saum)) >= .05, 'danach weht er wieder');
-
-    await spiel.pausieren();
-    const [a, b] = await page.evaluate(() => new Promise(fertig => {
-      const a = jettenburg.markttuch();
-      let bilder = 6;
-      const schau = () => --bilder ? requestAnimationFrame(schau) : fertig([a, jettenburg.markttuch()]);
-      requestAnimationFrame(schau);
-    }));
-    assert.deepEqual(b, a, 'bei Pause steht das Tuch');
-    await page.click('#start');
-    await page.waitForFunction(() => jettenburg.zustand().playing);
-  } finally {
-    await page.emulateMedia({ reducedMotion: null });
-    await page.evaluate(o => jettenburg.versetze(o), vorher.spieler);
-  }
   assert.deepEqual(protokoll.fehler, []);
 });
 
