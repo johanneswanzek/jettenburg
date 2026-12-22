@@ -86,21 +86,7 @@ function journal(){
 $('log').onclick=journal;
 // Hard geometry remains solid. A resident may sidestep or pass without turning the player into a captive.
 function walkStep(dx,dz){
- const open=(x,z)=>x>-224&&x<228&&z>-184&&z<347&&!intersects(x,z,.285);
+ const open=(x,z)=>inDerWelt(x,z)&&!intersects(x,z,.285);
  const free=(x,z)=>open(x,z)&&!passantImWeg(x,z)&&!villagers.some(v=>dist(x-v.root.position.x,z-v.root.position.z)<.468);
- let x=player.x,z=player.z;
- if(!dx&&!dz)return;
- let tx=x+dx,tz=z+dz;
- if(!open(tx,tz)){
-  if(open(tx,z))tz=z;
-  else if(open(x,tz))tx=x;
-  else return
- }
- if(free(tx,tz)){player.x=tx;player.z=tz;return}
- // Prefer a tangential step. At a wall, in a crowd, or if already overlapping, allow escape.
- for(let sign of [1,-1]){
-  let u=x+.79*(tx-x)-.57*sign*(tz-z),v=z+.79*(tz-z)+.57*sign*(tx-x);
-  if(free(u,v)){player.x=u;player.z=v;return}
- }
- player.x=tx;player.z=tz
+ [player.x,player.z]=schritt(player.x,player.z,dx,dz,open,free)
 }

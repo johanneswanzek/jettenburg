@@ -9,7 +9,7 @@ Jettenburg ist eine statische Seite ohne Build-Schritt. `index.html` lädt three
 ```
 vendor/three.min.js
 data/dorf.js  data/kataster.js
-src/lichtstimmung.js
+src/kollision.js  src/lichtstimmung.js
 src/welt.js
 data/formen.js  data/werkstuecke.js   src/details.js
 data/hand.js  data/koepfe.js   src/mimik.js  src/leben.js  src/licht.js
@@ -23,6 +23,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 
 | Datei | Aufgabe | Wichtige Namen |
 |---|---|---|
+| `kollision.js` | Kollision als reine Funktionen ohne DOM und three.js (auch im Unit-Test geladen): Weltgrenzen, Häuser, gedrehte Rechtecke, Schritt der Spielfigur | `GRENZEN` `inDerWelt` `baueHausTest` `trifftRechteck` `trifft` `schritt` |
 | `lichtstimmung.js` | Lichtstimmungen als reine Daten, ohne DOM und three.js (auch im Unit-Test geladen) | `STIMMUNGEN` `stimmungAus` |
 | `welt.js` | Fundament: Kurzformen, Zufall, Szene, Licht, Texturen, Instanz-Zeichnen, Kollision, Gelände, Boden, Markt, Bewuchs | `T` `$` `V` `C` `rand` `tex` `file` `draw` `box` `here` `flush` `block` `intersects` `H` `onRoad` |
 | `details.js` | Gegenstände aus `MODELS` (Fass, Korb, Leiter), Werkstücke aus `WERKSTUECKE` in eigenen Metern, Atmosphäre, Feinschliff | `obj` `werkstueck` `objects` `details` `atmosphere` |
@@ -61,7 +62,7 @@ Die [Werkstatt](../werkstatt/README.md) erzeugt alle acht Dateien aus dem Textbu
 - **Koordinaten**: X nach Osten, Z nach Süden, Y nach oben, Einheit Meter. Ursprung bei 9,1264° Ost und 48,502° Nord. Die Geländehöhe liefert `H(x, z)`. Begehbar ist der Bereich −224 < x < 228 und −184 < z < 347.
 - **Zufall mit festem Startwert**: `rand()` in `welt.js` erzeugt bei jedem Start dieselbe Folge. Die Reihenfolge der Aufrufe bestimmt das Aussehen des ganzen Dorfs. Wer beim Aufbau einen `rand()`-Aufruf einfügt, verschiebt alles, was danach entsteht. Neue Inhalte bringen deshalb einen eigenen kleinen Generator mit (Beispiel am Anfang von `bewohner.js`) oder rechnen mit festen Formeln.
 - **Zeichnen in Stapeln**: `draw`, `box`, `pole` und `beam` sammeln Instanzen je Geometrie und Material. `flush()` macht daraus wenige Draw Calls. Einzelne `Mesh`-Objekte nur, wo sich etwas bewegt.
-- **Kollision**: `block()` meldet ein Hindernis an, `intersects(x, z, radius)` prüft dagegen und gegen die Häuser (`hausTest`).
+- **Kollision**: `block()` meldet ein Hindernis an, `intersects(x, z, radius)` prüft dagegen und gegen die Häuser (`hausTest`). Entschieden wird die Kollision in `src/kollision.js`, `intersects()` und `walkStep()` reichen nur durch.
 - **Assets**: Texturen lädt `tex('name')`, Klänge `sound('name')` und `effect('name')`. Den Ordner ergänzt `file()` nach Dateityp. Das Einzeldatei-Paket der Werkstatt (`window.bundle`) schlägt weiter über den bloßen Dateinamen nach.
 - **Stimmen bei Bedarf**: Beim Betreten lädt `unlock()` nur Schritte, Rufe, Glocke, Holz und die Zeile, auf die der Auftrag wartet. Die übrigen Stimmen holt `hole('v'+i)` erst, wenn der Spieler vor einer Person steht, die Auftragsstufe wechselt oder in der Nähe ein Zwiegespräch bevorsteht, spätestens beim Sprechen. Der Text erscheint immer sofort, ein verspäteter Ton setzt ein, solange seine Zeile noch läuft.
 - **Leistungsstufen**: `small` gilt für Handys und Rechner mit wenig Kernen und senkt Details. `adapt()` regelt die Auflösung nach der Bildrate. Jede neue Schönheit braucht eine sparsame Fassung für `small`.
@@ -95,7 +96,7 @@ So greift es ineinander: Welche Person in welcher Stufe welche Zeile spricht und
 **Bekannte Schulden**, jeweils als Issue erfasst:
 
 - Gespräche laufen aus der Tabelle, Stationen (`errands`) und Lohntexte (`questNotice()`) noch nicht (Ziel Z-3).
-- Spiellogik hängt an Renderer und DOM und ist deshalb nur im Browser testbar (Ziel Z-1).
+- Kollision, Gesprächsregel und Spielstand sind ohne Browser testbar. Die Wegfindung der Bewohner (`bereiteWege()`), die Stationen und die Anmeldung der Hindernisse (`block()`) hängen noch an Renderer und DOM (Ziel Z-1).
 - three.js r160 wird als klassisches Skript geladen. Diese Bauform ist abgekündigt.
 
 ## Licht
@@ -152,6 +153,7 @@ Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg`
 - `stelleVorPerson(i)`, `stelleVorStation()`: stellen die Figur vor eine Person oder die nächste offene Station. `offeneStationen()`, `stationBereit()`: Stand der Stationen.
 - `benutze()`: wie die Aktionstaste. `ueberspringe()`: beendet Vertonung und Kamerafahrt. `gespraech()`: Gesprächsstand.
 - `auftraege()`: Aufgabentexte, Personen, Kapitel und Stationen je Stufe. `stationenSichtbar()`: Sichtbarkeit der Werkstücke.
+- `erreichbar()`: Flutfüllung vom Startpunkt aus. Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.
 - `orte()`: Sehenswürdigkeiten mit Ort und Hindernis-Prüfung. `besuche(i)`: springt zu einem Ort. `foto(an)`: Fotomodus. `statistik()`: ob Statisten angelegt sind.
 - `laufwasser()`: Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
 - `standSchluessel()`, `standWelt()`: Schlüssel und Weltangaben des Spielstands. `tonspuren()`: die Audioelemente.

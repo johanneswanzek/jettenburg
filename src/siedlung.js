@@ -1,32 +1,7 @@
 'use strict';
 // X nach Osten, Z nach Süden, Y Höhe. Die fünf fotografisch modellierten Häuser haben eigene Kollisionen.
 const einzelbau=new Set([35404726,35404730,35404731,35538707,76765563]);
-const grundrisse=new Map(),bauteile=[];
-function raster(x,z){return Math.floor(x/16)*1024+Math.floor(z/16)}
-for(const [id,,,p] of KAT.buildings){
- if(einzelbau.has(id))continue;
- const xs=p.map(a=>a[0]),zs=p.map(a=>a[1]);
- for(let x=Math.min(...xs)-4;x<=Math.max(...xs)+20;x+=16)
-  for(let z=Math.min(...zs)-4;z<=Math.max(...zs)+20;z+=16){
-   let key=raster(x,z);if(!grundrisse.has(key))grundrisse.set(key,[]);
-   grundrisse.get(key).push(p)
-  }
-}
-function hausTest(x,z,r=.3,ignore=null){
- let list=grundrisse.get(raster(x,z));if(!list)return false;
- for(const p of list){
-  if(p===ignore)continue;
-  let inside=false;
-  for(let i=0,j=p.length-1;i<p.length;j=i++){
-   let a=p[j][0],b=p[j][1],u=p[i][0],v=p[i][1],dx=u-a,dz=v-b;
-   if((b>z)!=(v>z)&&x<a+(z-b)*dx/dz)inside=!inside;
-   const f=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1);
-   if((x-a-dx*f)**2+(z-b-dz*f)**2<r*r)return true
-  }
-  if(inside)return true
- }
- return false
-}
+const bauteile=[],hausTest=baueHausTest(KAT.buildings,einzelbau);
 function siedlung(){
  const saved=seed,tiles=new Map(),materials=new Map();
  function put(mat,tint,a,b,c){
