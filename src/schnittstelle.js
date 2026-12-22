@@ -12,6 +12,11 @@ window.jettenburg={
   schwalben:()=>({schrecks:schwalbenSchrecks,beginn:schwalbenBeginn}),
   personen:()=>villagers.map(v=>({i:v.i,name:v.name,x:v.root.position.x,z:v.root.position.z})),
   nah:()=>near?{i:near.i,name:near.name,aktion:near.action||null,erledigt:!!near.done}:null,
+  // Lichtsaum in den Augen der Person, wie er zuletzt gezeichnet wurde.
+  augenlicht:i=>{
+    const m=villagers[i]?.eyes[0].userData.augenlicht;
+    return m?{x:m.reflex.x,y:m.reflex.y,gewicht:m.reflex.z,blick:m.gaze.toArray(),abstand:m.abstand}:null;
+  },
   stelleVorPerson:i=>{
     // Die Bewohner gehen umher. Der Standpunkt liegt auf der Seite, die am weitesten von den übrigen entfernt ist.
     const p=villagers[i].root.position;let bester=null;

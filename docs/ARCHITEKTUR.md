@@ -12,7 +12,7 @@ data/dorf.js  data/kataster.js
 src/kollision.js  src/lichtstimmung.js  src/luft.js
 src/welt.js
 data/formen.js  data/werkstuecke.js   src/details.js
-data/hand.js  data/koepfe.js   src/mimik.js  src/webtakt.js  src/leben.js  src/licht.js
+data/hand.js  data/koepfe.js   src/augenlicht.js  src/mimik.js  src/webtakt.js  src/leben.js  src/licht.js
 src/fassade.js  src/ort.js  src/siedlung.js  src/schwalbenflug.js  src/alltag.js
 data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/bewohner.js
 src/auftragsdaten.js  src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js  src/schnittstelle.js
@@ -28,6 +28,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `luft.js` | Dunst nach Blickrichtung und Tonwertkurve: ersetzt Shader-Bausteine von three.js, muss vor dem ersten Material laufen | `LUFTFARBE` |
 | `welt.js` | Fundament: Kurzformen, Zufall, Szene, Licht, Texturen, Instanz-Zeichnen, Kollision, Gelände, Boden, Markt, Bewuchs | `T` `$` `V` `C` `rand` `tex` `file` `draw` `box` `here` `flush` `block` `intersects` `H` `onRoad` |
 | `details.js` | Gegenstände aus `MODELS` (Fass, Korb, Leiter), Werkstücke aus `WERKSTUECKE` in eigenen Metern, Atmosphäre, Feinschliff | `obj` `werkstueck` `objects` `details` `atmosphere` |
+| `augenlicht.js` | Spiegelung des Himmels in den Augen als reine Funktionen ohne DOM und three.js (auch im Unit-Test geladen) | `himmelImAuge` `augenReflex` |
 | `mimik.js` | Köpfe, Haare, Bärte, Gesichtsformen | `besetzeKopf` |
 | `webtakt.js` | Lenes Arbeitstakt am Webstuhl als reine Funktion ohne DOM (auch im Unit-Test geladen): Fällt zwischen zwei Bildern ein Schlag? | `webtakt` |
 | `leben.js` | Die sechs sprechenden Bewohner und ihr Tagesablauf | `resident` `duty` `villagers` |
