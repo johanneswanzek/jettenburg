@@ -132,6 +132,36 @@ async function effect(n,g=.5,voice=false,pan=0){
  }
  node.start()
 }
+// Lenes Webstuhl steht hinter der Hauswand und klingt deshalb gedämpft und immer vom selben Ort.
+// Der eigene kleine Zufallsgenerator lässt die Folge von rand() unberührt.
+let webstuhl=null,websaat=1520;
+const webzufall=()=>((websaat=Math.imul(websaat,1664525)+1013904223>>>0)/4294967296);
+function webklang(art,verzug=0){
+ const x=-19.2,z=-31.6,laut=$('ambient').value*.0022*clamp(1-dist(player.x-x,player.z-z)/12,0,1)**1.4;
+ if(!context||silent||!laut)return;
+ if(!webstuhl){
+  const wand=context.createBiquadFilter(),rauschen=context.createBuffer(1,Math.floor(context.sampleRate*.3),context.sampleRate),c=rauschen.getChannelData(0);
+  wand.frequency.value=2600;wand.connect(bus);
+  for(let k=0;k<c.length;k++)c[k]=2*webzufall()-1;
+  webstuhl={wand,rauschen}
+ }
+ const ab=context.currentTime+verzug,hoehe=.96+.08*webzufall(),pegel=laut*(.85+.3*webzufall()),pan=context.createStereoPanner?.(),ziel=pan||webstuhl.wand;
+ if(pan){pan.pan.value=anglePan(x,z);pan.connect(webstuhl.wand)}
+ // Jede Quelle endet mit ihrer Hüllkurve, damit sich keine Knoten ansammeln. klang ist der Ausgang der Quelle, etwa hinter einem Filter.
+ const spiele=(quelle,dauer,klang=quelle)=>{const h=context.createGain();klang.connect(h);h.connect(ziel);quelle.start(ab);quelle.stop(ab+dauer);return h.gain};
+ const rausche=()=>{const q=context.createBufferSource();q.buffer=webstuhl.rauschen;q.playbackRate.value=hoehe;return q};
+ const schwinge=(hz,g,dauer)=>{
+  const o=context.createOscillator();o.frequency.value=hz*hoehe;
+  const h=spiele(o,dauer);h.setValueAtTime(g,ab);h.exponentialRampToValueAtTime(g*.001,ab+dauer)
+ };
+ if(art==='faden'){
+  const q=rausche(),band=context.createBiquadFilter();band.type='bandpass';band.frequency.value=1900*hoehe;q.connect(band);
+  const h=spiele(q,.28,band);h.setValueAtTime(0,ab);h.linearRampToValueAtTime(pegel*.5,ab+.12);h.linearRampToValueAtTime(0,ab+.28)
+ }else if(art==='klack'){
+  schwinge(172,pegel*.6,.11);schwinge(318,pegel*.4,.11);
+  const h=spiele(rausche(),.006);h.setValueAtTime(pegel*.5,ab);h.linearRampToValueAtTime(0,ab+.006)
+ }else schwinge(910,pegel*.45,.035)
+}
 let roundSound=0;
 function articulation(dt){
  let aim=0,lip=0;
