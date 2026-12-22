@@ -211,6 +211,20 @@ test('Prüfer: Ein freigegebener PR, der sich nicht mergen lässt, löst keine K
   erwarte(await p('lauf start'), 0, new RegExp('DEIN AUFTRAG: PR #' + weiter.nummer));
 }));
 
+test('Prüfer: Ein freigegebener PR ohne Gegenlesung hält die Sitzung nicht in einer Schleife', () => mitWelt(async ({ a, kopie, agent }) => {
+  const prs = [1, 2].map(i => a.neuerPr({ ki: 'claude', labels: ['ki:claude', 'review:claude'], dateien: ['src/p' + i + '.js'] })), k = kopie(), p = args => agent(args, { kopie: k, lauf: 'lauf-p' });
+  a.setzeSperre('claude', { lauf: 'lauf-plan', vorMinuten: 1 });
+  const geprueft = [];
+  for (const _ of prs) {
+    const start = await p('lauf start'), pr = prs.find(x => start.stdout.includes('DEIN AUFTRAG: PR #' + x.nummer));
+    geprueft.push(pr.nummer);
+    erwarte(await p(['pr', 'urteil', pr.nummer, '--freigabe', '--stand', pr.sha, '--text', 'Gut']), 0);
+    const schluss = await p('lauf ende');
+    assert.equal(/Weiter in dieser Sitzung/.test(schluss.stdout), geprueft.length === 1, schluss.stdout);
+  }
+  assert.equal(new Set(geprueft).size, 2, 'jeder PR genau einmal');
+}));
+
 test('Prüfer: Höchstens parallel.pruefer gleichzeitig, die Anmeldung stößt dann niemanden an, und einer nimmt nacheinander mehrere PRs', () => mitWelt(async ({ a, kopie, agent }) => {
   const prs = [1, 2].map(i => angemeldeterPr(a, 'src/p' + i + '.js')), k = mitParallel(kopie(), { pruefer: 1 }), p = args => agent(args, { kopie: k, lauf: 'lauf-p' });
   const melde = async nummer => (await agent(['pr', 'anmelden', nummer], { kopie: k, lauf: 'lauf-u', rolle: 'umsetzung' })).stdout;

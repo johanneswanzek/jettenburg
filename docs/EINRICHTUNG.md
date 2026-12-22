@@ -65,7 +65,7 @@ Ablauf
 0. Liegt das Repo nicht im Arbeitsverzeichnis oder fehlt dort tools/agent.js: Sitzung sofort und still beenden. Nichts ändern, nichts anstoßen.
 1. Lies vorher nichts. Starte mit: node tools/agent.js lauf start --ki claude --rolle leitung
    Zeitlimit des Aufrufs auf 10 Minuten setzen. Exit 3 (kein Pull Request frei oder genug Prüfer, und geplant wird schon) oder Exit 4 (Pause): Sitzung sofort beenden, nichts ändern, nichts anstoßen.
-2. Die Ausgabe enthält die Anleitung deiner Rolle (docs/rollen/leitung.md) und deinen Auftrag: einen Pull Request prüfen oder planen. Folge ihr bis lauf ende und stoße danach genau das an, was lauf ende nennt (fire_trigger, Kennungen unten).
+2. Die Ausgabe enthält die Anleitung deiner Rolle (docs/rollen/leitung.md) und deinen Auftrag: einen Pull Request prüfen oder planen. Folge ihr bis lauf ende. Nennt es „Weiter in dieser Sitzung“, führe den Befehl aus. Sonst stoße genau das an, was es nennt (fire_trigger, Kennungen unten).
 3. Benachrichtige den Eigentümer nur, wenn er etwas entscheiden oder tun muss.
 
 Freigaben des Eigentümers (Johannes, GitHub johanneswanzek) für diese Läufe

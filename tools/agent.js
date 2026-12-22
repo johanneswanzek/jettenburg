@@ -243,7 +243,8 @@ async function pruefungStart(ki, lauf, planung) {
     if (lage.pruefungLuecke) ende(3, 'Wer welchen PR prüft, ließ sich nicht lesen. Es wird nichts vergeben. Diesen Lauf sofort beenden.');
     if (!L.prueferPlatz(lage, konfig, lauf)) return false;
     // Ungeprüfte zuerst: Ein freigegebener PR, der noch nicht mergebar ist, käme sonst immer wieder zum selben Prüfer zurück.
-    const offen = liste.filter(e => L.PRUEF_ARTEN.includes(e.art) && !gescheitert.has(e.ziel)).sort((x, y) => (x.art === 'mergen') - (y.art === 'mergen')), schritt = offen[0];
+    const frei = e => !!lage.prs.find(p => p.nummer === e.ziel).freigegeben;
+    const offen = liste.filter(e => L.PRUEF_ARTEN.includes(e.art) && !gescheitert.has(e.ziel)).sort((x, y) => frei(x) - frei(y)), schritt = offen[0];
     if (!schritt) return false;
     // Ein freigegebener PR, der sich noch nicht mergen lässt, verdrängt keine fällige Planung. Der Planer holt für ihn einen Prüfer.
     if (planung !== 'aktiv' && offen.every(e => e.art === 'mergen') && liste.some(e => PLANUNG.includes(e.art))) return false;
@@ -482,8 +483,9 @@ async function laufEnde() {
   // Der eigene PR und freigegebene, die sich noch nicht mergen lassen, zählen nie: Sonst stießen sich Läufe ohne Ende an. Sie holt der stündliche Takt.
   const schritte = L.empfehlungen({ ...lage, pruefung: null, plant: false }, ki, konfig, 'leitung', Infinity);
   // Wer seinen PR ohne eigenes Urteil offen zurücklässt, stößt niemanden an. Der nächste Lauf bekäme denselben PR.
-  if (geprueft_ && geurteilt !== geprueft_ && schritte.some(e => L.PRUEF_ARTEN.includes(e.art) && e.ziel === geprueft_)) return;
-  const liegt = !L.prueferPlatz(lage, konfig) ? [] : schritte.filter(e => e.art === 'review' && e.ziel !== geprueft_ && (geprueft_ || lage.prs.find(p => p.nummer === e.ziel).reviewSeitStunden * 60 >= 5));
+  const prVon = nummer => lage.prs.find(p => p.nummer === nummer);
+  if (geprueft_ && geurteilt !== geprueft_ && !prVon(geprueft_)?.freigegeben && schritte.some(e => L.PRUEF_ARTEN.includes(e.art) && e.ziel === geprueft_)) return;
+  const liegt = !L.prueferPlatz(lage, konfig) ? [] : schritte.filter(e => e.art === 'review' && e.ziel !== geprueft_ && (geprueft_ ? !prVon(e.ziel).freigegeben : prVon(e.ziel).reviewSeitStunden * 60 >= 5));
   if (geprueft_ && liegt.length) return console.log('Weiter in dieser Sitzung: node tools/agent.js lauf start --rolle leitung (ohne Prüfer: ' + liegt.map(e => '#' + e.ziel).join(', ') + '). Für den nächsten PR niemanden anstoßen.');
   // Prüfer planen nicht. Steht Planung an und niemand plant, holt der Prüfer die Leitung, der Planer selbst nie.
   // Wartet noch ein PR auf seine Prüfung, bekäme der neue Lauf ihn statt der Planung, und die Anstöße hörten nicht auf.

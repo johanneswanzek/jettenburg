@@ -238,8 +238,9 @@ test('Prüfung ohne Wartezeit, ChatGPT gestaltet (E-014, E-016, E-017): Stellgr�
 
 test('Doku nennt die Stellgrößen für mehrere Umsetzer', () => {
   const { parallel } = JSON.parse(lies('tools/agent.config.json')), regeln = lies('docs/ZUSAMMENARBEIT.md'), einrichtung = lies('docs/EINRICHTUNG.md');
-  for (const name of ['umsetzer', 'antwortMinuten']) assert.match(einrichtung, new RegExp('^\\| `parallel\\.' + name + '` \\| ' + parallel[name] + ' \\|', 'm'), name);
+  for (const name of ['umsetzer', 'pruefer', 'antwortMinuten']) assert.match(einrichtung, new RegExp('^\\| `parallel\\.' + name + '` \\| ' + parallel[name] + ' \\|', 'm'), name);
   assert.ok(regeln.includes('Höchstens ' + parallel.umsetzer + ' bauen gleichzeitig'), 'docs/ZUSAMMENARBEIT.md: Obergrenze');
+  assert.ok(regeln.includes('Höchstens ' + parallel.pruefer + ' Prüfer arbeiten gleichzeitig'), 'docs/ZUSAMMENARBEIT.md: Prüfer');
   assert.ok(regeln.includes(parallel.antwortMinuten + ' Minuten lang Änderungswünsche'), 'docs/ZUSAMMENARBEIT.md: Frist');
   assert.ok(lies('README.md').includes('bis zu ' + parallel.umsetzer + ' gleichzeitig'), 'README.md');
 });

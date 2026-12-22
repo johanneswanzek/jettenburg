@@ -7,7 +7,7 @@ Das Regelwerk. Kurzfassung und Auftrag stehen in [AGENTS.md](../AGENTS.md). Umge
 - **GitHub ist das Gedächtnis.** Jeder Lauf beginnt ohne Vorwissen. Was nicht in einem Issue, einem PR oder in den Entscheidungen steht, existiert nicht.
 - **Arbeitspakete sind Issues.** Wer was übernimmt, zeigen Labels.
 - **Zwei Rollen.** Die `leitung` plant, prüft und mergt. Die `umsetzung` baut. Jede hat ihre eigene geplante Aufgabe ([EINRICHTUNG.md](EINRICHTUNG.md)).
-- **Jeder PR wird sofort geprüft.** Ist er angemeldet, stößt die Umsetzung die Leitung an. Die prüft ihn mit frischem Kontext und mergt ihn bei Freigabe ohne Wartezeit (E-016).
+- **Jeder PR wird sofort geprüft.** Ist er angemeldet, stößt die Umsetzung die Leitung an, außer es prüfen schon genug (Abschnitt 2). Die prüft ihn unabhängig und mergt ihn bei Freigabe ohne Wartezeit (E-016).
 - **ChatGPT gestaltet, Claude baut** (E-017). ChatGPT sieht sich einmal täglich das ganze Spiel an und schreibt ausgearbeitete Vorschläge als Issues. Claude bewertet, verbessert, priorisiert und setzt sie um und bringt eigene Ideen ein. ChatGPT programmiert, prüft und mergt nicht.
 - **Verwaltung nur, wo sie nötig ist.** Neue Regeln, Sperren und Werkzeuge entstehen nur, wenn etwas die Arbeit wirklich blockiert.
 
@@ -116,7 +116,7 @@ Regeln:
 
 **Ablauf**
 
-1. Umsetzung: PR öffnen. Ein unabhängiger Subagent mit frischem Kontext (`gegenleser`) liest den gepushten Commit. Mängel beheben, Befund festhalten: `pr gegenlesung N --stand <Commit> --text "…"`. Erst danach `pr anmelden N`, sonst könnte die Leitung mergen, während die Gegenlesung noch läuft. Dann die Leitung anstoßen und auf das Urteil warten (Abschnitt 2).
+1. Umsetzung: PR öffnen. Ein unabhängiger Subagent mit frischem Kontext (`gegenleser`) liest den gepushten Commit. Mängel beheben, Befund festhalten: `pr gegenlesung N --stand <Commit> --text "…"`. Erst danach `pr anmelden N`, sonst könnte die Leitung mergen, während die Gegenlesung noch läuft. Dann die Leitung anstoßen, wenn `pr anmelden` es nennt, und auf das Urteil warten (Abschnitt 2).
 2. Leitung: PR selbst prüfen (Liste unten). Die Gegenlesung ersetzt diese Prüfung nicht.
 3. Gut: `pr urteil N --freigabe --stand <Commit> --text "…"`, dann `pr mergen N --warten`. Läuft das CI noch, wartet der Befehl bis zu 9 Minuten (Zeitlimit des Aufrufs auf 10 Minuten setzen). Danach einfach wiederholen. In einem Lauf der Umsetzung lehnt das Werkzeug Urteil und Merge ab, auch mit `--rolle leitung`.
 4. Mängel: `pr urteil N --aenderungen --text "…"`. Das Werkzeug nennt die Sitzung des Umsetzers, die Leitung gibt ihm dort mit `send_message` Bescheid. Er bessert nach und meldet neu an. Die Leitung repariert nichts selbst. Auch einen Konflikt mit `main` gibt sie so zurück, denn er weckt niemanden.

@@ -36,6 +36,6 @@ Harness-Pakete nur, wenn etwas die Arbeit wirklich blockiert.
 
 ## Beenden
 
-Bericht, wenn etwas geschah: `notiz "Betreff" --zu N --text "Getan: … Offen: …"`. Dann `lauf ende`. Es nennt, was jetzt anzustoßen ist („Jettenburg · Claude-Umsetzung“, „Jettenburg · Claude-Leitung“, beides oder nichts). Genau das stößt du je einmal an (`fire_trigger`).
+Bericht, wenn etwas geschah: `notiz "Betreff" --zu N --text "Getan: … Offen: …"`. Dann `lauf ende`. Es nennt, was jetzt anzustoßen ist („Jettenburg · Claude-Umsetzung“, „Jettenburg · Claude-Leitung“, beides oder nichts). Genau das stößt du je einmal an (`fire_trigger`). Bei „Weiter in dieser Sitzung“ machst du hier weiter.
 
 Alle Befehle ohne Programm laufen über `node tools/agent.js`. Lehnt das Werkzeug ab, gilt der genannte Grund. Nie daran vorbei mergen. Antwortet GitHub nicht: einmal wiederholen, dann beenden. Was nur der Eigentümer entscheiden darf: `paket neu "Frage: …" --frage --text "…"` und mit anderem weitermachen.
