@@ -314,7 +314,7 @@ function pause(){
  if(!playing)return;photograph(false);playing=false;clearInput();suppressLock=true;
  if(document.pointerLockElement)document.exitPointerLock();
  for(let tr of Object.values(tracks))tr.pause();context?.suspend();
- $('hud').hidden=true;$('menu').hidden=false;$('label').textContent='Weitergehen';$('fresh').hidden=false;
+ $('hud').hidden=true;$('menu').hidden=false;$('label').textContent='Weitergehen';$('fresh').hidden=false;zeigeKapitel();
  // Without a change of its own the game does not write and hence does not look. The menu tells of a newer record all the same.
  sichern();liesStand()
 }
@@ -443,8 +443,11 @@ function setzeStand(f){
  });
  // A spot that has since been built over would hold the player captive.
  const p=f?.player;
- Object.assign(player,p&&!intersects(p.x,p.z,.285)?p:anfang)
+ Object.assign(player,p&&!intersects(p.x,p.z,.285)?p:anfang);
+ zeigeKapitel()
 }
+// Title screen and pause menu name the chapter at hand. The text node sits between the two ornamental lines.
+function zeigeKapitel(){document.querySelector('.chapter').childNodes[1].nodeValue=stage===finale?D.tasks[finale]:chapter(stage)[1]}
 // Offered in the pause menu and, with a saved game, on the title screen before the village was entered.
 function neuBeginnen(){
  const first=!started,vorhanden=liesStand();
