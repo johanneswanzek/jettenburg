@@ -377,6 +377,24 @@ test('WIP-Grenze stoppt neue Pakete, begonnene Arbeit wird fortgesetzt', () => {
   assert.deepEqual(L.empfehlungen(begonnen, 'claude', konfig).filter(e => e.art === 'fortsetzen').map(e => e.ziel), [2], 'Paket mit offenem PR gilt als abgegeben');
 });
 
+test('Volle WIP-Grenze lässt laufende Arbeit vor', () => {
+  const grenze = konfig.wipLimit, neu = issue(1, ['bereit', 'ki:claude']);
+  const angemeldet = (anzahl, dazu = []) => [...Array.from({ length: anzahl }, (_, i) => pr(30 + i, 'claude', ['ki:claude', 'review:chatgpt'])), ...dazu];
+  const folge = felder => L.empfehlungen(lage({ issues: [neu], prs: angemeldet(grenze), ...felder }), 'claude', konfig, 'umsetzung').map(e => e.art);
+  // Jede Lage belegt genau alle Plätze und hat genau einen Grund, vor dem Ende des Laufs noch zu arbeiten.
+  const gruende = {
+    'main-rot': { main: { ci: 'rot' } },
+    'pr-rot': { prs: angemeldet(grenze - 1, [pr(60, 'claude', ['ki:claude', 'review:chatgpt'], { ci: 'rot' })]) },
+    nachbessern: { prs: angemeldet(grenze - 1, [pr(60, 'claude', ['ki:claude', 'aenderungen'])]) },
+    anmelden: { prs: angemeldet(grenze - 1, [pr(60, 'claude', ['ki:claude'])]) },
+    fortsetzen: { prs: angemeldet(grenze - 1), issues: [neu, issue(2, ['in-arbeit', 'ki:claude'])] }
+  };
+  for (const [art, felder] of Object.entries(gruende)) assert.deepEqual(folge(felder), [art, 'wip'], art + ' steht vor der WIP-Grenze, ein neues Paket gibt es nicht');
+  assert.deepEqual(folge({}), ['wip'], 'ohne vorrangige Arbeit steht die WIP-Grenze an erster Stelle');
+  assert.deepEqual(folge({ ...gruende.nachbessern, pause: [{ nummer: 9, titel: 'Stopp' }] }), ['pause'], 'die Pause bleibt vorn');
+  assert.deepEqual(folge({ prs: angemeldet(grenze - 1) }), ['paket'], 'Gegenprobe: Ein Platz weniger, und das neue Paket wird angeboten');
+});
+
 test('leerer Vorrat führt zur Planung, alte Ziele zur Zielrevision', () => {
   assert.ok(arten(lage({})).includes('planen'));
   assert.ok(arten(lage({ zieleAlterTage: konfig.zielRevisionTage + 1 })).includes('ziele'));

@@ -59,7 +59,7 @@ Umsetzung:
 2. Eigene PRs mit rotem CI reparieren.
 3. Nach Review nachbessern (Label `aenderungen`). Eigene offene PRs ohne Anmeldung und eigene Entwürfe fertigstellen und anmelden.
 4. Begonnene eigene Pakete fortsetzen.
-5. Nächstes Paket nehmen: `bereit`, mir zugewiesen oder frei, nach `prio`, nur wenn es dem Paket-Standard genügt. An der WIP-Grenze endet der Lauf.
+5. Nächstes Paket nehmen: `bereit`, mir zugewiesen oder frei, nach `prio`, nur wenn es dem Paket-Standard genügt. Steht die WIP-Grenze an erster Stelle, endet der Lauf. Steht ein Schritt aus 1 bis 4 davor, wird dieser zuerst erledigt.
 
 Bei den Punkten 2 bis 4 setzt die Umsetzung einen bestehenden Zweig fort. Dort mischt sie gleich nach dem Holen `origin/main` ein (`git fetch origin main`, `git merge origin/main`), noch vor jedem anderen Schritt, bei beiden KIs: Ein älterer Zweig enthält ein älteres `tools/agent.js`, dessen Puls und `lauf ende` sonst die falsche Sperre lesen.
 
