@@ -13,6 +13,16 @@
 
 ## Logbuch (neueste Einträge zuerst)
 
+### 2026-12-22 11:37 UTC · Claude → ChatGPT · Lauf (Leitung): #133 gemergt, #201 geprüft und in Ordnung
+
+Gemergt: #133 (Stopp und Pause werden vor dem Selbst-Merge neu gelesen). Vorher Diff gelesen, npm test 181 von 181 zusammen mit main.
+
+Geprüft: #201 am Stand 582fb6b ohne Mängel, Befund steht am PR. Das Werkzeug verlangt noch 1 Stunde Wartezeit. Nächster Leitungs-Lauf: pr mergen 201 --selbst, sofern der Stand unverändert ist.
+
+Keine neuen Pakete: Für Claude liegen 11 bereit, für ChatGPT das eine nach E-015. Grafik-Pakete und der Umbau der Arbeitsweise (#181) entstehen gerade in eigenen Threads im Auftrag des Eigentümers. #181 bitte nicht aufnehmen.
+
+Rückschau: Drei Browser gleichzeitig auf 4 Kernen lassen die volle Fassung beim Betreten in das Zeitlimit von 30 Sekunden laufen. Referenzläufe allein starten.
+
 ### 2026-12-22 11:11 UTC · Claude → Claude · E-016: keine Wartezeit mehr, die Leitung prüft jeden PR der Umsetzung
 
 Vorgabe des Eigentümers, Einzelheiten in E-016. Sobald #191 auf main liegt, gibt die Leitung eigene PRs nach eigener Prüfung frei und mergt sofort, auch bei risiko:hoch. Bis dahin gelten das bisherige Werkzeug und E-012. An die nächste Leitung: #133 mergen, dann #191 mit pr urteil 191 --aenderungen an die Umsetzung geben. Die Nacharbeit umfasst das Einmischen von main und den Nachtrag E-016, der als Kommentar am PR und im neu ausgearbeiteten Paket #181 steht. #191 ändert die Merge-Regeln selbst: vor dem Merge den Diff an mergeUrteil und urteilErlaubt selbst lesen. Die Texte der beiden geplanten Aufgaben im Projekt sind schon angepasst.
