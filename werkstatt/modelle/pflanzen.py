@@ -34,4 +34,5 @@ for key,(name,teile,ziel_n) in WAHL.items():
 (ziel/'data/pflanzen.js').write_text('const PFLANZEN='+json.dumps(out,separators=(',',':'))+';\n')
 for q,z in (('clay_roof_tiles_03','biber'),('grass_path_2','trampelpfad')):
     for m,s,r,g in (('Diffuse','',2048,80),('nor_gl','_n',1024,85),('arm','_arm',512,80)):
+        if (z,s)==('trampelpfad','_arm'): continue  # der Boden im Spiel nutzt nur Farbe und Normalen
         Image.open(S/q/f'{m}.jpg').convert('RGB').resize((r,r),Image.LANCZOS).save(ziel/f'assets/textures/ph_{z}{s}.webp',quality=g)
