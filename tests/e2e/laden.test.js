@@ -259,11 +259,11 @@ test('Testschnittstelle liefert einfache Daten', async () => {
   assert.ok(lene.gewichte.every(g => g >= 0 && g <= 1) && Math.min(...lene.gewichte) === 0, 'nur eine Seite wirkt: ' + lene.gewichte);
   try {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    // Über eine ganze Wendung hinweg, in jedem Bild.
+    // Nach dem Spulen dreht sie sich wieder. Die Spielfigur bleibt in jedem Bild neben ihr.
     await spiel.spule(46);
     const groesstes = await page.evaluate(() => new Promise(fertig => {
       let max = 0, bilder = 0;
-      const bild = () => { max = Math.max(max, ...jettenburg.saum(5).gewichte); ++bilder < 40 ? requestAnimationFrame(bild) : fertig(max); };
+      const bild = () => { const { x, z, gewichte } = jettenburg.saum(5); jettenburg.versetze({ x: x + 3, z }); max = Math.max(max, ...gewichte); ++bilder < 40 ? requestAnimationFrame(bild) : fertig(max); };
       requestAnimationFrame(bild);
     }));
     assert.equal(groesstes, 0, 'reduzierte Bewegung');
