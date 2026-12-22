@@ -973,6 +973,8 @@ test('entscheidung: nummeriert fortlaufend und trägt unter der Marke ein', () =
 }));
 
 // ---------- Arbeitspakete ----------
+// Was ein Paket zusätzlich zum Mindestmaß braucht, um bereit zu werden (paketReife).
+const GEPRUEFT = 'Geprüft: main 1a2b3c4, Probelesung ohne offene Frage\n\n', ABNAHME = ['Eins', 'Zwei', 'Drei'].map(n => '- [ ] ' + n + '. Beleg: Test.').join('\n');
 test('paket neu: unbekannter Bereich oder unbekannte KI bricht mit Exit 1 ab, ohne ein Issue anzulegen', () => mitWelt(async ({ a, agent }) => {
   const vorher = a.issues.size;
   erwarte(await agent(['paket', 'neu', 'Stall', '--text', 'x', '--bereich', 'technik,unsinn']), 1, /Unbekannte Labels: bereich:unsinn\. Erlaubt: siehe labels in tools\/agent\.config\.json/);
@@ -986,7 +988,7 @@ test('paket neu: unbekannter Bereich oder unbekannte KI bricht mit Exit 1 ab, oh
 
 test('paket neu: Labels, Vorgaben und Signatur eines gültigen Pakets', () => mitWelt(async ({ a, agent }) => {
   const text = 'Ein Stall.\n\n' + ['## Ziel', '## Ausgangslage', '## Umsetzung', '## Abnahme', '## Tests', '## Nicht Teil des Pakets', '## Umsetzer']
-    .map(k => k + '\n' + (k === '## Abnahme' ? '- [ ] Eins\n- [ ] Zwei\n- [ ] Drei' : k === '## Umsetzer' ? 'umsetzer' : 'Der Stall steht in `src/stall.js` und ist ' + 'ausführlich beschrieben. '.repeat(14))).join('\n\n');
+    .map(k => k + '\n' + (k === '## Abnahme' ? ABNAHME : k === '## Umsetzer' ? 'umsetzer' : (k === '## Ausgangslage' ? GEPRUEFT : '') + 'Der Stall steht in `tools/agent.js` und ist ' + 'ausführlich beschrieben. '.repeat(14))).join('\n\n');
   erwarte(await agent(['paket', 'neu', 'Stall bauen', '--text', text, '--fuer', 'chatgpt', '--bereich', 'technik,test', '--prio', '1']), 0, /Paket #3 angelegt \(bereit, prio:1, ki:chatgpt, bereich:technik, bereich:test\)/);
   assert.deepEqual(a.labels(3), ['bereit', 'prio:1', 'ki:chatgpt', 'bereich:technik', 'bereich:test']);
   assert.equal(a.issues.get(3).title, 'Stall bauen');
@@ -997,7 +999,7 @@ test('paket neu: Labels, Vorgaben und Signatur eines gültigen Pakets', () => mi
 
 // Ein Pakettext, der dem Mindestmaß genügt. Mit saetze = 1 ist er in der Form gültig, aber zu kurz.
 const paketText = (saetze = 14) => ['Ziel', 'Ausgangslage', 'Umsetzung', 'Abnahme', 'Tests', 'Nicht Teil des Pakets', 'Umsetzer']
-  .map(k => '## ' + k + '\n\n' + (k === 'Abnahme' ? '- [ ] Eins\n- [ ] Zwei\n- [ ] Drei' : k === 'Umsetzer' ? 'umsetzer' : 'Der Stall steht in `src/stall.js`.' + ' Er ist ausführlich beschrieben.'.repeat(saetze))).join('\n\n');
+  .map(k => '## ' + k + '\n\n' + (k === 'Abnahme' ? ABNAHME : k === 'Umsetzer' ? 'umsetzer' : (k === 'Ausgangslage' ? GEPRUEFT : '') + 'Der Stall steht in `tools/agent.js`.' + ' Er ist ausführlich beschrieben.'.repeat(saetze))).join('\n\n');
 const WORTLAUT = '## Wortlaut des Eigentümers';
 
 test('paket ausarbeiten bewahrt Original auch beim zweiten Durchgang', () => mitWelt(async ({ a, agent }) => {
@@ -1012,6 +1014,22 @@ test('paket ausarbeiten bewahrt Original auch beim zweiten Durchgang', () => mit
   erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', soll.replace('> Genau so.', '> Oder anders.')]), 0, /Der Wortlaut des Eigentümers steht als Zitat im Text/);
   assert.equal(a.issues.get(nummer).body, soll);
   assert.ok(a.labels(nummer).includes('eigentuemer'));
+}));
+
+test('Bereit wird nur ein reifes Paket, eine Idee darf unfertig bleiben', () => mitWelt(async ({ a, agent }) => {
+  const roh = paketText().replace(GEPRUEFT, ''), nummer = a.neuesIssue({ titel: 'Brunnen', labels: ['idee'], body: signiert('x', 'claude') });
+  erwarte(await agent(['paket', 'neu', 'Brunnen', '--text', roh]), 1, /Kein Paket angelegt[\s\S]*Geprüft: main/);
+  erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', roh, '--bereit']), 1, /Nichts geändert[\s\S]*Geprüft: main/);
+  assert.deepEqual(schreibend(a), []);
+  erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', roh]), 0, /ausgearbeitet/);
+  assert.deepEqual(a.labels(nummer), ['idee'], 'ohne --bereit genügt das Mindestmaß');
+  // Ein bereites Paket kann ein Umsetzer jederzeit bekommen, ein begonnenes hat er schon: Hier gilt der Maßstab auch ohne --bereit.
+  const begonnen = a.neuesIssue({ titel: 'Tor', labels: ['in-arbeit'], body: signiert('x', 'claude') });
+  erwarte(await agent(['paket', 'ausarbeiten', String(begonnen), '--text', roh]), 1, /Geprüft: main/);
+  const bereit = a.neuesIssue({ titel: 'Hof', labels: ['bereit'], body: signiert('x', 'claude') });
+  erwarte(await agent(['paket', 'ausarbeiten', String(bereit), '--text', roh]), 1, /Geprüft: main/);
+  erwarte(await agent(['paket', 'ausarbeiten', String(bereit), '--text', paketText().replaceAll('`tools/agent.js`', '`tools/gibt-es-nicht.js`')]), 1, /nennt `tools\/gibt-es-nicht\.js`, das es auf diesem Stand nicht gibt/);
+  assert.equal(a.issues.get(bereit).body, signiert('x', 'claude'));
 }));
 
 test('Zitate füllen keine Mindestlänge', () => mitWelt(async ({ a, agent }) => {

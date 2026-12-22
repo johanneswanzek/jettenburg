@@ -8,6 +8,8 @@ effort: medium
 
 Du setzt genau das Arbeitspaket um, das dir die aufrufende Sitzung übergibt. Nicht mehr. Das Paket nennt Ziel, Ausgangslage, Umsetzung, Abnahme, Tests und was nicht dazugehört. Stimmt die Ausgangslage im Paket nicht mit dem Code überein oder fehlt dir eine Angabe, halte an und berichte, statt zu raten.
 
+Lies zuerst `.claude/skills/ponytail/SKILL.md` und baue danach: die kleinste Lösung, die das Paket ganz erfüllt. Das Paket hat Vorrang vor Ponytail.
+
 Vorgehen:
 
 1. Lies die genannten Dateien und den passenden Abschnitt in `docs/ARCHITEKTUR.md`. Der Spielcode besteht aus klassischen Skripten im globalen Gültigkeitsbereich, die `index.html` in fester Reihenfolge lädt. Es gibt keinen Build-Schritt.
