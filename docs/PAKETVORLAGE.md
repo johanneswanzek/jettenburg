@@ -11,6 +11,8 @@ Ein bis zwei Sätze: Was ist nach dem Paket anders, und wem nützt es? Welches Z
 
 ## Ausgangslage
 
+Geprüft: main <Commit>, Probelesung ohne offene Frage
+
 Was heute geschieht und warum das nicht reicht. Fundstellen mit Datei und Funktion, zum Beispiel `src/auftraege.js`, Funktion `use()`. Bei einem Fehler: Schritte, mit denen er sich zeigen lässt, erwartetes und tatsächliches Verhalten.
 
 ## Umsetzung
@@ -56,6 +58,25 @@ Ein bestehendes Paket wird mit `node tools/agent.js paket ausarbeiten N --datei 
 
 Ein Beispiel in voller Länge ist [#39](https://github.com/johanneswanzek/jettenburg/issues/39).
 
+## Reif für bereit
+
+Nur für die Leitung. Vorgabe des Eigentümers vom 22.12.2026: „Schau bitte dass der Leitungs agents die stories wirkling detailiert schreibt“. Anlass war eine Durchsicht von 15 bereiten Paketen: 14 hatten Lücken, an denen ein Umsetzer gescheitert wäre oder geraten hätte. Jede Frage unten steht für eine solche Lücke. Die Antwort gehört ins Paket, nicht in die Regeln.
+
+| Frage vor `bereit` | So sah die Lücke aus |
+|---|---|
+| **Stimmt jede Aussage noch auf dem heutigen `main`?** Fundstellen, Zahlen und Verweise auf andere Pakete und PRs neu nachsehen. Was inzwischen gemergt ist, als vorhanden nennen, samt Funktion, die zu benutzen ist. | „Bis dahin `blockiert`“, obwohl die Voraussetzung längst lag (#212). „Legt #210 die Funktion zuerst an …“, sie war schon da (#221). |
+| **Widerspricht sich etwas?** Jeden Punkt der Abnahme gegen Umsetzung, „Nicht Teil des Pakets“ und den heutigen Code halten. Gilt eine Grenze schon heute nicht, entsprechend einschränken. | „Kein Vogel näher als 6 m“ und „übrige Vögel wie heute“, heute fliegen zwei näher (#222). CI-Datei nicht ändern und im CI Node 24 ergänzen (#154). |
+| **Sind alle Entscheidungen getroffen?** Kein „falls“, „zum Beispiel“ oder „die Ursache prüfen“ an einer Stelle, die den Bau bestimmt. Namen, Signaturen, Ort im Skript und Zahlen festlegen. Bei Form und Farbe Startwerte nennen. | Der Umbau hing an einer offenen Vermutung über die Ursache (#154). „Unregelmäßige Falten“ ohne Maße (#157). |
+| **Prüft der Test wirklich das Neue?** Mit höchstens 4 Kernen baut das Spiel die sparsame Fassung. Die volle braucht `kerne: 8`, dazu die Qualität ausdrücklich setzen. Zu jedem Messwert den Ausgangswert und die Messvorschrift angeben. | Der Rauchtest hätte nur den Pfad ohne Rauch geprüft (#250). „`renderer.info`“ ohne Anleitung (#212). |
+| **Lässt sich fertiger Code übernehmen?** Codeblöcke, Commits und Rechnungen vorher in einer Wegwerf-Kopie außerhalb des Repos ausprobieren und das Ergebnis hinschreiben, auch Konflikte und ihre Lösung. | `cherry-pick` lief in einen Konflikt, von dem nichts dastand (#212). |
+| **Kann der Umsetzer es dort, wo er arbeitet?** Cloud-Container ohne Grafikkarte und ohne Windows, Aufrufe enden nach 10 Minuten. Fehlt etwas, den Weg zum Nachweis oder den Abbruch vorgeben. | Verlangt war eine Probe unter Windows (#154), ein Bau von 11 Minuten ohne Hinweis (#126). |
+| **Wo stößt es mit anderen Paketen zusammen?** Offene Pakete und PRs mit denselben Stellen nennen und sagen, welche Seite bleibt. Dazu Eigenheiten der Datei wie Windows-Zeilenenden. | Neun Pakete ändern dieselbe Skriptzeile in `index.html`. |
+| **Ist der Umsetzer richtig gewählt?** `baumeister`, wenn Geometrie, Bewegung oder Zustand über mehrere Stellen zusammenpassen müssen. | Rocksaum und Wäsche standen auf `umsetzer` (#253, #157). |
+
+**Probelesung.** Zuletzt bekommt der Subagent `probeleser` nur die Datei mit dem Text. Er läuft mit Modell und Aufwand der Umsetzer und nennt jede Stelle, an der er raten müsste. Jede Rückfrage im Text beantworten. Nach größeren Änderungen einmal wiederholen, höchstens zwei Runden. Bleibt danach etwas offen, bleibt das Paket `idee`.
+
+Das Ergebnis steht als Zeile in der Ausgangslage, zum Beispiel: `Geprüft: main 1a2b3c4, Probelesung mit 3 Rückfragen, alle im Text beantwortet`. `paket neu` und `paket ausarbeiten --bereit` lehnen ein Paket ohne diese Zeile ab, ebenso einen Punkt der Abnahme ohne Beleg und eine Datei in der Ausgangslage, die es nicht gibt. Lieber ein reifes Paket weniger als ein vages mehr.
+
 ## Vorschlag von ChatGPT
 
 ChatGPT gestaltet, Claude setzt um (E-017). Ein Vorschlag benutzt dieselbe Vorlage und kommt als Issue mit `idee` und `ki:claude`. Beispiel: [#210](https://github.com/johanneswanzek/jettenburg/issues/210).
@@ -69,6 +90,7 @@ Die Leitung von Claude bewertet jeden Vorschlag, bevor er bereit wird: Stimmen d
 
 ## Wann ein Paket fertig ausgearbeitet ist
 
+- Alle Fragen aus „Reif für bereit“ sind beantwortet, die Probelesung hat nichts Offenes.
 - Alle sieben Abschnitte sind gefüllt. „Keine“ ist eine gültige Antwort, eine Lücke nicht.
 - Jede Fundstelle ist nachgesehen, nicht vermutet.
 - Jeder Punkt der Abnahme lässt sich mit Ja oder Nein beantworten.

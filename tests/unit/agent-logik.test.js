@@ -522,6 +522,21 @@ const paket = (teile = {}, ebene = '##') => Object.entries({ ...TEILE, ...teile 
   .map(([name, inhalt]) => ebene + ' ' + name + '\n\n' + inhalt).join('\n\n');
 const luecken = text => L.paketLuecken(text, konfig);
 
+test('Reif für bereit: geprüfter Stand, Probelesung, Belege und vorhandene Dateien', () => {
+  const stand = 'Geprüft: main 1a2b3c4, Probelesung ohne offene Frage\n\n', lage = stand + TEILE.Ausgangslage;
+  const reife = (teile = {}, da = ['src/ton.js']) => L.paketReife(paket({ Ausgangslage: lage, ...teile }), konfig, d => da.includes(d));
+  assert.deepEqual(reife(), []);
+  for (const zeile of ['**Geprüft:** `main` `1a2b3c4`, Probelesung mit 2 Rückfragen, alle beantwortet', '- Geprüft: main 1a2b3c4d5e. Probelesung ohne Frage'])
+    assert.deepEqual(reife({ Ausgangslage: zeile + '\n\n' + TEILE.Ausgangslage }), [], zeile);
+  for (const zeile of ['', 'Geprüft: main 1a2b3c4', 'Geprüft: main <Commit>, Probelesung ohne offene Frage', 'Probelesung ohne offene Frage'])
+    assert.match(reife({ Ausgangslage: zeile + '\n\n' + TEILE.Ausgangslage }).join(), /^Ausgangslage nennt weder/, zeile || 'keine Zeile');
+  assert.match(reife({ Ausgangslage: TEILE.Ausgangslage, Umsetzung: stand + TEILE.Umsetzung }).join(), /^Ausgangslage nennt weder/, 'in einem anderen Abschnitt zählt die Zeile nicht');
+  assert.deepEqual(reife({ Abnahme: '- [ ] Eins. Beleg: Test.\n- [ ] Zwei.\n- [ ] Drei.\n  Belege sind zwei Bilder.' }), ['Abnahme, Punkt 2 nennt keinen Beleg (Beleg: Test, Befehl oder Bild)']);
+  assert.deepEqual(reife({}, []), ['Ausgangslage nennt `src/ton.js`, das es auf diesem Stand nicht gibt. Neue Dateien gehören in die Umsetzung']);
+  assert.deepEqual(reife({ Umsetzung: 'Neue Datei `src/neu.js`.' + FUELLE }), [], 'die Umsetzung darf neue Dateien nennen');
+  assert.equal(L.paketReife('', konfig, () => true).length, 1, 'leerer Text bricht nicht ab');
+});
+
 test('Paket-Standard: vollständiges Paket hat keine Lücke, jede Regel meldet ihre Lücke', () => {
   assert.deepEqual(luecken(paket()), []);
   assert.deepEqual(luecken(paket({}, '###')), [], 'Überschriften der Ebene 3 gelten');

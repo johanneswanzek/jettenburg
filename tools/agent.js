@@ -658,6 +658,7 @@ async function lagebild(ki, r) {
 }
 
 // ---------- Arbeitspakete ----------
+const reife = inhalt => L.paketReife(inhalt, konfig, datei => fs.existsSync(path.join(WURZEL, datei)));
 async function paketNeu(titel) {
   if (!titel) ende(1, 'Titel fehlt: paket neu "Titel" --text "…" [--fuer claude|chatgpt] [--bereich technik] [--prio 2] [--idee|--frage]');
   const ki = ich(), labels = opt.frage ? ['frage-an-eigentuemer'] : [opt.idee ? 'idee' : 'bereit', 'prio:' + (['1', '2', '3'].includes(String(opt.prio)) ? opt.prio : 2)];
@@ -670,7 +671,7 @@ async function paketNeu(titel) {
   // Ein bereites Paket muss ohne Rückfrage umsetzbar sein. Die Prüfung steht vor jedem Aufruf von GitHub: Bei Lücken entsteht nichts.
   const inhalt = text();
   if (!opt.idee && !opt.frage) {
-    const luecken = L.paketLuecken(inhalt, konfig);
+    const luecken = [...L.paketLuecken(inhalt, konfig), ...reife(inhalt)];
     if (luecken.length) ende(1, 'Kein Paket angelegt. Der Text genügt dem Paket-Standard nicht:\n' + liste(luecken) +
       '\nVorlage und Maßstab: docs/PAKETVORLAGE.md. Ein unfertiger Gedanke wird mit --idee angelegt und später mit paket ausarbeiten gefüllt.');
   }
@@ -695,7 +696,8 @@ async function paketAusarbeiten(nummer) {
   if (issue.state !== 'open') ende(1, '#' + nummer + ' ist geschlossen.');
   if (issue.pull_request) ende(1, '#' + nummer + ' ist ein Pull Request, kein Paket.');
   if (issue.user.login !== konfig.eigentuemer) ende(1, '#' + nummer + ' stammt von einem fremden Konto. Solche Issues werden nicht überschrieben. Bei Bedarf ein eigenes Paket anlegen und darauf verweisen.');
-  const neu = text(), luecken = L.paketLuecken(neu, konfig);
+  // Reif sein muss der Text, sobald ihn ein Umsetzer bekommen kann.
+  const neu = text(), luecken = [...L.paketLuecken(neu, konfig), ...(opt.bereit || labelNamen(issue).includes('bereit') ? reife(neu) : [])];
   if (luecken.length) ende(1, 'Nichts geändert. Der neue Text genügt dem Paket-Standard nicht:\n' + liste(luecken) + '\nVorlage und Maßstab: docs/PAKETVORLAGE.md.');
   // Mitgelieferte Zitate sind nicht die Arbeit der Ausarbeitung. Ohne sie muss der Text ebenso genügen.
   const eigene = L.paketLuecken(L.ohneWortlaut(neu), konfig);

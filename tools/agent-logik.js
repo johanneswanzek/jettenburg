@@ -292,6 +292,20 @@ function paketLuecken(text, konfig) {
   return luecken;
 }
 
+// Ist ein Paket reif für `bereit`? Strenger als paketLuecken und nur beim Schreiben durch die Leitung geprüft, nicht bei der Übernahme:
+// Was schon bereit ist, bleibt startbar. gibtEs(pfad) sagt, ob es die Datei im Arbeitsbaum gibt. Maßstab: docs/PAKETVORLAGE.md, „Reif für bereit“.
+const GEPRUEFT = /^[\s>*_-]*Geprüft:[*_\s]*`?main`?\s+`?[0-9a-f]{7,40}\b.*\bProbelesung\b/m;
+function paketReife(text, konfig, gibtEs) {
+  const teile = paketTeile(ohneSignatur(text), konfig), lage = teile.get('ausgangslage') || '', luecken = [];
+  if (!GEPRUEFT.test(lage)) luecken.push('Ausgangslage nennt weder den geprüften Stand noch die Probelesung. Verlangt ist eine Zeile wie „Geprüft: main 1a2b3c4, Probelesung ohne offene Frage“');
+  // Ein Punkt reicht bis zum nächsten Kästchen, der Beleg darf also in einer Folgezeile stehen.
+  const punkte = (teile.get('abnahme') || '').split(/^(?=\s*[-*]\s+\[[ xX]\]\s+\S)/m).filter(p => /^\s*[-*]\s+\[[ xX]\]/.test(p));
+  punkte.forEach((p, i) => { if (!/\bBelege?\b/.test(p)) luecken.push('Abnahme, Punkt ' + (i + 1) + ' nennt keinen Beleg (Beleg: Test, Befehl oder Bild)'); });
+  for (const datei of new Set(dateienIn(lage))) if (datei.includes('/') && !gibtEs(datei))
+    luecken.push('Ausgangslage nennt `' + datei + '`, das es auf diesem Stand nicht gibt. Neue Dateien gehören in die Umsetzung');
+  return luecken;
+}
+
 // Ein Issue, das noch zu bewerten ist: idee oder ganz ohne Zustand.
 const istVorschlag = i => i.labels.includes('idee') || !['bereit', 'in-arbeit', 'blockiert', 'frage-an-eigentuemer', 'ki-status', 'logbuch', 'pause'].some(l => i.labels.includes(l));
 
@@ -672,4 +686,4 @@ function baumWarnung({ kopf, zweig, prKopf, prZweig }) {
 
 const zeitstempel = d => d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
-module.exports = { leseAnsprueche, prZu, anspruchZustand, anspruchVerloren, lebt, moduleAus, paketModule, kollision, startbar, VORGANG_ARTEN, PRUEF_ARTEN, leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, offeneRolle, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, wortlautDesEigentuemers, ohneWortlaut, ausgearbeitet, gespraeche, istAntwort, istVorschlag, berichte, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, urteilErlaubt, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, prueferVon, stunden, prio, sauber };
+module.exports = { leseAnsprueche, prZu, anspruchZustand, anspruchVerloren, lebt, moduleAus, paketModule, kollision, startbar, VORGANG_ARTEN, PRUEF_ARTEN, leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, offeneRolle, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, paketReife, wortlautDesEigentuemers, ohneWortlaut, ausgearbeitet, gespraeche, istAntwort, istVorschlag, berichte, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, urteilErlaubt, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, prueferVon, stunden, prio, sauber };

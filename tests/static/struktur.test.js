@@ -223,6 +223,16 @@ test('Paketvorlage und Regeln nennen die Abschnitte des Paket-Standards', () => 
   for (const name of paketStandard.umsetzer) assert.ok(vorlage.includes(name), 'die Vorlage nennt den Umsetzer ' + name + ' nicht');
 });
 
+test('Die Leitung gibt nur reife Pakete frei: Maßstab, Abläufe und Probeleser passen zusammen', () => {
+  for (const datei of ['CLAUDE.md', 'docs/ZUSAMMENARBEIT.md', 'docs/EINRICHTUNG.md', '.claude/skills/lauf/SKILL.md', 'docs/PAKETVORLAGE.md'])
+    for (const stelle of ['„Reif für bereit“', 'PAKETVORLAGE.md']) if (datei !== 'docs/PAKETVORLAGE.md') assert.ok(lies(datei).includes(stelle), datei + ' nennt ' + stelle + ' nicht');
+  assert.match(lies('docs/PAKETVORLAGE.md'), /^## Reif für bereit$/m);
+  // Die Probelesung taugt nur, wenn sie mit dem Modell der Umsetzer geschieht und nichts ändern kann.
+  const kopf = name => /^---\n([\s\S]*?)\n---/.exec(lies('.claude/agents/' + name + '.md'))[1], feld = (name, f) => new RegExp('^' + f + ': (.+)$', 'm').exec(kopf(name))[1];
+  for (const f of ['model', 'effort']) assert.equal(feld('probeleser', f), feld('umsetzer', f), 'probeleser und umsetzer: ' + f);
+  assert.equal(feld('probeleser', 'tools'), 'Read, Grep, Glob');
+});
+
 test('Wer Dateien ändern darf, läuft mit Sonnet oder Opus', () => {
   const agenten = liste('.claude/agents');
   assert.ok(agenten.length >= 2);
