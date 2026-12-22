@@ -28,13 +28,14 @@ function laibung(einfassung){
    reflectedLight.directDiffuse*=fLicht;reflectedLight.directSpecular*=fLicht;
    reflectedLight.indirectDiffuse*=fEcke;reflectedLight.indirectSpecular*=fEcke;`)
    .replace('#include <opaque_fragment>',`
+   // Vor der Verzweigung, weil bleiglas() Ableitungen braucht.
+   vec4 g=bleiglas(fScheibe+fOrt);
    if(fGlas>.003){
     // Jede Raute sitzt etwas schief im Blei und spiegelt deshalb einen anderen Fleck Himmel.
-    vec4 g=bleiglas(fScheibe+fOrt);
     vec3 krumm=normalize(fAchsen[2]+fAchsen*vec3(g.y-.5,g.z-.5,0.)*.30);
     vec3 refl=inverseTransformDirection(reflect(-normalize(vViewPosition),krumm),viewMatrix);
     vec2 uvSky=vec2(atan(refl.z,refl.x)*.159155+.12,clamp(.507+refl.y*.42,.462,.98));
-    float fres=pow(1.-abs(dot(fAchsen[2],normalize(vViewPosition))),3.);
+    float fres=pow(max(0.,1.-abs(dot(fAchsen[2],normalize(vViewPosition)))),3.);
     vec3 himmel=textureLod(reflection,uvSky,4.).rgb*spiegelToenung;
     vec3 glas=fRaum*mix(vec3(.72,.86,.66),vec3(.95,1.,.80),g.w)+himmel*vec3(.80,.88,.78)*(.025+.16*g.y*g.y*smoothstep(-.1,.4,refl.y)+.30*fres);
     outgoingLight=mix(outgoingLight,mix(glas*(.35+.65*fEcke),vec3(.040,.040,.038),g.x),fGlas);
@@ -76,7 +77,7 @@ const LAIBUNG=`
   float seite=min(bisWand.x,bisWand.y),tr=RAHMEN/-d.z,tg=GLAS/-d.z;
   vec2 q=p+d.xy*tr,r=p+d.xy*tg;
   // Vorderseite des Rahmens und, durch die Dicke des Holzes, seine Flanke.
-  float vorn=smoothstep(b,-b,sprossen(q)),flanke=smoothstep(b,-b,sprossen(r));
+  float vorn=1.-smoothstep(-b,b,sprossen(q)),flanke=1.-smoothstep(-b,b,sprossen(r));
   float t=tr,holz=max(vorn,flanke);
   bool wand=seite<tr||seite<tg&&vorn<.5;
   vec2 tx;fNormale=vec3(0.,0.,1.);
@@ -121,7 +122,7 @@ function fenster(x,y,w,h,mode,farbe,fluegel){
  // Die Fenster der Siedlung liegen im Bereich trim, der auf dem Handy schon nach 45 m endet. Sie sollen so weit reichen wie das Fachwerk.
  const alt=region;if(region==='trim')region='stud';
  const stoff=mode===2?quarry:oak,ton=mode===2?ashlar:farbe,r=mode===2?.115:.085;
- draw(plane,laibung(stoff),ton,x,y,.14,w,h,fluegel);
+ draw(plane,laibung(stoff),ton,x,y,.15,w,h,fluegel);
  for(const j of [-1,1]){
   box(stoff,ton,x+j*(w+r)/2,y,.06,r,h+.004,.2);
  }
