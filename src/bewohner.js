@@ -117,7 +117,10 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
   piece(h,ball,0xe7a542,0,.151,.16,.028,.018,.05);
   for(let j of [-1,1]){
    piece(h,ball,0x191713,j*.05,.175,.119,.012,.012,.012);
-   piece(b,ball,plumage,j*.092,.009,-.023,.049,.081,.139);
+   // Der Flügel hängt an der Schulter, damit er beim Flattern dort dreht.
+   const wing=joint(b,j*.07,.06,-.023);
+   piece(wing,ball,plumage,j*.022,-.051,0,.049,.081,.139);
+   o.fluegel.push({wing,j});
    const leg=joint(o.root,j*.047,.152);
    piece(leg,tube,straw,0,-.07,0,.012,.14,.012);
    piece(leg,ball,straw,0,-.14,.017,.018,.011,.041);
@@ -173,13 +176,15 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
     if(rank>score){best={path,x,z,goal:f>.5?a:b};score=rank}
    }
    if(!best)continue;
-   const o={...best,r,bird,partner:null,talk:0,cool:rand()*8,hand:i%2,name:names[i],ruf:4+i%6,root:joint(),limbs:[],parts:[],speed:bird?.32+rand()*.22:.77+rand()*.43,step:rand()*tau,wait:i%4===0?rand()*5:0,walk:0};
+   const o={...best,r,bird,partner:null,talk:0,cool:rand()*8,hand:i%2,name:names[i],ruf:4+i%6,root:joint(),limbs:[],parts:[],fluegel:[],speed:bird?.32+rand()*.22:.77+rand()*.43,step:rand()*tau,wait:i%4===0?rand()*5:0,walk:0};
    o.root.scale.setScalar(.91+.14*rand());o.root.rotation.y=Math.atan2(o.goal.x-o.x,o.goal.z-o.z);
    if(bird)hen(o,i);else person(o,i);
    folk.push(o)
   }
   playground('Dorfbrunnen',-39,-16.5,false);
   playground('Friedrichsplatz',-26,58,true);
+  // Erst jetzt, damit Zufall und Plätze der Menschen und Kinder unberührt bleiben.
+  hoefe(folk.filter(o=>o.bird));
   for(let batch of batches.values()){
 
    const geo=batch.geo;
@@ -205,6 +210,91 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
    m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m)
   }
   animate(0,0)
+ }
+ // Die Hühner bleiben im Umkreis ihres Hofs. Eine Flucht darf etwas weiter führen.
+ const UMKREIS=6,FLUCHTGRENZE=7.8,SCHEU=2.2;
+ // Nächster Platz neben einem Haus, abseits der Wege, mit freiem Boden ringsum.
+ function hofraum(x,z){
+  const bauten=obstacles.filter(o=>Math.min(o.r,o.t)>2);
+  for(let n=0;n<3200;n++){
+   const a=n*2.4,r=Math.sqrt(n)*.35,u=x+r*sin(a),v=z+r*cos(a);
+   if(!hausTest(u,v,6)&&!bauten.some(o=>trifftRechteck(o,u,v,6)))continue;
+   let frei=waterAt(u,v)[2]>4;
+   for(let k=0;k<24&&frei;k++){
+    const s=k%2?2.2:1.1,p=u+s*sin(k*tau/24),q=v+s*cos(k*tau/24);
+    frei=!intersects(p,q,.25)&&!onRoad(p,q,.1)
+   }
+   if(frei)return {x:u,z:v}
+  }
+  return {x,z}
+ }
+ // Liegen die Höfe zweier Hühner nah beieinander, teilen sie sich einen.
+ function hoefe(hens){
+  const scharen=[];
+  for(const o of hens){
+   const hof=hofraum(o.x,o.z);
+   let schar=scharen.find(s=>closeTo(hof,s[0].hof)<14);
+   if(!schar)scharen.push(schar=[]);
+   o.hof=schar.length?schar[0].hof:hof;
+   o.schar=schar;schar.push(o);
+   o.x=o.hof.x;o.z=o.hof.z;
+   Object.assign(o,hofziel(o));
+   o.goal=hofziel(o);o.wait=rand()*3;o.flucht=o.flattern=0;
+   o.root.rotation.y=rand()*tau
+  }
+ }
+ // Ein freies Ziel am Hof, zu dem ein gerader Weg führt. Ohne ein solches ein kleiner Schritt in der Nähe, der nicht vom Hof wegführt.
+ function hofziel(o){
+  for(let n=0;n<24;n++){
+   const nah=n>15,a=rand()*tau,r=nah?.5+rand()*2:UMKREIS*Math.sqrt(rand()),von=nah?o:o.hof;
+   const x=von.x+r*sin(a),z=von.z+r*cos(a),weit=dist(x-o.hof.x,z-o.hof.z);
+   if(weit>UMKREIS&&weit>closeTo(o,o.hof)||dist(x-player.x,z-player.z)<SCHEU+.4)continue;
+   if(!nah&&onRoad(x,z,0)||waterAt(x,z)[2]<1.5||intersects(x,z,o.r)||blocked(x,z,o.r,o))continue;
+   const d=dist(x-o.x,z-o.z);
+   let frei=true;
+   for(let s=.2;s<d&&frei;s+=.2)frei=!intersects(o.x+(x-o.x)*s/d,o.z+(z-o.z)*s/d,o.r);
+   if(frei)return {x,z}
+  }
+  return {x:o.x,z:o.z}
+ }
+ // Wände sperren immer, die eigene Schar nur, solange ein Schritt ihr näher kommt.
+ function hennenfrei(o,x,z){
+  return !intersects(x,z,o.r)&&!o.schar.some(q=>q!==o&&dist(x-q.x,z-q.z)<Math.min(.42,closeTo(o,q)))
+ }
+ function huhn(o,dt){
+  const weg=Math.atan2(o.x-player.x,o.z-player.z);
+  let stride=0;
+  if(o.flucht<=0&&closeTo(o,player)<SCHEU)o.flucht=1.2;
+  if(o.flucht>0){
+   const s=3*o.speed*dt,fern=closeTo(o,o.hof);
+   // Vom Spieler weg, vor einem Hindernis seitlich vorbei. Die einmal gewählte Seite bleibt.
+   for(const k of [0,.5,-.5,1,-1,1.5,-1.5,2,-2]){
+    const a=weg+k*(o.seite||1),u=sin(a),v=cos(a),x=o.x+s*u,z=o.z+s*v,weit=dist(x-o.hof.x,z-o.hof.z);
+    if(weit>FLUCHTGRENZE&&weit>fern||!hennenfrei(o,x,z)||intersects(o.x+.3*u,o.z+.3*v,o.r))continue;
+    if(k<0)o.seite=-(o.seite||1);
+    o.x=x;o.z=z;stride=s;turnTo(o,{x:x+u,z:z+v},dt*2);break
+   }
+   o.flucht-=dt;
+   if(o.flucht<=0){o.wait=1+rand()*4;o.goal=null}
+  }else if(o.wait>0)o.wait-=dt;
+  else{
+   if(!o.goal)o.goal=hofziel(o);
+   const dx=o.goal.x-o.x,dz=o.goal.z-o.z,d=dist(dx,dz);
+   if(d<.08){o.goal=null;o.wait=1+rand()*4}
+   else{
+    turnTo(o,o.goal,dt*.6);
+    const a=Math.atan2(dx,dz)-o.root.rotation.y;
+    if(cos(a)>.86){
+     const s=Math.min(d,o.speed*dt),x=o.x+s*dx/d,z=o.z+s*dz/d;
+     if(hennenfrei(o,x,z)){o.x=x;o.z=z;stride=s}
+     else{o.goal=null;o.wait=1+rand()*4}
+    }
+   }
+  }
+  o.walk+=(Number(stride>0)-o.walk)*(1-Math.exp(-dt*12));
+  o.flattern+=(Number(o.flucht>0)-o.flattern)*(1-Math.exp(-dt*14));
+  o.step+=stride*30/o.root.scale.x;
+  o.root.position.set(o.x,H(o.x,o.z),o.z)
  }
  function closeTo(o,q){return dist(o.x-q.x,o.z-q.z)}
  const games=[];
@@ -323,7 +413,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
   }
  }
  function advance(o,dt){
-  if(!o.bird&&!o.child)greeting(o,dt);
+  if(!o.child)greeting(o,dt);
   if(o.child)o.kick=Math.max(0,o.kick-dt);
   let dx=o.goal.x-o.x,dz=o.goal.z-o.z,d=dist(dx,dz),a=o.root.rotation.y;
   let turn=Math.atan2(sin(Math.atan2(dx,dz)-a),cos(Math.atan2(dx,dz)-a));
@@ -333,16 +423,15 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
   else if(o.child&&!o.game.chase)turnTo(o,o.game.kids.find(q=>q!==o),dt);
   else if(o.wait>0){
    o.wait-=dt;
-   if(o.observe)turnTo(o,o.observe,dt*.44)
+   // Einem flüchtenden Huhn folgt der Blick nicht, sonst dreht sich die Person hektisch mit.
+   if(o.observe&&!(o.observe.flucht>0))turnTo(o,o.observe,dt*.44)
   }
   else if(o.child&&d<.12)turnTo(o,o.game.kids.find(q=>q!==o),dt);
   else if(d<.08){
    o.goal=o.goal===o.path.start?o.path.end:o.path.start;o.wait=.8+rand()*4;
-   if(!o.bird){
-    o.observe=folk.find(q=>(q.child||q.bird)&&closeTo(o,q)<5);
-    if(o.observe)o.wait+=2;
-    o.rest=rand()>.51?1:-1
-   }
+   o.observe=folk.find(q=>(q.child||q.bird)&&closeTo(o,q)<5);
+   if(o.observe)o.wait+=2;
+   o.rest=rand()>.51?1:-1
   }else{
    o.root.rotation.y+=clamp(turn,-dt*3,dt*3);
    if(Math.abs(turn)<.54){
@@ -364,7 +453,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
   if(v>.12&&D>0&&D<1.46&&X*vel.x+Z*vel.y>0){
    const mx=vel.x/v,mz=vel.y/v;
    let side=(mx*Z-mz*X)>=0?1:-1;
-   let r=Math.min(1.33,v)*dt*(o.bird?1.38:1);
+   let r=Math.min(1.33,v)*dt;
    for(let j of [side,-side,0]){
     let x=o.x+r*(mx*.37-j*mz),z=o.z+r*(mz*.37+j*mx);
     if(dist(x-player.x,z-player.z)<D||intersects(x,z,o.r+.035))continue;
@@ -374,8 +463,8 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
    }
   }
   const oldStep=o.step;
-  o.step+=stride*(o.bird?30:5.54)/o.root.scale.x;
-  if(playing&&!o.bird&&Math.floor(o.step/pi)!==Math.floor(oldStep/pi)){
+  o.step+=stride*5.54/o.root.scale.x;
+  if(playing&&Math.floor(o.step/pi)!==Math.floor(oldStep/pi)){
    let d=dist(o.x-player.x,o.z-player.z);
    if(d<6)effect('Schritt'+Math.floor(rand()*6),$('ambient').value*.00119*(1-d/6)**1.4,false,anglePan(o.x,o.z))
   }
@@ -390,7 +479,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
   }
   for(let o of folk){
    if(!o.child&&!o.bird)acknowledge(o,dt);
-   advance(o,dt);
+   if(o.bird)huhn(o,dt);else advance(o,dt);
    let d=dist(cam.position.x-o.x,cam.position.z-o.z);
    if(!o.bird)o.root.visible=d<(qualityLevel?44:72);
    if(d>(o.bird?34:qualityLevel?44:73))continue;
@@ -402,6 +491,10 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
    o.body.rotation.y=.105*w*sin(s)+.05*sin(p*1.5);
    o.body.rotation.z=.024*w*sin(s+.66)+.014*sin(p*.8);
    o.body.rotation.x=(o.child?.14:.066)*w+.043*g+.018*sin(p*2.7)-.14*kick;
+   if(o.bird){
+    o.body.position.y+=o.flattern*(.05+.015*sin(t*36));
+    for(const {wing,j} of o.fluegel){wing.rotation.z=j*o.flattern*(1.05+.75*sin(t*36));wing.scale.y=1+.7*o.flattern}
+   }
    if(o.eye){
     o.blink=Math.pow(Math.max(0,cos(p*1.65+.55*sin(.97*p)+.33*cos(.521*p))),390);
     o.eye.scale.y=1-.976*o.blink;
@@ -468,6 +561,6 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,kinderInfo}
   }
   return result
  }
- return {kinderInfo,dorfStatistik:()=>folk.filter(o=>!o.child).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner]),mehrLeben:init,belebeDorf:animate,passantenName:name,passantImWeg:(x,z)=>folk.some(o=>dist(o.x-x,o.z-z)<o.r+.23)}
+ return {kinderInfo,dorfStatistik:()=>folk.filter(o=>!o.child).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner,o.hof?[o.hof.x,o.hof.z]:null,o.flucht>0]),mehrLeben:init,belebeDorf:animate,passantenName:name,passantImWeg:(x,z)=>folk.some(o=>!o.bird&&dist(o.x-x,o.z-z)<o.r+.23)}
 })();
 

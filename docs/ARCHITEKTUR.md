@@ -36,7 +36,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `siedlung.js` | Übrige Häuser aus Kataster-Umrissen samt Kollision | `siedlung` `hausTest` `einzelbau` |
 | `alltag.js` | Dorfplan, Wasser, Wirtshaus, Waschtag, Handwerk, Schwalben | `plot` `waterAt` `wirtschaft` |
 | `griffe.js` · `schritte.js` | Hände für Nahaufnahmen, Kleidung am Skelett, Gangarten | `anziehen` `belebt` |
-| `bewohner.js` | Passanten und Kinder ohne Sprechrolle | `mehrLeben` `belebeDorf` `passantImWeg` |
+| `bewohner.js` | Passanten, Kinder und Hühner ohne Sprechrolle | `mehrLeben` `belebeDorf` `passantImWeg` |
 | `auftragsdaten.js` | Die Aufträge als Tabelle und die Gesprächsregel als reine Funktion ohne DOM | `AUFTRAEGE` `STUFEN` `PLAUDERN` `gespraechsSchritt` |
 | `auftrag.js` | Auftragssystem, Hinweisrolle, Minikarte | `chapters` `questPeople` `errands` `questGoal` `interactSite` |
 | `gruen.js` · `wegweiser.js` | Baumkronen, Wegweiser an Kreuzungen | `begruenen` `wegweiser` |
@@ -142,6 +142,10 @@ Der Fortschritt liegt im `localStorage` des Browsers unter dem Schlüssel `jette
 - **Neu beginnen** im Pausenmenü fragt nach und ruft `setzeStand(null)`. Dieselbe Funktion stellt auch einen geladenen Stand her. Die Einstellungen bleiben.
 - **Format ändern**: Versionsnummer `v` erhöhen, indem ein Umzug an `STAND_UMZUEGE` angehängt wird. Er hebt einen Eintrag der alten Version auf die neue. Neuer Spielzustand, der ein Neuladen überleben soll, gehört in `sichern()`, `setzeStand()` und `leseStand()` und bekommt einen Fall in `tests/unit/spielstand.test.js`. Ändert sich die Zählung der Stufen, braucht es einen Umzug.
 
+## Hühner
+
+Jedes Huhn in `bewohner.js` hat ein Feld `hof` (x, z), einen freien Platz neben einem Haus nahe seinem ersten Startpunkt, und liegen zwei Plätze nah beieinander, teilen sich die Hühner einen. Es läuft zu Zielen im Umkreis von 6 m um `hof`, pickt dort und wartet, und kommt der Spieler näher als 2,2 m, flieht es 1,2 Sekunden flatternd, höchstens 7,8 m weit vom Hof weg. Hühner sperren in `passantImWeg` niemanden, und `dorfStatistik()` liefert `hof` als sechstes und die laufende Flucht als siebtes Feld.
+
 ## Eine Dialogzeile ergänzen (heutiger Weg)
 
 1. Zeile an `D.lines` und Dauer in Sekunden an `D.durations` anhängen (`data/dorf.js`, am Dateiende).
@@ -161,5 +165,6 @@ Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg`
 - `auftraege()`: Aufgabentexte, Personen, Kapitel und Stationen je Stufe. `stationenSichtbar()`: Sichtbarkeit der Werkstücke.
 - `erreichbar()`: Flutfüllung vom Startpunkt aus. Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.
 - `orte()`: Sehenswürdigkeiten mit Ort und Hindernis-Prüfung. `besuche(i)`: springt zu einem Ort. `foto(an)`: Fotomodus. `statistik()`: ob Statisten angelegt sind.
+- `huehner()`: je Huhn Ort, Hof, ob es flattert und ob an seiner Stelle ein Mensch den Weg sperrt. `belebe(s)`: rechnet das Treiben der Statisten um `s` Sekunden weiter, ohne Bilder.
 - `laufwasser()`: Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
 - `standSchluessel()`, `standWelt()`: Schlüssel und Weltangaben des Spielstands. `tonspuren()`: die Audioelemente.
