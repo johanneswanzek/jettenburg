@@ -30,7 +30,7 @@ test('Geschlossen, Gegenvektoren, NaN und Ferne ergeben kein Licht', () => {
   assert.equal(himmelImAuge([-.35, 0, 0], [0, 1, 0]), null, 'Sonne im Zenit hat keine Richtung');
 });
 
-test('Der Reflex bleibt bei jeder Kopf- und Kamerarichtung unter dem Lid sichtbar', () => {
+test('Der Reflex bleibt bei waagrechtem Kopf in jeder Dreh- und Kamerarichtung unter dem Lid sichtbar', () => {
   for (const [name, { sonneVersatz }] of Object.entries(STIMMUNGEN))
     for (let k = 0; k < 72; k++) {
       const kopf = k * Math.PI / 36, c = Math.cos(kopf), s = Math.sin(kopf);
@@ -43,4 +43,17 @@ test('Der Reflex bleibt bei jeder Kopf- und Kamerarichtung unter dem Lid sichtba
         assert.ok(y >= 1.8 && y <= 3.1, `${name}, Kopf ${k}, Seite ${seite}: y ${y}`);
       }
     }
+});
+
+test('Geneigter Kopf und tiefere oder höhere Kamera halten den Saum auf dem Auge', () => {
+  for (const { sonneVersatz } of Object.values(STIMMUNGEN))
+    for (let k = 0; k < 72; k++)
+      for (const neigung of [-.17, .17]) {
+        const kopf = k * Math.PI / 36, c = Math.cos(kopf), s = Math.sin(kopf), cn = Math.cos(neigung), sn = Math.sin(neigung);
+        // Kopfraum → Welt: erst um die Querachse neigen, dann um die Hochachse drehen. Zurück in umgekehrter Folge.
+        const hin = ([x, y, z]) => { const h = cn * y - sn * z, t = sn * y + cn * z; return [c * x + s * t, h, c * t - s * x]; };
+        const zurueck = ([x, y, z]) => { const t = s * x + c * z; return [c * x - s * z, cn * y + sn * t, cn * t - sn * y]; };
+        const { y } = augenReflex([0, 0, 1], zurueck(himmelImAuge(hin([0, 0, 1]), sonneVersatz)), 1, 1.3);
+        assert.ok(y > .5 && y < 3.1, `Kopf ${k}, Neigung ${neigung}: y ${y}`);
+      }
 });
