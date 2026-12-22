@@ -151,7 +151,7 @@ async function holeGithub(jetzt) {
   return werteAus({ issues, offenePulls, geschlossenePulls, pruefungen, ansprueche, main, jetzt });
 }
 
-// Zwei Dateien, damit sich gleichzeitige Sitzungen nichts überschreiben: github.json schreibt nur, wer gerade abgefragt hat,
+// Getrennte Dateien, damit sich gleichzeitige Sitzungen nichts überschreiben: github.json schreibt nur, wer gerade abgefragt hat,
 // stand.json mit den Agenten schreibt jede Sitzung.
 async function schreibeStand(ordner, jetzt, frist, hole = holeGithub) {
   const datei = name => path.join(ordner, name + '.json');
@@ -175,7 +175,7 @@ async function schreibeStand(ordner, jetzt, frist, hole = holeGithub) {
   }
   const github = lies(datei('github'));
   // Ist die Datei nur gerade nicht lesbar, fehlte jedem Agenten seine Aufgabe. Dann lieber den vorigen Stand stehen lassen.
-  if (!github && lies(datei('stand'))) return;
+  if (!github && fs.existsSync(datei('github'))) return;
   schreibe(datei('stand'), { version: 2, stand: zeitpunkt(jetzt), repo: konfig.repo, fehler: lies(datei('versuch'))?.fehler || null, agenten: agentenListe(meldungen, github, jetzt) });
 }
 
