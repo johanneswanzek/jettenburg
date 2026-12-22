@@ -111,3 +111,19 @@ jobs:
 
       - name: Schnelle Prüfungen (statisch und Unit)
         run: npm test
+
+  tests-windows-24:
+    name: Tests (Windows, Node 24)
+    if: ${{ !contains(github.head_ref, '/log-') }}
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Schnelle Prüfungen (statisch und Unit)
+        run: npm test

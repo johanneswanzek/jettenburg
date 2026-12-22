@@ -38,7 +38,19 @@ Die Rolle kommt aus --rolle, sonst aus JETTENBURG_ROLLE, sonst aus dem laufenden
 
 // ---------- Aufrufzeile ----------
 const { opt, worte } = L.leseAufruf(process.argv.slice(2));
-const ende = (code, text) => { if (text) (code ? console.error : console.log)(text); process.exitCode = code; process.exit(code); };
+// Mit ende() hört ein Befehl auf, auch mitten in einem Ausdruck. Es wirft nur, Ausgabe und Exitcode setzt allein abschluss().
+// Der Prozess läuft danach von selbst aus: Ein erzwungenes Ende bei noch offener Verbindung stürzt unter Windows mit Node 24 ab (#154).
+// Wer Fehler abfängt, wirft einen Abbruch weiter. Sonst liefe der Befehl nach einer Pause oder einer verlorenen Sperre weiter.
+class Abbruch extends Error { constructor(code, text) { super(text); this.code = code; this.text = text; } }
+const ende = (code, text) => { throw new Abbruch(code, text); };
+// beendet: Gleichzeitig laufende Abfragen senden danach nichts mehr.
+let beendet = null;
+function abschluss(fehler) {
+  beendet = fehler;
+  const { code, text } = fehler instanceof Abbruch ? fehler : { code: 1, text: 'Fehler: ' + fehler.message };
+  (code ? console.error : console.log)(text);
+  process.exitCode = code;
+}
 const ich = () => {
   const ki = opt.ki || process.env.JETTENBURG_KI;
   if (!konfig.kis[ki]) ende(1, 'Kennung fehlt. --ki claude oder --ki chatgpt angeben (oder JETTENBURG_KI setzen).');
@@ -62,13 +74,13 @@ const git = (...args) => { const r = spawnSync('git', args, { cwd: WURZEL, encod
 // ---------- GitHub ----------
 // Für Tests: JETTENBURG_API leitet alle Anfragen an eine Attrappe auf dem eigenen Rechner um (tests/unit/github-attrappe.js).
 // Andere Adressen werden abgewiesen, bevor etwas gesendet wird. So gehen weder Schreibzugriffe noch Zugangsdaten an einen fremden Server.
+const UNZULAESSIG = 'unzulässige Adresse'; // haupt() bricht damit ab. Nie null: Das hieße, GitHub selbst anzusprechen.
 const attrappe = (() => {
   const roh = process.env.JETTENBURG_API;
   if (!roh) return null;
   let adresse = null;
   try { adresse = new URL(roh); } catch { /* wird unten abgewiesen */ }
-  if (!adresse || !/^https?:$/.test(adresse.protocol) || !['127.0.0.1', 'localhost'].includes(adresse.hostname))
-    ende(1, 'JETTENBURG_API gilt nur für Adressen auf dem eigenen Rechner (127.0.0.1 oder localhost). Es wurde nichts gesendet.');
+  if (!adresse || !/^https?:$/.test(adresse.protocol) || !['127.0.0.1', 'localhost'].includes(adresse.hostname)) return UNZULAESSIG;
   return adresse.href.replace(/\/?$/, '/');
 })();
 let ghVorhanden = attrappe ? false : null;
@@ -78,6 +90,7 @@ const ghWartende = [];
 async function gh(args, daten) {
   if (ghOffen >= 8) await new Promise(weiter => ghWartende.push(weiter)); else ghOffen++;
   try {
+    if (beendet) throw beendet;
     return await new Promise(fertig => {
       const kind = spawn('gh', args, { timeout: 45000 }), aus = [], fehler = [];
       kind.stdout.on('data', t => aus.push(t));
@@ -90,6 +103,7 @@ async function gh(args, daten) {
   } finally { const naechster = ghWartende.shift(); if (naechster) naechster(); else ghOffen--; }
 }
 async function api(methode, pfad, daten) {
+  if (beendet) throw beendet;
   if (ghVorhanden === null) ghVorhanden = spawnSync('gh', ['--version']).status === 0;
   if (ghVorhanden) {
     const args = ['api', '-X', methode, pfad];
@@ -120,7 +134,7 @@ async function alle(pfad, seiten = 10, sammlung = []) {
   }
   return sammlung;
 }
-const still = async versuch => { try { return await versuch(); } catch { return null; } };
+const still = async versuch => { try { return await versuch(); } catch (fehler) { if (fehler instanceof Abbruch) throw fehler; return null; } };
 const kommentiere = (nummer, inhalt, ki) => api('POST', R + '/issues/' + nummer + '/comments', { body: inhalt + signatur(ki) });
 const labelNamen = e => e.labels.map(l => l.name);
 const labelDazu = (nummer, labels) => api('POST', R + '/issues/' + nummer + '/labels', { labels });
@@ -360,12 +374,12 @@ async function laufPuls() {
     const pause = await still(pauseIssue);
     if (pause) warne('PAUSE: Issue #' + pause + ' trägt das Label pause. Arbeit sichern (commit, push), nichts mergen, Lauf beenden (lauf ende).');
     // Die Rolle steht in der Marke. Marken ohne Rolle stammen von Läufen vor der Trennung: Leitung.
-    try { await puls(marke.ki, marke.lauf, marke.rolle || 'leitung'); } catch (fehler) { if (fehler.verloren) warne(fehler.message); }
+    try { await puls(marke.ki, marke.lauf, marke.rolle || 'leitung'); } catch (fehler) { if (fehler instanceof Abbruch) throw fehler; if (fehler.verloren) warne(fehler.message); }
     return;
   }
   const ki = ich(), r = rolle() || 'leitung', pause = await pauseIssue();
   if (pause) ende(4, 'PAUSE: Issue #' + pause + ' trägt das Label pause. Arbeit sichern (commit, push), nichts mergen, Lauf beenden (lauf ende).');
-  await puls(ki, meinLauf(true), r).catch(fehler => ende(fehler.verloren ? 3 : 1, fehler.message));
+  await puls(ki, meinLauf(true), r).catch(fehler => { if (fehler instanceof Abbruch) throw fehler; ende(fehler.verloren ? 3 : 1, fehler.message); });
   starteWache();
   console.log('Puls geschrieben (' + rollenName(r) + ').');
 }
@@ -392,7 +406,7 @@ async function laufWache() {
     await warte(WACHE_MS);
     const marke = meine();
     if (!marke) return;
-    try { await puls(marke.ki, lauf, marke.rolle || 'leitung', Object.assign(() => !!meine(), { wache: true })); } catch (fehler) { if (fehler.verloren) return; }
+    try { await puls(marke.ki, lauf, marke.rolle || 'leitung', Object.assign(() => !!meine(), { wache: true })); } catch (fehler) { if (fehler instanceof Abbruch) throw fehler; if (fehler.verloren) return; }
   }
 }
 async function puls(ki, lauf, r, gilt = () => true) {
@@ -773,7 +787,7 @@ async function prAnmelden(nummer) {
   warneBaum(pr);
   // Ab jetzt wartet der Umsetzer in derselben Sitzung auf das Urteil. Sein Platz zum Bauen ist frei.
   const vorgang = liesMarke()?.rolle === 'umsetzung' ? liesMarke().vorgang : null;
-  const wartet = vorgang ? await aendereAnspruch(ki, meinLauf(true), vorgang, { zustand: 'wartet', pr: nummer, notiz: 'PR #' + nummer + ' liegt bei der Leitung' }).catch(fehler => { console.error('WARNUNG: ' + fehler.message); return null; }) : null;
+  const wartet = vorgang ? await aendereAnspruch(ki, meinLauf(true), vorgang, { zustand: 'wartet', pr: nummer, notiz: 'PR #' + nummer + ' liegt bei der Leitung' }).catch(fehler => { if (fehler instanceof Abbruch) throw fehler; console.error('WARNUNG: ' + fehler.message); return null; }) : null;
   console.log('PR #' + nummer + ' angemeldet. Die Leitung von ' + konfig.kis[pruefer].name + ' prüft und mergt ihn ohne Wartezeit (E-016).' +
     (regeln ? ' risiko:hoch gesetzt: Der PR berührt CI, Regeln oder Auslieferung oder löscht Tests.' : '') +
     (ki === pruefer ? ' Fehlt die Gegenlesung für diesen Stand noch, jetzt nachholen (pr gegenlesung). Danach die Aufgabe „Jettenburg · Claude-Leitung“ einmal anstoßen.' : ''));
@@ -878,7 +892,7 @@ async function schreibeEintrag(ki, pfad, marke, baue, betreff) {
       catch (fehler) { await still(() => api('PATCH', R + '/pulls/' + pr.number, { state: 'closed' })); throw fehler; }
       return pr.number;
     } catch (fehler) {
-      if (versuch === 3) throw fehler;
+      if (versuch === 3 || fehler instanceof Abbruch) throw fehler;
       await warte(2000 * versuch);
     } finally { await loescheZweig(zweig); }
   }
@@ -925,15 +939,19 @@ const befehle = {
   'pr anmelden': () => prAnmelden(Number(worte[2])), 'pr urteil': () => prUrteil(Number(worte[2])), 'pr gegenlesung': () => prGegenlesung(Number(worte[2])), 'pr mergen': () => prMergen(Number(worte[2])),
   notiz: () => notiz(worte[1]), entscheidung: () => entscheidung(worte[1]), einrichten
 };
-const befehlName = befehle[worte.slice(0, 2).join(' ')] ? worte.slice(0, 2).join(' ') : worte[0], befehl = befehle[befehlName];
-if (!befehl) ende(worte.length ? 1 : 0, HILFE);
-// Jeder Befehl nur in seiner Rolle (Regel in befehlErlaubt). Nur der Puls aus dem Hook prüft nichts: Er darf die Arbeit nie stören.
-if (!(befehlName === 'lauf puls' && opt.auto)) { const grund = L.befehlErlaubt(befehlName, rolle(), opt); if (grund) ende(1, grund); }
-// Wer gerade umsetzt, gibt nicht frei und mergt nicht, auch nicht mit --rolle leitung. Sonst prüfte die Umsetzung ihre eigene Arbeit (E-016).
-if (['pr urteil', 'pr mergen'].includes(befehlName) && (process.env.JETTENBURG_ROLLE === 'umsetzung' || L.rolleVon({ marke: liesMarke(), sitzung: sitzungsKennung(), rollen: konfig.rollen, jetzt: Date.now(), minuten: konfig.sperreMinuten }) === 'umsetzung'))
-  ende(1, '`' + befehlName + '` ist in einem Lauf der Umsetzung gesperrt, auch mit --rolle leitung. Das macht die Leitung in einem eigenen Lauf mit frischem Kontext.');
-// Der Leitstand des Eigentümers erfährt von jedem gelungenen Befehl (tools/dashboard.js). Abgekoppelt: Er hält nichts auf, und ein Fehler dort bleibt dort.
-if (!attrappe && process.env.CLAUDE_CODE_REMOTE_SESSION_ID && befehlName !== 'lauf wache' && !opt.auto) process.on('exit', code => {
-  if (!code) try { spawn(process.execPath, [path.join(__dirname, 'dashboard.js'), '--melde', befehlName], { detached: true, stdio: 'ignore' }).unref(); } catch { /* nur Anzeige */ }
-});
-befehl().catch(fehler => ende(1, 'Fehler: ' + fehler.message));
+async function haupt() {
+  if (attrappe === UNZULAESSIG) ende(1, 'JETTENBURG_API gilt nur für Adressen auf dem eigenen Rechner (127.0.0.1 oder localhost). Es wurde nichts gesendet.');
+  const befehlName = befehle[worte.slice(0, 2).join(' ')] ? worte.slice(0, 2).join(' ') : worte[0], befehl = befehle[befehlName];
+  if (!befehl) ende(worte.length ? 1 : 0, HILFE);
+  // Jeder Befehl nur in seiner Rolle (Regel in befehlErlaubt). Nur der Puls aus dem Hook prüft nichts: Er darf die Arbeit nie stören.
+  if (!(befehlName === 'lauf puls' && opt.auto)) { const grund = L.befehlErlaubt(befehlName, rolle(), opt); if (grund) ende(1, grund); }
+  // Wer gerade umsetzt, gibt nicht frei und mergt nicht, auch nicht mit --rolle leitung. Sonst prüfte die Umsetzung ihre eigene Arbeit (E-016).
+  if (['pr urteil', 'pr mergen'].includes(befehlName) && (process.env.JETTENBURG_ROLLE === 'umsetzung' || L.rolleVon({ marke: liesMarke(), sitzung: sitzungsKennung(), rollen: konfig.rollen, jetzt: Date.now(), minuten: konfig.sperreMinuten }) === 'umsetzung'))
+    ende(1, '`' + befehlName + '` ist in einem Lauf der Umsetzung gesperrt, auch mit --rolle leitung. Das macht die Leitung in einem eigenen Lauf mit frischem Kontext.');
+  // Der Leitstand des Eigentümers erfährt von jedem gelungenen Befehl (tools/dashboard.js). Abgekoppelt: Er hält nichts auf, und ein Fehler dort bleibt dort.
+  if (!attrappe && process.env.CLAUDE_CODE_REMOTE_SESSION_ID && befehlName !== 'lauf wache' && !opt.auto) process.on('exit', code => {
+    if (!code) try { spawn(process.execPath, [path.join(__dirname, 'dashboard.js'), '--melde', befehlName], { detached: true, stdio: 'ignore' }).unref(); } catch { /* nur Anzeige */ }
+  });
+  await befehl();
+}
+haupt().catch(abschluss);
