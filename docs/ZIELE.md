@@ -27,7 +27,7 @@ Stand: 21. Dezember 2026 (Ersteinrichtung). Jedes Ziel hat eine Messgröße. Die
 
 | Nr. | Ziel | Messgröße | Stand |
 |---|---|---|---|
-| Z-1 | **Sicherheitsnetz.** Wichtiges Spielverhalten ist durch Tests geschützt, die bei jedem PR laufen. | CI läuft auf jedem PR. Auftragsdurchlauf, Bedienung, Daten und Struktur sind abgedeckt. Kollision, Wegfindung und Auftragslogik sind ohne Browser testbar. | begonnen: 81 schnelle Tests, 14 Browser-Tests |
+| Z-1 | **Sicherheitsnetz.** Wichtiges Spielverhalten ist durch Tests geschützt, die bei jedem PR laufen. | CI läuft auf jedem PR. Auftragsdurchlauf, Bedienung, Daten und Struktur sind abgedeckt. Kollision, Wegfindung und Auftragslogik sind ohne Browser testbar. | begonnen: 158 schnelle Tests, 23 Browser-Tests. Kollision und Gesprächsregel laufen ohne Browser, die Wegfindung noch nicht |
 | Z-2 | **Fortschritt bleibt erhalten.** Wer das Spiel schließt, macht später dort weiter. | Stufe, Ort und Einstellungen überleben ein Neuladen. Test vorhanden. | erreicht mit Paket #4: `tests/e2e/spielstand.test.js` |
 | Z-3 | **Aufträge als Daten.** Ein neuer Auftrag entsteht durch einen Dateneintrag, nicht durch Eingriffe in die Spielschleife. | Die vier bestehenden Aufträge laufen aus einer Tabelle. Danach: zwei neue, vertonte Aufträge. | offen |
 | Z-4 | **Realismus auf AAA-Niveau.** Das Dorf hält dem Vergleich mit großen Produktionen stand. | Stufe 0 bis 3 je Merkmal und Referenzansicht nach `docs/GRAFIK.md`. Erste Etappe: kein Merkmal mehr auf 0, im Nahbereich keine rohen Quader. Bildrate auf einem mittleren Handy bleibt stabil. | begonnen: Erhebung steht aus |

@@ -89,14 +89,7 @@ function block(x,z,w,d,a=0){
  const p=V(x,0,z).applyMatrix4(frame),rot=a+Math.atan2(frame.elements[8],frame.elements[10]);
  obstacles.push({x:p.x,z:p.z,r:w/2,t:d/2,s:sin(rot),c:cos(rot),a:rot});
 }
-function intersects(x,z,rad){
- if(hausTest(x,z,rad))return true;
- for(let o of obstacles){
-  let dx=x-o.x,dz=z-o.z;
-  if(Math.abs(dx)>o.r+o.t+rad||Math.abs(dz)>o.r+o.t+rad)continue;
-  if(Math.abs(dx*o.c-dz*o.s)<o.r+rad&&Math.abs(dx*o.s+dz*o.c)<o.t+rad)return true
- }return false
-}
+function intersects(x,z,rad){return trifft(x,z,rad,hausTest,obstacles)}
 function flush(){
  for(let {geo,mat,data,region} of batches.values()){
   let m=new T.InstancedMesh(geo,mat,data.length);

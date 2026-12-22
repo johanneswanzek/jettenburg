@@ -32,6 +32,33 @@ window.jettenburg={
     stationen:Object.fromEntries(Object.entries(errands).map(([s,orte])=>[s,orte.map(o=>({name:o.name,aktion:o.action,x:o.root.position.x,z:o.root.position.z,done:!!o.done}))])),
     bewohner:villagers.length}),
   stationenSichtbar:()=>({minze:errands[4].map(o=>o.prop.visible),becher:errands[9].map(o=>o.prop.visible)}),
+  // Flutfüllung über ein Raster von 0,75 m vom Startpunkt aus, vier Nachbarn je Zelle. `abstand` ist der Weg in Luftlinie
+  // von einem Ziel zur nächsten erreichten Zelle, ohne jede erreichte Zelle Infinity.
+  // `fest` prüft Figuren mit 0,19 m, dem kleinsten Abstand, den das Spiel ihnen zu Wänden lässt (Hühner).
+  erreichbar:()=>{
+    const h=.75,[west,ost,nord,sued]=GRENZEN,start=[Math.ceil((anfang.x-west)/h),Math.ceil((anfang.z-nord)/h)];
+    const x0=anfang.x-start[0]*h,z0=anfang.z-start[1]*h,breite=Math.floor((ost-x0)/h)+2,tiefe=Math.floor((sued-z0)/h)+2;
+    // Die Randzellen liegen außerhalb der Welt und sperren. Die Füllung verlässt das Feld deshalb nie. 1 heißt erreicht, 2 gesperrt.
+    const feld=new Uint8Array(breite*tiefe),offen=[];
+    const betritt=k=>{
+      if(feld[k])return;
+      const x=x0+k%breite*h,z=z0+Math.floor(k/breite)*h;
+      if(inDerWelt(x,z)&&!intersects(x,z,.285)){feld[k]=1;offen.push(k)}else feld[k]=2;
+    };
+    betritt(start[1]*breite+start[0]);
+    while(offen.length){const k=offen.pop();for(const d of [1,-1,breite,-breite])betritt(k+d)}
+    const ziel=(art,name,x,z)=>({art,name,x,z,abstand:Infinity}),personen=jettenburg.personen();
+    const ziele=[...Object.values(errands).flat().map(o=>ziel('station',o.name,o.root.position.x,o.root.position.z)),
+      ...personen.map(o=>ziel('person',o.name,o.x,o.z)),...landmarks.map(([name,,,x,z])=>ziel('ort',name,x,z))];
+    let erreicht=0;
+    for(let k=0;k<feld.length;k++)if(feld[k]===1){
+      erreicht++;
+      const x=x0+k%breite*h,z=z0+Math.floor(k/breite)*h;
+      for(const o of ziele)o.abstand=Math.min(o.abstand,Math.hypot(x-o.x,z-o.z));
+    }
+    const figuren=[...personen,...dorfStatistik().map(([name,x,z])=>({name,x,z}))].map(({name,x,z})=>({name,x,z,fest:intersects(x,z,.19)}));
+    return {erreicht,ziele,figuren};
+  },
   orte:()=>landmarks.map(([name,,,x,z])=>({name,x,z,fest:intersects(x,z,.285)})),
   besuche:i=>visit(i),
   werkstuecke:()=>Object.keys(WERKSTUECKE).map(name=>({name,teile:(assets[name]||[]).length,
