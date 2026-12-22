@@ -68,11 +68,8 @@ function wirtsschild(x,y,z){
 function alltag(){
  const x=56.58,z=31.14;
  here(x,H(x,z),z,-.53,()=>{
-  block(0,0,2.42,1.23);box(quarry,ashlar,0,.061,0,2.52,.38,1.27);
-  for(let i of [-1,1]){box(rubble,ashlar,1.113*i,.368,0,.213,.62,1.14);box(quarry,ashlar,0,.39,i*.513,2.35,.59,.162)}
-  box(quarry,ashlar,-.898,1.04,0,.429,2.33,.429);box(quarry,ashlar,-.898,2.18,0,.56,.14,.56);
-  pole(metal,iron,-.519,1.53,0,.057,.69,0,0,pi/2);
-  pole(glass,0xadd7d9,-.22,1.034,0,.023,.977);box(glass,0x557672,0,.524,0,2.18,.09,.96)
+  block(0,0,2.42,1.23);werkstueck('laufbrunnen',0,0,0);
+  pole(glass,0xadd7d9,-.195,.99,0,.0165,.87);box(glass,0x557672,.3,.525,0,1.63,.09,.91)
  });
  for(let [x,z,k] of KAT.poi)if(k==='bench'&&x<-41&&z<-22)here(x,H(x,z),z,Math.atan2(-41-x,-21-z),()=>{
   block(0,0,1.68,.46);

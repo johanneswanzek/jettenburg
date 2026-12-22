@@ -1,0 +1,75 @@
+# Werkstücke aus Blender
+
+Ein Werkstück ist ein Python-Skript in `modelle/`. Ein Befehl baut daraus ein feines und ein grobes Modell, bäckt Farbe, Normalen, Verdeckung und Rauheit vom feinen auf das grobe und schreibt Geometrie und Karten für das Spiel. Blender läuft dabei als Python-Modul ohne Fenster und ohne Grafikkarte.
+
+## Einrichten
+
+Die Umgebung ist rund 1 GB groß und liegt außerhalb des Repos. Geprüft mit Python 3.13 unter Linux.
+
+```sh
+python3 -m venv ../blender-venv
+../blender-venv/bin/pip install -r werkstatt/blender/requirements.txt
+```
+
+## Bauen
+
+```sh
+../blender-venv/bin/python werkstatt/blender/bauen.py ../werkstuecke
+```
+
+`../werkstuecke` ist ein neuer Ordner außerhalb des Arbeitsbaums. Liegt dort schon etwas, bricht der Befehl ab und ändert nichts, auch wenn es nur Karten eines abgebrochenen Laufs sind. Zum Entwickeln verkürzen `--nur KEY` und `--groesse 512` den Lauf. Mit `--nur` enthält `werkstuecke.js` nur dieses eine Werkstück und eignet sich nicht zum Übernehmen.
+
+| Ausgabe | Inhalt |
+|---|---|
+| `werkstuecke.js` | Geometrie aller Werkstücke, kommt nach `data/` |
+| `werk_<key>_farbe.webp` | Farbe, sRGB, kommt nach `assets/textures/` |
+| `werk_<key>_normal.webp` | Normalen im Tangentenraum, Grün zeigt nach oben, kommt nach `assets/textures/` |
+| `werk_<key>_orm.webp` | Rot Verdeckung, Grün Rauheit, Blau 0 (frei für Metall), kommt nach `assets/textures/` |
+| `<key>_soll.png` | Vorschau des feinen Modells |
+| `<key>_spiel.png` | Vorschau des groben Modells mit den gebackenen Karten |
+
+Die Vorschaubilder bleiben außerhalb des Repos. Übernimm `werkstuecke.js` und die Karten unverändert und immer gemeinsam aus einem Lauf.
+
+Gemessen auf einem Linux-Rechner mit vier Kernen ohne Grafikkarte: rund 11 Minuten für den Laufbrunnen bei 2048 Pixeln (3,6 Millionen feine Dreiecke), rund 3,5 Minuten mit `--groesse 512`. Die meiste Zeit braucht das Backen. Zwei Läufe auf derselben Maschine liefern bytegleiche Dateien.
+
+## Vertrag eines Modellskripts
+
+Der Dateiname ohne Endung ist der Schlüssel des Werkstücks. Er darf in `MODELS` (`data/formen.js`) nicht vorkommen. Das Skript stellt eine Funktion bereit:
+
+```python
+def baue(bpy):
+    return fein, grob
+```
+
+- Die Szene ist beim Aufruf leer.
+- `fein` ist eine Liste von Objekten mit prozeduralen Materialien. Sie werden nur gebacken und dürfen Millionen Dreiecke haben.
+- `grob` ist ein Objekt mit genau einer UV-Karte im Bereich 0 bis 1, ohne Überlappung. `bauen.py` prüft das. Material und Karten bekommt es beim Backen.
+- Maße in Metern, z zeigt nach oben, der Boden liegt bei z = 0. Teile unter dem Boden haben negative Werte.
+- Beide Modelle liegen höchstens 2 cm auseinander (`KAEFIG` in `bauen.py`). Größere Brüche oder Fasen gehören auch in das grobe Modell.
+- Zufall kommt aus festen Startwerten. Zwei Läufe müssen dasselbe ergeben.
+
+## Datenformat
+
+`const WERKSTUECKE={"<key>":{"hoehe":2.38,"teile":[["werk_<key>","<Ecken>","<Index>"]]}};`
+
+Die Ecken sind Int16 in Base64, acht Werte je Ecke wie in `MODELS`: Ort, Normale, Texturkoordinate. Der Ort ist das Weltmaß geteilt durch `hoehe` mal 10000. `hoehe` ist die Höhe des groben Modells in Metern, und der Ursprung von Blender bleibt der Ursprung. Die Normale ist mal 10000 genommen, u und 1 − v mal 4096. Der Index ist Uint16. Im Spiel liest `objects()` in `src/details.js` die Daten, und `werkstueck(id,x,y,z,a)` zeichnet das Modell in seinen eigenen Metern.
+
+## Fallstricke
+
+- **Achsen**: Spiel (x, y, z) = Blender (x, z, −y). Der Umlaufsinn der Dreiecke bleibt dabei richtig.
+- **Ort einer Ecke**: `ecke.co` steht im Objektraum. Erst `objekt.matrix_world @ ecke.co` gibt Weltmaße. Normalen brauchen den Drehanteil.
+- **Datenkarten**: Normalen, Verdeckung und Rauheit brauchen `colorspace_settings.name = "Non-Color"`.
+- **Speichern**: `bild.save()` nehmen. `bild.save_render()` rechnet die Ansichts-Transformation der Szene in die Farbe ein.
+- **Backen**: Das Material des groben Modells braucht einen Bildknoten, und dieser Knoten muss aktiv sein.
+- **Enge Lücken**: Ist ein Spalt schmaler als `KAEFIG`, beginnt der Strahl im Nachbarteil und die Karte wird dort falsch. Normalen, die dabei nach innen zeigen, ersetzt `bauen.py` durch neutrale, Farbe und Verdeckung bleiben falsch. Solche Spalten mit Mörtel füllen.
+- **Normalen des groben Modells**: Große Flächen sollen die Normale ihrer Ecken bestimmen. Sonst zieht sich ein Verlauf über die ganze Fläche, den die Normalenkarte nur mühsam ausgleicht.
+- **Einseitig gezeichnet**: Das Spiel zeigt keine Rückseiten. Weglassen darf das grobe Modell nur Flächen, die aus keiner Richtung zu sehen sind, auch nicht schräg von unten. `tests/static/werkstuecke.test.js` sucht nach solchen Löchern.
+- **`use_nodes`**: Blender 5.3 kündigt den Schalter für Version 6.0 ab. Die Warnung ist harmlos und in `bauen.py` ausgeblendet.
+
+## So entsteht ein neues Werkstück
+
+1. Maße, Teile und Alter des Gegenstands klären und `modelle/<key>.py` mit `baue(bpy)` anlegen. `laufbrunnen.py` ist das Beispiel.
+2. Mit `--nur <key> --groesse 512` bauen und beide Vorschaubilder ansehen, bis das feine Modell stimmt und das grobe ihm gleicht.
+3. Ohne Schalter in einen neuen Ordner bauen. `werkstuecke.js` nach `data/`, die Karten nach `assets/textures/` kopieren.
+4. Im Spiel mit `werkstueck('<key>',x,y,z,a)` aufstellen, mit `block()` ein Hindernis setzen und mit `tools/schnappschuss.js` ansehen.
+5. Herkunft in `Quellen.txt` eintragen, `npm test` und `npm run test:e2e` ausführen.

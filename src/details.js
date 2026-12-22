@@ -1,16 +1,19 @@
 'use strict';
 const assets={};
 function decode(s,type){const a=atob(s),b=new Uint8Array(a.length);for(let i=0;i<a.length;i++)b[i]=a.charCodeAt(i);return new type(b.buffer)}
+function koerper(v,f){
+ let geom=new T.BufferGeometry(),a=decode(v,Int16Array),p=[],n=[],uv=[];
+ for(let i=0;i<a.length;i+=8){
+  p.push(a[i]/1e4,a[i+1]/1e4,a[i+2]/1e4);n.push(a[i+3]/1e4,a[i+4]/1e4,a[i+5]/1e4);uv.push(a[i+6]/4096,1-a[i+7]/4096)
+ }
+ for(let [k,d,size] of [['position',p,3],['normal',n,3],['uv',uv,2]])geom.setAttribute(k,new T.Float32BufferAttribute(d,size));
+ geom.setIndex(new T.BufferAttribute(decode(f,Uint16Array),1));return geom
+}
 function objects(){
  for(let [key,parts] of Object.entries(MODELS)){
   if(key==='laub')continue;
   assets[key]=parts.map(([name,v,f],part)=>{
-   let geom=new T.BufferGeometry(),a=decode(v,Int16Array),p=[],n=[],uv=[];
-   for(let i=0;i<a.length;i+=8){
-    p.push(a[i]/1e4,a[i+1]/1e4,a[i+2]/1e4);n.push(a[i+3]/1e4,a[i+4]/1e4,a[i+5]/1e4);uv.push(a[i+6]/4096,1-a[i+7]/4096)
-   }
-   for(let [k,d,size] of [['position',p,3],['normal',n,3],['uv',uv,2]])geom.setAttribute(k,new T.Float32BufferAttribute(d,size));
-   geom.setIndex(new T.BufferAttribute(decode(f,Uint16Array),1));
+   let geom=koerper(v,f);
    if(key==='baum')geom.computeVertexNormals();
    let mat=new T.MeshStandardMaterial({map:key==='baum'?bark.map:tex(name),side:T.DoubleSide,roughness:.86});
    if(key==='licht'&&part===1){mat.emissive=C(0xff9a38);mat.emissiveIntensity=2}
@@ -20,10 +23,17 @@ function objects(){
    return [geom,mat]
   })
  }
+ // Werkstücke aus Blender bringen eigene Karten mit. In _orm liegt die Verdeckung im roten und die Rauheit im grünen Kanal.
+ for(let [key,{teile}] of Object.entries(WERKSTUECKE))assets[key]=teile.map(([name,v,f])=>{
+  const orm=tex(name+'_orm',true);
+  return [koerper(v,f),new T.MeshStandardMaterial({map:tex(name+'_farbe'),normalMap:tex(name+'_normal',true),aoMap:orm,roughnessMap:orm,roughness:1,metalness:0})]
+ })
 }
 function obj(id,x,y,z,h,a=0,tint=0xffffff,rx=0,rz=0){
  for(let [g,m] of assets[id])draw(g,m,tint,x,y,z,h,h,h,rx,a,rz)
 }
+// Zeichnet ein Werkstück in seinen eigenen Metern. y ist die Höhe des Bodens, auf dem es steht.
+function werkstueck(id,x,y,z,a=0,tint=0xffffff){obj(id,x,y,z,WERKSTUECKE[id].hoehe,a,tint)}
 function greenery(x,z,h){
  let save=region;region='tree';let a=range(0,tau),tint=pick([0xcedb95,0xffd49a,0xc0ad62,0xacc697]);
  here(x,H(x,z)-.06,z,a,()=>{

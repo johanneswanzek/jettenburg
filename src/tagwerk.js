@@ -99,7 +99,7 @@ function arbeitsgeraet(i){
 }
 // Build each object once. Both hands use the same geometry and materials.
 // In the hand's local frame +Z is the palm normal, -Y points along the fingers.
-function werkstueck(kind){
+function handstueck(kind){
  const {root,surface,finish}=werkform();
  const bell=x=>Math.exp(-x*x);
  if(kind===0){
@@ -250,7 +250,7 @@ function bereiteWege(){
    if(!ok){first.touren.push(first.path);second.touren.push(second.path)}
   }
  }
- const goods=[0,1,2].map(werkstueck);
+ const goods=[0,1,2].map(handstueck);
  for(const v of villagers){
   v.touren=v.touren.map(p=>{
    const lengths=p.slice(1).map(([x,z],k)=>dist(x-p[k][0],z-p[k][1]));
