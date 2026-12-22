@@ -15,7 +15,7 @@ const L = require('./agent-logik.js');
 const konfig = require('./agent.config.json');
 
 const MINUTE = 60000, STUNDE = 60 * MINUTE;
-const TAKT = { puls: MINUTE, github: 55000, githubEilig: 10000 };
+const TAKT = { puls: MINUTE, github: 55000, githubEilig: 30000 };
 // Ein Lauf ohne eigene Meldung und ohne Puls ist nach zwei Stunden keine Nachricht mehr.
 // Ohne neuen Befehl von agent.js endet die Wache nach zwei Stunden. Ein Gespräch ohne Lauf ruft agent.js nur beiläufig auf und meldet sich nie ab, dort viel früher.
 const WACHE_HOECHSTENS = 2 * STUNDE, WACHE_OHNE_LAUF = 10 * MINUTE;
@@ -39,14 +39,15 @@ function phase(labels, pr) {
   return 'idee';
 }
 
-// Halten mehrere Umsetzer je ein Paket, steht ihr Stand als Kommentar am Paket, in derselben Tabelle wie in den Status-Issues. Der jüngste gilt.
-function anspruchAus(kommentare) {
-  const eigene = kommentare.filter(k => k.user?.login === konfig.eigentuemer && /^##\s*🤖\s*Claude\s*·\s*Umsetzung\s*·/u.test(k.body || ''));
-  return eigene.map(k => L.leseStatus(k.body, 'claude', 'umsetzung')).filter(Boolean).sort((a, b) => Date.parse(b.puls) - Date.parse(a.puls))[0] || null;
+// Ein Umsetzer hält sein Paket und ein Prüfer seinen PR mit einem Kommentar dort, in derselben Tabelle wie in den Status-Issues. Der jüngste gilt.
+function anspruchAus(kommentare, rolle = 'umsetzung') {
+  const kopf = new RegExp('^##\\s*🤖\\s*Claude\\s*·\\s*' + konfig.rollen[rolle].name + '\\s*·', 'u');
+  const eigene = kommentare.filter(k => k.user?.login === konfig.eigentuemer && kopf.test(k.body || ''));
+  return eigene.map(k => L.leseStatus(k.body, 'claude', rolle)).filter(Boolean).sort((a, b) => Date.parse(b.puls) - Date.parse(a.puls))[0] || null;
 }
 
-// issues und pulls: Antworten der GitHub-API. pruefungen: je PR-Nummer { ci, konflikt }. ansprueche: je Paket das Ergebnis von anspruchAus.
-function werteAus({ issues, offenePulls, geschlossenePulls, pruefungen = {}, ansprueche = {}, main = null, jetzt }) {
+// issues und pulls: Antworten der GitHub-API. pruefungen: je PR-Nummer { ci, konflikt }. ansprueche: je Paket oder PR der Umsetzer, pruefer: je PR der Prüfer, beides aus anspruchAus.
+function werteAus({ issues, offenePulls, geschlossenePulls, pruefungen = {}, ansprueche = {}, pruefer = {}, main = null, jetzt }) {
   const eigene = x => x.user?.login === konfig.eigentuemer;
   const prs = offenePulls.filter(eigene).map(p => ({
     nr: p.number, titel: p.title, zweig: p.head.ref, entwurf: !!p.draft, labels: namen(p.labels), paket: paketAus(p.body), seit: p.updated_at,
@@ -65,7 +66,7 @@ function werteAus({ issues, offenePulls, geschlossenePulls, pruefungen = {}, ans
   const gemergt = geschlossenePulls.filter(p => eigene(p) && p.merged_at && jetzt - Date.parse(p.merged_at) < 24 * STUNDE && !/^(Logbuch|Entscheidung):/.test(p.title))
     .sort((a, b) => Date.parse(b.merged_at) - Date.parse(a.merged_at)).map(p => ({ nr: p.number, titel: p.title, paket: paketAus(p.body), am: p.merged_at }));
   const lauf = (status, paket) => status && { ki: status.ki, rolle: status.rolle, zustand: status.zustand === 'wartet' ? 'wartet' : L.sperreZustand(status, jetzt, konfig.sperreMinuten), lauf: status.lauf, paket: status.paket || paket, zweig: status.zweig, puls: status.puls, seit: status.seit };
-  const amPaket = Object.entries(ansprueche).map(([nummer, status]) => lauf(status, Number(nummer))).filter(Boolean);
+  const amPaket = [ansprueche, pruefer].flatMap(Object.entries).map(([nummer, status]) => lauf(status, Number(nummer))).filter(Boolean);
   const imStatusIssue = Object.entries(konfig.rollen).flatMap(([rolle, r]) => Object.entries(r.statusIssues).map(([ki, nummer]) => lauf(L.leseStatus(issues.find(i => i.number === nummer)?.body, ki, rolle), null)));
   // Bearbeitet eine Sitzung zwei Pakete nacheinander, gilt der jüngste Puls. Ein beendeter Anspruch verdeckt nie einen laufenden.
   const laeufe = [];
@@ -74,6 +75,8 @@ function werteAus({ issues, offenePulls, geschlossenePulls, pruefungen = {}, ans
   return { stand: new Date(jetzt).toISOString(), main, pause: issues.some(i => namen(i.labels).includes('pause')), aufgaben, gemergt, laeufe };
 }
 
+// Wer main repariert, hält statt eines Pakets das Status-Issue der Umsetzung.
+const MAIN_REPARATUR = new Set(Object.values(konfig.rollen.umsetzung.statusIssues));
 const zeitpunkt = ms => new Date(ms).toISOString();
 // Verbindet die Meldungen der Sitzungen mit den Läufen und Paketen aus GitHub.
 function agentenListe(meldungen, github, jetzt) {
@@ -82,11 +85,13 @@ function agentenListe(meldungen, github, jetzt) {
   const liste = meldungen.filter(m => jetzt - Date.parse(m.puls) < AGENT_VERGESSEN).map(m => {
     const lauf = laeufe.find(l => l.lauf === m.link), stillAb = Date.parse(m.puls) + STILL_NACH;
     const zustand = m.zustand === 'arbeitet' && jetzt > stillAb ? 'still' : m.zustand;
-    return { ...m, zustand, stillAb: zeitpunkt(stillAb), ki: 'claude', rolle: lauf?.rolle || m.rolle || null, aufgabe: aufgabeVon(lauf?.paket, m.zweig)?.nr || lauf?.paket || null };
+    // Die Sitzung kennt ihren Vorgang selbst, GitHub hinkt hinterher. Nur Meldungen älterer Werkzeuge nennen keinen.
+    const vorgang = m.vorgang === undefined ? lauf?.paket : m.vorgang, rolle = (m.imLauf && m.rolle) || lauf?.rolle || m.rolle || null;
+    return { ...m, zustand, stillAb: zeitpunkt(stillAb), ki: 'claude', rolle, aufgabe: MAIN_REPARATUR.has(vorgang) ? null : aufgabeVon(vorgang, m.zweig)?.nr || vorgang || null };
   }).map((a, i, alle) => {
-    // Wer nicht mehr arbeitet, bleibt nur stehen, solange seine Aufgabe offen ist, je Aufgabe der jüngste. Sonst ist er nach kurzer Zeit fertig.
+    // Wer nicht mehr arbeitet, bleibt nur stehen, solange seine Aufgabe offen ist, je Aufgabe der jüngste Umsetzer. Prüfer warten auf nichts. Sonst ist er nach kurzer Zeit fertig.
     // Die Seite wertet wegAb selbst aus, denn nach der letzten Sitzung schreibt hier niemand mehr.
-    const hatOffene = aufgaben.some(x => x.nr === a.aufgabe) && !alle.some(b => b !== a && b.aufgabe === a.aufgabe && Date.parse(b.puls) > Date.parse(a.puls));
+    const hatOffene = a.rolle !== 'leitung' && aufgaben.some(x => x.nr === a.aufgabe) && !alle.some(b => b !== a && b.aufgabe === a.aufgabe && b.rolle !== 'leitung' && Date.parse(b.puls) > Date.parse(a.puls));
     return { ...a, wegAb: a.zustand === 'arbeitet' || hatOffene ? null : zeitpunkt(Date.parse(a.puls) + FERTIG_VERGESSEN) };
   }).filter(a => !a.wegAb || jetzt < Date.parse(a.wegAb));
   // Läufe ohne eigene Meldung: ChatGPT und Sitzungen, die vor diesem Hook begannen.
@@ -100,6 +105,11 @@ const TAETIGKEIT = {
   lagebild: 'liest das Lagebild', 'lauf start': 'beginnt einen Lauf', 'paket nehmen': 'baut ein Paket', 'paket ausarbeiten': 'arbeitet Pakete aus', 'paket neu': 'legt ein Paket an', 'paket abgeben': 'gibt ein Paket zurück',
   'pr gegenlesung': 'hält die Gegenlesung fest', 'pr anmelden': 'hat einen Pull Request zur Prüfung angemeldet', 'pr urteil': 'prüft Pull Requests', 'pr mergen': 'mergt Pull Requests', notiz: 'schreibt einen Bericht', entscheidung: 'hält eine Entscheidung fest'
 };
+// Start und Lagebild sagen nicht, was danach geschieht. Das sagt der Vorgang, den die Marke des Laufs nennt.
+function taetigkeit(befehl, marke, bisher) {
+  const imLauf = !marke ? null : marke.pruefung ? 'prüft einen Pull Request' : MAIN_REPARATUR.has(marke.vorgang) ? 'repariert main' : marke.vorgang ? 'setzt um' : marke.rolle === 'leitung' ? 'plant' : null;
+  return (['lauf start', 'lagebild'].includes(befehl) && imLauf) || TAETIGKEIT[befehl] || bisher || imLauf;
+}
 // Wer seinen Pull Request angemeldet hat, wartet auf die Prüfung, auch wenn danach noch ein Bericht folgt. Das steht in der Marke des Laufs.
 const ruht = (befehl, marke) => befehl === 'lauf ende' || befehl === 'pr anmelden' || marke?.zustand === 'wartet';
 
@@ -123,7 +133,7 @@ function meldeAgent(ordner, id, befehl, jetzt) {
   const neu = {
     sitzung: id, link: 'https://claude.ai/code/' + id, rolle: lauf?.rolle || alt?.rolle || null, zweig: git('branch', '--show-current') || null,
     zustand: ende ? 'wartet' : 'arbeitet', beginn: alt?.beginn || zeit, puls: zeit, befehlAm: befehl === null ? alt?.befehlAm || zeit : zeit,
-    tut: ende ? null : TAETIGKEIT[befehl] || alt?.tut || null, commit: git('log', '-1', '--format=%s', 'origin/' + konfig.hauptzweig + '..HEAD').slice(0, 120) || null, imLauf: !!lauf
+    vorgang: lauf?.pruefung || lauf?.vorgang || null, tut: ende ? null : taetigkeit(befehl, lauf, alt?.tut), commit: git('log', '-1', '--format=%s', 'origin/' + konfig.hauptzweig + '..HEAD').slice(0, 120) || null, imLauf: !!lauf
   };
   // Kam während dieses Pulses ein Befehl, etwa lauf ende, gilt der.
   if (befehl === null && alt && lies(datei)?.befehlAm !== alt.befehlAm) return;
@@ -135,6 +145,8 @@ const wacht = (agent, jetzt) => agent?.zustand === 'arbeitet' && jetzt - Date.pa
 // ---------- GitHub ----------
 const rufe = promisify(execFile);
 const api = async pfad => JSON.parse((await rufe('gh', ['api', 'repos/' + konfig.repo + pfad], { maxBuffer: 1 << 26, timeout: 8000 })).stdout);
+// Zeitlich aufsteigend, je 100: Die jüngsten stehen auf der letzten Seite.
+const juengsteKommentare = (nummer, anzahl) => api('/issues/' + nummer + '/comments?per_page=100&page=' + Math.max(1, Math.ceil(anzahl / 100)));
 async function holeGithub(jetzt) {
   const offeneIssues = async () => {
     const alle = [];
@@ -147,12 +159,13 @@ async function holeGithub(jetzt) {
   ]);
   const pruefungen = Object.fromEntries(await Promise.all(offenePulls.map(async p => {
     const [ci, einzeln] = await Promise.all([ciVon(p.head.sha).catch(() => null), api('/pulls/' + p.number).catch(() => null)]);
-    return [p.number, { ci, konflikt: einzeln?.mergeable_state === 'dirty' }];
+    const kommentare = einzeln?.comments ? await juengsteKommentare(p.number, einzeln.comments).catch(() => []) : [];
+    return [p.number, { ci, konflikt: einzeln?.mergeable_state === 'dirty', umsetzer: anspruchAus(kommentare), pruefer: anspruchAus(kommentare, 'leitung') }];
   })));
   const inArbeit = issues.filter(i => !i.pull_request && namen(i.labels).includes('in-arbeit'));
-  // Zeitlich aufsteigend, je 100: Die jüngsten stehen auf der letzten Seite.
-  const ansprueche = Object.fromEntries(await Promise.all(inArbeit.map(async i => [i.number, anspruchAus(await api('/issues/' + i.number + '/comments?per_page=100&page=' + Math.max(1, Math.ceil(i.comments / 100))))])));
-  return werteAus({ issues, offenePulls, geschlossenePulls, pruefungen, ansprueche, main, jetzt });
+  const ansprueche = Object.fromEntries(await Promise.all(inArbeit.map(async i => [i.number, anspruchAus(await juengsteKommentare(i.number, i.comments))])));
+  const amPull = feld => Object.fromEntries(Object.entries(pruefungen).map(([nr, p]) => [nr, p[feld]]));
+  return werteAus({ issues, offenePulls, geschlossenePulls, pruefungen, ansprueche: { ...ansprueche, ...amPull('umsetzer') }, pruefer: amPull('pruefer'), main, jetzt });
 }
 
 // Getrennte Dateien, damit sich gleichzeitige Sitzungen nichts überschreiben: github.json schreibt nur, wer gerade abgefragt hat,
@@ -220,4 +233,4 @@ async function haupt() {
 
 if (require.main === module) haupt().catch(fehler => { if (process.argv.includes('--melde')) return; console.error(fehler.message); process.exitCode = 1; });
 
-module.exports = { phase, anspruchAus, werteAus, agentenListe, paketAus, meldeAgent, ruht, wacht, schreibeStand };
+module.exports = { phase, anspruchAus, werteAus, agentenListe, paketAus, taetigkeit, meldeAgent, ruht, wacht, schreibeStand };

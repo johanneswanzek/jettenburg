@@ -167,3 +167,29 @@ test('Wer auf die Prüfung wartet, meldet Warten, auch nach einem Bericht', () =
   const github = werte({ issues: [issue(14, ['in-arbeit'])], ansprueche: { 14: wartend } });
   assert.deepEqual(D.agentenListe([], github, JETZT).map(a => [a.zustand, a.aufgabe]), [['wartet', 14]]);
 });
+
+test('Mehrere Prüfer: Jeder erscheint mit seinem Pull Request, neben dem wartenden Umsetzer', () => {
+  const anspruch = (rolle, lauf, paket, zustand = 'aktiv') => ({ user: wer, body: L.schreibeStatus({ ki: 'claude', rolle, zustand, lauf: 'https://claude.ai/code/session_' + lauf, seit: vor(40), puls: vor(2), paket, zweig: null, notiz: '' }, konfig, true) });
+  const amPull = [anspruch('umsetzung', 'U', 21), anspruch('leitung', 'P', 21)];
+  assert.deepEqual([D.anspruchAus(amPull).lauf.slice(-1), D.anspruchAus(amPull, 'leitung').lauf.slice(-1)], ['U', 'P']);
+  const github = werte({
+    issues: [issue(14, ['in-arbeit']), issue(15, ['in-arbeit'])], offenePulls: [pull(21, 'claude/b', ['review:claude'], 14), pull(22, 'claude/c', ['review:claude'], 15)],
+    pruefer: { 21: D.anspruchAus(amPull, 'leitung'), 22: D.anspruchAus([anspruch('leitung', 'Q', 22)], 'leitung'), 23: null }
+  });
+  assert.deepEqual(D.agentenListe([], github, JETZT).map(a => [a.link.slice(-1), a.rolle, a.aufgabe]), [['P', 'leitung', 14], ['Q', 'leitung', 15]]);
+  const m = (id, mehr) => ({ link: 'https://claude.ai/code/session_' + id, puls: vor(1), zweig: null, imLauf: true, ...mehr });
+  const liste = D.agentenListe([m('R', { rolle: 'leitung', zustand: 'arbeitet', vorgang: 21 }), m('U', { rolle: 'umsetzung', zustand: 'wartet', vorgang: 14, puls: vor(90) }), m('F', { rolle: 'leitung', zustand: 'wartet', vorgang: 22, puls: vor(40) })], werte({ issues: [issue(14, ['in-arbeit']), issue(15, ['in-arbeit'])], offenePulls: [pull(21, 'claude/b', ['review:claude'], 14), pull(22, 'claude/c', ['review:claude'], 15)] }), JETZT);
+  assert.deepEqual(liste.map(a => [a.link.slice(-1), a.aufgabe, a.wegAb]), [['R', 14, null], ['U', 14, null]], 'der Prüfer verdrängt den Umsetzer nicht, ein fertiger Prüfer geht');
+});
+
+test('Der eigene Vorgang der Sitzung gilt vor dem Stand von GitHub', () => {
+  const github = werte({ issues: [issue(14, ['in-arbeit']), issue(15, ['in-arbeit']), statusIssue('claude', 'umsetzung', { paket: 14 })] });
+  const aufgabe = mehr => D.agentenListe([{ link: 'https://claude.ai/code/session_A', zustand: 'arbeitet', puls: vor(1), zweig: null, imLauf: true, rolle: 'umsetzung', ...mehr }], github, JETZT)[0].aufgabe;
+  assert.deepEqual([aufgabe({}), aufgabe({ vorgang: 15 }), aufgabe({ vorgang: null }), aufgabe({ vorgang: konfig.rollen.umsetzung.statusIssues.claude })], [14, 15, null, null]);
+});
+
+test('Die Tätigkeit nennt, was der Lauf tut, nicht nur seinen Start', () => {
+  const pruefer = { rolle: 'leitung', pruefung: 21 }, umsetzer = { rolle: 'umsetzung', vorgang: 14 };
+  assert.deepEqual([D.taetigkeit('lauf start', pruefer), D.taetigkeit('lauf start', umsetzer), D.taetigkeit('lagebild', { rolle: 'leitung' }), D.taetigkeit('lauf start', { rolle: 'umsetzung', vorgang: konfig.rollen.umsetzung.statusIssues.claude })], ['prüft einen Pull Request', 'setzt um', 'plant', 'repariert main']);
+  assert.deepEqual([D.taetigkeit('lagebild', null), D.taetigkeit('lauf puls', umsetzer, null), D.taetigkeit('pr mergen', pruefer), D.taetigkeit(null, umsetzer, 'schreibt einen Bericht')], ['liest das Lagebild', 'setzt um', 'mergt Pull Requests', 'schreibt einen Bericht']);
+});
