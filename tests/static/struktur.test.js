@@ -161,7 +161,7 @@ test('Pflichtdokumente für die Zusammenarbeit sind vorhanden', () => {
 test('CI, Werkzeug und Claude-Konfiguration passen zusammen', () => {
   const konfig = JSON.parse(lies('tools/agent.config.json')), ci = lies('.github/workflows/ci.yml');
   // Jede Prüfung des CI sperrt den Merge, bis auf die genannte Ausnahme. Fehlte ein Browser-Teil in ciPruefungen, ließe sich ein PR mit rotem Teil mergen.
-  const nurHinweis = ['Tests (Windows)'], teile = /^ {8}teil: \[([\d, ]+)\]$/m.exec(ci)?.[1].split(',').map(Number) || [];
+  const nurHinweis = ['Tests (Windows)', 'Tests (Windows, Node 24)'], teile = /^ {8}teil: \[([\d, ]+)\]$/m.exec(ci)?.[1].split(',').map(Number) || [];
   const nenner = Number(/^ {4}name: Browser-Tests \(\$\{\{ matrix\.teil \}\}\/(\d+)\)$/m.exec(ci)?.[1]);
   assert.ok(teile.length > 1, 'ci.yml: Matrix der Browser-Tests (teil: [ … ]) nicht gefunden');
   assert.deepEqual(teile, Array.from({ length: nenner }, (_, i) => i + 1), 'ci.yml: Die Matrix läuft lückenlos von 1 bis zum Nenner im Jobnamen, sonst entfallen Tests');

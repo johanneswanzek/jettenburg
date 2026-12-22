@@ -29,6 +29,7 @@ window.jettenburg={
   benutze:()=>use(),
   ueberspringe:()=>{hush();endFilm(true)},
   bankTon:()=>bankToene,
+  webstuhl:()=>({fest:folgeErreicht(stage,'webstuhl-fest'),anschlaege,nachschlaege}),
   steheFest:()=>intersects(player.x,player.z,.285),
   gespraech:()=>({direct,zeile:activeLine}),
   auftraege:()=>({finale,aufgaben:D.tasks.slice(),personen:questPeople.slice(),
@@ -67,12 +68,20 @@ window.jettenburg={
   besuche:i=>visit(i),
   werkstuecke:()=>Object.keys(WERKSTUECKE).map(name=>({name,teile:(assets[name]||[]).length,
     karten:(assets[name]||[]).reduce((n,[,m])=>n+[m.map,m.normalMap,m.aoMap,m.roughnessMap].filter(Boolean).length,0)})),
+  bachsteine:()=>[...bachsteine,...kiesel].map(g=>{
+    const laengen=k=>{const a=g.attributes[k];return Array.from({length:a.count},(_,i)=>dist(a.getX(i),a.getY(i),a.getZ(i)))};
+    const n=laengen('normal'),r=laengen('position');
+    return {dreiecke:n.length/3,normaleMin:Math.min(...n),normaleMax:Math.max(...n),radiusMin:Math.min(...r),radiusMax:Math.max(...r),sicht:g.userData.range};
+  }),
   laufwasser:()=>{
     if(!laufwasser)return null;
     const {strahl,spiegel,mitte,wellen}=laufwasser,{x,y,z}=strahl.position;
     return {sceneTime,muendung:{x,y,z},auftreffpunkt:{x:mitte.x,y:spiegel.position.y,z:mitte.y},radius:wellen[0].x,staerke:wellen[0].y};
   },
   statistik:()=>!!dorfStatistik,
+  huehner:()=>dorfStatistik().filter(o=>o[0]==='Huhn').map(([,x,z,,,hof,flattert])=>({x,z,hof:{x:hof[0],z:hof[1]},flattert,imWeg:passantImWeg(x,z)})),
+  // Rechnet das Treiben der Statisten in kleinen Schritten weiter, ohne Bilder und ohne Warten.
+  belebe:s=>{for(let k=0;k<s*20;k++){sceneTime+=.05;belebeDorf(sceneTime,.05)}},
   foto:an=>photograph(an),
   licht:()=>({name:stimmungName,sonneFarbe:sun.color.getHex(),sonneStaerke:sun.intensity,sonne:sun.position.toArray().map((v,i)=>v-[sun.target.position.x,0,sun.target.position.z][i]),belichtung:renderer.toneMappingExposure,nebelDichte:scene.fog.density,umgebung:!!scene.environment&&umgebungMitHimmel,sonneRichtung:sonneRichtung.value.toArray()}),
   fassung:()=>({sparsam:small,schattenkarte:sun.shadow.mapSize.x}),

@@ -67,9 +67,14 @@ function himmelslicht(){
 }
 // Handys verlieren im Hintergrund gelegentlich den WebGL-Kontext und damit den Inhalt der Umgebungskarte.
 renderer.domElement.addEventListener('webglcontextrestored',himmelslicht);
+// Die Sonne steht um den Versatz der Stimmung neben dem Zielpunkt. Den Zielpunkt setzt lightAt in spiel.js.
+function stelleSonne(){
+ const t=sun.target.position;sun.position.set(t.x+sonneVersatz[0],sonneVersatz[1],t.z+sonneVersatz[2])
+}
 function setzeStimmung(name){
- const st=STIMMUNGEN[name];if(!st)return false;
- stimmungName=name;if(umgebung)himmelslicht();sonneVersatz=st.sonneVersatz.slice();
+ if(typeof name!=='string'||!Object.prototype.hasOwnProperty.call(STIMMUNGEN,name))return false;
+ const st=STIMMUNGEN[name];
+ stimmungName=name;if(umgebung)himmelslicht();sonneVersatz=st.sonneVersatz.slice();stelleSonne();
  sonneRichtung.value.set(...st.sonneVersatz).normalize();
  renderer.toneMappingExposure=st.belichtung;
  scene.fog.color.setHex(st.nebelFarbe);scene.fog.density=st.nebelDichte;
