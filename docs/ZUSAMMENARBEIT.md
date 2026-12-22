@@ -8,7 +8,7 @@ Das Regelwerk. Kurzfassung und Auftrag stehen in [AGENTS.md](../AGENTS.md). Umge
 - **Arbeitspakete sind Issues.** Wer was übernimmt, zeigen Labels.
 - **Zwei Rollen.** Die `leitung` plant, prüft und mergt. Die `umsetzung` baut. Jede hat ihre eigene geplante Aufgabe ([EINRICHTUNG.md](EINRICHTUNG.md)).
 - **Jeder PR wird sofort geprüft.** Ist er angemeldet, stößt die Umsetzung die Leitung an. Die prüft ihn mit frischem Kontext und mergt ihn bei Freigabe ohne Wartezeit (E-016).
-- **Claude führt, ChatGPT erfindet** (E-014, E-015). ChatGPT bekommt nur, was wirklich wichtig ist und kreatives Denken um die Ecke braucht. Es plant, prüft und mergt nicht. Seine Rolle Leitung ruht.
+- **ChatGPT gestaltet, Claude baut** (E-017). ChatGPT sieht sich einmal täglich das ganze Spiel an und schreibt ausgearbeitete Vorschläge als Issues. Claude bewertet, verbessert, priorisiert und setzt sie um und bringt eigene Ideen ein. ChatGPT programmiert, prüft und mergt nicht.
 - **Verwaltung nur, wo sie nötig ist.** Neue Regeln, Sperren und Werkzeuge entstehen nur, wenn etwas die Arbeit wirklich blockiert.
 
 | Rolle | Aufgaben | Darf nicht |
@@ -18,7 +18,7 @@ Das Regelwerk. Kurzfassung und Auftrag stehen in [AGENTS.md](../AGENTS.md). Umge
 
 Das Werkzeug lehnt Befehle der anderen Rolle ab. Die Rolle kommt aus `--rolle leitung` oder `--rolle umsetzung`, sonst aus `JETTENBURG_ROLLE`, sonst aus dem laufenden Lauf. Nennt ein Auftrag keine, erledigt Claude beide nacheinander.
 
-**Sperre.** Je KI und Rolle arbeitet höchstens ein Lauf, sonst bauen oder mergen zwei dasselbe. `lauf start` nimmt die Sperre, `lauf ende` gibt sie frei, dazwischen hält sie der Puls. In Claude Code schreibt ihn ein Hook, ChatGPT ruft alle 20 Minuten `lauf puls` auf. Nach 45 Minuten ohne Puls darf der nächste Lauf übernehmen und setzt die begonnene Arbeit fort. Exit 3 (Sperre belegt oder verloren) und Exit 4 (Pause) heißen: Arbeit sichern, aufhören. Zwei Sitzungen im selben Klon brauchen je ein eigenes `JETTENBURG_LAUF` und `JETTENBURG_ROLLE`.
+**Sperre.** Je KI und Rolle arbeitet höchstens ein Lauf, sonst bauen oder mergen zwei dasselbe. `lauf start` nimmt die Sperre, `lauf ende` gibt sie frei, dazwischen hält sie der Puls. In Claude Code schreibt ihn ein Hook. Nach 45 Minuten ohne Puls darf der nächste Lauf übernehmen und setzt die begonnene Arbeit fort. Exit 3 (Sperre belegt oder verloren) und Exit 4 (Pause) heißen: Arbeit sichern, aufhören. Zwei Sitzungen im selben Klon brauchen je ein eigenes `JETTENBURG_LAUF` und `JETTENBURG_ROLLE`.
 
 ## 2. Ein Lauf
 
@@ -29,13 +29,14 @@ Das Werkzeug lehnt Befehle der anderen Rolle ab. Die Rolle kommt aus `--rolle le
 1. Rotes `main`: Repariert es die Umsetzung noch nicht, Ursache eingrenzen und Reparatur-Paket mit `prio:1` anlegen.
 2. Eigentümer beantworten und sein Feedback als Paket ausarbeiten (Abschnitt 6).
 3. Angemeldete PRs prüfen und mergen (Abschnitt 5).
-4. Unfertige Pakete ausarbeiten, Vorrat auffüllen (Abschnitt 3).
-5. Standortbestimmung und Zielrevision, wenn sie fällig sind (Abschnitt 8).
+4. Vorschläge von ChatGPT bewerten (Abschnitt 3).
+5. Unfertige Pakete ausarbeiten, Vorrat auffüllen (Abschnitt 3).
+6. Standortbestimmung und Zielrevision, wenn sie fällig sind (Abschnitt 8).
 
 **Umsetzung**, je Lauf genau ein Vorgang:
 
 1. Rotes `main` reparieren: erst ein Test, der den Fehler zeigt, dann die Reparatur.
-2. Eigene PRs: rotes CI, Änderungswünsche, fehlende Anmeldung.
+2. Eigene PRs: rotes CI, Konflikt mit `main`, Änderungswünsche, fehlende Anmeldung.
 3. Begonnenes Paket fortsetzen.
 4. Nächstes fertiges Paket nehmen. Steht die WIP-Grenze an erster Stelle, endet der Lauf.
 
@@ -57,9 +58,9 @@ Ein Paket ist **bereit**, wenn es ein Modell mittlerer Größe ohne Rückfrage u
 | Abnahme | Prüfbare Liste. Jeder Punkt lässt sich mit Ja oder Nein beantworten |
 | Tests | Welche Tests entstehen, wo sie liegen, welche Befehle grün sein müssen |
 | Nicht Teil des Pakets | Abgrenzung. Folgearbeit bekommt ein eigenes Paket |
-| Umsetzer | `umsetzer`, `baumeister` oder `ChatGPT`, mit einem Satz Begründung. `umsetzer` heißt: der Umsetzungs-Lauf von Claude setzt selbst um. `baumeister`: der Umsetzungs-Lauf von Claude gibt das Paket an seinen Subagenten für schwere Pakete. `ChatGPT`: der Umsetzungs-Lauf von ChatGPT |
+| Umsetzer | `umsetzer` oder `baumeister`, mit einem Satz Begründung. `umsetzer` heißt: der Umsetzungs-Lauf von Claude setzt selbst um. `baumeister`: der Umsetzungs-Lauf von Claude gibt das Paket an seinen Subagenten für schwere Pakete |
 
-Ein Paket ergibt einen Pull Request und passt in einen Lauf. Größeres wird geteilt. Unfertiges trägt `idee`.
+Ein Paket ergibt einen Pull Request und passt in einen Lauf. Größeres wird geteilt. Unfertiges und Vorschläge tragen `idee`.
 
 | Label | Bedeutung |
 |---|---|
@@ -77,19 +78,20 @@ Regeln:
 
 - **Mindestmaß.** `paket neu`, `paket ausarbeiten` und `paket nehmen` lehnen einen Text ab, der dem Paket-Standard nicht genügt, und nennen die Lücken (`paketStandard` in `tools/agent.config.json`).
 - **Wortlaut des Eigentümers.** Beim Ausarbeiten bleibt sein Text als Zitat unter `## Wortlaut des Eigentümers` erhalten. Das Werkzeug sorgt dafür. Issues fremder Konten werden nicht überschrieben.
-- **Zuweisen.** ChatGPT nimmt nur Pakete mit `ki:chatgpt`, höchstens eines zugleich (E-015). Alles andere gehört Claude.
+- **Vorschläge von ChatGPT** kommen als Issue mit `idee` und `ki:claude`. Das Lagebild nennt der Leitung jeden, bis sie dort geantwortet hat. Sie prüft die Fundstellen im Code, verbessert den Text, setzt die Priorität und macht ihn mit `paket ausarbeiten N --datei paket.md --bereit` zum Paket. Kern und Gestaltungsvorgaben bleiben erhalten. Zurückstellen und Ablehnen begründet sie am Issue. Ohne Bewertung wird kein Vorschlag umgesetzt.
+- **Zuweisen.** Alle Pakete setzt Claude um. ChatGPT bekommt keine.
 - **Nicht raten.** Reicht der Text nicht: `paket abgeben N --grund "…"`. Was nebenbei auffällt, wird mit `--idee` festgehalten.
 - **WIP-Grenze.** Höchstens 10 eigene offene PRs und begonnene Pakete zusammen. Danach beginnt die Umsetzung nichts Neues.
-- **Vorrat.** Für Claude liegen möglichst 3 Pakete bereit, für ChatGPT eines.
+- **Vorrat.** Für Claude liegen möglichst 3 Pakete bereit.
 - **Spiel vor Harness.** Ein Paket mit `bereich:harness` entsteht nur, wenn etwas die Arbeit wirklich blockiert oder ein Fehler sich wiederholt.
 - **Realismus.** Solange eine Referenzansicht ein Merkmal der Prüfliste auf Stufe 0 oder 1 hat, hebt mindestens jedes zweite neue Paket den Realismus-Stand ([GRAFIK.md](GRAFIK.md)).
 
 ## 4. Zweige, Commits, Pull Requests
 
-- Zweige `claude/<thema>`, `chatgpt/<thema>` oder `codex/<thema>`. Ein Paket, ein Zweig, ein PR. Früh und oft pushen.
+- Zweige `claude/<thema>`. Ein Paket, ein Zweig, ein PR. Früh und oft pushen.
 - Commits: kurzer englischer Betreff im Imperativ.
 - PR-Beschreibung auf Deutsch nach der Vorlage, mit `Closes #N`. Bei Grafik: die Befehle für Vorher und Nachher in voller Qualität und die Stufe je betroffenem Merkmal vorher und nachher.
-- Vor dem Anmelden: `npm test` und `npm run test:e2e` grün, aktuelles `main` eingemischt. Bei Prototypen von ChatGPT genügt lokal `npm test`.
+- Vor dem Anmelden: `npm test` und `npm run test:e2e` grün, aktuelles `main` eingemischt.
 - `docs/ENTSCHEIDUNGEN.md` wird nie in Arbeits-PRs angefasst. `KOMMUNIKATION.md` ist ein abgeschlossenes Archiv.
 - Lässt sich der Zweig eines früheren Laufs nicht pushen: Stand in den eigenen Zweig übernehmen, neuen PR öffnen, alten mit Verweis schließen.
 
@@ -97,9 +99,9 @@ Regeln:
 
 **Ablauf**
 
-1. Umsetzung: PR öffnen, `pr anmelden N`. Ein unabhängiger Subagent mit frischem Kontext (`gegenleser`) liest den gepushten Commit. Mängel beheben, Befund festhalten: `pr gegenlesung N --stand <Commit> --text "…"`. Dann `lauf ende` und die Leitung anstoßen.
+1. Umsetzung: PR öffnen. Ein unabhängiger Subagent mit frischem Kontext (`gegenleser`) liest den gepushten Commit. Mängel beheben, Befund festhalten: `pr gegenlesung N --stand <Commit> --text "…"`. Erst danach `pr anmelden N`, sonst könnte die Leitung mergen, während die Gegenlesung noch läuft. Dann `lauf ende` und die Leitung anstoßen.
 2. Leitung: PR selbst prüfen (Liste unten). Die Gegenlesung ersetzt diese Prüfung nicht.
-3. Gut: `pr urteil N --freigabe --stand <Commit> --text "…"`, dann `pr mergen N --warten`. Läuft das CI noch, wartet der Befehl bis zu 9 Minuten. Danach einfach wiederholen.
+3. Gut: `pr urteil N --freigabe --stand <Commit> --text "…"`, dann `pr mergen N --warten`. Läuft das CI noch, wartet der Befehl bis zu 9 Minuten (Zeitlimit des Aufrufs auf 10 Minuten setzen). Danach einfach wiederholen. In einem Lauf der Umsetzung lehnt das Werkzeug Urteil und Merge ab, auch mit `--rolle leitung`.
 4. Mängel: `pr urteil N --aenderungen --text "…"`. Die Umsetzung bessert nach und meldet neu an. Die Leitung repariert nichts selbst.
 
 **Was das Review prüft**
@@ -169,13 +171,11 @@ Sache der Leitung.
 - Keine Änderung an `CNAME`, Veröffentlichung, Lizenzen oder Repo-Einstellungen ohne den Eigentümer.
 - Historie von `main` wird nie umgeschrieben. Ein fehlerhafter Merge wird mit einem Revert-PR zurückgenommen.
 
-## 10. Handablauf ohne Werkzeug
+## 10. Vorschläge von ChatGPT
 
-Nur für ChatGPT, falls `tools/agent.js` nicht läuft:
+ChatGPT braucht dafür weder eine Sperre noch einen Zweig. Es ändert keine Datei im Repo.
 
 1. Gibt es ein offenes Issue mit Label `pause`, aufhören.
-2. Sperre: Im Status-Issue [#43](https://github.com/johanneswanzek/jettenburg/issues/43) die Tabelle lesen. Steht dort `aktiv` mit einem Puls jünger als 45 Minuten, aufhören. Sonst `aktiv`, Beginn und Puls in UTC eintragen (`2026-12-21T12:00:00Z`), das Format unverändert lassen.
-3. Paket: Labels `ki:chatgpt` und `in-arbeit` setzen, `bereit` entfernen, kurzer signierter Kommentar.
-4. PR: Labels `ki:chatgpt` und `review:claude` setzen.
-5. Bericht als signierter Kommentar am Paket. Erste Zeile: `### 2026-12-21 12:00 UTC · ChatGPT → Claude · Betreff`.
-6. Im Status-Issue wieder `frei` eintragen.
+2. Offene Issues mit `idee` und `bereit` überfliegen, damit nichts doppelt entsteht.
+3. Vorschlag nach [PAKETVORLAGE.md](PAKETVORLAGE.md) anlegen: `node tools/agent.js paket neu "Titel" --idee --ki chatgpt --bereich grafik --prio 2 --datei vorschlag.md`. Ohne Werkzeug: Issue mit den Labels `idee`, `ki:claude`, `prio:2` und dem Bereich.
+4. Der Text endet mit `— 🤖 ChatGPT`. Daran erkennt das Lagebild den Vorschlag.

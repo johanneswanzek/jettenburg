@@ -26,7 +26,7 @@ const HILFE = `Aufruf: node tools/agent.js <befehl> [--ki claude|chatgpt] [--rol
   pr urteil N --freigabe --stand SHA --text T   (leitung von claude) Freigabe nach eigener Prüfung. SHA: der Commit, den du geprüft hast.
   pr urteil N --aenderungen --text T            (leitung von claude) Mängel zurück an die Umsetzung (Label aenderungen, bis zur neuen Anmeldung).
   pr gegenlesung N --stand SHA --text T   (beide) Befund der unabhängigen Gegenlesung am eigenen PR festhalten (Pflicht vor dem Merge).
-  pr mergen N [--warten]           (leitung von claude) PR mergen (Squash). Verlangt grünes CI, Freigabe und Gegenlesung für den aktuellen Stand. Keine Wartezeit (E-016). --warten: läuft das CI noch, bis zu 9 Minuten darauf warten.
+  pr mergen N [--warten]           (leitung von claude) PR mergen (Squash). Verlangt grünes CI, Freigabe und Gegenlesung für den aktuellen Stand. Keine Wartezeit (E-016). --warten: läuft das CI noch, bis zu 9 Minuten darauf warten (Zeitlimit des Aufrufs auf 10 Minuten setzen).
   notiz "Betreff" --text T [--zu N] [--an claude|chatgpt|alle]   (beide) Bericht als Kommentar: mit --zu am Issue oder PR N, sonst im Logbuch-Issue.
   entscheidung "Titel" --text T    (leitung) Eintrag in docs/ENTSCHEIDUNGEN.md (eigener kleiner PR, sofort auf main).
   einrichten                       (beide) Labels und Status-Issues je KI und Rolle anlegen (einmalig, wiederholbar).
@@ -250,7 +250,7 @@ async function sammleBeitraege(offene, ausfall = null) {
     beitraege.push({ nummer: Number(k.pull_request_url.split('/').pop()), zeit: k.created_at, login: k.user.login, text: k.body });
   // Ein PR, der zwischen den beiden Abfragen geschlossen wurde, steht in beiden Listen. Seine Reviews werden einmal geladen.
   // Reviews kommen ältestes zuerst: Endet die Liste an der Seitengrenze, fehlen die neuesten.
-  const zuLesen = [...offene, ...geschlossene].filter(e => e.pull_request && !e.labels.some(l => l.name === 'logbuch'));
+  const zuLesen = [...offene, ...geschlossene].filter(e => e.pull_request);
   for (const nummer of new Set(zuLesen.map(e => e.number)))
     for (const r of await lies('Reviews an #' + nummer, '/pulls/' + nummer + '/reviews', 2))
       if (r.body || r.state === 'CHANGES_REQUESTED') beitraege.push({ nummer, zeit: r.submitted_at, login: r.user.login, text: r.body || 'Änderungen verlangt' });
@@ -277,10 +277,10 @@ async function sammleLage() {
       const pr = await api('GET', R + '/pulls/' + e.number), laeufe = await checkRuns(pr.head.sha);
       basis.extern = fremderPr(pr);
       const kommentare = beitraege.filter(b => b.nummer === e.number).sort((a, b) => Date.parse(a.zeit) - Date.parse(b.zeit)).map(b => ({ user: { login: b.login }, body: b.text }));
-      const { review } = L.leseUrteile(kommentare, konfig.pruefer, eigner);
+      const { review, gegenlesung } = L.leseUrteile(kommentare, konfig.pruefer, eigner);
       lage.prs.push({
         ...basis, ki: basis.extern ? null : L.kiVon(labels, pr.head.ref, konfig), zweig: pr.head.ref, entwurf: pr.draft, ci: L.ciUrteil(laeufe, konfig.ciPruefungen),
-        reviewSeitStunden: await wartetSeit(pr, laeufe), freigegeben: review?.art === 'freigabe' && !!review.sha && pr.head.sha.startsWith(review.sha), mergebar: pr.mergeable_state,
+        reviewSeitStunden: await wartetSeit(pr, laeufe), freigegeben: review?.art === 'freigabe' && !!review.sha && pr.head.sha.startsWith(review.sha), gegengelesen: !!gegenlesung?.sha && pr.head.sha.startsWith(gegenlesung.sha), mergebar: pr.mergeable_state,
         schliesst: [...(pr.body || '').matchAll(/(?:closes|fixes|resolves|schlie(?:ß|ss)t)\s+#(\d+)/gi)].map(m => Number(m[1])),
         wartetAufAntwort: g.eigentuemerWartet
       });
@@ -291,9 +291,17 @@ async function sammleLage() {
       let beantwortet = g.kiHatGeantwortet;
       if (vomEigentuemer && !beantwortet && e.comments > 0)
         beantwortet = (await still(() => alle(R + '/issues/' + e.number + '/comments', 3)) || []).some(k => k.user.login === eigner && L.istAntwort(k.body));
+      // Hat die Leitung einen Vorschlag der anderen KI schon bewertet? Dafür zählt nur ihre eigene Antwort.
+      const vorschlagVon = basis.extern ? null : L.signiertVon(e.body);
+      let bewertet = true;
+      if (vorschlagVon && vorschlagVon !== konfig.pruefer && labels.includes('idee')) {
+        const vonLeitung = texte => texte.some(t => L.signiertVon(t) === konfig.pruefer && L.istAntwort(t));
+        bewertet = vonLeitung(beitraege.filter(b => b.nummer === e.number && b.login === eigner).map(b => b.text)) ||
+          e.comments > 0 && vonLeitung((await still(() => alle(R + '/issues/' + e.number + '/comments', 3)) || []).filter(k => k.user.login === eigner).map(k => k.body));
+      }
       // Nur Pakete mit bereit werden gegen den Paket-Standard geprüft. Ideen und Fragen dürfen knapp sein.
       const luecken = labels.includes('bereit') ? L.paketLuecken(e.body || '', konfig) : [];
-      lage.issues.push({ ...basis, ki, vomEigentuemer, wartetAufAntwort: g.eigentuemerWartet || (vomEigentuemer && !beantwortet), luecken });
+      lage.issues.push({ ...basis, ki, vomEigentuemer, vorschlagVon, bewertet, wartetAufAntwort: g.eigentuemerWartet || (vomEigentuemer && !beantwortet), luecken });
     }
     if (basis.extern || basis.fremdKommentar) lage.extern.push(basis);
   }
@@ -373,7 +381,9 @@ async function lagebild(ki, r) {
 async function paketNeu(titel) {
   if (!titel) ende(1, 'Titel fehlt: paket neu "Titel" --text "…" [--fuer claude|chatgpt] [--bereich technik] [--prio 2] [--idee|--frage]');
   const ki = ich(), labels = opt.frage ? ['frage-an-eigentuemer'] : [opt.idee ? 'idee' : 'bereit', 'prio:' + (['1', '2', '3'].includes(String(opt.prio)) ? opt.prio : 2)];
-  if (opt.fuer && opt.fuer !== 'frei') labels.push('ki:' + opt.fuer);
+  // Vorschläge von ChatGPT richten sich an Claude (E-017).
+  const fuer = opt.fuer || (opt.idee && ki !== konfig.pruefer ? konfig.pruefer : null);
+  if (fuer && fuer !== 'frei') labels.push('ki:' + fuer);
   for (const bereich of String(typeof opt.bereich === 'string' ? opt.bereich : '').split(',').filter(Boolean)) labels.push('bereich:' + bereich);
   const unbekannt = labels.filter(l => !konfig.labels.some(([name]) => name === l));
   if (unbekannt.length) ende(1, 'Unbekannte Labels: ' + unbekannt.join(', ') + '. Erlaubt: siehe labels in tools/agent.config.json.');
@@ -476,7 +486,7 @@ async function prAnmelden(nummer) {
   warneBaum(pr);
   console.log('PR #' + nummer + ' angemeldet. Die Leitung von ' + konfig.kis[pruefer].name + ' prüft und mergt ihn ohne Wartezeit (E-016).' +
     (regeln ? ' risiko:hoch gesetzt: Der PR berührt CI, Regeln oder Auslieferung oder löscht Tests.' : '') +
-    (ki === pruefer ? ' Nächste Schritte: Gegenlesung festhalten (pr gegenlesung), lauf ende, dann die Aufgabe „Jettenburg · Claude-Leitung“ einmal anstoßen.' : ''));
+    (ki === pruefer ? ' Fehlt die Gegenlesung für diesen Stand noch, jetzt nachholen (pr gegenlesung). Danach: lauf ende, dann die Aufgabe „Jettenburg · Claude-Leitung“ einmal anstoßen.' : ''));
 }
 async function prUrteil(nummer) {
   const ki = ich(), { pr, labels, ki: autor, extern } = await liesPr(nummer, ki);
@@ -484,7 +494,7 @@ async function prUrteil(nummer) {
   if (grund) ende(1, grund);
   // Mit Änderungswünschen ruht die Anmeldung (alle Label review:* fallen weg), bis nachgebessert und neu angemeldet ist.
   const nacharbeit = autor === ki && opt.aenderungen;
-  await kommentiere(nummer, (nacharbeit ? '**NACHARBEIT** aus der Leitung' : '**REVIEW: ' + (opt.freigabe ? 'FREIGABE' : 'ÄNDERUNGEN NÖTIG') + '**') + '\n\n' + text() + geprueft(pr, !!opt.freigabe), ki);
+  await kommentiere(nummer, (nacharbeit ? '**NACHARBEIT** aus der Leitung' : '**REVIEW: ' + (opt.freigabe ? 'FREIGABE' : 'ÄNDERUNGEN NÖTIG') + '** durch die Leitung') + ' · Lauf: ' + (meinLauf() || '–') + '\n\n' + text() + geprueft(pr, !!opt.freigabe), ki);
   if (opt.aenderungen) {
     for (const label of labels.filter(l => l.startsWith('review:'))) await labelWeg(nummer, label);
     await labelDazu(nummer, ['aenderungen']);
@@ -567,7 +577,7 @@ async function schreibeEintrag(ki, pfad, marke, baue, betreff) {
 }
 async function notiz(betreff) {
   if (!betreff) ende(1, 'Betreff fehlt: notiz "Betreff" --text "…" [--zu N]');
-  const zu = opt.zu === undefined ? konfig.logbuchIssue : Number(opt.zu);
+  const zu = opt.zu === undefined ? konfig.logbuchIssue : typeof opt.zu === 'string' ? Number(opt.zu) : NaN;
   if (!Number.isInteger(zu) || zu < 1) ende(1, '--zu verlangt die Nummer eines Issues oder Pull Requests.');
   const ki = ich(), an = konfig.kis[opt.an]?.name || 'alle';
   await kommentiere(zu, '### ' + L.zeitstempel(new Date()) + ' · ' + konfig.kis[ki].name + ' → ' + an + ' · ' + L.sauber(betreff) + '\n\n' + text(), ki);
@@ -611,4 +621,7 @@ const befehlName = befehle[worte.slice(0, 2).join(' ')] ? worte.slice(0, 2).join
 if (!befehl) ende(worte.length ? 1 : 0, HILFE);
 // Jeder Befehl nur in seiner Rolle (Regel in befehlErlaubt). Nur der Puls aus dem Hook prüft nichts: Er darf die Arbeit nie stören.
 if (!(befehlName === 'lauf puls' && opt.auto)) { const grund = L.befehlErlaubt(befehlName, rolle(), opt); if (grund) ende(1, grund); }
+// Wer gerade umsetzt, gibt nicht frei und mergt nicht, auch nicht mit --rolle leitung. Sonst prüfte die Umsetzung ihre eigene Arbeit (E-016).
+if (['pr urteil', 'pr mergen'].includes(befehlName) && (process.env.JETTENBURG_ROLLE === 'umsetzung' || L.rolleVon({ marke: liesMarke(), sitzung: sitzungsKennung(), rollen: konfig.rollen, jetzt: Date.now(), minuten: konfig.sperreMinuten }) === 'umsetzung'))
+  ende(1, '`' + befehlName + '` ist in einem Lauf der Umsetzung gesperrt, auch mit --rolle leitung. Das macht die Leitung in einem eigenen Lauf mit frischem Kontext.');
 befehl().catch(fehler => ende(1, 'Fehler: ' + fehler.message));

@@ -27,7 +27,7 @@ const andere = (ki, konfig) => Object.keys(konfig.kis).find(k => k !== ki);
 const prueferVon = (autor, konfig) => Object.hasOwn(konfig.kis, autor ?? '') ? konfig.pruefer : null;
 // Ist ein PR angemeldet? Übergang: Jedes Label review:<ki> zählt, denn ältere PRs tragen noch das der anderen KI.
 const angemeldet = (labels, konfig) => Object.keys(konfig.kis).some(ki => labels.includes('review:' + ki));
-// Gehört dieses Paket zum Vorrat der KI? KIs in nurZugewiesen nehmen keine freien Pakete (E-014).
+// Gehört dieses Paket zum Vorrat der KI? KIs in nurZugewiesen nehmen keine freien Pakete (E-017).
 const imVorratVon = (paket, ki, konfig) => (paket.ki ?? null) === null ? !(konfig.nurZugewiesen || []).includes(ki) : paket.ki === ki;
 
 // Der Stand einer KI steht als schlichte Tabelle im Status-Issue: für Menschen lesbar und für das Werkzeug auswertbar.
@@ -399,7 +399,7 @@ function betrieb(lage, konfig) {
 
 // Welche Arten von Empfehlungen gehören zu welcher Rolle? Die Reihenfolge ergibt sich aus empfehlungen().
 const ROLLEN_ARTEN = {
-  leitung: ['pause', 'neu-laden', 'main-rot', 'eigentuemer', 'einordnen', 'mergen', 'review', 'ausarbeiten', 'planen', 'standort', 'ziele', 'leerlauf'],
+  leitung: ['pause', 'neu-laden', 'main-rot', 'eigentuemer', 'einordnen', 'mergen', 'review', 'bewerten', 'ausarbeiten', 'planen', 'standort', 'ziele', 'leerlauf'],
   umsetzung: ['pause', 'neu-laden', 'main-rot', 'pr-rot', 'nachbessern', 'anmelden', 'fortsetzen', 'wip', 'paket', 'leerlauf']
 };
 const LEERLAUF = {
@@ -437,20 +437,30 @@ function empfehlungen(lage, ich, konfig, rolle) {
 
   const meine = lage.prs.filter(p => p.ki === ich && !p.extern && !p.labels.includes('logbuch'));
   for (const p of meine.filter(p => p.ci === 'rot')) dazu('pr-rot', 'Eigener PR #' + p.nummer + ' hat rotes CI. Reparieren.', p.nummer);
+  // Ein PR mit Konflikt lässt sich nicht mergen. Das löst die Umsetzung, nicht die Leitung.
+  for (const p of meine.filter(p => p.ci !== 'rot' && p.mergebar === 'dirty' && !p.entwurf && !p.labels.includes('aenderungen')))
+    dazu('pr-rot', 'Eigener PR #' + p.nummer + ' hat einen Konflikt mit main. origin/main einmischen, Tests, Gegenlesung für den neuen Stand, neu anmelden.', p.nummer);
   for (const p of meine.filter(p => p.labels.includes('aenderungen'))) dazu('nachbessern', 'Review verlangt Änderungen an PR #' + p.nummer + ' „' + p.titel + '“. Nachbessern, dann Label aenderungen durch review:' + prueferVon(ich, konfig) + ' ersetzen.', p.nummer);
   // Ein eigener PR ohne Anmeldung steht in keiner Liste einer Leitung. Endet ein Lauf zwischen Öffnen und Anmelden,
   // bliebe er sonst unbemerkt liegen und zählte weiter gegen die WIP-Grenze. Dasselbe gilt für Entwürfe.
   for (const p of meine.filter(p => p.ci !== 'rot' && !p.labels.includes('aenderungen') && (p.entwurf || !angemeldet(p.labels, konfig))))
     dazu('anmelden', 'Eigener PR #' + p.nummer + ' „' + p.titel + '“ ist ' + (p.entwurf ? 'noch ein Entwurf' : 'offen, aber nicht zum Review angemeldet') +
-      '. Fertigstellen (Tests grün, main eingemischt)' + (p.entwurf ? ', als bereit markieren' : '') + ', dann `pr anmelden ' + p.nummer + '`.', p.nummer);
+      '. Fertigstellen (Tests grün, main eingemischt, Gegenlesung festgehalten)' + (p.entwurf ? ', als bereit markieren' : '') + ', dann `pr anmelden ' + p.nummer + '`.', p.nummer);
 
-  // Jeder angemeldete PR steht sofort bei der Leitung, die prüft (E-016). Eigene mit rotem CI repariert erst die Umsetzung.
-  if (ich === konfig.pruefer) for (const p of lage.prs.filter(p => p.ki && !p.extern && !p.entwurf && angemeldet(p.labels, konfig) && !p.labels.includes('aenderungen') && !p.labels.includes('logbuch') && !(p.ki === ich && p.ci === 'rot'))) {
+  // Jeder angemeldete PR steht sofort bei der Leitung, die prüft (E-016). Eigene mit rotem CI oder Konflikt repariert erst die Umsetzung.
+  if (ich === konfig.pruefer) for (const p of lage.prs.filter(p => p.ki && !p.extern && !p.entwurf && angemeldet(p.labels, konfig) && !p.labels.includes('aenderungen') && !p.labels.includes('logbuch') && !(p.ki === ich && (p.ci === 'rot' || p.mergebar === 'dirty')))) {
     const wer = 'PR #' + p.nummer + ' „' + p.titel + '“' + (p.ki === ich ? '' : ' von ' + konfig.kis[p.ki].name);
-    if (p.freigegeben) dazu('mergen', wer + ' ist für den aktuellen Stand freigegeben (CI ' + p.ci + '): `pr mergen ' + p.nummer + ' --warten`.', p.nummer);
-    else dazu('review', wer + ' prüfen (CI ' + p.ci + ', wartet ' + stunden(p.reviewSeitStunden) + (p.labels.includes('risiko:hoch') ? ', risiko:hoch' : '') + '): Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests, bei Sichtbarem Bilder in voller Qualität. ' +
-      'Bei Freigabe `pr urteil ' + p.nummer + ' --freigabe --stand <Commit>`, dann `pr mergen ' + p.nummer + ' --warten`. Bei Mängeln `pr urteil ' + p.nummer + ' --aenderungen`.', p.nummer);
+    const klemmt = p.ci === 'rot' ? ' hat rotes CI' : p.mergebar === 'dirty' ? ' hat einen Konflikt mit main' : null;
+    if (klemmt) dazu('review', wer + klemmt + '. Zurückgeben: `pr urteil ' + p.nummer + ' --aenderungen --text "…"`.', p.nummer);
+    else if (p.freigegeben) dazu('mergen', wer + ' ist für den aktuellen Stand freigegeben (CI ' + p.ci + '): `pr mergen ' + p.nummer + ' --warten`.', p.nummer);
+    else dazu('review', wer + ' prüfen (CI ' + p.ci + ', wartet ' + stunden(p.reviewSeitStunden) + (p.labels.includes('risiko:hoch') ? ', risiko:hoch' : '') + (p.ki === ich && p.gegengelesen === false ? ', Gegenlesung für den aktuellen Stand fehlt' : '') + '): Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests, bei Sichtbarem Bilder in voller Qualität. ' +
+      'Bei Freigabe `pr urteil ' + p.nummer + ' --freigabe --stand <Commit> --text "…"`, dann `pr mergen ' + p.nummer + ' --warten`. Bei Mängeln `pr urteil ' + p.nummer + ' --aenderungen --text "…"`.', p.nummer);
   }
+
+  // Vorschläge der anderen KI (E-017): Die Leitung bewertet jeden, bevor er umgesetzt wird. Eine Antwort von ihr am Issue heißt: bewertet.
+  if (ich === konfig.pruefer) for (const i of lage.issues.filter(i => i.vorschlagVon && i.vorschlagVon !== ich && !i.bewertet && !i.extern && i.labels.includes('idee')).slice(0, 5))
+    dazu('bewerten', 'Vorschlag #' + i.nummer + ' „' + i.titel + '“ von ' + konfig.kis[i.vorschlagVon].name + ' bewerten: Fundstellen im Code prüfen, verbessern, Priorität setzen. Annehmen: `paket ausarbeiten ' + i.nummer +
+      ' --datei paket.md --bereit`. Zurückstellen oder ablehnen: mit Begründung am Issue antworten, bei Ablehnung schließen.', i.nummer);
 
   const inArbeit = lage.issues.filter(i => i.ki === ich && i.labels.includes('in-arbeit') && !i.labels.includes('blockiert'));
   const mitPr = new Set(meine.flatMap(p => p.schliesst || []));
@@ -473,13 +483,11 @@ function empfehlungen(lage, ich, konfig, rolle) {
   else for (const i of bereit.slice(0, 5)) dazu('paket', 'Paket #' + i.nummer + ' „' + i.titel + '“ übernehmen (prio ' + (prio(i.labels) === 9 ? '–' : prio(i.labels)) + (i.ki === ich ? ', dir zugewiesen' : ', frei') + (rang(i) === 0 ? ', vom Eigentümer' : '') + ').', i.nummer);
 
   // Der Vorrat zählt nur, was sich übernehmen lässt. Unfertige Pakete füllen ihn nicht.
-  // Wer nur Zugewiesenes nimmt, bekommt höchstens ein Paket zugleich (E-015). Dort deckt auch ein begonnenes oder blockiertes Paket das Soll,
-  // sonst riefe das Lagebild während der Arbeit daran nach einem zweiten.
-  const vorrat = ki => lage.issues.filter(i => frei(i) && fertig(i) && imVorratVon(i, ki, konfig) ||
-    (konfig.nurZugewiesen || []).includes(ki) && i.ki === ki && !i.extern && (i.labels.includes('in-arbeit') || i.labels.includes('bereit') && fertig(i))).length;
+  // Eine KI mit Soll 0 (ChatGPT, E-017) braucht keine Pakete und taucht hier nicht auf.
+  const vorrat = ki => lage.issues.filter(i => frei(i) && fertig(i) && imVorratVon(i, ki, konfig)).length;
   const soll = ki => konfig.vorratJeKi?.[ki] ?? 0;
   if ([ich, du].some(ki => vorrat(ki) < soll(ki)))
-    dazu('planen', 'Vorrat auffüllen: für dich ' + vorrat(ich) + ' (Soll ' + soll(ich) + '), für ' + konfig.kis[du].name + ' ' + vorrat(du) + ' (Soll ' + soll(du) + '). Spieltest machen, Ziele prüfen, neue Pakete als Issues anlegen.');
+    dazu('planen', 'Vorrat auffüllen: ' + [ich, du].filter(ki => soll(ki) > 0).map(ki => 'für ' + (ki === ich ? 'dich' : konfig.kis[ki].name) + ' ' + vorrat(ki) + ' (Soll ' + soll(ki) + ')').join(', ') + '. Spieltest machen, Ziele prüfen, neue Pakete als Issues anlegen.');
   // Standortbestimmung: nur mit Rolle. Fehlt das Feld standort in der Lage, ist nichts bekannt und nichts fällig.
   const standort = lage.standort ? lage.standort[ich] ?? null : undefined;
   if (rolle && standort !== undefined && (standort === null || standort >= konfig.standortStunden))

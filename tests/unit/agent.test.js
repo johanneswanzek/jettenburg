@@ -385,6 +385,31 @@ test('pr anmelden: Jede Anmeldung nimmt alte Review-Labels und aenderungen ab un
   }
 }));
 
+test('Ein Lauf der Umsetzung kann nichts freigeben oder mergen, auch nicht mit --rolle leitung', () => mitWelt(async ({ a, agent }) => {
+  const pr = prVonClaude(a, { freigabe: false }), sha = a.prs?.get?.(pr.nummer)?.head?.sha || pr.sha;
+  erwarte(await agent('lauf start --rolle umsetzung', { rolle: null }), 0);
+  const urteil = ['pr', 'urteil', pr.nummer, '--freigabe', '--stand', sha, '--text', 'Gut', '--rolle', 'leitung'];
+  for (const rolle of [null, 'leitung', 'umsetzung']) for (const args of [urteil, ['pr', 'mergen', pr.nummer, '--rolle', 'leitung']])
+    erwarte(await agent(args, { rolle }), 1, /in einem Lauf der Umsetzung gesperrt/);
+  // Nach dem Ende dieses Laufs darf dieselbe Sitzung als Leitung weiterarbeiten.
+  erwarte(await agent('lauf ende --rolle umsetzung', { rolle: null }), 0);
+  erwarte(await agent('lauf start --rolle leitung', { rolle: null }), 0);
+  erwarte(await agent(urteil, { rolle: null }), 0, /festgehalten/);
+  erwarte(await agent(['pr', 'mergen', pr.nummer], { rolle: null }), 0, /gemergt/);
+}));
+
+test('Vorschlag von ChatGPT (E-017): richtet sich an Claude, steht bei der Leitung, bis sie geantwortet hat', () => mitWelt(async ({ a, agent }) => {
+  const r = await agent(['paket', 'neu', 'Platz am Wirtstisch', '--idee', '--bereich', 'quest', '--text', 'Idee'], { ki: 'chatgpt', rolle: null });
+  erwarte(r, 0, /idee, prio:2, ki:claude, bereich:quest/);
+  const nummer = Number(/#(\d+)/.exec(r.stdout)[1]);
+  const bewerten = async () => JSON.parse((await agent('lagebild --json')).stdout).empfehlungen.filter(e => e.art === 'bewerten').map(e => e.ziel);
+  assert.deepEqual(await bewerten(), [nummer]);
+  erwarte(await agent(['notiz', 'Nachtrag', '--zu', String(nummer), '--text', 'Noch ein Gedanke'], { ki: 'chatgpt', rolle: null }), 0);
+  assert.deepEqual(await bewerten(), [nummer], 'eine Nachricht von ChatGPT selbst zählt nicht als Bewertung');
+  a.kommentar(nummer, konfig.eigentuemer, signiert('Zurückgestellt, weil erst das Licht drankommt.', 'claude'));
+  assert.deepEqual(await bewerten(), []);
+}));
+
 test('pr urteil --aenderungen am eigenen PR: Freigabe und Anmeldung verfallen, auch ohne neuen Commit', () => mitWelt(async ({ a, agent }) => {
   const pr = prVonClaude(a, { labels: ['ki:claude', 'review:chatgpt', 'review:claude'] });
   erwarte(await agent(['pr', 'urteil', pr.nummer, '--aenderungen', '--text', 'Test fehlt']), 0, /Nacharbeit an PR/);
@@ -563,6 +588,7 @@ test('notiz: Bericht als Kommentar am Vorgang oder im Logbuch-Issue, ohne Zweig 
   const paket = a.neuesIssue({ titel: 'Tür', labels: ['in-arbeit', 'ki:claude'], body: 'Bitte eine Tür.' });
   erwarte(await agent(['notiz', 'Tür gebaut', '--text', 'Getan: Tür.', '--zu', String(paket)], { rolle: 'umsetzung' }), 0, new RegExp('Kommentar an #' + paket));
   erwarte(await agent(['notiz', 'Standort: Grafik', '--text', 'Stufe 2.']), 0, new RegExp('Kommentar an #' + konfig.logbuchIssue));
+  erwarte(await agent(['notiz', 'Probe', '--text', 'Text', '--zu']), 1, /--zu verlangt die Nummer/);
   for (const zu of ['x', '0', '1.5']) erwarte(await agent(['notiz', 'Probe', '--text', 'Text', '--zu', zu]), 1, /--zu verlangt die Nummer/);
   assert.deepEqual(schreibend(a).map(r => r.methode + ' ' + r.pfad.split('/').slice(-3).join('/')), ['POST issues/' + paket + '/comments', 'POST issues/' + konfig.logbuchIssue + '/comments'], 'zwei Kommentare, sonst nichts');
   assert.match(a.kommentare.at(-2).body, /^### \d{4}-\d\d-\d\d \d\d:\d\d UTC · Claude → alle · Tür gebaut\n\nGetan: Tür\.\n\n— 🤖 Claude/);

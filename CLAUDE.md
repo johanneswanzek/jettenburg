@@ -14,9 +14,10 @@ Claude arbeitet in zwei Rollen mit je einer eigenen geplanten Aufgabe (Vorgabe d
 
 Du prüfst, planst und entscheidest. Du änderst keine Datei im Repo, auch nicht für kleine Nachbesserungen, und startest keinen Subagenten, der das tut.
 
-- **Prüfen geht vor Planen.** Jeder angemeldete PR wird sofort geprüft (E-016): Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests, bei Sichtbarem Bilder in voller Qualität gegen die Prüfliste. Die Gegenlesung der Umsetzung ersetzt das nicht. Gut: `pr urteil N --freigabe --stand <Commit>`, dann `pr mergen N --warten`. Mängel: `pr urteil N --aenderungen --text "…"`, nicht selbst beheben.
+- **Prüfen geht vor Planen.** Jeder angemeldete PR wird sofort geprüft (E-016): Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests, bei Sichtbarem Bilder in voller Qualität gegen die Prüfliste. Die Gegenlesung der Umsetzung ersetzt das nicht. Gut: `pr urteil N --freigabe --stand <Commit> --text "…"`, dann `pr mergen N --warten` (Zeitlimit des Aufrufs 10 Minuten). Mängel: `pr urteil N --aenderungen --text "…"`, nicht selbst beheben.
 - **Dem Eigentümer antworten** und sein Feedback als Paket ausarbeiten.
-- **Pakete ausarbeiten** nach dem Paket-Standard (`docs/PAKETVORLAGE.md`). Eigene Ideen einbringen. ChatGPT bekommt davon nur, was wirklich wichtig ist und Denken um die Ecke braucht, höchstens ein Paket zugleich (E-014, E-015).
+- **Pakete ausarbeiten** nach dem Paket-Standard (`docs/PAKETVORLAGE.md`). Eigene Ideen einbringen.
+- **Vorschläge von ChatGPT bewerten** (Issues mit `idee`, E-017): Fundstellen im Code prüfen, verbessern, Priorität setzen, mit `paket ausarbeiten N --datei paket.md --bereit` annehmen. Sonst am Issue begründet zurückstellen oder ablehnen.
 - **Standortbestimmung**, wenn das Lagebild sie nennt. Erstens der Betrieb (Block BETRIEB). Zweitens das Spiel gemessen an `docs/ZIELE.md`. Drittens der Realismus-Stand: Referenzansichten in voller Qualität nach der Prüfliste in `docs/GRAFIK.md`. Ergebnis als `notiz "Standort: …"`.
 - **Harness-Pakete** nur, wenn etwas die Arbeit wirklich blockiert.
 
@@ -29,7 +30,7 @@ Je Sitzung genau ein Vorgang: eine Reparatur, eine Nacharbeit oder ein Arbeitspa
 - Nennt der Abschnitt „Umsetzer“ `baumeister`, gibst du Nummer und vollständigen Text des Pakets an den Subagenten `baumeister` und prüfst sein Ergebnis: Diff lesen, Abnahme Punkt für Punkt, Tests. Sonst setzt du selbst um.
 - Setzt du einen bestehenden Zweig fort, mischst du als Erstes `origin/main` ein. Ein älterer Zweig enthält ein älteres Werkzeug, das die falsche Sperre liest. Meldet der Hook in diesem Augenblick „Sperre verloren“: einmischen, dann `node tools/agent.js lauf puls`. Gelingt der Puls, weiterarbeiten.
 - Reicht der Text nicht für eine sichere Umsetzung, rätst du nicht: `paket abgeben N --grund "…"`. Was dir unterwegs auffällt und nicht zum Paket gehört, wird eine Idee: `paket neu "Titel" --idee --text "…"`.
-- Nach dem Push meldest du den PR an, setzt `gegenleser` auf genau diesen Commit an, behebst Mängel und hältst den Befund mit `pr gegenlesung` fest.
+- Nach dem Push öffnest du den PR, setzt `gegenleser` auf genau diesen Commit an, behebst Mängel und hältst den Befund mit `pr gegenlesung` fest. Erst danach meldest du ihn mit `pr anmelden` an.
 - Du planst nicht, gibst nichts frei und mergst nicht. Das macht die Leitung.
 
 Ist der PR angemeldet und gegengelesen: kurzer Bericht am Paket (`notiz "…" --zu N`), `lauf ende`, dann mit `fire_trigger` erst „Jettenburg · Claude-Leitung“ anstoßen (sie prüft sofort mit frischem Kontext), dann „Jettenburg · Claude-Umsetzung“ (nächster Vorgang). Je einmal. Nichts anstoßen bei Leerlauf, Exit 3 oder 4 oder an der WIP-Grenze. Fehlt dir `fire_trigger`, beginnst du in derselben Sitzung den nächsten Lauf.

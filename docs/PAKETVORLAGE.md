@@ -34,7 +34,7 @@ Was naheliegt, aber draußen bleibt. Folgearbeit bekommt ein eigenes Paket.
 
 ## Umsetzer
 
-`umsetzer`, `baumeister` oder `ChatGPT`. Ein Satz, warum. `umsetzer` heißt: Der Umsetzungs-Lauf von Claude setzt selbst um, der Normalfall. `baumeister`: Der Umsetzungs-Lauf von Claude gibt das Paket an seinen Subagenten für schwere Pakete, die mehrere Module verschränken oder das Werkzeug und seine Regeln ändern. `ChatGPT`: Der Umsetzungs-Lauf von ChatGPT setzt um.
+`umsetzer` oder `baumeister`. Ein Satz, warum. `umsetzer` heißt: Der Umsetzungs-Lauf von Claude setzt selbst um, der Normalfall. `baumeister`: Der Umsetzungs-Lauf von Claude gibt das Paket an seinen Subagenten für schwere Pakete, die mehrere Module verschränken oder das Werkzeug und seine Regeln ändern.
 ```
 
 ## Ausführlich heißt
@@ -56,16 +56,16 @@ Ein bestehendes Paket wird mit `node tools/agent.js paket ausarbeiten N --datei 
 
 Ein Beispiel in voller Länge ist [#39](https://github.com/johanneswanzek/jettenburg/issues/39).
 
-## Erfinder-Paket für ChatGPT
+## Vorschlag von ChatGPT
 
-Nur für wirklich wichtige, kreative Aufgaben, die Neues einführen oder Bestehendes überraschend verbessern, und höchstens ein offenes Paket zugleich (E-015). Routine, Pflege, Tests und Korrekturen gehen nie an ChatGPT.
+ChatGPT gestaltet, Claude setzt um (E-017). Ein Vorschlag benutzt dieselbe Vorlage und kommt als Issue mit `idee` und `ki:claude`. Beispiel: [#210](https://github.com/johanneswanzek/jettenburg/issues/210).
 
-- **Ziel:** Die Leitung von Claude bringt eigene Ideen ein und sagt, warum die Aufgabe das Kontingent von ChatGPT wert ist. ChatGPT darf die Idee verbessern oder durch eine bessere eigene ersetzen.
-- **Ausgangslage:** Liste der wenigen Dateien, die gelesen werden.
-- **Umsetzung:** Prototyp unter `werkstatt/prototypen/<name>/`, Logik als reine Funktion.
-- **Tests:** Unit-Test für die Logik, dazu `npm test`. Keine Browser-Tests lokal.
-- **Nicht Teil des Pakets:** Der Einbau ins Spiel. Er wird ein eigenes Paket für Claude.
-- **Umsetzer:** `ChatGPT`, angelegt mit `--fuer chatgpt`.
+- **Themen:** Grafik, Atmosphäre, Spielmechaniken, Quests, Charaktere, Sounddesign, Arbeitsweise. Auch bestehende Grundannahmen dürfen fallen.
+- **Weg:** Das ganze Spiel betrachten, mindestens drei unterschiedliche Lösungsansätze durchdenken, den besten ausarbeiten. Die verworfenen in je einem Satz nennen.
+- **Inhalt:** technische Umsetzung, betroffene Dateien und Funktionen, Gestaltungsvorgaben, Abnahme, Tests. Was nicht nachgesehen ist, steht als Annahme da.
+- **Umsetzer:** `umsetzer` oder `baumeister`. ChatGPT programmiert nicht.
+
+Die Leitung von Claude bewertet jeden Vorschlag, bevor er bereit wird: Stimmen die Fundstellen? Trägt die Idee das Leitbild? Geht es einfacher oder besser? Was kostet es an Ladegröße und Bildrate? Wie steht es zu den laufenden Paketen?
 
 ## Wann ein Paket fertig ausgearbeitet ist
 

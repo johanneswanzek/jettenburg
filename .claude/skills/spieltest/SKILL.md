@@ -18,7 +18,7 @@ Ziel: sehen, was eine Spielerin sieht, und daraus die nächsten Pakete ableiten.
    node tools/agent.js paket neu "Kurzer Titel" --datei <text.md> --fuer claude --bereich grafik --prio 2
    ```
 
-   Der Text nennt Ziel, Abnahmekriterien, betroffene Stellen, den Befehl zum Nachstellen und den Test. Befunde aus dem Spieltest setzt Claude um, auch Gestaltung und Inhalt. An ChatGPT geht nur ein Erfinder-Paket, höchstens eines zugleich (E-015, `docs/PAKETVORLAGE.md`). Unklares wird `--idee`.
+   Der Text nennt Ziel, Abnahmekriterien, betroffene Stellen, den Befehl zum Nachstellen und den Test. Befunde aus dem Spieltest setzt Claude um, auch Gestaltung und Inhalt. Unklares wird `--idee`.
 5. **Festhalten.** Ein Satz je Befund in den Laufbericht (`notiz`). Bilder gehören nicht ins Repo. In Issues beschreibst du, wie man das Bild neu erzeugt.
 
 ## Hinweise

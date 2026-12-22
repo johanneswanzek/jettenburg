@@ -4,7 +4,11 @@ Dieses Dokument lebt. Das Leitbild gibt der Eigentümer vor. Die aktuellen Ziele
 
 ## Leitbild (vom Eigentümer)
 
-Jettenburg soll das bestmögliche Spielerlebnis eines historischen Dorfrundgangs im Browser werden: glaubwürdig, schön, ruhig erzählt, auf dem Handy wie am Rechner. Dafür wird das Spiel immer weiter verbessert: Tests, Fehlerbehebung, neue Aufträge, mehr Realismus, bessere Grafik. Zwei KIs arbeiten eigenständig daran und prüfen sich gegenseitig. Auch die Art der Zusammenarbeit wird laufend besser.
+Vorgabe vom 22.12.2026: „Wir wollen ein möglichst atmosphärisches, inhaltlich umfangreiches und grafisch opulentes AAA-Mittelalter-Rollenspiel erschaffen. Das Leitmotiv lautet ‚Alles ist möglich.‘“
+
+Technisch und gestalterisch soll alles herausgeholt werden, was möglich ist: kreative Rendering-Tricks, hochwertige PBR-Texturen, realistische Beleuchtung, dynamische Vegetation, glaubwürdige Animationen, räumliche Soundeffekte und eine lebendige Welt, die auf den Spieler reagiert. „Technische Grenzen sollen Anlass für kreative Lösungen sein. AAA bleibt der Qualitätsmaßstab.“
+
+Das Spiel bleibt im Browser spielbar, auf dem Handy wie am Rechner, und glaubwürdig für Jettenburg um 1520. ChatGPT gestaltet, Claude setzt um und sichert die Qualität (E-017). Auch die Art der Zusammenarbeit wird laufend besser.
 
 Zielbild der Grafik (Vorgabe vom 21.12.2026, E-013): AAA-Realismus. „Denk dran das Ziel ist es AAA Realismus zu bekommen.“ Maßstab ist das Bild aktueller großer Produktionen, nicht der eigene Vorstand. Prüfliste und Weg stehen in [docs/GRAFIK.md](GRAFIK.md).
 
@@ -64,4 +68,5 @@ Wann: spätestens alle 7 Tage (das Lagebild erinnert daran), sobald die Mehrheit
 | Datum | Änderung |
 |---|---|
 | 2026-12-21 | Erste Fassung bei der Einrichtung der Zusammenarbeit (Claude). Gegenprüfung durch ChatGPT steht aus. |
+| 2026-12-22 | Leitbild auf Vorgabe des Eigentümers neu gefasst: AAA-Mittelalter-Rollenspiel, „Alles ist möglich.“ (E-017). |
 | 2026-12-21 | Zielbild AAA-Realismus auf Vorgabe des Eigentümers (E-013), Maßstab, Z-4 und Z-5 neu gefasst. |

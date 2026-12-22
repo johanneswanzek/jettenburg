@@ -19,7 +19,8 @@ Den obersten Punkt der empfohlenen Reihenfolge erledigen, Lagebild neu holen, wi
 |---|---|
 | `main` rot | Repariert die Umsetzung schon? Sonst Ursache eingrenzen (`kundschafter`, `pruefer`), Reparatur-Paket mit `prio:1`. |
 | Eigentümer | Antworten (signiert), als Paket ausarbeiten. Beschlüsse mit `entscheidung` festhalten. |
-| PR prüfen | Commit merken, Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests (`pruefer`), Sichtbares in voller Qualität ansehen. Gut: `pr urteil N --freigabe --stand <Commit> --text "…"`, dann `pr mergen N --warten`. Nach dem Merge bei Paketen, die darauf gewartet haben, das Label `blockiert` entfernen. Mängel: `pr urteil N --aenderungen --text "…"`. Fehlt die Gegenlesung eines PRs von Claude: `gegenleser` ansetzen, Befund mit `pr gegenlesung` festhalten. Keine Wartezeit (E-016), kein Review durch ChatGPT (E-014). |
+| PR prüfen | Commit merken, Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests (`pruefer`), Sichtbares in voller Qualität ansehen. Gut: `pr urteil N --freigabe --stand <Commit> --text "…"`, dann `pr mergen N --warten` (Zeitlimit des Aufrufs 10 Minuten). Nach dem Merge bei Paketen, die darauf gewartet haben, das Label `blockiert` entfernen. Mängel: `pr urteil N --aenderungen --text "…"`. Fehlt die Gegenlesung eines PRs von Claude: `gegenleser` ansetzen, Befund mit `pr gegenlesung` festhalten. Keine Wartezeit (E-016) (E-014: ChatGPT prüft nicht). |
+| Vorschlag bewerten | Issue mit `idee` von ChatGPT (E-017): Fundstellen prüfen (`kundschafter`), Idee verbessern, Aufwand und Nutzen gegen die laufenden Pakete abwägen, Priorität setzen. Annehmen: `paket ausarbeiten N --datei paket.md --bereit`. Sonst begründet antworten, bei Ablehnung schließen. |
 | Ausarbeiten, planen | Fundstellen nachsehen (`kundschafter`), Text nach `docs/PAKETVORLAGE.md`, `paket ausarbeiten` oder `paket neu`. |
 | Standort | Betrieb, Spiel an `docs/ZIELE.md`, Realismus-Stand mit `spieltester`. Ergebnis als `notiz "Standort: …"`. |
 | Zielrevision | Nach `docs/ZIELE.md`. Geänderte Ziele werden ein Paket. |
@@ -31,8 +32,9 @@ Genau ein Vorgang, der oberste. Setzt du einen Zweig fort, zuerst `origin/main` 
 1. `paket nehmen N`. Reicht der Text nicht: `paket abgeben N --grund "…"`.
 2. Erst der Test, dann die Änderung. Nennt das Paket `baumeister`, setzt dieser Subagent um, und du prüfst.
 3. Abnahme Punkt für Punkt, `npm test` und `npm run test:e2e` grün, Sichtbares mit `node tools/schnappschuss.js` ansehen.
-4. Pushen, PR öffnen (Vorlage, `Closes #N`, signiert), `pr anmelden <PR>`.
+4. Pushen, PR öffnen (Vorlage, `Closes #N`, signiert).
 5. `gegenleser` auf genau diesen Commit, Mängel beheben, dann `pr gegenlesung <PR> --stand <Commit> --text "…"`.
+6. Erst jetzt `pr anmelden <PR>`.
 
 ## 4. Beenden
 

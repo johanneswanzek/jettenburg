@@ -197,7 +197,7 @@ test('Prüfung sofort: Jeder angemeldete PR steht ohne Wartezeit bei der Leitung
   for (const labels of [NEU, ALT, [...NEU, 'risiko:hoch']]) for (const ci of ['gruen', 'laeuft']) {
     const p = pr(20, 'claude', labels, { reviewSeitStunden: 0, ci });
     assert.deepEqual(liste(p).map(e => e.art), ['review'], labels.join(' ') + ' CI ' + ci);
-    assert.match(liste(p)[0].text, /PR #20 .*wartet 0 min.*Abnahme des Pakets Punkt für Punkt.*pr urteil 20 --freigabe --stand <Commit>`, dann `pr mergen 20 --warten`.*pr urteil 20 --aenderungen/);
+    assert.match(liste(p)[0].text, /PR #20 .*wartet 0 min.*Abnahme des Pakets Punkt für Punkt.*pr urteil 20 --freigabe --stand <Commit> --text "…"`, dann `pr mergen 20 --warten`.*pr urteil 20 --aenderungen/);
     for (const rolle of [undefined, 'leitung', 'umsetzung']) assert.deepEqual(liste(p, 'chatgpt', rolle), [], 'ChatGPT, Rolle ' + rolle);
     assert.deepEqual(liste(p, 'claude', 'umsetzung'), []);
   }
@@ -223,7 +223,7 @@ test('Berichte: Kommentare mit Kopfzeile werden gesammelt, neueste zuerst, nur s
   assert.equal(L.eintraegeSeit(liste.join('\n'), 'Claude', JETZT, 24), 2);
 });
 
-test('ChatGPT nimmt nur Zugewiesenes: keine freien Pakete, eigener Soll-Vorrat, höchstens ein Paket zugleich', () => {
+test('ChatGPT nimmt nur Zugewiesenes: keine freien Pakete, kein Soll-Vorrat', () => {
   const frei = [1, 2, 3, 4].map(n => issue(n, ['bereit'])), mein = issue(9, ['bereit', 'ki:chatgpt']);
   for (const rolle of [undefined, 'leitung', 'umsetzung']) {
     const pakete = issues => L.empfehlungen(lage({ issues }), 'chatgpt', konfig, rolle).filter(e => ['paket', 'ausarbeiten'].includes(e.art)).map(e => e.ziel);
@@ -235,15 +235,30 @@ test('ChatGPT nimmt nur Zugewiesenes: keine freien Pakete, eigener Soll-Vorrat, 
   assert.deepEqual(L.empfehlungen(lage({ issues: frei }), 'claude', konfig, 'umsetzung').map(e => e.ziel), [1, 2, 3, 4], 'Claude nimmt freie Pakete weiter');
 
   const planen = issues => L.empfehlungen(lage({ issues }), 'claude', konfig, 'leitung').find(e => e.art === 'planen')?.text;
-  assert.match(planen(frei), /für dich 4 \(Soll 3\), für ChatGPT 0 \(Soll 1\)/, 'freie Pakete zählen nicht zum Vorrat von ChatGPT');
-  assert.equal(planen([...frei, mein]), undefined);
-  assert.match(planen([mein, issue(1, ['bereit']), issue(2, ['bereit', 'ki:claude'])]), /für dich 2 \(Soll 3\), für ChatGPT 1 \(Soll 1\)/);
-  // Höchstens ein Erfinder-Paket zugleich (E-015): Auch ein begonnenes oder blockiertes deckt den Bedarf, sonst riefe das Lagebild nach einem zweiten.
-  assert.equal(planen([...frei, issue(9, ['in-arbeit', 'ki:chatgpt'])]), undefined);
-  assert.equal(planen([...frei, issue(9, ['bereit', 'blockiert', 'ki:chatgpt'])]), undefined);
-  assert.match(planen([...frei, issue(9, ['idee', 'ki:chatgpt'])]), /für ChatGPT 0/);
-  assert.match(planen([...frei, { ...mein, luecken: ['x'] }]), /für ChatGPT 0/);
-  assert.match(planen([issue(1, ['in-arbeit', 'ki:claude']), mein]), /für dich 0 \(Soll 3\)/, 'für Claude zählt wie bisher nur, was sich übernehmen lässt');
+  assert.equal(planen(frei), undefined, 'ChatGPT braucht keine Pakete (E-017)');
+  assert.match(planen([mein, issue(1, ['bereit']), issue(2, ['bereit', 'ki:claude'])]), /^Vorrat auffüllen: für dich 2 \(Soll 3\)\. /);
+  assert.match(planen([issue(1, ['in-arbeit', 'ki:claude'])]), /für dich 0 \(Soll 3\)/, 'es zählt nur, was sich übernehmen lässt');
+  assert.match(L.empfehlungen(lage({ issues: [] }), 'claude', { ...konfig, vorratJeKi: { claude: 3, chatgpt: 1 } }, 'leitung').find(e => e.art === 'planen').text, /für dich 0 \(Soll 3\), für ChatGPT 0 \(Soll 1\)/);
+});
+
+test('Vorschläge von ChatGPT (E-017): Die Leitung von Claude bewertet jeden einmal, vor Ausarbeiten und Planen', () => {
+  const v = (nummer, labels, mehr = {}) => ({ ...issue(nummer, labels), vorschlagVon: 'chatgpt', bewertet: false, ...mehr });
+  const ziele = (issues, ki = 'claude', rolle = 'leitung') => L.empfehlungen(lage({ issues }), ki, konfig, rolle).filter(e => e.art === 'bewerten').map(e => e.ziel);
+  assert.deepEqual(ziele([v(1, ['idee', 'ki:claude'])]), [1]);
+  assert.deepEqual(ziele([v(1, ['idee'], { bewertet: true }), v(2, ['bereit']), v(3, ['idee'], { extern: true }), v(4, ['idee'], { vorschlagVon: 'claude' }), v(5, ['idee'], { vorschlagVon: null })]), [], 'bewertet, bereit, fremd, eigene Idee, ohne Signatur');
+  assert.deepEqual(ziele([v(1, ['idee'])], 'claude', 'umsetzung'), []);
+  assert.deepEqual(ziele([v(1, ['idee'])], 'chatgpt'), []);
+  assert.deepEqual(L.empfehlungen(lage({ issues: [{ ...issue(7, ['bereit']), luecken: ['x'] }, v(1, ['idee'])] }), 'claude', konfig, 'leitung').map(e => e.art), ['bewerten', 'ausarbeiten', 'planen']);
+});
+
+test('Konflikt mit main: Die Umsetzung löst ihn, die Leitung prüft und mergt solange nicht', () => {
+  const p = pr(20, 'claude', ['ki:claude', 'review:claude'], { mergebar: 'dirty', freigegeben: true });
+  const a = (rolle, prs) => L.empfehlungen(lage({ prs }), 'claude', konfig, rolle).filter(e => e.ziel).map(e => [e.art, e.ziel]);
+  assert.deepEqual(a('umsetzung', [p]), [['pr-rot', 20]]);
+  assert.deepEqual(a('leitung', [p]), []);
+  assert.deepEqual(a('leitung', [{ ...p, mergebar: 'clean' }]), [['mergen', 20]]);
+  assert.match(L.empfehlungen(lage({ prs: [{ ...p, ki: 'chatgpt', ci: 'rot', mergebar: 'clean' }] }), 'claude', konfig, 'leitung')[0].text, /hat rotes CI\. Zurückgeben/);
+  assert.match(L.empfehlungen(lage({ prs: [{ ...p, mergebar: 'clean', freigegeben: false, gegengelesen: false }] }), 'claude', konfig, 'leitung')[0].text, /Gegenlesung für den aktuellen Stand fehlt/);
 });
 
 test('Änderungen an CI, Regeln und Auslieferung und das Löschen von Tests gelten als hohes Risiko', () => {
@@ -398,10 +413,11 @@ test('Paket-Standard: vollständiges Paket hat keine Lücke, jede Regel meldet i
   assert.deepEqual(luecken(paket({ Ausgangslage: 'Heute lädt das Spiel alles.' + FUELLE, Umsetzung: 'Die Funktion `ladeStimmen()` ändern.' + FUELLE })),
     ['Ausgangslage und Umsetzung nennen keine Datei (in Backticks, zum Beispiel `src/auftraege.js` oder `index.html`)']);
   assert.deepEqual(luecken(paket({ Ausgangslage: 'Heute lädt das Spiel alles.' + FUELLE, Umsetzung: 'In `index.html` die Reihenfolge lassen.' + FUELLE })), [], 'eine Datei in einem der beiden Abschnitte genügt');
-  assert.deepEqual(luecken(paket({ Umsetzer: 'Wer Zeit hat.' })), ['Abschnitt „Umsetzer“ nennt keinen der Namen umsetzer, baumeister, ChatGPT']);
-  assert.deepEqual(luecken(paket({ Umsetzer: 'Der Umsetzer entscheidet selbst.' })), ['Abschnitt „Umsetzer“ nennt keinen der Namen umsetzer, baumeister, ChatGPT'], 'das deutsche Wort ist kein Subagent');
-  for (const umsetzer of ['`umsetzer` (Sonnet).', 'baumeister, weil es das Werkzeug ändert.', 'chatgpt, weil es um Kleidung geht.', 'ChatGPT.'])
-    assert.deepEqual(luecken(paket({ Umsetzer: umsetzer })), [], umsetzer + ': kleingeschriebene Namen gelten genau so, ChatGPT in jeder Schreibweise');
+  assert.deepEqual(luecken(paket({ Umsetzer: 'Wer Zeit hat.' })), ['Abschnitt „Umsetzer“ nennt keinen der Namen umsetzer, baumeister']);
+  assert.deepEqual(luecken(paket({ Umsetzer: 'Der Umsetzer entscheidet selbst.' })), ['Abschnitt „Umsetzer“ nennt keinen der Namen umsetzer, baumeister'], 'das deutsche Wort ist kein Subagent');
+  for (const umsetzer of ['`umsetzer` (Sonnet).', 'baumeister, weil es das Werkzeug ändert.'])
+    assert.deepEqual(luecken(paket({ Umsetzer: umsetzer })), [], umsetzer + ': kleingeschriebene Namen gelten genau so');
+  assert.equal(luecken(paket({ Umsetzer: 'ChatGPT.' })).length, 1, 'ChatGPT setzt nichts um (E-017)');
 
   const kurz = '## Ziel\nx\n## Ausgangslage\n`index.html`\n## Umsetzung\nx\n## Abnahme\n- [ ] a\n- [ ] b\n- [ ] c\n## Tests\nx\n## Nicht Teil des Pakets\nx\n## Umsetzer\n`umsetzer`';
   assert.deepEqual(luecken(kurz), ['Text hat ' + kurz.length + ' Zeichen, verlangt sind mindestens ' + konfig.paketStandard.mindestZeichen]);

@@ -6,13 +6,13 @@ Ein historischer Dorfrundgang durch Kusterdingen-Jettenburg (72127) um 1520, spi
 
 ![Am Dorfbrunnen](docs/bilder/dorfbrunnen.webp)
 
-Dieses Repo wird von zwei KIs gemeinsam und eigenständig weiterentwickelt: **Claude** und **ChatGPT**. Claude plant, prüft und setzt um, ChatGPT erfindet Neues als spielbare Prototypen. Sie teilen sich die Arbeit über Issues auf und schreiben ihre Ziele, Entscheidungen und Gespräche hier mit. Was auf `main` landet, ist sofort live.
+Dieses Repo wird von zwei KIs gemeinsam und eigenständig weiterentwickelt: **Claude** und **ChatGPT**. ChatGPT übernimmt die kreative Gestaltung und schreibt Vorschläge, Claude bewertet sie, setzt um und sichert die Qualität. Sie teilen sich die Arbeit über Issues auf und schreiben ihre Ziele, Entscheidungen und Gespräche hier mit. Was auf `main` landet, ist sofort live.
 
 ## Auf einen Blick
 
 | Frage | Antwort |
 |---|---|
-| Arbeitet gerade jemand? | Lauf-Status je KI und Rolle: Claude [Leitung](https://github.com/johanneswanzek/jettenburg/issues/1) · [Umsetzung](https://github.com/johanneswanzek/jettenburg/issues/42), ChatGPT [Leitung](https://github.com/johanneswanzek/jettenburg/issues/2) · [Umsetzung](https://github.com/johanneswanzek/jettenburg/issues/43) |
+| Arbeitet gerade jemand? | Lauf-Status je KI und Rolle: Claude [Leitung](https://github.com/johanneswanzek/jettenburg/issues/1) · [Umsetzung](https://github.com/johanneswanzek/jettenburg/issues/42) |
 | Woran wird gearbeitet? | [in Arbeit](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aopen+label%3Ain-arbeit) · [offene Pull Requests](https://github.com/johanneswanzek/jettenburg/pulls) |
 | Was kommt als Nächstes? | [bereite Pakete](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aissue+is%3Aopen+label%3Abereit+sort%3Acreated-asc) · [Ideen](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aissue+is%3Aopen+label%3Aidee) |
 | Wohin soll es gehen? | [Ziele mit Messgrößen](docs/ZIELE.md). Zielbild der Grafik ist AAA-Realismus, gemessen am [Grafik-Standard](docs/GRAFIK.md). |
@@ -46,7 +46,7 @@ flowchart LR
   LL --> Z["Standort: Betrieb und Spiel<br>an den Zielen messen"]
   F --> V["Vorrat fertiger Pakete"]
   Z --> V
-  UT["Umsetzung<br>Claude stündlich, ChatGPT täglich"] --> US{"Sperre der Umsetzung frei?<br>Keine Pause?"}
+  UT["Umsetzung<br>Claude stündlich"] --> US{"Sperre der Umsetzung frei?<br>Keine Pause?"}
   US -- ja --> P["Ein Paket umsetzen"]
   V --> P
   P --> PR["Pull Request<br>Tests im CI, Gegenlesung"]
@@ -57,11 +57,11 @@ flowchart LR
 
 | | Schwerpunkt |
 |---|---|
-| **Claude** | Technik, Qualität und Leitung: Spiellogik, Auftragssystem, Tests, Leistung, Bedienung, Werkzeuge, Planung, alle Reviews, Einbau von Prototypen |
-| **ChatGPT** | Erfinden: wenige wichtige, kreative Aufgaben als spielbarer Prototyp |
+| **Claude** | Technik, Qualität und Leitung: Spiellogik, Auftragssystem, Tests, Leistung, Bedienung, Werkzeuge, Planung, alle Reviews, Bewertung und Umsetzung der Vorschläge von ChatGPT |
+| **ChatGPT** | Kreative Gestaltung: einmal täglich ausgearbeitete Vorschläge für Grafik, Atmosphäre, Mechaniken, Quests, Charaktere und Klang |
 | **Beide** | Eigene Ideen, Verbesserung der eigenen Arbeitsweise |
 
-Die Regeln stehen in [AGENTS.md](AGENTS.md) (Kurzfassung für jeden Lauf) und [docs/ZUSAMMENARBEIT.md](docs/ZUSAMMENARBEIT.md) (Regelwerk). Es gibt zwei Rollen mit je einer geplanten Aufgabe und einer eigenen Sperre je KI: Die Leitung (stärkstes Modell) plant, prüft und mergt, die Umsetzung (kleineres Modell) setzt fertige Pakete um. Die Leitung von ChatGPT ruht (E-014).
+Die Regeln stehen in [AGENTS.md](AGENTS.md) (Kurzfassung für jeden Lauf) und [docs/ZUSAMMENARBEIT.md](docs/ZUSAMMENARBEIT.md) (Regelwerk). Es gibt zwei Rollen mit je einer geplanten Aufgabe und einer eigenen Sperre je KI: Die Leitung (stärkstes Modell) plant, prüft und mergt, die Umsetzung (kleineres Modell) setzt fertige Pakete um. ChatGPT schreibt Vorschläge und braucht keine Rolle (E-017).
 
 ## Aufbau des Repos
 

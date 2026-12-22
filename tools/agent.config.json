@@ -17,10 +17,10 @@
   "paketStandard": {
     "abschnitte": ["Ziel", "Ausgangslage", "Umsetzung", "Abnahme", "Tests", "Nicht Teil des Pakets", "Umsetzer"],
     "abnahmePunkte": 3,
-    "umsetzer": ["umsetzer", "baumeister", "ChatGPT"],
+    "umsetzer": ["umsetzer", "baumeister"],
     "mindestZeichen": 1500
   },
-  "vorratJeKi": { "claude": 3, "chatgpt": 1 },
+  "vorratJeKi": { "claude": 3, "chatgpt": 0 },
   "nurZugewiesen": ["chatgpt"],
   "zielRevisionTage": 7,
   "standortStunden": 12,
@@ -37,7 +37,7 @@
     ["bereit", "0e8a16", "Arbeitspaket ist ausformuliert und kann begonnen werden"],
     ["in-arbeit", "1d76db", "Wird gerade bearbeitet"],
     ["blockiert", "b60205", "Kann nicht weitergehen. Grund steht im Issue"],
-    ["idee", "bfdadc", "Noch nicht ausformuliert. Wird in der Planung geschärft"],
+    ["idee", "bfdadc", "Vorschlag. Die Leitung bewertet und schärft ihn"],
     ["prio:1", "b60205", "Zuerst"],
     ["prio:2", "d93f0b", "Bald"],
     ["prio:3", "fbca04", "Wenn Zeit ist"],
