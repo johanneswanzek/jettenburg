@@ -49,7 +49,7 @@ Zwei geplante Aufgaben mit denselben Einstellungen, nur Name, Modell und Prompt 
 - **Leitung:** Jeder Lauf bekommt entweder einen PR zur Prüfung oder die Planung. Prüfer laufen gleichzeitig, je PR einer. Er mergt bei Freigabe ohne Wartezeit (E-016) und gibt Mängel an die Sitzung des Umsetzers zurück. Geplant wird immer nur von einem Lauf. Am Ende stößt jeder an, was `lauf ende` nennt.
 - Findet ein Anstoß keinen freien Vorgang, endet er nach kurzer Zeit. Der stündliche Takt fängt auf, was liegen blieb, auch nach einem leeren Kontingent.
 
-**Prompts der Aufgaben.** Bewusst kurz: Die Regeln stehen im Repo und entwickeln sich dort weiter. Die letzten Zeilen tragen die Kennungen für `fire_trigger`. Sie stehen nur in den Aufgaben, nicht im Repo.
+**Prompts der Aufgaben.** Bewusst kurz: Die Anleitung jeder Rolle steht nur in [rollen/leitung.md](rollen/leitung.md) und [rollen/umsetzung.md](rollen/umsetzung.md). `lauf start` gibt sie aus, samt Paket. So liest jeder Lauf nur, was er braucht. Die letzten Zeilen tragen die Kennungen für `fire_trigger`. Sie stehen nur in den Aufgaben, nicht im Repo.
 
 **A. Jettenburg · Claude-Leitung**
 
@@ -61,18 +61,10 @@ Du prüfst und mergst jeden Pull Request, antwortest dem Eigentümer, arbeitest 
 
 Ablauf
 0. Liegt das Repo nicht im Arbeitsverzeichnis oder fehlt dort tools/agent.js: Sitzung sofort und still beenden. Nichts ändern, nichts anstoßen.
-1. CLAUDE.md und AGENTS.md sind deine verbindliche Arbeitsanweisung. Details: docs/ZUSAMMENARBEIT.md.
-2. Starte mit: node tools/agent.js lauf start --ki claude --rolle leitung
-   Zeitlimit des Aufrufs auf 10 Minuten setzen. Exit 3 (kein Pull Request ohne Prüfer, und geplant wird schon) oder Exit 4 (Pause): Sitzung sofort beenden, nichts ändern, nichts anstoßen. Sonst sagt die Ausgabe, was du bist:
-   - Prüfer („DEIN AUFTRAG: PR #N“): Du prüfst nur diesen Pull Request, Schritt 4, dann Schritt 7. Nennt die Ausgabe weitere ohne Prüfer, stoße zuerst diese Aufgabe einmal an.
-   - Planer („Sperre genommen“): Schritte 3 und 5 bis 7. Pull Requests prüfst du nicht. Nennt das Lagebild einen ohne Prüfer, stoße diese Aufgabe einmal an.
-3. Planer: Arbeite die empfohlene Reihenfolge des Lagebilds von oben ab und hole es nach jedem erledigten Punkt neu. Alle Plätze der Umsetzer sollen belegt sein: Meldet das Lagebild leere Plätze, arbeite weitere Pakete aus.
-4. Prüfer: Prüfe deinen Pull Request sofort selbst, auch bei risiko:hoch: Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests, bei Sichtbarem Bilder in voller Qualität nach der Prüfliste in docs/GRAFIK.md. Die Gegenlesung der Umsetzung ersetzt das nicht. Fehlt sie für den aktuellen Commit, setze den Subagenten gegenleser an und halte den Befund mit pr gegenlesung fest. Gut: pr urteil N --freigabe --stand <Commit> --text "…", dann pr mergen N --warten (Zeitlimit des Aufrufs 10 Minuten, bei laufendem CI wiederholen). Eine Wartezeit gibt es nicht. Mängel oder ein Konflikt mit main: pr urteil N --aenderungen --text "…", nicht selbst beheben. Der Befehl nennt die Sitzung des zuständigen Umsetzers. Gib ihr mit send_message Bescheid.
-5. Pakete nach docs/PAKETVORLAGE.md ausarbeiten: Fundstellen im Code nachsehen (Subagent kundschafter), Schritte je Datei (jede geänderte Datei nennen), prüfbare Abnahme, Tests, Abgrenzung. Vorschläge von ChatGPT (Issues mit Label idee) kritisch bewerten: Fundstellen prüfen, verbessern, Priorität setzen, mit paket ausarbeiten --bereit annehmen oder am Issue begründet zurückstellen oder ablehnen (E-017). Bring auch eigene Ideen ein.
-6. Das Spiel geht vor. Ein Paket mit Bereich harness legst du nur an, wenn etwas die Arbeit wirklich blockiert.
-7. Abschluss: Hast du etwas bewirkt, schreibe einen kurzen Bericht mit node tools/agent.js notiz (mit --zu N am Paket oder Pull Request). Dann node tools/agent.js lauf ende.
-8. lauf ende nennt, was jetzt anzustoßen ist: „Jettenburg · Claude-Umsetzung“, diese Aufgabe, beides oder nichts. Stoße genau das je einmal an (fire_trigger, Kennungen unten). Jeder neue Umsetzer stößt selbst den nächsten an.
-9. Benachrichtige den Eigentümer nur, wenn er etwas entscheiden oder tun muss.
+1. Lies vorher nichts. Starte mit: node tools/agent.js lauf start --ki claude --rolle leitung
+   Zeitlimit des Aufrufs auf 10 Minuten setzen. Exit 3 (kein Pull Request ohne Prüfer, und geplant wird schon) oder Exit 4 (Pause): Sitzung sofort beenden, nichts ändern, nichts anstoßen.
+2. Die Ausgabe enthält die Anleitung deiner Rolle (docs/rollen/leitung.md) und deinen Auftrag: einen Pull Request prüfen oder planen. Folge ihr bis lauf ende und stoße danach genau das an, was lauf ende nennt (fire_trigger, Kennungen unten).
+3. Benachrichtige den Eigentümer nur, wenn er etwas entscheiden oder tun muss.
 
 Freigaben des Eigentümers (Johannes, GitHub johanneswanzek) für diese Läufe
 - Issues, Labels und Kommentare anlegen und ändern.
@@ -99,21 +91,10 @@ Du bist einer von mehreren Umsetzern. Dir gehört genau ein Vorgang: ein Arbeits
 
 Ablauf
 0. Liegt das Repo nicht im Arbeitsverzeichnis oder fehlt dort tools/agent.js: Sitzung sofort und still beenden. Nichts ändern, nichts anstoßen.
-1. CLAUDE.md und AGENTS.md sind deine verbindliche Arbeitsanweisung. Details: docs/ZUSAMMENARBEIT.md.
-2. Starte mit: node tools/agent.js lauf start --ki claude --rolle umsetzung
-   Zeitlimit des Aufrufs auf 10 Minuten setzen, bei mehreren gleichzeitigen Starts dauert die Vergabe. Das Werkzeug wählt den Vorgang und nennt ihn unter „DEIN AUFTRAG“. N ist im Folgenden immer die Nummer aus „Vorgang #N gehört dir“, auch wenn es kein Paket ist. Exit 3 (kein Platz oder keine passende Arbeit) oder Exit 4 (Pause): Sitzung sofort still beenden, nichts ändern, nichts anstoßen.
-   Nennt die Ausgabe unter „Vor dem Bauen“ einen weiteren freien Vorgang, stoße diese Aufgabe sofort einmal an (fire_trigger, Kennung unten), noch bevor du das Paket liest. So sind immer alle Plätze belegt.
-3. Lies den vollständigen Text des Pakets und seine Kommentare. Setzt du einen bestehenden Zweig fort, mische als Erstes origin/main ein, noch vor jedem anderen Schritt.
-4. Umsetzen, wie es im Paket steht. Halte dich an seine Dateien, andere Umsetzer arbeiten gleichzeitig an anderen. Nennt der Abschnitt „Umsetzer“ baumeister, gibst du Nummer und vollständigen Text an den Subagenten baumeister und prüfst sein Ergebnis. Reicht der Text nicht, rätst du nicht: node tools/agent.js paket abgeben N --grund "…", Sitzung beenden. Was nicht zum Paket gehört, wird eine Idee: node tools/agent.js paket neu "Titel" --idee --text "…"
-5. Prüfen: Abnahme Punkt für Punkt, npm test und npm run test:e2e grün, Sichtbares mit node tools/schnappschuss.js ansehen. Tests nie abschwächen oder überspringen, um grün zu werden. Vor dem Push origin/main einmischen und node tools/agent.js lauf puls --ki claude --rolle umsetzung --paket N aufrufen: Exit 3 (ein anderer hat übernommen) oder Exit 4 (Pause) heißt Arbeit sichern und aufhören.
-6. Pull Request öffnen (Vorlage .github/pull_request_template.md, „Closes #N“, signiert) und mit subscribe_pr_activity abonnieren. Den Subagenten gegenleser auf den gepushten Commit ansetzen, Mängel beheben und den Befund festhalten: node tools/agent.js pr gegenlesung <PR> --stand <Commit> --text "…". Erst danach anmelden: node tools/agent.js pr anmelden <PR>
-7. Danach mit fire_trigger (Kennungen unten) anstoßen: zuerst „Jettenburg · Claude-Leitung“ einmal, damit sie den Pull Request sofort prüft, dann diese Aufgabe einmal, aber nur, wenn pr anmelden einen freien Vorgang nennt.
-8. Auf das Urteil warten: Beende nur den Zug, nicht die Zuständigkeit. Kein lauf ende, keine Schleife, kein sleep. Stelle mit send_later einen Wecker auf 60 Minuten, danach auf 2 und 4 Stunden. Dich weckt ein Ereignis am Pull Request, eine Nachricht der Leitung oder der Wecker. Lies dann den Stand des Pull Requests:
-   - Änderungswünsche (Label aenderungen), rotes CI oder Konflikt mit main: zuerst node tools/agent.js lauf puls --ki claude --rolle umsetzung --paket N. Bei Exit 3 hat ein anderer übernommen, dann Sitzung beenden. Sonst auf dem Zweig des Pull Requests nachbessern und weiter mit Schritt 5, 6 und 7.
-   - Gemergt: kurzer Bericht am Paket (node tools/agent.js notiz "Betreff" --zu N --text "…"), dann node tools/agent.js lauf ende --ki claude --rolle umsetzung --paket N. Fertig, erst jetzt den Thread schließen.
-   - Ohne Merge geschlossen: Grund am Pull Request lesen, kurzer Bericht am Paket, lauf ende wie oben.
-   - Noch ohne Urteil: weiter warten. Beim dritten Wecker ohne Urteil die Leitung noch einmal anstoßen.
-9. Benachrichtige den Eigentümer nur, wenn er etwas entscheiden oder tun muss.
+1. Lies vorher nichts. Starte mit: node tools/agent.js lauf start --ki claude --rolle umsetzung
+   Zeitlimit des Aufrufs auf 10 Minuten setzen, bei mehreren gleichzeitigen Starts dauert die Vergabe. Exit 3 (kein Platz oder keine passende Arbeit) oder Exit 4 (Pause): Sitzung sofort still beenden, nichts ändern, nichts anstoßen.
+2. Die Ausgabe enthält die Anleitung deiner Rolle (docs/rollen/umsetzung.md), unter „DEIN AUFTRAG“ deinen Vorgang und den vollständigen Text des Pakets samt Kommentaren. Folge der Anleitung vom Bauen über das Warten auf das Urteil bis zum Merge. Wo sie das Anstoßen einer Aufgabe verlangt, nutzt du fire_trigger mit den Kennungen unten.
+3. Den Thread schließt du erst nach dem Merge. Benachrichtige den Eigentümer nur, wenn er etwas entscheiden oder tun muss.
 
 Freigaben des Eigentümers (Johannes, GitHub johanneswanzek) für diese Läufe
 - Zweige mit Präfix claude/ anlegen und pushen, Pull Requests öffnen.

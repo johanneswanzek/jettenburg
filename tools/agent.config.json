@@ -32,7 +32,7 @@
   "standortStunden": 12,
   "betrieb": { "reviewStunden": 3, "nacharbeitStunden": 12, "inArbeitStunden": 12, "blockiertStunden": 48, "frageStunden": 48, "stillstandStunden": 6 },
   "ciPruefungen": ["Tests", "Browser-Tests (1/3)", "Browser-Tests (2/3)", "Browser-Tests (3/3)"],
-  "risikoPfade": [".github/workflows/", "tools/agent.js", "tools/agent-logik.js", "tools/agent-git.js", "tools/agent.config.json", "package.json", "AGENTS.md", "CLAUDE.md", "docs/ZUSAMMENARBEIT.md", ".claude/settings.json", ".claude/agents/gegenleser.md", "CNAME"],
+  "risikoPfade": [".github/workflows/", "tools/agent.js", "tools/agent-logik.js", "tools/agent-git.js", "tools/agent.config.json", "package.json", "AGENTS.md", "CLAUDE.md", "docs/ZUSAMMENARBEIT.md", "docs/rollen/", ".claude/settings.json", ".claude/agents/gegenleser.md", "CNAME"],
   "entscheidungsMarke": "## Entscheidungen (neueste zuerst)",
   "labels": [
     ["ki:claude", "d97757", "Arbeitspaket oder PR von Claude"],
