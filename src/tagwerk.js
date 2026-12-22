@@ -1,4 +1,5 @@
 'use strict';
+// Werkzeuge und Werkstücke, Wegfindung der Bewohner, Konrads Laib in der Armbeuge des Spielers (nur Stufe 1). Wichtige Namen: bereiteWege, weg, beiseite, trageLaib.
 // A work shift starts at a bench, includes an errand with another worker and returns home.
 // The three pairs keep independent clocks so that a conversation pauses only its own pair.
 const wartezeit=[0,0,0],besuche=[
