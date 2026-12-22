@@ -156,7 +156,7 @@ function ground(){
  const mat=new T.MeshStandardMaterial({map:grass,normalMap:gn,roughness:.95,normalScale:new T.Vector2(.56,.56)});
  mat.onBeforeCompile=s=>{
   Object.assign(s.uniforms,{earth:{value:earth},en:{value:en},contact:{value:contact},dirt:{value:dirt},mask:{value:mask},dn:{value:dn},cob:{value:cob}});
-  s.fragmentShader='uniform sampler2D dirt,mask,dn,cob,contact,earth,en;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+  s.fragmentShader=wiesenton+'uniform sampler2D dirt,mask,dn,cob,contact,earth,en;\n'+s.fragmentShader.replace('#include <map_fragment>',`
   vec2 p=vMapUv;
   vec3 meadow=texture2D(map,p/4.).rgb;
   float noise=texture2D(map,p/21.).r;
@@ -183,7 +183,9 @@ function ground(){
   float debris=smoothstep(.05,.46,noise+meadow.r*.23);
   meadow=mix(meadow,meadow*vec3(1.36,1.03,.82),debris);
   soil*=.94+.28*texture2D(earth,p/1.76).r;
-  diffuseColor.rgb*=mix(meadow*vec3(.99,1.11,.67),soil,path)*(.675+noise*1.72)*texture2D(contact,vec2(.5,.36666667)+p/600.).r;
+  float korn=.6+1.6*texture2D(map,p/1.7).g;
+  vec3 gras=wiesenton(p)*korn;
+  diffuseColor.rgb*=mix(gras,soil*(.675+noise*1.72)*.92,path)*texture2D(contact,vec2(.5,.36666667)+p/600.).r;
   `).replace('#include <normal_fragment_maps>',`
   vec3 mapN=mix(texture2D(normalMap,p/4.).xyz,mix(texture2D(dn,p/3.5).xyz,texture2D(en,p/4.5).xyz,.76),path)*2.-1.;
   mapN.xy*=normalScale;normal=normalize(tbn*mapN);
@@ -369,7 +371,7 @@ function flora(){
   }
  });grassTex.colorSpace=T.SRGBColorSpace;
  const grass=new T.MeshLambertMaterial({side:T.DoubleSide,map:grassTex,alphaTest:.47});winds(grass,'0.063');
- const pixels=maskCtx.getImageData(0,0,2048,2048).data;bodenwuchs(grass,pixels);
+ const pixels=maskCtx.getImageData(0,0,2048,2048).data;wiese();
  for(let i=0;i<(small?22500:42500);i++){
   let x=i%3?range(-96,85):range(-237,242),z=i%3?range(-80,84):range(-192,350);
   const road=pixels[4*(Math.floor((z+220)*2048/600)*2048+Math.floor((x+300)*2048/600))];
