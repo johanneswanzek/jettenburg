@@ -29,6 +29,12 @@ window.jettenburg={
   benutze:()=>use(),
   ueberspringe:()=>{hush();endFilm(true)},
   bankTon:()=>bankToene,
+  // Nachlauf des Rocksaums: Gewichte der beiden Formziele, wie sie gezeichnet werden. Ohne eigenen Rock null.
+  saum:i=>{
+    const o=villagers[i],rock=o?.puppe.rock;if(!rock)return null;
+    const {x,y,z}=o.root.position;
+    return {gewichte:[...rock.morphTargetInfluences],richtung:o.root.rotation.y,x,y,z,abstand:dist(player.x-x,player.z-z)};
+  },
   webstuhl:()=>({fest:folgeErreicht(stage,'webstuhl-fest'),anschlaege,nachschlaege}),
   steheFest:()=>intersects(player.x,player.z,.285),
   gespraech:()=>({direct,zeile:activeLine}),

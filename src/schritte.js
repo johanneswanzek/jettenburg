@@ -337,6 +337,17 @@ function belebt(o,t,dt,d,walk,phase,run=false){
   const k=sin(pi*o.kick/.48);
   by.LeftUpLeg.rotation.x-=.95*k;by.LeftLeg.rotation.x+=.38*k*k;by.LeftFoot.rotation.x-=.09*k
  }
+ // Vorerst nur Lene.
+ if(!extra&&id===5&&o.puppe.rock)saumFolgt(o,dt,d)
+}
+function saumFolgt(o,dt,d){
+ const p=o.puppe,ort=o.root.position,[voll,aus]=small?[3.5,5.5]:[5,8];
+ // Außer Sicht, bei reduzierter Bewegung und nach einem Sprung beginnt der Verlauf neu, ohne Impuls.
+ if(d>=aus||still.matches||p.ort?.distanceTo(ort)>1)p.saum=null;
+ p.ort=ort.clone();
+ p.saum=saumSchritt(p.saum,o.root.rotation.y,dt);
+ const stark=p.saum.lage/SAUM_GRENZE*(1-T.MathUtils.smoothstep(d,voll,aus)),w=p.rock.morphTargetInfluences;
+ w[0]=Math.max(0,-stark);w[1]=Math.max(0,stark)
 }
 const poseCVec=new T.Vector3();
 

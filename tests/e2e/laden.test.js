@@ -238,6 +238,33 @@ test('Testschnittstelle liefert einfache Daten', async () => {
   assert.equal(d.a.aufgaben.length, 11, 'elf Aufgabentexte');
   assert.ok(d.o.length >= 5);
   assert.ok(d.b.every(s => Object.values(s).every(Number.isFinite)));
+
+  // Der Saum von Lenes Rock läuft ihrer Drehung nach. Mit reduzierter Bewegung hängt er still.
+  const { page, protokoll } = spiel;
+  assert.equal(await page.evaluate(() => jettenburg.saum(0)), null, 'Agnes trägt keinen Leinenrock');
+  if (!d.z.playing) await page.click('#start');
+  await page.waitForFunction(() => jettenburg.zustand().playing);
+  // Eine halbe Runde weiter hat Lene ein anderes Ziel und dreht sich dorthin. Die Spielfigur bleibt drei Meter neben ihr.
+  const wartetAufNachlauf = async () => {
+    await spiel.spule(46);
+    await page.waitForFunction(() => {
+      const { x, z, gewichte } = jettenburg.saum(5);
+      jettenburg.versetze({ x: x + 3, z });
+      return Math.max(...gewichte) > .05;
+    }, null, { timeout: 90000 });
+  };
+  await wartetAufNachlauf();
+  const lene = await page.evaluate(() => jettenburg.saum(5));
+  assert.equal(lene.gewichte.length, 2);
+  assert.ok([...lene.gewichte, lene.richtung, lene.x, lene.y, lene.z, lene.abstand].every(Number.isFinite));
+  assert.ok(lene.gewichte.every(g => g >= 0 && g <= 1) && Math.min(...lene.gewichte) === 0, 'nur eine Seite wirkt: ' + lene.gewichte);
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForFunction(alt => jettenburg.zustand().sceneTime > alt + .2, await page.evaluate(() => jettenburg.zustand().sceneTime));
+    assert.deepEqual(await page.evaluate(() => jettenburg.saum(5).gewichte), [0, 0], 'reduzierte Bewegung');
+  } finally { await page.emulateMedia({ reducedMotion: null }); }
+  await wartetAufNachlauf();
+  assert.deepEqual(protokoll.fehler, []);
 });
 
 test('Baumkronen: Zweige zeigen nach außen, am Ochsen stehen volle Kronen', async () => {
