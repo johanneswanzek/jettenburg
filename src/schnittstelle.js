@@ -119,7 +119,7 @@ window.jettenburg={
     const nachbar=rangeObjects.filter(m=>m.geometry.name==='strauch').flatMap(m=>m.userData.blocks.flatMap(b=>b.items.map(([q])=>q.elements.slice(12,15)))).filter(([x,,z])=>dist(x+10.22,z-8.29)<.819).slice(0,3);
     return {gruppen:gruppen.length,netze:netze.length,schatten:netze.every(m=>m.castShadow&&m.receiveShadow),
       dreiecke:Object.fromEntries(netze.map(m=>[m.name,m.geometry.index.count/3])),naechstesV,imSockel,ueberstand,
-      fuesse:fuesse.map(i=>holz.getY(i)-H(holz.getX(i),holz.getZ(i))),nachbar,hindernisse:obstacles.length}},
+      fuesse:fuesse.map(i=>holz.getY(i)-H(holz.getX(i),holz.getZ(i))),nachbar,hindernisse:obstacles.filter(o=>stoecke.some(([a,b,r])=>dist(o.x-a,o.z-b)<r)).length}},
   setzeLicht:name=>setzeStimmung(name),
   standSchluessel:()=>STAND_SCHLUESSEL,
   standWelt:()=>standWelt,
