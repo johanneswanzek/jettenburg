@@ -38,7 +38,19 @@ Die Rolle kommt aus --rolle, sonst aus JETTENBURG_ROLLE, sonst aus dem laufenden
 
 // ---------- Aufrufzeile ----------
 const { opt, worte } = L.leseAufruf(process.argv.slice(2));
-const ende = (code, text) => { if (text) (code ? console.error : console.log)(text); process.exitCode = code; process.exit(code); };
+// Mit ende() hört ein Befehl auf, auch mitten in einem Ausdruck. Es wirft nur, Ausgabe und Exitcode setzt allein abschluss().
+// Der Prozess läuft danach von selbst aus: Ein erzwungenes Ende bei noch offener Verbindung stürzt unter Windows mit Node 24 ab (#154).
+// Wer Fehler abfängt, wirft einen Abbruch weiter. Sonst liefe der Befehl nach einer Pause oder einer verlorenen Sperre weiter.
+class Abbruch extends Error { constructor(code, text) { super(text); this.code = code; this.text = text; } }
+const ende = (code, text) => { throw new Abbruch(code, text); };
+// beendet: Gleichzeitig laufende Abfragen senden danach nichts mehr.
+let beendet = null;
+function abschluss(fehler) {
+  beendet = fehler;
+  const { code, text } = fehler instanceof Abbruch ? fehler : { code: 1, text: 'Fehler: ' + fehler.message };
+  (code ? console.error : console.log)(text);
+  process.exitCode = code;
+}
 const ich = () => {
   const ki = opt.ki || process.env.JETTENBURG_KI;
   if (!konfig.kis[ki]) ende(1, 'Kennung fehlt. --ki claude oder --ki chatgpt angeben (oder JETTENBURG_KI setzen).');
@@ -62,13 +74,13 @@ const git = (...args) => { const r = spawnSync('git', args, { cwd: WURZEL, encod
 // ---------- GitHub ----------
 // Für Tests: JETTENBURG_API leitet alle Anfragen an eine Attrappe auf dem eigenen Rechner um (tests/unit/github-attrappe.js).
 // Andere Adressen werden abgewiesen, bevor etwas gesendet wird. So gehen weder Schreibzugriffe noch Zugangsdaten an einen fremden Server.
+const UNZULAESSIG = 'unzulässige Adresse'; // haupt() bricht damit ab. Nie null: Das hieße, GitHub selbst anzusprechen.
 const attrappe = (() => {
   const roh = process.env.JETTENBURG_API;
   if (!roh) return null;
   let adresse = null;
   try { adresse = new URL(roh); } catch { /* wird unten abgewiesen */ }
-  if (!adresse || !/^https?:$/.test(adresse.protocol) || !['127.0.0.1', 'localhost'].includes(adresse.hostname))
-    ende(1, 'JETTENBURG_API gilt nur für Adressen auf dem eigenen Rechner (127.0.0.1 oder localhost). Es wurde nichts gesendet.');
+  if (!adresse || !/^https?:$/.test(adresse.protocol) || !['127.0.0.1', 'localhost'].includes(adresse.hostname)) return UNZULAESSIG;
   return adresse.href.replace(/\/?$/, '/');
 })();
 let ghVorhanden = attrappe ? false : null;
@@ -78,6 +90,7 @@ const ghWartende = [];
 async function gh(args, daten) {
   if (ghOffen >= 8) await new Promise(weiter => ghWartende.push(weiter)); else ghOffen++;
   try {
+    if (beendet) throw beendet;
     return await new Promise(fertig => {
       const kind = spawn('gh', args, { timeout: 45000 }), aus = [], fehler = [];
       kind.stdout.on('data', t => aus.push(t));
@@ -90,6 +103,7 @@ async function gh(args, daten) {
   } finally { const naechster = ghWartende.shift(); if (naechster) naechster(); else ghOffen--; }
 }
 async function api(methode, pfad, daten) {
+  if (beendet) throw beendet;
   if (ghVorhanden === null) ghVorhanden = spawnSync('gh', ['--version']).status === 0;
   if (ghVorhanden) {
     const args = ['api', '-X', methode, pfad];
@@ -120,7 +134,7 @@ async function alle(pfad, seiten = 10, sammlung = []) {
   }
   return sammlung;
 }
-const still = async versuch => { try { return await versuch(); } catch { return null; } };
+const still = async versuch => { try { return await versuch(); } catch (fehler) { if (fehler instanceof Abbruch) throw fehler; return null; } };
 const kommentiere = (nummer, inhalt, ki) => api('POST', R + '/issues/' + nummer + '/comments', { body: inhalt + signatur(ki) });
 const labelNamen = e => e.labels.map(l => l.name);
 const labelDazu = (nummer, labels) => api('POST', R + '/issues/' + nummer + '/labels', { labels });
@@ -191,9 +205,28 @@ async function laufStart() {
   starteWache();
   console.log('Sperre genommen: ' + konfig.kis[ki].name + ' · ' + rollenName(r) + ' · ' + lauf);
   if (zustand === 'verwaist') console.log('ACHTUNG: Der vorige Lauf brach ohne Abmeldung ab (Paket ' + (alt.paket ? '#' + alt.paket : '–') + ', Zweig ' + (alt.zweig || '–') + ', Notiz: ' + (alt.notiz || '–') + '). Dessen Arbeit zuerst sichten und fortsetzen.');
+  zeigeAnleitung(r);
   console.log('');
   await lagebild(ki, r);
   if (!angegeben) console.log('\nKeine Rolle angegeben, es gilt leitung.');
+  console.log(SCHLUSS);
+}
+
+// ---------- Einarbeitung ----------
+// Die letzte Zeile jedes gelungenen Starts. Fehlt sie, hat die Sitzung die Ausgabe abgeschnitten.
+const SCHLUSS = '\n===== ENDE DER AUSGABE =====';
+// Die Anleitung der Rolle steht nur in docs/rollen/ und kommt erst mit der Arbeit: Wer nichts bekommt, liest sie nicht.
+function zeigeAnleitung(r) {
+  const datei = 'docs/rollen/' + r + '.md';
+  try { console.log('\n===== ANLEITUNG (' + datei + ') =====\n' + fs.readFileSync(path.join(WURZEL, datei), 'utf8').trim() + '\n===== ENDE DER ANLEITUNG ====='); }
+  catch { console.log('\nAnleitung ' + datei + ' fehlt in diesem Klon. Zuerst origin/main einmischen und sie lesen.'); }
+}
+// Text und Kommentare eines Vorgangs, bei einem PR auch Reviews und Zeilenkommentare. Scheitert das Lesen, gilt der Anspruch trotzdem.
+async function zeigeVorgang(nummer, art) {
+  const pfade = ['/issues/' + nummer + '/comments', ...(art === 'PULL REQUEST' ? ['/pulls/' + nummer + '/reviews', '/pulls/' + nummer + '/comments'] : [])];
+  const [vorgang, listen] = await Promise.all([still(() => api('GET', R + '/issues/' + nummer)), still(() => Promise.all(pfade.map(p => alle(R + p))))]);
+  if (!vorgang) return console.log('\n' + art + ' #' + nummer + ' ließ sich nicht lesen. Vor dem nächsten Schritt nachholen: gh api ' + R + '/issues/' + nummer + ' --jq .body   (Kommentare: ' + R + '/issues/' + nummer + '/comments --paginate)');
+  console.log('\n' + L.vorgangText(vorgang, listen && listen.flat().filter(k => k.body).map(k => ({ ...k, created_at: k.created_at || k.submitted_at })), art, konfig));
 }
 
 // ---------- Mehrere Prüfer: je PR ein Anspruch ----------
@@ -226,8 +259,14 @@ async function pruefungStart(ki, lauf, planung) {
     for (const b of andere.filter(b => b.kommentar < a.kommentar)) await still(() => schreibeAnspruch({ ...b, zustand: 'frei', notiz: 'Übernommen von ' + lauf }));
     merkeAnspruch(a);
     starteWache();
-    console.log('PR #' + a.nummer + ' gehört dir zur Prüfung (' + konfig.kis[ki].name + ' · Leitung · ' + lauf + ').\n\nDEIN AUFTRAG: ' + schritt.text + '\nNur diesen PR. Du planst nichts. Nach Merge oder Rückgabe: lauf ende.');
+    console.log('PR #' + a.nummer + ' gehört dir zur Prüfung (' + konfig.kis[ki].name + ' · Leitung · ' + lauf + ').');
+    zeigeAnleitung('leitung');
+    console.log('\nDEIN AUFTRAG: ' + schritt.text + '\nNur diesen PR. Du planst nichts. Nach Merge oder Rückgabe: lauf ende.');
     if (offen.length > 1) console.log('\nVor dem Prüfen: „Jettenburg · Claude-Leitung“ einmal anstoßen (ohne Prüfer: ' + offen.slice(1).map(e => '#' + e.ziel).join(', ') + ').');
+    // Der Prüfer braucht den PR und die Abnahme des Pakets.
+    for (const n of new Set(lage.prs.find(p => p.nummer === a.nummer)?.schliesst.filter(n => lage.issues.some(i => i.nummer === n && !i.extern)))) await zeigeVorgang(n, 'PAKET');
+    await zeigeVorgang(a.nummer, 'PULL REQUEST');
+    console.log(SCHLUSS);
     return true;
   }
   return false;
@@ -265,7 +304,7 @@ async function umsetzungStart(ki, wunsch) {
     const schritt = moeglich.find(e => L.VORGANG_ARTEN.includes(e.art) && !gescheitert.has(e.vorgang) && (!wunsch || e.vorgang === wunsch) && (!voll || e.art === 'main-rot'));
     if (!schritt) {
       const gruende = [...gescheitert.values()], sonst = voll ? 'Alle ' + konfig.parallel.umsetzer + ' Plätze sind besetzt.' : moeglich.find(e => !L.VORGANG_ARTEN.includes(e.art))?.text;
-      ende(3, 'Kein Vorgang ' + (wunsch ? '#' + wunsch + ' ' : '') + 'zu vergeben. ' + (gruende.join('. ') || (wunsch && !voll ? 'Er ist vergeben, blockiert, nicht bereit' + (konfig.parallel.dateischutz ? ' oder berührt dieselben Dateien wie laufende Arbeit' : '') + '.' : sonst || '')) + ' Diesen Lauf sofort beenden, nichts ändern.');
+      ende(3, 'Kein Vorgang ' + (wunsch ? '#' + wunsch + ' ' : '') + 'zu vergeben. ' + (gruende.join('. ') || (wunsch && L.warumNicht(lage, wunsch, ki, konfig)) || sonst || 'Nichts davon passt gerade zu diesem Lauf.') + ' Diesen Lauf sofort beenden, nichts ändern.');
     }
     const nummer = schritt.vorgang, paket = lage.issues.find(i => i.nummer === nummer), pr = lage.prs.find(p => p.nummer === schritt.ziel), neu = schritt.art === 'paket';
     // Erst das Label, dann der Anspruch: So findet jeder gleichzeitig startende Umsetzer diesen Vorgang in der Liste „in Arbeit“.
@@ -294,13 +333,18 @@ async function umsetzungStart(ki, wunsch) {
     starteWache();
     await merkeLetzten(a);
     console.log('Vorgang #' + nummer + ' gehört dir (' + konfig.kis[ki].name + ' · Umsetzung · ' + lauf + ').');
+    zeigeAnleitung('umsetzung');
     if (alte.length) console.log('ACHTUNG: Du übernimmst ihn von ' + alte.at(-1).lauf + ' (Zweig ' + (alte.at(-1).zweig || '–') + ', Notiz: ' + (alte.at(-1).notiz || '–') + '). Dessen Arbeit zuerst sichten und fortsetzen.');
     console.log('\nDEIN AUFTRAG: ' + schritt.text + (paket && schritt.ziel !== nummer ? '\nPaket: #' + nummer + ' ' + paket.titel : '') + (pr ? '\nZweig des PRs: ' + pr.zweig : ''));
-    if (paket) console.log('Vollständiger Text: gh api ' + R + '/issues/' + nummer + ' --jq .body   (Kommentare: ' + R + '/issues/' + nummer + '/comments)');
     const andere_ = lage.umsetzer.filter(L.lebt).filter(u => u.nummer !== nummer);
     if (andere_.length) console.log('Gleichzeitig in Arbeit: ' + andere_.map(u => '#' + u.nummer + (u.module.length ? ' (' + u.module.join(', ') + ')' : '')).join(' · ') + '. Halte dich an die Dateien deines Pakets.');
     // Wer ein bestimmtes Paket bekam, gehört zu einer Gruppe, die ein Mensch oder die Leitung gestartet hat. Er zieht niemanden nach.
     if (!wunsch) console.log('\nVor dem Bauen: ' + await anstossHinweis(ki));
+    // Alles, was der Umsetzer zum Anfangen braucht, in einer Ausgabe. Jede weitere Leserunde kostet jeden Umsetzer Zeit und Kontext.
+    // Die Texte stehen am Ende: Schneidet die Sitzung eine lange Ausgabe ab, bleiben Auftrag und Anstoß erhalten.
+    if (paket) await zeigeVorgang(nummer, 'PAKET');
+    if (pr) await zeigeVorgang(pr.nummer, 'PULL REQUEST');
+    console.log(SCHLUSS);
     return;
   }
   ende(3, 'Kein Vorgang bekommen, andere Umsetzer waren jedes Mal schneller: ' + [...gescheitert.values()].join('. ') + '. Diesen Lauf sofort beenden.');
@@ -338,6 +382,8 @@ async function aendereAnspruchJetzt(ki, lauf, nummer, felder, gilt = () => true,
 // Was ist nach diesem Schritt anzustoßen? Die Leitung prüft, weitere Umsetzer starten nur, wenn Platz und passende Arbeit da sind.
 // Immer nur einer: Jeder neue Umsetzer stößt nach seinem Start den nächsten an. So füllen sich alle Plätze ohne Läufe, die leer ausgehen.
 async function anstossHinweis(ki, gelesen) {
+  // Neue Umsetzer startet dann der Projekt-Chat: Läufe der geplanten Aufgabe nehmen im Projekt nicht das eingestellte Modell.
+  if (!konfig.parallel.anstoss) return '„Jettenburg · Claude-Umsetzung“ nicht anstoßen, neue Umsetzer startet der Projekt-Chat.';
   const lage = gelesen || await still(sammleLage);
   if (!lage || lage.umsetzerLuecke) return 'Freie Vorgänge ließen sich nicht lesen. Einmal `lagebild` holen und „Jettenburg · Claude-Umsetzung“ einmal anstoßen, wenn „Startbar“ etwas nennt.';
   const wahl = L.startbar(lage, ki, konfig);
@@ -358,12 +404,12 @@ async function laufPuls() {
     const pause = await still(pauseIssue);
     if (pause) warne('PAUSE: Issue #' + pause + ' trägt das Label pause. Arbeit sichern (commit, push), nichts mergen, Lauf beenden (lauf ende).');
     // Die Rolle steht in der Marke. Marken ohne Rolle stammen von Läufen vor der Trennung: Leitung.
-    try { await puls(marke.ki, marke.lauf, marke.rolle || 'leitung'); } catch (fehler) { if (fehler.verloren) warne(fehler.message); }
+    try { await puls(marke.ki, marke.lauf, marke.rolle || 'leitung'); } catch (fehler) { if (fehler instanceof Abbruch) throw fehler; if (fehler.verloren) warne(fehler.message); }
     return;
   }
   const ki = ich(), r = rolle() || 'leitung', pause = await pauseIssue();
   if (pause) ende(4, 'PAUSE: Issue #' + pause + ' trägt das Label pause. Arbeit sichern (commit, push), nichts mergen, Lauf beenden (lauf ende).');
-  await puls(ki, meinLauf(true), r).catch(fehler => ende(fehler.verloren ? 3 : 1, fehler.message));
+  await puls(ki, meinLauf(true), r).catch(fehler => { if (fehler instanceof Abbruch) throw fehler; ende(fehler.verloren ? 3 : 1, fehler.message); });
   starteWache();
   console.log('Puls geschrieben (' + rollenName(r) + ').');
 }
@@ -390,7 +436,7 @@ async function laufWache() {
     await warte(WACHE_MS);
     const marke = meine();
     if (!marke) return;
-    try { await puls(marke.ki, lauf, marke.rolle || 'leitung', Object.assign(() => !!meine(), { wache: true })); } catch (fehler) { if (fehler.verloren) return; }
+    try { await puls(marke.ki, lauf, marke.rolle || 'leitung', Object.assign(() => !!meine(), { wache: true })); } catch (fehler) { if (fehler instanceof Abbruch) throw fehler; if (fehler.verloren) return; }
   }
 }
 async function puls(ki, lauf, r, gilt = () => true) {
@@ -658,6 +704,9 @@ async function lagebild(ki, r) {
 }
 
 // ---------- Arbeitspakete ----------
+// Maßgeblich ist der im Paket genannte Commit. Kennt ihn dieser Klon nicht, zählt der Arbeitsbaum.
+const gibtEs = (datei, commit) => commit && git('rev-parse', '--verify', '--quiet', commit + '^{commit}') ? !!git('cat-file', '-t', commit + ':' + datei) : fs.existsSync(path.join(WURZEL, datei));
+const reife = inhalt => L.paketReife(inhalt, konfig, gibtEs);
 async function paketNeu(titel) {
   if (!titel) ende(1, 'Titel fehlt: paket neu "Titel" --text "…" [--fuer claude|chatgpt] [--bereich technik] [--prio 2] [--idee|--frage]');
   const ki = ich(), labels = opt.frage ? ['frage-an-eigentuemer'] : [opt.idee ? 'idee' : 'bereit', 'prio:' + (['1', '2', '3'].includes(String(opt.prio)) ? opt.prio : 2)];
@@ -670,7 +719,7 @@ async function paketNeu(titel) {
   // Ein bereites Paket muss ohne Rückfrage umsetzbar sein. Die Prüfung steht vor jedem Aufruf von GitHub: Bei Lücken entsteht nichts.
   const inhalt = text();
   if (!opt.idee && !opt.frage) {
-    const luecken = L.paketLuecken(inhalt, konfig);
+    const luecken = [...L.paketLuecken(inhalt, konfig), ...reife(inhalt)];
     if (luecken.length) ende(1, 'Kein Paket angelegt. Der Text genügt dem Paket-Standard nicht:\n' + liste(luecken) +
       '\nVorlage und Maßstab: docs/PAKETVORLAGE.md. Ein unfertiger Gedanke wird mit --idee angelegt und später mit paket ausarbeiten gefüllt.');
   }
@@ -695,7 +744,8 @@ async function paketAusarbeiten(nummer) {
   if (issue.state !== 'open') ende(1, '#' + nummer + ' ist geschlossen.');
   if (issue.pull_request) ende(1, '#' + nummer + ' ist ein Pull Request, kein Paket.');
   if (issue.user.login !== konfig.eigentuemer) ende(1, '#' + nummer + ' stammt von einem fremden Konto. Solche Issues werden nicht überschrieben. Bei Bedarf ein eigenes Paket anlegen und darauf verweisen.');
-  const neu = text(), luecken = L.paketLuecken(neu, konfig);
+  // Reif sein muss der Text, sobald ihn ein Umsetzer bekommen kann oder schon hat.
+  const neu = text(), luecken = [...L.paketLuecken(neu, konfig), ...(opt.bereit || labelNamen(issue).some(l => ['bereit', 'in-arbeit'].includes(l)) ? reife(neu) : [])];
   if (luecken.length) ende(1, 'Nichts geändert. Der neue Text genügt dem Paket-Standard nicht:\n' + liste(luecken) + '\nVorlage und Maßstab: docs/PAKETVORLAGE.md.');
   // Mitgelieferte Zitate sind nicht die Arbeit der Ausarbeitung. Ohne sie muss der Text ebenso genügen.
   const eigene = L.paketLuecken(L.ohneWortlaut(neu), konfig);
@@ -767,7 +817,7 @@ async function prAnmelden(nummer) {
   warneBaum(pr);
   // Ab jetzt wartet der Umsetzer in derselben Sitzung auf das Urteil. Sein Platz zum Bauen ist frei.
   const vorgang = liesMarke()?.rolle === 'umsetzung' ? liesMarke().vorgang : null;
-  const wartet = vorgang ? await aendereAnspruch(ki, meinLauf(true), vorgang, { zustand: 'wartet', pr: nummer, notiz: 'PR #' + nummer + ' liegt bei der Leitung' }).catch(fehler => { console.error('WARNUNG: ' + fehler.message); return null; }) : null;
+  const wartet = vorgang ? await aendereAnspruch(ki, meinLauf(true), vorgang, { zustand: 'wartet', pr: nummer, notiz: 'PR #' + nummer + ' liegt bei der Leitung' }).catch(fehler => { if (fehler instanceof Abbruch) throw fehler; console.error('WARNUNG: ' + fehler.message); return null; }) : null;
   console.log('PR #' + nummer + ' angemeldet. Die Leitung von ' + konfig.kis[pruefer].name + ' prüft und mergt ihn ohne Wartezeit (E-016).' +
     (regeln ? ' risiko:hoch gesetzt: Der PR berührt CI, Regeln oder Auslieferung oder löscht Tests.' : '') +
     (ki === pruefer ? ' Fehlt die Gegenlesung für diesen Stand noch, jetzt nachholen (pr gegenlesung). Danach die Aufgabe „Jettenburg · Claude-Leitung“ einmal anstoßen.' : ''));
@@ -872,7 +922,7 @@ async function schreibeEintrag(ki, pfad, marke, baue, betreff) {
       catch (fehler) { await still(() => api('PATCH', R + '/pulls/' + pr.number, { state: 'closed' })); throw fehler; }
       return pr.number;
     } catch (fehler) {
-      if (versuch === 3) throw fehler;
+      if (versuch === 3 || fehler instanceof Abbruch) throw fehler;
       await warte(2000 * versuch);
     } finally { await loescheZweig(zweig); }
   }
@@ -919,15 +969,19 @@ const befehle = {
   'pr anmelden': () => prAnmelden(Number(worte[2])), 'pr urteil': () => prUrteil(Number(worte[2])), 'pr gegenlesung': () => prGegenlesung(Number(worte[2])), 'pr mergen': () => prMergen(Number(worte[2])),
   notiz: () => notiz(worte[1]), entscheidung: () => entscheidung(worte[1]), einrichten
 };
-const befehlName = befehle[worte.slice(0, 2).join(' ')] ? worte.slice(0, 2).join(' ') : worte[0], befehl = befehle[befehlName];
-if (!befehl) ende(worte.length ? 1 : 0, HILFE);
-// Jeder Befehl nur in seiner Rolle (Regel in befehlErlaubt). Nur der Puls aus dem Hook prüft nichts: Er darf die Arbeit nie stören.
-if (!(befehlName === 'lauf puls' && opt.auto)) { const grund = L.befehlErlaubt(befehlName, rolle(), opt); if (grund) ende(1, grund); }
-// Wer gerade umsetzt, gibt nicht frei und mergt nicht, auch nicht mit --rolle leitung. Sonst prüfte die Umsetzung ihre eigene Arbeit (E-016).
-if (['pr urteil', 'pr mergen'].includes(befehlName) && (process.env.JETTENBURG_ROLLE === 'umsetzung' || L.rolleVon({ marke: liesMarke(), sitzung: sitzungsKennung(), rollen: konfig.rollen, jetzt: Date.now(), minuten: konfig.sperreMinuten }) === 'umsetzung'))
-  ende(1, '`' + befehlName + '` ist in einem Lauf der Umsetzung gesperrt, auch mit --rolle leitung. Das macht die Leitung in einem eigenen Lauf mit frischem Kontext.');
-// Der Leitstand des Eigentümers erfährt von jedem gelungenen Befehl (tools/dashboard.js). Abgekoppelt: Er hält nichts auf, und ein Fehler dort bleibt dort.
-if (!attrappe && process.env.CLAUDE_CODE_REMOTE_SESSION_ID && befehlName !== 'lauf wache' && !opt.auto) process.on('exit', code => {
-  if (!code) try { spawn(process.execPath, [path.join(__dirname, 'dashboard.js'), '--melde', befehlName], { detached: true, stdio: 'ignore' }).unref(); } catch { /* nur Anzeige */ }
-});
-befehl().catch(fehler => ende(1, 'Fehler: ' + fehler.message));
+async function haupt() {
+  if (attrappe === UNZULAESSIG) ende(1, 'JETTENBURG_API gilt nur für Adressen auf dem eigenen Rechner (127.0.0.1 oder localhost). Es wurde nichts gesendet.');
+  const befehlName = befehle[worte.slice(0, 2).join(' ')] ? worte.slice(0, 2).join(' ') : worte[0], befehl = befehle[befehlName];
+  if (!befehl) ende(worte.length ? 1 : 0, HILFE);
+  // Jeder Befehl nur in seiner Rolle (Regel in befehlErlaubt). Nur der Puls aus dem Hook prüft nichts: Er darf die Arbeit nie stören.
+  if (!(befehlName === 'lauf puls' && opt.auto)) { const grund = L.befehlErlaubt(befehlName, rolle(), opt); if (grund) ende(1, grund); }
+  // Wer gerade umsetzt, gibt nicht frei und mergt nicht, auch nicht mit --rolle leitung. Sonst prüfte die Umsetzung ihre eigene Arbeit (E-016).
+  if (['pr urteil', 'pr mergen'].includes(befehlName) && (process.env.JETTENBURG_ROLLE === 'umsetzung' || L.rolleVon({ marke: liesMarke(), sitzung: sitzungsKennung(), rollen: konfig.rollen, jetzt: Date.now(), minuten: konfig.sperreMinuten }) === 'umsetzung'))
+    ende(1, '`' + befehlName + '` ist in einem Lauf der Umsetzung gesperrt, auch mit --rolle leitung. Das macht die Leitung in einem eigenen Lauf mit frischem Kontext.');
+  // Der Leitstand des Eigentümers erfährt von jedem gelungenen Befehl (tools/dashboard.js). Abgekoppelt: Er hält nichts auf, und ein Fehler dort bleibt dort.
+  if (!attrappe && process.env.CLAUDE_CODE_REMOTE_SESSION_ID && befehlName !== 'lauf wache' && !opt.auto) process.on('exit', code => {
+    if (!code) try { spawn(process.execPath, [path.join(__dirname, 'dashboard.js'), '--melde', befehlName], { detached: true, stdio: 'ignore' }).unref(); } catch { /* nur Anzeige */ }
+  });
+  await befehl();
+}
+haupt().catch(abschluss);
