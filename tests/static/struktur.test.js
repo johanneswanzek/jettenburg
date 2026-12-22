@@ -132,7 +132,18 @@ test('Pflichtdokumente für die Zusammenarbeit sind vorhanden', () => {
 
 test('CI, Werkzeug und Claude-Konfiguration passen zusammen', () => {
   const konfig = JSON.parse(lies('tools/agent.config.json')), ci = lies('.github/workflows/ci.yml');
-  for (const name of konfig.ciPruefungen) assert.ok(ci.includes('name: ' + name), 'ci.yml enthält keinen Job mit dem Namen ' + name + ' (tools/agent.config.json, ciPruefungen)');
+  // Jede Prüfung des CI sperrt den Merge, bis auf die genannte Ausnahme. Fehlte ein Browser-Teil in ciPruefungen, ließe sich ein PR mit rotem Teil mergen.
+  const nurHinweis = ['Tests (Windows)'], teile = /^ {8}teil: \[([\d, ]+)\]$/m.exec(ci)?.[1].split(',').map(Number) || [];
+  const nenner = Number(/^ {4}name: Browser-Tests \(\$\{\{ matrix\.teil \}\}\/(\d+)\)$/m.exec(ci)?.[1]);
+  assert.ok(teile.length > 1, 'ci.yml: Matrix der Browser-Tests (teil: [ … ]) nicht gefunden');
+  assert.deepEqual(teile, Array.from({ length: nenner }, (_, i) => i + 1), 'ci.yml: Die Matrix läuft lückenlos von 1 bis zum Nenner im Jobnamen, sonst entfallen Tests');
+  const pruefungen = [...ci.matchAll(/^ {4}name: (.+)$/gm)].flatMap(([, name]) => name.includes('${{ matrix.teil }}') ? teile.map(teil => name.replace('${{ matrix.teil }}', teil)) : [name]);
+  assert.deepEqual(pruefungen.filter(name => !nurHinweis.includes(name)).sort(), [...konfig.ciPruefungen].sort(), 'Jobs in ci.yml und ciPruefungen in tools/agent.config.json weichen voneinander ab');
+  // Derselbe Befehl wie npm run test:e2e, nur aufgeteilt. Hinter dem Dateimuster liest Node den Schalter nicht mehr, dann liefe jeder Teil vollständig.
+  const befehl = JSON.parse(lies('package.json')).scripts['test:e2e'].replace(' "tests/e2e/', ' --test-shard=${{ matrix.teil }}/' + nenner + ' "tests/e2e/');
+  assert.deepEqual([...ci.matchAll(/^ +run: (.*(?:test:e2e|tests\/e2e).*)$/gm)].map(m => m[1]), [befehl], 'ci.yml: Aufruf der Browser-Tests');
+  assert.doesNotMatch(ci, /^ +needs:/m, 'ci.yml: Mit needs legt GitHub Prüfungen erst später an, das Werkzeug meldet bis dahin „keine“ statt „laeuft“');
+  assert.doesNotMatch(ci, /^[ -]+continue-on-error:/m, 'ci.yml: continue-on-error kann rote Tests verdecken');
   assert.match(ci, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/, 'auf main darf kein Lauf abgebrochen werden, sonst bleibt ein roter Stand unbemerkt');
   assert.match(ci, /github\.event_name \}\}" != "pull_request"/, 'auf main laufen die Browser-Tests immer');
   assert.ok(lies('docs/ENTSCHEIDUNGEN.md').includes('\n' + konfig.entscheidungsMarke + '\n'), 'docs/ENTSCHEIDUNGEN.md: Marke für neue Einträge fehlt (entscheidungsMarke)');

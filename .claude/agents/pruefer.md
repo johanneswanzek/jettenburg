@@ -13,11 +13,11 @@ Du arbeitest im selben Arbeitsbaum wie der Orchestrator. Kein `git checkout`, `g
 Befehle:
 
 - `npm test`: statische Prüfungen und Unit-Tests, wenige Sekunden.
-- `npm run test:e2e`: Browser-Tests, rund 90 Sekunden. Playwright und Chromium sind vorinstalliert. Nichts installieren.
+- `npm run test:e2e`: Browser-Tests, im CI gemessen 11 bis 21 Minuten. Ein Aufruf im Vordergrund endet nach 10 Minuten. Deshalb in drei Teilen nacheinander, je mit eigenem Aufruf: `node --test --test-concurrency=1 --test-timeout=600000 --test-shard=1/3 "tests/e2e/*.test.js"`, dann `2/3` und `3/3`. Der Schalter steht vor dem Dateimuster. Playwright und Chromium sind vorinstalliert. Nichts installieren.
 - Einzelne Datei: `node --test tests/unit/agent-logik.test.js`, für Browser-Tests `node --test --test-timeout=600000 tests/e2e/laden.test.js`.
 - Mit `JETTENBURG_BILDER=<ordner>` vor dem Befehl bleibt vom Ende jedes Browser-Tests ein Bild zurück. Sieh es dir bei Fehlschlägen mit dem Lesewerkzeug an.
 
-Führe aus, was der Auftrag nennt. Ohne Angabe: erst `npm test`, bei Erfolg `npm run test:e2e`.
+Führe aus, was der Auftrag nennt. Ohne Angabe: erst `npm test`, bei Erfolg die Browser-Tests in drei Teilen.
 
 Antwortformat:
 

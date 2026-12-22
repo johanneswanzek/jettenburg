@@ -248,15 +248,20 @@ class Attrappe {
     for (const pfad of this.geaenderteDateien(i.pull.sha, i.pull.basis)) kopf.has(pfad) ? baum.set(pfad, kopf.get(pfad)) : baum.delete(pfad);
     this.pruefung(this.commit(HAUPT, { baum }), this.mainCiNeu);
   }
-  // ergebnis: gruen, rot, laeuft, uebersprungen, abgebrochen oder null (gar keine Prüfung).
-  pruefung(sha, ergebnis, vorStunden = 0) {
+  // ergebnis: gruen, rot, laeuft, uebersprungen, abgebrochen oder null (gar keine Prüfung). Gilt für jede Prüfung aus namen.
+  pruefung(sha, ergebnis, vorStunden = 0, namen = konfig.ciPruefungen) {
     const liste = this.pruefungen.get(sha) || [];
     this.pruefungen.set(sha, liste);
     if (!ergebnis) return;
     const start = sekunden(Date.now() - vorStunden * STUNDE);
     const abgeschlossen = { gruen: 'success', rot: 'failure', uebersprungen: 'skipped', abgebrochen: 'cancelled' }[ergebnis];
-    liste.push({ id: ++this.zaehler, name: konfig.ciPruefungen[0], head_sha: sha, started_at: start,
+    for (const name of namen) liste.push({ id: ++this.zaehler, name, head_sha: sha, started_at: start,
       status: abgeschlossen ? 'completed' : 'in_progress', conclusion: abgeschlossen || null, completed_at: abgeschlossen ? start : null });
+  }
+  // Ersetzt das Ergebnis einer einzelnen Prüfung. Mit null fehlt sie ganz, die anderen bleiben.
+  setzePruefung(sha, name, ergebnis) {
+    this.pruefungen.set(sha, this.pruefungen.get(sha).filter(p => p.name !== name));
+    this.pruefung(sha, ergebnis, 0, [name]);
   }
 
   // ---------- Hilfen für den Ausgangszustand ----------
