@@ -30,11 +30,20 @@ async function pruefe(abfrage, name) {
 test('ohne Angabe gilt der Nachmittag', async () => { await pruefe('', 'nachmittag'); });
 test('?licht=abend setzt Sonne, Belichtung und Nebel des Abends', async () => { await pruefe('?licht=abend', 'abend'); });
 
-// Helligkeit des fertigen Bildes: Mittelwert und Anteil reinweißer Bildpunkte.
+// Helligkeit des fertigen Bildes: Mittelwert und Anteil reinweißer Bildpunkte. Gelesen wird die Zeichenfläche im selben Bild, in dem
+// das Spiel sie gemalt hat, denn danach ist sie leer. Eine Aufnahme von Playwright wartet auf viele Bilder und überschreitet ohne
+// Grafikkarte auf einem langsamen Rechner ihre 30 Sekunden. Vorher vergehen einige Bilder, weil die Schatten nur in jedem vierten neu entstehen.
 async function bildwerte(spiel) {
-  const png = (await spiel.page.locator('#game').screenshot()).toString('base64');
+  const png = await spiel.page.evaluate(() => new Promise(fertig => {
+    let offen = 8;
+    const naechstes = () => {
+      if (--offen > 0) requestAnimationFrame(naechstes);
+      else fertig(document.getElementById('game').toDataURL('image/png'));
+    };
+    requestAnimationFrame(naechstes);
+  }));
   return spiel.page.evaluate(async daten => {
-    const bild = new Image(); bild.src = 'data:image/png;base64,' + daten; await bild.decode();
+    const bild = new Image(); bild.src = daten; await bild.decode();
     const c = document.createElement('canvas'); c.width = bild.width; c.height = bild.height;
     const g = c.getContext('2d'); g.drawImage(bild, 0, 0);
     const d = g.getImageData(0, 0, c.width, c.height).data; let summe = 0, weiss = 0;
@@ -54,6 +63,7 @@ test('sparsame Fassung: Der Himmel brennt nicht aus, und das Himmelslicht übers
     });
     await spiel.page.waitForTimeout(1500);
     const vorher = await bildwerte(spiel);
+    assert.ok(vorher.mittel > 20, 'die Zeichenfläche ist gemalt, Helligkeit ' + vorher.mittel);
     assert.ok(vorher.weiss < .01, 'reinweißer Anteil mit Blick zur Sonne: ' + vorher.weiss);
     await spiel.page.evaluate(() => new Promise(fertig => {
       const c = document.getElementById('game'), e = c.getContext('webgl2').getExtension('WEBGL_lose_context');

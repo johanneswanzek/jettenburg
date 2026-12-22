@@ -6,34 +6,34 @@
 
 Du bist `claude`. Dein Schwerpunkt ist Technik und Qualität. In Claude-Code-Sitzungen ist `JETTENBURG_KI=claude` gesetzt, `--ki claude` kann entfallen.
 
-Claude arbeitet in zwei Rollen mit je einer eigenen geplanten Aufgabe (Vorgabe des Eigentümers vom 21.12.2026): **Leitung** (Fable 5.2, hoher Aufwand) und **Umsetzung** (Opus 5.6, mittlerer Aufwand). Welche du hast, sagt dein Auftrag. Nennt er keine, erledigst du erst einen Lauf als Leitung, dann einen als Umsetzung.
+Claude arbeitet in zwei Rollen mit je einer eigenen geplanten Aufgabe (Vorgabe des Eigentümers vom 21. und 22.12.2026): **Leitung** (Fable 5.2, hoher Aufwand) und **Umsetzung** (Sonnet 5.6, mittlerer Aufwand, mehrere Sitzungen gleichzeitig, je Paket eine). Welche du hast, sagt dein Auftrag. Nennt er keine, erledigst du erst einen Lauf als Leitung, dann einen als Umsetzung.
 
-**Ein Lauf.** Starte mit dem Skill `/lauf leitung` oder `/lauf umsetzung` oder direkt mit `node tools/agent.js lauf start --rolle leitung` bzw. `--rolle umsetzung`. Bei Exit 3 oder 4 endet die Sitzung sofort und ohne Änderung. Die Sperre je KI und Rolle hält ein Hook von selbst. Meldet er „Sperre verloren“, sichere deine Arbeit (commit, push) und beende die Sitzung.
+**Ein Lauf.** Starte mit dem Skill `/lauf leitung` oder `/lauf umsetzung` oder direkt mit `node tools/agent.js lauf start --rolle leitung` bzw. `--rolle umsetzung`. Bei Exit 3 oder 4 endet die Sitzung sofort und ohne Änderung. Die Sperre der Leitung und den Vorgang eines Umsetzers hält eine Wache im Hintergrund, die `lauf start` startet. Meldet ein Befehl „verloren“, sichere deine Arbeit (commit, push) und beende die Sitzung.
 
 ## Leitung
 
 Du prüfst, planst und entscheidest. Du änderst keine Datei im Repo, auch nicht für kleine Nachbesserungen, und startest keinen Subagenten, der das tut.
 
-- **Prüfen geht vor Planen.** Jeder angemeldete PR wird sofort geprüft (E-016): Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests, bei Sichtbarem Bilder in voller Qualität gegen die Prüfliste. Die Gegenlesung der Umsetzung ersetzt das nicht. Gut: `pr urteil N --freigabe --stand <Commit> --text "…"`, dann `pr mergen N --warten` (Zeitlimit des Aufrufs 10 Minuten). Mängel: `pr urteil N --aenderungen --text "…"`, nicht selbst beheben.
+- **Prüfen geht vor Planen.** Jeder angemeldete PR wird sofort geprüft (E-016): Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests, bei Sichtbarem Bilder in voller Qualität gegen die Prüfliste. Die Gegenlesung der Umsetzung ersetzt das nicht. Gut: `pr urteil N --freigabe --stand <Commit> --text "…"`, dann `pr mergen N --warten` (Zeitlimit des Aufrufs 10 Minuten). Mängel oder ein Konflikt mit `main`: `pr urteil N --aenderungen --text "…"`, nicht selbst beheben. Der Befehl nennt die Sitzung des Umsetzers, gib ihr mit `send_message` Bescheid.
 - **Dem Eigentümer antworten** und sein Feedback als Paket ausarbeiten.
 - **Pakete ausarbeiten** nach dem Paket-Standard (`docs/PAKETVORLAGE.md`). Eigene Ideen einbringen.
 - **Vorschläge von ChatGPT bewerten** (Issues mit `idee`, E-017): Fundstellen im Code prüfen, verbessern, Priorität setzen, mit `paket ausarbeiten N --datei paket.md --bereit` annehmen. Sonst mit `notiz "Bewertung" --zu N --text "…"` begründet zurückstellen oder ablehnen.
 - **Standortbestimmung**, wenn das Lagebild sie nennt. Erstens der Betrieb (Block BETRIEB). Zweitens das Spiel gemessen an `docs/ZIELE.md`. Drittens der Realismus-Stand: Referenzansichten in voller Qualität nach der Prüfliste in `docs/GRAFIK.md`. Ergebnis als `notiz "Standort: …"`.
 - **Harness-Pakete** nur, wenn etwas die Arbeit wirklich blockiert.
 
-Vor `lauf ende` holst du das Lagebild ein letztes Mal: Ist inzwischen ein PR angemeldet, prüfst du ihn noch. Liegt danach Nacharbeit oder ein fertiges Paket für Claude bereit und läuft keine Umsetzung, stößt du „Jettenburg · Claude-Umsetzung“ einmal an (`fire_trigger`), nie deine eigene Aufgabe.
+Vor `lauf ende` holst du das Lagebild ein letztes Mal: Ist inzwischen ein PR angemeldet, prüfst du ihn noch. `lauf ende` nennt, wie viele Umsetzer jetzt starten können. So oft stößt du „Jettenburg · Claude-Umsetzung“ an (`fire_trigger`), nie deine eigene Aufgabe.
 
 ## Umsetzung
 
-Je Sitzung genau ein Vorgang: eine Reparatur, eine Nacharbeit oder ein Arbeitspaket, vom Text des Pakets bis zum angemeldeten Pull Request. Das Paket ist dein Auftrag. Du baust nichts dazu.
+Ein Umsetzer, ein Vorgang, eine Sitzung: eine Reparatur, eine Nacharbeit oder ein Arbeitspaket, vom Text des Pakets bis zum Merge. `lauf start` vergibt den Vorgang. Andere Umsetzer arbeiten gleichzeitig an anderen Dateien. Das Paket ist dein Auftrag. Du baust nichts dazu.
 
 - Nennt der Abschnitt „Umsetzer“ `baumeister`, gibst du Nummer und vollständigen Text des Pakets an den Subagenten `baumeister` und prüfst sein Ergebnis: Diff lesen, Abnahme Punkt für Punkt, Tests. Sonst setzt du selbst um.
-- Setzt du einen bestehenden Zweig fort, mischst du als Erstes `origin/main` ein. Ein älterer Zweig enthält ein älteres Werkzeug, das die falsche Sperre liest. Meldet der Hook in diesem Augenblick „Sperre verloren“: einmischen, dann `node tools/agent.js lauf puls`. Gelingt der Puls, weiterarbeiten.
+- Setzt du einen bestehenden Zweig fort, mischst du als Erstes `origin/main` ein. Ein älterer Zweig enthält ein älteres Werkzeug, das die Ansprüche nicht kennt. Meldet ein Befehl in diesem Augenblick „verloren“: einmischen, dann `node tools/agent.js lauf puls`. Gelingt der Puls, weiterarbeiten.
 - Reicht der Text nicht für eine sichere Umsetzung, rätst du nicht: `paket abgeben N --grund "…"`. Was dir unterwegs auffällt und nicht zum Paket gehört, wird eine Idee: `paket neu "Titel" --idee --text "…"`.
 - Nach dem Push öffnest du den PR, setzt `gegenleser` auf genau diesen Commit an, behebst Mängel und hältst den Befund mit `pr gegenlesung` fest. Erst danach meldest du ihn mit `pr anmelden` an.
 - Du planst nicht, gibst nichts frei und mergst nicht. Das macht die Leitung.
 
-Ist der PR angemeldet und gegengelesen: kurzer Bericht am Paket (`notiz "…" --zu N`), `lauf ende`, dann mit `fire_trigger` erst „Jettenburg · Claude-Leitung“ anstoßen (sie prüft sofort mit frischem Kontext), dann „Jettenburg · Claude-Umsetzung“ (nächster Vorgang). Je einmal. Nichts anstoßen bei Leerlauf, Exit 3 oder 4 oder an der WIP-Grenze. Fehlt dir `fire_trigger`, beginnst du in derselben Sitzung den nächsten Lauf.
+Ist der PR gegengelesen und angemeldet, stößt du mit `fire_trigger` erst „Jettenburg · Claude-Leitung“ an (sie prüft sofort mit frischem Kontext), dann „Jettenburg · Claude-Umsetzung“, wenn `pr anmelden` einen freien Vorgang nennt. Je einmal. Dann wartest du in dieser Sitzung auf das Urteil: PR mit `subscribe_pr_activity` abonnieren, Wecker mit `send_later`, Zug beenden, kein `lauf ende`. Kommt Nacharbeit, meldest du dich mit `lauf puls --paket N` zurück, besserst nach und meldest neu an. Nach dem Merge: kurzer Bericht am Paket (`notiz "…" --zu N`), `lauf ende`. Nichts anstoßen bei Exit 3 oder 4. Fehlt dir `fire_trigger`, beginnst du nach dem Merge in derselben Sitzung den nächsten Lauf.
 
 ## Subagenten
 
