@@ -33,7 +33,10 @@ window.jettenburg={
   saum:i=>{
     const o=villagers[i],rock=o?.puppe.rock;if(!rock)return null;
     const {x,y,z}=o.root.position;
-    return {gewichte:[...rock.morphTargetInfluences],richtung:o.root.rotation.y,x,y,z,abstand:dist(player.x-x,player.z-z)};
+    // Größter Abstand zwischen erstem und letztem Meridian, so wie gezeichnet: offen sieht man durch den Rock.
+    let naht=0;const a=new T.Vector3(),b=new T.Vector3();
+    for(let i=0,n=rock.geometry.attributes.position.count;i<17;i++)naht=Math.max(naht,rock.getVertexPosition(i,a).distanceTo(rock.getVertexPosition(n-17+i,b)));
+    return {naht,gewichte:[...rock.morphTargetInfluences],richtung:o.root.rotation.y,x,y,z,abstand:dist(player.x-x,player.z-z)};
   },
   webstuhl:()=>({fest:folgeErreicht(stage,'webstuhl-fest'),anschlaege,nachschlaege}),
   steheFest:()=>intersects(player.x,player.z,.285),

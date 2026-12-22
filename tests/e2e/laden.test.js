@@ -254,12 +254,19 @@ test('Testschnittstelle liefert einfache Daten', async () => {
   await wartetAufNachlauf();
   const lene = await page.evaluate(() => jettenburg.saum(5));
   assert.equal(lene.gewichte.length, 2);
+  assert.ok(lene.naht < .001, 'Rock vorn geschlossen: ' + lene.naht);
   assert.ok([...lene.gewichte, lene.richtung, lene.x, lene.y, lene.z, lene.abstand].every(Number.isFinite));
   assert.ok(lene.gewichte.every(g => g >= 0 && g <= 1) && Math.min(...lene.gewichte) === 0, 'nur eine Seite wirkt: ' + lene.gewichte);
   try {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.waitForFunction(alt => jettenburg.zustand().sceneTime > alt + .2, await page.evaluate(() => jettenburg.zustand().sceneTime));
-    assert.deepEqual(await page.evaluate(() => jettenburg.saum(5).gewichte), [0, 0], 'reduzierte Bewegung');
+    // Über eine ganze Wendung hinweg, in jedem Bild.
+    await spiel.spule(46);
+    const groesstes = await page.evaluate(() => new Promise(fertig => {
+      let max = 0, bilder = 0;
+      const bild = () => { max = Math.max(max, ...jettenburg.saum(5).gewichte); ++bilder < 40 ? requestAnimationFrame(bild) : fertig(max); };
+      requestAnimationFrame(bild);
+    }));
+    assert.equal(groesstes, 0, 'reduzierte Bewegung');
   } finally { await page.emulateMedia({ reducedMotion: null }); }
   await wartetAufNachlauf();
   assert.deepEqual(protokoll.fehler, []);

@@ -62,7 +62,7 @@ function faltenrock(mesh,puppet,ink,id){
    a.setXYZ(i,rx*p*volume,y+swing*(.009*sin(3*r+y*3)+.005*cos(11*r)),rz*q*volume+.025);
    uv.setXY(i,u*3,y*1.83);
    const free=clamp((1.02-y)/.33,0,1)*.84,lower=clamp((.55-y)*3.1,0,1)*.75;
-   sk.push(0,1,5,p>=0?2:6);
+   sk.push(0,1,5,p>-1e-9?2:6);
    sw.push(1-free,free*(1-lower)*bias,free*(1-lower)*(1-bias),free*lower);
    const trim=k===2||k===4||k===14;
    let c=trim?V(2.4,1.65,.87):k>=13?V(.34,.18,.12):V(1,.97,.99).multiplyScalar((.81+.12*fold)*(.64+.36*swing));
