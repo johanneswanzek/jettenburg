@@ -72,16 +72,16 @@ clay.color.multiply(C(0xdcf2f2));terra.color.multiply(C(0xf0ecec));
 const whitewash=0xfff9eb,ashlar=0xe6d6c3,oxblood=0xda6e64,walnut=0x886354,bottle=0x38504a;
 const panes=new T.MeshStandardMaterial({roughness:.22,metalness:.18});
 panes.onBeforeCompile=s=>{
- s.uniforms.reflection={value:sky.material.map};s.uniforms.spiegelToenung=spiegelToenung;
+ s.uniforms.reflection=himmelKarte;s.uniforms.himmelVersatz=himmelVersatz;s.uniforms.spiegelToenung=spiegelToenung;
  s.vertexShader='varying vec2 scheibe;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
   // Lage entlang der eigenen Wand, sonst trügen Wände längs der z-Achse überall dieselben Rauten.
   scheibe=position.xy*vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz))+vec2(dot(instanceMatrix[3].xyz,normalize(instanceMatrix[0].xyz)),instanceMatrix[3].y);`);
- s.fragmentShader='varying vec2 scheibe;uniform sampler2D reflection;uniform vec3 spiegelToenung;\n'+FASSADE+BLEIGLAS+s.fragmentShader.replace('#include <opaque_fragment>',`
+ s.fragmentShader='varying vec2 scheibe;uniform sampler2D reflection;uniform float himmelVersatz;uniform vec3 spiegelToenung;\n'+FASSADE+BLEIGLAS+s.fragmentShader.replace('#include <opaque_fragment>',`
   // Jede Raute sitzt etwas schief im Blei und spiegelt deshalb einen anderen Fleck Himmel.
   vec4 g=bleiglas(scheibe);
   vec3 krumm=normalize(normal+vec3(g.y-.5,g.z-.5,0.)*.34);
   vec3 refl=inverseTransformDirection(reflect(-normalize(vViewPosition),krumm),viewMatrix);
-  vec2 uvSky=vec2(atan(refl.z,refl.x)*.159155+.12,clamp(.507+refl.y*.42,.462,.98));
+  vec2 uvSky=vec2(atan(refl.z,refl.x)*.159155+himmelVersatz,clamp(.507+refl.y*.42,.462,.98));
   float fres=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
   vec3 himmel=textureLod(reflection,uvSky,4.).rgb*spiegelToenung;
   vec3 glas=mix(vec3(.030,.036,.026),vec3(.075,.078,.048),g.w)+himmel*vec3(.80,.88,.78)*(.03+.17*g.y*g.y*smoothstep(-.1,.4,refl.y)+.22*fres)+min(outgoingLight*.05,vec3(.3));

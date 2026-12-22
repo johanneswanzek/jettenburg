@@ -3,7 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { oeffneSpiel } = require('./harness.js');
-const { STIMMUNGEN } = require('../../src/lichtstimmung.js');
+const { STIMMUNGEN, LUFTWERTE } = require('../../src/lichtstimmung.js');
 
 const nah = (a, b, toleranz = 1e-3) => Math.abs(a - b) <= toleranz;
 
@@ -96,6 +96,30 @@ test('Sonnenglanz im Wasser folgt dem Lichtwechsel', async () => {
     assert.ok(!nah(abend.sonneRichtung[1], vorher[1], .1), 'die Sonne steht am Abend tiefer');
     STIMMUNGEN.abend.sonneVersatz.forEach((v, i) => assert.ok(nah(abend.sonne[i], v), 'die Sonne ist nachgeführt'));
     pruefeRichtung(abend);
+    assert.deepEqual(spiel.protokoll.fehler, []);
+  } finally { await spiel.schliessen(); }
+});
+
+test('Dunst, Himmelsbild und Lichtstrahlen folgen dem Lichtwechsel', async () => {
+  const spiel = await oeffneSpiel({ breite: 640, hoehe: 360, kerne: 4 });
+  try {
+    await spiel.betreten();
+    const vorher = await spiel.page.evaluate(() => jettenburg.luft());
+    assert.equal(vorher.bild, 'himmel.webp');
+    assert.ok(vorher.liest, 'der Himmel liest die gemeinsame Sonnenrichtung');
+    assert.ok(vorher.staubGlimmt, 'der Staub leuchtet nur gegen die Sonne');
+    assert.ok(vorher.strahlen > 0, 'unter den Kronen stehen Lichtstrahlen');
+    await spiel.page.evaluate(() => jettenburg.setzeLicht('abend'));
+    await spiel.page.waitForFunction(() => jettenburg.luft().bild === 'himmel_abend.webp');
+    const abend = await spiel.page.evaluate(() => jettenburg.luft());
+    const v = STIMMUNGEN.abend.sonneVersatz, l = Math.hypot(...v);
+    ['x', 'y', 'z'].forEach((k, i) => {
+      assert.ok(nah(abend.sonne[k], v[i] / l), 'Sonne im Dunst ' + k);
+      assert.ok(nah(abend.warm[k], LUFTWERTE.abend.warm[i]), 'Farbe des Dunstes ' + k);
+    });
+    assert.equal(abend.kraft, LUFTWERTE.abend.strahlen);
+    await spiel.page.evaluate(() => jettenburg.setzeLicht('nachmittag'));
+    assert.equal((await spiel.page.evaluate(() => jettenburg.luft())).bild, 'himmel.webp', 'das geladene Bild ist sofort zurück');
     assert.deepEqual(spiel.protokoll.fehler, []);
   } finally { await spiel.schliessen(); }
 });
