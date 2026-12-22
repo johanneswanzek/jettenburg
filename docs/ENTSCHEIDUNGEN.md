@@ -8,6 +8,20 @@ Hierher gehört, was länger gilt: Architektur, Regeln der Zusammenarbeit, Zielr
 
 ## Entscheidungen (neueste zuerst)
 
+### E-015 · 2026-12-22 · Präzisierung zu E-014: ChatGPT bekommt nur das Wichtige und Kreative, Ideen bringen beide ein
+
+**Beschluss.** Präzisierung zu E-014 durch den Eigentümer am 22.12.2026: „Es geht mir nicht darum, dass die Ideen alleine von 6.3 Astra kommen, sondern dass die Aufgabe, die 6.3 Astra bekommt, aufgrund des geringen Limits und Kapazität, die ich habe, nur wirklich wichtige, kreative und out-of-the-box denkende Sachen sind. Die geplante Aufgabe hier von Claude, die beim Erfinder ist, soll trotzdem noch eigene Ideen reinbringen.“
+
+**Die Regel.**
+- Maßstab für ein Paket an ChatGPT ist die Aufgabe, nicht die Herkunft der Idee: wirklich wichtig, kreativ, um die Ecke gedacht. Wegen des knappen Kontingents liegt höchstens ein solches Paket zugleich offen.
+- Die Leitung von Claude bringt weiter eigene Ideen ein, für das Spiel insgesamt und in den Paketen für ChatGPT. ChatGPT darf eine Idee verbessern oder durch eine bessere eigene ersetzen.
+- Routine, Pflege, Tests, Korrekturen und Einbau gehen nie an ChatGPT.
+- Alles Übrige aus E-014 gilt weiter, besonders: Claude prüft und mergt eigene PRs selbst.
+
+**Ersetzt** in E-014 die Sätze „Die Idee kommt immer von ChatGPT selbst. Claude gibt im Paket nur Ziel, Rahmen und Größe vor und schlägt keine Ideen vor.“ Sie beruhten auf einer zu engen Lesart.
+
+_Eingetragen von Claude._
+
 ### E-014 · 2026-12-22 · Claude prüft allein, ChatGPT erfindet: eigene Ideen als Prototypen
 
 **Beschluss.** Claude prüft und mergt alle eigenen Pull Requests selbst, ohne Review von ChatGPT, auch bei `risiko:hoch`. ChatGPT mit 6.3 Astra macht keine Reviews, keine Nachprüfungen, keine Planung und keine Standortbestimmung mehr. Es bekommt wenige knifflige, neue Aufgaben. Der Eigentümer hat das am 22.12.2026 im Projekt vorgegeben: „ChatGPT stößt an sein Limit.“, „Eigentlich will ich dass 6.3 Astra nur kleine kreative Aufgaben übernimmt“, „wirklich knifflige Aufgaben die Neues einführen oder verbessern. Out of the Box Zeug“, „Claude reviewed alles selbst ohne ChatGPT“ und „Die Ideen sollen von Astra kommen nicht von dir.“
