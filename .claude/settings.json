@@ -24,7 +24,7 @@
           },
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/tools/dashboard.js\" --hook",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/dashboard.js\" --hook 2>/dev/null || true",
             "async": true,
             "timeout": 60
           }
@@ -36,8 +36,19 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/tools/dashboard.js\" --hook",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/dashboard.js\" --hook 2>/dev/null || true",
             "async": true,
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/dashboard.js\" --hook 2>/dev/null || true",
             "timeout": 60
           }
         ]

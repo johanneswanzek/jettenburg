@@ -15,13 +15,13 @@ const konfig = require('./agent.config.json');
 const MINUTE = 60000, STUNDE = 60 * MINUTE;
 const TAKT = { agent: 20000, github: MINUTE, githubEilig: 10000 };
 // Ein Lauf ohne eigene Meldung und ohne Puls ist nach zwei Stunden keine Nachricht mehr.
-const STILL_NACH = 15 * MINUTE, AGENT_VERGESSEN = 24 * STUNDE, LAUF_VERGESSEN = 2 * STUNDE;
+const STILL_NACH = 15 * MINUTE, AGENT_VERGESSEN = 24 * STUNDE, LAUF_VERGESSEN = 2 * STUNDE, FERTIG_VERGESSEN = 30 * MINUTE;
 const wurzel = () => process.env.JETTENBURG_DASHBOARD || '/mnt/project-files/dashboard';
 
 // ---------- Reine Logik (tests/unit/dashboard.test.js) ----------
 const namen = labels => (labels || []).map(l => l.name || l);
 const wert = (labels, art) => labels.find(l => l.startsWith(art + ':'))?.slice(art.length + 1) || null;
-const paketAus = body => Number(/\b(?:closes|fixes|resolves)\s+#(\d+)/i.exec(body || '')?.[1]) || null;
+const paketAus = body => Number(/(?:closes|fixes|resolves|schließt)\s+#(\d+)/i.exec(body || '')?.[1]) || null;
 
 // Ein PR sagt mehr über den Stand als die Labels am Paket: Deshalb gilt er zuerst.
 function phase(labels, pr) {
@@ -63,23 +63,30 @@ function werteAus({ issues, offenePulls, geschlossenePulls, pruefungen = {}, ans
   const lauf = (status, paket) => status && { ki: status.ki, rolle: status.rolle, zustand: L.sperreZustand(status, jetzt, konfig.sperreMinuten), lauf: status.lauf, paket: status.paket || paket, zweig: status.zweig, puls: status.puls, seit: status.seit };
   const amPaket = Object.entries(ansprueche).map(([nummer, status]) => lauf(status, Number(nummer))).filter(Boolean);
   const imStatusIssue = Object.entries(konfig.rollen).flatMap(([rolle, r]) => Object.entries(r.statusIssues).map(([ki, nummer]) => lauf(L.leseStatus(issues.find(i => i.number === nummer)?.body, ki, rolle), null)));
-  // Der Anspruch am Paket ist genauer als das Status-Issue: Er steht vorn, derselbe Lauf zählt nur einmal.
-  const laeufe = [...amPaket, ...imStatusIssue.filter(l => l && !amPaket.some(a => a.lauf === l.lauf))];
+  // Bearbeitet eine Sitzung zwei Pakete nacheinander, gilt der jüngste Puls. Ein beendeter Anspruch verdeckt nie einen laufenden.
+  const laeufe = [];
+  for (const l of [...amPaket, ...imStatusIssue].filter(l => l && l.zustand !== 'frei').sort((a, b) => Date.parse(b.puls) - Date.parse(a.puls) || (b.paket ? 1 : 0) - (a.paket ? 1 : 0)))
+    if (!laeufe.some(a => a.lauf === l.lauf)) laeufe.push(l);
   return { stand: new Date(jetzt).toISOString(), main, pause: issues.some(i => namen(i.labels).includes('pause')), aufgaben, gemergt, laeufe };
 }
 
+const zeitpunkt = ms => new Date(ms).toISOString();
 // Verbindet die Meldungen der Sitzungen mit den Läufen und Paketen aus GitHub.
 function agentenListe(meldungen, github, jetzt) {
   const laeufe = github?.laeufe || [], aufgaben = github?.aufgaben || [];
   const aufgabeVon = (paket, zweig) => (paket && aufgaben.find(a => a.nr === paket || a.pr?.nr === paket)) || (zweig && aufgaben.find(a => a.pr?.zweig === zweig)) || null;
   const liste = meldungen.filter(m => jetzt - Date.parse(m.puls) < AGENT_VERGESSEN).map(m => {
-    const lauf = laeufe.find(l => l.lauf === m.link && l.zustand !== 'frei');
-    const zustand = m.zustand === 'arbeitet' && jetzt - Date.parse(m.puls) > STILL_NACH ? 'still' : m.zustand;
-    return { ...m, zustand, ki: 'claude', rolle: lauf?.rolle || m.rolle || null, aufgabe: aufgabeVon(lauf?.paket, m.zweig)?.nr || lauf?.paket || null };
+    const lauf = laeufe.find(l => l.lauf === m.link), stillAb = Date.parse(m.puls) + STILL_NACH;
+    const zustand = m.zustand === 'arbeitet' && jetzt > stillAb ? 'still' : m.zustand;
+    return { ...m, zustand, stillAb: zeitpunkt(stillAb), ki: 'claude', rolle: lauf?.rolle || m.rolle || null, aufgabe: aufgabeVon(lauf?.paket, m.zweig)?.nr || lauf?.paket || null };
+  }).filter((a, i, alle) => {
+    // Wer nicht mehr arbeitet, bleibt nur stehen, solange seine Aufgabe offen ist, je Aufgabe der jüngste. Sonst ist er nach kurzer Zeit fertig.
+    if (a.zustand === 'arbeitet' || jetzt - Date.parse(a.puls) < FERTIG_VERGESSEN) return true;
+    return !!a.aufgabe && !alle.some(b => b !== a && b.aufgabe === a.aufgabe && Date.parse(b.puls) > Date.parse(a.puls));
   });
   // Läufe ohne eigene Meldung: ChatGPT und Sitzungen, die vor diesem Hook begannen.
-  for (const l of laeufe) if (l.zustand !== 'frei' && !liste.some(a => a.link === l.lauf) && jetzt - Date.parse(l.puls) < LAUF_VERGESSEN)
-    liste.push({ sitzung: null, link: /^https:\/\/claude\.ai\//.test(l.lauf || '') ? l.lauf : null, zweig: l.zweig, zustand: l.zustand === 'aktiv' ? 'arbeitet' : 'still', beginn: l.seit, puls: l.puls, tut: null, helfer: null, ki: l.ki, rolle: l.rolle, aufgabe: aufgabeVon(l.paket, l.zweig)?.nr || l.paket });
+  for (const l of laeufe) if (!liste.some(a => a.link === l.lauf) && jetzt - Date.parse(l.puls) < LAUF_VERGESSEN)
+    liste.push({ sitzung: null, link: /^https:\/\/claude\.ai\//.test(l.lauf || '') ? l.lauf : null, zweig: l.zweig, zustand: l.zustand === 'aktiv' ? 'arbeitet' : 'still', stillAb: zeitpunkt(Date.parse(l.puls) + konfig.sperreMinuten * MINUTE), beginn: l.seit, puls: l.puls, tut: null, helfer: null, ki: l.ki, rolle: l.rolle, aufgabe: aufgabeVon(l.paket, l.zweig)?.nr || l.paket });
   const rang = { arbeitet: 0, still: 1, wartet: 2 };
   return liste.sort((a, b) => rang[a.zustand] - rang[b.zustand] || Date.parse(b.puls) - Date.parse(a.puls));
 }
@@ -97,7 +104,7 @@ const eilig = ereignis => ereignis.hook_event_name !== 'PostToolUse' || /agent\.
 const lies = datei => { try { return JSON.parse(fs.readFileSync(datei, 'utf8')); } catch { return null; } };
 // Erst daneben schreiben, dann umbenennen: So liest das Dashboard nie eine halbe Datei.
 function schreibe(datei, inhalt) {
-  const neben = datei + '.' + process.pid + '.neu';
+  const neben = datei + '.' + (sitzung() || 'ohne') + '-' + process.pid + '.neu';
   fs.writeFileSync(neben, JSON.stringify(inhalt));
   fs.renameSync(neben, datei);
 }
@@ -115,7 +122,7 @@ function meldeAgent(ordner, ereignis, jetzt) {
   schreibe(datei, {
     sitzung: id, link: 'https://claude.ai/code/' + id, rolle: marke(id)?.rolle || alt?.rolle || null,
     zweig: /^ref: refs\/heads\/(.+)/.exec(kopf)?.[1] || null, zustand: ruht ? 'wartet' : 'arbeitet', beginn: alt?.beginn || zeit, puls: zeit,
-    tut: ruht ? null : taetigkeit(ereignis) || alt?.tut || null, helfer: ruht ? null : ereignis.agent_type || null
+    tut: ruht ? null : taetigkeit(ereignis), helfer: ruht ? null : ereignis.agent_type || null
   });
   return true;
 }
@@ -139,17 +146,25 @@ async function holeGithub(jetzt) {
     return [p.number, { ci, konflikt: einzeln?.mergeable_state === 'dirty' }];
   })));
   const inArbeit = issues.filter(i => !i.pull_request && namen(i.labels).includes('in-arbeit'));
-  const ansprueche = Object.fromEntries(await Promise.all(inArbeit.map(async i => [i.number, anspruchAus(await api('/issues/' + i.number + '/comments?per_page=100').catch(() => []))])));
+  // Zeitlich aufsteigend, je 100: Die jüngsten stehen auf der letzten Seite.
+  const ansprueche = Object.fromEntries(await Promise.all(inArbeit.map(async i => [i.number, anspruchAus(await api('/issues/' + i.number + '/comments?per_page=100&page=' + Math.max(1, Math.ceil(i.comments / 100))))])));
   return werteAus({ issues, offenePulls, geschlossenePulls, pruefungen, ansprueche, main, jetzt });
 }
 
 async function schreibeStand(ordner, jetzt, frist, hole = holeGithub) {
-  const datei = path.join(ordner, 'stand.json'), alt = lies(datei);
-  let github = alt?.github || null, fehler = null;
-  if (!github || jetzt - Date.parse(github.stand) >= frist) {
-    // Ein Ausfall von GitHub löscht nichts: Der letzte Stand bleibt stehen, samt seiner Zeit.
-    try { github = await hole(jetzt); } catch (e) { fehler = String(e.stderr || e.message).slice(0, 200); }
+  const datei = path.join(ordner, 'stand.json'), versuch = path.join(ordner, 'versuch.json');
+  let eigener = null, fehler = null;
+  // Der Versuch zählt, nicht der Erfolg: So fragen gleichzeitige Sitzungen nicht alle zugleich, und ein Ausfall löst keine Dauerabfrage aus.
+  const gefragt = jetzt - Date.parse(lies(versuch)?.am || 0) >= frist;
+  if (gefragt) {
+    schreibe(versuch, { am: zeitpunkt(jetzt) });
+    try { eigener = await hole(jetzt); } catch (e) { fehler = String(e.stderr || e.message).slice(0, 200); }
   }
+  // Erst jetzt lesen: Während des Abrufs kann eine andere Sitzung einen jüngeren Stand geschrieben haben. Der jüngere gilt.
+  // Ein Ausfall von GitHub löscht nichts: Der letzte Stand bleibt stehen, samt seiner Zeit.
+  const dort = lies(datei), juenger = Date.parse(dort?.github?.stand || 0) > jetzt;
+  const github = eigener && !juenger ? eigener : dort?.github || eigener;
+  if (juenger || !gefragt) fehler = dort?.fehler || null;
   const agentenOrdner = path.join(ordner, 'agenten'), meldungen = [];
   for (const name of fs.readdirSync(agentenOrdner).filter(n => n.endsWith('.json'))) {
     const m = lies(path.join(agentenOrdner, name));

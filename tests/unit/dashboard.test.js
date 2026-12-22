@@ -106,3 +106,49 @@ test('Mehrere Umsetzer: Der jüngste eigene Anspruch am Paket verbindet Agent un
   const github = werte({ issues: [issue(14, ['in-arbeit']), issue(15, ['in-arbeit']), statusIssue('claude', 'umsetzung', { lauf: 'https://claude.ai/code/session_B', paket: 99 })], ansprueche });
   assert.deepEqual(D.agentenListe([], github, JETZT).map(a => [a.link.slice(-1), a.aufgabe]), [['B', 14], ['C', 15]]);
 });
+
+test('Überlappende Schreiber: Ein älterer Abruf und ein später Fehlschlag überschreiben keinen jüngeren Stand', async t => {
+  for (const spaet of [() => werte({ main: 'rot' }), () => { throw new Error('Zeitlimit'); }]) {
+    const ordner = ordnerNeu(t);
+    let weiter;
+    const langsam = D.schreibeStand(ordner, JETZT, 0, async () => { await new Promise(r => { weiter = r; }); return spaet(); });
+    await D.schreibeStand(ordner, JETZT + 1000, 0, async () => werte({ jetzt: JETZT + 1000, main: 'gruen' }));
+    weiter();
+    await langsam;
+    const stand = lies(path.join(ordner, 'stand.json'));
+    assert.deepEqual([stand.github.main, stand.fehler], ['gruen', null]);
+  }
+});
+
+test('Gleichzeitige Sitzungen und ein Ausfall lösen nur einen Abruf je Frist aus', async t => {
+  const ordner = ordnerNeu(t);
+  let rufe = 0;
+  const kaputt = async () => { rufe++; throw new Error('Limit'); };
+  await Promise.all([1, 2, 3].map(n => D.schreibeStand(ordner, JETZT + n, 60000, kaputt)));
+  assert.equal(rufe, 1);
+  await D.schreibeStand(ordner, JETZT + 20000, 60000, kaputt);
+  assert.equal(rufe, 1);
+  assert.equal(lies(path.join(ordner, 'stand.json')).fehler, 'Limit');
+});
+
+test('Fertige Sitzungen verschwinden, wartende bleiben bei ihrer offenen Aufgabe', () => {
+  const github = werte({ issues: [issue(14, ['in-arbeit'])], offenePulls: [pull(21, 'claude/b', ['review:claude'], 14)] });
+  const m = (id, minuten, zweig) => ({ link: 'https://claude.ai/code/session_' + id, zustand: 'wartet', puls: vor(minuten), zweig });
+  assert.deepEqual(D.agentenListe([m('A', 200, 'claude/fertig'), m('B', 200, 'claude/b'), m('C', 300, 'claude/b'), m('D', 10, null)], github, JETZT).map(a => a.link.slice(-1)), ['D', 'B']);
+});
+
+test('Zwei Pakete nacheinander in einer Sitzung: der jüngste laufende Anspruch gilt', () => {
+  const s = mehr => ({ ki: 'claude', rolle: 'umsetzung', zustand: 'aktiv', lauf: 'https://claude.ai/code/session_A', seit: vor(200), puls: vor(1), paket: null, zweig: null, ...mehr });
+  const aufgabe = teil => D.agentenListe([], werte(teil), JETZT).map(a => a.aufgabe);
+  assert.deepEqual(aufgabe({ ansprueche: { 14: s({ puls: vor(100) }), 15: s() } }), [15]);
+  assert.deepEqual(aufgabe({ ansprueche: { 14: s({ zustand: 'frei' }) }, issues: [statusIssue('claude', 'umsetzung', { paket: 15 })] }), [15]);
+});
+
+test('Der Hook-Befehl bleibt still, auch wenn das Skript auf einem älteren Zweig fehlt', () => {
+  const { hooks } = JSON.parse(fs.readFileSync(path.join(__dirname, '../../.claude/settings.json'), 'utf8'));
+  const befehle = ['PostToolUse', 'Stop', 'SessionEnd'].map(e => hooks[e].flatMap(h => h.hooks).find(h => h.command.includes('dashboard.js')).command);
+  for (const befehl of befehle) {
+    const r = spawnSync('bash', ['-c', befehl], { input: '{}', encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: '/gibt/es/nicht' } });
+    assert.deepEqual([r.status, r.stdout, r.stderr], [0, '', '']);
+  }
+});
