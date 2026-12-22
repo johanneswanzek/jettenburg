@@ -80,6 +80,9 @@ test('eine Folge gilt erst nach ihrer Stufe', () => {
   const stufe = STUFEN.findIndex(s => s.folge === 'wirtstisch');
   assert.equal(stufe, 9, 'der Platz am Wirtstisch folgt auf den letzten Ausschank');
   assert.deepEqual([stufe - 1, stufe, stufe + 1, stufe + 4].map(s => folgeErreicht(s, 'wirtstisch')), [false, false, true, true]);
+  const keil = STUFEN.findIndex(s => s.folge === 'webstuhl-fest');
+  assert.equal(keil, 7, 'der Webstuhl ist fest, sobald Lene den Eichenkeil hat');
+  assert.deepEqual([0, keil - 1, keil, keil + 1, STUFEN.length].map(s => folgeErreicht(s, 'webstuhl-fest')), [false, false, false, true, true]);
   assert.equal(folgeErreicht(STUFEN.length, 'gibt es nicht'), false);
   assert.equal(folgeErreicht(STUFEN.length, undefined), false, 'Stufen ohne Folge zählen nicht als Treffer');
 });
