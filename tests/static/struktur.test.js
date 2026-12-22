@@ -35,6 +35,8 @@ test('Ordner enthalten nur ihre Dateitypen', () => {
 
 test('index.html lädt nur vorhandene Dateien in tragfähiger Reihenfolge', () => {
   const html = lies('index.html');
+  // In einer gemeinsamen Zeile gerät jeder PR mit neuem Skript in Konflikt mit jedem anderen.
+  assert.ok(html.split('\n').every(zeile => zeile.split('<script src=').length <= 2), 'index.html: je Skript eine eigene Zeile');
   const skripte = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
   const stile = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]);
   assert.ok(skripte.length >= 20, 'Skriptliste gefunden');
