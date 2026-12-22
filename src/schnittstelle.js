@@ -68,6 +68,13 @@ window.jettenburg={
   besuche:i=>visit(i),
   werkstuecke:()=>Object.keys(WERKSTUECKE).map(name=>({name,teile:(assets[name]||[]).length,
     karten:(assets[name]||[]).reduce((n,[,m])=>n+[m.map,m.normalMap,m.aoMap,m.roughnessMap].filter(Boolean).length,0)})),
+  // Aufgestellte Stücke eines Werkstücks, je Zeichenaufruf eine Liste mit Drehung und Weltmaßen.
+  aufstellung:name=>{const aufrufe=[];scene.traverse(m=>{
+    if(!m.isInstancedMesh||!assets[name].some(([g])=>g===m.geometry))return;
+    m.geometry.computeBoundingBox();
+    aufrufe.push(Array.from({length:m.count},(_,i)=>{const m4=new T.Matrix4();m.getMatrixAt(i,m4);
+      const {min,max}=m.geometry.boundingBox.clone().applyMatrix4(m4);
+      return {matrix:m4.toArray(),min:min.toArray(),max:max.toArray()}}))});return aufrufe},
   bachsteine:()=>[...bachsteine,...kiesel].map(g=>{
     const laengen=k=>{const a=g.attributes[k];return Array.from({length:a.count},(_,i)=>dist(a.getX(i),a.getY(i),a.getZ(i)))};
     const n=laengen('normal'),r=laengen('position');
