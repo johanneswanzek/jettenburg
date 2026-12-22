@@ -1,5 +1,5 @@
 'use strict';
-// Spiegelung des Himmels in der Hornhaut als reine Funktionen, ohne DOM und three.js (auch im Unit-Test geladen).
+// Spiegelung des Himmels in der Hornhaut als reine Funktionen ohne DOM und three.js (auch im Unit-Test). Wichtige Namen: himmelImAuge, augenReflex.
 // Vektoren sind Dreierarrays. Der Lichtsaum hängt an Kopf und Kamera, nicht an der Pupille.
 
 // Richtung zu dem Stück Himmel, das sich im Auge spiegelt: rund 35 Grad hoch hinter der Kamera, leicht zur Sonne gezogen.

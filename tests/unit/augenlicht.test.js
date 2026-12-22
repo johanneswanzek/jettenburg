@@ -45,7 +45,7 @@ test('Der Reflex bleibt bei waagrechtem Kopf in jeder Dreh- und Kamerarichtung u
     }
 });
 
-test('Geneigter Kopf und tiefere oder höhere Kamera halten den Saum auf dem Auge', () => {
+test('Ein geneigter Kopf mit Kamera auf der Kopfachse hält den Saum auf dem Auge', () => {
   for (const { sonneVersatz } of Object.values(STIMMUNGEN))
     for (let k = 0; k < 72; k++)
       for (const neigung of [-.17, .17]) {
