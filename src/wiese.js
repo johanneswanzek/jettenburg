@@ -1,0 +1,74 @@
+'use strict';
+// Grasfläche auf der Grafikkarte: ein Ausschnitt um die Kamera, jeder Halm steht fest in der Welt. Kein Neuaufbau beim Gehen.
+const wiesenton=`
+ float wh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13+p.y*3.71);}
+ float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x),f.y);}
+ vec3 wiesenton(vec2 p){
+  float a=wn(p*.11)*.6+wn(p*.37+7.)*.4,b=wn(p*1.3+3.);
+  vec3 c=mix(vec3(.070,.105,.036),vec3(.150,.150,.070),smoothstep(.42,.88,a));
+  return c*(.78+.44*b);
+ }`;
+let wiesenmaske,wiesenhalme=null;
+function wiese(){
+ const R=2048,u=R/600;
+ wiesenmaske=canvas(R,R,g=>{
+  g.fillStyle='#000';g.fillRect(0,0,R,R);
+  g.translate(R*.5,R*.5-80*u);g.scale(u,u);g.fillStyle='#fff';
+  for(const [,,,p] of KAT.buildings){g.beginPath();for(const [x,z] of p)g.lineTo(x,z);g.closePath();g.fill()}
+  for(const o of obstacles){g.save();g.translate(o.x,o.z);g.rotate(-o.a);g.fillRect(-o.r,-o.t,2*o.r,2*o.t);g.restore()}
+  for(let x=-203;x<-86;x+=.3)for(let z=75;z<132;z+=.3)if(waterAt(x,z)[2]<1.05)g.fillRect(x,z,.32,.32)
+ });wiesenmaske.flipY=false;
+ const anzahl=small?110:mobile?110:236,schritt=small?.2:.15;
+ // Ein Büschel aus sieben gebogenen Halmen.
+ const pos=[],nor=[],uv=[],idx=[];const alt=seed;seed=9917;
+ for(let b=0;b<7;b++){
+  const a=b*2.4+range(-.4,.4),r=range(.01,.10),h=range(.55,1.15),x=r*cos(a),z=r*sin(a),w=range(.0045,.0075),q=range(0,tau),neig=range(.05,.2)*h,dx=cos(a)*neig,dz=sin(a)*neig,n=pos.length/3;
+  for(const [f,k] of [[0,1],[.55,.8],[1,0]]){
+   const bx=x+dx*f*f,bz=z+dz*f*f;
+   for(const e of k?[-1,1]:[0]){pos.push(bx+cos(q)*w*k*e,h*f,bz+sin(q)*w*k*e);nor.push(cos(a)*.35,1,sin(a)*.35);uv.push(e*.5+.5,f)}
+  }
+  idx.push(n,n+1,n+2,n+1,n+3,n+2,n+2,n+3,n+4)
+ }
+ seed=alt;
+ const geo=new T.InstancedBufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(nor,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);
+ const z=new Float32Array(anzahl*anzahl*2);for(let i=0;i<anzahl*anzahl;i++){z[i*2]=i%anzahl;z[i*2+1]=Math.floor(i/anzahl)}
+ // Gemischte Reihenfolge: Wer weniger Büschel zeichnet, dünnt gleichmäßig aus statt Streifen zu reißen.
+ for(let i=anzahl*anzahl-1,q=77;i>0;i--){q=(Math.imul(q,1664525)+1013904223)>>>0;const k=q%(i+1);for(const o of [0,1]){const h=z[i*2+o];z[i*2+o]=z[k*2+o];z[k*2+o]=h}}
+ geo.setAttribute('zelle',new T.InstancedBufferAttribute(z,2));geo.instanceCount=anzahl*anzahl;
+ const mat=new T.MeshLambertMaterial({side:T.DoubleSide}),mitte={value:new T.Vector2()};
+ mat.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,{mitte,seconds:tickUniform,weg:{value:mask},sperre:{value:wiesenmaske}});
+  s.vertexShader=`attribute vec2 zelle;uniform vec2 mitte;uniform float seconds;uniform sampler2D weg,sperre;varying vec3 halm;${wiesenton}
+  // Naher Teil von H(x,z) aus welt.js. Beide Stellen zusammen ändern.
+  float boden(vec2 p){return -.016*(p.x+35.)-.016*p.y+.55*sin(.037*p.x)*sin(.04*p.y);}
+  `+s.vertexShader.replace('#include <begin_vertex>',`
+   float N=${anzahl.toFixed(1)},S=${schritt.toFixed(3)};
+   vec2 kante=floor(mitte/S)-N*.5;
+   vec2 c=kante+mod(zelle-kante,N);
+   float z1=wh(c+.5),z2=wh(c.yx+17.3),z3=wh(c*1.7+5.1);
+   vec2 ort=(c+vec2(z1,z2))*S;
+   float d=length(ort-mitte),rand=N*S*.5;
+   vec2 m=vec2(.5,.36666667)+ort/600.;
+   float w=texture2D(weg,m).r,frei=(1.-smoothstep(.18,.62,w+(z3-.5)*.3))*step(texture2D(sperre,m).r,.45);
+   float feld=wn(ort*.45);
+   float hoch=(.10+.20*feld*feld+.10*z3*feld)*frei*(1.-smoothstep(rand*.72,rand,d));
+   float phi=z2*6.283;mat2 dreh=mat2(cos(phi),sin(phi),-sin(phi),cos(phi));
+   vec3 transformed=position;
+   transformed.xz=dreh*transformed.xz*vec2(1.+d*.06);
+   transformed.xz*=.8+hoch*1.2;
+   transformed.y*=hoch;
+   float wind=sin(seconds*1.5+ort.x*.7+ort.y*.45)+.5*sin(seconds*3.1+ort.x*2.1);
+   transformed.xz+=vec2(.022,.012)*wind*uv.y*uv.y*(.4+hoch*4.);
+   transformed+=vec3(ort.x,boden(ort)-.012,ort.y);
+   if(hoch<.02)transformed.y-=40.;
+   vec3 ton=wiesenton(ort);
+   // Der Fuß ist wärmer als der Boden, sonst kippt Gras im Schatten ins Blaugrüne.
+   halm=mix(ton*vec3(.80,.70,.56),ton*mix(vec3(1.35,1.35,1.1),vec3(2.3,1.8,1.4),z1*z1*z1*z1),uv.y)*(.82+.36*z3);
+  `);
+  s.fragmentShader='varying vec3 halm;\n'+s.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb=halm;').replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal*=faceDirection;\n#endif')
+ };
+ mat.customProgramCacheKey=()=>'wiese';
+ const m=new T.Mesh(geo,mat);m.frustumCulled=false;m.receiveShadow=true;scene.add(m);wiesenhalme=geo;
+ animated.push(()=>mitte.value.set(cam.position.x,cam.position.z))
+}

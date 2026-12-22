@@ -15,7 +15,7 @@ data/formen.js  data/werkstuecke.js   src/details.js
 data/hand.js  data/koepfe.js   src/mimik.js  src/leben.js  src/licht.js
 src/fassade.js  src/ort.js  src/siedlung.js  src/alltag.js
 data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/bewohner.js
-src/auftragsdaten.js  src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js  src/schnittstelle.js
+src/auftragsdaten.js  src/auftrag.js  src/wiese.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js  src/schnittstelle.js
 src/spiel.js        ← baut die Welt auf und startet die Schleife
 ```
 
@@ -39,6 +39,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `bewohner.js` | Passanten und Kinder ohne Sprechrolle | `mehrLeben` `belebeDorf` `passantImWeg` |
 | `auftragsdaten.js` | Die Aufträge als Tabelle und die Gesprächsregel als reine Funktion ohne DOM | `AUFTRAEGE` `STUFEN` `PLAUDERN` `gespraechsSchritt` `folgeErreicht` |
 | `auftrag.js` | Auftragssystem, Hinweisrolle, Minikarte | `chapters` `questPeople` `errands` `questGoal` `interactSite` |
+| `wiese.js` | Grasfläche um die Kamera in einem Zeichenaufruf, gemeinsame Wiesenfarbe für Halme und Boden | `wiese` `wiesenton` |
 | `gruen.js` · `wegweiser.js` | Baumkronen, Wegweiser an Kreuzungen | `begruenen` `wegweiser` |
 | `tagwerk.js` | Werkzeuge und Werkstücke, Wegfindung der Bewohner | `bereiteWege` `weg` `beiseite` |
 | `regie.js` | Gesprächskamera, Weiterschalten der Aufträge, Auftragsbuch, Schritt der Spielfigur | `startFilm` `fulfill` `journal` `walkStep` |
@@ -69,6 +70,7 @@ Die [Werkstatt](../werkstatt/README.md) erzeugt alle acht Dateien aus dem Textbu
 - **Stimmen bei Bedarf**: Beim Betreten lädt `unlock()` nur Schritte, Rufe, Glocke, Holz und die Zeile, auf die der Auftrag wartet. Die übrigen Stimmen holt `hole('v'+i)` erst, wenn der Spieler vor einer Person steht, die Auftragsstufe wechselt oder in der Nähe ein Zwiegespräch bevorsteht, spätestens beim Sprechen. Der Text erscheint immer sofort, ein verspäteter Ton setzt ein, solange seine Zeile noch läuft.
 - **Leistungsstufen**: `small` gilt für Handys und Rechner mit wenig Kernen und senkt Details. `adapt()` regelt die Auflösung nach der Bildrate. Jede neue Schönheit braucht eine sparsame Fassung für `small`.
 - **Stil**: dichte, klassische Skripte mit `'use strict'`. Neue Dateien folgen dem Stil ihrer Nachbarn. Kommentare erklären das Warum.
+- **Wiese**: `wiese()` in `src/wiese.js` zeichnet 236 × 236 Büschel (sparsam 110 × 110) in einem Aufruf. Der Vertex-Shader setzt jedes Büschel fest in die Welt und schiebt nur den Ausschnitt mit der Kamera mit, JavaScript würfelt beim Gehen nichts neu. `wiesenmaske` sperrt Häuser, Hindernisse und Bach, die Wege kommen aus `mask`. `wiesenton(p)` färbt Halme und den Boden in `ground()`, dadurch ist die Kante des Feldes nicht zu sehen. `boden()` im Shader wiederholt den nahen Teil von `H(x,z)`. Bei niedriger Qualität zeichnet `cull()` 45 Prozent der Büschel, die Reihenfolge ist dafür gemischt.
 - **Baumkronen**: `greenery()` setzt je Baum 440 Zweigkarten aus `MODELS.laub`. Der Stiel jeder Karte zeigt zur Kronenmitte, beleuchtet wird nach der Richtung des Zweigs (`leaf.onBeforeCompile` in `welt.js`). Das Laub würfelt mit eigener Folge je Baum, die gemeinsame Zufallsfolge läuft unverändert weiter. Volle Kronen mit Stammmodell stehen im Dorfkern, am Hollbach und am Ochsen, sonst jede achte Karte.
 - **Fassaden**: `src/fassade.js` liefert zwei GLSL-Bausteine, die in Metern der Welt rechnen. `verwittert(farbe, ort, normale)` in `FASSADE` altert Wände: Wolken im Putz, Ausbesserungen, Laufspuren, Spritzwasser und Moos am Fuß. Die Normale kommt aus der Geometrie (Varying `wandNormale`), nicht aus Ableitungen. Bei `small` entfällt das feinste Rauschen. `scan()` in `ort.js` setzt es für die Stoffe `plastered_wall_04`, `sandstone_blocks_04` und `grey_plaster_02` ein, `siedlung.js` für den Putz der Katasterhäuser. `bleiglas(m)` in `BLEIGLAS` zeichnet die Rautenscheiben des Materials `panes` und blendet ihr Netz in der Ferne aus. Beide Bausteine enden mit einem Zeilenumbruch, sonst übersetzt der Shader nicht. `wandhoehe()` wiederholt den nahen Teil von `H(x, z)`: Wer das Gelände ändert, ändert beide Stellen.
 

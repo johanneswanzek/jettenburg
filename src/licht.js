@@ -88,6 +88,7 @@ function cull(){
    const b=m.geometry.boundingSphere,d=cam.position.distanceTo(b.center)-b.radius;
    m.visible=d<(low?138:253);m.castShadow=d<79
   }
+  if(wiesenhalme)wiesenhalme.instanceCount=Math.round(wiesenhalme.attributes.zelle.count*(low?.45:1));
   sun.shadow.autoUpdate=!low;
  }
  for(let v of villagers)v.root.visible=v.root.position.distanceToSquared(cam.position)<(low?1600:4900);
