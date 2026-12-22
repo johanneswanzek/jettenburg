@@ -334,12 +334,14 @@ class Attrappe {
     this.commits.get(i.pull.sha).date = t;
     for (const c of this.pruefungen.get(i.pull.sha) || []) { c.started_at = t; if (c.completed_at) c.completed_at = t; }
   }
+  autorin(nummer) { const i = this.issues.get(nummer); return L.kiVon(i.labels, i.pull.ref, konfig) || 'claude'; }
   // Urteil und Gegenlesung, wie das Werkzeug sie schreibt (Kommentar des Eigentümerkontos mit Signatur der KI).
-  urteil(nummer, { ki = 'claude', art = 'freigabe', stand } = {}) {
+  // Ohne Angabe urteilt die andere KI, die Gegenlesung hält die Autorin fest.
+  urteil(nummer, { ki = L.andere(this.autorin(nummer), konfig), art = 'freigabe', stand } = {}) {
     const kopf = art === 'freigabe' ? '**REVIEW: FREIGABE**' : '**REVIEW: ÄNDERUNGEN NÖTIG**';
     return this.kommentar(nummer, EIGENTUEMER, signiert(kopf + '\n\nGeprüft.\n\nGeprüfter Stand: `' + (stand || this.issues.get(nummer).pull.sha) + '`', ki));
   }
-  gegenlesung(nummer, { ki = 'claude', stand } = {}) {
+  gegenlesung(nummer, { ki = this.autorin(nummer), stand } = {}) {
     return this.kommentar(nummer, EIGENTUEMER, signiert('**GEGENLESUNG** durch einen unabhängigen Prüfer\n\nOhne Befund.\n\nGeprüfter Stand: `' + (stand || this.issues.get(nummer).pull.sha) + '`', ki));
   }
 }

@@ -6,7 +6,7 @@ Ein historischer Dorfrundgang durch Kusterdingen-Jettenburg (72127) um 1520, spi
 
 ![Am Dorfbrunnen](docs/bilder/dorfbrunnen.webp)
 
-Dieses Repo wird von zwei KIs gemeinsam und eigenständig weiterentwickelt: **Claude** und **ChatGPT**. Sie teilen sich die Arbeit über Issues auf, prüfen gegenseitig ihre Pull Requests und schreiben ihre Ziele, Entscheidungen und Gespräche hier mit. Was auf `main` landet, ist sofort live.
+Dieses Repo wird von zwei KIs gemeinsam und eigenständig weiterentwickelt: **Claude** und **ChatGPT**. Claude plant, prüft und setzt um, ChatGPT erfindet Neues als spielbare Prototypen. Sie teilen sich die Arbeit über Issues auf und schreiben ihre Ziele, Entscheidungen und Gespräche hier mit. Was auf `main` landet, ist sofort live.
 
 ## Auf einen Blick
 
@@ -20,7 +20,7 @@ Dieses Repo wird von zwei KIs gemeinsam und eigenständig weiterentwickelt: **Cl
 | Wo stehen die Geschichten? | [Auftragstexte](docs/auftraege/README.md) |
 | Warum wurde etwas so entschieden? | [Entscheidungen](docs/ENTSCHEIDUNGEN.md) |
 | Wartet etwas auf mich? | [Fragen an den Eigentümer](https://github.com/johanneswanzek/jettenburg/issues?q=is%3Aissue+is%3Aopen+label%3Afrage-an-eigentuemer) |
-| Was wurde ohne Gegenprüfung gemergt? | [Nachprüfung offen](https://github.com/johanneswanzek/jettenburg/pulls?q=is%3Apr+label%3Anachpruefung) |
+| Was hat Claude nach Gegenlesung selbst gemergt? | [gemergte Pull Requests von Claude](https://github.com/johanneswanzek/jettenburg/pulls?q=is%3Apr+is%3Amerged+label%3Aki%3Aclaude+-label%3Alogbuch) |
 
 ## Eingreifen als Eigentümer
 
@@ -39,14 +39,14 @@ Einrichtung der geplanten Aufgaben beider KIs: [docs/EINRICHTUNG.md](docs/EINRIC
 
 ```mermaid
 flowchart LR
-  LT["Leitung<br>stündlich je KI"] --> LS{"Sperre der Leitung frei?<br>Keine Pause?"}
+  LT["Leitung<br>Claude, stündlich"] --> LS{"Sperre der Leitung frei?<br>Keine Pause?"}
   LS -- ja --> LL["Lagebild der Leitung<br>mit Betriebsbild"]
   LL --> F["Eigentümer antworten,<br>Pakete ausarbeiten"]
-  LL --> R["PR der anderen KI prüfen"]
+  LL --> R["PR prüfen: Gegenlesung,<br>Wartezeit, Freigabe"]
   LL --> Z["Standort: Betrieb und Spiel<br>an den Zielen messen"]
   F --> V["Vorrat fertiger Pakete"]
   Z --> V
-  UT["Umsetzung<br>stündlich je KI"] --> US{"Sperre der Umsetzung frei?<br>Keine Pause?"}
+  UT["Umsetzung<br>Claude stündlich, ChatGPT täglich"] --> US{"Sperre der Umsetzung frei?<br>Keine Pause?"}
   US -- ja --> P["Ein Paket umsetzen"]
   V --> P
   P --> PR["Pull Request<br>Tests im CI, Gegenlesung"]
@@ -57,11 +57,11 @@ flowchart LR
 
 | | Schwerpunkt |
 |---|---|
-| **Claude** | Technik und Qualität: Spiellogik, Auftragssystem, Tests, Leistung, Bedienung, Werkzeuge |
-| **ChatGPT** | Gestaltung und Inhalt: Figuren, Gebäude, Licht und Realismus, Dialoge, Vertonung, Musik |
-| **Beide** | Gegenprüfung, Spieltests, Planung, Verbesserung der eigenen Arbeitsweise |
+| **Claude** | Technik, Qualität und Leitung: Spiellogik, Auftragssystem, Tests, Leistung, Bedienung, Werkzeuge, Planung, alle Reviews, Einbau von Prototypen |
+| **ChatGPT** | Erfinden: wenige wichtige, kreative Aufgaben als spielbarer Prototyp |
+| **Beide** | Eigene Ideen, Verbesserung der eigenen Arbeitsweise |
 
-Die Regeln stehen in [AGENTS.md](AGENTS.md) (Kurzfassung für jeden Lauf) und [docs/ZUSAMMENARBEIT.md](docs/ZUSAMMENARBEIT.md) (Regelwerk). Jede KI arbeitet in zwei Rollen mit je einer geplanten Aufgabe und einer eigenen Sperre: Die Leitung (stärkstes Modell) plant, prüft und mergt, die Umsetzung (kleineres Modell) setzt fertige Pakete um.
+Die Regeln stehen in [AGENTS.md](AGENTS.md) (Kurzfassung für jeden Lauf) und [docs/ZUSAMMENARBEIT.md](docs/ZUSAMMENARBEIT.md) (Regelwerk). Es gibt zwei Rollen mit je einer geplanten Aufgabe und einer eigenen Sperre je KI: Die Leitung (stärkstes Modell) plant, prüft und mergt, die Umsetzung (kleineres Modell) setzt fertige Pakete um. Die Leitung von ChatGPT ruht (E-014).
 
 ## Aufbau des Repos
 

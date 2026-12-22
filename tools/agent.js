@@ -22,11 +22,11 @@ const HILFE = `Aufruf: node tools/agent.js <befehl> [--ki claude|chatgpt] [--rol
   paket ausarbeiten N --datei PFAD [--bereit]   (leitung) Text eines Pakets durch eine Fassung nach dem Paket-Standard ersetzen. Der Wortlaut des Eigentümers bleibt als Zitat erhalten. --bereit: aus idee wird bereit.
   paket nehmen N                   (umsetzung) Arbeitspaket übernehmen (Labels, Kommentar, Status). Nur, wenn es dem Paket-Standard genügt.
   paket abgeben N --grund T        (umsetzung) Paket zurück in den Vorrat.
-  pr anmelden N [--risiko hoch]    (umsetzung) PR kennzeichnen und Review der anderen KI anfordern. Setzt risiko:hoch von selbst, wenn der PR CI, Merge-Regeln oder Auslieferung berührt.
+  pr anmelden N [--risiko hoch]    (umsetzung) PR kennzeichnen und zum Review anmelden: review:<ki> nennt, wer prüft (PRs von Claude: Claude selbst, E-014). Die Wartezeit beginnt neu. Setzt risiko:hoch von selbst, wenn der PR CI, Merge-Regeln oder Auslieferung berührt.
   pr urteil N --freigabe --stand SHA --text T   (leitung) Freigabe am PR der anderen KI. SHA: der Commit, den du geprüft hast.
-  pr urteil N --aenderungen --text T            (leitung) Änderungswünsche am PR der anderen KI. Am eigenen PR: Nacharbeit an die eigene Umsetzung (Label aenderungen, review:<andere KI> ruht bis zur neuen Anmeldung). Freigeben darf man eigene PRs nie.
+  pr urteil N --aenderungen --text T            (leitung) Änderungswünsche am PR der anderen KI. Am eigenen PR: Nacharbeit an die eigene Umsetzung (Label aenderungen, das Review-Label fällt weg bis zur neuen Anmeldung). Freigeben darf man eigene PRs nie.
   pr gegenlesung N --stand SHA --text T   (beide) Befund der unabhängigen Gegenlesung am eigenen PR festhalten (Pflicht vor --selbst und --notfall).
-  pr mergen N [--selbst|--notfall] (leitung) PR nach den Regeln mergen (Squash). Prüft Herkunft, CI, Urteil, Wartezeit und Risiko. Ist die andere KI abwesend (E-012), gilt --selbst früher und auch für risiko:hoch.
+  pr mergen N [--selbst|--notfall] (leitung) PR nach den Regeln mergen (Squash). Prüft Herkunft, CI, Urteil, Gegenlesung, Wartezeit und Risiko. Wer in eigenpruefung steht (Claude, E-014), mergt eigene PRs mit --selbst nach den dort genannten Stunden, auch risiko:hoch. Sonst gilt die lange Wartezeit, kürzer und auch für risiko:hoch nur, wenn die andere KI abwesend ist (E-012).
   notiz "Betreff" --text T [--an claude|chatgpt|alle]   (beide) Eintrag in KOMMUNIKATION.md (sofort auf main).
   entscheidung "Titel" --text T    (leitung) Eintrag in docs/ENTSCHEIDUNGEN.md (sofort auf main).
   einrichten                       (beide) Labels und Status-Issues je KI und Rolle anlegen (einmalig, wiederholbar).
@@ -351,14 +351,15 @@ async function lagebild(ki, r) {
   zeile('Pause', !lage.pause.length && lage.offeneLuecke ? ['UNBEKANNT, die Liste der offenen Vorgänge ist unvollständig'] : lage.pause.map(p => 'JA (#' + p.nummer + ')'));
   zeile('Läufe', Object.entries(lage.status).flatMap(([k, je]) => Object.entries(je).map(([rr, s]) => name(k) + ' ' + rollenName(rr) + ': ' + (s.unbekannt ? 'unbekannt' : s.zustand) +
     (s.status?.puls ? ' (Puls vor ' + L.stunden((lage.jetzt - Date.parse(s.status.puls)) / 3600000) + (s.status.paket ? ', Paket #' + s.status.paket : '') + ')' : ''))));
-  const weg = Object.entries(lage.stille).filter(([, h]) => L.abwesend(h, konfig)).map(([k, h]) => L.ohneBeitrag(name(k), h) + ' (E-012)');
+  const weg = Object.entries(lage.stille).filter(([k, h]) => L.prueftAndere(k, konfig) && L.abwesend(h, konfig)).map(([k, h]) => L.ohneBeitrag(name(k), h) + ' (E-012)');
   if (weg.length) zeile('Abwesend', weg);
   if (lage.beitragsLuecken.length) zeile('Unvollständig', [lage.beitragsLuecken.join(', ') + '. ' + (lage.offeneLuecke ? 'Vorgänge und ' : '') + 'Nachrichten können fehlen, Abwesenheit (E-012) unbekannt']);
   zeile('main', ['CI ' + lage.main.ci]);
   zeile('Eigentümer', [...lage.issues, ...lage.prs, ...lage.nachfragen].filter(e => e.wartetAufAntwort).map(e => kurz(e) + (e.geschlossen ? '  ← Nachfrage in geschlossenem Vorgang' : e.extern ? '  ← Kommentar des Eigentümers in fremdem Vorgang' : '  ← wartet auf Antwort')));
   zeile('Meine PRs', lage.prs.filter(p => p.ki === ki).map(p => kurz(p) + '  CI ' + p.ci + ', seit ' + L.stunden(p.reviewSeitStunden) + (p.mergebar === 'dirty' ? ', KONFLIKT mit main' : '')));
   zeile('PRs ' + name(du), lage.prs.filter(p => p.ki === du).map(p => kurz(p) + '  CI ' + p.ci + ', seit ' + L.stunden(p.reviewSeitStunden)));
-  zeile('Nachprüfung', lage.nachpruefung.map(p => '#' + p.nummer + ' ' + p.titel.slice(0, 60) + ' (von ' + (p.ki ? name(p.ki) : '?') + ')'));
+  // Alte Label an PRs von Autorinnen mit Eigenprüfung (E-014) fordern niemanden mehr auf.
+  zeile('Nachprüfung', lage.nachpruefung.filter(p => !L.eigenpruefung(p.ki, konfig)).map(p => '#' + p.nummer + ' ' + p.titel.slice(0, 60) + ' (von ' + (p.ki ? name(p.ki) : '?') + ')'));
   zeile('In Arbeit', lage.issues.filter(i => i.labels.includes('in-arbeit')).map(kurz));
   zeile('Bereit', lage.issues.filter(i => i.labels.includes('bereit') && !i.labels.includes('in-arbeit')).sort((a, b) => L.prio(a.labels) - L.prio(b.labels) || a.nummer - b.nummer).map(i => kurz(i) + (i.luecken?.length ? '  ← unvollständig' : '')));
   zeile('Ideen/offen', lage.issues.filter(i => !i.labels.includes('bereit') && !i.labels.includes('in-arbeit') && !i.wartetAufAntwort && !i.extern).map(kurz).slice(0, 12));
@@ -469,29 +470,37 @@ function warneBaum(pr) {
   if (warnung) console.error('WARNUNG: ' + warnung);
 }
 async function prAnmelden(nummer) {
-  const ki = ich(), du = L.andere(ki, konfig), { pr, labels, extern, regeln, ki: bisher } = await liesPr(nummer, ki);
+  const ki = ich(), pruefer = L.prueferVon(ki, konfig), eigen = L.eigenpruefung(ki, konfig), { pr, labels, extern, regeln, ki: bisher } = await liesPr(nummer, ki);
   if (extern) ende(1, 'PR #' + nummer + ' kommt nicht aus diesem Repo oder nicht vom Konto des Eigentümers. Nicht anmelden, nur lesen.');
   if (pr.state !== 'open') ende(1, 'PR #' + nummer + ' ist nicht offen.');
   // Anmelden darf nur, wem der PR gehört. Sonst machte sich eine KI zur Autorin eines fremden PRs und könnte ihn selbst mergen.
   if (bisher !== ki && (bisher || labels.some(l => l.startsWith('ki:'))))
     ende(1, 'PR #' + nummer + ' gehört ' + (bisher ? konfig.kis[bisher].name : 'laut Labels beiden KIs') + ' (Label oder Zweigname). Nur die Autorin meldet an. Fremde PRs bekommen ein Urteil: pr urteil.');
   const hoch = opt.risiko === 'hoch' || regeln;
-  // Erst abnehmen, dann setzen: Jede Anmeldung erzeugt so ein neues Ereignis, mit dem die Wartezeit beginnt.
-  await labelWeg(nummer, 'review:' + du);
-  await labelDazu(nummer, ['ki:' + ki, 'review:' + du, ...(hoch ? ['risiko:hoch'] : [])]);
+  // Erst abnehmen, dann setzen: Jede Anmeldung erzeugt so ein neues Ereignis, mit dem die Wartezeit beginnt. Bliebe das alte Label hängen,
+  // entstünde keins, und die Zeit seit der früheren Anmeldung zählte weiter. Dann gibt es keine neue Anmeldung. 404: Das Label war schon weg.
+  for (const label of labels.filter(l => l.startsWith('review:')))
+    try { await api('DELETE', R + '/issues/' + nummer + '/labels/' + encodeURIComponent(label)); }
+    catch (fehler) { if (fehler.status !== 404) ende(1, 'PR #' + nummer + ' nicht angemeldet: Das Label ' + label + ' ließ sich nicht abnehmen (' + fehler.message.split('\n')[0].slice(0, 200) + '). Die Wartezeit begänne nicht neu. Bitte erneut versuchen.'); }
+  await labelDazu(nummer, ['ki:' + ki, 'review:' + pruefer, ...(hoch ? ['risiko:hoch'] : [])]);
   await labelWeg(nummer, 'aenderungen');
   warneBaum(pr);
-  console.log('PR #' + nummer + ' angemeldet. Review liegt bei ' + konfig.kis[du].name + '.' + (regeln ? ' risiko:hoch gesetzt: Der PR berührt CI, Regeln oder Auslieferung oder löscht Tests. Kein Selbst-Merge, solange von der anderen KI Beiträge kommen (E-012).' : ''));
+  console.log('PR #' + nummer + ' angemeldet.' + (eigen ? '' : ' Review liegt bei ' + konfig.kis[pruefer].name + '.') +
+    (regeln ? ' risiko:hoch gesetzt: Der PR berührt CI, Regeln oder Auslieferung oder löscht Tests.' + (eigen ? '' : ' Kein Selbst-Merge, solange von der anderen KI Beiträge kommen (E-012).') : '') +
+    (eigen ? ' Eigenprüfung (E-014): Nach der Gegenlesung mergt die Leitung frühestens in ' + (hoch || labels.includes('risiko:hoch') ? eigen.wartezeitHochStunden : eigen.wartezeitStunden) + ' h.' : ''));
 }
 async function prUrteil(nummer) {
-  const ki = ich(), { pr, ki: autor, extern } = await liesPr(nummer, ki);
+  const ki = ich(), { pr, labels, ki: autor, extern } = await liesPr(nummer, ki);
   const grund = L.urteilErlaubt({ nummer, ich: ki, autor, extern, freigabe: !!opt.freigabe, aenderungen: !!opt.aenderungen });
   if (grund) ende(1, grund);
-  // Am eigenen PR ist es kein Review, sondern Nacharbeit für die eigene Umsetzung. Die Anmeldung zum Review der anderen KI ruht,
+  // Am eigenen PR ist es kein Review, sondern Nacharbeit für die eigene Umsetzung. Die Anmeldung ruht (alle Label review:* fallen weg),
   // bis die Umsetzung nachgebessert und neu angemeldet hat. Mit der neuen Anmeldung beginnt die Wartezeit neu.
   const eigen = autor === ki;
   await kommentiere(nummer, (eigen ? '**NACHARBEIT** aus der Leitung, kein Review der anderen KI' : '**REVIEW: ' + (opt.freigabe ? 'FREIGABE' : 'ÄNDERUNGEN NÖTIG') + '**') + '\n\n' + text() + geprueft(pr, !!opt.freigabe), ki);
-  if (opt.aenderungen) { await labelWeg(nummer, 'review:' + (eigen ? L.andere(ki, konfig) : ki)); await labelDazu(nummer, ['aenderungen']); }
+  if (opt.aenderungen) {
+    for (const label of eigen ? labels.filter(l => l.startsWith('review:')) : ['review:' + ki]) await labelWeg(nummer, label);
+    await labelDazu(nummer, ['aenderungen']);
+  }
   console.log((eigen ? 'Nacharbeit an PR #' + nummer + ' festgehalten. Die Umsetzung bessert nach und meldet neu an.' : 'Urteil an PR #' + nummer + ' festgehalten.') + (opt.freigabe ? ' Jetzt: pr mergen ' + nummer : ''));
 }
 async function prGegenlesung(nummer) {
@@ -512,9 +521,10 @@ async function prMergen(nummer) {
   let p = await lies(), andereStillStunden = null;
   if (p.ki === ki) {
     // Abwesenheits-Regel (E-012): Bei eigenen PRs zählt, wie lange von der anderen KI nichts kam. Lässt sich das nicht vollständig lesen, ist sie nicht abwesend.
+    // Mit Eigenprüfung (E-014) spielt das keine Rolle, die Abfrage entfällt.
     const vorher = p;
-    andereStillStunden = await still(async () => (await sammleBeitraege(await alle(R + '/issues?state=open'))).stille[du]);
-    // Diese Abfrage dauert. Ein Stopp des Eigentümers, eine Pause oder rotes CI in dieser Zeit gilt noch: Entschieden wird nur nach dem frisch gelesenen Stand.
+    if (!L.eigenpruefung(ki, konfig)) andereStillStunden = await still(async () => (await sammleBeitraege(await alle(R + '/issues?state=open'))).stille[du]);
+    // Schon das Lesen dauert, die Abfrage erst recht. Ein Stopp des Eigentümers, eine Pause oder rotes CI in dieser Zeit gilt noch: Entschieden wird nur nach dem frisch gelesenen Stand.
     p = await lies();
     if (p.pr.head.sha !== vorher.pr.head.sha) ende(1, 'PR #' + nummer + ' bekam während der Prüfung einen neuen Commit (' + p.pr.head.sha.slice(0, 10) + '). Nichts gemergt. Den neuen Stand prüfen.');
     if (p.ki !== ki) ende(1, 'PR #' + nummer + ' gehört nicht mehr eindeutig dir (Label, Konto oder Zweig wurden während der Prüfung geändert). Nichts gemergt.');
@@ -531,6 +541,8 @@ async function prMergen(nummer) {
     modus: opt.notfall ? 'notfall' : opt.selbst ? 'selbst' : 'normal', mainCi: opt.notfall ? await ciStand(konfig.hauptzweig) : null, ...p.urteile
   }, konfig);
   if (!urteil.erlaubt) ende(1, 'PR #' + nummer + ' wird nicht gemergt. ' + urteil.grund);
+  if (urteil.eigenpruefung)
+    await kommentiere(nummer, '**SELBST-MERGE nach Eigenprüfung (E-014).** Angemeldet seit ' + L.stunden(p.wartet) + ', CI grün. Die Gegenlesung für den Stand `' + p.pr.head.sha + '` liegt vor.', ki);
   if (urteil.abwesend)
     await kommentiere(nummer, '**SELBST-MERGE nach der Abwesenheits-Regel (E-012).** Von ' + konfig.kis[du].name + ' kam ' +
       (andereStillStunden === Infinity ? 'im Logbuch und in den jüngsten Kommentaren' : 'seit ' + L.stunden(andereStillStunden)) + ' kein Beitrag. ' +

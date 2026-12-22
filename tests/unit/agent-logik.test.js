@@ -162,21 +162,21 @@ test('Merge: fremder PR nur mit frischer Freigabe, nie von außen, nie mit offen
 
 test('Merge: eigener PR nur angemeldet, nach Wartezeit und Gegenlesung, im Notfall nur bei rotem main, nie bei hohem Risiko', () => {
   const sha = 'a'.repeat(40), w = konfig.reviewWartezeitStunden;
-  const fall = mehr => L.mergeUrteil({ ich: 'claude', autor: 'claude', extern: false, entwurf: false, labels: ['ki:claude', 'review:chatgpt'], ci: 'gruen', sha, wartetStunden: w + 1, modus: 'selbst', mainCi: null, review: null, gegenlesung: { sha }, ...mehr }, konfig);
+  const fall = mehr => L.mergeUrteil({ ich: 'chatgpt', autor: 'chatgpt', extern: false, entwurf: false, labels: ['ki:chatgpt', 'review:claude'], ci: 'gruen', sha, wartetStunden: w + 1, modus: 'selbst', mainCi: null, review: null, gegenlesung: { sha }, ...mehr }, konfig);
   assert.deepEqual(fall({}), { erlaubt: true, grund: 'Wartezeit abgelaufen, Gegenlesung liegt vor.', nachpruefung: true });
   assert.equal(fall({ modus: 'normal' }).erlaubt, false, 'ohne --selbst kein Merge des eigenen PRs');
   assert.equal(fall({ wartetStunden: w - 0.1 }).erlaubt, false);
-  assert.equal(fall({ labels: ['ki:claude'] }).erlaubt, false, 'ohne Anmeldung hat die andere KI den PR nie in ihrer Liste gesehen');
-  assert.equal(fall({ labels: ['ki:claude', 'review:claude'] }).erlaubt, false);
+  assert.equal(fall({ labels: ['ki:chatgpt'] }).erlaubt, false, 'ohne Anmeldung hat die andere KI den PR nie in ihrer Liste gesehen');
+  assert.equal(fall({ labels: ['ki:chatgpt', 'review:chatgpt'] }).erlaubt, false);
   assert.equal(fall({ gegenlesung: null }).erlaubt, false, 'Gegenlesung ist Pflicht');
   assert.equal(fall({ gegenlesung: { sha: 'b'.repeat(40) } }).erlaubt, false, 'Gegenlesung gilt nur für den geprüften Stand');
   assert.equal(fall({ eigentuemerWartet: true }).erlaubt, false);
-  assert.equal(fall({ labels: ['ki:claude', 'review:chatgpt', 'risiko:hoch'] }).erlaubt, false);
-  const not = mehr => fall({ modus: 'notfall', mainCi: 'rot', wartetStunden: 0, labels: ['ki:claude'], ...mehr });
+  assert.equal(fall({ labels: ['ki:chatgpt', 'review:claude', 'risiko:hoch'] }).erlaubt, false);
+  const not = mehr => fall({ modus: 'notfall', mainCi: 'rot', wartetStunden: 0, labels: ['ki:chatgpt'], ...mehr });
   assert.deepEqual(not({}), { erlaubt: true, grund: 'Notfall: main ist rot, Gegenlesung liegt vor.', nachpruefung: true }, 'im Notfall ohne Wartezeit und Anmeldung');
   assert.equal(not({ gegenlesung: null }).erlaubt, false, 'auch im Notfall nie ohne Gegenlesung');
   for (const mainCi of ['gruen', 'laeuft', 'keine']) assert.equal(not({ mainCi }).erlaubt, false, 'Notfall bei main ' + mainCi);
-  assert.equal(not({ labels: ['ki:claude', 'risiko:hoch'] }).erlaubt, false);
+  assert.equal(not({ labels: ['ki:chatgpt', 'risiko:hoch'] }).erlaubt, false);
   assert.equal(not({ ci: 'laeuft' }).erlaubt, false);
 });
 
@@ -215,13 +215,13 @@ test('Abwesend erst ab der Schwelle, unbekannt ist nie abwesend', () => {
 });
 
 test('Merge bei Abwesenheit der anderen KI: früher, auch bei hohem Risiko, nie ohne Gegenlesung, nie mit --notfall bei hohem Risiko', () => {
-  const sha = 'a'.repeat(40), hoch = ['ki:claude', 'review:chatgpt', 'risiko:hoch'];
-  const fall = mehr => L.mergeUrteil({ ich: 'claude', autor: 'claude', extern: false, entwurf: false, labels: ['ki:claude', 'review:chatgpt'], ci: 'gruen', sha, wartetStunden: 2, modus: 'selbst', mainCi: null, review: null, gegenlesung: { sha }, andereStillStunden: 4, ...mehr }, konfig);
+  const sha = 'a'.repeat(40), hoch = ['ki:chatgpt', 'review:claude', 'risiko:hoch'];
+  const fall = mehr => L.mergeUrteil({ ich: 'chatgpt', autor: 'chatgpt', extern: false, entwurf: false, labels: ['ki:chatgpt', 'review:claude'], ci: 'gruen', sha, wartetStunden: 2, modus: 'selbst', mainCi: null, review: null, gegenlesung: { sha }, andereStillStunden: 4, ...mehr }, konfig);
   const ja = fall({});
   assert.equal(ja.erlaubt, true);
   assert.equal(ja.nachpruefung, true);
   assert.equal(ja.abwesend, true);
-  assert.match(ja.grund, /ChatGPT seit 4 h ohne Beitrag/);
+  assert.match(ja.grund, /Claude seit 4 h ohne Beitrag/);
   assert.match(ja.grund, /Wartezeit von 1 h abgelaufen, Gegenlesung liegt vor\./);
   assert.equal(fall({ wartetStunden: A.wartezeitStunden - 0.1 }).erlaubt, false, 'auch die verkürzte Wartezeit muss abgelaufen sein');
 
@@ -238,41 +238,167 @@ test('Merge bei Abwesenheit der anderen KI: früher, auch bei hohem Risiko, nie 
     assert.deepEqual(fall({ andereStillStunden, wartetStunden: konfig.reviewWartezeitStunden }), { erlaubt: true, grund: 'Wartezeit abgelaufen, Gegenlesung liegt vor.', nachpruefung: true }, wie);
     assert.equal(fall({ andereStillStunden, labels: hoch, wartetStunden: 100 }).erlaubt, false, wie + ': risiko:hoch immer abgelehnt');
   }
-  assert.equal(fall({ andereStillStunden: 2, labels: hoch, wartetStunden: 100 }).grund, 'risiko:hoch: kein Selbst-Merge, solange von ChatGPT Beiträge kommen (zuletzt vor 2 h, abwesend ab 3 h). Review der anderen KI oder des Eigentümers abwarten.');
+  assert.equal(fall({ andereStillStunden: 2, labels: hoch, wartetStunden: 100 }).grund, 'risiko:hoch: kein Selbst-Merge, solange von Claude Beiträge kommen (zuletzt vor 2 h, abwesend ab 3 h). Review der anderen KI oder des Eigentümers abwarten.');
 
   assert.equal(fall({ gegenlesung: null }).erlaubt, false, 'auch bei Abwesenheit nie ohne Gegenlesung');
   assert.equal(fall({ gegenlesung: { sha: 'b'.repeat(40) } }).erlaubt, false, 'Gegenlesung für einen älteren Stand genügt nicht');
   assert.equal(fall({ labels: hoch, wartetStunden: 4, gegenlesung: null }).erlaubt, false);
-  assert.equal(fall({ modus: 'notfall', mainCi: 'rot', labels: ['ki:claude', 'risiko:hoch'], wartetStunden: 100 }).erlaubt, false, '--notfall bleibt bei risiko:hoch ausgeschlossen');
+  assert.equal(fall({ modus: 'notfall', mainCi: 'rot', labels: ['ki:chatgpt', 'risiko:hoch'], wartetStunden: 100 }).erlaubt, false, '--notfall bleibt bei risiko:hoch ausgeschlossen');
   assert.equal(fall({ modus: 'normal', labels: hoch, wartetStunden: 100 }).erlaubt, false, 'ohne --selbst kein Merge des eigenen PRs');
-  assert.equal(fall({ labels: ['ki:claude'] }).erlaubt, false, 'ohne Anmeldung auch bei Abwesenheit nicht');
-  assert.equal(fall({ labels: ['ki:claude', 'review:chatgpt', 'aenderungen'] }).erlaubt, false);
+  assert.equal(fall({ labels: ['ki:chatgpt'] }).erlaubt, false, 'ohne Anmeldung auch bei Abwesenheit nicht');
+  assert.equal(fall({ labels: ['ki:chatgpt', 'review:claude', 'aenderungen'] }).erlaubt, false);
   assert.equal(fall({ eigentuemerWartet: true }).erlaubt, false);
   assert.equal(fall({ ci: 'laeuft' }).erlaubt, false);
   assert.equal(fall({ entwurf: true }).erlaubt, false);
-  assert.equal(L.mergeUrteil({ ich: 'claude', autor: 'chatgpt', extern: false, entwurf: false, labels: ['ki:chatgpt', 'review:claude'], ci: 'gruen', sha, wartetStunden: 100, modus: 'selbst', mainCi: null, review: null, gegenlesung: { sha }, andereStillStunden: 100 }, konfig).erlaubt, false,
+  assert.equal(L.mergeUrteil({ ich: 'chatgpt', autor: 'claude', extern: false, entwurf: false, labels: ['ki:claude', 'review:chatgpt'], ci: 'gruen', sha, wartetStunden: 100, modus: 'selbst', mainCi: null, review: null, gegenlesung: { sha }, andereStillStunden: 100 }, konfig).erlaubt, false,
     'fremde PRs brauchen immer die Freigabe, Abwesenheit hin oder her');
 });
 
 test('Selbst-Merge-Empfehlung bei Abwesenheit: verkürzte Wartezeit, auch für hohes Risiko', () => {
-  const hoch = ['ki:claude', 'review:chatgpt', 'risiko:hoch'];
-  const merge = (stille, mehr, labels = hoch) => L.empfehlungen(lage({ ...(stille === undefined ? {} : { stille }), prs: [pr(20, 'claude', labels, mehr)] }), 'claude', konfig, 'leitung').filter(e => e.art === 'selbst-merge');
-  const da = merge({ chatgpt: 4, claude: 0 }, { reviewSeitStunden: A.wartezeitHochStunden });
-  assert.equal(da.length, 1, 'risiko:hoch nach 3 Stunden, wenn ChatGPT seit 4 Stunden abwesend ist');
+  const hoch = ['ki:chatgpt', 'review:claude', 'risiko:hoch'];
+  const merge = (stille, mehr, labels = hoch) => L.empfehlungen(lage({ ...(stille === undefined ? {} : { stille }), prs: [pr(20, 'chatgpt', labels, mehr)] }), 'chatgpt', konfig, 'leitung').filter(e => e.art === 'selbst-merge');
+  const da = merge({ claude: 4, chatgpt: 0 }, { reviewSeitStunden: A.wartezeitHochStunden });
+  assert.equal(da.length, 1, 'risiko:hoch nach 3 Stunden, wenn Claude seit 4 Stunden abwesend ist');
   assert.equal(da[0].ziel, 20);
-  assert.match(da[0].text, /ChatGPT seit 4 h ohne Beitrag/);
+  assert.match(da[0].text, /Claude seit 4 h ohne Beitrag/);
   assert.match(da[0].text, /E-012/);
   assert.match(da[0].text, /pr mergen 20 --selbst/);
   assert.equal(merge(undefined, { reviewSeitStunden: A.wartezeitHochStunden }).length, 0, 'ohne lage.stille wie bisher');
-  assert.equal(merge({ chatgpt: 2 }, { reviewSeitStunden: 100 }).length, 0, 'ChatGPT liefert Beiträge: risiko:hoch nie');
-  assert.equal(merge({ chatgpt: null }, { reviewSeitStunden: 100 }).length, 0, 'unbekannt heißt nicht abwesend');
-  assert.equal(merge({ claude: 10, chatgpt: 0 }, { reviewSeitStunden: 100 }).length, 0, 'es zählt die Stille der anderen KI, nicht die eigene');
-  assert.equal(merge({ chatgpt: 4 }, { reviewSeitStunden: A.wartezeitHochStunden - 0.5 }).length, 0, 'risiko:hoch erst nach der längeren Wartezeit');
-  assert.equal(merge({ chatgpt: 4 }, { reviewSeitStunden: A.wartezeitStunden }, ['ki:claude', 'review:chatgpt']).length, 1, 'ohne risiko:hoch nach 1 Stunde');
-  assert.equal(merge({ chatgpt: 4 }, { reviewSeitStunden: A.wartezeitStunden - 0.5 }, ['ki:claude', 'review:chatgpt']).length, 0);
-  assert.equal(merge({ chatgpt: 4 }, { reviewSeitStunden: 100, ci: 'rot' }).length, 0, 'nie bei rotem CI');
-  assert.equal(merge({ chatgpt: 4 }, { reviewSeitStunden: 100, entwurf: true }).length, 0, 'nie bei Entwürfen');
-  assert.equal(merge({ chatgpt: 4 }, { reviewSeitStunden: 100 }, ['ki:claude', 'risiko:hoch']).length, 0, 'nie ohne Anmeldung');
+  assert.equal(merge({ claude: 2 }, { reviewSeitStunden: 100 }).length, 0, 'Claude liefert Beiträge: risiko:hoch nie');
+  assert.equal(merge({ claude: null }, { reviewSeitStunden: 100 }).length, 0, 'unbekannt heißt nicht abwesend');
+  assert.equal(merge({ chatgpt: 10, claude: 0 }, { reviewSeitStunden: 100 }).length, 0, 'es zählt die Stille der anderen KI, nicht die eigene');
+  assert.equal(merge({ claude: 4 }, { reviewSeitStunden: A.wartezeitHochStunden - 0.5 }).length, 0, 'risiko:hoch erst nach der längeren Wartezeit');
+  assert.equal(merge({ claude: 4 }, { reviewSeitStunden: A.wartezeitStunden }, ['ki:chatgpt', 'review:claude']).length, 1, 'ohne risiko:hoch nach 1 Stunde');
+  assert.equal(merge({ claude: 4 }, { reviewSeitStunden: A.wartezeitStunden - 0.5 }, ['ki:chatgpt', 'review:claude']).length, 0);
+  assert.equal(merge({ claude: 4 }, { reviewSeitStunden: 100, ci: 'rot' }).length, 0, 'nie bei rotem CI');
+  assert.equal(merge({ claude: 4 }, { reviewSeitStunden: 100, entwurf: true }).length, 0, 'nie bei Entwürfen');
+  assert.equal(merge({ claude: 4 }, { reviewSeitStunden: 100 }, ['ki:chatgpt', 'risiko:hoch']).length, 0, 'nie ohne Anmeldung');
+});
+
+// ---------- Eigenprüfung (E-014) ----------
+const E = konfig.eigenpruefung?.claude || {}, NEU = ['ki:claude', 'review:claude'], ALT = ['ki:claude', 'review:chatgpt'];
+const ohneEigen = { ...konfig, eigenpruefung: undefined };
+// Ein eigener PR von Claude, der alle Bedingungen erfüllt. ChatGPT hat vor zehn Minuten etwas beigetragen.
+const eigenFall = (mehr = {}, k = konfig) => L.mergeUrteil({ ich: 'claude', autor: 'claude', extern: false, entwurf: false, labels: NEU, ci: 'gruen', sha: 'a'.repeat(40), wartetStunden: 1, modus: 'selbst', mainCi: null,
+  review: null, gegenlesung: { sha: 'a'.repeat(40) }, eigentuemerWartet: false, andereStillStunden: 1 / 6, ...mehr }, k);
+
+test('Prüferin eines PRs: die Autorin selbst, wenn eigenpruefung sie nennt, sonst die andere KI', () => {
+  assert.equal(L.prueferVon('claude', konfig), 'claude');
+  assert.equal(L.prueferVon('chatgpt', konfig), 'claude');
+  assert.equal(L.prueferVon('claude', ohneEigen), 'chatgpt', 'ohne Schlüssel wie früher');
+  for (const autor of [null, undefined, '', 'gemini', 'constructor']) assert.equal(L.prueferVon(autor, konfig), null, 'unbekannte Kennung ' + autor);
+  // Nur ein vollständiger Eintrag zählt. Ein Tippfehler darf keine Wartezeit abschalten.
+  for (const eintrag of [null, {}, true, { wartezeitStunden: 1 }, { wartezeitHochStunden: 3 }, { wartezeitStunden: '1', wartezeitHochStunden: 3 }, { wartezeitStunden: 0, wartezeitHochStunden: 3 }, { wartezeitStunden: NaN, wartezeitHochStunden: 3 }])
+    assert.equal(L.eigenpruefung('claude', { ...konfig, eigenpruefung: { claude: eintrag } }), null, JSON.stringify(eintrag));
+  assert.equal(L.eigenpruefung('gemini', { ...konfig, eigenpruefung: { gemini: E } }), null, 'eine Kennung, die kis nicht kennt');
+});
+
+test('Merge, E-014: Claude mergt eigene PRs nach 1 Stunde, mit risiko:hoch nach 3, gleich ob ChatGPT beiträgt', () => {
+  const hoch = [...NEU, 'risiko:hoch'];
+  for (const andereStillStunden of [0, 1 / 6, 2, 4, 100, Infinity, null, undefined]) {
+    const wie = 'ChatGPT still seit ' + andereStillStunden, fall = mehr => eigenFall({ andereStillStunden, ...mehr });
+    assert.deepEqual(fall({}), { erlaubt: true, grund: 'Eigenprüfung (E-014): Wartezeit von 1 h abgelaufen, Gegenlesung liegt vor.', nachpruefung: false, eigenpruefung: true }, wie);
+    assert.deepEqual(fall({ wartetStunden: 59 / 60 }), { erlaubt: false, grund: 'Die Wartezeit läuft noch (59 min von 1 h, Eigenprüfung nach E-014).', nachpruefung: false }, wie);
+    assert.equal(fall({ labels: hoch, wartetStunden: 2.9 }).erlaubt, false, wie);
+    assert.match(fall({ labels: hoch, wartetStunden: 2 }).grund, /Wartezeit läuft noch \(2 h von 3 h/, wie);
+    assert.deepEqual(fall({ labels: hoch, wartetStunden: 3 }), { erlaubt: true, grund: 'Eigenprüfung (E-014): Wartezeit von 3 h abgelaufen, Gegenlesung liegt vor.', nachpruefung: false, eigenpruefung: true }, wie);
+    assert.match(fall({ labels: hoch, wartetStunden: 100, modus: 'notfall', mainCi: 'rot' }).grund, /risiko:hoch: kein Selbst-Merge mit --notfall/, wie);
+  }
+  const not = mehr => eigenFall({ modus: 'notfall', mainCi: 'rot', wartetStunden: 0, labels: ['ki:claude'], ...mehr });
+  assert.deepEqual(not({}), { erlaubt: true, grund: 'Notfall: main ist rot, Gegenlesung liegt vor (Eigenprüfung, E-014).', nachpruefung: false });
+  assert.equal(not({ gegenlesung: null }).erlaubt, false);
+  for (const mainCi of ['gruen', 'laeuft', 'keine', null]) assert.equal(not({ mainCi }).erlaubt, false, 'Notfall bei main ' + mainCi);
+});
+
+test('Merge, E-014: Alle übrigen Bedingungen gelten für Claude weiter, jede für sich verhindert den Merge', () => {
+  const nein = [
+    ['ohne --selbst', { modus: 'normal' }, /Eigener PR\. Erst nach abgelaufener Wartezeit/],
+    ['ohne Gegenlesung', { gegenlesung: null }, /fehlt die unabhängige Gegenlesung/],
+    ['Gegenlesung ohne Stand', { gegenlesung: { sha: null } }, /fehlt die unabhängige Gegenlesung/],
+    ['Gegenlesung für einen älteren Stand', { gegenlesung: { sha: 'b'.repeat(40) } }, /fehlt die unabhängige Gegenlesung/],
+    ['CI rot', { ci: 'rot' }, /CI ist rot/], ['CI läuft', { ci: 'laeuft' }, /CI ist laeuft/], ['CI fehlt', { ci: 'keine' }, /CI ist keine/],
+    ['Label aenderungen', { labels: [...NEU, 'aenderungen'] }, /Label aenderungen/],
+    ['Nachricht des Eigentümers', { eigentuemerWartet: true }, /Der Eigentümer hat in diesem PR geschrieben/],
+    ['Entwurf', { entwurf: true }, /Entwurf/],
+    ['nicht angemeldet', { labels: ['ki:claude'] }, /nicht zum Review angemeldet/],
+    ['Label einer unbekannten KI', { labels: ['ki:claude', 'review:gemini'] }, /nicht zum Review angemeldet/],
+    ['Wartezeit unbekannt', { wartetStunden: NaN }, /Wartezeit läuft noch/], ['Wartezeit fehlt', { wartetStunden: undefined }, /Wartezeit läuft noch/],
+    ['fremdes Konto oder Fork', { extern: true, autor: null }, /nicht aus diesem Repo/], ['extern trotz Autorin', { extern: true }, /nicht aus diesem Repo/],
+    ['Labels beider KIs', { autor: null, labels: [...NEU, 'ki:chatgpt'] }, /keine KI zugeordnet/]
+  ];
+  for (const risiko of [[], ['risiko:hoch']]) for (const [wie, mehr, grund] of nein) {
+    const urteil = eigenFall({ wartetStunden: 100, ...mehr, labels: [...(mehr.labels || NEU), ...risiko] });
+    assert.equal(urteil.erlaubt, false, wie);
+    assert.match(urteil.grund, grund, wie);
+  }
+  // Die Lockerung hängt an der Autorin, nicht am Label: Am PR von ChatGPT hilft Claude weder --selbst noch eine Gegenlesung.
+  for (const labels of [['ki:chatgpt', 'review:claude'], ['ki:chatgpt', 'review:chatgpt']])
+    assert.match(eigenFall({ autor: 'chatgpt', labels, wartetStunden: 100 }).grund, /Deine Freigabe fehlt/);
+});
+
+test('Merge, E-014: Ohne den Schlüssel eigenpruefung gilt für Claude die strenge Regel', () => {
+  const alt = mehr => eigenFall({ labels: ALT, wartetStunden: 5.9, ...mehr }, ohneEigen), hoch = [...ALT, 'risiko:hoch'];
+  assert.match(alt({}).grund, /Wartezeit läuft noch \(6 h von 6 h\)/);
+  assert.deepEqual(alt({ wartetStunden: 6 }), { erlaubt: true, grund: 'Wartezeit abgelaufen, Gegenlesung liegt vor.', nachpruefung: true });
+  assert.match(alt({ labels: hoch, wartetStunden: 100 }).grund, /kein Selbst-Merge, solange von ChatGPT Beiträge kommen/);
+  assert.equal(alt({ labels: NEU, wartetStunden: 100 }).erlaubt, false, 'das eigene Review-Label gilt dann nicht als Anmeldung');
+  assert.equal(alt({ andereStillStunden: 4, wartetStunden: 1 }).abwesend, true, 'E-012 gilt dann weiter');
+});
+
+test('Übergang zu E-014: Ein PR von Claude mit altem Label review:chatgpt gilt als angemeldet und ist keine Aufgabe von ChatGPT', () => {
+  assert.equal(eigenFall({ labels: ALT }).erlaubt, true);
+  assert.equal(eigenFall({ labels: ALT, wartetStunden: 0.9 }).erlaubt, false);
+  assert.equal(eigenFall({ labels: [...ALT, 'risiko:hoch'], wartetStunden: 2 }).erlaubt, false);
+  assert.equal(eigenFall({ labels: [...ALT, 'risiko:hoch'], wartetStunden: 3 }).erlaubt, true);
+  for (const labels of [ALT, NEU, [...ALT, 'risiko:hoch']]) {
+    const l = lage({ prs: [pr(20, 'claude', labels, { reviewSeitStunden: 5 })], nachpruefung: [{ nummer: 21, titel: 'alt', ki: 'claude' }] });
+    for (const rolle of [undefined, 'leitung', 'umsetzung']) {
+      assert.deepEqual(L.empfehlungen(l, 'chatgpt', konfig, rolle).filter(e => [20, 21].includes(e.ziel)), [], 'weder Review noch Nachprüfung für ChatGPT, Rolle ' + rolle);
+      assert.deepEqual(L.empfehlungen(l, 'claude', konfig, rolle).filter(e => [20, 21].includes(e.ziel)).map(e => e.art), rolle === 'umsetzung' ? [] : ['selbst-merge'], 'die Leitung von Claude mergt, Rolle ' + rolle);
+    }
+  }
+  // PRs von ChatGPT prüft Claude weiter, vor und nach dem Merge.
+  const l = lage({ prs: [pr(30, 'chatgpt', ['ki:chatgpt', 'review:claude'])], nachpruefung: [{ nummer: 31, titel: 'x', ki: 'chatgpt' }] });
+  assert.deepEqual(L.empfehlungen(l, 'claude', konfig, 'leitung').slice(0, 2).map(e => [e.art, e.ziel]), [['review', 30], ['nachpruefung', 31]]);
+});
+
+test('Selbst-Merge-Empfehlung, E-014: Claude nach 1 und 3 Stunden, ohne Nachprüfung, nie an blockierten PRs', () => {
+  const merge = (reviewSeitStunden, labels = NEU, mehr = {}) => L.empfehlungen(lage({ stille: { claude: 0, chatgpt: 0.1 }, prs: [pr(20, 'claude', labels, { reviewSeitStunden, ...mehr })] }), 'claude', konfig, 'leitung').filter(e => e.art === 'selbst-merge');
+  assert.equal(merge(0.98).length, 0);
+  assert.equal(merge(1).length, 1);
+  assert.match(merge(1)[0].text, /Eigenprüfung \(E-014\): Wartezeit von 1 h abgelaufen: `pr mergen 20 --selbst`\. Fehlt die Gegenlesung/);
+  assert.doesNotMatch(merge(1)[0].text, /nachpruefung|E-012|auf Review/);
+  assert.equal(merge(2.9, [...NEU, 'risiko:hoch']).length, 0);
+  assert.match(merge(3, [...NEU, 'risiko:hoch'])[0].text, /Wartezeit von 3 h/);
+  assert.equal(merge(100, ['ki:claude']).length, 0, 'nicht angemeldet');
+  assert.equal(merge(100, [...NEU, 'aenderungen']).length, 0, 'mit Änderungswünschen lehnt pr mergen ab');
+  assert.equal(merge(100, NEU, { ci: 'rot' }).length, 0);
+  assert.equal(merge(100, NEU, { entwurf: true }).length, 0);
+  const nachbessern = L.empfehlungen(lage({ prs: [pr(20, 'claude', ['ki:claude', 'aenderungen'])] }), 'claude', konfig, 'umsetzung')[0].text;
+  assert.match(nachbessern, /aenderungen durch review:claude ersetzen/);
+});
+
+test('ChatGPT nimmt nur Zugewiesenes: keine freien Pakete, eigener Soll-Vorrat, höchstens ein Paket zugleich', () => {
+  const frei = [1, 2, 3, 4].map(n => issue(n, ['bereit'])), mein = issue(9, ['bereit', 'ki:chatgpt']);
+  for (const rolle of [undefined, 'leitung', 'umsetzung']) {
+    const pakete = issues => L.empfehlungen(lage({ issues }), 'chatgpt', konfig, rolle).filter(e => ['paket', 'ausarbeiten'].includes(e.art)).map(e => e.ziel);
+    assert.deepEqual(pakete(frei), [], 'freie Pakete, Rolle ' + rolle);
+    assert.deepEqual(pakete(frei.map(i => ({ ...i, luecken: ['x'] }))), [], 'freie unvollständige Pakete, Rolle ' + rolle);
+    assert.deepEqual(pakete([...frei, mein]), rolle === 'leitung' ? [] : [9], 'das zugewiesene, Rolle ' + rolle);
+  }
+  assert.deepEqual(L.empfehlungen(lage({ issues: frei }), 'chatgpt', konfig, 'umsetzung').map(e => e.art), ['leerlauf']);
+  assert.deepEqual(L.empfehlungen(lage({ issues: frei }), 'claude', konfig, 'umsetzung').map(e => e.ziel), [1, 2, 3, 4], 'Claude nimmt freie Pakete weiter');
+
+  const planen = issues => L.empfehlungen(lage({ issues }), 'claude', konfig, 'leitung').find(e => e.art === 'planen')?.text;
+  assert.match(planen(frei), /für dich 4 \(Soll 3\), für ChatGPT 0 \(Soll 1\)/, 'freie Pakete zählen nicht zum Vorrat von ChatGPT');
+  assert.equal(planen([...frei, mein]), undefined);
+  assert.match(planen([mein, issue(1, ['bereit']), issue(2, ['bereit', 'ki:claude'])]), /für dich 2 \(Soll 3\), für ChatGPT 1 \(Soll 1\)/);
+  // Höchstens ein Erfinder-Paket zugleich (E-015): Auch ein begonnenes oder blockiertes deckt den Bedarf, sonst riefe das Lagebild nach einem zweiten.
+  assert.equal(planen([...frei, issue(9, ['in-arbeit', 'ki:chatgpt'])]), undefined);
+  assert.equal(planen([...frei, issue(9, ['bereit', 'blockiert', 'ki:chatgpt'])]), undefined);
+  assert.match(planen([...frei, issue(9, ['idee', 'ki:chatgpt'])]), /für ChatGPT 0/);
+  assert.match(planen([...frei, { ...mein, luecken: ['x'] }]), /für ChatGPT 0/);
+  assert.match(planen([issue(1, ['in-arbeit', 'ki:claude']), mein]), /für dich 0 \(Soll 3\)/, 'für Claude zählt wie bisher nur, was sich übernehmen lässt');
 });
 
 test('Änderungen an CI, Regeln und Auslieferung und das Löschen von Tests gelten als hohes Risiko', () => {
@@ -331,10 +457,10 @@ test('Pakete: Priorität vor Nummer, blockierte und begonnene bleiben liegen', (
 });
 
 test('Selbst-Merge erst nach der Wartezeit, nie bei hohem Risiko oder rotem CI', () => {
-  const w = konfig.reviewWartezeitStunden, mit = (mehr, labels = ['ki:claude', 'review:chatgpt']) => arten(lage({ prs: [pr(20, 'claude', labels, mehr)] }));
+  const w = konfig.reviewWartezeitStunden, mit = (mehr, labels = ['ki:chatgpt', 'review:claude']) => arten(lage({ prs: [pr(20, 'chatgpt', labels, mehr)] }), 'chatgpt');
   assert.ok(!mit({ reviewSeitStunden: w - 1 }).includes('selbst-merge'));
   assert.ok(mit({ reviewSeitStunden: w + 1 }).includes('selbst-merge'));
-  assert.ok(!mit({ reviewSeitStunden: w + 1 }, ['ki:claude', 'review:chatgpt', 'risiko:hoch']).includes('selbst-merge'));
+  assert.ok(!mit({ reviewSeitStunden: w + 1 }, ['ki:chatgpt', 'review:claude', 'risiko:hoch']).includes('selbst-merge'));
   assert.ok(!mit({ reviewSeitStunden: w + 1, ci: 'rot' }).includes('selbst-merge'));
   assert.ok(mit({ reviewSeitStunden: w + 1, ci: 'rot' }).includes('pr-rot'));
   assert.ok(!mit({ reviewSeitStunden: w + 1, entwurf: true }).includes('selbst-merge'));
@@ -400,7 +526,9 @@ test('leerer Vorrat führt zur Planung, alte Ziele zur Zielrevision', () => {
   assert.ok(arten(lage({ zieleAlterTage: konfig.zielRevisionTage + 1 })).includes('ziele'));
   const genug = [1, 2, 3].flatMap(n => [issue(n, ['bereit', 'ki:claude']), issue(n + 10, ['bereit', 'ki:chatgpt'])]);
   assert.ok(!arten(lage({ issues: genug })).includes('planen'));
-  assert.ok(!arten(lage({ issues: [issue(1, ['bereit']), issue(2, ['bereit']), issue(3, ['bereit'])] })).includes('planen'), 'freie Pakete zählen für beide KIs');
+  const frei = [1, 2, 3].map(n => issue(n, ['bereit']));
+  assert.ok(!arten(lage({ issues: [...frei, issue(11, ['bereit', 'ki:chatgpt'])] })).includes('planen'), 'freie Pakete zählen für Claude, ChatGPT braucht ein zugewiesenes');
+  assert.ok(!L.empfehlungen(lage({ issues: frei }), 'claude', { ...konfig, nurZugewiesen: undefined }).some(e => e.art === 'planen'), 'ohne nurZugewiesen zählen freie Pakete für beide KIs');
 });
 
 // Ein Paket, das dem Mindestmaß genügt. Die Abschnitte lassen sich für die einzelnen Fälle austauschen.
@@ -638,7 +766,7 @@ test('Urteil am PR: Freigabe nur am PR der anderen KI, Nacharbeit auch am eigene
   assert.equal(darf({}), null, 'Freigabe am PR der anderen KI');
   assert.equal(darf({ freigabe: false, aenderungen: true }), null, 'Änderungswünsche am PR der anderen KI');
   assert.equal(darf({ autor: 'claude', freigabe: false, aenderungen: true }), null, 'Nacharbeit am eigenen PR an die Umsetzung übergeben');
-  assert.match(darf({ autor: 'claude' }), /^PR #7 stammt von dir\. Eigene PRs prüft die andere KI\..*pr urteil 7 --aenderungen/, 'keine Freigabe am eigenen PR. Die Meldung zeigt den Weg für Nacharbeit');
+  assert.match(darf({ autor: 'claude' }), /^PR #7 stammt von dir\. Eigene PRs bekommen keine Freigabe\..*pr mergen 7 --selbst.*pr urteil 7 --aenderungen/, 'keine Freigabe am eigenen PR. Die Meldung zeigt den Weg zum Merge und für Nacharbeit');
   for (const teil of [{ extern: true }, { autor: null }, { extern: true, autor: 'claude', freigabe: false, aenderungen: true }])
     assert.equal(darf(teil), 'PR #7 ist keiner KI zugeordnet oder kommt von außen. Kein Urteil über das Werkzeug.', JSON.stringify(teil));
   for (const teil of [{ freigabe: true, aenderungen: true }, { freigabe: false, aenderungen: false }, { autor: 'claude', freigabe: false, aenderungen: false }, { autor: 'claude', freigabe: true, aenderungen: true }])
@@ -661,6 +789,8 @@ test('Nacharbeit der eigenen Leitung zählt nie als Urteil der anderen KI und ni
   assert.match(selbst.grund, /fehlt die unabhängige Gegenlesung/);
   const b = (minuten, text) => ({ nummer: 1, zeit: vor(minuten), login: konfig.eigentuemer, text });
   assert.equal(L.gespraeche([b(30, 'Bitte den Giebel noch ändern'), b(20, nacharbeit.body)], konfig.eigentuemer).get(1).eigentuemerWartet, true, 'wie ein Review-Urteil ist die Nacharbeit keine Antwort an den Eigentümer');
+  // Den Hinweis schreibt das Werkzeug vor dem Merge. Scheitert dieser, darf ein Stopp des Eigentümers nicht als beantwortet gelten.
+  assert.equal(L.gespraeche([b(1, 'Stopp'), b(0, '**SELBST-MERGE nach Eigenprüfung (E-014).** Text\n\n— 🤖 Claude')], konfig.eigentuemer).get(1).eigentuemerWartet, true, 'der Hinweis zum Selbst-Merge auch nicht');
 });
 
 test('Verteiler: nur der Puls aus dem Hook übergeht die Rollenprüfung', () => {
@@ -831,9 +961,23 @@ test('Betrieb: jede Auffälligkeit genau dann, wenn die Schwelle überschritten 
     still.chatgpt.umsetzung = sperre(knapp(B.stillstandStunden, ueber));
     assert.equal(meldet({ status: still, issues: [issue(15, ['bereit', 'ki:chatgpt'])] }, /Stillstand: Für ChatGPT liegt ein fertiges Paket bereit/).length, zahl, 'Stillstand Umsetzung ' + wie);
     const stillL = frisch();
-    stillL.chatgpt.leitung = sperre(knapp(B.stillstandStunden, ueber));
-    assert.equal(meldet({ status: stillL, prs: [pr(16, 'claude', ['ki:claude', 'review:chatgpt'])] }, /Stillstand: .*Review von ChatGPT/).length, zahl, 'Stillstand Leitung ' + wie);
+    stillL.claude.leitung = sperre(knapp(B.stillstandStunden, ueber));
+    assert.equal(meldet({ status: stillL, prs: [pr(16, 'chatgpt', ['ki:chatgpt', 'review:claude'])] }, /Stillstand: .*Review von Claude/).length, zahl, 'Stillstand Leitung ' + wie);
   }
+  // Eigene PRs von Claude (E-014) warten auf dessen Leitung, nie auf ChatGPT. Das gilt auch für das alte Label.
+  const stillBeide = frisch();
+  stillBeide.claude.leitung = sperre(B.stillstandStunden + 1); stillBeide.chatgpt.leitung = sperre(B.stillstandStunden + 1);
+  for (const labels of [NEU, ALT]) {
+    const auf = betrieb({ status: stillBeide, prs: [pr(16, 'claude', labels, { reviewSeitStunden: B.reviewStunden + 1 })] }).auffaellig;
+    assert.deepEqual(auf, ['PR #16 „PR 16“ ist seit 13 h angemeldet und wartet auf den Merge durch die Leitung von Claude.',
+      'Stillstand: PR #16 wartet auf den Merge durch die Leitung von Claude, sie hatte aber seit 7 h keinen Puls.'], labels.join(' '));
+    const nurChatgpt = frisch();
+    nurChatgpt.chatgpt.leitung = sperre(100);
+    assert.deepEqual(betrieb({ status: nurChatgpt, prs: [pr(16, 'claude', labels)] }).auffaellig, [], 'eine ruhende Leitung von ChatGPT hält keinen PR von Claude auf');
+  }
+  const stillU = frisch();
+  stillU.chatgpt.umsetzung = sperre(100);
+  assert.deepEqual(betrieb({ status: stillU, issues: [issue(15, ['bereit'])] }).auffaellig, [], 'ein freies Paket ist kein Stillstand von ChatGPT');
   assert.equal(meldet({ prs: [pr(17, 'claude', ['ki:claude'], { mergebar: 'dirty' })] }, /#17 .*Konflikt mit main/).length, 1);
   assert.equal(meldet({ prs: [pr(18, 'claude', ['ki:claude'], { mergebar: 'clean' })] }, /#18/).length, 0);
   assert.equal(meldet({ prs: [pr(19, 'chatgpt', ['ki:chatgpt'], { ci: 'rot' })] }, /#19 .*rotes CI/).length, 1);
@@ -841,7 +985,7 @@ test('Betrieb: jede Auffälligkeit genau dann, wenn die Schwelle überschritten 
   assert.equal(meldet({ main: { ci: 'gruen' } }, /main/).length, 0);
   const nie = frisch();
   nie.claude.umsetzung = sperre(null);
-  assert.equal(meldet({ status: nie, issues: [issue(20, ['bereit'])] }, /Stillstand: Für Claude .*noch nie/).length, 1, 'ohne jeden Puls gilt die Umsetzung als still. Freie Pakete zählen für beide');
+  assert.equal(meldet({ status: nie, issues: [issue(20, ['bereit'])] }, /Stillstand: Für Claude .*noch nie/).length, 1, 'ohne jeden Puls gilt die Umsetzung als still. Freie Pakete zählen für Claude');
   assert.equal(meldet({ status: {}, issues: [issue(20, ['bereit'])] }, /Stillstand/).length, 0, 'ohne bekannten Status keine Vermutung');
   assert.equal(meldet({ status: nie, issues: [issue(21, ['bereit'], { luecken: ['x'] })] }, /Stillstand/).length, 0, 'ein unvollständiges Paket ist kein Stillstand der Umsetzung');
 });
@@ -857,14 +1001,16 @@ test('Betrieb: Eine Sperre, die sich nicht lesen ließ, ist unbekannt, nicht „
   assert.match(betrieb({ status: gelesen }).zeilen[0], /Claude Umsetzung frei, noch kein Puls · ChatGPT Leitung unbekannt/, 'ein gelesenes Status-Issue ohne Puls bleibt „noch kein Puls“');
 });
 
-test('Betrieb: Eine abwesende KI steht unter Auffällig, der Puls ändert daran nichts', () => {
-  assert.deepEqual(meldet({ stille: { claude: 0.5, chatgpt: 5 } }, /abwesend/), ['ChatGPT seit 5 h ohne Beitrag und damit abwesend: Eigene PRs dürfen nach Gegenlesung selbst gemergt werden (E-012).'],
-    'ChatGPT hat in frisch() einen frischen Puls und gilt trotzdem als abwesend');
-  assert.equal(meldet({ stille: { claude: 0.5, chatgpt: 2 } }, /abwesend/).length, 0);
+test('Betrieb: Abwesenheit steht nur bei einer KI, von der jemand ein Review erwartet, der Puls ändert daran nichts', () => {
+  assert.deepEqual(meldet({ stille: { claude: 5, chatgpt: 0.5 } }, /abwesend/), ['Claude seit 5 h ohne Beitrag und damit abwesend: Eigene PRs von ChatGPT dürfen nach Gegenlesung selbst gemergt werden (E-012).'],
+    'Claude hat in frisch() einen frischen Puls und gilt trotzdem als abwesend');
+  assert.equal(meldet({ stille: { claude: 2, chatgpt: 0.5 } }, /abwesend/).length, 0);
   assert.equal(meldet({ stille: { claude: null, chatgpt: null } }, /abwesend/).length, 0, 'unbekannt ist nicht abwesend');
   assert.equal(meldet({}, /abwesend/).length, 0, 'ohne lage.stille nichts');
-  assert.equal(meldet({ stille: { claude: Infinity, chatgpt: 4 } }, /abwesend/).length, 2, 'jede abwesende KI einzeln');
-  assert.equal(betrieb({ stille: { chatgpt: 5 } }).zeilen.length, 6, 'die Zeilen bleiben, wie sie sind');
+  assert.equal(meldet({ stille: { claude: 0.5, chatgpt: Infinity } }, /abwesend/).length, 0, 'auf ChatGPT wartet niemand (E-014)');
+  const beide = L.betrieb(lage({ status: frisch(), stille: { claude: Infinity, chatgpt: 4 } }), ohneEigen).auffaellig.filter(s => /abwesend/.test(s));
+  assert.equal(beide.length, 2, 'ohne eigenpruefung jede abwesende KI einzeln');
+  assert.equal(betrieb({ stille: { claude: 5 } }).zeilen.length, 6, 'die Zeilen bleiben, wie sie sind');
 });
 
 test('Betrieb: Warten, Fragen, Vorrat und Harness zählen richtig', () => {

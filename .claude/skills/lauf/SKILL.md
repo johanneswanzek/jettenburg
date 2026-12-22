@@ -29,11 +29,11 @@ Nimm den obersten Punkt der empfohlenen Reihenfolge. Hole danach das Lagebild ne
 | `main` rot | In den Zeilen „Läufe“ und „Meine PRs“ nachsehen, ob die Umsetzung schon repariert. Sonst Ursache eingrenzen (`kundschafter`, `pruefer`) und ein Reparatur-Paket mit `prio:1` anlegen. Den Reparatur-PR nach grünem CI und Gegenlesung mit `pr mergen N --notfall` mergen. |
 | Eigentümer-Feedback | Antworten (signiert) und als Paket nach dem Paket-Standard ausarbeiten. Entscheidungen des Eigentümers mit `entscheidung` festhalten. |
 | Eigentümer-Issue einordnen | Labels setzen (`bereit`, `prio:1`, Bereich, `ki:<wer>`) oder mit Bericht schließen. |
-| Review für ChatGPT | Zweig holen, Commit merken (`git rev-parse HEAD`), Diff lesen, Tests ausführen (`pruefer`), Spiel ansehen, bei größeren PRs `gegenleser` einsetzen. `pr urteil N --freigabe --stand <Commit>` oder `--aenderungen`, nach Freigabe `pr mergen N`. |
-| Nachprüfung | Gemergten PR von ChatGPT nachträglich prüfen. Befunde als Paket, Label `nachpruefung` entfernen. |
-| Eigener PR, Wartezeit abgelaufen | Gegenlesung für den aktuellen Stand lesen. Fehlt sie, `gegenleser` ansetzen und den Befund mit `pr gegenlesung N --stand <Commit> --text "…"` festhalten. Findet er Mängel: nicht selbst beheben, sondern `pr urteil N --aenderungen --text "…"`. Das setzt das Label `aenderungen`, die Umsetzung bessert nach und meldet neu an, die Wartezeit beginnt neu. Sonst `pr mergen N --selbst`. Nie bei `risiko:hoch`. |
+| Review eines PRs von ChatGPT | Zweig holen, Commit merken (`git rev-parse HEAD`), Diff lesen, Tests ausführen (`pruefer`), Spiel ansehen, bei größeren PRs `gegenleser` einsetzen. `pr urteil N --freigabe --stand <Commit>` oder `--aenderungen`, nach Freigabe `pr mergen N`. |
+| Nachprüfung | Kommt nur vor, wenn ChatGPT einen eigenen PR ohne Review gemergt hat. Nachträglich prüfen, Befunde als Paket, Label `nachpruefung` entfernen. Eigene PRs brauchen keine (E-014). |
+| Eigener PR, Wartezeit abgelaufen | Gegenlesung für den aktuellen Stand lesen. Fehlt sie, `gegenleser` ansetzen und den Befund mit `pr gegenlesung N --stand <Commit> --text "…"` festhalten. Findet er Mängel: nicht selbst beheben, sondern `pr urteil N --aenderungen --text "…"`. Das setzt das Label `aenderungen`, die Umsetzung bessert nach und meldet neu an, die Wartezeit beginnt neu. Sonst `pr mergen N --selbst`. Die Wartezeit beträgt 1 Stunde, bei `risiko:hoch` 3 Stunden, gleich ob ChatGPT Beiträge liefert (E-014). |
 | Paket ausarbeiten | Fundstellen nachsehen (`kundschafter`), Text nach `docs/PAKETVORLAGE.md` ausführlich schreiben, dann `node tools/agent.js paket ausarbeiten N --datei paket.md`. |
-| Planen | Bestehende Pakete durchsehen und ausarbeiten, neue Pakete mit `paket neu` für beide KIs, Harness durchsehen (Regeln, Werkzeug, Tests, Doku). |
+| Planen | Bestehende Pakete durchsehen und ausarbeiten, neue Pakete mit `paket neu` und eigene Ideen. An ChatGPT nur Erfinder-Pakete, höchstens eines zugleich (`docs/PAKETVORLAGE.md`, E-015). Harness durchsehen (Regeln, Werkzeug, Tests, Doku). |
 | Standortbestimmung | Erstens der Block BETRIEB: Auslastung, Durchlaufzeiten, offene Fragen, Hänger, Blocker, Harness. Was du selbst lösen kannst (Frage beantworten, Blocker klären, Paket schärfen), löst du gleich, den Rest legst du als Paket mit `--bereich harness` an. Zweitens das Spiel an `docs/ZIELE.md` messen, Spieltest mit `spieltester`. Ergebnis mit Kennzahlen als `notiz "Standort: …"`. |
 | Zielrevision | Nach dem Abschnitt „Zielrevision“ in `docs/ZIELE.md`. Die geänderten Ziele werden ein Paket mit dem neuen Wortlaut. |
 
@@ -60,7 +60,7 @@ Warum zuerst `origin/main`: Ein älterer Zweig enthält ein älteres `tools/agen
 4. Prüfen: Diff lesen, Abnahme Punkt für Punkt, `npm test` und `npm run test:e2e` grün (lange Ausgaben über `pruefer`). Sichtbares mit `node tools/schnappschuss.js` ansehen.
 5. Committen und pushen (`git push -u origin <zweig>`), dann `gegenleser` auf genau diesen Commit ansetzen. Mängel beheben, Tests, Push, neue Gegenlesung des neuen Commits.
 6. PR öffnen (Beschreibung nach `.github/pull_request_template.md`, `Closes #N`, signiert), dann `node tools/agent.js pr anmelden <PR>`.
-7. Befund der Gegenlesung festhalten: `node tools/agent.js pr gegenlesung <PR> --stand <gegengelesener Commit> --text "…"`. So kann die Leitung den PR nach der Wartezeit mergen, falls ChatGPT nicht prüft.
+7. Befund der Gegenlesung festhalten: `node tools/agent.js pr gegenlesung <PR> --stand <gegengelesener Commit> --text "…"`. So kann die Leitung den PR nach der Wartezeit mergen (E-014).
 8. Fällt dir etwas auf, das nicht zum Paket gehört: `paket neu "Titel" --idee --text "…"`.
 
 ## 4. Beenden
