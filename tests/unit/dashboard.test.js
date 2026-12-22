@@ -56,10 +56,10 @@ test('Fällt GitHub aus, bleibt der letzte Stand samt seiner Zeit stehen', async
   const ordner = ordnerNeu(t), datei = path.join(ordner, 'stand.json');
   await D.schreibeStand(ordner, JETZT, 0, async () => werte({ issues: [issue(13, ['bereit'])] }));
   await D.schreibeStand(ordner, JETZT + 600000, 0, async () => { throw new Error('kein Netz'); });
-  const stand = lies(datei);
-  assert.equal(stand.fehler, 'kein Netz');
-  assert.equal(stand.github.stand, new Date(JETZT).toISOString());
-  assert.equal(stand.github.aufgaben.length, 1);
+  const github = lies(path.join(ordner, 'github.json'));
+  assert.equal(lies(datei).fehler, 'kein Netz');
+  assert.equal(github.stand, new Date(JETZT).toISOString());
+  assert.equal(github.aufgaben.length, 1);
 });
 
 test('GitHub wird innerhalb der Frist nicht erneut gefragt', async t => {
@@ -115,8 +115,7 @@ test('Überlappende Schreiber: Ein älterer Abruf und ein später Fehlschlag üb
     await D.schreibeStand(ordner, JETZT + 1000, 0, async () => werte({ jetzt: JETZT + 1000, main: 'gruen' }));
     weiter();
     await langsam;
-    const stand = lies(path.join(ordner, 'stand.json'));
-    assert.deepEqual([stand.github.main, stand.fehler], ['gruen', null]);
+    assert.deepEqual([lies(path.join(ordner, 'github.json')).main, lies(path.join(ordner, 'stand.json')).fehler], ['gruen', null]);
   }
 });
 
@@ -146,9 +145,29 @@ test('Zwei Pakete nacheinander in einer Sitzung: der jüngste laufende Anspruch 
 
 test('Der Hook-Befehl bleibt still, auch wenn das Skript auf einem älteren Zweig fehlt', () => {
   const { hooks } = JSON.parse(fs.readFileSync(path.join(__dirname, '../../.claude/settings.json'), 'utf8'));
-  const befehle = ['PostToolUse', 'Stop', 'SessionEnd'].map(e => hooks[e].flatMap(h => h.hooks).find(h => h.command.includes('dashboard.js')).command);
+  const befehle = ['PostToolUse', 'Stop'].map(e => hooks[e].flatMap(h => h.hooks).find(h => h.command.includes('dashboard.js')).command);
   for (const befehl of befehle) {
     const r = spawnSync('bash', ['-c', befehl], { input: '{}', encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: '/gibt/es/nicht' } });
     assert.deepEqual([r.status, r.stdout, r.stderr], [0, '', '']);
   }
+});
+
+test('Wer selbst nicht fragt, fasst den Stand von GitHub nie an und leert bei einem Lesefehler nichts', async t => {
+  const ordner = ordnerNeu(t), datei = n => path.join(ordner, n + '.json');
+  await D.schreibeStand(ordner, JETZT, 0, async () => werte({ issues: [statusIssue('claude', 'umsetzung')] }));
+  const vorher = [fs.statSync(datei('github')).mtimeMs, fs.readFileSync(datei('stand'), 'utf8')];
+  fs.writeFileSync(path.join(ordner, 'versuch.json'), JSON.stringify({ am: new Date(JETZT).toISOString(), fehler: 'x' }));
+  await D.schreibeStand(ordner, JETZT + 1000, 60000, async () => assert.fail('kein Abruf erwartet'));
+  assert.equal(fs.statSync(datei('github')).mtimeMs, vorher[0]);
+  const stand = fs.readFileSync(datei('stand'), 'utf8');
+  fs.writeFileSync(datei('github'), '');
+  await D.schreibeStand(ordner, JETZT + 2000, 60000, async () => assert.fail('kein Abruf erwartet'));
+  assert.equal(fs.readFileSync(datei('stand'), 'utf8'), stand);
+});
+
+test('Ein fertiger Agent kommt nicht über seine vergessene Sperre als „arbeitet“ zurück', () => {
+  const github = werte({ issues: [statusIssue('claude', 'leitung', { paket: null, puls: vor(35) })] });
+  const m = minuten => [{ link: 'https://claude.ai/code/session_A', zustand: 'wartet', puls: vor(minuten), zweig: null }];
+  assert.deepEqual(D.agentenListe(m(35), github, JETZT), []);
+  assert.equal(D.agentenListe(m(10), github, JETZT)[0].wegAb, new Date(JETZT + 20 * 60000).toISOString());
 });

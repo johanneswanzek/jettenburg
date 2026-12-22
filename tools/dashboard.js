@@ -21,7 +21,7 @@ const wurzel = () => process.env.JETTENBURG_DASHBOARD || '/mnt/project-files/das
 // ---------- Reine Logik (tests/unit/dashboard.test.js) ----------
 const namen = labels => (labels || []).map(l => l.name || l);
 const wert = (labels, art) => labels.find(l => l.startsWith(art + ':'))?.slice(art.length + 1) || null;
-const paketAus = body => Number(/(?:closes|fixes|resolves|schließt)\s+#(\d+)/i.exec(body || '')?.[1]) || null;
+const paketAus = body => Number(/(?:closes|fixes|resolves|schließt|schliesst)\s+#(\d+)/i.exec(body || '')?.[1]) || null;
 
 // Ein PR sagt mehr über den Stand als die Labels am Paket: Deshalb gilt er zuerst.
 function phase(labels, pr) {
@@ -79,13 +79,14 @@ function agentenListe(meldungen, github, jetzt) {
     const lauf = laeufe.find(l => l.lauf === m.link), stillAb = Date.parse(m.puls) + STILL_NACH;
     const zustand = m.zustand === 'arbeitet' && jetzt > stillAb ? 'still' : m.zustand;
     return { ...m, zustand, stillAb: zeitpunkt(stillAb), ki: 'claude', rolle: lauf?.rolle || m.rolle || null, aufgabe: aufgabeVon(lauf?.paket, m.zweig)?.nr || lauf?.paket || null };
-  }).filter((a, i, alle) => {
+  }).map((a, i, alle) => {
     // Wer nicht mehr arbeitet, bleibt nur stehen, solange seine Aufgabe offen ist, je Aufgabe der jüngste. Sonst ist er nach kurzer Zeit fertig.
-    if (a.zustand === 'arbeitet' || jetzt - Date.parse(a.puls) < FERTIG_VERGESSEN) return true;
-    return !!a.aufgabe && !alle.some(b => b !== a && b.aufgabe === a.aufgabe && Date.parse(b.puls) > Date.parse(a.puls));
-  });
+    // Die Seite wertet wegAb selbst aus, denn nach der letzten Sitzung schreibt hier niemand mehr.
+    const hatOffene = aufgaben.some(x => x.nr === a.aufgabe) && !alle.some(b => b !== a && b.aufgabe === a.aufgabe && Date.parse(b.puls) > Date.parse(a.puls));
+    return { ...a, wegAb: a.zustand === 'arbeitet' || hatOffene ? null : zeitpunkt(Date.parse(a.puls) + FERTIG_VERGESSEN) };
+  }).filter(a => !a.wegAb || jetzt < Date.parse(a.wegAb));
   // Läufe ohne eigene Meldung: ChatGPT und Sitzungen, die vor diesem Hook begannen.
-  for (const l of laeufe) if (!liste.some(a => a.link === l.lauf) && jetzt - Date.parse(l.puls) < LAUF_VERGESSEN)
+  for (const l of laeufe) if (!meldungen.some(m => m.link === l.lauf) && jetzt - Date.parse(l.puls) < LAUF_VERGESSEN)
     liste.push({ sitzung: null, link: /^https:\/\/claude\.ai\//.test(l.lauf || '') ? l.lauf : null, zweig: l.zweig, zustand: l.zustand === 'aktiv' ? 'arbeitet' : 'still', stillAb: zeitpunkt(Date.parse(l.puls) + konfig.sperreMinuten * MINUTE), beginn: l.seit, puls: l.puls, tut: null, helfer: null, ki: l.ki, rolle: l.rolle, aufgabe: aufgabeVon(l.paket, l.zweig)?.nr || l.paket });
   const rang = { arbeitet: 0, still: 1, wartet: 2 };
   return liste.sort((a, b) => rang[a.zustand] - rang[b.zustand] || Date.parse(b.puls) - Date.parse(a.puls));
@@ -114,7 +115,6 @@ function meldeAgent(ordner, ereignis, jetzt) {
   const id = sitzung();
   if (!id) return false;
   const datei = path.join(ordner, 'agenten', id + '.json');
-  if (ereignis.hook_event_name === 'SessionEnd') { fs.rmSync(datei, { force: true }); return true; }
   const alt = lies(datei), ruht = ereignis.hook_event_name === 'Stop';
   if (!ruht && alt?.zustand === 'arbeitet' && jetzt - Date.parse(alt.puls) < TAKT.agent) return false;
   const kopf = (() => { try { return fs.readFileSync(path.join(__dirname, '..', '.git', 'HEAD'), 'utf8'); } catch { return ''; } })();
@@ -151,27 +151,32 @@ async function holeGithub(jetzt) {
   return werteAus({ issues, offenePulls, geschlossenePulls, pruefungen, ansprueche, main, jetzt });
 }
 
+// Zwei Dateien, damit sich gleichzeitige Sitzungen nichts überschreiben: github.json schreibt nur, wer gerade abgefragt hat,
+// stand.json mit den Agenten schreibt jede Sitzung.
 async function schreibeStand(ordner, jetzt, frist, hole = holeGithub) {
-  const datei = path.join(ordner, 'stand.json'), versuch = path.join(ordner, 'versuch.json');
-  let eigener = null, fehler = null;
+  const datei = name => path.join(ordner, name + '.json');
   // Der Versuch zählt, nicht der Erfolg: So fragen gleichzeitige Sitzungen nicht alle zugleich, und ein Ausfall löst keine Dauerabfrage aus.
-  const gefragt = jetzt - Date.parse(lies(versuch)?.am || 0) >= frist;
-  if (gefragt) {
-    schreibe(versuch, { am: zeitpunkt(jetzt) });
+  const alt = lies(datei('versuch'));
+  if (jetzt - Date.parse(alt?.am || 0) >= frist) {
+    const am = zeitpunkt(jetzt);
+    schreibe(datei('versuch'), { am, fehler: alt?.fehler || null });
+    let eigener = null, fehler = null;
     try { eigener = await hole(jetzt); } catch (e) { fehler = String(e.stderr || e.message).slice(0, 200); }
+    // Während des Abrufs kann eine andere Sitzung einen jüngeren Stand geschrieben haben. Der jüngere gilt.
+    // Ein Ausfall von GitHub löscht nichts: Der letzte Stand bleibt stehen, samt seiner Zeit.
+    if (eigener && !(Date.parse(lies(datei('github'))?.stand || 0) > jetzt)) schreibe(datei('github'), eigener);
+    if (!(Date.parse(lies(datei('versuch'))?.am || 0) > jetzt)) schreibe(datei('versuch'), { am, fehler });
   }
-  // Erst jetzt lesen: Während des Abrufs kann eine andere Sitzung einen jüngeren Stand geschrieben haben. Der jüngere gilt.
-  // Ein Ausfall von GitHub löscht nichts: Der letzte Stand bleibt stehen, samt seiner Zeit.
-  const dort = lies(datei), juenger = Date.parse(dort?.github?.stand || 0) > jetzt;
-  const github = eigener && !juenger ? eigener : dort?.github || eigener;
-  if (juenger || !gefragt) fehler = dort?.fehler || null;
   const agentenOrdner = path.join(ordner, 'agenten'), meldungen = [];
   for (const name of fs.readdirSync(agentenOrdner).filter(n => n.endsWith('.json'))) {
     const m = lies(path.join(agentenOrdner, name));
     if (m && jetzt - Date.parse(m.puls) > 2 * AGENT_VERGESSEN) fs.rmSync(path.join(agentenOrdner, name), { force: true });
     else if (m) meldungen.push(m);
   }
-  schreibe(datei, { version: 1, stand: new Date(jetzt).toISOString(), repo: konfig.repo, fehler, github, agenten: agentenListe(meldungen, github, jetzt) });
+  const github = lies(datei('github'));
+  // Ist die Datei nur gerade nicht lesbar, fehlte jedem Agenten seine Aufgabe. Dann lieber den vorigen Stand stehen lassen.
+  if (!github && lies(datei('stand'))) return;
+  schreibe(datei('stand'), { version: 2, stand: zeitpunkt(jetzt), repo: konfig.repo, fehler: lies(datei('versuch'))?.fehler || null, agenten: agentenListe(meldungen, github, jetzt) });
 }
 
 async function haupt() {
