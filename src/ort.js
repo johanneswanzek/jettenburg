@@ -69,7 +69,7 @@ const oak=scan('rough_wood',1.18,2.1,.65,true),lime=scan('grey_plaster_02',2.45,
 const whitewash=0xfff9eb,ashlar=0xe6d6c3,oxblood=0xda6e64,walnut=0x886354,bottle=0x38504a;
 const panes=new T.MeshStandardMaterial({roughness:.22,metalness:.18});
 panes.onBeforeCompile=s=>{
- s.uniforms.reflection={value:sky.material.map};s.uniforms.spiegelToenung=spiegelToenung;
+ s.uniforms.reflection=himmelKarte;s.uniforms.spiegelToenung=spiegelToenung;
  s.vertexShader='varying vec2 scheibe;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
   // Lage entlang der eigenen Wand, sonst trügen Wände längs der z-Achse überall dieselben Rauten.
   scheibe=position.xy*vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz))+vec2(dot(instanceMatrix[3].xyz,normalize(instanceMatrix[0].xyz)),instanceMatrix[3].y);`);
