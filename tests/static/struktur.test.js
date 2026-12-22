@@ -220,6 +220,9 @@ test('lokale Verweise in der Dokumentation zeigen auf vorhandene Dateien', () =>
   }
 });
 
+// Die Auftragstexte der geplanten Aufgaben aus docs/EINRICHTUNG.md.
+const auftragstexte = () => [...lies('docs/EINRICHTUNG.md').matchAll(/```text\n([\s\S]*?)\n```/g)].map(m => m[1]).filter(t => t.startsWith('Du bist '));
+
 test('Zwei Rollen je KI: eigene Status-Issues, Regeln und Einrichtung nennen beide Rollen', () => {
   const konfig = JSON.parse(lies('tools/agent.config.json')), kis = Object.keys(konfig.kis);
   assert.deepEqual(Object.keys(konfig.rollen), ['leitung', 'umsetzung']);
@@ -232,12 +235,27 @@ test('Zwei Rollen je KI: eigene Status-Issues, Regeln und Einrichtung nennen bei
     for (const rolle of Object.keys(konfig.rollen)) assert.ok(text.includes('--rolle ' + rolle), datei + ' nennt --rolle ' + rolle + ' nicht');
     assert.match(text, /je KI und Rolle/i, datei + ' nennt die Sperre je KI und Rolle nicht');
   }
-  const einrichtung = lies('docs/EINRICHTUNG.md'), prompts = [...einrichtung.matchAll(/```text\n([\s\S]*?)\n```/g)].map(m => m[1]).filter(t => t.startsWith('Du bist '));
+  const einrichtung = lies('docs/EINRICHTUNG.md'), prompts = auftragstexte();
   assert.equal(prompts.length, 4, 'docs/EINRICHTUNG.md: vier Prompts, je KI einer für Leitung und Umsetzung');
   for (const ki of kis) for (const rolle of Object.keys(konfig.rollen))
     assert.equal(prompts.filter(p => p.includes('lauf start --ki ' + ki + ' --rolle ' + rolle)).length, 1, 'docs/EINRICHTUNG.md: Prompt für ' + ki + ' als ' + rolle);
   for (const n of nummern) assert.ok(new RegExp('#' + n + '\\b').test(einrichtung), 'docs/EINRICHTUNG.md nennt das Status-Issue #' + n + ' nicht');
   assert.match(einrichtung, new RegExp('^\\| `standortStunden` \\| ' + konfig.standortStunden + ' \\|', 'm'), 'docs/EINRICHTUNG.md: Zeile für standortStunden in der Tabelle der Stellgrößen');
+});
+
+test('Umsetzung beendet nur bei vorrangiger WIP-Grenze', () => {
+  const texte = auftragstexte().filter(t => /lauf start --ki \S+ --rolle umsetzung/.test(t));
+  assert.equal(texte.length, 2, 'docs/EINRICHTUNG.md: je KI ein Auftrag für die Umsetzung');
+  for (const text of texte) {
+    const ki = /lauf start --ki (\S+)/.exec(text)[1], schritt = text.split('\n').find(z => z.includes('empfohlenen Reihenfolge')) || '';
+    assert.match(schritt, /Maßgeblich ist der erste empfohlene Schritt\./, ki + ': Es zählt der erste Schritt');
+    assert.match(schritt, /WIP-Grenze sperrt nur den Beginn eines neuen Pakets/, ki);
+    assert.match(schritt, /erst, wenn Leerlauf oder die WIP-Grenze an erster Stelle steht/, ki + ': Ende nur, wenn nichts davor steht');
+    assert.doesNotMatch(schritt, /meldet (?:das Lagebild|es) die WIP-Grenze/, ki + ': Die bloße Meldung der Grenze beendet den Lauf nicht');
+    // Dieselbe Reihenfolge wie empfehlungen() in tools/agent-logik.js.
+    const stellen = [/Nacharbeit nach einem Review/, /ohne Anmeldung/, /begonnenes Paket fortsetzen/, /nächste fertige Paket/].map(m => schritt.search(m));
+    assert.ok(stellen.every((stelle, i) => stelle > (stellen[i - 1] ?? -1)), ki + ': Nacharbeit, fehlende Anmeldung, Fortsetzung, neues Paket in dieser Reihenfolge: ' + stellen);
+  }
 });
 
 test('Tests sprechen das Spiel nur über window.jettenburg an', () => {
