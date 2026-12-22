@@ -28,15 +28,11 @@ function scan(id,repeat,gain=1,n=.72,grain=false){
    vMapUv=realuv/${repeat.toFixed(3)}+instanceMatrix[3].xz*vec2(.397,.253);
    vNormalMapUv=vMapUv;vRoughnessMapUv=vMapUv;
   #endif`);
-  s.fragmentShader='varying vec3 localPoint;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  s.fragmentShader='varying vec3 localPoint;\n'+FASSADE+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
    diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);
    roughnessFactor=clamp(roughnessFactor,.41,1.);
    ${['plastered_wall_04','sandstone_blocks_04','grey_plaster_02'].includes(id)?`
-    float patina=texture2D(map,vMapUv*.294+localPoint.y*.06).g;
-    float baseH=localPoint.y+.016*(localPoint.x+35.+localPoint.z);
-    float damp=(1.-smoothstep(.0,.901+patina*1.854,baseH));
-    float lichen=smoothstep(.04,.31,patina)*damp;
-    diffuseColor.rgb*=mix(vec3(.86+.58*patina),vec3(.39,.441,.288),clamp(damp*.39+lichen*.71,0.,.849));
+    diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint);
    `:''}`)
  };return mat
 }
@@ -45,12 +41,18 @@ const whitewash=0xfff9eb,ashlar=0xe6d6c3,oxblood=0xda6e64,walnut=0x886354,bottle
 const panes=new T.MeshStandardMaterial({roughness:.22,metalness:.18});
 panes.onBeforeCompile=s=>{
  s.uniforms.reflection={value:sky.material.map};s.uniforms.spiegelToenung=spiegelToenung;
- s.fragmentShader='uniform sampler2D reflection;uniform vec3 spiegelToenung;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-  vec3 refl=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+ s.vertexShader='varying vec2 scheibe;varying vec3 scheibenOrt;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  scheibe=position.xy*vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));scheibenOrt=instanceMatrix[3].xyz;`);
+ s.fragmentShader='varying vec2 scheibe;varying vec3 scheibenOrt;uniform sampler2D reflection;uniform vec3 spiegelToenung;\n'+FASSADE+BLEIGLAS+s.fragmentShader.replace('#include <opaque_fragment>',`
+  // Jede Raute sitzt etwas schief im Blei und spiegelt deshalb einen anderen Fleck Himmel.
+  vec4 g=bleiglas(scheibe+scheibenOrt.xy);
+  vec3 krumm=normalize(normal+vec3(g.y-.5,g.z-.5,0.)*.34);
+  vec3 refl=inverseTransformDirection(reflect(-normalize(vViewPosition),krumm),viewMatrix);
   vec2 uvSky=vec2(atan(refl.z,refl.x)*.159155+.12,clamp(.507+refl.y*.42,.462,.98));
   float fres=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
-  vec3 reflected=texture2D(reflection,uvSky).rgb*spiegelToenung*(.024+.28*smoothstep(-.04,.37,refl.y)+.185*fres);
-  outgoingLight=outgoingLight*.34+reflected*vec3(.78,.89,1.);
+  vec3 himmel=textureLod(reflection,uvSky,4.).rgb*spiegelToenung;
+  vec3 glas=mix(vec3(.030,.036,.026),vec3(.075,.078,.048),g.w)+himmel*vec3(.80,.88,.78)*(.03+.17*g.y*g.y*smoothstep(-.1,.4,refl.y)+.22*fres);
+  outgoingLight=mix(glas,vec3(.045,.044,.040)+outgoingLight*.10,g.x);
   #include <opaque_fragment>`)
 };
 

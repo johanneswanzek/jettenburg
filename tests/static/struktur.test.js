@@ -52,6 +52,16 @@ test('index.html lädt nur vorhandene Dateien in tragfähiger Reihenfolge', () =
     assert.ok(skripte.includes(ordner + '/' + name), ordner + '/' + name + ' ist nicht in index.html eingebunden');
 });
 
+test('Fassaden-Bausteine stehen vor ihren Nutzern und enden mit einem Zeilenumbruch', () => {
+  const skripte = [...lies('index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
+  const platz = name => skripte.indexOf(name);
+  assert.ok(platz('src/fassade.js') >= 0, 'fassade.js ist eingebunden');
+  for (const nutzer of ['src/ort.js', 'src/siedlung.js']) assert.ok(platz('src/fassade.js') < platz(nutzer), 'fassade.js vor ' + nutzer);
+  const bausteine = vm.runInNewContext(lies('src/fassade.js') + '\n;({ FASSADE, BLEIGLAS })');
+  // Ohne Umbruch klebt die nächste #define-Zeile an der letzten Klammer, und der Shader übersetzt nicht.
+  for (const [name, glsl] of Object.entries(bausteine)) assert.ok(glsl.endsWith('\n'), name + ' endet ohne Zeilenumbruch');
+});
+
 test('Jede Datendatei hat einen dokumentierten Erzeuger in der Werkstatt', () => {
   const zeilen = lies('werkstatt/README.md').split('\n');
   for (const datei of liste('data').filter(name => name.endsWith('.js'))) {
