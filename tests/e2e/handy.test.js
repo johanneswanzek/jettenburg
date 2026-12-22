@@ -8,9 +8,11 @@ const vm = require('node:vm');
 const { oeffneSpiel } = require('./harness.js');
 
 const HOCH = { width: 390, height: 844 }, QUER = { width: 844, height: 390 };
+// Chromium kennt navigator.audioSession nicht. Der Ersatz merkt sich, was das Spiel am iPhone einstellt.
+const IPHONE = () => { Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' }, configurable: true }); };
 let spiel, cdp;
 before(async () => {
-  spiel = await oeffneSpiel({ mobil: true, breite: HOCH.width, hoehe: HOCH.height });
+  spiel = await oeffneSpiel({ mobil: true, breite: HOCH.width, hoehe: HOCH.height, vorab: IPHONE });
   cdp = await spiel.page.context().newCDPSession(spiel.page);
 });
 after(async () => { await spiel?.schliessen(); });
@@ -84,6 +86,30 @@ const vorAgnes = () => spiel.page.waitForFunction(() => {
   jettenburg.stelleVorPerson(0);
   return false;
 }, null, { timeout: 90000 });
+
+test('am Handy: glatte Kanten, Ton trotz Stummschalter, keine Textauswahl beim Halten', async () => {
+  const { page } = spiel;
+  if (!(await spiel.zustand()).playing) await betrittPerTipp();
+  assert.deepEqual(await page.evaluate(() => ({
+    glatt: jettenburg.fassung().kantenglaettung, ton: navigator.audioSession.type, auswahl: getComputedStyle(document.getElementById('sub')).webkitUserSelect
+  })), { glatt: true, ton: 'playback', auswahl: 'none' });
+});
+
+test('im Querformat bleibt der Knopf zum Schließen in jedem Fenster sichtbar', async () => {
+  const { page } = spiel;
+  await page.setViewportSize(QUER);
+  await page.waitForFunction(f => innerWidth === f.width && innerHeight === f.height, QUER);
+  for (const id of ['settings', 'book', 'atlas', 'tagebuch']) {
+    const lage = await page.evaluate(i => {
+      const d = document.getElementById(i);
+      d.showModal(); d.scrollTop = 0;
+      const k = d.querySelector('.close').getBoundingClientRect(), r = d.getBoundingClientRect(), oben = document.elementFromPoint(k.x + k.width / 2, k.y + k.height / 2);
+      d.close();
+      return { unten: k.bottom, rand: Math.min(r.bottom, innerHeight), frei: oben?.className };
+    }, id);
+    assert.ok(lage.unten <= lage.rand + .5 && lage.frei === 'close', id + ': ' + JSON.stringify(lage));
+  }
+});
 
 test('am Handy überdeckt nichts den Steuerkreis', async () => {
   const { page } = spiel, sandbox = {};
