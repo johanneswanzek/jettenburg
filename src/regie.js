@@ -62,6 +62,7 @@ function fulfill(){
  const completed=afterLine;afterLine=null;
  if(completed!==null){
   stage=completed;displayStage=completed;questAt=t+.49;
+  zeigeLaib(stage,STUFEN);
   if(stage===2){ringAt=t+.35;ringCount=3}
   sichern()
  }
