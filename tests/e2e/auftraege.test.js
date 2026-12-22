@@ -17,6 +17,8 @@ test('Auftragstabellen sind in sich stimmig', async () => {
     if (orte) assert.ok(orte.length > 0 && orte.every(o => o.name && o.aktion), 'Stufe ' + stufe + ': Stationen mit Name und Aktion');
     else assert.ok(Number.isInteger(t.personen[stufe]) && t.personen[stufe] < t.bewohner, 'Stufe ' + stufe + ': weder Person noch Station');
   }
+  // Ein Schreibfehler im Namen eines Gegenstands fiele sonst nicht auf.
+  for (const [stufe, da] of [[4, true], [8, false], [9, true]]) assert.ok(t.stationen[stufe].every(o => o.gegenstand === da), 'Stufe ' + stufe + ': Gegenstand');
   assert.equal(t.kapitel[0].erste, 0, 'erstes Kapitel beginnt bei Stufe 0');
   t.kapitel.forEach((k, i) => {
     assert.ok(k.titel && k.lohn, 'Kapitel ' + i + ' hat Titel und Lohn');

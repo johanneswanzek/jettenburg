@@ -11,9 +11,9 @@ vendor/three.min.js
 data/dorf.js  data/kataster.js
 src/kollision.js  src/lichtstimmung.js  src/luft.js
 src/welt.js
-data/formen.js  data/werkstuecke.js   src/details.js
+data/formen.js  data/werkstuecke.js   src/rauch.js  src/details.js
 data/hand.js  data/koepfe.js   src/augenlicht.js  src/mimik.js  src/webtakt.js  src/leben.js  src/licht.js
-src/fassade.js  src/ort.js  src/siedlung.js  src/schwalbenflug.js  src/alltag.js
+src/fassade.js  src/ort.js  src/siedlung.js  src/schwalbenflug.js  src/waeschetuch.js  src/alltag.js
 data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/bewohner.js
 src/auftragsdaten.js  src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js  src/schnittstelle.js
 src/spiel.js        ← baut die Welt auf und startet die Schleife
@@ -27,6 +27,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `lichtstimmung.js` | Lichtstimmungen als reine Daten, ohne DOM und three.js (auch im Unit-Test geladen) | `STIMMUNGEN` `stimmungAus` |
 | `luft.js` | Dunst nach Blickrichtung und Tonwertkurve: ersetzt Shader-Bausteine von three.js, muss vor dem ersten Material laufen | `LUFTFARBE` |
 | `welt.js` | Fundament: Kurzformen, Zufall, Szene, Licht, Texturen, Instanz-Zeichnen, Kollision, Gelände, Boden, Markt, Bewuchs | `T` `$` `V` `C` `rand` `tex` `file` `draw` `box` `here` `flush` `block` `intersects` `H` `onRoad` |
+| `rauch.js` | Rauchfahnen über den Dächern: Bahn eines Partikels als reine Funktion (auch im Unit-Test geladen), Darstellung aller Quellen in einem Stapel. `atmosphere()` baut sie, `paint()` richtet sie nach `cull()` aus. Die sparsame Fassung bleibt ohne Rauch | `rauchProbe` `baueRauch` `richteRauch` |
 | `details.js` | Gegenstände aus `MODELS` (Fass, Korb, Leiter), Werkstücke aus `WERKSTUECKE` in eigenen Metern, Atmosphäre, Feinschliff | `obj` `werkstueck` `objects` `details` `atmosphere` |
 | `augenlicht.js` | Spiegelung des Himmels in den Augen als reine Funktionen ohne DOM und three.js (auch im Unit-Test geladen) | `himmelImAuge` `augenReflex` |
 | `mimik.js` | Köpfe, Haare, Bärte, Gesichtsformen | `besetzeKopf` |
@@ -37,11 +38,12 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `ort.js` | Karte der Sehenswürdigkeiten, Fassaden-Baukasten, die fünf Einzelbauten | `landmarks` `ortskern` `streetscape` |
 | `siedlung.js` | Übrige Häuser aus Kataster-Umrissen samt Kollision | `siedlung` `hausTest` `einzelbau` |
 | `schwalbenflug.js` | Flugbahn der Schwalben samt Ausweichen beim Glockenschlag, reine Funktion ohne DOM und three.js (auch im Unit-Test geladen) | `flugpose` `turmNummer` |
+| `waeschetuch.js` | Form der Wäsche auf der Leine als reine Funktionen ohne DOM und three.js (auch im Unit-Test geladen): Höhe der Leine, Falten, Wind | `TUCH` `leinenhoehe` `tuchanlage` `tuchform` |
 | `alltag.js` | Dorfplan, Wasser, Wirtshaus, Waschtag, Handwerk, Schwalben | `plot` `waterAt` `wirtschaft` |
 | `griffe.js` · `schritte.js` | Hände für Nahaufnahmen, Kleidung am Skelett, Gangarten | `anziehen` `belebt` |
 | `bewohner.js` | Passanten, Kinder und Hühner ohne Sprechrolle | `mehrLeben` `belebeDorf` `passantImWeg` |
-| `auftragsdaten.js` | Die Aufträge als Tabelle und die Gesprächsregel als reine Funktion ohne DOM | `AUFTRAEGE` `STUFEN` `PLAUDERN` `gespraechsSchritt` `folgeErreicht` |
-| `auftrag.js` | Auftragssystem, Hinweisrolle, Minikarte | `chapters` `questPeople` `errands` `questGoal` `interactSite` |
+| `auftragsdaten.js` | Die Aufträge als Tabelle (Stufen, Stationen, Hinweise, Abschlusstexte), ihre Ableitungen und die Gesprächsregel als reine Funktion ohne DOM | `AUFTRAEGE` `STUFEN` `KAPITEL` `PERSONEN` `PLAUDERN` `gespraechsSchritt` `folgeErreicht` |
+| `auftrag.js` | Auftragssystem, Stationen samt Gegenständen, Hinweisrolle, Minikarte | `chapters` `questPeople` `errands` `GEGENSTAENDE` `questGoal` `interactSite` |
 | `gruen.js` · `wegweiser.js` | Baumkronen, Wegweiser an Kreuzungen | `begruenen` `wegweiser` |
 | `tagwerk.js` | Werkzeuge und Werkstücke, Wegfindung der Bewohner | `bereiteWege` `weg` `beiseite` |
 | `regie.js` | Gesprächskamera, Weiterschalten der Aufträge, Auftragsbuch, Schritt der Spielfigur | `startFilm` `fulfill` `journal` `walkStep` |
@@ -97,13 +99,12 @@ Der Fortschritt ist eine Zahl: `stage` von 0 bis `finale`. Je Stufe gibt es entw
 | 9 | | an drei Tischen ausschenken | 3 Stationen |
 | 10 | | alles erfüllt | |
 
-So greift es ineinander: Welche Person in welcher Stufe welche Zeile spricht und welche Stufe folgt, steht in der Tabelle `AUFTRAEGE` in `src/auftragsdaten.js`. `gespraechsSchritt()` entscheidet daraus, `use()` in `spiel.js` spricht die Zeile und merkt die nächste Stufe vor. `auftrag.js` leitet `chapters`, `questPeople`, `finale` und `D.tasks` aus der Tabelle ab. `fulfill()` in `regie.js` schaltet nach dem Gespräch weiter. `interactSite()` in `auftrag.js` erledigt Stationen. `questNotice()` zeigt die Hinweisrolle.
+So greift es ineinander: Welche Person in welcher Stufe welche Zeile spricht und welche Stufe folgt, steht in der Tabelle `AUFTRAEGE` in `src/auftragsdaten.js`. `gespraechsSchritt()` entscheidet daraus, `use()` in `spiel.js` spricht die Zeile und merkt die nächste Stufe vor. `auftragsdaten.js` leitet `KAPITEL`, `PERSONEN` und `AUFGABEN` aus der Tabelle ab, `auftrag.js` übernimmt sie als `chapters`, `questPeople` und `D.tasks` und baut `errands` aus den Stufen mit Stationen. `fulfill()` in `regie.js` schaltet nach dem Gespräch weiter. `interactSite()` in `auftrag.js` erledigt Stationen. `questNotice()` zeigt die Hinweisrolle.
 
 Eine Stufe kann mit `folge` einen Schlüssel tragen: `folgeErreicht(stage,schluessel)` sagt, ob sie abgeschlossen ist und die Welt sich deshalb ändert, heute der Platz am Wirtstisch (`'wirtstisch'`) und Lenes Webstuhl, dessen loser Keil nach der Reparatur nicht mehr nachklappert (`'webstuhl-fest'`). Ein Ziel in `near` darf statt einer Station eine eigene Funktion `tue` mitbringen, die `use()` aufruft: So setzt `hinsetzen()` den Zustand `sitz`, mit dem `move()` nur die Kamera auf die Bank führt, während die Spielfigur davor stehen bleibt.
 
 **Bekannte Schulden**, jeweils als Issue erfasst:
 
-- Gespräche laufen aus der Tabelle, Stationen (`errands`) und Lohntexte (`questNotice()`) noch nicht (Ziel Z-3).
 - Kollision, Gesprächsregel und Spielstand sind ohne Browser testbar. Die Wegfindung der Bewohner (`bereiteWege()`), die Stationen und die Anmeldung der Hindernisse (`block()`) hängen noch an Renderer und DOM (Ziel Z-1).
 - three.js r160 wird als klassisches Skript geladen. Diese Bauform ist abgekündigt.
 
@@ -119,6 +120,19 @@ Alle Lichtwerte stehen an einer Stelle: `STIMMUNGEN` in `src/lichtstimmung.js`. 
 - **Hintergrund im Gespräch:** `nahbildGewicht()` in `regie.js` ist im Nahbild (33°) 1, beim Verlassen fällt es über 0,42 s auf 0, sonst ist es 0. Bei positivem Gewicht ersetzt die Nachbearbeitung in `licht.js` den alten Filter durch zwölf feste Proben, die alles vor 0,35 m hinter dem Fokus auslassen. Abseits der Figur lesen sie verkleinerte Stufen (Mipmaps) des Bildes, die nur im Nahbild neu gerechnet werden. Alle Zugriffe auf das Bild nennen ihre Stufe deshalb ausdrücklich (`textureLod`). Die sparsame Fassung und die Automatik unter 80 % Auflösung behalten den alten Filter.
 - **Ergänzen:** einen Eintrag in `STIMMUNGEN` mit allen Feldern anlegen und die Liste der Namen in `tests/unit/lichtstimmung.test.js` ergänzen. Der Test verlangt dieselben Felder und sichert die Werte des Standards einzeln zu.
 - **Ansehen:** `node tools/schnappschuss.js --ort 2 --licht abend`. Browser-Test: `tests/e2e/licht.test.js`.
+
+## Einen Auftrag hinzufügen
+
+Ein Auftrag mit bekannten Gegenständen ist ein neuer Eintrag in `AUFTRAEGE` (`titel`, `lohn`, `stufen`). Jede Stufe hat `aufgabe` und `art`, ein Gespräch dazu `person` und `zeile`. Weitere Felder:
+
+- `ort`: Name der Station im Wegweiser.
+- `aktion`: Text der Schaltfläche an der Station.
+- `hoehe`: Höhe der Markierung über dem Boden in Metern.
+- `orte`: Liste der Stationen als `[x,z]`.
+- `gegenstand`: Name aus `GEGENSTAENDE` in `src/auftrag.js`, falls die Station etwas zeigt.
+- `danach`: `'weg'` (geerntet) oder `'da'` (abgestellt), Pflicht bei `gegenstand`.
+- `hinweis`: Zeile unter dem Ziel, wenn diese Stufe beginnt.
+- `glocke`: Zahl der Glockenschläge, wenn ein Gespräch zu dieser Stufe führt.
 
 ## Ein Gespräch in einem Auftrag ändern
 
@@ -173,6 +187,7 @@ Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg`
 - `erreichbar()`: Flutfüllung vom Startpunkt aus. Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.
 - `kamerabild()`: Ort, Blick und Bildwinkel der Kamera, Fokus, Weg des letzten Bildes (`nachbearbeitung` oder `direkt`), Puffergröße, dazu Fokus und Nahbild-Gewicht, mit denen die Nachbearbeitung lief.
 - `orte()`: Sehenswürdigkeiten mit Ort und Hindernis-Prüfung. `besuche(i)`: springt zu einem Ort. `foto(an)`: Fotomodus. `statistik()`: ob Statisten angelegt sind.
+- `rauchbild()`: Mündungen der Rauchquellen, Zahl der gezeichneten Partikel (0 in der sparsamen Fassung) und Werte des hintersten und des vordersten.
 - `huehner()`: je Huhn Ort, Hof, ob es flattert, und ob an seiner Stelle ein Mensch den Weg sperrt. `belebe(s)`: rechnet das Treiben der Statisten um `s` Sekunden weiter, ohne Bilder.
 - `laufwasser()`: Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
 - `standSchluessel()`, `standWelt()`: Schlüssel und Weltangaben des Spielstands. `tonspuren()`: die Audioelemente.

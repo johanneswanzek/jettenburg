@@ -164,7 +164,8 @@ function siedlung(){
     box(rubble,0xc4a389,0,-.31,0,.63,2.89,.59);
     box(quarry,0xc4ad8b,0,1.11,0,.781,.199,.71);
     for(let j of [-.141,.141])pole(clay,0xa4765d,j,1.32,0,.122,.31);
-    if(central&&rand()<.32)smoke.push(b.clone().add(V(0,1.4,0)))
+    // `ort` entscheidet wie bisher, welche Häuser rauchen. Der Rauch selbst kommt aus einem der beiden Rohre, `auslass` ist dessen Oberkante.
+    if(central&&rand()<.32)smoke.push({id,ort:b.clone().add(V(0,1.4,0)),auslass:V(id%2?-.141:.141,1.32+.31/2,0).applyMatrix4(frame)})
    })
   }
  }
