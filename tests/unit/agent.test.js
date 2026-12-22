@@ -615,6 +615,121 @@ test('Lagebild und Merge, E-012: Bei abgeschnittener Liste ist die Abwesenheit u
   });
 });
 
+// Mehr als 100 offene Vorgänge. Auf der ersten Seite (GitHub liefert die neuesten zuerst) stehen eine Aufgabe und ein PR der anderen KI
+// mit einem fremden Review, auf der zweiten die ältesten: Pause (mit pause: true) und eine Idee, in der der Eigentümer auf Antwort wartet.
+function vieleOffene(a, { anzahl = 110, pause = false } = {}) {
+  a.letzterBeitrag('chatgpt', 5);
+  a.naechste = 100; // an den Status-Issues 42 und 43 vorbei
+  const not = pause ? a.setzePause() : null, idee = a.neuesIssue({ titel: 'Alte Idee', labels: ['idee'], body: signiert('Text', 'claude') });
+  a.kommentar(idee, konfig.eigentuemer, 'Stopp, bitte erst mich fragen.', 0.2);
+  const zu = a.neuesIssue({ titel: 'Erledigt', body: signiert('Text', 'claude') });
+  a.kommentar(zu, konfig.eigentuemer, 'Das klappt noch nicht.', 0.3);
+  a.setzeZustand(a.issues.get(zu), 'closed', 0.4);
+  for (let n = 0; n < anzahl; n++) a.neuesIssue({ titel: 'Idee ' + n, labels: ['idee'], body: signiert('Text', 'claude') });
+  const aufgabe = a.neuesIssue({ titel: 'Aufgabe', labels: ['in-arbeit', 'ki:claude'], body: signiert('Text', 'claude') });
+  const fremd = a.neuerPr({ ki: 'chatgpt', labels: ['ki:chatgpt', 'review:claude'] });
+  a.review(fremd.nummer, 'fremder', 'Hallo', { vorStunden: 0.2 });
+  const pr = eigenerPr(a, { angemeldet: 4, hoch: true });
+  return { not, idee, zu, aufgabe, fremd, pr };
+}
+// Nur diese eine Seite der offenen Vorgänge fällt aus. Die Abfrage der Pause (labels=pause) bleibt lesbar.
+function offeneSeiteFaelltAus(a, nummer) {
+  const route = a.route;
+  a.route = function (methode, pfad, q, body) {
+    return methode === 'GET' && pfad.endsWith('/issues') && q.get('state') === 'open' && !q.has('labels') && q.get('page') === String(nummer) ? [503, { message: 'Ausfall' }] : route.call(this, methode, pfad, q, body);
+  };
+  return () => { a.route = route; };
+}
+const lagebildAls = async (agent, rolle) => { const r = await agent('lagebild --json', { rolle }); erwarte(r, 0); return JSON.parse(r.stdout); };
+// Die Liste ist unklar: In jeder Rolle steht nur die Aufforderung zum Neuladen da, und nichts klingt nach „keine Pause“ oder „nichts zu tun“.
+async function erwarteNeuLaden(agent, muster) {
+  let lage;
+  for (const rolle of ['leitung', 'umsetzung', null]) {
+    const json = await lagebildAls(agent, rolle);
+    lage = json.lage;
+    assert.match(lage.offeneLuecke, muster);
+    assert.deepEqual(lage.beitragsLuecken, [lage.offeneLuecke]);
+    assert.deepEqual(lage.stille, { claude: null, chatgpt: null });
+    assert.deepEqual(json.empfehlungen.map(e => e.art), ['neu-laden']);
+    assert.match(json.empfehlungen[0].text, /unvollständig[^]*Pause[^]*Lagebild neu laden[^]*Vorher nichts ändern/);
+    assert.match(json.betrieb.auffaellig[0], /offenen Vorgänge ist unvollständig/);
+    const r = await agent('lagebild', { rolle });
+    erwarte(r, 0, /\nPause:\s+UNBEKANNT/);
+    assert.match(r.stdout, /\nUnvollständig:\s+offene Vorgänge/);
+    assert.match(r.stdout, /REIHENFOLGE[^\n]*\n 1\. [^\n]*neu laden[^\n]*(\n\n|\n$)/, 'der einzige Schritt');
+    assert.doesNotMatch(r.stdout, /[Nn]ichts zu tun|Auffällig: nichts|\(E-012\): Wartezeit/);
+  }
+  return lage;
+}
+
+test('Offene Vorgänge, Seite 2 fällt aus: Seite 1 bleibt sichtbar, jede Rolle soll erst neu laden', () => mitWelt(async ({ a, agent }) => {
+  const w = vieleOffene(a, { pause: true }), heile = offeneSeiteFaelltAus(a, 2);
+  const lage = await erwarteNeuLaden(agent, /^offene Vorgänge nicht vollständig lesbar \(100 gelesen, HTTP 503\)$/);
+  assert.ok(lage.issues.some(i => i.nummer === w.aufgabe), 'die Aufgabe der ersten Seite');
+  assert.equal(lage.prs.find(p => p.nummer === w.fremd.nummer).fremdKommentar, 'fremder');
+  assert.equal(lage.issues.length + lage.prs.length, 100);
+  // Die alte Idee steht auf der fehlenden Seite. Sie ist offen und darf nicht als geschlossen gelten.
+  assert.deepEqual(lage.nachfragen.map(n => [n.nummer, n.geschlossen]), [[w.idee, false], [w.zu, true]]);
+  const text = (await agent('lagebild --rolle leitung')).stdout;
+  assert.match(text, new RegExp('#' + w.idee + ' Alte Idee[^\\n]*← wartet auf Antwort'));
+  assert.match(text, new RegExp('#' + w.zu + ' Erledigt[^\\n]*← Nachfrage in geschlossenem Vorgang'));
+  // lauf start fragt die Pause selbst ab und findet sie auch jetzt.
+  erwarte(await agent('lauf start'), 4, new RegExp('PAUSE: Issue #' + w.not));
+  assert.deepEqual(schreibend(a), [], 'nichts geschrieben');
+  // Gegenprobe: Neu geladen zeigt das Lagebild die Pause.
+  heile();
+  const danach = await lagebildAls(agent, 'leitung');
+  assert.equal(danach.lage.offeneLuecke, null);
+  assert.deepEqual(danach.empfehlungen.map(e => e.art), ['pause']);
+}));
+
+test('Offene Vorgänge, Seite 2 fällt aus: eine sichtbare Pause geht vor', () => mitWelt(async ({ a, agent }) => {
+  const w = vieleOffene(a);
+  offeneSeiteFaelltAus(a, 2);
+  // Ein nachgelesener offener Vorgang der fehlenden Seite zählt dabei mit.
+  a.labelDazu(w.idee, 'pause');
+  const nachgelesen = await lagebildAls(agent, 'umsetzung');
+  assert.deepEqual(nachgelesen.lage.pause.map(p => p.nummer), [w.idee]);
+  assert.deepEqual(nachgelesen.empfehlungen.map(e => e.art), ['pause']);
+  const not = a.setzePause();
+  for (const rolle of ['leitung', 'umsetzung', null]) {
+    const { lage, empfehlungen } = await lagebildAls(agent, rolle);
+    assert.ok(lage.offeneLuecke);
+    assert.deepEqual(empfehlungen.map(e => e.art), ['pause']);
+  }
+  erwarte(await agent('lagebild --rolle leitung'), 0, new RegExp('\\nPause:\\s+JA \\(#' + not + '\\)'));
+}));
+
+test('Offene Vorgänge, schon Seite 1 fällt aus: keine leere Lage, sondern dieselbe Aufforderung', () => mitWelt(async ({ a, agent }) => {
+  const w = vieleOffene(a);
+  offeneSeiteFaelltAus(a, 1);
+  const lage = await erwarteNeuLaden(agent, /^offene Vorgänge nicht lesbar \(HTTP 503\)$/);
+  assert.deepEqual([lage.issues, lage.prs], [[], []]);
+  assert.deepEqual(lage.nachfragen.map(n => [n.nummer, n.geschlossen]), [[w.idee, false], [w.zu, true]]);
+  assert.deepEqual(schreibend(a), []);
+}));
+
+test('Offene Vorgänge, an der Seitengrenze abgeschnitten: dieselbe Aufforderung, kein verkürzter Merge', () => mitWelt(async ({ a, agent }) => {
+  const w = vieleOffene(a, { anzahl: 1000 });
+  const lage = await erwarteNeuLaden(agent, /^offene Vorgänge abgeschnitten$/);
+  assert.ok(lage.issues.some(i => i.nummer === w.aufgabe));
+  erwarte(await agent(['pr', 'mergen', w.pr.nummer, '--selbst']), 1, /letzter Beitrag unbekannt/);
+  assert.deepEqual(a.merges, []);
+}));
+
+test('pr mergen, E-012: Fehlt eine Seite der offenen Vorgänge, gilt keine Abwesenheit und nichts wird gemergt', () => mitWelt(async ({ a, agent }) => {
+  const { pr } = vieleOffene(a);
+  for (const nummer of [1, 2]) {
+    const heile = offeneSeiteFaelltAus(a, nummer);
+    erwarte(await agent(['pr', 'mergen', pr.nummer, '--selbst']), 1, /letzter Beitrag unbekannt/);
+    heile();
+  }
+  assert.deepEqual(a.merges, []);
+  assert.deepEqual(schreibend(a), []);
+  // Gegenprobe: Mit vollständiger Liste ist derselbe Merge zulässig.
+  erwarte(await agent(['pr', 'mergen', pr.nummer, '--selbst']), 0, /ChatGPT seit 5 h ohne Beitrag/);
+}));
+
 // ---------- Logbuch ----------
 test('notiz: scheitert der Merge einmal, versucht das Werkzeug es neu und hinterlässt keinen Zweig', () => mitWelt(async ({ a, agent }) => {
   a.naechsterMergeSchlaegtFehl(405);

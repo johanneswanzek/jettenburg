@@ -354,6 +354,7 @@ function betrieb(lage, konfig) {
   // Stunden seit dem letzten Puls eines Laufs. Infinity: noch nie. undefined: unbekannt, auch wenn sich das Status-Issue nicht lesen ließ.
   const pulsAlter = (ki, r) => { const e = lage.status?.[ki]?.[r]; if (!e || e.unbekannt) return undefined; const p = Date.parse(e.status?.puls || ''); return Number.isFinite(p) ? (jetzt - p) / 3600000 : Infinity; };
   const auffaellig = [], zeilen = [];
+  if (lage.offeneLuecke) auffaellig.push('Die Liste der offenen Vorgänge ist unvollständig. Zahlen dazu sind Mindestwerte.');
 
   const laeufe = Object.entries(lage.status || {}).flatMap(([ki, je]) => Object.keys(je || {}).filter(r => konfig.rollen[r]).map(r => {
     const alter = pulsAlter(ki, r);
@@ -412,8 +413,8 @@ function betrieb(lage, konfig) {
 
 // Welche Arten von Empfehlungen gehören zu welcher Rolle? Die Reihenfolge ergibt sich aus empfehlungen().
 const ROLLEN_ARTEN = {
-  leitung: ['pause', 'main-rot', 'eigentuemer', 'einordnen', 'review', 'nachpruefung', 'selbst-merge', 'ausarbeiten', 'planen', 'standort', 'ziele', 'leerlauf'],
-  umsetzung: ['pause', 'main-rot', 'pr-rot', 'nachbessern', 'anmelden', 'fortsetzen', 'wip', 'paket', 'leerlauf']
+  leitung: ['pause', 'neu-laden', 'main-rot', 'eigentuemer', 'einordnen', 'review', 'nachpruefung', 'selbst-merge', 'ausarbeiten', 'planen', 'standort', 'ziele', 'leerlauf'],
+  umsetzung: ['pause', 'neu-laden', 'main-rot', 'pr-rot', 'nachbessern', 'anmelden', 'fortsetzen', 'wip', 'paket', 'leerlauf']
 };
 const LEERLAUF = {
   leitung: 'Nichts zu tun. Lauf ohne Notiz beenden.',
@@ -426,6 +427,12 @@ function empfehlungen(lage, ich, konfig, rolle) {
   const du = andere(ich, konfig), liste = [], dazu = (art, text, ziel) => liste.push({ art, text, ziel: ziel ?? null });
   if (lage.pause.length) {
     dazu('pause', 'PAUSE aktiv (Issue ' + lage.pause.map(p => '#' + p.nummer).join(', ') + '). Nichts ändern, Lauf sofort beenden.');
+    return liste;
+  }
+  // Auf einer fehlenden Seite können eine Pause, ein Stopp oder ein Auftrag des Eigentümers stehen. Bis das klar ist, gibt es keinen anderen Schritt.
+  if (lage.offeneLuecke) {
+    dazu('neu-laden', 'Die Liste der offenen Vorgänge ist unvollständig: ' + lage.offeneLuecke + '. Eine Pause, ein Stopp oder ein Auftrag des Eigentümers kann fehlen. ' +
+      'Zuerst das Lagebild neu laden: `node tools/agent.js lagebild`. Vorher nichts ändern und nichts mergen. Bleibt die Lücke, Lauf beenden und nicht neu anstoßen.');
     return liste;
   }
   if (lage.main.ci === 'rot') dazu('main-rot', {

@@ -231,7 +231,8 @@ const liesLogbuch = () => still(async () => Buffer.from((await api('GET', R + '/
 // Was sich nicht lesen lässt oder an der Seitengrenze endet, bevor es bis `seit` zurückreicht, steht in luecken. Dann ist jede Stille
 // unbekannt (null), die gelesenen Beiträge bleiben nutzbar. Es zählt nur, was das Konto des Eigentümers schrieb (beide KIs nutzen es),
 // das Logbuch nur von main: Ein älterer Arbeitsbaum würde eine Abwesenheit vortäuschen.
-async function sammleBeitraege(offene) {
+// ausfall: Weshalb die Liste der offenen Vorgänge abbrach. offeneLuecke nennt diese Lücke eigens, denn dort kann auch eine Pause fehlen.
+async function sammleBeitraege(offene, ausfall = null) {
   const seit = Date.now() - (konfig.abwesenheit?.stunden || 0) * 3600000, luecken = [], beitraege = [];
   const lies = async (was, pfad, seiten, aeltestes = () => null) => {
     const liste = [];
@@ -239,7 +240,9 @@ async function sammleBeitraege(offene) {
     if (liste.length >= seiten * 100 && !(Date.parse(aeltestes(liste)) <= seit)) luecken.push(was + ' abgeschnitten');
     return liste;
   };
-  if (offene.length >= 1000) luecken.push('offene Vorgänge abgeschnitten');
+  const offeneLuecke = ausfall ? 'offene Vorgänge ' + (offene.length ? 'nicht vollständig lesbar (' + offene.length + ' gelesen, ' : 'nicht lesbar (') + ausfall + ')'
+    : offene.length >= 1000 ? 'offene Vorgänge abgeschnitten' : null;
+  if (offeneLuecke) luecken.push(offeneLuecke);
   const geschlossene = await lies('geschlossene Vorgänge', '/issues?state=closed&since=' + new Date(seit).toISOString(), 3);
   for (const k of await lies('Kommentare', '/issues/comments?sort=created&direction=desc', 3, l => l.at(-1).created_at))
     beitraege.push({ nummer: Number(k.issue_url.split('/').pop()), zeit: k.created_at, login: k.user.login, text: k.body });
@@ -254,16 +257,19 @@ async function sammleBeitraege(offene) {
   if (!logbuch?.trim()) luecken.push('Logbuch auf main nicht lesbar');
   const eigene = luecken.length ? null : beitraege.filter(b => b.login === konfig.eigentuemer);
   for (const [ki, { name }] of Object.entries(konfig.kis)) stille[ki] = L.stilleStunden({ logbuch, name, ki, beitraege: eigene, jetzt });
-  return { beitraege, logbuch, stille, luecken };
+  return { beitraege, logbuch, stille, luecken, offeneLuecke };
 }
 
 async function sammleLage() {
   const jetzt = Date.now(), seit = zeit => (jetzt - Date.parse(zeit)) / 3600000, eigner = konfig.eigentuemer;
-  const offene = await alle(R + '/issues?state=open');
-  const { beitraege, logbuch: aufMain, stille, luecken: beitragsLuecken } = await sammleBeitraege(offene);
+  // Bricht die Liste ab, bleiben die gelesenen Seiten. Der Grund steht dabei: Ein fehlender Zugang sähe sonst aus wie eine Störung.
+  const offene = [];
+  let ausfall = null;
+  try { await alle(R + '/issues?state=open', 10, offene); } catch (fehler) { ausfall = fehler.status ? 'HTTP ' + fehler.status : fehler.message.split('\n')[0].slice(0, 200); }
+  const { beitraege, logbuch: aufMain, stille, luecken: beitragsLuecken, offeneLuecke } = await sammleBeitraege(offene, ausfall);
   const gespraech = L.gespraeche(beitraege, eigner), ohne = { kiHatGeantwortet: false, eigentuemerWartet: false, fremd: null };
 
-  const lage = { jetzt, pause: [], status: {}, main: { ci: 'keine' }, prs: [], issues: [], nachfragen: [], nachpruefung: [], extern: [], zieleAlterTage: null, standort: {}, logbuch: [], stille, beitragsLuecken };
+  const lage = { jetzt, pause: [], status: {}, main: { ci: 'keine' }, prs: [], issues: [], nachfragen: [], nachpruefung: [], extern: [], zieleAlterTage: null, standort: {}, logbuch: [], stille, beitragsLuecken, offeneLuecke };
   for (const e of offene) {
     const labels = e.labels.map(l => l.name), g = gespraech.get(e.number) || ohne;
     if (labels.includes('pause')) lage.pause.push({ nummer: e.number, titel: e.title });
@@ -293,10 +299,14 @@ async function sammleLage() {
     if (basis.extern || basis.fremdKommentar) lage.extern.push(basis);
   }
   // Schreibt der Eigentümer in ein bereits geschlossenes Issue oder einen gemergten PR, geht das nicht unter.
+  // Fehlt der Vorgang nur in einer unvollständigen Liste, ist er noch offen und kann selbst die Pause sein.
   const offen = new Set(offene.map(e => e.number));
   for (const [nummer, g] of [...gespraech].filter(([n, g]) => !offen.has(n) && g.eigentuemerWartet && jetzt - g.eigentuemer < 30 * 86400000).slice(0, 5)) {
     const e = await still(() => api('GET', R + '/issues/' + nummer));
-    if (e && !e.labels.some(l => l.name === 'ki-status')) lage.nachfragen.push({ nummer, titel: e.title, labels: e.labels.map(l => l.name), extern: false, geschlossen: true, wartetAufAntwort: true });
+    if (!e || e.labels.some(l => l.name === 'ki-status')) continue;
+    const labels = e.labels.map(l => l.name), geschlossen = e.state !== 'open';
+    if (!geschlossen && labels.includes('pause')) lage.pause.push({ nummer, titel: e.title });
+    lage.nachfragen.push({ nummer, titel: e.title, labels, extern: !geschlossen && e.user.login !== eigner, geschlossen, wartetAufAntwort: true });
   }
   // Je KI und Rolle eine Sperre. Ließ sie sich nicht lesen, ist ihr Zustand unbekannt. Das ist nicht dasselbe wie „noch nie ein Puls“.
   for (const ki of Object.keys(konfig.kis)) {
@@ -338,12 +348,12 @@ async function lagebild(ki, r) {
   const zeile = (titel, werte) => console.log((titel + ':').padEnd(18) + (werte.length ? werte.join('\n' + ' '.repeat(18)) : '–'));
   const kurz = e => '#' + e.nummer + ' ' + e.titel.slice(0, 70) + (e.labels.length ? '  [' + e.labels.filter(l => !/^(ki|bereich):/.test(l) || l.startsWith('ki:')).join(' ') + ']' : '');
   console.log('LAGEBILD ' + konfig.repo + ' · ' + L.zeitstempel(new Date(lage.jetzt)) + ' · ich = ' + name(ki) + (r ? ' · Rolle ' + rollenName(r) : ''));
-  zeile('Pause', lage.pause.map(p => 'JA (#' + p.nummer + ')'));
+  zeile('Pause', !lage.pause.length && lage.offeneLuecke ? ['UNBEKANNT, die Liste der offenen Vorgänge ist unvollständig'] : lage.pause.map(p => 'JA (#' + p.nummer + ')'));
   zeile('Läufe', Object.entries(lage.status).flatMap(([k, je]) => Object.entries(je).map(([rr, s]) => name(k) + ' ' + rollenName(rr) + ': ' + (s.unbekannt ? 'unbekannt' : s.zustand) +
     (s.status?.puls ? ' (Puls vor ' + L.stunden((lage.jetzt - Date.parse(s.status.puls)) / 3600000) + (s.status.paket ? ', Paket #' + s.status.paket : '') + ')' : ''))));
   const weg = Object.entries(lage.stille).filter(([, h]) => L.abwesend(h, konfig)).map(([k, h]) => L.ohneBeitrag(name(k), h) + ' (E-012)');
   if (weg.length) zeile('Abwesend', weg);
-  if (lage.beitragsLuecken.length) zeile('Unvollständig', [lage.beitragsLuecken.join(', ') + '. Nachrichten können fehlen, Abwesenheit (E-012) unbekannt']);
+  if (lage.beitragsLuecken.length) zeile('Unvollständig', [lage.beitragsLuecken.join(', ') + '. ' + (lage.offeneLuecke ? 'Vorgänge und ' : '') + 'Nachrichten können fehlen, Abwesenheit (E-012) unbekannt']);
   zeile('main', ['CI ' + lage.main.ci]);
   zeile('Eigentümer', [...lage.issues, ...lage.prs, ...lage.nachfragen].filter(e => e.wartetAufAntwort).map(e => kurz(e) + (e.geschlossen ? '  ← Nachfrage in geschlossenem Vorgang' : e.extern ? '  ← Kommentar des Eigentümers in fremdem Vorgang' : '  ← wartet auf Antwort')));
   zeile('Meine PRs', lage.prs.filter(p => p.ki === ki).map(p => kurz(p) + '  CI ' + p.ci + ', seit ' + L.stunden(p.reviewSeitStunden) + (p.mergebar === 'dirty' ? ', KONFLIKT mit main' : '')));
