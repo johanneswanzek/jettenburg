@@ -57,9 +57,13 @@ test('Fassaden-Bausteine stehen vor ihren Nutzern und enden mit einem Zeilenumbr
   const platz = name => skripte.indexOf(name);
   assert.ok(platz('src/fassade.js') >= 0, 'fassade.js ist eingebunden');
   for (const nutzer of ['src/ort.js', 'src/siedlung.js']) assert.ok(platz('src/fassade.js') < platz(nutzer), 'fassade.js vor ' + nutzer);
-  const bausteine = vm.runInNewContext(lies('src/fassade.js') + '\n;({ FASSADE, BLEIGLAS })');
   // Ohne Umbruch klebt die nächste #define-Zeile an der letzten Klammer, und der Shader übersetzt nicht.
-  for (const [name, glsl] of Object.entries(bausteine)) assert.ok(glsl.endsWith('\n'), name + ' endet ohne Zeilenumbruch');
+  for (const small of [false, true]) {
+    const bausteine = vm.runInNewContext(lies('src/fassade.js') + '\n;({ FASSADE, BLEIGLAS })', { small });
+    for (const [name, glsl] of Object.entries(bausteine)) assert.ok(glsl.endsWith('\n'), name + ' endet ohne Zeilenumbruch');
+    // Aus Ableitungen der Weltkoordinaten bestimmt, zerfallen die Laufspuren an Häusern weit weg vom Ursprung in Rauschen.
+    assert.doesNotMatch(bausteine.FASSADE.replace(/\/\/.*/g, ''), /dFd[xy]/, 'verwittert() bekommt die Wandnormale aus der Geometrie');
+  }
 });
 
 test('Jede Datendatei hat einen dokumentierten Erzeuger in der Werkstatt', () => {

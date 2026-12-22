@@ -18,21 +18,22 @@ function scan(id,repeat,gain=1,n=.72,grain=false){
  let mat=new T.MeshStandardMaterial({color:C(0xffffff).multiplyScalar(gain),map:tex(key),normalMap:tex(key+'_n',true),roughnessMap:packed,normalScale:new T.Vector2(n,n),roughness:1});
  mat.customProgramCacheKey=()=>key;
  mat.onBeforeCompile=s=>{
-  s.vertexShader='varying vec3 localPoint;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+  s.vertexShader='varying vec3 localPoint,wandNormale;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
   #ifdef USE_INSTANCING
    localPoint=(instanceMatrix*vec4(position,1.)).xyz;
    vec3 sides=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+   wandNormale=mat3(instanceMatrix)*(normal/(sides*sides));
    vec2 len=abs(normal.x)>.88?sides.zy:(abs(normal.y)>.88?sides.xz:sides.xy);
    vec2 realuv=len*uv;
    ${grain?'if(len.x>len.y*1.6)realuv=realuv.yx;':''}
    vMapUv=realuv/${repeat.toFixed(3)}+instanceMatrix[3].xz*vec2(.397,.253);
    vNormalMapUv=vMapUv;vRoughnessMapUv=vMapUv;
   #endif`);
-  s.fragmentShader='varying vec3 localPoint;\n'+FASSADE+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  s.fragmentShader='varying vec3 localPoint,wandNormale;\n'+FASSADE+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
    diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);
    roughnessFactor=clamp(roughnessFactor,.41,1.);
    ${['plastered_wall_04','sandstone_blocks_04','grey_plaster_02'].includes(id)?`
-    diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint);
+    diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint,wandNormale);
    `:''}`)
  };return mat
 }
@@ -41,18 +42,19 @@ const whitewash=0xfff9eb,ashlar=0xe6d6c3,oxblood=0xda6e64,walnut=0x886354,bottle
 const panes=new T.MeshStandardMaterial({roughness:.22,metalness:.18});
 panes.onBeforeCompile=s=>{
  s.uniforms.reflection={value:sky.material.map};s.uniforms.spiegelToenung=spiegelToenung;
- s.vertexShader='varying vec2 scheibe;varying vec3 scheibenOrt;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-  scheibe=position.xy*vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));scheibenOrt=instanceMatrix[3].xyz;`);
- s.fragmentShader='varying vec2 scheibe;varying vec3 scheibenOrt;uniform sampler2D reflection;uniform vec3 spiegelToenung;\n'+FASSADE+BLEIGLAS+s.fragmentShader.replace('#include <opaque_fragment>',`
+ s.vertexShader='varying vec2 scheibe;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  // Lage entlang der eigenen Wand, sonst trügen Wände längs der z-Achse überall dieselben Rauten.
+  scheibe=position.xy*vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz))+vec2(dot(instanceMatrix[3].xyz,normalize(instanceMatrix[0].xyz)),instanceMatrix[3].y);`);
+ s.fragmentShader='varying vec2 scheibe;uniform sampler2D reflection;uniform vec3 spiegelToenung;\n'+FASSADE+BLEIGLAS+s.fragmentShader.replace('#include <opaque_fragment>',`
   // Jede Raute sitzt etwas schief im Blei und spiegelt deshalb einen anderen Fleck Himmel.
-  vec4 g=bleiglas(scheibe+scheibenOrt.xy);
+  vec4 g=bleiglas(scheibe);
   vec3 krumm=normalize(normal+vec3(g.y-.5,g.z-.5,0.)*.34);
   vec3 refl=inverseTransformDirection(reflect(-normalize(vViewPosition),krumm),viewMatrix);
   vec2 uvSky=vec2(atan(refl.z,refl.x)*.159155+.12,clamp(.507+refl.y*.42,.462,.98));
   float fres=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
   vec3 himmel=textureLod(reflection,uvSky,4.).rgb*spiegelToenung;
-  vec3 glas=mix(vec3(.030,.036,.026),vec3(.075,.078,.048),g.w)+himmel*vec3(.80,.88,.78)*(.03+.17*g.y*g.y*smoothstep(-.1,.4,refl.y)+.22*fres);
-  outgoingLight=mix(glas,vec3(.045,.044,.040)+outgoingLight*.10,g.x);
+  vec3 glas=mix(vec3(.030,.036,.026),vec3(.075,.078,.048),g.w)+himmel*vec3(.80,.88,.78)*(.03+.17*g.y*g.y*smoothstep(-.1,.4,refl.y)+.22*fres)+min(outgoingLight*.05,vec3(.3));
+  outgoingLight=mix(glas,vec3(.045,.044,.040)+min(outgoingLight*.10,vec3(.05)),g.x);
   #include <opaque_fragment>`)
 };
 
