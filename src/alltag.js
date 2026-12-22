@@ -39,7 +39,7 @@ function plot(){
  g.fillRect(20,545,k*(large?100:25),3);g.fillRect(20,539,3,9);g.fillRect(20+k*(large?100:25),539,3,9);g.fillText(large?'100 m':'25 m',67,534);
  $('zoomPlan').textContent=large?'Umgebung zeigen':'Ganzes Dorf';
  for(const button of $('visits').children)button.classList.toggle('goalVisit',button.textContent===target().name);
- $('route').textContent=stage===finale?'Alle vier Aufträge erfüllt. Erkunde das Dorf.':'Du bist der blaue Pfeil. Dein Ziel ist '+target().name+' · '+Math.round(direction().d)+' m.'
+ $('route').textContent=stage===finale?ABSCHLUSS+'. Erkunde das Dorf.':'Du bist der blaue Pfeil. Dein Ziel ist '+target().name+' · '+Math.round(direction().d)+' m.'
 }
 function waterAt(x,z){
  let closest=[-41,-21,dist(x+41,z+21)];
