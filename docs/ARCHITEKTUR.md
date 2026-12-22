@@ -37,7 +37,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `alltag.js` | Dorfplan, Wasser, Wirtshaus, Waschtag, Handwerk, Schwalben | `plot` `waterAt` `wirtschaft` |
 | `griffe.js` · `schritte.js` | Hände für Nahaufnahmen, Kleidung am Skelett, Gangarten | `anziehen` `belebt` |
 | `bewohner.js` | Passanten und Kinder ohne Sprechrolle | `mehrLeben` `belebeDorf` `passantImWeg` |
-| `auftragsdaten.js` | Die Aufträge als Tabelle und die Gesprächsregel als reine Funktion ohne DOM | `AUFTRAEGE` `STUFEN` `PLAUDERN` `gespraechsSchritt` |
+| `auftragsdaten.js` | Die Aufträge als Tabelle und die Gesprächsregel als reine Funktion ohne DOM | `AUFTRAEGE` `STUFEN` `PLAUDERN` `gespraechsSchritt` `folgeErreicht` |
 | `auftrag.js` | Auftragssystem, Hinweisrolle, Minikarte | `chapters` `questPeople` `errands` `questGoal` `interactSite` |
 | `gruen.js` · `wegweiser.js` | Baumkronen, Wegweiser an Kreuzungen | `begruenen` `wegweiser` |
 | `tagwerk.js` | Werkzeuge und Werkstücke, Wegfindung der Bewohner | `bereiteWege` `weg` `beiseite` |
@@ -96,6 +96,8 @@ Der Fortschritt ist eine Zahl: `stage` von 0 bis `finale`. Je Stufe gibt es entw
 
 So greift es ineinander: Welche Person in welcher Stufe welche Zeile spricht und welche Stufe folgt, steht in der Tabelle `AUFTRAEGE` in `src/auftragsdaten.js`. `gespraechsSchritt()` entscheidet daraus, `use()` in `spiel.js` spricht die Zeile und merkt die nächste Stufe vor. `auftrag.js` leitet `chapters`, `questPeople`, `finale` und `D.tasks` aus der Tabelle ab. `fulfill()` in `regie.js` schaltet nach dem Gespräch weiter. `interactSite()` in `auftrag.js` erledigt Stationen. `questNotice()` zeigt die Hinweisrolle.
 
+Eine Stufe kann mit `folge` einen Schlüssel tragen: `folgeErreicht(stage,schluessel)` sagt, ob sie abgeschlossen ist und die Welt sich deshalb ändert, heute der Platz am Wirtstisch (`'wirtstisch'`). Ein Ziel in `near` darf statt einer Station eine eigene Funktion `tue` mitbringen, die `use()` aufruft: So setzt `hinsetzen()` den Zustand `sitz`, mit dem `move()` nur die Kamera auf die Bank führt, während die Spielfigur davor stehen bleibt.
+
 **Bekannte Schulden**, jeweils als Issue erfasst:
 
 - Gespräche laufen aus der Tabelle, Stationen (`errands`) und Lohntexte (`questNotice()`) noch nicht (Ziel Z-3).
@@ -153,11 +155,11 @@ Der Fortschritt liegt im `localStorage` des Browsers unter dem Schlüssel `jette
 
 Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg` (`src/schnittstelle.js`) ins Spiel, nie über dessen globale Namen. Die Schnittstelle ist nur für Tests und Werkzeuge da, liest die Namen erst beim Aufruf und liefert, mit Ausnahme von `tonspuren()` und `standWelt()` (Verweise für Aufrufe in der Seite), einfache Daten. Ein statischer Test in `tests/static/struktur.test.js` meldet jeden direkten Zugriff. Mehr dazu in [TESTEN.md](TESTEN.md). Die Funktionen:
 
-- `zustand()`: flacher Überblick (Stufe, Gespräch, Kamerafahrt, Kapitel, Ort und Blick, Spielzeit, stumm, Hinweis, Stationen, Schlusstext).
+- `zustand()`: flacher Überblick (Stufe, Gespräch, Kamerafahrt, Kapitel, Ort und Blick, Spielzeit, stumm, Hinweis, Stationen, Schlusstext, ob der Spieler am Wirtstisch sitzt, Höhe der Kamera über dem Boden).
 - `versetze({x,z,yaw,pitch})`: setzt die übergebenen Felder der Spielfigur. `spule(s)`: lässt Spielzeit verstreichen.
 - `personen()`: Name und Ort der Bewohner. `nah()`: das aktuelle Gegenüber oder `null`. `gegenueber(i)`: ob Person `i` das Gegenüber ist.
 - `stelleVorPerson(i)`, `stelleVorStation()`: stellen die Figur vor eine Person oder die nächste offene Station. `offeneStationen()`, `stationBereit()`: Stand der Stationen.
-- `benutze()`: wie die Aktionstaste. `ueberspringe()`: beendet Vertonung und Kamerafahrt. `gespraech()`: Gesprächsstand.
+- `benutze()`: wie die Aktionstaste. `ueberspringe()`: beendet Vertonung und Kamerafahrt. `gespraech()`: Gesprächsstand. `bankTon()`: wie oft die Bank geknarrt hat. `steheFest()`: ob die Spielfigur in einem Hindernis steht.
 - `auftraege()`: Aufgabentexte, Personen, Kapitel und Stationen je Stufe. `stationenSichtbar()`: Sichtbarkeit der Werkstücke.
 - `erreichbar()`: Flutfüllung vom Startpunkt aus. Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.
 - `orte()`: Sehenswürdigkeiten mit Ort und Hindernis-Prüfung. `besuche(i)`: springt zu einem Ort. `foto(an)`: Fotomodus. `statistik()`: ob Statisten angelegt sind.

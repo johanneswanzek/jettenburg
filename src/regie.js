@@ -4,7 +4,7 @@ const still=matchMedia('(prefers-reduced-motion: reduce)');
 const flatFov=()=>cam.aspect<.88?84:65;
 const cameraFocus={value:0};
 function startFilm(v){
- clearInput();
+ clearInput();sitz=null;
  $('questScroll')?.remove();
  document.body.classList.add('cinema');
  const p=v.root.position;
