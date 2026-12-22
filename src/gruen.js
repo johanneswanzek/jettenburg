@@ -10,7 +10,7 @@ function begruenen(){
    for(const [matrix,color] of batch.data){
     const e=matrix.elements;
     const sunlit=sin(e[12]*.48+e[14]*.24)*.5+.5;
-    color.r*=.96+sunlit*.26;color.g*=1.08;color.b*=1.1;
+    color.r*=.88+sunlit*.22;color.g*=1.08;color.b*=1.1;
    }
   }
   if(batch.geo===assets.baum[0][0])for(const [matrix] of batch.data){
