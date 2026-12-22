@@ -1,6 +1,7 @@
 'use strict';
 // Das Ballspiel der Kinder am Dorfbrunnen mit dem Spieler: Pass zurück, liegen lassen, weggehen, im Weg stehen, Vorrang des Auftragsziels.
-// Ein Browser, eine Seite. Die Prüfungen bauen aufeinander auf. Kleines Fenster und niedrige Qualität halten die Bildzeit niedrig.
+// Ein Browser, eine Seite. Die Prüfungen bauen aufeinander auf. Wartezeiten rechnet warte() in Schritten vor,
+// ohne zu zeichnen: Im CI dauert ein Bild bis zu einer Sekunde. Nur was die Anzeige braucht, wartet mit warteBild() auf echte Bilder.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { oeffneSpiel } = require('./harness.js');
@@ -14,8 +15,10 @@ before(async () => {
   await spiel.page.evaluate(orte => {
     const brunnen = () => jettenburg.kinder().find(g => g.spiel === 'Ball');
     window.probe = { brunnen, bilder: [] };
-    // Zeichnet jedes Bild auf. Daran zeigen sich Sprünge und ein schwebender Ball, die zwischen zwei Abfragen verschwänden.
-    const f = () => { const { t } = jettenburg.zustand(), b = brunnen(); window.probe.bilder.push({ t, mit: b.mit, runden: b.runden, ball: b.ball, hoehe: b.ball[1] - .122 - b.boden, kinder: b.kinder }); requestAnimationFrame(f); };
+    // Zeichnet jedes Bild und jeden Schritt auf. Daran zeigen sich Sprünge und ein schwebender Ball, die zwischen zwei Abfragen verschwänden.
+    const merke = () => { const { t } = jettenburg.zustand(), b = brunnen(); window.probe.bilder.push({ t, mit: b.mit, runden: b.runden, ball: b.ball, hoehe: b.ball[1] - .122 - b.boden, kinder: b.kinder }); };
+    window.probe.schritt = () => { jettenburg.rechne(.05); merke(); };
+    const f = () => { merke(); requestAnimationFrame(f); };
     f();
     // Standplätze am Rand, aus der Lage der Kinder berechnet: neben der Bahn, näher an dem Kind, das einlädt.
     window.probe.raender = i => {
@@ -31,7 +34,13 @@ before(async () => {
 after(async () => { await spiel?.schliessen(); });
 
 const ballspiel = () => spiel.page.evaluate(() => jettenburg.kinder().find(g => g.spiel === 'Ball'));
-const warte = (f, arg) => spiel.page.waitForFunction(f, arg, ZEIT).then(h => h.jsonValue());
+const warteBild = (f, arg) => spiel.page.waitForFunction(f, arg, ZEIT).then(h => h.jsonValue());
+// Rechnet Spieluhr und Treiben in Schritten von .05 s weiter, bis f etwas liefert.
+const warte = (f, arg) => spiel.page.evaluate(([quelle, wert]) => {
+  const pruefe = (0, eval)('(' + quelle + ')');
+  for (let k = 0; k < 3600; k++) { const ergebnis = pruefe(wert); if (ergebnis) return ergebnis; window.probe.schritt(); }
+  throw new Error('nach 180 s Spielzeit nicht eingetreten: ' + quelle + ' ' + JSON.stringify(window.probe.brunnen()));
+}, [String(f), arg]);
 const wartetAuf = mit => warte(m => { const b = window.probe.brunnen(); return b.mit === m && b; }, mit);
 // Wartet, bis die Kinder wieder allein spielen, und tritt im selben Bild beiseite. Sonst käme womöglich gleich die nächste Einladung.
 const zuZweit = () => warte(p => {
@@ -71,7 +80,7 @@ async function lassDichEinladen({ bleib = false, orte = null } = {}) {
 // Sieht das Kind an, bis die Taste den Pass zu ihm anbietet.
 const zieleAuf = async i => {
   const { kinder } = await ballspiel(), name = kinder[i].name.split(' ')[0];
-  await warte(([k, aktion]) => {
+  await warteBild(([k, aktion]) => {
     if (jettenburg.nah()?.aktion === aktion) return true;
     const o = window.probe.brunnen().kinder[k], { x, z } = jettenburg.zustand();
     jettenburg.versetze({ yaw: Math.atan2(o.x - x, z - o.z) });
@@ -122,6 +131,25 @@ test('nach zwei Pässen lädt Trine ein. Bleibt der Ball liegen, holt ihn Hänsc
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
 
+test('hinter Trine liegen gelassen, versperren sich die Kinder auf dem Heimweg nicht den Weg', async () => {
+  assert.ok((await ballspiel()).zusammen > 1, 'Trine lädt ein');
+  // Trine macht hier Platz und Hänschen kommt bis zu ihr. Danach wollen beide aneinander vorbei nach Hause.
+  const [p, o] = plaetze, d = abstand(p, o), u = { x: (o.x - p.x) / d, z: (o.z - p.z) / d };
+  const orte = [[1.29, .05], [1.29, -.05], [1.6, .1], [1.6, -.1]].map(([weit, quer]) => {
+    const x = p.x - u.x * weit + u.z * quer, z = p.z - u.z * weit - u.x * quer;
+    return { x, z, yaw: Math.atan2(p.x - x, z - p.z), pitch: -.2 };
+  });
+  for (let k = 0; k < 2; k++) {
+    await lassDichEinladen({ orte: orte.slice(2 * k) });
+    // Weiter als 3 m vom Ball, näher als 8 m bei Hänschen und mit Blick auf Trine: So setzt sich nichts von selbst zurück.
+    const fort = { x: p.x - u.x * 1.3 + u.z * 3.2, z: p.z - u.z * 1.3 - u.x * 3.2 };
+    await spiel.page.evaluate(ort => jettenburg.versetze(ort), { ...fort, yaw: Math.atan2(p.x - fort.x, fort.z - p.z) });
+    await wartetAuf('holen');
+    aufPlaetzen(await zuZweit());
+  }
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});
+
 test('weggehen beendet das Warten. Im Weg stehen hält Hänschen auf, bis der Spieler wegschaut', async () => {
   const { page } = spiel, { ball } = await lassDichEinladen(), { t } = await spiel.zustand();
   const hans = plaetze[HAENSCHEN], weite = Math.hypot(hans.x - ball[0], hans.z - ball[2]);
@@ -162,33 +190,12 @@ test('Ball und Kinder springen nie, am Boden berührt der Ball die Erde', async 
   }
 });
 
-// Nach der Prüfung der Bilder: belebe() rechnet ohne Bilder weiter, das sähe dort wie ein Sprung aus.
-test('hinter Trine liegen gelassen, versperren sich die Kinder auf dem Heimweg nicht den Weg', async () => {
-  assert.ok((await ballspiel()).zusammen > 1, 'Trine lädt ein');
-  // Trine macht hier Platz und Hänschen kommt bis zu ihr. Danach wollen beide aneinander vorbei nach Hause.
-  const [p, o] = plaetze, d = abstand(p, o), u = { x: (o.x - p.x) / d, z: (o.z - p.z) / d };
-  const orte = [[1.29, .05], [1.29, -.05], [1.6, .1], [1.6, -.1]].map(([weit, quer]) => {
-    const x = p.x - u.x * weit + u.z * quer, z = p.z - u.z * weit - u.x * quer;
-    return { x, z, yaw: Math.atan2(p.x - x, z - p.z), pitch: -.2 };
-  });
-  for (let k = 0; k < 2; k++) {
-    await lassDichEinladen({ orte: orte.slice(2 * k) });
-    await spiel.page.evaluate(({ x, z }) => jettenburg.versetze({ x, z }), { x: p.x - u.x * 5.3, z: p.z - u.z * 5.3 });
-    await wartetAuf('holen');
-    const ende = await spiel.page.evaluate(() => { const b = window.probe.brunnen; for (let s = 0; s < 30 && b().mit; s++) jettenburg.belebe(1); return b(); });
-    assert.equal(ende.mit, null, 'nach 30 s spielen sie wieder allein: ' + JSON.stringify(ende.kinder));
-    aufPlaetzen(ende);
-    await zuZweit();
-  }
-  assert.deepEqual(spiel.protokoll.fehler, []);
-});
-
 test('Agnes als Auftragsziel geht in der Blickmitte vor. Ein Kartensprung bricht das Spiel ab', async () => {
   const { page } = spiel;
   assert.equal((await spiel.zustand()).stage, 0, 'Agnes ist das Ziel');
   // Agnes geht ihre Runde. Die Uhr läuft vor, bis sie in der Nähe von Trine stehen bleibt, die inzwischen einlädt.
   await page.evaluate(() => { window.probe.agnes = []; });
-  await warte(p => {
+  await warteBild(p => {
     const orte = window.probe.agnes, a = jettenburg.personen()[0], steht = orte.slice(-3);
     if (steht.length === 3 && steht.every(o => Math.hypot(o.x - a.x, o.z - a.z) < .3) && Math.hypot(a.x - p.x, a.z - p.z) < 2.7) return true;
     orte.push({ x: a.x, z: a.z }); jettenburg.spule(3);
@@ -225,5 +232,9 @@ test('Agnes als Auftragsziel geht in der Blickmitte vor. Ein Kartensprung bricht
   aufPlaetzen(danach);
   assert.ok(zuBall(danach.kinder[HAENSCHEN], danach.ball) < .4, 'Hänschen hat den Ball');
   await warte(r => window.probe.brunnen().runden > r, danach.runden);
+  // „Neu beginnen“ vergisst die gemeinsamen Pässe, danach lädt wieder Hänschen ein.
+  assert.ok(danach.zusammen > 1);
+  await page.evaluate(() => document.getElementById('reset').click());
+  assert.equal((await ballspiel()).zusammen, 0);
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
