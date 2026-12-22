@@ -19,6 +19,8 @@ const nah = (a, b, toleranz) => Math.abs(a - b) <= toleranz;
 const ANFANG = { x: -36, z: -14 };
 const roh = () => spiel.page.evaluate(() => localStorage.getItem(jettenburg.standSchluessel()));
 const knopf = id => spiel.page.evaluate(i => !document.getElementById(i).hidden, id);
+// Die Zeile unter dem Spieltitel, auf dem Titelbild wie im Pausenmenü.
+const kapitel = () => spiel.page.evaluate(() => document.querySelector('.chapter').textContent.trim());
 const stationenImBild = () => spiel.page.evaluate(() => jettenburg.stationenSichtbar());
 // Die Hinweisrolle blendet sich nach gut vier Sekunden selbst aus. Wer nur nachsieht, ob sie gerade da ist, kommt unter
 // SwiftShader leicht zu spät. Deshalb hält ein Beobachter fest, welche Rolle seit seinem Start erschienen ist.
@@ -45,6 +47,7 @@ test('ein beschädigter Eintrag führt zu einem sauberen Neustart', async () => 
   assert.equal(await page.evaluate(() => document.getElementById('label').textContent), 'Dorf betreten');
   assert.equal(await knopf('fresh'), false, 'ohne brauchbaren Spielstand kein „Neu beginnen“');
   assert.equal(await knopf('error'), false);
+  assert.equal(await kapitel(), 'Der erste Laib', 'das Titelbild nennt das erste Kapitel');
   // Was das Spiel über seine Welt weiß, muss zu dem passen, womit tests/unit/spielstand.test.js rechnet.
   assert.deepEqual(await page.evaluate(() => jettenburg.standWelt()), { finale: 10, stationen: { 4: 3, 8: 1, 9: 3 }, grenzen: [-224, 228, -184, 347], wahl: { score: ['Haerten', 'Laute'], quality: ['auto', 'high', 'low'] } });
   await zaehleSchreiben();
@@ -101,10 +104,12 @@ test('Neuladen setzt Stufe, Stationen, Ort, Blick, Auftragsbuch und Einstellunge
   await spiel.pausieren();
   const vorher = await spiel.zustand();
   assert.equal(vorher.stumm, true);
+  assert.equal(await kapitel(), 'Minze am Hollbach', 'das Pausenmenü nennt nach den Stufenwechseln das laufende Kapitel');
 
   await spiel.neuLaden();
   assert.equal(await page.evaluate(() => document.getElementById('label').textContent), 'Weitergehen', 'der Startknopf lädt zum Weitergehen ein');
   assert.equal(await knopf('fresh'), true, '„Neu beginnen“ wird angeboten');
+  assert.equal(await kapitel(), 'Minze am Hollbach', 'das Titelbild nennt das Kapitel des Spielstands');
   // Verglichen wird vor dem Betreten, also genau das, was das Spiel aus dem Speicher gelesen hat.
   const geladen = await spiel.zustand();
   assert.deepEqual({ yaw: geladen.spieler.yaw, pitch: geladen.spieler.pitch }, { yaw: 2.345, pitch: -.21 }, 'Blickrichtung bleibt');
@@ -199,6 +204,7 @@ test('der Abschluss übersteht das Neuladen, „Neu beginnen“ fragt nach und b
   await spiel.neuLaden();
   const ende = await page.evaluate(() => { const z = jettenburg.zustand(); return { stage: z.stage, finale: z.finale, started: z.started }; });
   assert.deepEqual(ende, { stage: ende.finale, finale: ende.finale, started: false });
+  assert.equal(await kapitel(), 'Alle vier Aufträge erfüllt', 'das Titelbild nennt den Abschluss');
   assert.deepEqual(await stationenImBild(), { minze: [false, false, false], becher: [true, true, true] }, 'gepflückt bleibt gepflückt, ausgeschenkt bleibt ausgeschenkt');
   await spiel.betreten();
   await page.waitForFunction(() => document.getElementById('goal').textContent === jettenburg.zustand().aufgabenText);
@@ -225,6 +231,7 @@ test('der Abschluss übersteht das Neuladen, „Neu beginnen“ fragt nach und b
   await page.evaluate(() => { Storage.prototype.setItem = window.echtesSetItem; });
   await spiel.pausieren();
   assert.equal((await spiel.gespeichert()).progress.stage, 1);
+  assert.equal(await kapitel(), 'Der erste Laib', 'nach dem Neubeginn nennt die Pause wieder das erste Kapitel');
 
   // Vom Titelbild aus, bevor das Dorf in dieser Sitzung betreten wurde.
   await spiel.neuLaden();
