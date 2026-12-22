@@ -46,6 +46,7 @@ test('am Handy: betreten, laufen, umsehen, ansprechen', async () => {
   await betrittPerTipp();
   assert.equal(await page.isVisible('#pad'), true, 'der Steuerkreis ist sichtbar');
   assert.equal((await page.evaluate(() => jettenburg.wiese())).gesamt, 12100, 'Büschel der Wiese am Handy');
+  assert.equal((await page.evaluate(() => jettenburg.baeume())).fern, 24530, 'am Handy bleibt jede achte ferne Laubkarte');
 
   const kreis = await page.locator('#pad').boundingBox(), mitte = { x: kreis.x + kreis.width / 2, y: kreis.y + kreis.height / 2 };
   const start = await ort();
