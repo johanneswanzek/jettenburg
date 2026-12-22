@@ -15,7 +15,7 @@ data/formen.js  data/werkstuecke.js   src/details.js
 data/hand.js  data/koepfe.js   src/mimik.js  src/leben.js  src/licht.js
 src/ort.js  src/siedlung.js  src/alltag.js
 data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/bewohner.js
-src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js  src/schnittstelle.js
+src/auftragsdaten.js  src/auftrag.js  src/gruen.js  src/wegweiser.js  src/tagwerk.js  src/regie.js  src/spielstand.js  src/schnittstelle.js
 src/spiel.js        ← baut die Welt auf und startet die Schleife
 ```
 
@@ -34,6 +34,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `alltag.js` | Dorfplan, Wasser, Wirtshaus, Waschtag, Handwerk, Schwalben | `plot` `waterAt` `wirtschaft` |
 | `griffe.js` · `schritte.js` | Hände für Nahaufnahmen, Kleidung am Skelett, Gangarten | `anziehen` `belebt` |
 | `bewohner.js` | Passanten und Kinder ohne Sprechrolle | `mehrLeben` `belebeDorf` `passantImWeg` |
+| `auftragsdaten.js` | Die Aufträge als Tabelle und die Gesprächsregel als reine Funktion ohne DOM | `AUFTRAEGE` `STUFEN` `PLAUDERN` `gespraechsSchritt` |
 | `auftrag.js` | Auftragssystem, Hinweisrolle, Minikarte | `chapters` `questPeople` `errands` `questGoal` `interactSite` |
 | `gruen.js` · `wegweiser.js` | Baumkronen, Wegweiser an Kreuzungen | `begruenen` `wegweiser` |
 | `tagwerk.js` | Werkzeuge und Werkstücke, Wegfindung der Bewohner | `bereiteWege` `weg` `beiseite` |
@@ -87,11 +88,11 @@ Der Fortschritt ist eine Zahl: `stage` von 0 bis `finale`. Je Stufe gibt es entw
 | 9 | | an drei Tischen ausschenken | 3 Stationen |
 | 10 | | alles erfüllt | |
 
-So greift es ineinander: `use()` in `spiel.js` wählt die Dialogzeile und merkt die nächste Stufe vor. `fulfill()` in `regie.js` schaltet nach dem Gespräch weiter. `interactSite()` in `auftrag.js` erledigt Stationen. `questNotice()` zeigt die Hinweisrolle.
+So greift es ineinander: Welche Person in welcher Stufe welche Zeile spricht und welche Stufe folgt, steht in der Tabelle `AUFTRAEGE` in `src/auftragsdaten.js`. `gespraechsSchritt()` entscheidet daraus, `use()` in `spiel.js` spricht die Zeile und merkt die nächste Stufe vor. `auftrag.js` leitet `chapters`, `questPeople`, `finale` und `D.tasks` aus der Tabelle ab. `fulfill()` in `regie.js` schaltet nach dem Gespräch weiter. `interactSite()` in `auftrag.js` erledigt Stationen. `questNotice()` zeigt die Hinweisrolle.
 
 **Bekannte Schulden**, jeweils als Issue erfasst:
 
-- Die Zuordnung von Stufe zu Dialogzeile steht fest verdrahtet in `use()`. Die Auftragstexte werden in `auftrag.js` nachträglich in `D.tasks` eingefügt. Ein neuer Auftrag braucht heute Eingriffe an vier Stellen (Ziel Z-3).
+- Gespräche laufen aus der Tabelle, Stationen (`errands`) und Lohntexte (`questNotice()`) noch nicht (Ziel Z-3).
 - Spiellogik hängt an Renderer und DOM und ist deshalb nur im Browser testbar (Ziel Z-1).
 - three.js r160 wird als klassisches Skript geladen. Diese Bauform ist abgekündigt.
 
@@ -104,6 +105,12 @@ Alle Lichtwerte stehen an einer Stelle: `STIMMUNGEN` in `src/lichtstimmung.js`. 
 - **Ergänzen:** einen Eintrag in `STIMMUNGEN` mit allen Feldern anlegen und die Liste der Namen in `tests/unit/lichtstimmung.test.js` ergänzen. Der Test verlangt dieselben Felder und sichert die Werte des Standards einzeln zu.
 - **Ansehen:** `node tools/schnappschuss.js --ort 2 --licht abend`. Browser-Test: `tests/e2e/licht.test.js`.
 
+## Ein Gespräch in einem Auftrag ändern
+
+1. In `AUFTRAEGE` (`src/auftragsdaten.js`) bei der Stufe `person` und `zeile` eintragen. Die Zeile muss in `D.lines` stehen und von dieser Person gesprochen werden.
+2. `npm test` prüft Sprecher und Tondatei und vergleicht die Gesprächsregel mit der Vorgabe in `tests/unit/auftragsdaten.test.js`. Eine gewollte Änderung dort mit nachtragen.
+3. `npm run test:e2e` spielt alle Aufträge durch.
+
 ## Spielstand
 
 Der Fortschritt liegt im `localStorage` des Browsers unter dem Schlüssel `jettenburg.v1`, als ein JSON-Eintrag:
@@ -115,10 +122,11 @@ Der Fortschritt liegt im `localStorage` des Browsers unter dem Schlüssel `jette
 
 - **Was gespeichert wird**: die Stufe, die erledigten Stationen der laufenden Stufe, Ort und Blick der Spielfigur, Ton an/aus, die drei Lautstärken, Musikstück und Bildqualität. Das Auftragsbuch ergibt sich aus der Stufe. `progress` fehlt, solange das Dorf nie betreten wurde.
 - **Wann**: `sichern()` in `spiel.js` schreibt bei jedem Stufenwechsel (`fulfill`, `interactSite`), bei jeder erledigten Station, beim Pausieren, beim Verlassen der Seite, nach einer geänderten Einstellung und sonst alle 12 Sekunden Spielzeit. Geschrieben wird nur, wenn sich der Eintrag geändert hat.
-- **Lesen**: `ladeStand()` läuft einmal beim Laden, nach dem Aufbau der Welt. `leseStand()` wirft nie. Fehlender oder beschädigter Eintrag und unbekannte Version ergeben einen Neustart. Passt nur ein Teil nicht mehr (Ort außerhalb der Welt oder inzwischen verbaut, Stationsliste mit falscher Länge, einzelne Einstellung), fällt nur dieser Teil auf seinen Anfangswert zurück.
+- **Lesen**: `ladeStand()` läuft einmal beim Laden, nach dem Aufbau der Welt. `leseStand()` wirft nie. Fehlender oder beschädigter Eintrag und unsinnige Version ergeben einen Neustart. Passt nur ein Teil nicht mehr (Ort außerhalb der Welt oder inzwischen verbaut, Stationsliste mit falscher Länge, einzelne Einstellung), fällt nur dieser Teil auf seinen Anfangswert zurück.
 - **Mitten im Gespräch**: Die Stufe schaltet erst nach dem Gespräch weiter (`fulfill`). Wer vorher neu lädt, steht wieder vor der Person und spricht sie erneut an.
 - **Ohne `localStorage`** (privates Fenster, Sperre) bleibt `speicher` leer und das Spiel läuft ohne Speichern. Ein voller Speicher wird beim nächsten Anlass erneut versucht.
 - **Mehrere Tabs**: Der zuletzt bespielte Tab gewinnt. Ein Tab, der nur das Titelbild zeigt, schreibt nicht, wenn ein anderer seit seinem Laden gespeichert hat. Wird er dann doch betreten, liest er den neueren Stand zuerst ein (`standVeraltet`, `ladeStand`).
+- **Stand einer neueren Fassung**: Ist `v` größer als die bekannte Fassung, meldet `leseStand()` `fremd` und deutet den Inhalt nicht. Solange `fremderStand` gilt, schreibt `sichern()` nichts, und „Dorf betreten“ öffnet stattdessen die Rückfrage mit einem Hinweis. Überschrieben wird der Eintrag erst durch „Neu beginnen“. Hat ein anderer Tab inzwischen wieder eine bekannte Fassung geschrieben, geht es mit ihr normal weiter. Der Schutz gilt für das Titelbild: Ein schon betretenes altes Spiel schreibt weiter wie unter „Mehrere Tabs“. Wer das Format ändert, erhöht deshalb immer die Fassung über `STAND_UMZUEGE`.
 - **Neu beginnen** im Pausenmenü fragt nach und ruft `setzeStand(null)`. Dieselbe Funktion stellt auch einen geladenen Stand her. Die Einstellungen bleiben.
 - **Format ändern**: Versionsnummer `v` erhöhen, indem ein Umzug an `STAND_UMZUEGE` angehängt wird. Er hebt einen Eintrag der alten Version auf die neue. Neuer Spielzustand, der ein Neuladen überleben soll, gehört in `sichern()`, `setzeStand()` und `leseStand()` und bekommt einen Fall in `tests/unit/spielstand.test.js`. Ändert sich die Zählung der Stufen, braucht es einen Umzug.
 
@@ -126,7 +134,7 @@ Der Fortschritt liegt im `localStorage` des Browsers unter dem Schlüssel `jette
 
 1. Zeile an `D.lines` und Dauer in Sekunden an `D.durations` anhängen (`data/dorf.js`, am Dateiende).
 2. Tondatei als `assets/audio/v<Index>.mp3` ablegen. Der Index ist die Position in `D.lines`.
-3. Verwendung in `use()` oder `D.talks` eintragen.
+3. Verwendung in `AUFTRAEGE` (`src/auftragsdaten.js`) oder `D.talks` eintragen.
 4. `npm test` prüft, dass Sprecher, Dauer und Tondatei zueinander passen.
 
 ## Tests greifen so zu

@@ -23,26 +23,31 @@ function migriereStand(satz,umzuege=STAND_UMZUEGE){
  return standDing(satz)?satz:null
 }
 // `welt` describes what the running game knows: {finale, stationen:{stage:count}, grenzen:[x0,x1,z0,z1], wahl:{id:[values]}}.
-// Always answers {fortschritt, einstellungen}. Whatever cannot be trusted is left out and never throws:
+// Always answers {fortschritt, einstellungen, fremd}. `fremd` marks a record of a newer version than this game knows.
+// Its content is not interpreted, and the caller must not overwrite it unasked. Whatever cannot be trusted is left out and never throws:
 // an unusable stage drops the whole progress, a bad position or station list only falls back to its default.
 function leseStand(text,welt,umzuege=STAND_UMZUEGE){
- const leer={fortschritt:null,einstellungen:{}};
+ const leer={fortschritt:null,einstellungen:{},fremd:false};
  if(typeof text!=='string')return leer;
  let satz;
- try{satz=migriereStand(JSON.parse(text),umzuege)}catch{return leer}
+ try{
+  const roh=JSON.parse(text);
+  if(standDing(roh)&&Number.isInteger(roh.v)&&roh.v>umzuege.length+1)return {...leer,fremd:true};
+  satz=migriereStand(roh,umzuege)
+ }catch{return leer}
  if(!satz)return leer;
  const einstellungen={},s=standDing(satz.settings)?satz.settings:{};
  if(typeof s.silent==='boolean')einstellungen.silent=s.silent;
  for(const id of ['music','voice','ambient'])if(standZahl(s[id],0,100))einstellungen[id]=Math.round(s[id]);
  for(const [id,werte] of Object.entries(welt.wahl))if(werte.includes(s[id]))einstellungen[id]=s[id];
  const p=satz.progress;
- if(!standDing(p)||!Number.isInteger(p.stage)||p.stage<0||p.stage>welt.finale)return {fortschritt:null,einstellungen};
+ if(!standDing(p)||!Number.isInteger(p.stage)||p.stage<0||p.stage>welt.finale)return {fortschritt:null,einstellungen,fremd:false};
  const anzahl=welt.stationen[p.stage]||0;
  // All stations done cannot be a resting state: the stage would have moved on.
  const gueltig=Array.isArray(p.done)&&p.done.length===anzahl&&p.done.every(d=>typeof d==='boolean')&&p.done.includes(false);
  const done=gueltig?p.done.slice():Array(anzahl).fill(false);
  const [x0,x1,z0,z1]=welt.grenzen,o=p.player;
  const player=standDing(o)&&standZahl(o.x,x0,x1)&&standZahl(o.z,z0,z1)&&standZahl(o.yaw,-1e6,1e6)&&standZahl(o.pitch,-1.5,1.5)?{x:o.x,z:o.z,yaw:o.yaw,pitch:o.pitch}:null;
- return {fortschritt:{stage:p.stage,done,player},einstellungen}
+ return {fortschritt:{stage:p.stage,done,player},einstellungen,fremd:false}
 }
 if(typeof module==='object')module.exports={STAND_SCHLUESSEL,STAND_UMZUEGE,packeStand,migriereStand,leseStand};

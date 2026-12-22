@@ -157,13 +157,7 @@ function line(index,user=false){
 function use(){
  if(!playing||!near||direct||film)return;
  if(near.action){interactSite(near);near=null;return}
- let i=near.i,n=i+3,change=null;
- if(i===0&&stage===0){change=1;n=0}
- else if(i===2&&stage===1){change=2;n=1}
- else if(i===0&&stage===2){change=3;n=2}
- else if(stage>=3&&i===questPeople[stage]){change=stage+1;n=({3:6,5:28,6:29,7:8})[stage]}
- else if(i===0&&stage>=3)n=30;
- else if(i===2&&stage>=2)n=31;
+ const {zeile:n,naechste:change}=gespraechsSchritt(stage,near.i);
  line(n,true);afterLine=change;nextTalk=until+5.1
 }
 function dialogue(){
@@ -310,6 +304,7 @@ $('start').onclick=()=>{
  const first=!started;
  // The title may have waited while another tab played on. Enter the village where that one left off.
  if(first&&standVeraltet()){ladeStand();resize()}
+ if(first&&fremderStand)return openDialog('neustart');
  if(first)tipps();
  // A resumed village announces nothing anew. The mission line already names the goal.
  play();if(first){if(!fortgesetzt)questNotice(0);nextTalk=t+4.5}
@@ -326,7 +321,11 @@ $('settings').addEventListener('change',sichern);
 window.addEventListener('keydown',e=>{
  if(e.repeat)return;
  if(document.querySelector('dialog[open]')){if(e.code==='KeyM'&&$('atlas').open)closeDialog($('atlas'));if(e.code==='KeyJ'&&$('tagebuch').open)closeDialog($('tagebuch'));return}
- if(!playing){if(e.code==='Enter'&&document.activeElement===document.body)$('start').click();return}
+ if(!playing){
+  // Without preventDefault the same key press would also hit the button that a dialog opened by it has just focused.
+  if(e.code==='Enter'&&document.activeElement===document.body){e.preventDefault();$('start').click()}
+  return
+ }
  keys[e.code]=true;
  if(e.code==='KeyF')photograph(!cleanView);
  if(e.code==='KeyE')use();
@@ -377,12 +376,13 @@ objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegw
 // Saved game. Read once after the world stands, written on stage changes, on pause and at calm intervals.
 // Without localStorage (private window, policy) `speicher` stays empty and the game runs as before.
 const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:[-224,228,-184,347],wahl:{score:[...$('score').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value)}};
-// `gemerkt` is the record as this tab last read or wrote it.
-let speicher=null,gemerkt=null,merkenAb=0,fortgesetzt=false;
+// `gemerkt` is the record as this tab last read or wrote it. `fremderStand`: it belongs to a newer version of the game
+// and stays untouched until the player deliberately starts over.
+let speicher=null,gemerkt=null,merkenAb=0,fortgesetzt=false,fremderStand=false;
 try{speicher=window.localStorage}catch{}
 function sichern(){
  merkenAb=t+12;
- if(!speicher)return;
+ if(!speicher||fremderStand)return;
  const einstellungen={silent};
  for(const id of ['music','voice','ambient'])einstellungen[id]=+$(id).value;
  for(const id in standWelt.wahl)einstellungen[id]=$(id).value;
@@ -407,20 +407,27 @@ function setzeStand(f){
 function neuBeginnen(){
  const first=!started;
  afterLine=null;stopRuf();hush();endFilm(true);
- displayStage=null;ringCount=0;near=null;tipEnd=0;fortgesetzt=false;
+ displayStage=null;ringCount=0;near=null;tipEnd=0;fortgesetzt=fremderStand=false;$('fremdHinweis').hidden=true;
  setzeStand(null);$('neustart').close();
  if(first)tipps();
  play();questNotice(0);nextTalk=t+4.5;sichern()
 }
-$('fresh').onclick=()=>openDialog('neustart');$('reset').onclick=neuBeginnen;
+$('fresh').onclick=()=>{
+ // Another tab may have saved since. The question has to name what is really at stake.
+ if(!started&&standVeraltet()){ladeStand();resize()}
+ openDialog('neustart')
+};
+$('reset').onclick=neuBeginnen;
 window.addEventListener('pagehide',sichern);
 function standVeraltet(){try{return !!speicher&&speicher.getItem(STAND_SCHLUESSEL)!==gemerkt}catch{return false}}
 function ladeStand(){
  try{gemerkt=speicher?.getItem(STAND_SCHLUESSEL)??null}catch{}
- const {fortschritt,einstellungen}=leseStand(gemerkt,standWelt);
+ const {fortschritt,einstellungen,fremd}=leseStand(gemerkt,standWelt);
+ fremderStand=fremd;$('fremdHinweis').hidden=!fremd;
  if('silent' in einstellungen){silent=einstellungen.silent;$('mute').classList.toggle('silent',silent)}
  for(const id of ['music','voice','ambient','score','quality'])if(id in einstellungen)$(id).value=einstellungen[id];
- fortgesetzt=!!fortschritt;setzeStand(fortschritt);$('fresh').hidden=!fortgesetzt
+ fortgesetzt=!!fortschritt;setzeStand(fortschritt);$('fresh').hidden=!fortgesetzt&&!fremd;
+ if(!$('start').disabled)$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten'
 }
 ladeStand();
 resize();home();requestAnimationFrame(loop);
