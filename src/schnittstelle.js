@@ -86,16 +86,18 @@ window.jettenburg={
   licht:()=>({name:stimmungName,sonneFarbe:sun.color.getHex(),sonneStaerke:sun.intensity,sonne:sun.position.toArray().map((v,i)=>v-[sun.target.position.x,0,sun.target.position.z][i]),belichtung:renderer.toneMappingExposure,nebelDichte:scene.fog.density,umgebung:!!scene.environment&&umgebungMitHimmel,sonneRichtung:sonneRichtung.value.toArray()}),
   fassung:()=>({sparsam:small,schattenkarte:sun.shadow.mapSize.x}),
   // Liest die gebaute Szene: Wie viele Laubkarten und Stämme es gibt und wie gut die Hochachse jeder Nah-Karte von der nächsten Kronenmitte nach außen zeigt.
-  baeume:()=>{let nah=0,fern=0,amOchsen=0,staemme=0,summe=0;const m4=new T.Matrix4(),ort=V(0,0,0),hoch=V(0,0,0);
+  baeume:()=>{let nah=0,fern=0,amOchsen=0,staemme=0,summe=0,schattenPasst=true,kartenTiefe=0;const m4=new T.Matrix4(),ort=V(0,0,0),hoch=V(0,0,0);
     scene.traverse(m=>{if(!m.isInstancedMesh)return;const n=m.instanceMatrix.count;
       if(m.geometry===assets.baum[0][0])staemme+=n;
       if(m.material!==leaf)return;
+      if(m.customDepthMaterial!==laubSchatten)schattenPasst=false;
+      for(let i=0;i<n;i++){m.getMatrixAt(i,m4);const e=m4.elements;kartenTiefe=Math.max(kartenTiefe,Math.abs(Math.hypot(e[4],e[5],e[6])-Math.hypot(e[8],e[9],e[10])))}
       if(!leaves.includes(m)){fern+=n;return}
       nah+=n;for(let i=0;i<n;i++){m.getMatrixAt(i,m4);ort.setFromMatrixPosition(m4);hoch.setFromMatrixColumn(m4,1).normalize();
         if(dist(ort.x-160.4,ort.z-57.5)<45)amOchsen++;
         let mitte=kronen[0];for(const k of kronen)if(k.distanceToSquared(ort)<mitte.distanceToSquared(ort))mitte=k;
         summe+=hoch.dot(ort.sub(mitte).normalize())}});
-    return {nah,fern,amOchsen,staemme,kronen:kronen.length,auswaerts:nah?summe/nah:0}},
+    return {nah,fern,amOchsen,staemme,kronen:kronen.length,auswaerts:nah?summe/nah:0,schattenPasst,kartenTiefe}},
   setzeLicht:name=>setzeStimmung(name),
   standSchluessel:()=>STAND_SCHLUESSEL,
   standWelt:()=>standWelt,
