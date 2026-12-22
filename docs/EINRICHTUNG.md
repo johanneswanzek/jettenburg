@@ -4,7 +4,7 @@ Für den Eigentümer. Was einmal eingerichtet wird, wo es steht und wie man es �
 
 ## 1. Überblick
 
-Claude arbeitet in zwei Rollen mit je einer geplanten Aufgabe: Die **Leitung** plant, prüft und mergt. Die **Umsetzung** baut und meldet den Pull Request an. ChatGPT gestaltet: Es schreibt einmal täglich ausgearbeitete Vorschläge als Issues (E-017). Je KI und Rolle gibt es eine Lauf-Sperre in einem eigenen Status-Issue. Regeln: [ZUSAMMENARBEIT.md](ZUSAMMENARBEIT.md).
+Claude arbeitet in zwei Rollen mit je einer geplanten Aufgabe: Die **Leitung** plant, prüft und mergt. Die **Umsetzung** baut. Von ihr laufen mehrere Sitzungen gleichzeitig, je Paket eine, vom Bauen bis zum Merge. ChatGPT gestaltet: Es schreibt einmal täglich ausgearbeitete Vorschläge als Issues (E-017). Die Leitung hat eine Lauf-Sperre in ihrem Status-Issue, die Umsetzer halten ihre Pakete mit einem Kommentar dort. Regeln: [ZUSAMMENARBEIT.md](ZUSAMMENARBEIT.md).
 
 | Baustein | Wo | Eingerichtet von |
 |---|---|---|
@@ -17,12 +17,12 @@ Claude arbeitet in zwei Rollen mit je einer geplanten Aufgabe: Die **Leitung** p
 | Geplante Aufgabe von ChatGPT | ChatGPT, täglich um 13:05 Uhr, Abschnitt 3 | **Eigentümer** |
 | Subagenten, Hook, Skills für Claude | `.claude/` | Claude |
 
-**Vorgabe des Eigentümers für die Modelle (21.12.2026, ChatGPT geändert am 22.12.2026):**
+**Vorgabe des Eigentümers für die Modelle (21.12.2026, Umsetzung und ChatGPT geändert am 22.12.2026):**
 
 | Aufgabe | Modell | Aufwand |
 |---|---|---|
 | Claude · Leitung | Fable 5.2 | hoch |
-| Claude · Umsetzung | Opus 5.6. Pakete, die `baumeister` nennen, gibt sie an diesen Subagenten (Opus, hoher Aufwand) | mittel |
+| Claude · Umsetzung | Sonnet 5.6. Pakete, die `baumeister` nennen, gibt sie an diesen Subagenten (Opus, hoher Aufwand) | mittel |
 | ChatGPT · Gestaltung | 6.3 Astra, täglich um 13:05 Uhr | legt der Eigentümer in ChatGPT fest |
 
 Modell und Aufwand werden in der jeweiligen geplanten Aufgabe eingestellt, nicht im Repo. Die Modelle der Subagenten stehen in `.claude/agents/`.
@@ -44,9 +44,9 @@ Zwei geplante Aufgaben mit denselben Einstellungen, nur Name, Modell und Prompt 
 
 **So greifen die Läufe ineinander.**
 
-- **Umsetzung:** ein Vorgang je Sitzung. Ist der Pull Request angemeldet und gegengelesen, gibt sie die Sperre frei, stößt die Leitung an und danach sich selbst. So wird jeder PR sofort und mit frischem Kontext geprüft, und jedes Paket beginnt mit frischem Kontext.
-- **Leitung:** prüft den PR und mergt ihn bei Freigabe ohne Wartezeit (E-016). Hat sie Mängel gefunden oder liegt ein fertiges Paket bereit, stößt sie die Umsetzung an.
-- Trifft ein Anstoß auf eine belegte Sperre, endet er nach Sekunden. Der stündliche Takt fängt auf, was liegen blieb, auch nach einem leeren Kontingent.
+- **Umsetzung:** ein Vorgang je Sitzung, bis zum Merge. Ist der Pull Request gegengelesen und angemeldet, stößt sie die Leitung an und, wenn Arbeit frei ist, einen weiteren Umsetzer. Dann wartet sie in derselben Sitzung auf das Urteil und setzt Befunde selbst um.
+- **Leitung:** prüft den PR und mergt ihn bei Freigabe ohne Wartezeit (E-016). Mängel gibt sie an die Sitzung des Umsetzers zurück. Am Ende stößt sie so viele Umsetzer an, wie Plätze und passende Pakete frei sind.
+- Findet ein Anstoß keinen freien Vorgang, endet er nach kurzer Zeit. Der stündliche Takt fängt auf, was liegen blieb, auch nach einem leeren Kontingent.
 
 **Prompts der Aufgaben.** Bewusst kurz: Die Regeln stehen im Repo und entwickeln sich dort weiter. Die letzten Zeilen tragen die Kennungen für `fire_trigger`. Sie stehen nur in den Aufgaben, nicht im Repo.
 
@@ -64,11 +64,11 @@ Ablauf
 2. Starte mit: node tools/agent.js lauf start --ki claude --rolle leitung
    Exit 3 (ein Leitungs-Lauf arbeitet bereits) oder Exit 4 (Pause): Sitzung sofort beenden, nichts ändern, nichts anstoßen.
 3. Arbeite die empfohlene Reihenfolge des Lagebilds von oben ab und hole es nach jedem erledigten Punkt neu.
-4. Pull Requests: Jeden angemeldeten sofort selbst prüfen, auch bei risiko:hoch: Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests, bei Sichtbarem Bilder in voller Qualität nach der Prüfliste in docs/GRAFIK.md. Die Gegenlesung der Umsetzung ersetzt das nicht. Gut: pr urteil N --freigabe --stand <Commit> --text "…", dann pr mergen N --warten (Zeitlimit des Aufrufs 10 Minuten). Eine Wartezeit gibt es nicht. Mängel: pr urteil N --aenderungen --text "…", nicht selbst beheben.
-5. Pakete nach docs/PAKETVORLAGE.md ausarbeiten: Fundstellen im Code nachsehen (Subagent kundschafter), Schritte je Datei, prüfbare Abnahme, Tests, Abgrenzung. Vorschläge von ChatGPT (Issues mit Label idee) kritisch bewerten: Fundstellen prüfen, verbessern, Priorität setzen, mit paket ausarbeiten --bereit annehmen oder am Issue begründet zurückstellen oder ablehnen (E-017). Bring auch eigene Ideen ein.
+4. Pull Requests: Jeden angemeldeten sofort selbst prüfen, auch bei risiko:hoch: Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests, bei Sichtbarem Bilder in voller Qualität nach der Prüfliste in docs/GRAFIK.md. Die Gegenlesung der Umsetzung ersetzt das nicht. Gut: pr urteil N --freigabe --stand <Commit> --text "…", dann pr mergen N --warten (Zeitlimit des Aufrufs 10 Minuten). Eine Wartezeit gibt es nicht. Mängel oder ein Konflikt mit main: pr urteil N --aenderungen --text "…", nicht selbst beheben. Der Befehl nennt die Sitzung des zuständigen Umsetzers. Gib ihr mit send_message Bescheid.
+5. Pakete nach docs/PAKETVORLAGE.md ausarbeiten: Fundstellen im Code nachsehen (Subagent kundschafter), Schritte je Datei (jede geänderte Datei nennen, daran hängt, was gleichzeitig gebaut werden darf), prüfbare Abnahme, Tests, Abgrenzung. Vorschläge von ChatGPT (Issues mit Label idee) kritisch bewerten: Fundstellen prüfen, verbessern, Priorität setzen, mit paket ausarbeiten --bereit annehmen oder am Issue begründet zurückstellen oder ablehnen (E-017). Bring auch eigene Ideen ein.
 6. Das Spiel geht vor. Ein Paket mit Bereich harness legst du nur an, wenn etwas die Arbeit wirklich blockiert.
 7. Abschluss: Lagebild ein letztes Mal holen. Ist inzwischen ein Pull Request angemeldet, prüfe ihn noch. Hast du etwas bewirkt, schreibe einen kurzen Bericht mit node tools/agent.js notiz (mit --zu N am Paket oder Pull Request). Dann node tools/agent.js lauf ende.
-8. Liegt danach Nacharbeit oder ein fertiges Paket für Claude bereit und läuft keine Umsetzung, stoße „Jettenburg · Claude-Umsetzung“ genau einmal an (fire_trigger, Kennung unten). Diese Aufgabe selbst stößt du nie an.
+8. lauf ende nennt, wie viele Umsetzer jetzt starten können. Stoße „Jettenburg · Claude-Umsetzung“ genau so oft an (fire_trigger, Kennung unten, je Umsetzer ein Aufruf). Nennt es keinen, stoße nichts an. Diese Aufgabe selbst stößt du nie an.
 9. Benachrichtige den Eigentümer nur, wenn er etwas entscheiden oder tun muss.
 
 Freigaben des Eigentümers (Johannes, GitHub johanneswanzek) für diese Läufe
@@ -91,19 +91,22 @@ Kennung der Aufgabe „Jettenburg · Claude-Umsetzung“ für fire_trigger: <wir
 Du bist Claude in der Rolle Umsetzung im Repo johanneswanzek/jettenburg. Du setzt Arbeitspakete um, die die Leitung ausgearbeitet hat. Dies ist ein geplanter Lauf ohne Mensch am Bildschirm. Stelle keine Rückfragen, entscheide selbst nach den Regeln im Repo. Deine Kennung ist claude, deine Rolle ist umsetzung.
 
 Deine Rolle
-Je Sitzung genau ein Vorgang: eine Reparatur, eine Nacharbeit oder ein Arbeitspaket, bis zum angemeldeten und gegengelesenen Pull Request. Das Paket ist dein Auftrag. Du baust nichts dazu, planst nicht, gibst nichts frei und mergst nichts.
+Du bist einer von mehreren Umsetzern. Dir gehört genau ein Vorgang: ein Arbeitspaket, eine Nacharbeit oder eine Reparatur. Du baust ihn, wartest auf das Urteil der Leitung, setzt ihre Befunde um und bleibst in dieser Sitzung zuständig, bis der Pull Request gemergt ist. Das Paket ist dein Auftrag. Du baust nichts dazu, planst nicht, gibst nichts frei und mergst nichts.
 
 Ablauf
 0. Liegt das Repo nicht im Arbeitsverzeichnis oder fehlt dort tools/agent.js: Sitzung sofort und still beenden. Nichts ändern, nichts anstoßen.
 1. CLAUDE.md und AGENTS.md sind deine verbindliche Arbeitsanweisung. Details: docs/ZUSAMMENARBEIT.md.
 2. Starte mit: node tools/agent.js lauf start --ki claude --rolle umsetzung
-   Exit 3 (ein Umsetzungs-Lauf arbeitet bereits) oder Exit 4 (Pause): Sitzung sofort beenden, nichts ändern, nichts anstoßen.
-3. Nimm den obersten Punkt der empfohlenen Reihenfolge: rotes main reparieren, eigener Pull Request mit rotem CI oder Konflikt, Nacharbeit nach einem Review (Label aenderungen), eigener Pull Request ohne Anmeldung, begonnenes Paket fortsetzen, sonst das nächste fertige Paket (node tools/agent.js paket nehmen N). Maßgeblich ist der erste empfohlene Schritt. Die WIP-Grenze sperrt nur den Beginn eines neuen Pakets. Beende den Lauf erst, wenn Leerlauf oder die WIP-Grenze an erster Stelle steht. Dann: node tools/agent.js lauf ende, Sitzung still beenden, nichts anstoßen. Setzt du einen bestehenden Zweig fort, mische als Erstes origin/main ein, noch vor jedem anderen Schritt.
-4. Umsetzen, wie es im Paket steht. Nennt der Abschnitt „Umsetzer“ baumeister, gibst du Nummer und vollständigen Text an den Subagenten baumeister und prüfst sein Ergebnis. Reicht der Text nicht, rätst du nicht: node tools/agent.js paket abgeben N --grund "…". Was nicht zum Paket gehört, wird eine Idee: node tools/agent.js paket neu "Titel" --idee --text "…"
-5. Prüfen: Abnahme Punkt für Punkt, npm test und npm run test:e2e grün, Sichtbares mit node tools/schnappschuss.js ansehen. Tests nie abschwächen oder überspringen, um grün zu werden.
-6. Pull Request öffnen (Vorlage .github/pull_request_template.md, „Closes #N“, signiert). Den Subagenten gegenleser auf den gepushten Commit ansetzen, Mängel beheben und den Befund festhalten: node tools/agent.js pr gegenlesung <PR> --stand <Commit> --text "…". Erst danach anmelden: node tools/agent.js pr anmelden <PR>
-7. Abschluss: kurzer Bericht am Paket (node tools/agent.js notiz "Betreff" --zu N --text "…"), dann node tools/agent.js lauf ende.
-8. Danach mit fire_trigger (Kennungen unten) je genau einmal anstoßen: zuerst „Jettenburg · Claude-Leitung“, damit sie den Pull Request sofort prüft, dann diese Aufgabe für den nächsten Vorgang. Nicht anstoßen, wenn nichts zu tun war, bei Exit 3 oder 4 oder an der WIP-Grenze. Hast du fire_trigger nicht, beginne in dieser Sitzung mit lauf start den nächsten Lauf.
+   Das Werkzeug wählt den Vorgang und nennt ihn unter „DEIN AUFTRAG“. Exit 3 (kein Platz oder keine passende Arbeit) oder Exit 4 (Pause): Sitzung sofort still beenden, nichts ändern, nichts anstoßen.
+3. Lies den vollständigen Text des Pakets und seine Kommentare. Setzt du einen bestehenden Zweig fort, mische als Erstes origin/main ein, noch vor jedem anderen Schritt.
+4. Umsetzen, wie es im Paket steht. Halte dich an seine Dateien, andere Umsetzer arbeiten gleichzeitig an anderen. Nennt der Abschnitt „Umsetzer“ baumeister, gibst du Nummer und vollständigen Text an den Subagenten baumeister und prüfst sein Ergebnis. Reicht der Text nicht, rätst du nicht: node tools/agent.js paket abgeben N --grund "…", Sitzung beenden. Was nicht zum Paket gehört, wird eine Idee: node tools/agent.js paket neu "Titel" --idee --text "…"
+5. Prüfen: Abnahme Punkt für Punkt, npm test und npm run test:e2e grün, Sichtbares mit node tools/schnappschuss.js ansehen. Tests nie abschwächen oder überspringen, um grün zu werden. Vor dem Push origin/main einmischen.
+6. Pull Request öffnen (Vorlage .github/pull_request_template.md, „Closes #N“, signiert) und mit subscribe_pr_activity abonnieren. Den Subagenten gegenleser auf den gepushten Commit ansetzen, Mängel beheben und den Befund festhalten: node tools/agent.js pr gegenlesung <PR> --stand <Commit> --text "…". Erst danach anmelden: node tools/agent.js pr anmelden <PR>
+7. Danach mit fire_trigger (Kennungen unten) anstoßen: zuerst „Jettenburg · Claude-Leitung“ einmal, damit sie den Pull Request sofort prüft, dann diese Aufgabe einmal, aber nur, wenn pr anmelden einen freien Vorgang nennt.
+8. Auf das Urteil warten: Beende nur den Zug, nicht die Zuständigkeit. Kein lauf ende, keine Schleife, kein sleep. Stelle mit send_later einen Wecker auf 60 Minuten, danach auf 2 und 4 Stunden. Dich weckt ein Ereignis am Pull Request, eine Nachricht der Leitung oder der Wecker. Lies dann den Stand des Pull Requests:
+   - Änderungswünsche (Label aenderungen), rotes CI oder Konflikt mit main: zuerst node tools/agent.js lauf puls --ki claude --rolle umsetzung --paket N. Bei Exit 3 hat ein anderer übernommen, dann Sitzung beenden. Sonst auf dem Zweig des Pull Requests nachbessern und weiter mit Schritt 5, 6 und 7.
+   - Gemergt: kurzer Bericht am Paket (node tools/agent.js notiz "Betreff" --zu N --text "…"), dann node tools/agent.js lauf ende --ki claude --rolle umsetzung --paket N. Fertig, erst jetzt den Thread schließen.
+   - Noch ohne Urteil: weiter warten. Beim dritten Wecker ohne Urteil die Leitung noch einmal anstoßen.
 9. Benachrichtige den Eigentümer nur, wenn er etwas entscheiden oder tun muss.
 
 Freigaben des Eigentümers (Johannes, GitHub johanneswanzek) für diese Läufe
@@ -136,15 +139,18 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 
 | Schlüssel | Wert | Bedeutung |
 |---|---|---|
-| `sperreMinuten` | 45 | Ein Lauf ohne Puls gilt danach als abgebrochen. |
+| `sperreMinuten` | 45 | Ein Lauf ohne Puls gilt danach als abgebrochen. Für wartende Umsetzer gilt `parallel.antwortMinuten`. |
 | `pruefer` | Claude | Diese KI prüft und mergt alle Pull Requests, auch ihre eigenen (E-014, E-016). Eine Wartezeit gibt es nicht. |
 | `logbuchIssue` | 208 | Hierher schreibt `notiz` ohne `--zu`. |
-| `wipLimit` | 10 | Höchstzahl eigener offener PRs und begonnener Pakete zusammen. Darüber wird nur geprüft, nachgebessert und geplant. |
+| `wipLimit` | 6 | Höchstzahl eigener offener PRs und begonnener Pakete zusammen, auch der wartenden. Darüber wird nur geprüft, nachgebessert und geplant. |
+| `parallel.umsetzer` | 3 | So viele Umsetzer bauen höchstens gleichzeitig. Wer auf das Urteil wartet, zählt nicht. |
+| `parallel.antwortMinuten` | 60 | So lange darf ein PR mit Änderungswünschen oder rotem CI ohne Lebenszeichen seines Umsetzers liegen. Danach übernimmt ein anderer. |
+| `parallel.sammelstellen` | `index.html`, `src/spiel.js` und andere | Dateien, in die fast jedes Paket eine Zeile einträgt. Sie verhindern nicht, dass zwei Pakete gleichzeitig gebaut werden. |
 | `vorratJeKi` | Claude 3, ChatGPT 0 | So viele bereite Pakete sollen je KI vorliegen. Sonst wird geplant. ChatGPT braucht keine (E-017). |
 | `nurZugewiesen` | ChatGPT | Diese KIs bekommen im Lagebild nur Pakete angeboten, die ihnen zugewiesen sind. |
 | `zielRevisionTage` | 7 | So oft werden die Ziele überarbeitet. |
 | `standortStunden` | 12 | Spätestens so oft macht die Leitung eine Standortbestimmung: Betrieb prüfen, Stand des Spiels messen, Pakete ableiten. |
-| `rollen` | Leitung und Umsetzung, je mit den Status-Issues beider KIs | Je KI und Rolle eine eigene Lauf-Sperre. |
+| `rollen` | Leitung und Umsetzung, je mit den Status-Issues beider KIs | Sperre der Leitung je KI. Bei der Umsetzung zeigt das Status-Issue nur den letzten Lauf. |
 | `betrieb.reviewStunden` | 3 | Ein PR, der länger auf die Prüfung wartet, gilt im Block BETRIEB als auffällig. |
 | `betrieb.nacharbeitStunden` | 12 | Ein PR mit Änderungswünschen, der länger unbewegt ist, gilt als auffällig. |
 | `betrieb.inArbeitStunden` | 12 | Ein begonnenes Paket, das länger unbewegt ist, gilt als auffällig. |
@@ -164,7 +170,7 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 | Etwas hat Vorrang | Issue anlegen. Eigentümer-Issues stehen automatisch oben. Zusätzlich `prio:1`. |
 | Einen Pull Request von Claude anhalten | Kommentar im PR. Er wird nicht gemergt, bevor deine Nachricht beantwortet ist. Weil ohne Wartezeit gemergt wird, bleibt dafür nur wenig Zeit. Sicherer ist das Label `pause` oder ein Revert danach. |
 | Ein Paket soll liegen bleiben | Label `blockiert` setzen, Grund als Kommentar. |
-| Mehr oder weniger Tempo | Takt der geplanten Aufgaben ändern, `wipLimit` anpassen. Die Umsetzung bestimmt das Tempo, die Leitung die Richtung. |
+| Mehr oder weniger Tempo | `parallel.umsetzer` anpassen, das ist der wichtigste Regler, dazu `wipLimit`. Stauen sich PRs bei der Leitung, helfen mehr Umsetzer nicht. |
 | Benachrichtigungen | Claude meldet sich per Push nur, wenn du etwas entscheiden oder tun musst (letzter Schritt in den Prompts A und B). GitHub selbst meldet dir Beiträge der KIs nicht, weil sie über dein Konto schreiben. |
 
 ## 6. GitHub-Einstellungen (optional)

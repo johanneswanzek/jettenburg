@@ -18,11 +18,18 @@ Das Regelwerk. Kurzfassung und Auftrag stehen in [AGENTS.md](../AGENTS.md). Umge
 
 Das Werkzeug lehnt Befehle der anderen Rolle ab. Die Rolle kommt aus `--rolle leitung` oder `--rolle umsetzung`, sonst aus `JETTENBURG_ROLLE`, sonst aus dem laufenden Lauf. Nennt ein Auftrag keine, erledigt Claude beide nacheinander.
 
-**Sperre.** Je KI und Rolle arbeitet höchstens ein Lauf, sonst bauen oder mergen zwei dasselbe. `lauf start` nimmt die Sperre, `lauf ende` gibt sie frei, dazwischen hält sie der Puls. In Claude Code schreibt ihn ein Hook. Nach 45 Minuten ohne Puls darf der nächste Lauf übernehmen und setzt die begonnene Arbeit fort. Exit 3 (Sperre belegt oder verloren) und Exit 4 (Pause) heißen: Arbeit sichern, aufhören. Zwei Sitzungen im selben Klon brauchen je ein eigenes `JETTENBURG_LAUF` und `JETTENBURG_ROLLE`.
+**Sperre der Leitung.** Es arbeitet höchstens ein Lauf der Leitung, sonst mergen zwei dasselbe. `lauf start` nimmt die Sperre, `lauf ende` gibt sie frei, dazwischen hält sie der Puls. In Claude Code schreibt ihn ein Hook. Nach 45 Minuten ohne Puls darf der nächste Lauf übernehmen. Exit 3 (belegt oder verloren) und Exit 4 (Pause) heißen: Arbeit sichern, aufhören. Zwei Sitzungen im selben Klon brauchen je ein eigenes `JETTENBURG_LAUF` und `JETTENBURG_ROLLE`.
+
+**Mehrere Umsetzer.** Ein Umsetzer, ein Vorgang, eine Sitzung: Er baut das Paket, wartet auf das Urteil, bessert nach und bleibt zuständig bis zum Merge.
+
+- **Anspruch.** `lauf start --rolle umsetzung` wählt den nächsten freien Vorgang und hält ihn mit einem eigenen Kommentar am Paket (bei einem PR ohne Paket dort, bei rotem `main` am Status-Issue #42). Starten mehrere gleichzeitig, gilt der frühere Kommentar, die anderen bekommen den nächsten Vorgang.
+- **Höchstens 3 bauen gleichzeitig** (`parallel.umsetzer`). Wer auf das Urteil wartet, belegt keinen Platz. Für alles Offene zusammen gilt die WIP-Grenze.
+- **Nie zwei an denselben Dateien.** Verglichen werden die Dateien aus dem Abschnitt „Umsetzung“ der Pakete und die geänderten Dateien offener PRs. Ausgenommen sind Sammelstellen, in die fast jedes Paket eine Zeile einträgt (`parallel.sammelstellen`). Dort entstehen kleine Konflikte, die der Umsetzer beim Einmischen von `main` löst.
+- **Übernahme.** Wer baut und 45 Minuten keinen Puls schreibt, verliert den Vorgang. Wer wartet, verliert ihn, wenn sein PR 60 Minuten lang Änderungswünsche oder rotes CI hat, ohne dass er sich meldet. Der nächste Umsetzer setzt die Arbeit fort.
 
 ## 2. Ein Lauf
 
-`node tools/agent.js` zeigt alle Befehle. Jeder Lauf beginnt mit `lauf start --ki <ich> --rolle <rolle>`, erledigt den obersten Punkt der empfohlenen Reihenfolge und endet mit `lauf ende`.
+`node tools/agent.js` zeigt alle Befehle. Jeder Lauf beginnt mit `lauf start --ki <ich> --rolle <rolle>` und endet mit `lauf ende`.
 
 **Leitung**, bis nichts mehr ansteht, mit neuem Lagebild nach jedem Schritt:
 
@@ -33,18 +40,20 @@ Das Werkzeug lehnt Befehle der anderen Rolle ab. Die Rolle kommt aus `--rolle le
 5. Unfertige Pakete ausarbeiten, Vorrat auffüllen (Abschnitt 3).
 6. Standortbestimmung und Zielrevision, wenn sie fällig sind (Abschnitt 8).
 
-**Umsetzung**, je Lauf genau ein Vorgang:
+**Umsetzung**, je Lauf genau ein Vorgang. Das Werkzeug vergibt ihn beim Start in dieser Reihenfolge, ohne das, was andere Umsetzer halten:
 
 1. Rotes `main` reparieren: erst ein Test, der den Fehler zeigt, dann die Reparatur.
-2. Eigene PRs: rotes CI, Konflikt mit `main`, Änderungswünsche, fehlende Anmeldung.
-3. Begonnenes Paket fortsetzen.
-4. Nächstes fertiges Paket nehmen. Steht die WIP-Grenze an erster Stelle, endet der Lauf.
+2. Verwaiste PRs: rotes CI, Konflikt mit `main`, Änderungswünsche, fehlende Anmeldung.
+3. Verwaistes Paket fortsetzen.
+4. Nächstes fertiges Paket, das keine Dateien laufender Arbeit berührt. Gibt es keines, endet der Lauf mit Exit 3.
 
-Setzt sie einen bestehenden Zweig fort, mischt sie als Erstes `origin/main` ein. Ein älterer Zweig enthält ein älteres Werkzeug, das die falsche Sperre liest.
+Nach `pr anmelden` wartet der Umsetzer in derselben Sitzung, ohne Puls und ohne Abfragen in Schleife. Ihn wecken Ereignisse des PRs (`subscribe_pr_activity`), eine Nachricht der Leitung (`send_message`) oder ein eigener Wecker (`send_later`: nach 1, dann 2, dann 4 Stunden). Wacht er auf, meldet er sich zuerst mit `lauf puls --paket N` zurück. Exit 3 heißt: Ein anderer hat übernommen. Nach dem Merge: Bericht, `lauf ende`.
+
+Setzt sie einen bestehenden Zweig fort, mischt sie als Erstes `origin/main` ein. Ein älterer Zweig enthält ein älteres Werkzeug, das die Ansprüche nicht kennt.
 
 **Pause.** Solange ein offenes Issue das Label `pause` trägt, wird nichts geändert. Steht dort „UNBEKANNT“, ließ sich die Liste nicht vollständig lesen: Lagebild neu laden, vorher nichts ändern.
 
-**So greifen die Läufe ineinander.** Nach einem angemeldeten PR stößt die Umsetzung erst die Leitung an, dann sich selbst. Die Leitung stößt die Umsetzung an, wenn Nacharbeit oder ein fertiges Paket bereitliegt und keine Umsetzung läuft. Trifft ein Anstoß auf eine belegte Sperre, endet er sofort. Der stündliche Takt fängt alles Übrige auf.
+**So greifen die Läufe ineinander.** So viele Umsetzer laufen, wie Platz und passende Arbeit da sind. Nach jedem angemeldeten PR stößt der Umsetzer erst die Leitung an, dann einmal die Umsetzung, wenn `pr anmelden` einen freien Vorgang nennt. Die Leitung stößt am Ende ihres Laufs so viele Umsetzer an, wie `lauf ende` nennt. Findet ein Anstoß nichts, endet er sofort. Der stündliche Takt fängt alles Übrige auf.
 
 ## 3. Arbeitspakete
 
@@ -76,12 +85,13 @@ Ein Paket ergibt einen Pull Request und passt in einen Lauf. Größeres wird get
 
 Regeln:
 
-- **Mindestmaß.** `paket neu`, `paket ausarbeiten` und `paket nehmen` lehnen einen Text ab, der dem Paket-Standard nicht genügt, und nennen die Lücken (`paketStandard` in `tools/agent.config.json`).
+- **Mindestmaß.** `paket neu`, `paket ausarbeiten` und die Übernahme lehnen einen Text ab, der dem Paket-Standard nicht genügt, und nennen die Lücken (`paketStandard` in `tools/agent.config.json`).
 - **Wortlaut des Eigentümers.** Beim Ausarbeiten bleibt sein Text als Zitat unter `## Wortlaut des Eigentümers` erhalten. Das Werkzeug sorgt dafür. Issues fremder Konten werden nicht überschrieben.
 - **Vorschläge von ChatGPT** kommen als Issue mit `idee` und `ki:claude`. Das Lagebild nennt der Leitung jeden, bis sie dort geschrieben hat. Sie prüft die Fundstellen im Code, verbessert den Text, setzt die Priorität und macht ihn mit `paket ausarbeiten N --datei paket.md --bereit` zum Paket. Kern und Gestaltungsvorgaben bleiben erhalten. Zurückstellen und Ablehnen begründet sie mit `notiz "Bewertung" --zu N --text "…"`. Ein Nachtrag von ChatGPT legt den Vorschlag erneut vor. Ohne Bewertung wird kein Vorschlag umgesetzt.
+- **Dateien nennen.** Der Abschnitt „Umsetzung“ nennt jede Datei, die sich ändert, in Backticks. Daran erkennt das Werkzeug, was gleichzeitig gebaut werden darf. Baut ein Paket auf einem anderen auf, trägt es `blockiert`.
 - **Zuweisen.** Alle Pakete setzt Claude um. ChatGPT bekommt keine.
 - **Nicht raten.** Reicht der Text nicht: `paket abgeben N --grund "…"`. Was nebenbei auffällt, wird mit `--idee` festgehalten.
-- **WIP-Grenze.** Höchstens 10 eigene offene PRs und begonnene Pakete zusammen. Danach beginnt die Umsetzung nichts Neues.
+- **WIP-Grenze.** Höchstens 6 eigene offene PRs und begonnene Pakete zusammen. Danach beginnt die Umsetzung nichts Neues.
 - **Vorrat.** Für Claude liegen möglichst 3 Pakete bereit.
 - **Spiel vor Harness.** Ein Paket mit `bereich:harness` entsteht nur, wenn etwas die Arbeit wirklich blockiert oder ein Fehler sich wiederholt.
 - **Realismus.** Solange eine Referenzansicht ein Merkmal der Prüfliste auf Stufe 0 oder 1 hat, hebt mindestens jedes zweite neue Paket den Realismus-Stand ([GRAFIK.md](GRAFIK.md)).
@@ -99,10 +109,10 @@ Regeln:
 
 **Ablauf**
 
-1. Umsetzung: PR öffnen. Ein unabhängiger Subagent mit frischem Kontext (`gegenleser`) liest den gepushten Commit. Mängel beheben, Befund festhalten: `pr gegenlesung N --stand <Commit> --text "…"`. Erst danach `pr anmelden N`, sonst könnte die Leitung mergen, während die Gegenlesung noch läuft. Dann `lauf ende` und die Leitung anstoßen.
+1. Umsetzung: PR öffnen. Ein unabhängiger Subagent mit frischem Kontext (`gegenleser`) liest den gepushten Commit. Mängel beheben, Befund festhalten: `pr gegenlesung N --stand <Commit> --text "…"`. Erst danach `pr anmelden N`, sonst könnte die Leitung mergen, während die Gegenlesung noch läuft. Dann die Leitung anstoßen und auf das Urteil warten (Abschnitt 2).
 2. Leitung: PR selbst prüfen (Liste unten). Die Gegenlesung ersetzt diese Prüfung nicht.
 3. Gut: `pr urteil N --freigabe --stand <Commit> --text "…"`, dann `pr mergen N --warten`. Läuft das CI noch, wartet der Befehl bis zu 9 Minuten (Zeitlimit des Aufrufs auf 10 Minuten setzen). Danach einfach wiederholen. In einem Lauf der Umsetzung lehnt das Werkzeug Urteil und Merge ab, auch mit `--rolle leitung`.
-4. Mängel: `pr urteil N --aenderungen --text "…"`. Die Umsetzung bessert nach und meldet neu an. Die Leitung repariert nichts selbst.
+4. Mängel: `pr urteil N --aenderungen --text "…"`. Das Werkzeug nennt die Sitzung des Umsetzers, die Leitung gibt ihm dort mit `send_message` Bescheid. Er bessert nach und meldet neu an. Die Leitung repariert nichts selbst. Auch einen Konflikt mit `main` gibt sie so zurück, denn er weckt niemanden.
 
 **Was das Review prüft**
 

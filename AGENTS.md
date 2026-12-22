@@ -26,13 +26,13 @@ node tools/agent.js lauf ende --ki <kennung>
 Die Rangfolge im Lagebild ist verbindlich:
 
 - **Leitung:** rotes `main`, Eigentümer beantworten, angemeldete PRs prüfen und mergen, dann Pakete ausarbeiten, planen, Standort, Ziele.
-- **Umsetzung:** rotes `main` reparieren, eigene Nacharbeit, begonnenes Paket, dann das nächste fertige Paket.
+- **Umsetzung:** rotes `main` reparieren, verwaiste Nacharbeit, verwaistes Paket, dann das nächste fertige Paket. Den Vorgang vergibt `lauf start`, der Umsetzer behält ihn bis zum Merge.
 
 Alle Regeln stehen in [docs/ZUSAMMENARBEIT.md](docs/ZUSAMMENARBEIT.md).
 
 ## Regeln, die immer gelten
 
-1. **Ein Lauf je KI und Rolle.** Das regelt die Sperre des Werkzeugs. Wer sie nicht bekommt, hört auf.
+1. **Eine Leitung, mehrere Umsetzer.** Die Leitung arbeitet in höchstens einem Lauf. Umsetzer laufen gleichzeitig, jeder an einem eigenen Vorgang bis zum Merge. Das Werkzeug vergibt sie. Wer nichts bekommt, hört auf.
 2. **`main` ist live.** Nie direkt auf `main` pushen. Änderungen kommen nur über Pull Requests mit grünem CI hinein.
 3. **Kein Merge ohne Prüfung, keine Wartezeit danach.** Gemergt wird nur mit grünem CI und einer Freigabe der Leitung von Claude für den aktuellen Commit, bei PRs von Claude zusätzlich mit einer unabhängigen Gegenlesung. Liegt beides vor, wird sofort gemergt, auch bei `risiko:hoch` (E-016).
 4. **Der Eigentümer hat Vorrang.** Seine Issues und Kommentare werden vor allem anderen beantwortet und umgesetzt.

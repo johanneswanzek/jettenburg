@@ -32,6 +32,18 @@ const ROUTEN = [
     const richtung = q.get('direction') === 'asc' ? 1 : -1;
     return [200, seite([...a.kommentare].sort((x, y) => richtung * (Date.parse(x.created_at) - Date.parse(y.created_at) || x.id - y.id)).map(k => a.kommentarJson(k)), q)];
   }],
+  ['PATCH', /^\/issues\/comments\/(\d+)$/, (a, m, q, body) => {
+    const k = a.kommentare.find(k => k.id === Number(m[1]));
+    if (!k) return [404, { message: 'Not Found' }];
+    k.body = body.body;
+    return [200, a.kommentarJson(k)];
+  }],
+  ['DELETE', /^\/issues\/comments\/(\d+)$/, (a, m) => {
+    const stelle = a.kommentare.findIndex(k => k.id === Number(m[1]));
+    if (stelle < 0) return [404, { message: 'Not Found' }];
+    a.kommentare.splice(stelle, 1);
+    return [204, null];
+  }],
   ['GET', /^\/issues\/(\d+)$/, (a, m) => a.mitIssue(m[1], i => [200, a.issueJson(i)])],
   ['PATCH', /^\/issues\/(\d+)$/, (a, m, q, body) => a.mitIssue(m[1], i => {
     for (const feld of ['title', 'body']) if (body[feld] !== undefined) i[feld] = body[feld];

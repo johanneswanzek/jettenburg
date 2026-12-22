@@ -251,6 +251,75 @@ test('Vorschläge von ChatGPT (E-017): Die Leitung von Claude bewertet jeden ein
   assert.deepEqual(L.empfehlungen(lage({ issues: [{ ...issue(7, ['bereit']), luecken: ['x'] }, v(1, ['idee'])] }), 'claude', konfig, 'leitung').map(e => e.art), ['bewerten', 'ausarbeiten', 'planen']);
 });
 
+// ---------- Mehrere Umsetzer ----------
+// Ein Anspruch, wie ihn das Lagebild liefert. lebend ist schon ausgewertet.
+const anspruch = (nummer, lebend, felder = {}) => ({ nummer, ki: 'claude', lauf: 'lauf-' + nummer, zustand: lebend, lebend, kommentar: nummer, zweig: null, module: [], ...felder });
+const bereitesPaket = (nummer, module, labels = []) => ({ ...issue(nummer, ['bereit', 'ki:claude', ...labels]), module });
+
+test('Anspruch: Kommentar hin und zurück, nur vom Konto des Eigentümers und nur für die Umsetzung', () => {
+  const status = { ki: 'claude', rolle: 'umsetzung', zustand: 'wartet', lauf: 'lauf-1', seit: '2026-12-22T10:00:00Z', puls: '2026-12-22T10:05:00Z', paket: 12, zweig: 'claude/x', notiz: 'PR #30' };
+  const text = L.schreibeStatus(status, konfig, true) + '\n\n— 🤖 Claude', k = (id, login, body) => ({ id, user: { login }, body });
+  const gelesen = L.leseAnsprueche([k(1, 'fremd', text), k(2, konfig.eigentuemer, 'Text\n' + text), k(3, konfig.eigentuemer, text), k(4, konfig.eigentuemer, text.replace('· Umsetzung', '· Leitung'))], 12, konfig);
+  assert.deepEqual(gelesen, [{ ...status, nummer: 12, kommentar: 3 }]);
+  assert.match(text, /🟡 wartet auf die Prüfung/);
+  assert.equal(L.istAntwort(text), false, 'ein Anspruch beantwortet den Eigentümer nicht');
+});
+
+test('Anspruch: Wer baut, braucht einen Puls. Wer wartet, verliert den Vorgang nur bei liegengebliebener Arbeit', () => {
+  const jetzt = Date.parse('2026-12-22T12:00:00Z'), vor = m => new Date(jetzt - m * 60000).toISOString(), z = (a, prs) => L.anspruchZustand({ nummer: 12, zweig: 'claude/x', ...a }, prs, jetzt, konfig);
+  const p = (labels, felder) => pr(30, 'claude', ['ki:claude', ...labels], { zweig: 'claude/x', bewegtStunden: 0.2, ...felder });
+  assert.deepEqual([z({ zustand: 'aktiv', puls: vor(44) }, []), z({ zustand: 'aktiv', puls: vor(46) }, []), z({ zustand: 'frei', puls: vor(1) }, [])], ['aktiv', 'verwaist', 'frei']);
+  const alt = { zustand: 'wartet', puls: vor(600) };
+  assert.equal(z(alt, [p(['review:claude'], { bewegtStunden: 9 })]), 'wartet', 'ein PR bei der Leitung läuft nie ab');
+  assert.equal(z(alt, [p(['aenderungen'])]), 'wartet', 'das Urteil ist frisch');
+  assert.equal(z(alt, [p(['aenderungen'], { bewegtStunden: 1.1 })]), 'verwaist');
+  assert.equal(z(alt, [p(['review:claude'], { ci: 'rot', bewegtStunden: 1.1 })]), 'verwaist');
+  assert.equal(z(alt, []), 'verwaist', 'ohne offenen PR wartet niemand');
+  assert.equal(z({ zustand: 'wartet', puls: vor(5) }, []), 'wartet');
+});
+
+test('Anspruch: Der frühere Kommentar gilt, die Obergrenze und gleiche Module sperren', () => {
+  const meiner = anspruch(12, 'aktiv', { kommentar: 50, lauf: 'ich' }), v = (alle, felder = {}) => L.anspruchVerloren({ meiner, alle: [meiner, ...alle], module: ['alltag.js'], neu: true, dringend: false, ...felder }, konfig)?.grund ?? null;
+  assert.equal(v([]), null);
+  assert.equal(v([anspruch(12, 'aktiv', { kommentar: 49, lauf: 'b' })]), 'vergeben');
+  assert.equal(v([anspruch(12, 'aktiv', { kommentar: 51, lauf: 'b' })]), null, 'der spätere verliert');
+  assert.equal(v([anspruch(12, 'verwaist', { kommentar: 49, lauf: 'b' })]), null);
+  const viele = lebend => Array.from({ length: konfig.parallel.umsetzer }, (_, i) => anspruch(20 + i, lebend));
+  assert.deepEqual([v(viele('aktiv')), v(viele('aktiv').slice(1)), v(viele('wartet')), v(viele('aktiv'), { dringend: true })], ['voll', null, null, null]);
+  const gleich = anspruch(20, 'wartet', { module: ['alltag.js'] });
+  assert.deepEqual([v([gleich]), v([gleich], { neu: false }), v([{ ...gleich, module: ['welt.js'] }])], ['kollision', null, null]);
+});
+
+test('Module eines Pakets: Dateien aus dem Abschnitt Umsetzung, auch aus Unterabschnitten, ohne Sammelstellen', () => {
+  const text = '## Ausgangslage\n\n`src/licht.js`\n\n## Umsetzung\n\nIn `src/alltag.js` und `index.html`.\n\n### 1. Mehr\n\n[wiese.js](https://x.y/wiese.js), `spiel.js`, `alltag.js`\n\n## Tests\n\n`tests/unit/neu.test.js`';
+  assert.deepEqual(L.paketModule(text, konfig), ['alltag.js', 'wiese.js']);
+  for (const datei of konfig.parallel.sammelstellen) assert.ok(require('node:fs').existsSync(require('node:path').resolve(__dirname, '../..', datei)), datei);
+});
+
+test('Umsetzung: vergebene Vorgänge und Pakete mit denselben Modulen fehlen, der eigene Vorgang steht allein', () => {
+  const inArbeit = { ...issue(12, ['in-arbeit', 'ki:claude']), module: ['alltag.js'] };
+  const l = lage({ umsetzer: [anspruch(12, 'aktiv')], issues: [inArbeit, bereitesPaket(13, ['alltag.js']), bereitesPaket(14, ['welt.js'])] });
+  const e = felder => L.empfehlungen({ ...l, ...felder }, 'claude', konfig, 'umsetzung').map(e => [e.art, e.vorgang]);
+  assert.deepEqual(e({}), [['paket', 14]]);
+  assert.deepEqual(e({ umsetzer: [anspruch(12, 'verwaist')] }), [['fortsetzen', 12], ['paket', 14]]);
+  assert.deepEqual(e({ lauf: 'lauf-12' }), [['fortsetzen', 12]]);
+  const nach = { ...pr(30, 'claude', ['ki:claude', 'aenderungen']), schliesst: [12] };
+  assert.deepEqual(e({ lauf: 'lauf-12', prs: [nach] }), [['nachbessern', 12]]);
+  assert.deepEqual(e({ lauf: 'lauf-12', umsetzer: [anspruch(12, 'wartet')], prs: [{ ...nach, labels: ['ki:claude', 'review:claude'] }] }), [['warten', 12]]);
+  assert.deepEqual(e({ main: { ci: 'rot' }, umsetzer: [anspruch(42, 'aktiv')], issues: [] }), [['leerlauf', undefined]], 'main repariert nur einer');
+});
+
+test('Startbar: so viele Umsetzer wie Plätze, nie zwei an denselben Modulen, nie über die WIP-Grenze', () => {
+  const pakete = [bereitesPaket(13, ['alltag.js']), bereitesPaket(14, ['alltag.js', 'welt.js']), bereitesPaket(15, ['welt.js']), bereitesPaket(16, ['luft.js']), bereitesPaket(17, ['wiese.js'])];
+  const s = (felder, k = konfig) => L.startbar(lage({ issues: pakete, ...felder }), 'claude', k).map(w => w.vorgang);
+  assert.deepEqual(s({}), [13, 15, 16]);
+  assert.deepEqual(s({ umsetzer: [anspruch(50, 'aktiv'), anspruch(51, 'wartet')] }), [13, 15], 'wer wartet, belegt keinen Platz');
+  assert.deepEqual(s({ umsetzer: [50, 51, 52].map(n => anspruch(n, 'aktiv')) }), []);
+  assert.deepEqual(s({}, { ...konfig, wipLimit: 1 }), [13]);
+  assert.deepEqual(s({}, { ...konfig, parallel: { ...konfig.parallel, umsetzer: 9 } }), [13, 15, 16, 17], 'die Obergrenze ist eine Stellgröße');
+  assert.deepEqual(s({ pause: [{ nummer: 9, titel: 'Stopp' }] }), []);
+});
+
 test('Konflikt mit main: Die Umsetzung löst ihn, die Leitung prüft und mergt solange nicht', () => {
   const p = pr(20, 'claude', ['ki:claude', 'review:claude'], { mergebar: 'dirty', freigegeben: true });
   const a = (rolle, prs) => L.empfehlungen(lage({ prs }), 'claude', konfig, rolle).filter(e => e.ziel).map(e => [e.art, e.ziel]);
@@ -258,10 +327,13 @@ test('Konflikt mit main: Die Umsetzung löst ihn, die Leitung prüft und mergt s
   assert.deepEqual(a('leitung', [p]), []);
   assert.deepEqual(a('leitung', [{ ...p, mergebar: 'clean' }]), [['mergen', 20]]);
   assert.deepEqual(a('leitung', [{ ...p, mergebar: 'clean', gegengelesen: false }]), [['review', 20]], 'ohne Gegenlesung kein Merge');
-  // Solange die Umsetzung auf dem Zweig arbeitet und die Gegenlesung fehlt, wartet die Leitung.
-  const status = zweig => ({ claude: { umsetzung: { zustand: 'aktiv', status: { zweig } } } });
-  const mit = (zweig, gegengelesen) => L.empfehlungen(lage({ status: status(zweig), prs: [{ ...p, zweig: 'claude/x', mergebar: 'clean', freigegeben: false, gegengelesen }] }), 'claude', konfig, 'leitung').filter(e => e.ziel).map(e => e.art);
+  // Solange der Umsetzer auf dem Zweig arbeitet und die Gegenlesung fehlt, wartet die Leitung.
+  const mit = (zweig, gegengelesen) => L.empfehlungen(lage({ umsetzer: [anspruch(7, 'aktiv', { zweig })], prs: [{ ...p, zweig: 'claude/x', mergebar: 'clean', freigegeben: false, gegengelesen }] }), 'claude', konfig, 'leitung').filter(e => e.ziel).map(e => e.art);
   assert.deepEqual([mit('claude/x', false), mit('claude/x', true), mit('claude/y', false)], [[], ['review'], ['review']]);
+  // Wartet der Umsetzer, weckt ihn ein Konflikt nicht: Die Leitung gibt den PR zurück, und kein zweiter Umsetzer greift zu.
+  const wartend = lage({ umsetzer: [anspruch(20, 'wartet')], prs: [p] });
+  assert.match(L.empfehlungen(wartend, 'claude', konfig, 'leitung')[0].text, /Konflikt mit main\. Zurückgeben/);
+  assert.deepEqual(L.empfehlungen(wartend, 'claude', konfig, 'umsetzung').map(e => e.art), ['leerlauf']);
   assert.match(L.empfehlungen(lage({ prs: [{ ...p, ki: 'chatgpt', ci: 'rot', mergebar: 'clean' }] }), 'claude', konfig, 'leitung')[0].text, /hat rotes CI\. Zurückgeben/);
   assert.match(L.empfehlungen(lage({ prs: [{ ...p, mergebar: 'clean', freigegeben: false, gegengelesen: false }] }), 'claude', konfig, 'leitung')[0].text, /Gegenlesung für den aktuellen Stand fehlt/);
 });
@@ -681,7 +753,8 @@ test('Status trägt die Rolle hin und zurück, die alte Überschrift ohne Rolle 
   const status = { ki: 'claude', rolle: 'umsetzung', zustand: 'aktiv', lauf: 'lauf-1', seit: vor(30), puls: vor(5), paket: 12, zweig: 'claude/x', notiz: 'Paket 12' };
   const text = L.schreibeStatus(status, konfig);
   assert.match(text, /^## 🤖 Claude · Umsetzung · 🟢 arbeitet$/m);
-  assert.match(text, /Je KI und Rolle läuft höchstens ein Lauf\./);
+  assert.match(text, /Hier steht nur der letzte Lauf\./);
+  assert.match(L.schreibeStatus({ ...status, rolle: 'leitung' }, konfig), /Es läuft höchstens ein Lauf dieser Rolle\./);
   assert.deepEqual(L.leseStatus(text, 'claude', 'umsetzung'), status);
   assert.equal(L.leseStatus(text, 'claude').rolle, 'umsetzung', 'ohne Angabe gilt die Rolle aus der Überschrift');
   assert.match(L.schreibeStatus({ ki: 'chatgpt', rolle: 'leitung', zustand: 'frei' }, konfig), /^## 🤖 ChatGPT · Leitung · ⚪ kein Lauf aktiv$/m);
