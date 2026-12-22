@@ -165,7 +165,7 @@ function finishing(){
    b.mat=canvasMat
   }
  }
- const sprig=new T.MeshLambertMaterial({map:leaf.map,alphaTest:.36,side:T.DoubleSide});
+ const sprig=laubstoff('0.0');
  let cap=new T.CylinderGeometry(.076,.097,1,7,1,true,0,pi);
  for(let [x,z,a,w,d] of houses){
   if(dist(x+25,z+9)>64)continue;
