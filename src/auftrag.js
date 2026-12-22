@@ -142,7 +142,7 @@ const GEGENSTAENDE={
   site.root.add(plant);
   // Bachminze: das Nesselmodell (sehr ähnliches Blatt) mit blassvioletten Blütenquirlen, fest im Boden.
   const kraut=new T.MeshLambertMaterial({map:tex('pfl_nessel'),side:T.DoubleSide,alphaTest:.45,color:0xe4f2dc}),bluete=new T.MeshStandardMaterial({color:0xb48ac0,roughness:.9});
-  const formen=PFLANZEN.nessel.map(([,v,f])=>koerper(v,f));
+  const formen=(small?PFLANZEN.nessel.slice(-1):PFLANZEN.nessel.slice(0,-1)).map(([,v,f])=>koerper(v,f));
   for(let j=0;j<5;j++){
    const h=.44+.09*(j%3),stiel=new T.Group();
    stiel.position.set(.17*sin(j*2.4),-.03,.17*cos(j*2.4));stiel.rotation.set(.1*cos(j*2.4),j*1.7,-.1*sin(j*2.4));
