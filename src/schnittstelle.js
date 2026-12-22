@@ -15,6 +15,11 @@ window.jettenburg={
     kapitel:chapters.map(([erste,titel,lohn])=>({erste,titel,lohn})),
     stationen:Object.fromEntries(Object.entries(errands).map(([s,orte])=>[s,orte.map(o=>({name:o.name,aktion:o.action,x:o.root.position.x,z:o.root.position.z,done:!!o.done,gegenstand:!!o.prop}))])),
     bewohner:villagers.length}),
+  // Lichtsaum in den Augen der Person, wie er zuletzt gezeichnet wurde. Ohne Person null.
+  augenlicht:i=>{
+    const m=villagers[i]?.eyes[0].userData.augenlicht;
+    return m?{x:m.reflex.x,y:m.reflex.y,gewicht:m.reflex.z,blick:m.gaze.toArray(),abstand:m.abstand}:null;
+  },
   // Je Steinform Dreiecke, Längen der Normalen, Radien und Sichtweite.
   bachsteine:()=>[...bachsteine,...kiesel].map(g=>{
     const laengen=k=>{const a=g.attributes[k];return Array.from({length:a.count},(_,i)=>dist(a.getX(i),a.getY(i),a.getZ(i)))};
