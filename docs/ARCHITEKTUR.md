@@ -30,7 +30,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 | `details.js` | Gegenstände aus `MODELS` (Fass, Korb, Leiter), Werkstücke aus `WERKSTUECKE` in eigenen Metern, Atmosphäre, Feinschliff | `obj` `werkstueck` `objects` `details` `atmosphere` |
 | `mimik.js` | Köpfe, Haare, Bärte, Gesichtsformen | `besetzeKopf` |
 | `leben.js` | Die sechs sprechenden Bewohner und ihr Tagesablauf | `resident` `duty` `villagers` |
-| `licht.js` | Bildausgabe mit Kontaktschatten | `paint` `cull` |
+| `licht.js` | Bildausgabe mit Kontaktschatten und Hintergrundunschärfe im Gespräch | `paint` `cull` |
 | `fassade.js` | Alterung der Wände und Bleiglas als GLSL-Bausteine, ohne eigene Karten und Geometrie | `FASSADE` `BLEIGLAS` |
 | `ort.js` | Karte der Sehenswürdigkeiten, Fassaden-Baukasten, die fünf Einzelbauten | `landmarks` `ortskern` `streetscape` |
 | `siedlung.js` | Übrige Häuser aus Kataster-Umrissen samt Kollision | `siedlung` `hausTest` `einzelbau` |
@@ -113,6 +113,7 @@ Alle Lichtwerte stehen an einer Stelle: `STIMMUNGEN` in `src/lichtstimmung.js`. 
 - **Himmelslicht:** `himmelslicht()` in `welt.js` rechnet aus der Himmelskugel und einer erdfarbenen Halbkugel darunter eine Umgebungskarte (`PMREMGenerator`) und setzt sie als `scene.environment`. Sie füllt die Schatten je nach Richtung und spiegelt sich in allen PBR-Stoffen. `spiel.js` ruft sie vor dem ersten Bild als Platzhalter auf (sonst werden alle Shader doppelt übersetzt, einmal ohne und einmal mit Umgebung) und noch einmal, sobald alle Texturen geladen sind. `setzeStimmung()` erneuert sie bei jedem Wechsel, ein wiederhergestellter WebGL-Kontext ebenfalls.
 - **Dunst und Horizont:** `src/luft.js` ersetzt die Nebel-Bausteine `fog_*` von three.js. Die Farbe kommt aus `luftfarbe(Blickrichtung)`, warm zur Sonne und kühl von ihr weg, `scene.fog` liefert nur noch die Dichte (`nebelFarbe` wirkt im Bild nicht mehr). Der Shader der Himmelskugel in `welt.js` nutzt dieselbe Funktion für das Dunstband und drei Hügelketten, im Süden höher (die Alb). Die Sonnenrichtung wird beim Laden aus `?licht=` gelesen und bleibt bei `setzeStimmung()` stehen.
 - **Tonwerte:** `CustomToneMapping` (AgX mit etwas mehr Kontrast) aus `src/luft.js` gilt mit und ohne Nachbearbeitung, also auch in der sparsamen Fassung.
+- **Hintergrund im Gespräch:** `nahbildGewicht()` in `regie.js` ist im Nahbild (33°) 1, beim Verlassen fällt es über 0,42 s auf 0, sonst ist es 0. Bei positivem Gewicht ersetzt die Nachbearbeitung in `licht.js` den alten Filter durch zwölf feste Proben, die alles vor 0,35 m hinter dem Fokus auslassen. Die sparsame Fassung und die Automatik unter 80 % Auflösung behalten den alten Filter.
 - **Ergänzen:** einen Eintrag in `STIMMUNGEN` mit allen Feldern anlegen und die Liste der Namen in `tests/unit/lichtstimmung.test.js` ergänzen. Der Test verlangt dieselben Felder und sichert die Werte des Standards einzeln zu.
 - **Ansehen:** `node tools/schnappschuss.js --ort 2 --licht abend`. Browser-Test: `tests/e2e/licht.test.js`.
 
@@ -163,6 +164,7 @@ Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg`
 - `benutze()`: wie die Aktionstaste. `ueberspringe()`: beendet Vertonung und Kamerafahrt. `gespraech()`: Gesprächsstand. `bankTon()`: wie oft die Bank geknarrt hat. `steheFest()`: ob die Spielfigur in einem Hindernis steht.
 - `auftraege()`: Aufgabentexte, Personen, Kapitel und Stationen je Stufe. `stationenSichtbar()`: Sichtbarkeit der Werkstücke.
 - `erreichbar()`: Flutfüllung vom Startpunkt aus. Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.
+- `kamerabild()`: Ort, Blick und Bildwinkel der Kamera, Fokus, Weg des letzten Bildes (`nachbearbeitung` oder `direkt`), Puffergröße, dazu Fokus und Nahbild-Gewicht, mit denen die Nachbearbeitung lief.
 - `orte()`: Sehenswürdigkeiten mit Ort und Hindernis-Prüfung. `besuche(i)`: springt zu einem Ort. `foto(an)`: Fotomodus. `statistik()`: ob Statisten angelegt sind.
 - `laufwasser()`: Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
 - `standSchluessel()`, `standWelt()`: Schlüssel und Weltangaben des Spielstands. `tonspuren()`: die Audioelemente.
