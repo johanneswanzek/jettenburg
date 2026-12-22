@@ -72,6 +72,18 @@ function volume(){
   smooth(voiceFilter.frequency,direct?14700:clamp(14900-d*1060,2950,14900))
  }
 }
+// Liefert einen Klang als Promise und lädt ihn beim ersten Aufruf. Ohne context bleibt der Zwischenspeicher leer, sonst stünde dort für immer null.
+function hole(n){
+ if(!context)return null;
+ if(!samples[n]){
+  const src=file(n+'.mp3');
+  samples[n]=(src.startsWith('data:')?Promise.resolve(decode(src.split(',')[1],Uint8Array).buffer):fetch(src).then(res=>res.arrayBuffer())).then(arr=>context.decodeAudioData(arr)).catch(()=>null)
+ }
+ return samples[n]
+}
+function ladeStimmenVor(zeilen){for(const i of zeilen)hole('v'+i)}
+// Die Zeile, auf die der laufende Auftrag wartet.
+function ladeAuftragsstimme(){const i=questPeople[stage];if(i!=null)ladeStimmenVor([gespraechsSchritt(stage,i).zeile])}
 function unlock(){
  if(!context){
   context=new (window.AudioContext||window.webkitAudioContext)();
@@ -94,16 +106,14 @@ function unlock(){
    if(context.createStereoPanner&&n==='Wasser'){let p=scenes[n]=context.createStereoPanner();f.connect(p);p.connect(bus)}else f.connect(bus)
   }
   meter=context.createAnalyser();meter.fftSize=512;
-  for(let n of [...Array.from({length:12},(_,i)=>'Schritt'+i),'Glocke','Holz',...rufe.map((_,i)=>'ruf'+i),...D.lines.map((l,i)=>'v'+i)]){
-   let src=file(n+'.mp3');
-   samples[n]=(src.startsWith('data:')?Promise.resolve(decode(src.split(',')[1],Uint8Array).buffer):fetch(src).then(res=>res.arrayBuffer())).then(arr=>context.decodeAudioData(arr)).catch(()=>null)
-  }
+  for(let n of [...Array.from({length:12},(_,i)=>'Schritt'+i),'Glocke','Holz',...rufe.map((_,i)=>'ruf'+i)])hole(n);
+  ladeAuftragsstimme()
  }
  context.resume().catch(()=>{});volume();
  for(let [n,tr] of Object.entries(tracks))if(n==='Wiese'||n==='Wasser'||n===$('score').value)tr.play().catch(()=>{});else tr.pause()
 }
 async function effect(n,g=.5,voice=false,pan=0){
- if(!context)return;let id=cue,buffer=await samples[n];if(!buffer||(!playing&&!voice)||voice&&id!==cue)return;
+ if(!context)return;let id=cue,buffer=await hole(n);if(!buffer||(!playing&&!voice)||voice&&id!==cue)return;
  let node=context.createBufferSource(),gain=context.createGain();node.buffer=buffer;gain.gain.value=g;
  const p=context.createStereoPanner?.();
  if(p){p.pan.value=pan;gain.connect(p);p.connect(bus)}else gain.connect(bus);
@@ -160,14 +170,27 @@ function use(){
  const {zeile:n,naechste:change}=gespraechsSchritt(stage,near.i);
  line(n,true);afterLine=change;nextTalk=until+5.1
 }
+const inHoerweite=v=>Math.min(v.distance,villagers[v.i+1].distance)<=10;
+// Sekunden seit Beginn der ersten Zeile eines Treffens. Agnes und Jakob warten beim ersten Mal, bis der Spieler angekommen ist.
+const treffenSeit=v=>v.phase-32-(v.i===0&&v.round===0?5:0);
+// Käme eine Stimme erst beim Sprechen, verlängerte sie ihre Zeile und die nächste fiele aus. Vor dem Treffen lädt deshalb die erste Zeile,
+// mit seinem Beginn der Rest der Runde, auch wenn der Spieler die erste verpasst.
+function ladeTreffenVor(){
+ for(const v of villagers){
+  if(v.i%2||v.phase<26||v.phase>=59||!inHoerweite(v))continue;
+  const runde=D.talks[v.i>>1][v.round%2];
+  ladeStimmenVor(treffenSeit(v)>=0?runde:runde.slice(0,1))
+ }
+}
 function dialogue(){
+ ladeTreffenVor();
  if(displayStage!==null&&!direct&&t>=questAt){questNotice(displayStage);displayStage=null}
  if(activeLine>=0&&(t>=until||!direct&&villagers[D.lines[activeLine][0]].distance>14))hush();
  if(ringCount&&t>=ringAt){effect('Glocke',$('ambient').value*.009*clamp(1.27-dist(player.x+3.7,player.z+6.6)/48,.14,1),false,anglePan(-3.7,-6.6)*.62);ringAt=t+1.79;ringCount--}
  if(activeLine<0&&!ruf&&t>nextTalk&&!$('questScroll')&&!film){
   for(let v of villagers){
-   if(v.i%2||!v.meeting||Math.min(v.distance,villagers[v.i+1].distance)>10)continue;
-   let dt=v.phase-32-(v.i===0&&v.round===0?5:0);
+   if(v.i%2||!v.meeting||!inHoerweite(v))continue;
+   let dt=treffenSeit(v);
    for(let id of D.talks[v.i>>1][v.round%2]){
     if(dt>=0&&dt<.4&&v.lastLine!==v.round+'-'+id){
      v.lastLine=v.round+'-'+id;line(id);nextTalk=until+.031;return
@@ -197,7 +220,7 @@ function waypoint(){
 function hud(){
  const o=target(),{angle,d}=direction(),r=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/pi)%8+8)%8];
  if($('mission').dataset.stage!==String(stage)){
-  $('mission').dataset.stage=stage;
+  $('mission').dataset.stage=stage;ladeAuftragsstimme();
   $('mission').classList.toggle('followup',stage>=3);
   $('log').firstChild.nodeValue='✧  '+(stage===finale?'Auftragsbuch':chapter(stage)[1])+' ';
  }
@@ -207,6 +230,7 @@ function hud(){
   const score=v=>v.distance*.46-3.1*Math.cos(Math.atan2(v.root.position.x-player.x,player.z-v.root.position.z)-player.yaw)-(v===o&&stage!==finale?.43:0);
   return score(a)-score(b)
  })[0];
+ if(near&&!near.action)ladeStimmenVor([gespraechsSchritt(stage,near.i).zeile]);
  $('use').hidden=!near||direct;$('nameTag').textContent=near||direct?'':aimed;
  if(near)$('use').textContent=(mobile?'':'E   ·   ')+(near.action||near.name+(mobile?'':' ansprechen'));
  $('tip').textContent=activeLine<0&&t<tipEnd?notice:''

@@ -11,7 +11,7 @@ vendor/three.min.js
 data/dorf.js  data/kataster.js
 src/lichtstimmung.js
 src/welt.js
-data/formen.js      src/details.js
+data/formen.js  data/werkstuecke.js   src/details.js
 data/hand.js  data/koepfe.js   src/mimik.js  src/leben.js  src/licht.js
 src/ort.js  src/siedlung.js  src/alltag.js
 data/schneider.js  data/kleider6.js   src/griffe.js  src/schritte.js  src/bewohner.js
@@ -25,7 +25,7 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 |---|---|---|
 | `lichtstimmung.js` | Lichtstimmungen als reine Daten, ohne DOM und three.js (auch im Unit-Test geladen) | `STIMMUNGEN` `stimmungAus` |
 | `welt.js` | Fundament: Kurzformen, Zufall, Szene, Licht, Texturen, Instanz-Zeichnen, Kollision, Gelände, Boden, Markt, Bewuchs | `T` `$` `V` `C` `rand` `tex` `file` `draw` `box` `here` `flush` `block` `intersects` `H` `onRoad` |
-| `details.js` | Gegenstände aus `MODELS` (Fass, Korb, Leiter), Atmosphäre, Feinschliff | `obj` `objects` `details` `atmosphere` |
+| `details.js` | Gegenstände aus `MODELS` (Fass, Korb, Leiter), Werkstücke aus `WERKSTUECKE` in eigenen Metern, Atmosphäre, Feinschliff | `obj` `werkstueck` `objects` `details` `atmosphere` |
 | `mimik.js` | Köpfe, Haare, Bärte, Gesichtsformen | `besetzeKopf` |
 | `leben.js` | Die sechs sprechenden Bewohner und ihr Tagesablauf | `resident` `duty` `villagers` |
 | `licht.js` | Bildausgabe mit Kontaktschatten | `paint` `cull` |
@@ -45,13 +45,14 @@ src/spiel.js        ← baut die Welt auf und startet die Schleife
 
 ## Daten in `data/`
 
-Die [Werkstatt](../werkstatt/README.md) erzeugt alle sieben Dateien aus dem Textbuch, dem Kartenausschnitt und den Modellvorlagen. Der Offline-Export folgt der Ladereihenfolge in `index.html`. **Nie vollständig lesen**: einzelne Dateien sind mehrere Megabyte groß. Für einen Blick genügt `head -c 600 data/dorf.js`. Der Nachbau lässt sich über Git-Objektkennungen vergleichen.
+Die [Werkstatt](../werkstatt/README.md) erzeugt alle acht Dateien aus dem Textbuch, dem Kartenausschnitt, den Modellvorlagen und den Blender-Skripten. Der Offline-Export folgt der Ladereihenfolge in `index.html`. **Nie vollständig lesen**: einzelne Dateien sind mehrere Megabyte groß. Für einen Blick genügt `head -c 600 data/dorf.js`. Der Nachbau lässt sich über Git-Objektkennungen vergleichen.
 
 | Datei | Name | Inhalt |
 |---|---|---|
 | `dorf.js` | `D` | `people` (Bewohner mit Standorten), `lines` (Dialogzeilen als `[Sprecher, Text]`), `durations`, `talks` (Zwiegespräche), `tasks` (Auftragstexte), Kopfgeometrie |
 | `kataster.js` | `KAT` | Gebäudeumrisse, Wege, Bäume, Bachläufe aus OpenStreetMap (ODbL) |
 | `formen.js` | `MODELS` | Gegenstände und Laub von Poly Haven |
+| `werkstuecke.js` | `WERKSTUECKE` | Werkstücke aus Blender mit eigenen PBR-Karten `werk_<key>_farbe`, `_normal` und `_orm` ([Bauanleitung](../werkstatt/blender/README.md)) |
 | `schneider.js` · `kleider6.js` | `KLEID` | Körper, Kleidung, Skelette, Bewegungsdaten |
 | `koepfe.js` · `hand.js` | `MH` · `HAND` | Kopf- und Handgeometrie nach MakeHuman |
 
@@ -62,6 +63,7 @@ Die [Werkstatt](../werkstatt/README.md) erzeugt alle sieben Dateien aus dem Text
 - **Zeichnen in Stapeln**: `draw`, `box`, `pole` und `beam` sammeln Instanzen je Geometrie und Material. `flush()` macht daraus wenige Draw Calls. Einzelne `Mesh`-Objekte nur, wo sich etwas bewegt.
 - **Kollision**: `block()` meldet ein Hindernis an, `intersects(x, z, radius)` prüft dagegen und gegen die Häuser (`hausTest`).
 - **Assets**: Texturen lädt `tex('name')`, Klänge `sound('name')` und `effect('name')`. Den Ordner ergänzt `file()` nach Dateityp. Das Einzeldatei-Paket der Werkstatt (`window.bundle`) schlägt weiter über den bloßen Dateinamen nach.
+- **Stimmen bei Bedarf**: Beim Betreten lädt `unlock()` nur Schritte, Rufe, Glocke, Holz und die Zeile, auf die der Auftrag wartet. Die übrigen Stimmen holt `hole('v'+i)` erst, wenn der Spieler vor einer Person steht, die Auftragsstufe wechselt oder in der Nähe ein Zwiegespräch bevorsteht, spätestens beim Sprechen. Der Text erscheint immer sofort, ein verspäteter Ton setzt ein, solange seine Zeile noch läuft.
 - **Leistungsstufen**: `small` gilt für Handys und Rechner mit wenig Kernen und senkt Details. `adapt()` regelt die Auflösung nach der Bildrate. Jede neue Schönheit braucht eine sparsame Fassung für `small`.
 - **Stil**: dichte, klassische Skripte mit `'use strict'`. Neue Dateien folgen dem Stil ihrer Nachbarn. Kommentare erklären das Warum.
 - **Baumkronen**: `greenery()` setzt je Baum 440 Zweigkarten aus `MODELS.laub`. Der Stiel jeder Karte zeigt zur Kronenmitte, beleuchtet wird nach der Richtung des Zweigs (`leaf.onBeforeCompile` in `welt.js`). Das Laub würfelt mit eigener Folge je Baum, die gemeinsame Zufallsfolge läuft unverändert weiter. Volle Kronen mit Stammmodell stehen im Dorfkern, am Hollbach und am Ochsen, sonst jede achte Karte.
