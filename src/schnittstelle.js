@@ -36,6 +36,11 @@ window.jettenburg={
   besuche:i=>visit(i),
   werkstuecke:()=>Object.keys(WERKSTUECKE).map(name=>({name,teile:(assets[name]||[]).length,
     karten:(assets[name]||[]).reduce((n,[,m])=>n+[m.map,m.normalMap,m.aoMap,m.roughnessMap].filter(Boolean).length,0)})),
+  laufwasser:()=>{
+    if(!laufwasser)return null;
+    const {strahl,spiegel,mitte,wellen}=laufwasser,{x,y,z}=strahl.position;
+    return {sceneTime,muendung:{x,y,z},auftreffpunkt:{x:mitte.x,y:spiegel.position.y,z:mitte.y},radius:wellen[0].x,staerke:wellen[0].y};
+  },
   statistik:()=>!!dorfStatistik,
   foto:an=>photograph(an),
   licht:()=>({name:stimmungName,sonneFarbe:sun.color.getHex(),sonneStaerke:sun.intensity,sonne:sun.position.toArray().map((v,i)=>v-[sun.target.position.x,0,sun.target.position.z][i]),belichtung:renderer.toneMappingExposure,nebelDichte:scene.fog.density}),

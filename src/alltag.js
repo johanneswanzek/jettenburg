@@ -69,7 +69,7 @@ function alltag(){
  const x=56.58,z=31.14;
  here(x,H(x,z),z,-.53,()=>{
   block(0,0,2.42,1.23);werkstueck('laufbrunnen',0,0,0);
-  pole(glass,0xadd7d9,-.195,.99,0,.0165,.87);box(glass,0x557672,.3,.525,0,1.63,.09,.91)
+  brunnenwasser(-.195,1.425,.57)
  });
  for(let [x,z,k] of KAT.poi)if(k==='bench'&&x<-41&&z<-22)here(x,H(x,z),z,Math.atan2(-41-x,-21-z),()=>{
   block(0,0,1.68,.46);
@@ -261,6 +261,87 @@ wasserGlanz.onBeforeCompile=s=>{
   #include <opaque_fragment>
  `)
 };
+// Bewegtes Wasser des Laufbrunnens: ein frei fallender Strahl und ein Spiegel, dessen Wellen im Shader entstehen.
+// Die Testschnittstelle liest aus `laufwasser`, was gerade gezeichnet wird.
+let laufwasser=null;
+function brunnenwasser(x,oben,pegel){
+ const gruppe=new T.Group();gruppe.applyMatrix4(frame);scene.add(gruppe);
+ // Je Welle Außenradius in Metern und Stärke von 0 bis 1. Der Trog lässt um den Strahl .315 m Platz.
+ const wellen=[0,1,2].map(()=>new T.Vector2()),mitte=new T.Vector2(x,0);
+ const himmel={himmel:{value:sky.material.map},seconds:tickUniform,spiegelToenung};
+ const kopf='uniform float seconds;uniform sampler2D himmel;uniform vec3 spiegelToenung;\n';
+ // Himmel in Blickrichtung r. Die kleinere Ableitung wählt den Winkel ohne Sprung, sonst zeichnet sich die Naht als Strich ab.
+ const himmelsblick=`vec3 himmelsblick(vec3 r){
+  float a=atan(r.z,r.x)*.159155+.12,b=fract(a);
+  return texture2D(himmel,vec2(fwidth(a)<fwidth(b)?a:b,.49+max(0.,r.y)*.39)).rgb*spiegelToenung;
+ }\n`;
+
+ const nass=new T.MeshStandardMaterial({color:0x434f41,roughness:.14});
+ nass.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,himmel,{wellen:{value:wellen},mitte:{value:mitte}});
+  s.vertexShader='varying vec2 lokal;varying vec3 welt;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nlokal=transformed.xz;welt=(modelMatrix*vec4(transformed,1.)).xyz;');
+  s.fragmentShader='varying vec2 lokal;varying vec3 welt;uniform mat4 modelMatrix;uniform vec2 wellen[3],mitte;\n'+kopf+himmelsblick+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  vec2 weg=lokal-mitte;
+  float r=length(weg),rand=min(.81-abs(lokal.x-.3),.45-abs(lokal.y)),hang=0.;
+  // Jede Welle ist ein Zug aus zwei Kämmen, der nach innen und außen auf null ausläuft.
+  for(int i=0;i<3;i++){
+   float u=(wellen[i].x-r)/.1,h=max(0.,4.*u*(1.-u));
+   hang+=wellen[i].y*h*h*sin(12.566*u);
+  }
+  // Verzogene Koordinaten, damit sich im ruhigen Wasser kein Raster abzeichnet.
+  vec2 zug=weg+.035*sin(weg.yx*vec2(17.,23.)+seconds*vec2(.7,-.9))+.012*sin(weg.yx*vec2(-41.,37.)+seconds);
+  vec2 kraus=vec2(sin(61.*zug.x+37.*zug.y-seconds*7.)+sin(29.*zug.x-83.*zug.y+seconds*9.),sin(71.*zug.y-43.*zug.x+seconds*8.)+sin(53.*zug.x+31.*zug.y-seconds*6.));
+  vec2 neigung=weg/max(r,.001)*hang*.38+kraus*(.0028+.09*exp(-r*r*330.));
+  // Am Auftreffpunkt schlägt der Strahl Luft unter. Der helle Fleck hat keinen festen Umriss.
+  float fleck=r/(.036+.0045*(kraus.x+kraus.y)),blasen=.5+.25*sin(310.*weg.x+kraus.y*2.)+.25*sin(290.*weg.y-kraus.x*2.);
+  float gischt=(1.-smoothstep(.35,1.,fleck))*(.45+.55*blasen);
+  diffuseColor.rgb*=mix(.42,1.,smoothstep(0.,.16,rand));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.56,.62,.6),gischt);`)
+  .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+  vec3 kipp=normalize(mat3(modelMatrix)*vec3(-neigung.x,1.,-neigung.y));
+  normal=normalize(mat3(viewMatrix)*kipp);`)
+  .replace('#include <opaque_fragment>',`
+  vec3 blick=normalize(welt-cameraPosition),zurueck=reflect(blick,kipp);
+  // Flach gespiegelt steht im Wasser zuerst die Innenwand des Trogs, .11 m hoch über dem Spiegel, dahinter der Himmel.
+  vec3 q=zurueck*mat3(modelMatrix);q.xz+=vec2(1e-5);
+  vec2 bis=(sign(q.xz)*vec2(.81,.45)-lokal+vec2(.3,0.))/q.xz;
+  float wand=1.-smoothstep(.085,.13,min(bis.x,bis.y)*q.y);
+  vec3 bild=mix(himmelsblick(zurueck)*vec3(.72,.8,.84),vec3(.05,.045,.036)*spiegelToenung,wand);
+  float spiegelung=.045+.8*pow(1.-clamp(-dot(blick,kipp),0.,1.),4.);
+  // Die Sonne glitzert auf den Kämmen, brennt aber keine Fläche aus.
+  outgoingLight=mix(totalDiffuse+totalSpecular*.5/(1.+totalSpecular),bild,spiegelung*(1.-.75*gischt))*mix(.72,1.,smoothstep(0.,.1,rand));
+  #include <opaque_fragment>`)
+ };
+ const flaeche=new T.PlaneGeometry(1.63,.91);flaeche.rotateX(-pi/2);flaeche.translate(.3,0,0);
+ const spiegel=new T.Mesh(flaeche,nass);spiegel.position.y=pegel;spiegel.receiveShadow=true;
+
+ // Freier Fall: Die Querschnitte liegen in gleichen Zeitabständen, uv.y ist also die Fallzeit. Was schneller fällt, wird schmaler.
+ const tempo=1.2,tief=oben-pegel+.004,dauer=(Math.sqrt(tempo*tempo+2*9.81*tief)-tempo)/9.81,schnitte=[];
+ for(let i=0;i<=8;i++){const f=dauer*i/8;schnitte.push(new T.Vector2(.016*Math.sqrt(tempo/(tempo+9.81*f)),-tempo*f-4.905*f*f))}
+ const klar=new T.MeshStandardMaterial({color:0xb9c6c2,roughness:.16,transparent:true,depthWrite:false});
+ klar.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,himmel);
+  // Die Achse bleibt fest, nur die Breite schwankt. Einschnürungen fallen mit dem Wasser.
+  s.vertexShader='uniform float seconds;varying vec2 fall;varying vec3 welt;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  float phase=seconds-uv.y*${dauer.toFixed(4)},winkel=uv.x*6.28319;fall=vec2(winkel,phase);
+  transformed.xz*=1.+uv.y*(.15*sin(phase*23.)+.13*sin(phase*37.+winkel*2.));`)
+  .replace('#include <project_vertex>','#include <project_vertex>\nwelt=(modelMatrix*vec4(transformed,1.)).xyz;');
+  s.fragmentShader='varying vec2 fall;varying vec3 welt;\n'+kopf+himmelsblick+s.fragmentShader.replace('#include <opaque_fragment>',`
+  vec3 blick=normalize(welt-cameraPosition),n=inverseTransformDirection(normal,viewMatrix);
+  float kante=1.-clamp(-dot(blick,n),0.,1.),neben=normal.x-.35-.2*sin(fall.y*19.+sin(fall.x*2.));
+  float licht=exp(-22.*neben*neben);
+  outgoingLight=mix(totalDiffuse*.8+min(totalSpecular,vec3(.5)),himmelsblick(reflect(blick,n))*vec3(.72,.8,.84),.12+.5*kante*kante)*(.8+.55*licht);
+  diffuseColor.a=min(1.,.42+.4*kante+.35*licht);
+  #include <opaque_fragment>`)
+ };
+ const strahl=new T.Mesh(new T.LatheGeometry(schnitte,10),klar);strahl.position.set(x,oben,0);
+ gruppe.add(spiegel,strahl);
+
+ const fliesse=t=>{
+  for(let i=0;i<3;i++){const f=(t/1.15+i/3)%1;wellen[i].set(.05+.235*f,Math.min(1,f*7)*(1-f*f))}
+ };
+ fliesse(0);animated.push(fliesse);laufwasser={strahl,spiegel,mitte,wellen}
+}
 function auen(){
  let saved=seed;seed=328;
  const bushes=new T.MeshLambertMaterial({map:leaf.map,alphaTest:.47,side:T.DoubleSide});
