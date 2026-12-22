@@ -5,30 +5,59 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { oeffneSpiel } = require('./harness.js');
 
-// Öffnet das Spiel mit der genannten Zahl an Kernen, ohne es zu betreten, und liest die Fassung und die Marke aus `vorab`.
-async function lies(kerne) {
+// Springt an die Brunnenstraße, wartet ein gezeichnetes Bild ab und liest den Rauch. Die Startansicht zeigt eine andere Stelle, deshalb wird das Dorf betreten.
+async function rauchAnDerBrunnenstrasse(spiel, qualitaet) {
+  await spiel.stelle('quality', qualitaet);
+  return spiel.page.evaluate(() => new Promise(fertig => {
+    // In diesem kleinen Fenster liegt die Fußzeile über dem Knopf, ein Mausklick käme nicht an.
+    document.getElementById('start').click();
+    jettenburg.besuche(7);
+    // Das erste requestAnimationFrame kann vor der Schleife des Spiels liegen, das zweite liegt sicher hinter einem Bild.
+    requestAnimationFrame(() => requestAnimationFrame(() => fertig(jettenburg.rauchbild())));
+  }));
+}
+
+// Öffnet das Spiel mit der genannten Zahl an Kernen und liest die Fassung, die Marke aus `vorab` und den Rauch in der genannten Qualität.
+async function lies(kerne, qualitaet) {
   const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne, vorab: () => { window.vorabMarke = 'gesetzt'; } });
   try {
     const gelesen = await spiel.page.evaluate(() => ({ kerne: navigator.hardwareConcurrency, marke: window.vorabMarke, ...jettenburg.fassung() }));
+    gelesen.rauch = await rauchAnDerBrunnenstrasse(spiel, qualitaet);
     assert.deepEqual(spiel.protokoll.fehler, []);
     return gelesen;
   } finally { await spiel.schliessen(); }
 }
 
 test('mit acht gemeldeten Kernen baut das Spiel die volle Fassung', async () => {
-  const f = await lies(8);
+  const f = await lies(8, 'high');
   assert.equal(f.kerne, 8);
   assert.equal(f.sparsam, false);
   assert.ok(f.schattenkarte > 1536, 'Schattenkarte: ' + f.schattenkarte);
   assert.equal(f.marke, 'gesetzt', 'vorab wirkt neben kerne');
+  const { quellen, partikel, proben } = f.rauch;
+  assert.ok(partikel > 0 && partikel <= 144, 'Rauchpartikel: ' + partikel);
+  assert.ok(quellen.length > 0 && quellen.length <= 9, 'Rauchquellen: ' + quellen.length);
+  assert.equal(proben.length, 2);
+  // Aus genau einem Rohr: Brunnenstraße 1 hat eine gerade ID, ihr Rauch sitzt auf der Oberkante des einen Rohrs, nicht zwischen beiden.
+  const m = quellen.find(o => o.id === 676386740);
+  assert.ok(Math.hypot(m.x - 26.445, m.y - 10.615, m.z - 36.596) < .02, 'Mündung: ' + JSON.stringify(m));
+  assert.ok(proben.some(p => p.alpha > 0), 'mindestens ein sichtbarer Partikel');
+  for (const p of proben) {
+    const q = quellen.find(o => o.id === p.id);
+    assert.ok(q, 'Partikel gehört zu einer Quelle');
+    assert.ok(p.y >= q.y && p.y <= q.y + 6.05, 'Höhe über der Mündung: ' + (p.y - q.y));
+    assert.ok(p.radius >= .16 && p.radius <= 1.681 && p.alpha >= 0 && p.alpha <= .1701, JSON.stringify(p));
+  }
+  assert.ok(proben[0].abstand >= proben[1].abstand, 'von hinten nach vorn sortiert');
 });
 
 test('mit vier gemeldeten Kernen baut das Spiel die sparsame Fassung', async () => {
-  const f = await lies(4);
+  const f = await lies(4, 'auto');
   assert.equal(f.kerne, 4);
   assert.equal(f.sparsam, true);
   assert.equal(f.schattenkarte, 1536);
   assert.equal(f.marke, 'gesetzt', 'vorab wirkt neben kerne');
+  assert.equal(f.rauch.partikel, 0, 'die sparsame Fassung bleibt ohne Rauch');
 });
 
 // Betritt das Dorf in einem kleinen Fenster mit voller Bildqualität. „Dorf betreten“ liegt bei 320 × 180 unter der Fußzeile, die Eingabetaste wirkt trotzdem.
@@ -82,6 +111,24 @@ test('Gegenschnitt trennt Agnes vom Markt', async () => {
     const neu = await helligkeit(spiel);
     assert.ok(neu > 20, 'neu angelegter Puffer ist gemalt, Helligkeit ' + neu);
 
+    // Wer Jakob über den Brunnen hinweg anspricht, bekommt keinen freien Platz für das Nahbild, sondern den Ersatz mit 48°.
+    // Dort bleibt alles beim Alten: kein Gewicht, und der alte Filter endet beim Verlassen weiter bei .7.
+    // Das kommt zuerst: Jakob steht nur rund die ersten 30 s Spielzeit am Brunnen. Später fehlt der Ersatz, oder Jakob geht gerade weg.
+    await page.evaluate(() => { const p = jettenburg.personen()[1]; jettenburg.versetze({ x: p.x, z: p.z - 3.35, yaw: Math.PI, pitch: 0 }); });
+    await page.waitForFunction(() => jettenburg.gegenueber(1));
+    await page.evaluate(() => jettenburg.benutze());
+    const ersatz = await folgebild(spiel, VOLLES_NAHBILD);
+    assert.equal(ersatz.winkel, 48);
+    assert.equal(ersatz.gewicht, 0);
+    assert.ok(ersatz.schaerfe > 1, 'alter Filter: ' + ersatz.schaerfe);
+    const verlassen = await bilderNach(spiel, 9, true);
+    for (const b of verlassen) {
+      const anteil = (65 - b.winkel) / 17;   // vom freien Blick (65°) zum Ersatz (48°)
+      assert.equal(b.gewicht, 0);
+      assert.equal(b.schaerfe > 0, anteil > .7, 'Anteil ' + anteil + ': ' + b.schaerfe);
+    }
+    assert.ok(verlassen.some(b => b.film && b.winkel < 65 && b.schaerfe === 0), 'Bilder unter der Schwelle');
+
     // Halbtotale, Schnitt, Nahbild.
     await spiel.beginneGespraech(0);
     const halbtotale = await folgebild(spiel, 1);
@@ -124,23 +171,6 @@ test('Gegenschnitt trennt Agnes vom Markt', async () => {
     await page.evaluate(() => jettenburg.ueberspringe());
     const abbruch = await folgebild(spiel);
     assert.deepEqual([abbruch.film, abbruch.fokus, abbruch.schaerfe, abbruch.gewicht], [false, 0, 0, 0]);
-
-    // Wer Jakob über den Brunnen hinweg anspricht, bekommt keinen freien Platz für das Nahbild, sondern den Ersatz mit 48°.
-    // Dort bleibt alles beim Alten: kein Gewicht, und der alte Filter endet beim Verlassen weiter bei .7.
-    await page.evaluate(() => { const p = jettenburg.personen()[1]; jettenburg.versetze({ x: p.x, z: p.z - 3.35, yaw: Math.PI, pitch: 0 }); });
-    await page.waitForFunction(() => jettenburg.gegenueber(1));
-    await page.evaluate(() => jettenburg.benutze());
-    const ersatz = await folgebild(spiel, VOLLES_NAHBILD);
-    assert.equal(ersatz.winkel, 48);
-    assert.equal(ersatz.gewicht, 0);
-    assert.ok(ersatz.schaerfe > 1, 'alter Filter: ' + ersatz.schaerfe);
-    const verlassen = await bilderNach(spiel, 9, true);
-    for (const b of verlassen) {
-      const anteil = (65 - b.winkel) / 17;   // vom freien Blick (65°) zum Ersatz (48°)
-      assert.equal(b.gewicht, 0);
-      assert.equal(b.schaerfe > 0, anteil > .7, 'Anteil ' + anteil + ': ' + b.schaerfe);
-    }
-    assert.ok(verlassen.some(b => b.film && b.winkel < 65 && b.schaerfe === 0), 'Bilder unter der Schwelle');
 
     // Mit reduzierter Bewegung gibt es keinen Schnitt und kein Gewicht.
     await page.emulateMedia({ reducedMotion: 'reduce' });
