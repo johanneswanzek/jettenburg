@@ -181,19 +181,26 @@ function use(){
  const {zeile:n,naechste:change}=zeileFuer(near.i);
  line(n,true);afterLine=change;nextTalk=until+5.1
 }
+const inHoerweite=v=>Math.min(v.distance,villagers[v.i+1].distance)<=10;
+// Ein Treffen beginnt bei Phase 32. Käme seine erste Stimme erst beim Sprechen, verlängerte sie ihre Zeile und die nächste fiele aus.
+// Die übrigen Stimmen der Runde folgen, sobald die erste Zeile läuft.
+function ladeTreffenVor(){
+ for(const v of villagers){
+  if(v.i%2||v.phase<26||v.phase>=59||!inHoerweite(v))continue;
+  const runde=D.talks[v.i>>1][v.round%2];
+  ladeStimmenVor(runde.some(id=>v.lastLine===v.round+'-'+id)?runde:runde.slice(0,1))
+ }
+}
 function dialogue(){
+ ladeTreffenVor();
  if(displayStage!==null&&!direct&&t>=questAt){questNotice(displayStage);displayStage=null}
  if(activeLine>=0&&(t>=until||!direct&&villagers[D.lines[activeLine][0]].distance>14))hush();
  if(ringCount&&t>=ringAt){effect('Glocke',$('ambient').value*.009*clamp(1.27-dist(player.x+3.7,player.z+6.6)/48,.14,1),false,anglePan(-3.7,-6.6)*.62);ringAt=t+1.79;ringCount--}
  if(activeLine<0&&!ruf&&t>nextTalk&&!$('questScroll')&&!film){
   for(let v of villagers){
-   if(v.i%2||Math.min(v.distance,villagers[v.i+1].distance)>10)continue;
-   const runde=D.talks[v.i>>1][v.round%2];
-   // Das Treffen beginnt bei 32. Käme die erste Stimme spät, fiele die nächste Zeile aus.
-   if(v.phase>=26&&v.phase<59)ladeStimmenVor(runde);
-   if(!v.meeting)continue;
+   if(v.i%2||!v.meeting||!inHoerweite(v))continue;
    let dt=v.phase-32-(v.i===0&&v.round===0?5:0);
-   for(let id of runde){
+   for(let id of D.talks[v.i>>1][v.round%2]){
     if(dt>=0&&dt<.4&&v.lastLine!==v.round+'-'+id){
      v.lastLine=v.round+'-'+id;line(id);nextTalk=until+.031;return
     }dt-=D.durations[id]+.459

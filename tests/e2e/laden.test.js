@@ -12,7 +12,11 @@ const BEKANNT_UNGENUTZT = new Set(['assets/textures/cobblestone_floor_05_n.webp'
 const STIMME = /assets\/audio\/v\d+\.mp3$/;
 
 let spiel;
-before(async () => { spiel = await oeffneSpiel(); });
+const angefragt = new Set();
+before(async () => {
+  spiel = await oeffneSpiel();
+  spiel.page.on('request', r => angefragt.add(decodeURIComponent(new URL(r.url()).pathname.slice(1))));
+});
 after(async () => {
   if (!spiel) return;
   try { pruefeAnfragen(spiel.protokoll); } finally { await spiel.schliessen(); }
@@ -48,13 +52,14 @@ test('Dorf lässt sich betreten und die Schleife läuft', async () => {
 
 test('Stimmen laden erst bei Bedarf', async () => {
   const { page, protokoll, warteAufDateien } = spiel;
-  const stimmen = () => [...new Set(protokoll.antworten.map(a => a.pfad).filter(pfad => STIMME.test(pfad)))];
-  // Angehalten, damit währenddessen kein Zwiegespräch in der Nähe beginnt und seine Zeilen holt.
+  // Angehalten, bevor nach fünf Sekunden Spielzeit das erste Zwiegespräch beginnt und den Rest seiner Runde holt.
   await spiel.pausieren();
-  const sofort = fs.readdirSync(path.join(wurzel, 'assets/audio')).filter(name => /^(Schritt\d+|ruf\d+|Glocke|Holz|v0)\.mp3$/.test(name)).map(name => 'assets/audio/' + name);
-  assert.equal(sofort.length, 25, 'zwölf Schritte, zehn Rufe, Glocke, Holz und die Zeile von Agnes');
-  await warteAufDateien(sofort);
-  assert.ok(stimmen().length <= 2, 'nach dem Betreten geladen: ' + stimmen().join(', '));
+  const sofort = fs.readdirSync(path.join(wurzel, 'assets/audio')).filter(name => /^(Schritt\d+|ruf\d+|Glocke|Holz)\.mp3$/.test(name)).map(name => 'assets/audio/' + name);
+  assert.equal(sofort.length, 24, 'zwölf Schritte, zehn Rufe, Glocke und Holz');
+  // v0 ist die erste Auftragszeile, v9 eröffnet das Zwiegespräch von Agnes und Jakob neben dem Startpunkt.
+  await warteAufDateien([...sofort, 'assets/audio/v0.mp3', 'assets/audio/v9.mp3']);
+  // Gezählt werden Anfragen. Antworten könnten auf einem langsamen Rechner noch fehlen.
+  assert.deepEqual([...angefragt].filter(pfad => STIMME.test(pfad)).sort(), ['assets/audio/v0.mp3', 'assets/audio/v9.mp3'], 'Stimmen nach dem Betreten');
 
   await page.click('#start');
   await page.waitForFunction(() => jettenburg.zustand().playing);
@@ -63,7 +68,14 @@ test('Stimmen laden erst bei Bedarf', async () => {
   assert.ok(gesprochen.direct && gesprochen.text.length > 3, 'der Text steht sofort');
   assert.equal((await spiel.zustand()).stage, 1);
   await warteAufDateien(['assets/audio/v1.mp3']);   // Die nächste Auftragszeile kommt mit dem Wechsel der Stufe.
-  await page.waitForFunction(() => !jettenburg.zustand().film);
+  // Wer vor einer Person steht, hat ihre Zeile schon, bevor er sie anspricht.
+  await page.waitForFunction(() => {
+    if (jettenburg.zustand().film) return false;
+    if (jettenburg.gegenueber(3)) return true;
+    jettenburg.stelleVorPerson(3);
+    return false;
+  }, null, { timeout: 90000 });
+  await warteAufDateien(['assets/audio/v6.mp3']);
   assert.deepEqual(protokoll.fehler, []);
 });
 
