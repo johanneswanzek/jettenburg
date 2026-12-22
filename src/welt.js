@@ -21,7 +21,10 @@ scene.add(hemi,sun,sun.target,bounce);
 const loader=new T.TextureLoader(),jobs=[];
 // Assets liegen nach Typ sortiert unter assets/. Das Einzeldatei-Paket (window.bundle) schlägt weiter über den bloßen Dateinamen nach.
 const ordner={webp:'assets/textures/',mp3:'assets/audio/'},file=f=>window.bundle?.[f]||(ordner[f.slice(f.lastIndexOf('.')+1)]||'')+f;
+// Jede Karte wird nur einmal geladen, auch wenn mehrere Stoffe sie benutzen.
+const karten=new Map();
 function tex(n,normal=false){
+ const schluessel=n+normal;if(karten.has(schluessel))return karten.get(schluessel);
  const t=loader.load(file(n+'.webp'),()=>{
   const im=t.image;
   if(small&&im&&Math.max(im.width,im.height)>1024&&n!=='himmel'){
@@ -32,7 +35,7 @@ function tex(n,normal=false){
   loaded++;progress()
  },undefined,()=>{loaded++;progress()});
  if(!normal)t.colorSpace=T.SRGBColorSpace;
- t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;jobs.push(t);return t
+ t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;jobs.push(t);karten.set(schluessel,t);return t
 }
 const sky=new T.Mesh(new T.SphereGeometry(505,48,30),new T.MeshBasicMaterial({map:tex('himmel'),side:T.BackSide,fog:false,color:stimmung0.himmelToenung}));
 sky.material.onBeforeCompile=s=>{

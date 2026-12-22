@@ -28,7 +28,7 @@ const KANTEN=`
   vec3 rest=kanteMass-abs(kantePunkt),seite=sign(kantePunkt);
   float r=min(.022,.32*min(kanteMass.x,min(kanteMass.y,kanteMass.z))),lauf=dot(kantePunkt,vec3(1.))+dot(localPoint,vec3(.37));
   vec3 e=1.-smoothstep(vec3(0.),vec3(r)*(.55+.9*fn(vec2(lauf*7.,localPoint.y*3.+2.))),rest);
-  vec3 f=normalize(wandNormale),k=vec3(0.);
+  vec3 k=vec3(0.);
   for(int i=0;i<3;i++){vec3 a=kanteAchsen[i]*seite[i];k+=a*e[i]*(1.-step(.95,abs(dot(glatt,kanteAchsen[i]))));}
   float s=clamp(length(k),0.,1.);
   farbe*=1.+.55*s*s*fn(vec2(lauf*19.,localPoint.x*11.));
