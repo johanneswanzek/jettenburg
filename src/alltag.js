@@ -258,7 +258,7 @@ function gaststube(x,w){
    box(quarry,ashlar,k,.17,1.46,.259,.51,.26);
    beam([k,2.21,1.46],[k-j*.53,2.55,1.46],.103,oak,walnut);
    obj('licht',k,1.765,1.624,.47);
-   for(let q=1;q<=2;q++)windowGarden(j*(q+.12)*w,.9);
+   for(let q=1;q<=2;q++)windowGarden(j*q*w,.9);
    if(j===1)wirtsschild(w*1.47,3.39,.94)
   }
   box(oak,0x64462f,0,2.55,1.46,3.45,.154,.207);

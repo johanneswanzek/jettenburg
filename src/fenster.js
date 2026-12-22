@@ -1,5 +1,6 @@
 'use strict';
-// Fenster mit Tiefe: Laibung, Rahmen und Bleiglas liegen hinter der Wand, gerechnet im Shader statt gebaut.
+// Fenster mit Tiefe und ihr Blumenschmuck. Wichtige Namen: fenster, laibung, LAIBUNG, bluete, blumenbueschel.
+// Laibung, Rahmen und Bleiglas liegen hinter der Wand, gerechnet im Shader statt gebaut.
 // Je Fenster genügt so eine Fläche (Größe in Metern in der Skalierung, Zahl der Flügel in z) samt Einfassung und Bank.
 const fensterStoff=new Map();
 function laibung(einfassung){
@@ -98,7 +99,7 @@ const LAIBUNG=`
   // In der Tiefe und in den Ecken kommt weniger Himmel an.
   vec2 e=h-abs(o.xy);float tief=clamp(-o.z/GLAS,0.,1.);
   float ecke=wand?1.:smoothstep(0.,.14,min(e.x,e.y));
-  fEcke=mix(1.,mix(.34,.80,ecke),tief)*mix(1.,.62,smoothstep(0.,.16,o.y+.0-(h.y-.16))*tief);
+  fEcke=mix(1.,mix(.34,.80,ecke),tief)*mix(1.,.62,smoothstep(h.y-.16,h.y,o.y)*tief);
   if(!wand&&vorn<.5)fEcke*=.6;
   // Hinter dem Glas: dunkle Stube, in manchen Fenstern ein Leinenvorhang.
   fScheibe=r;
@@ -128,3 +129,42 @@ function fenster(x,y,w,h,mode,farbe,fluegel){
  box(stoff,ton,x,y-h/2-.04,.088,w+2*r+.07,.08,.27);
  region=alt
 }
+// Ein Büschel für Fensterkästen und Kübel, rund 50 cm breit und in Metern: gebogene Blätter, obenauf und vorn die Blüten.
+// Karte: oben zwei Blätter mit dem Stiel unten, unten Ringelblume und rote Nelke. Alles in einem Zeichenaufruf je Blütenart.
+let kastenblumen=null;
+function blumenbueschel(){
+ if(kastenblumen)return kastenblumen;
+ const mat=new T.MeshLambertMaterial({map:tex('kastenblumen'),side:T.DoubleSide,alphaTest:.42,vertexColors:true}),alt=seed;winds(mat,'0.008');
+ // Blätter und Blüten leuchten auch von unten und hinten: Die Rückseite behält das Licht der Vorderseite.
+ const wind=mat.onBeforeCompile;mat.onBeforeCompile=s=>{wind(s);s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal*=faceDirection;\n#endif')};
+ mat.customProgramCacheKey=()=>'kastenblumen';
+ kastenblumen=[0,1].map(art=>{
+  seed=4711+art*97;
+  const p=[],n=[],uv=[],rgb=[],idx=[],ecke=(v,m,a,b,h)=>{p.push(v.x,v.y,v.z);n.push(m.x,m.y,m.z);uv.push(a,b);rgb.push(h,h,h)};
+  for(let i=0;i<(small?38:56);i++){
+   // Richtung aus der Mitte des Büschels, vorn und oben dichter. Tiefe Blätter liegen im Schatten der oberen.
+   const w=range(0,tau),hoch=range(-.75,1.15),aus=V(cos(w)*1.5,hoch,sin(w)).normalize(),l=range(.12,.18),f=i%2;
+   const fuss=V(range(-.17,.17)+aus.x*.06,.02+Math.max(0,hoch)*.10,aus.z*.09),quer=V(-aus.z,range(-.35,.35),aus.x).normalize().multiplyScalar(l*.31);
+   const mitte=fuss.clone().addScaledVector(aus,l*.55),spitze=fuss.clone().addScaledVector(aus,l);mitte.y+=l*.14;spitze.y-=l*.12;
+   const norm=aus.clone().add(V(0,.7,0)).normalize(),hell=.8+.9*clamp((mitte.y+.09)/.26,0,1),k=p.length/3;
+   for(const [m,t,h] of [[fuss,0,.45],[mitte,.55,1],[spitze,1,1.12]])for(const e of [-1,1])
+    ecke(m.clone().addScaledVector(quer,e),norm,(f+.5+e*.32)*.5,.5+.5*(.02+.96*t),hell*h);
+   idx.push(k,k+1,k+2,k+1,k+3,k+2,k+2,k+3,k+4,k+3,k+5,k+4)
+  }
+  for(let i=0;i<19;i++){
+   const x=-.23+.46*(i+range(.1,.9))/19,w=range(-.35,1.25),aus=V(range(-.35,.35),sin(w),cos(w)*(i%5===4?-1:1)).normalize();
+   const m=V(x,.05+aus.y*range(.11,.165),aus.z*range(.15,.19)),r=range(.033,.047),u=V(0,1,0).cross(aus).normalize(),v=aus.clone().cross(u),k=p.length/3,dreh=range(0,tau);
+   // Die Mitte liegt tiefer als der Rand, sonst wirkt die Blüte wie ein Aufkleber.
+   ecke(m,aus,(art+.5)*.5,.25,1.2);
+   for(let e=0;e<6;e++){const a=dreh+e*tau/6,c=cos(a),s=sin(a);ecke(m.clone().addScaledVector(u,c*r).addScaledVector(v,s*r).addScaledVector(aus,r*.3),aus,(art+.5+c*.49)*.5,.25+s*.245,1.45);idx.push(k,k+1+e,k+1+(e+1)%6)}
+  }
+  const g=new T.BufferGeometry();
+  for(const [name,a,s] of [['position',p,3],['normal',n,3],['uv',uv,2],['color',rgb,3]])g.setAttribute(name,new T.Float32BufferAttribute(a,s));
+  g.setIndex(idx);return [g,mat]
+ });
+ // Kübel verschwinden mit ihrem Topf, sonst schwebten die Blumen in der Ferne.
+ for(const [g,m] of kastenblumen.slice()){const k=g.clone();k.userData={range:assets.topf[0][0].userData.range};kastenblumen.push([k,m])}
+ seed=alt;return kastenblumen
+}
+// Setzt ein Büschel. art: 0 Ringelblume, 1 rote Nelke, 2 und 3 dieselben für Kübel.
+function bluete(art,x,y,z,gr,a,ton=0xffffff){const [g,m]=blumenbueschel()[art];draw(g,m,ton,x,y,z,gr,gr,gr,0,a,0)}

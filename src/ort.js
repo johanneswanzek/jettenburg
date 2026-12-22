@@ -468,12 +468,12 @@ function hip(w,d,y,h,r){
  box(terra,0xefaf87,0,y+h,0,2*r+.132,.112,.156)
 }
 function windowGarden(x,y){
- plank(0x875738,x,y,1.044,.242,.226,.312);
- for(let i=0;i<23;i++){
-  const u=x+range(-.55,.55),v=y+range(-.142,.268);
-  draw(rock,plain,pick([0x4c6225,0x607632,0x3e5a25]),u,v,.406,.095,.152,.108,0,0,range(-1,1));
-  if(i%2)draw(round,plain,pick([0xb2192d,0xc43222,0xf5c0ba]),u,v+.083,.488,.067,.053,.054)
- }
+ plank(0x875738,x,y,1.044,.2,.226,.312);
+ for(const j of [-1,1])plank(0x6b4a34,x+j*.36,y-.135,.075,.08,.42,.19);
+ const ort=V(x,y,0).applyMatrix4(frame),art=Math.abs(Math.floor(ort.x*3.7+ort.z*2.3))%2;
+ for(let i=-1;i<2;i++)bluete((art+(i?0:1))%2,x+i*.32,y+.09,.35,1.12+.06*i,i*.3);
+ // Die früheren Blüten zogen 103 Zufallszahlen. Ohne sie rückt alles, was danach gebaut wird.
+ for(let n=103;n;n--)rand()
 }
 function rathaus(){
  const w=19.5,d=11.5,c=0xffd9ad;
@@ -549,13 +549,8 @@ function streetscape(){
  }
  function planter(x,z,h){
   obj('topf',x,0,z,h,range(.1,2),0xaf7759);
-  here(x,h*.75,z,0,()=>{
-   for(let i=0;i<12;i++){
-    const a=2.4*i,r=h*range(.206,.568);
-    draw(twig,clusters,0x8db975,r*cos(a),h*.476,r*sin(a),h,h*1.04,1,.43,a,.55);
-    draw(round,plain,pick([0xbd5184,0xa73716,0xecc485,0xc0513d]),r*cos(a)*1.24,h*range(.601,1.052),r*sin(a)*1.24,.037,.039,.037)
-   }
-  })
+  for(let i=0;i<3;i++)bluete(2+i%2,x+h*.16*cos(i*2.1),h*.9,z+h*.16*sin(i*2.1),h*1.75,i*2.1);
+  for(let n=36;n;n--)rand()
  }
  function site(i,fn){
   const [x,z,a,w,d]=footprints[i];here(x,H(x,z)-.04,z,a,()=>facade(0,d/2,0,()=>fn(w,d)))
