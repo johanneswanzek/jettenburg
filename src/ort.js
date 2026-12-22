@@ -28,7 +28,7 @@ const KANTEN=`
   vec3 rest=kanteMass-abs(kantePunkt),seite=sign(kantePunkt);
   float r=min(.022,.32*min(kanteMass.x,min(kanteMass.y,kanteMass.z))),lauf=dot(kantePunkt,vec3(1.))+dot(localPoint,vec3(.37));
   vec3 e=1.-smoothstep(vec3(0.),vec3(r)*(.55+.9*fn(vec2(lauf*7.,localPoint.y*3.+2.))),rest);
-  vec3 f=normalize(wandNormale),k=vec3(0.);
+  vec3 k=vec3(0.);
   for(int i=0;i<3;i++){vec3 a=kanteAchsen[i]*seite[i];k+=a*e[i]*(1.-step(.95,abs(dot(glatt,kanteAchsen[i]))));}
   float s=clamp(length(k),0.,1.);
   farbe*=1.+.55*s*s*fn(vec2(lauf*19.,localPoint.x*11.));
@@ -467,7 +467,8 @@ function ulrich(){
 const signRathaus=painting(768,128,g=>{
  g.font='58px Georgia';g.textAlign='center';g.fillStyle='#775536';g.fillText('R A T H A U S',384,91)
 });
-const wheat=painting(192,256,g=>{
+const wheat=painting(384,512,g=>{
+ g.scale(2,2);
  g.fillStyle='#386897';g.beginPath();g.roundRect(3,3,186,250,[4,4,91,91]);g.fill();g.strokeStyle=g.fillStyle='#f8edd2';g.lineWidth=7;g.stroke();
  for(let x of [57,135]){
   g.fillRect(x-4,51,8,157);for(let y of [59,78,97,116])for(let b of [-1,1]){
@@ -475,6 +476,29 @@ const wheat=painting(192,256,g=>{
   }
  }
 });
+// Die Ritzung im Lack zeigt sich erst schräg von der Seite. Rot: Tiefe der Rille, Grün: ihr Gefälle längs der Tafel.
+const ritzTafel=new T.Matrix4(),ritzkarte=(()=>{
+ const w=384,h=512,q=canvas(w,h,g=>{g.filter='blur(1px)';g.fillStyle=g.strokeStyle='#fff';mausPfad(g)}).image.getContext('2d').getImageData(0,0,w,h).data;
+ const daten=new Uint8Array(w*h*4),tief=(x,y)=>q[(y*w+clamp(x,0,w-1))*4+3];
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=((h-1-y)*w+x)*4;daten[i]=tief(x,y);daten[i+1]=clamp(128+(tief(x+2,y)-tief(x-2,y))*.5,0,255);daten[i+3]=255
+ }
+ const t=new T.DataTexture(daten,w,h);t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t
+})();
+wheat.onBeforeCompile=s=>{
+ s.uniforms.ritzkarte={value:ritzkarte};
+ s.vertexShader='varying vec3 tafelQuer;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  tafelQuer=(modelViewMatrix*instanceMatrix*vec4(1.,0.,0.,0.)).xyz;`);
+ s.fragmentShader='uniform sampler2D ritzkarte;varying vec3 tafelQuer;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+  vec3 zurKamera=normalize(vViewPosition);
+  float flach=degrees(acos(clamp(abs(dot(normalize(vNormal),zurKamera)),0.,1.)));
+  float zeigt=smoothstep(20.,40.,flach)*(1.-smoothstep(60.,75.,flach));
+  vec2 ritz=texture2D(ritzkarte,vMapUv).rg;
+  float rand=(ritz.g-.502)*2.*sign(dot(normalize(tafelQuer),zurKamera));
+  outgoingLight*=1.-.62*ritz.r*zeigt;
+  outgoingLight+=vec3(.62,.72,.85)*.30*max(rand,0.)*zeigt;
+  #include <opaque_fragment>`)
+};
 // Four planes meet on a shortened ridge. UVs follow the roof courses.
 function hip(w,d,y,h,r){
  const side=dist(d/2,h),end=dist(w/2-r,h);
@@ -512,7 +536,7 @@ function rathaus(){
    arch(2.366,.102,1.451,2.529,0xb5845f);
    box(quarry,ashlar,2.366,.012,.327,2.038,.226,1.047);
    draw(plane,signRathaus,0xffffff,2.366,2.981,.136,3.319,.577,1);
-   draw(plane,wheat,0xffffff,.71,2.188,.146,.679,.946,1)
+   draw(plane,wheat,0xffffff,.71,2.188,.146,.679,.946,1);ritzTafel.multiplyMatrices(frame,frameAt(.71,2.188,.146))
   });
   for(let j of [1,-1])facade(0,j*(d/2+.062),j===1?0:pi,()=>{
    let grid=[-9.691,-8.015,-6.19,-3.479,-1.867,.248,1.818,3.448,5.105,6.805,8.366,9.694];

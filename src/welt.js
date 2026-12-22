@@ -6,7 +6,8 @@ let seed=72127;
 function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
 const range=(a,b)=>a+(b-a)*rand(),pick=l=>l[Math.floor(rand()*l.length)],sin=Math.sin,cos=Math.cos,dist=Math.hypot;
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(65,1,.045,620);
-const renderer=new T.WebGLRenderer({canvas:$('game'),powerPreference:'high-performance',antialias:!small,alpha:false});
+// Geräte mit Touch glätten die Kanten: Handy-Chips tun das günstig im Kachelspeicher. Schwache Rechner ohne Touch sparen es ein.
+const renderer=new T.WebGLRenderer({canvas:$('game'),powerPreference:'high-performance',antialias:mobile||!small,alpha:false});
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.toneMapping=T.CustomToneMapping;
 // Alle Lichtwerte stehen in src/lichtstimmung.js. setzeStimmung() überträgt eine Stimmung auf Belichtung, Nebel und Lichter.
@@ -21,7 +22,10 @@ scene.add(hemi,sun,sun.target,bounce);
 const loader=new T.TextureLoader(),jobs=[];
 // Assets liegen nach Typ sortiert unter assets/. Das Einzeldatei-Paket (window.bundle) schlägt weiter über den bloßen Dateinamen nach.
 const ordner={webp:'assets/textures/',mp3:'assets/audio/'},file=f=>window.bundle?.[f]||(ordner[f.slice(f.lastIndexOf('.')+1)]||'')+f;
+// Jede Karte wird nur einmal geladen, auch wenn mehrere Stoffe sie benutzen.
+const karten=new Map();
 function tex(n,normal=false){
+ const schluessel=n+normal;if(karten.has(schluessel))return karten.get(schluessel);
  const t=loader.load(file(n+'.webp'),()=>{
   const im=t.image;
   if(small&&im&&Math.max(im.width,im.height)>1024&&n!=='himmel'){
@@ -32,7 +36,7 @@ function tex(n,normal=false){
   loaded++;progress()
  },undefined,()=>{loaded++;progress()});
  if(!normal)t.colorSpace=T.SRGBColorSpace;
- t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;jobs.push(t);return t
+ t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;jobs.push(t);karten.set(schluessel,t);return t
 }
 const sky=new T.Mesh(new T.SphereGeometry(505,48,30),new T.MeshBasicMaterial({map:tex('himmel'),side:T.BackSide,fog:false,color:stimmung0.himmelToenung}));
 sky.material.onBeforeCompile=s=>{
