@@ -542,8 +542,11 @@ async function wartetSeit(pr, laeufe) {
   return Math.max(0, Date.now() - Math.max(Date.parse(angemeldet), L.sichtbarSeit(laeufe, konfig.ciPruefungen, commit.commit.committer.date))) / 3600000;
 }
 const fremderPr = pr => pr.user.login !== konfig.eigentuemer || pr.head.repo?.full_name !== konfig.repo;
-// Das alte Logbuch auf main (bis 22.12.2026, seither schreibt notiz Kommentare). null: nicht lesbar.
-const liesLogbuch = () => still(async () => Buffer.from((await api('GET', R + '/contents/KOMMUNIKATION.md?ref=' + konfig.hauptzweig)).content, 'base64').toString('utf8'));
+// Das alte Logbuch auf main (bis 22.12.2026, seither schreibt notiz Kommentare). null: nicht lesbar, '': es gibt keines.
+const liesLogbuch = () => still(async () => {
+  try { return Buffer.from((await api('GET', R + '/contents/KOMMUNIKATION.md?ref=' + konfig.hauptzweig)).content, 'base64').toString('utf8'); }
+  catch (fehler) { if (fehler.status === 404) return ''; throw fehler; }
+});
 
 // Alles, was jemand geschrieben hat: Kommentare an Issues und PRs, Zeilenkommentare und Reviews an den offenen und den zuletzt geänderten
 // geschlossenen PRs. Was sich nicht lesen lässt oder an der Seitengrenze endet, bevor es einen Tag zurückreicht, steht in luecken.
@@ -604,7 +607,14 @@ async function sammleLage() {
     const basis = { nummer: e.number, titel: e.title, labels, extern: e.user.login !== eigner, alterStunden: seit(e.created_at), bewegtStunden: seit(e.updated_at) };
     if (g.fremd) basis.fremdKommentar = g.fremd;
     if (g.automat) basis.automat = g.automat;
-    if (e.pull_request && !zuPr.get(e.number)) { beitragsLuecken.push('PR #' + e.number + ' nicht lesbar'); lage.umsetzerLuecke = true; continue; }
+    if (e.pull_request && !zuPr.get(e.number)) {
+      beitragsLuecken.push('PR #' + e.number + ' nicht lesbar');
+      (lage.prLuecken ||= []).push(e.number);
+      lage.umsetzerLuecke = true;
+      // Was der Eigentümer dort schrieb, ist gelesen und darf nicht mit dem PR verschwinden.
+      if (g.eigentuemerWartet) lage.nachfragen.push({ nummer: e.number, titel: e.title, labels, extern: basis.extern, geschlossen: false, wartetAufAntwort: true });
+      continue;
+    }
     if (e.pull_request) {
       const { pr, laeufe, wartet, dateien } = zuPr.get(e.number), rot = laeufe.filter(c => konfig.ciPruefungen.includes(c.name) && c.completed_at).map(c => c.completed_at).sort().pop();
       basis.extern = fremderPr(pr);
@@ -685,11 +695,12 @@ async function sammleLage() {
   const stand = ziele?.[0] ? Date.parse(ziele[0].commit.committer.date) / 1000 : Number(git('log', '-1', '--format=%ct', '--', 'docs/ZIELE.md'));
   if (stand) lage.zieleAlterTage = (jetzt / 1000 - stand) / 86400;
   // Berichte stehen als Kommentare an Issues und PRs. Ältere Einträge kommen aus dem alten Logbuch auf main.
-  const logbuch = [...L.berichte(beitraege, eigner), await liesLogbuch() || ''].join('\n');
+  const alt = await liesLogbuch();
+  const logbuch = [...L.berichte(beitraege, eigner), alt || ''].join('\n');
   lage.logbuch = logbuch.split('\n').filter(z => z.startsWith('### ')).slice(0, 5).map(z => z.slice(4));
   // Für die Leitung: Standortbestimmung und Betriebsbild. Scheitert ein Aufruf, fehlt das Feld.
   // Lässt sich die Kommentarliste nicht lesen, ist die letzte Standortbestimmung unbekannt und nicht überfällig.
-  const blind = beitragsLuecken.some(l => /^(Kommentare|Logbuch) nicht lesbar/.test(l));
+  const blind = alt === null || beitragsLuecken.some(l => /^(Kommentare|Logbuch) nicht lesbar/.test(l));
   if (blind) lage.standort = null;
   lage.laeufe24h = {};
   for (const [ki, { name }] of Object.entries(konfig.kis)) {

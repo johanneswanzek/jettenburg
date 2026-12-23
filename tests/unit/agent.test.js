@@ -1252,6 +1252,34 @@ test('Lagebild: Fällt ein einzelner PR aus, fehlt nur er', () => mitWelt(async 
   erwarte(await agent('lagebild'), 0, /Eigentümer:\s+UNVOLLSTÄNDIG/);
 }));
 
+test('Lagebild: Fehlt der eigene PR, gibt es nur „neu laden“, und die Nachricht des Eigentümers bleibt', () => mitWelt(async ({ a, agent }) => {
+  const pr = a.neuerPr({ ki: 'claude' }).nummer;
+  a.kommentar(pr, konfig.eigentuemer, 'Bitte nicht mergen!', 1);
+  a.erzwinge('GET', new RegExp('^/pulls/' + pr + '$'), 503);
+  const r = await agent('lagebild --json');
+  erwarte(r, 0);
+  const { lage } = JSON.parse(r.stdout);
+  assert.deepEqual(lage.prLuecken, [pr]);
+  assert.deepEqual(lage.nachfragen.map(n => n.nummer), [pr]);
+}));
+
+test('Lagebild: Ein Kommentar des bekannten Automaten macht den PR nicht extern', () => mitWelt(async ({ a, agent }) => {
+  const pr = a.neuerPr({ ki: 'claude' }).nummer;
+  a.kommentar(pr, konfig.automaten[0], 'Befund', 1);
+  const r = await agent('lagebild --json');
+  erwarte(r, 0);
+  const { lage } = JSON.parse(r.stdout);
+  assert.deepEqual(lage.extern, []);
+  assert.equal(lage.prs[0].automat, 1);
+}));
+
+test('Lagebild: Ohne lesbares altes Logbuch ist die Standortbestimmung unbekannt', () => mitWelt(async ({ a, agent }) => {
+  a.erzwinge('GET', /^\/contents\/KOMMUNIKATION\.md/, 503);
+  const r = await agent('lagebild --json --rolle leitung');
+  erwarte(r, 0);
+  assert.equal(JSON.parse(r.stdout).lage.standort, null);
+}));
+
 test('Lagebild: Ohne Kommentarliste ist die Standortbestimmung unbekannt, nicht überfällig', () => mitWelt(async ({ a, agent }) => {
   a.erzwinge('GET', /^\/issues\/comments$/, 503);
   const r = await agent('lagebild --json --rolle leitung');
@@ -1277,6 +1305,13 @@ test('lauf ende ohne --rolle nimmt die Rolle der eigenen Marke, auch nach langer
   const k = kopie(), nummer = a.neuesIssue({ titel: 'P', labels: ['in-arbeit', 'ki:claude'], body: signiert('Text', 'claude') });
   schreibeMarke(k, { rolle: 'umsetzung', vorgang: nummer, zustand: 'aktiv', sitzung: undefined, puls: vorMinuten(120) });
   erwarte(await agent('lauf ende', { kopie: k, lauf: null, rolle: null }), 0, /Kein eigener Vorgang eingetragen/);
+}));
+
+test('lauf puls ohne --rolle nimmt die Rolle der eigenen Marke, auch nach langer Stille', () => mitWelt(async ({ a, kopie, agent }) => {
+  const k = kopie(), nummer = a.neuesIssue({ titel: 'P', labels: ['in-arbeit', 'ki:claude'], body: signiert('Text', 'claude') });
+  schreibeMarke(k, { rolle: 'umsetzung', vorgang: nummer, zustand: 'aktiv', sitzung: undefined, puls: vorMinuten(120) });
+  const r = await agent('lauf puls', { kopie: k, lauf: null, rolle: null });
+  erwarte(r, 3, new RegExp('Vorgang #' + nummer + ' verloren')); // als Leitung hieße es „Sperre verloren“
 }));
 
 test('Geordneter Abbruch ohne Netz: Hilfe, unbekannter Befehl, fehlende Angaben und stiller Puls', () => mitWelt(async ({ a, kopie, agent }) => {

@@ -610,6 +610,12 @@ test('Ein bekannter Automat macht einen Vorgang nicht fremd', () => {
   assert.equal(L.gespraeche([b(automat), b('fremder')], konfig.eigentuemer, konfig.automaten).get(1).fremd, 'fremder');
 });
 
+test('Fehlt ein PR, bekommt wer etwas hält nur „neu laden“', () => {
+  const schritte = (felder, rolle) => L.empfehlungen(lage({ prLuecken: [7], umsetzerLuecke: true, ...felder }), 'claude', konfig, rolle).map(e => e.art);
+  assert.deepEqual(schritte({ pruefung: 7 }, 'leitung'), ['neu-laden']);
+  assert.deepEqual(schritte({ lauf: 'a', umsetzer: [{ ki: 'claude', lauf: 'a', nummer: 3, lebend: 'aktiv', puls: new Date().toISOString(), module: [] }] }, 'umsetzung'), ['neu-laden']);
+});
+
 test('Ausarbeiten ersetzt den Text und bewahrt den Wortlaut des Eigentümers', () => {
   const neu = paket(), kopf = '## Wortlaut des Eigentümers', vorkommen = t => t.split(kopf).length - 1;
   const a = L.ausgearbeitet('Der Brunnen\nist schief.', neu);
