@@ -118,6 +118,8 @@ Vier Kinderrollen und sechs Begrüßungen für die Passanten wurden mit ElevenLa
 Reifen für das Fass (docs/auftraege/05-reifen-fuer-das-fass.md)
 Eigener Entwurf von ChatGPT nach Paket #12. Tonbelege aus data/dorf.js (D.lines).
 
+Kleine Karten in assets/klein/ und komprimierte in assets/ktx/: aus assets/textures/ berechnet (tools/kleine-karten.js), gleiche Herkunft und Lizenz. Umwandler: ktx2-encoder 0.6.0 (MIT) mit Basis Universal, nicht im Repo.
+Leser der komprimierten Karten in vendor/basis/: Basis Universal, Binomial LLC, Apache-2.0 (vendor/basis/LIZENZ.txt), aus dem npm-Paket three 0.188.0. Netze in assets/modelle/kleid_*.bin: Grab3D (CC0), siehe werkstatt/kleidung/README.md.
 Vorschaubild assets/vorschau/jettenburg.jpg: eigener Schnappschuss aus dem Spiel (tools/schnappschuss.js), gleiche Herkunft wie die Spielinhalte.
 
 Questreihe „Das leichte Pfund“ (src/reihen.js, assets/audio/r-*.mp3)
