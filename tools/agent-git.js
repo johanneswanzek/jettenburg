@@ -16,7 +16,7 @@ function git(wurzel, args, { eingabe, env } = {}) {
 
 // Ist in der Umgebung keine git-Identität eingerichtet, zeichnet die KI mit ihrem Namen.
 function identitaet(wurzel, name) {
-  const hat = schluessel => spawnSync('git', ['config', schluessel], { cwd: wurzel, encoding: 'utf8' }).stdout.trim() !== '';
+  const hat = schluessel => spawnSync('git', ['config', schluessel], { cwd: wurzel, encoding: 'utf8', env: process.env }).stdout.trim() !== '';
   if (process.env.GIT_AUTHOR_NAME || (hat('user.name') && hat('user.email'))) return {};
   const post = 'agent@jettenburg.invalid';
   return { GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: post, GIT_COMMITTER_NAME: name, GIT_COMMITTER_EMAIL: post };
