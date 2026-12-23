@@ -1,0 +1,16 @@
+# Stand nach dem AAA-Maßstab
+
+Wo steht das Spiel in den acht Bereichen aus [AAA.md](AAA.md)? Wer eine Stufe hebt, ändert im selben Pull Request die Zeile und nennt den Beleg. Die Leitung prüft die Tabelle bei jeder Standortbestimmung.
+
+| Bereich | Stufe | Beleg | Es fehlt zur nächsten Stufe |
+|---|---|---|---|
+| Grafik | 1 | Gesamtbewertung vom 23.12.2026: streng gewertet meist 1 | Nahblick, gerechnetes Licht, Zielbild (#340, #345, #346) |
+| Spielbarkeit | 1 | Durchlauf aller Aufträge und Handy-Tests im CI | Mehrere Aufträge gleichzeitig (#349) |
+| Spielgefühl | 1 | Schätzung vom 23.12.2026 | Bewegung und Rückmeldung je Handlung (#361) |
+| Atmosphäre | 1 | Schätzung vom 23.12.2026 | Abstimmung je Schauplatz, dritte Tageszeit (#362) |
+| Musik | 1 | Zwei Stücke, von Hand wählbar | Sechs Stücke nach Ort und Tageszeit (#359) |
+| Vertonung | 1 | 32 Zeilen von sechs Personen, alle vertont | Kette für neue Zeilen, feste Besetzung (#360) |
+| Questdichte | 0 | Vier Aufträge, einer nach dem anderen | Vier weitere, fünf Auftraggeber (#349) |
+| Lebendigkeit | 1 | Schätzung vom 23.12.2026 | Tagesabläufe, Dinge auf den Höfen (#362) |
+
+„Schätzung“ heißt: noch nicht nach den Punkten in AAA.md nachgemessen. Die nächste Standortbestimmung holt das nach.
