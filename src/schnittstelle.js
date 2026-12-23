@@ -279,7 +279,17 @@ window.jettenburg={
       }
     }
     return {tief,proben}},
-  // Dasselbe für Hose und Wams von Konrad unter seiner Schaube, vom Knie bis zur Hüfte. Die Innenseiten der Beine zählen nicht, zwischen ihnen klafft die Schaube beim Gehen.
+  // Nachlauf des Rocksaums von Person i: Gewichte der beiden Formziele, Offenheit der Naht, Richtung, Ort und Abstand. Ohne eigenen Rock null.
+  saum:i=>{
+    const o=villagers[i],rock=o?.puppe.rock;if(!rock)return null;
+    const {x,y,z}=o.root.position;
+    // Länge der offenen Kanten des Rocks zwischen Bund und Saum: Dort sähe man hindurch. Die Schürze ist an den Seiten offen.
+    const g=rock.geometry,p=g.attributes.position,kanten=new Map(),wort=i=>[p.getX(i),p.getY(i),p.getZ(i)].map(q=>Math.round(q*12000)).join();
+    for(let k=0;k<g.index.count;k++){const a=g.index.getX(k),b=g.index.getX(k%3<2?k+1:k-2),w=[wort(a),wort(b)].sort().join('|');kanten.set(w,kanten.has(w)?0:V().fromBufferAttribute(p,a).distanceTo(V().fromBufferAttribute(p,b))*Number(p.getY(a)>.2&&p.getY(a)<.9&&g.attributes.stoff.getX(a)===FACH.indexOf('rock')))}
+    const naht=[...kanten.values()].reduce((s,l)=>s+l,0);
+    return {naht,gewichte:[...rock.morphTargetInfluences],richtung:o.root.rotation.y,x,y,z,abstand:dist(player.x-x,player.z-z)};
+  },
+  // Wie weit Hose und Wams von Konrad im Stehen und Gehen höchstens durch seine Schaube stechen, wie `rockdurchstoss`, vom Knie bis zur Hüfte. Die Innenseiten der Beine zählen nicht, zwischen ihnen klafft die Schaube beim Gehen.
   schaubendurchstoss:()=>{const v=V(),strahl=new T.Raycaster(),o=villagers[2],mantel=FACH.indexOf('schaube'),darunter=[FACH.indexOf('beine'),FACH.indexOf('wams')];let tief=0,proben=0;
     for(const abstand of [1,40])for(const [geht,k] of [[0,0],...Array.from({length:8},(_,k)=>[1,k/8])]){
       const {mesh}=o.puppe;belebt(o,1,.016,abstand,geht,k);o.root.updateMatrixWorld(true);mesh.skeleton.update();
@@ -293,16 +303,6 @@ window.jettenburg={
       }
     }
     return {tief,proben}},
-  // Nachlauf des Rocksaums von Person i: Gewichte der beiden Formziele, Offenheit der Naht, Richtung, Ort und Abstand. Ohne eigenen Rock null.
-  saum:i=>{
-    const o=villagers[i],rock=o?.puppe.rock;if(!rock)return null;
-    const {x,y,z}=o.root.position;
-    // Länge der offenen Kanten des Rocks zwischen Bund und Saum: Dort sähe man hindurch. Die Schürze ist an den Seiten offen.
-    const g=rock.geometry,p=g.attributes.position,kanten=new Map(),wort=i=>[p.getX(i),p.getY(i),p.getZ(i)].map(q=>Math.round(q*12000)).join();
-    for(let k=0;k<g.index.count;k++){const a=g.index.getX(k),b=g.index.getX(k%3<2?k+1:k-2),w=[wort(a),wort(b)].sort().join('|');kanten.set(w,kanten.has(w)?0:V().fromBufferAttribute(p,a).distanceTo(V().fromBufferAttribute(p,b))*Number(p.getY(a)>.2&&p.getY(a)<.9&&g.attributes.stoff.getX(a)===FACH.indexOf('rock')))}
-    const naht=[...kanten.values()].reduce((s,l)=>s+l,0);
-    return {naht,gewichte:[...rock.morphTargetInfluences],richtung:o.root.rotation.y,x,y,z,abstand:dist(player.x-x,player.z-z)};
-  },
   // Anteil der Blicke von oben auf den Oberkopf einer Person, die auf geschlossenes Haar treffen. Lücken zwischen Strähnen zählen nicht als Haar.
   scheitel:i=>{const {head}=villagers[i],haar=head.children.find(m=>m.geometry?.attributes.strich),strahl=new T.Raycaster();strahl.camera=cam;let zu=0,alle=0;
     head.updateWorldMatrix(true,true);
