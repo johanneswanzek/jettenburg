@@ -43,7 +43,7 @@ def baue(bpy):
 
 - Die Szene ist beim Aufruf leer.
 - `fein` ist eine Liste von Objekten mit prozeduralen Materialien. Sie werden nur gebacken und dürfen Millionen Dreiecke haben.
-- `grob` ist ein Objekt mit genau einer UV-Karte im Bereich 0 bis 1, ohne Überlappung. `bauen.py` prüft das. Material und Karten bekommt es beim Backen.
+- `grob` ist ein Objekt mit genau einer UV-Karte im Bereich 0 bis 1, ohne Überlappung. `bauen.py` prüft das. Zwischen zwei Blättern bleiben 32 Pixel bei 2048, denn der Backrand ist 16 Pixel breit. Material und Karten bekommt es beim Backen.
 - Maße in Metern, z zeigt nach oben, der Boden liegt bei z = 0. Teile unter dem Boden haben negative Werte.
 - Beide Modelle liegen höchstens 2 cm auseinander (`KAEFIG` in `bauen.py`). Größere Brüche oder Fasen gehören auch in das grobe Modell.
 - Zufall kommt aus festen Startwerten. Zwei Läufe müssen dasselbe ergeben.
@@ -69,7 +69,7 @@ Die Ecken sind Int16 in Base64, acht Werte je Ecke wie in `MODELS`: Ort, Normale
 ## So entsteht ein neues Werkstück
 
 1. Maße, Teile und Alter des Gegenstands klären und `modelle/<key>.py` mit `baue(bpy)` anlegen. `laufbrunnen.py` ist das Beispiel.
-2. Mit `--nur <key> --groesse 512` bauen und beide Vorschaubilder ansehen, bis das feine Modell stimmt und das grobe ihm gleicht.
+2. Mit `--nur <key> --groesse 512` bauen, jeder Lauf in einen neuen Ordner, und beide Vorschaubilder ansehen, bis das feine Modell stimmt und das grobe ihm gleicht.
 3. Ohne Schalter in einen neuen Ordner bauen. `werkstuecke.js` nach `data/`, die Karten nach `assets/textures/` kopieren.
 4. Im Spiel mit `werkstueck('<key>',x,y,z,a)` aufstellen, mit `block()` ein Hindernis setzen und mit `tools/schnappschuss.js` ansehen.
 5. Herkunft in `Quellen.txt` eintragen, `npm test` und `npm run test:e2e` ausführen.

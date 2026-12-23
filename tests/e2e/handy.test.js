@@ -152,7 +152,7 @@ test('am Handy überdeckt nichts den Steuerkreis', async () => {
       if (!jettenburg.gegenueber(0) || document.getElementById('use').hidden) { jettenburg.stelleVorPerson(0); return false; }
       const worte = document.getElementById('words'), sub = document.getElementById('sub'), vorher = { hidden: worte.hidden, text: sub.textContent };
       worte.hidden = false; sub.textContent = text;
-      const rechtecke = Object.fromEntries(['pad', 'use', 'mission', 'map', 'stop', 'log', 'sub'].map(id => {
+      const rechtecke = Object.fromEntries(['pad', 'use', 'mission', 'goal', 'map', 'stop', 'log', 'sub'].map(id => {
         const r = document.getElementById(id).getBoundingClientRect();
         return [id, { links: r.left, oben: r.top, rechts: r.right, unten: r.bottom }];
       }));

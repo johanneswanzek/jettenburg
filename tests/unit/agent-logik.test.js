@@ -597,6 +597,26 @@ test('Wortlaut des Eigentümers bleibt beim Ausarbeiten als Zitat erhalten', () 
   assert.deepEqual(luecken(paket() + '\n\n' + L.wortlautDesEigentuemers('## Ziel\n\nBrunnen').abschnitt), [], 'Überschriften im zitierten Wortlaut stören die Prüfung nicht');
 });
 
+test('Mehrere Abschnitte mit dem Wortlaut des Eigentümers bleiben alle erhalten, leere nicht', () => {
+  const kopf = '## Wortlaut des Eigentümers\n\n', { abschnitt } = L.wortlautDesEigentuemers(paket() + '\n\n' + kopf + '\n' + kopf + '> Eins\n\n' + kopf + '> Zwei\n\n— 🤖 Claude');
+  assert.equal(abschnitt, kopf + '> Eins\n\n> Zwei');
+});
+
+test('Ein bekannter Automat macht einen Vorgang nicht fremd', () => {
+  const b = login => ({ nummer: 1, zeit: vor(5), login, text: 'Befund' }), automat = 'chatgpt-codex-connector[bot]';
+  assert.ok(konfig.automaten.includes(automat));
+  const nur = L.gespraeche([b(automat), b(automat)], konfig.eigentuemer, konfig.automaten).get(1);
+  assert.deepEqual([nur.fremd, nur.automat, nur.eigentuemerWartet, nur.kiHatGeantwortet], [null, 2, false, false], 'gezählt, aber weder fremd noch Antwort');
+  assert.equal(L.gespraeche([b(automat), b('fremder')], konfig.eigentuemer, konfig.automaten).get(1).fremd, 'fremder');
+});
+
+test('Fehlt ein PR, bekommt wer etwas hält nur „neu laden“', () => {
+  const schritte = (felder, rolle) => L.empfehlungen(lage({ prLuecken: [7], umsetzerLuecke: true, nachfragen: [{ nummer: 50, titel: 'F', labels: [], wartetAufAntwort: true }], ...felder }), 'claude', konfig, rolle).map(e => e.art);
+  assert.deepEqual(schritte({ pruefung: 7 }, 'leitung'), ['neu-laden']);
+  assert.deepEqual(schritte({ lauf: 'a', umsetzer: [{ ki: 'claude', lauf: 'a', nummer: 3, lebend: 'aktiv', puls: new Date().toISOString(), module: [] }] }, 'umsetzung'), ['neu-laden']);
+  assert.deepEqual(schritte({ lauf: 'a', umsetzer: [] }, 'umsetzung'), ['neu-laden'], 'auch wenn der Anspruch am fehlenden PR hängt');
+});
+
 test('Ausarbeiten ersetzt den Text und bewahrt den Wortlaut des Eigentümers', () => {
   const neu = paket(), kopf = '## Wortlaut des Eigentümers', vorkommen = t => t.split(kopf).length - 1;
   const a = L.ausgearbeitet('Der Brunnen\nist schief.', neu);
@@ -788,9 +808,10 @@ test('Nacharbeit hebt eine frühere Freigabe auf, auch ohne neuen Commit, und is
   assert.equal(L.gespraeche([b(30, 'Bitte den Giebel noch ändern'), b(20, nacharbeit.body)], konfig.eigentuemer).get(1).eigentuemerWartet, true);
 });
 
-test('Verteiler: nur der Puls aus dem Hook übergeht die Rollenprüfung', () => {
+test('Verteiler: nur der Puls aus dem Hook übergeht die Rollenprüfung', t => {
   // Ohne gh, ohne Token und ohne git: Das Werkzeug erreicht GitHub nicht, die Marke liegt im leeren Ordner.
   const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'jettenburg-verteiler-'));
+  t.after(() => fs.rmSync(ordner, { recursive: true, force: true }));
   const rufe = (...args) => spawnSync(process.execPath, [path.join(__dirname, '../../tools/agent.js'), ...args],
     { cwd: ordner, encoding: 'utf8', env: { PATH: '', TMPDIR: ordner, TMP: ordner, TEMP: ordner, JETTENBURG_KI: 'claude' } });
   const urteil = rufe('pr', 'urteil', '7', '--aenderungen', '--text', 'x', '--rolle', 'umsetzung', '--auto');
@@ -903,7 +924,7 @@ test('Standortbestimmung: für die Leitung fällig, wenn der eigene Eintrag fehl
   const h = konfig.standortStunden, art = (standort, ki = 'claude') => L.empfehlungen(lage({ standort }), ki, konfig, 'leitung').filter(e => e.art === 'standort');
   assert.equal(art({ claude: h - 1, chatgpt: null }).length, 0, 'frisch: nichts zu tun');
   assert.equal(art({ claude: h, chatgpt: null })[0].text, 'Standortbestimmung fällig (zuletzt vor ' + h + ' h): Erstens den Betrieb prüfen (Block BETRIEB: Auslastung, Durchlaufzeiten, offene Fragen, Hänger, Blocker, Harness) und nur das, was wirklich blockiert, als Paket mit Bereich harness anlegen. ' +
-    'Zweitens den Stand des Spiels an docs/ZIELE.md messen, Spiel ansehen, daraus neue Pakete ableiten. Ergebnis mit Kennzahlen als `notiz "Standort: …"` festhalten.');
+    'Zweitens den Stand des Spiels an docs/ZIELE.md messen, Spiel ansehen, daraus neue Pakete ableiten. Drittens den Realismus-Stand: Referenzansichten in voller Qualität aufnehmen und je Merkmal nach docs/GRAFIK.md einstufen. Ergebnis mit Kennzahlen als `notiz "Standort: …"` festhalten.');
   assert.match(L.empfehlungen(lage({ standort: { claude: null }, auffaellig: ['a', 'b'] }), 'claude', konfig, 'leitung').find(e => e.art === 'standort').text, /festhalten\. Auffällig im Betrieb: 2 Punkte\.$/, 'die Zahl der Auffälligkeiten steht dabei');
   assert.match(art({ claude: null, chatgpt: 1 })[0].text, /^Standortbestimmung fällig \(noch nie\):/);
   assert.equal(art({ claude: null, chatgpt: 1 }, 'chatgpt').length, 0, 'es zählt der Eintrag der eigenen KI');

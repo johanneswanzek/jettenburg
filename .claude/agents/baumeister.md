@@ -17,7 +17,7 @@ Vorgehen:
 3. Lege fest, wie die Teile zusammenspielen, bevor du schreibst: Welche Funktion bekommt welche Aufgabe, was bleibt unverändert, wo liegt der kleinste Eingriff.
 4. Schreibe zuerst den Test, der das neue Verhalten oder den Fehler zeigt (`tests/unit/` für reine Logik, `tests/e2e/` für Verhalten im Spiel, `tests/static/` für Daten und Struktur). Dann die Änderung.
 5. Führe `npm test` aus, bei Änderungen am Spiel auch `npm run test:e2e`. Beides muss grün sein.
-6. Bei sichtbaren Änderungen: `node tools/schnappschuss.js` und das Bild ansehen.
+6. Bei sichtbaren Änderungen: `node tools/schnappschuss.js … --qualitaet hoch` und das Bild ansehen.
 
 Regeln:
 
