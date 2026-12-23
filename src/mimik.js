@@ -1,6 +1,14 @@
 'use strict';
 // Köpfe, Augen und Mimik der Figuren, für Agnes eine eigene Haube. Wichtige Namen: koepfe, MIM, besetzeKopf.
 // Alle Köpfe teilen Netz, Hautschnitt und Mimik (werkstatt/figuren). Das Netz endet mit Gebiss und Zunge, sie bewegen sich mit.
+import {FRISUREN,frisur,gesichtshaar,haarstoff,haarzufall,stirnband} from './haare.js';
+import {hautlicht,kopftuch} from './figurstoff.js';
+import {C,H,T,V,canvas,clamp,cos,hemi,pi,sin,small,sonneVersatz,tau,tex} from './welt.js';
+import {decode} from './details.js';
+import {augenReflex,himmelImAuge} from './augenlicht.js';
+import {cloth,linen,piece,stitched} from './leben.js';
+import {film} from './regie.js';
+import {player,t} from './spiel.js';
 const MIM=Object.fromEntries(Object.keys(MH.mimik).map((name,k)=>[name,k]));
 // Kopf der sechs Bewohner nach ihrer Nummer, danach die Gäste der Aufträge. Kinder stehen am Ende.
 const KOPFFOLGE=['agnes','jakob','konrad','elsbeth','veit','lene','apollonia','veltin','jodok','utz','caspar','maedchen','bub'];
@@ -139,7 +147,7 @@ function augenstoff(uniforms){
   float korn(vec2 q){return fract(sin(dot(q,vec2(12.98,78.23)))*43758.5);}
   float glatt(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(korn(i),korn(i+vec2(1.,0.)),f.x),mix(korn(i+vec2(0.,1.)),korn(i+1.),f.x),f.y);}
   `+s.fragmentShader.replace('#include <color_fragment>',`
-   ${fest?'\n#ifdef USE_COLOR\nvec3 iris=vColor;\n#else\nvec3 iris=vec3(.2);\n#endif\n':''}
+   ${fest?'\n#ifdef USE_COLOR\nvec3 iris=vColor.rgb;\n#else\nvec3 iris=vec3(.2);\n#endif\n':''}
    vec3 dir=normalize(augdir);vec2 q=dir.xy*radius,p=q-gaze;
    float r=length(p),winkel=atan(p.y,p.x+.0001),aa=clamp(fwidth(r)*.8,.18,1.6);
    float strahl=glatt(vec2(winkel*17.,r*.55))*.6+glatt(vec2(winkel*41.+3.,r*.9))*.4;
@@ -308,3 +316,4 @@ function besetzeKopf(head,i,eyes){
  }
  return face
 }
+export {IRIS,MIM,augenstoff,besetzeKopf,hautstoff,koepfe,smoothHat};

@@ -12,7 +12,7 @@ Jede Referenzansicht bekommt ein Zielbild, das der Eigentümer freigibt (#340). 
 
 Grafik ist einer von acht Bereichen. Die übrigen stehen in [AAA.md](AAA.md).
 
-Es gibt Grenzen: Das Spiel läuft im Browser mit WebGL (three.js r160), als statische Seite, auch auf dem Handy. Wo eine Grenze den Realismus beschränkt, steht das im Paket und im Pull Request.
+Es gibt Grenzen: Das Spiel läuft im Browser mit WebGL (three.js r188), als statische Seite, auch auf dem Handy. Wo eine Grenze den Realismus beschränkt, steht das im Paket und im Pull Request.
 
 Regel 11 aus [AGENTS.md](../AGENTS.md) bleibt: Realismus heißt glaubwürdiges Dorf um 1520.
 

@@ -1,6 +1,22 @@
 'use strict';
 // Passanten, Kinder und Hühner ohne Sprechrolle, Ballspiel mit dem Spieler. Wichtige Namen: mehrLeben, belebeDorf, passantImWeg, ballAngebot, ballspielAus.
 // Separate Statisten. Die Gelenke bleiben außerhalb der Szene.
+import {anziehen,belebt} from './schritte.js';
+import {trifftRechteck} from './kollision.js';
+import {$,C,H,T,V,batches,cam,clamp,cos,dist,intersects,obstacles,onRoad,pi,roads,scene,sin,small,tau,tex} from './welt.js';
+import {BARETT,KREMPE,kopfputz,kopftuch,standflecken} from './figurstoff.js';
+import {IRIS,MIM,augenstoff,hautstoff,koepfe} from './mimik.js';
+import {villagers,wool,woolN} from './leben.js';
+import {qualityLevel} from './licht.js';
+import {landmarks} from './ort.js';
+import {hausTest} from './siedlung.js';
+import {waterAt} from './alltag.js';
+import {BALL_AM_FUSS,abstandZurStrecke,ballbahn,punktAuf,schussplatz,streckeFrei,waehleKind} from './ballspiel.js';
+import {film} from './regie.js';
+import {activeLine,anglePan,bus,context,direct,effect,gruesse,jaw,player,playing,ruf,silent,t,tipEnd,vel} from './spiel.js';
+import {GAESTE} from './reihen.js';
+import {gegenueber} from './reihenspiel.js';
+import {FRISUREN,frisur,gesichtshaar,haarstoff,stirnband} from './haare.js';
 const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,kinderInfo,ballAngebot,ballspielAus,passanten}=(()=>{
  const names=['Ursula Schmid','Jörg Karrer','Greta Haug','Lienhart Renz','Anna Sauter','Michel Beck','Barbara Küfer','Hans Binder','Ottilie Reiff','Ulrich Schütz','Margreth Kurz','Balthasar Maier','Katharina Bühler','Klaus Gerber','Verena Braun','Endres Dietrich','Dorothea Schlayer','Martin Weiß','Agatha Lutz','Dietrich Schmid','Klara Bader','Heinz Seiler','Ursula Bühler','Hans Vischer','Elsa Kraus','Wendel Braun','Regina Wolf','Caspar Koch','Lisbeth Lutz','Peter Haug','Gertrud Roth','Heinrich Wagner','Walpurga Ott','Matthias Kern'];
  const folk=[],palette=[0x693936,0x405450,0x865126,0x414868,0x657040,0x653f2d,0x315965];
@@ -689,3 +705,4 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
  return {gaeste,ballAngebot,ballspielAus,kinderInfo,passanten:()=>folk.filter(o=>!o.bird).map(({name,frisur,tuch,gesicht})=>({name,frisur,tuch,gesicht})),dorfStatistik:()=>folk.filter(o=>!o.child&&!o.gast).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner,o.hof?[o.hof.x,o.hof.z]:null,o.flattern>.5]),stelleHuhn,mehrLeben:init,belebeDorf:animate,passantenName:name,passantImWeg:(x,z,ohne)=>folk.some(o=>!o.bird&&o!==ohne&&dist(o.x-x,o.z-z)<o.r+.23)}
 })();
 
+export {ballAngebot,ballspielAus,belebeDorf,dorfStatistik,gaeste,kinderInfo,mehrLeben,passantImWeg,passanten,passantenName,stelleHuhn};

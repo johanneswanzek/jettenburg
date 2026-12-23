@@ -2,6 +2,8 @@
 // Haare, Brauen, Wimpern und Bärte aus einzelnen Strähnen, beim Laden gerechnet. Wichtige Namen: FRISUREN, frisur, gesichtshaar, haarstoff.
 // Maße in Metern im Raum des Kopfes. `grund` ist die Stelle auf dem Durchschnittskopf in Millimetern: Grenzen gelten so für jedes Gesicht.
 // Farbe linear. `art`: kolbe (bis zum Kinn geschnitten), kranz (Haarkranz um die Glatze), zurück (unter Haube und Tuch), krone (gescheitelt, Zopf ums Haupt), zoepfe (zwei hängende), knoten.
+import './figurstoff.js';
+import {T,V,clamp,cos,pi,sin,small,tau} from './welt.js';
 const FRISUREN={
  agnes:{ansatz:52,art:'zurück',farbe:[.15,.08,.04],braue:[.13,.075,.04],dichte:.55},
  jakob:{art:'kolbe',farbe:[.115,.062,.032],lang:-52,hut:1,braue:[.10,.055,.03],dichte:1.25,bart:'voll',bartfarbe:[.105,.055,.028],grau:.08},
@@ -45,7 +47,7 @@ const haarkarte=(()=>{
 })();
 // Glanzstreifen quer zum Haar: Der Halbvektor steht senkrecht auf der Strähne, wo sie leuchtet. Je Licht gerechnet, damit Schatten gelten.
 const HAARGLANZ=(teil=>{
- const alt='reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );';
+ const alt='reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );';
  if(!teil.includes(alt))throw new Error('three.js: Zeile für den Glanz der Haare fehlt');
  return 'vec3 faser;\n'+teil.replace(alt,alt+`
  float quer=dot(faser,normalize(directLight.direction+geometryViewDir));
@@ -340,3 +342,4 @@ function gesichtshaar(kopf,stil,mimik){
  }
  return g
 }
+export {FRISUREN,frisur,gesichtshaar,haarstoff,haarzufall,stirnband};

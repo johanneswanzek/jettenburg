@@ -23,4 +23,4 @@ function lautform(satz, anteil) {
   return aus;
 }
 
-if (typeof module === 'object') module.exports = { lautform };
+export {lautform};

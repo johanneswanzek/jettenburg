@@ -4,6 +4,8 @@
 // wandhoehe() wiederholt den nahen Teil von H(x,z) aus welt.js. Beide Stellen zusammen ändern.
 // Beide Bausteine enden mit einem Zeilenumbruch: three.js setzt #define-Zeilen direkt dahinter.
 // Handys und schwache Rechner (small) lassen das feinste Rauschen weg.
+import './licht.js';
+import {small} from './welt.js';
 const FASSADE=(small?'#define SPARSAM\n':'')+`
  float fh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13+p.y*3.71);}
  float fn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(fh(i),fh(i+vec2(1,0)),f.x),mix(fh(i+vec2(0,1)),fh(i+vec2(1,1)),f.x),f.y);}
@@ -45,3 +47,4 @@ const BLEIGLAS=`
   return vec4(blei,fh(z),fh(z+7.7),fh(z*1.3+3.1));
  }
 `;
+export {BLEIGLAS,FASSADE};

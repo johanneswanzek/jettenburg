@@ -1,6 +1,14 @@
 'use strict';
 // Bildausgabe mit Kontaktschatten und Hintergrundunschärfe im Gespräch. Wichtige Namen: paint, cull.
 // Depth-based contact shadows. Full resolution for PC, bypassed in the power-saving profile.
+import './markttuch.js';
+import {$,T,V,cam,pi,renderer,scene,small,sun} from './welt.js';
+import {richteRauch} from './rauch.js';
+import {villagers} from './leben.js';
+import {bauteile} from './siedlung.js';
+import {wiesenhalme} from './wiese.js';
+import {cameraFocus,kameraAnteil,nahbildGewicht} from './regie.js';
+import {factor,knapp} from './spiel.js';
 const post=renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float');
 let framebuffer,screenScene,screenCam,ao,nachbearbeitet=false;
 if(post){
@@ -148,3 +156,4 @@ function paint(){
   renderer.render(screenScene,screenCam)
  }else renderer.render(scene,cam)
 }
+export {ao,cull,framebuffer,nachbearbeitet,paint,post,qualityLevel,rangeObjects,screenCam,screenScene};

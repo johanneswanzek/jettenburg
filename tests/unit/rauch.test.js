@@ -1,8 +1,8 @@
 'use strict';
-// Rauch über den Dächern: dieselbe Datei läuft im Browser als klassisches Skript. Geprüft wird die Bahn eines Partikels.
+// Rauch über den Dächern: das Modul läuft hier allein, ohne die übrigen Module. Geprüft wird die Bahn eines Partikels.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { rauchProbe } = require('../../src/rauch.js');
+const { rauchProbe } = require('../../tools/module.js').fuehreAus(require.resolve('../../src/rauch.js'), ['rauchProbe']);
 
 const W = [1 / Math.hypot(1, .24), -.24 / Math.hypot(1, .24)];
 const quelle = (x = 0, z = 0, id = 676386740) => ({ x, y: 10, z, id });
