@@ -47,7 +47,10 @@ test('Ohne Formen bleiben keine unsichtbaren Hindernisse, das Spiel läuft weite
 });
 
 test('Wer im Menü bleibt, bekommt die Dorfdinge nach 300 Bildern', async () => {
-  const spiel = await oeffneSpiel({ breite: 160, hoehe: 90, kerne: 4 });
+  // Gezählt werden Bilder, nicht ihr Inhalt. Ohne Grafikkarte dauern 300 gezeichnete im CI über zwei Minuten, deshalb zeichnet hier nichts.
+  const spiel = await oeffneSpiel({ breite: 160, hoehe: 90, kerne: 4, vorab: () => {
+    for (const ruf of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) WebGL2RenderingContext.prototype[ruf] = () => {};
+  } });
   try {
     assert.equal((await spiel.page.evaluate(() => jettenburg.dinge())).stand, 'wartet', 'nichts lädt vor dem Startknopf');
     await warte(spiel.page, 'da');
