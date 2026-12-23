@@ -25,7 +25,7 @@ const wurzel = () => process.env.JETTENBURG_DASHBOARD || '/mnt/project-files/das
 // ---------- Reine Logik (tests/unit/dashboard.test.js) ----------
 const namen = labels => (labels || []).map(l => l.name || l);
 const wert = (labels, art) => labels.find(l => l.startsWith(art + ':'))?.slice(art.length + 1) || null;
-const paketAus = body => Number(/(?:closes|fixes|resolves|schließt|schliesst)\s+#(\d+)/i.exec(body || '')?.[1]) || null;
+const paketAus = body => L.schliesst(body)[0] || null;
 
 // Ein PR sagt mehr über den Stand als die Labels am Paket: Deshalb gilt er zuerst.
 function phase(labels, pr) {

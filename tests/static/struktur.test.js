@@ -294,12 +294,51 @@ test('Nach einem Pull Request stößt die Umsetzung zuerst die Leitung an, Beric
 test('Paketvorlage und Regeln nennen die Abschnitte des Paket-Standards', () => {
   const { paketStandard } = JSON.parse(lies('tools/agent.config.json'));
   const vorlage = /```markdown\n([\s\S]*?)\n```/.exec(lies('docs/PAKETVORLAGE.md'))?.[1] || '';
-  assert.deepEqual([...vorlage.matchAll(/^## (.+)$/gm)].map(m => m[1].trim()), paketStandard.abschnitte, 'docs/PAKETVORLAGE.md: Überschriften der Vorlage weichen von paketStandard.abschnitte ab');
+  assert.deepEqual([...vorlage.matchAll(/^## (.+)$/gm)].map(m => m[1].trim()), ['Einstufung', ...paketStandard.abschnitte], 'docs/PAKETVORLAGE.md: Überschriften der Vorlage weichen von paketStandard.abschnitte ab');
   const abnahme = vorlage.split(/^## /m).find(teil => teil.startsWith('Abnahme\n')) || '';
   assert.ok((abnahme.match(/^\s*[-*] \[[ xX]\] /gm) || []).length >= paketStandard.abnahmePunkte, 'die Abnahme der Vorlage hat weniger als ' + paketStandard.abnahmePunkte + ' Punkte');
   const regeln = lies('docs/ZUSAMMENARBEIT.md');
   for (const name of paketStandard.abschnitte) assert.ok(regeln.includes(name), 'docs/ZUSAMMENARBEIT.md nennt den Abschnitt ' + name + ' nicht');
   for (const name of paketStandard.umsetzer) assert.ok(vorlage.includes(name), 'die Vorlage nennt den Umsetzer ' + name + ' nicht');
+});
+
+test('Der AAA-Maßstab, die Einstufung und die Prüfung nach Risiko sind im Repo verankert', () => {
+  const L = require('../../tools/agent-logik.js'), konfig = JSON.parse(lies('tools/agent.config.json')), { bereiche, umfang, sammelFehler, punkteJeArt, modelle, risiken } = konfig.einstufung;
+  // Acht Bereiche, je drei Stufen und ein Beleg. Der Stand kennt dieselben Bereiche.
+  const zeilen = [...lies('docs/AAA.md').matchAll(/^\| \*\*(.+?)\*\* \| ([^|]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$/gm)];
+  assert.deepEqual(zeilen.map(m => m[1]), bereiche, 'docs/AAA.md: Bereiche');
+  assert.ok(zeilen.every(m => m.slice(2, 6).every(z => z.trim().length > 10)), 'docs/AAA.md: Jede Stufe und jeder Beleg ist beschrieben');
+  assert.deepEqual([...lies('docs/STAND.md').matchAll(/^\| (\S+) \| [0-3] \| \S/gm)].map(m => m[1]), bereiche, 'docs/STAND.md: Bereiche und Stufen');
+  // Das Mindestmaß steht überall gleich.
+  const vorlage = lies('docs/PAKETVORLAGE.md'), einrichtung = lies('docs/EINRICHTUNG.md');
+  for (const [name, min] of Object.entries(umfang)) {
+    assert.match(einrichtung, new RegExp('^\\| `einstufung\\.umfang` \\|[^|]*\\b' + min + ' ' + name, 'm'), 'docs/EINRICHTUNG.md: ' + name);
+    for (const datei of ['docs/PAKETVORLAGE.md', 'docs/ZUSAMMENARBEIT.md']) assert.match(lies(datei), new RegExp('\\b(?:' + min + (min === 1 ? '|einen|ein' : '') + ') (?:ganze[rsn]? )?' + name), datei + ': ' + min + ' ' + name);
+  }
+  assert.match(vorlage, new RegExp('^\\| `sammel` \\|.*„' + sammelFehler + ' Fehler“', 'm'));
+  for (const [art, punkte] of Object.entries(punkteJeArt)) assert.match(vorlage, new RegExp('^\\| `' + art + '` \\|.*\\b' + punkte + '(?: Punkte)? \\|$', 'm'), art);
+  for (const name of [...modelle, ...risiken]) assert.ok(vorlage.includes('`' + name + '`'), 'docs/PAKETVORLAGE.md: ' + name);
+  assert.match(einrichtung, new RegExp('^\\| `parallel\\.entwurfStunden` \\| ' + konfig.parallel.entwurfStunden + ' \\|', 'm'));
+  assert.ok(lies('docs/ZUSAMMENARBEIT.md').includes('noch ' + konfig.parallel.entwurfStunden + ' Stunden nach dem letzten Puls'));
+  // Das Beispiel der Vorlage erfüllt die eigene Regel.
+  const beispiel = L.einstufung(/```markdown\n([\s\S]*?)\n```/.exec(vorlage)[1], konfig);
+  assert.deepEqual([beispiel.art, beispiel.modell, beispiel.risiko], ['spiel', 'opus', 'normal']);
+  for (const label of [...modelle.map(m => 'modell:' + m), 'pruefung:kurz']) assert.ok(konfig.labels.some(([l]) => l === label), label);
+  for (const v of konfig.labels.map(([l]) => l).filter(l => l.startsWith('vorhaben:'))) assert.ok(lies('docs/ZIELE.md').includes('`' + v.slice(9) + '`') || lies('docs/ZIELE.md').includes('`' + v + '`'), 'docs/ZIELE.md: ' + v);
+  // Spielstand, Werkzeug, Regeln und CI führen immer zur vollen Prüfung.
+  for (const name of ['src/spielstand.js', 'tools/agent.js', 'docs/AAA.md', 'docs/rollen/leitung.md', '.github/workflows/ci.yml']) assert.ok(L.beruehrtRegeln([{ name }], konfig), name);
+  const verankert = {
+    'AGENTS.md': ['docs/AAA.md', 'docs/PAKETVORLAGE.md', 'docs/rollen/koordinator.md'], 'CLAUDE.md': ['docs/rollen/koordinator.md', '`bildrichter`'],
+    'docs/rollen/leitung.md': ['**Einstufung:**', 'docs/AAA.md', '`pruefung:kurz`', 'Risiko', '`opus` für Geschichten', '`bildrichter`'], 'docs/rollen/umsetzung.md': ['als Entwurf', '`bildrichter`', 'docs/STAND.md', 'Risiko `normal`'],
+    'docs/rollen/koordinator.md': ['modell:opus', '--paket N', 'Projektgedächtnis'], 'docs/ZUSAMMENARBEIT.md': ['**Keine kleinen Pakete.**', '**Zwei Prüfungen.**', 'rollen/koordinator.md'],
+    '.github/pull_request_template.md': ['docs/AAA.md', 'docs/STAND.md']
+  };
+  for (const [datei, stellen] of Object.entries(verankert)) for (const stelle of stellen) assert.ok(lies(datei).includes(stelle), datei + ' nennt „' + stelle + '“ nicht');
+  // Überholte Regeln dürfen nicht zurückkehren.
+  for (const datei of ['AGENTS.md', 'CLAUDE.md', 'docs/ZUSAMMENARBEIT.md', 'docs/PAKETVORLAGE.md', 'docs/rollen/leitung.md', 'docs/rollen/umsetzung.md', '.claude/agents/gegenleser.md'])
+    assert.doesNotMatch(lies(datei), /Klein schneiden|passt in einen Lauf|Größeres wird geteilt|Ist der PR klein|jedes zweite neue Paket/, datei);
+  // Der Bildrichter sieht nur Bilder: kein Zugriff auf den PR.
+  assert.match(lies('.claude/agents/bildrichter.md'), /^tools: Read$/m);
 });
 
 test('Die Leitung gibt nur reife Pakete frei: Maßstab, Abläufe und Probeleser passen zusammen', () => {
