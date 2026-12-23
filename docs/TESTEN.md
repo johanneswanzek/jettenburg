@@ -49,7 +49,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Laden und Bedienung | `tests/e2e/laden.test.js` | Fehlerfreier Start, jede Datei wird geladen und keine liegt ungenutzt herum, Pause, Karte, Auftragsbuch, Fotomodus, Ton, Baumkronen, Wiesenblumen |
 | Importe | `tests/unit/importe.test.js` | `tools/importe.js` zieht fehlende Importe nach und meldet Tippfehler, Überflüssiges und Zuweisungen an fremde Namen |
 | Shader | `tests/e2e/shader.test.js` | Jeder Eingriff in einen Shader von three.js trifft, alle Shader übersetzen, in voller und sparsamer Fassung |
-| Komprimierte Karten | `tests/unit/ktx.test.js`, `tests/e2e/ktx.test.js`, `tests/static/kleine-karten.test.js` | Wahl des Formats, Grenze für den Grafikspeicher, Ersatz durch WebP, jede Karte liegt aktuell und mit allen Stufen vor |
+| Komprimierte Karten | `tests/unit/ktx.test.js`, `tests/e2e/ktx.test.js`, `tests/static/kleine-karten.test.js` | Wahl des Formats, Grenze für den Grafikspeicher, Ersatz durch WebP, keine Farbflecken auf der Kleidung, jede Karte liegt aktuell und mit allen Stufen vor |
 | Nachladen | `tests/unit/nachladen.test.js`, `tests/e2e/nachladen.test.js`, `tests/static/kleine-karten.test.js` | Reihenfolge nach Entfernung, neuer Versuch nach Netzausfall, jede Karte hat eine aktuelle kleine Fassung |
 | Menge vor dem Start | `tests/e2e/ladebudget.test.js` | Harte Grenze für alle Dateien, die bis zum Startknopf laden, in voller und sparsamer Fassung |
 | Erreichbarkeit | `tests/e2e/erreichbar.test.js` | Jedes Ziel und jede Figur ist zu Fuß erreichbar, niemand steht in einem Hindernis |
@@ -63,7 +63,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Hollbach am Abend | `tests/e2e/bach.test.js` | Das Wasser bleibt im Abendlicht kühl, das Moos auf den Steinen zeigt kein Raster aus Zweierpaaren von Bildpunkten |
 | Figuren | `tests/e2e/figuren.test.js` | Sohlen berühren im Stand und im Gang den Boden, unter dem Rock sticht kein Körper durch den Stoff, am Startplatz liegen Standflecken unter den Figuren, alle Shader übersetzen |
 | Hühner | `tests/e2e/huehner.test.js` | Sieben Hühner bleiben an ihrem Hof, weichen dem Spieler flatternd aus, kommen auch von einer Hauswand frei und halten ihn nicht auf |
-| Questreihen | `tests/e2e/reihen.test.js`, `tests/e2e/reihen-wege.test.js` | Aufträge laufen gleichzeitig, beide Ausgänge der ersten Reihe, Neuladen, Antworten mit Tasten, abgebrochenes Gespräch, Auftragsbuch |
+| Questreihen | `tests/e2e/reihen.test.js`, `tests/e2e/reihen-wege.test.js`, `tests/e2e/reihen-glocke.test.js`, `tests/e2e/burg-und-besuch.test.js` | Aufträge laufen gleichzeitig, Wege und Ausgänge der Reihen, Neuladen, Antworten mit Tasten, abgebrochenes Gespräch, Auftragsbuch |
 | Feierabend | `tests/e2e/feierabend.test.js`, `tests/e2e/feierabend-reihen.test.js` | Der Abend kommt beim Platznehmen, wartet auf laufende Aufträge der Reihen und bleibt nach dem Neuladen |
 | Platz am Wirtstisch | `tests/e2e/wirtstisch.test.js` | Erst nach dem letzten Ausschank, hinsetzen, umsehen, aufstehen, Abbruch, Kartensprung, Neuladen, reduzierte Bewegung |
 | Ballspiel am Dorfbrunnen | `tests/e2e/ballspiel.test.js` | Pass zu beiden Kindern, Doppeldruck, liegen lassen, weggehen, im Weg stehen, Vorrang des Auftragsziels, Kartensprung, kein Sprung und kein Schweben in jedem Bild |
