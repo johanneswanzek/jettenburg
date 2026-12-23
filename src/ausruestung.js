@@ -2,6 +2,13 @@
 // Ausrüstung in der Welt: Netze aus AUSRUESTUNG, die eigenen Hände mit Waffe, Stab und Laterne, die Hutkrempe im Blick, Fundstücke im Dorf. Wichtige Namen: ausruestungsNetz, zeigeAusruestung, haende, fundstellen, fundAnbieten.
 // Netze und Bildliste aus data/ausruestung.json. Sie laden mit ihren Karten erst nach dem Betreten, damit der Startknopf nicht auf sie wartet.
 let AUSRUESTUNG=null,ausruestungLaedt=null;
+// Übersetzt die Shader für das Ziel, in das paint() zeichnet. Mit Nachbearbeitung ist das framebuffer, und dafür braucht es andere Fassungen.
+function uebersetze(ding){
+ const ziel=renderer.getRenderTarget();
+ if(nachbearbeitet)renderer.setRenderTarget(framebuffer);
+ const fertig=renderer.compileAsync(ding,cam,scene);
+ renderer.setRenderTarget(ziel);return fertig
+}
 function ladeAusruestung(){return ausruestungLaedt||=holeAusruestung().catch(fehler=>{ausruestungLaedt=null;console.warn('Ausrüstung fehlt noch',fehler)})}
 async function holeAusruestung(){
  const karte=async(n,farbe)=>{const t=await loader.loadAsync(file('ausruestung_'+n+'.webp'));if(farbe)t.colorSpace=T.SRGBColorSpace;t.anisotropy=small?2:6;return t};
@@ -10,7 +17,7 @@ async function holeAusruestung(){
  AUSRUESTUNG=daten;
  const funde=legeFundeAus();
  // Erst übersetzen, dann zeigen: So stockt das Bild nicht.
- await renderer.compileAsync(funde,cam,scene);scene.add(funde);
+ await uebersetze(funde);scene.add(funde);
  zeigeFunde();zeigeAusruestung();if($('tasche').open)maleTasche()
 }
 const ausruestungStoff=new T.MeshStandardMaterial({roughness:1,metalness:1});
@@ -28,6 +35,8 @@ function ausruestungsNetz(id,horn=hornStoff){
 // --- Die eigenen Hände ---------------------------------------------------------------------
 // Alles hängt an einer Gruppe, die der Kamera folgt. Eine Faust greift um die z-Achse ihrer Hand, der Daumen zeigt nach +z.
 const FAUST=V(-.018,-.062,.004),ARMLAENGE=.42;
+// Alles ist um das Auge auf diesen Teil verkleinert. Das Bild bleibt gleich, aber die Hände stecken vor einer Wand nicht mehr in ihr: Die Figur hält .29 m Abstand.
+const NAH=.4;
 // neigung: Drehung von Faust und Gegenstand (x, y, z). ort: Lage der Faust vor dem Auge.
 const HALTUNG={
  wanderstab:{ort:[.27,-.25,-.50],neigung:[-.12,0,-.05]},
@@ -66,7 +75,7 @@ function baueHand(seite){
 }
 function baueHaende(){
  const gruppe=new T.Group(),rechts=baueHand(1),links=baueHand(-1),hut=ausruestungsNetz('strohhut');
- gruppe.name='haende';hut.position.set(0,.135,.02);hut.rotation.x=.10;hut.visible=false;
+ gruppe.name='haende';gruppe.scale.setScalar(NAH);hut.position.set(0,.135,.02);hut.rotation.x=.10;hut.visible=false;
  // Von unten liegt die Krempe im eigenen Schatten.
  hut.material=ausruestungStoff.clone();hut.material.color.setScalar(.42);hut.frustumCulled=false;
  gruppe.add(rechts.wurzel,links.wurzel,hut);scene.add(gruppe);
@@ -81,7 +90,7 @@ function stelleKerze(an){
  const licht=new T.PointLight(0xffa552,2.6,9,1.7);
  kerze={licht,an,bereit:false};scene.add(licht);
  const fertig=()=>{kerze.bereit=true;licht.visible=kerze.an};
- const warten=renderer.compileAsync(scene,cam);licht.visible=false;warten.then(fertig,fertig)
+ const warten=uebersetze(scene);licht.visible=false;warten.then(fertig,fertig)
 }
 // Überträgt die angelegten Dinge auf Hände, Ärmel, Hut und Licht.
 function zeigeAusruestung(){

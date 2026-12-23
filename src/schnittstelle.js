@@ -101,13 +101,15 @@ window.jettenburg={
   gezeichnet:()=>renderer.info.render.frame,
   // Gibt einen Gegenstand wie ein Auftrag.
   gibDing:(id,n)=>erhalte(id,n),
-  // Die eigenen Hände, wie sie zuletzt gezeichnet wurden: was sie halten, ob sie zu sehen sind, und die Lage der rechten Faust im Bild (-1 bis 1).
+  // Die eigenen Hände, wie sie zuletzt gezeichnet wurden: was sie halten, ob sie zu sehen sind, die Lage der rechten Faust im Bild (-1 bis 1) und wie weit das Ding darin höchstens vor das Auge ragt (Meter).
   haende:()=>haende?{sichtbar:haende.gruppe.visible,rechts:haende.rechts.wurzel.visible?haende.rechts.ding:null,links:haende.links.wurzel.visible?haende.links.ding:null,hut:haende.hut.visible,
-    faust:haende.rechts.wurzel.getWorldPosition(V()).project(cam).toArray().slice(0,2),licht:!!kerze?.licht.visible}:null,
-  // Die laufende Handlung der Hand: Art, Zeit, ob der Kontakt geschehen ist, das sichtbare Ding, die Oberkante von Hand und Ding im Bild (-1 unterer Rand, 1 oberer), ob ein Stein fliegt, und wie viele noch folgen.
+    faust:haende.rechts.wurzel.getWorldPosition(V()).project(cam).toArray().slice(0,2),licht:!!kerze?.licht.visible,
+    vor:haende.rechts.netz?-new T.Box3().setFromObject(haende.rechts.netz,true).applyMatrix4(cam.matrixWorldInverse).min.z:0}:null,
+  // Die laufende Handlung der Hand: Art, Zeit, ob der Kontakt geschehen ist, das sichtbare Ding, die Oberkante von Hand und Ding im Bild (-1 unterer Rand, 1 oberer), ob ein Stein fliegt, wie viele noch folgen und wie weit die Hand vor das Auge ragt (Meter).
   handlung:()=>{const b=buehne,sichtbar=b.gruppe.visible,teil=b.schuh.visible?b.schuh:b.hand.griff.children[0];b.gruppe.updateMatrixWorld(true);
     return {art:handlung?.art||null,zeit:handlung?.zeit??0,kontakt:!!handlung?.schlag,sichtbar,ding:sichtbar&&Object.keys(b.dinge).find(id=>b.dinge[id].visible)||null,
-      oben:sichtbar?Math.max(...[teil,...Object.values(b.dinge).filter(o=>o.visible&&teil!==b.schuh)].map(o=>{const k=new T.Box3().setFromObject(o,true);return k.getCenter(V()).setY(k.max.y).project(cam).y})):null,stein:b.stein.visible,folgt:handlungsReihe.length}},
+      oben:sichtbar?Math.max(...[teil,...Object.values(b.dinge).filter(o=>o.visible&&teil!==b.schuh)].map(o=>{const k=new T.Box3().setFromObject(o,true);return k.getCenter(V()).setY(k.max.y).project(cam).y})):null,stein:b.stein.visible,folgt:handlungsReihe.length,
+      vor:sichtbar?-new T.Box3().setFromObject(teil,true).applyMatrix4(cam.matrixWorldInverse).min.z:0}},
   // Zahl der Hauben namens `baeckerhaube` bei Agnes und Elsbeth. Maße der von Agnes in Metern im Raum des Kopfes,
   // `schutz` ist ihr tiefster Punkt über den Brauen. Ohne Haube bleiben die Maße weg.
   haube:()=>{

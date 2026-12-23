@@ -27,6 +27,14 @@
 #dingWahl>p{margin:auto;text-align:center;color:#d8c69c}
 #dingTat{margin-top:8px;min-height:44px;padding:8px 22px;border:1px solid #d9b676;border-radius:4px;color:#ffe3a6;font:600 15px Cinzel,serif}
 #dingTat:hover{background:#c59f62;color:#211d15}
+#tasche .close{position:sticky;bottom:0;z-index:1}
+@media(max-height:800px) and (min-width:621px){
+ #tasche{padding:14px 24px}
+ #amLeib{grid-template-columns:repeat(2,76px)}
+ #amLeib li[data-platz]{width:76px}
+ #dingWahl{min-height:112px;margin:10px 0}
+ #dingWahl>.dingBild{width:88px}
+}
 @media(max-width:620px){
  #tasche{padding:16px 14px}
  #taschenraum{grid-template-columns:1fr;gap:12px}

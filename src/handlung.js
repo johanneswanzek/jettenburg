@@ -98,6 +98,8 @@ function klinge(name,ort){
  if(ton)effect(ton,$('ambient').value*pegel)
 }
 // buehne: Gruppe an der Kamera mit Hand und Schuh. handlung: was gerade läuft. handlungsReihe: was nach dem Gespräch folgt.
+// Die Bühne ist um das Auge verkleinert. Im Bild ändert das nichts, aber die Hand steckt nicht in der Tür, an die sie klopft.
+const BUEHNENMASS=.33;
 let buehne=null,handlung=null,steinflug=null,tuerantwort=null;
 const handlungsReihe=[],krumen=[],tueren=[];
 function baueSchuh(){
@@ -123,7 +125,7 @@ function baueHandlungen(){
  const splitter=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshLambertMaterial({side:T.DoubleSide}),48);splitter.count=0;splitter.setColorAt(0,C(0xffffff));
  const ringe=[0,1,2].map(()=>{const m=new T.Mesh(new T.RingGeometry(.86,1,40).rotateX(-pi/2),new T.MeshBasicMaterial({color:0xdce8e2,transparent:true,opacity:0,depthWrite:false}));m.visible=false;scene.add(m);return m});
  const stein=DINGFORM.kiesel.form();stein.visible=false;
- gruppe.name='handlung';hand.wurzel.visible=true;
+ gruppe.name='handlung';gruppe.scale.setScalar(BUEHNENMASS);hand.wurzel.visible=true;
  gruppe.add(hand.wurzel,schuh,strahl);scene.add(gruppe,splitter,stein);
  gruppe.traverse(o=>{o.frustumCulled=false;if(o.isMesh)o.receiveShadow=true});splitter.frustumCulled=false;
  // Vor dem ersten Griff zeichnet das Spiel alles einmal unter der Kamera, damit die Stoffe übersetzt sind und nichts stockt.
@@ -167,7 +169,7 @@ function trifftHand(h){
  if(d.ruck)vibriere(d.ruck);
  stosseKopf(...d.kopf);
  if(d.streut&&!still.matches){
-  const p=(d.fuss?buehne.schuh:buehne.hand.griff).getWorldPosition(V());
+  const p=(d.fuss?buehne.schuh:buehne.hand.griff).getWorldPosition(V()).sub(cam.position).divideScalar(BUEHNENMASS).add(cam.position);
   streue(d.streut,p.add(V(-.05,.02,-.1).applyQuaternion(cam.quaternion)),d.schlaege?.4:1)
  }
 }

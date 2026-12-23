@@ -104,6 +104,14 @@ test('Anklopfen und Steine werfen werden angeboten, wo es eine Tür und einen Ba
   };
   await vor({ x: -20.14, z: 7.88, yaw: -2.13, pitch: 0 }, 'Anklopfen');
   await page.waitForFunction(() => jettenburg.handlung().art === 'klopfen');
+  // Die Figur hält .285 m Abstand zu Wänden. Weiter reicht auch die ausgestreckte Hand nicht, sonst steckte sie in der Tür.
+  for (const zeit of [.1, .26, .45, .64]) {
+    const vor = await page.evaluate(z => { jettenburg.spieleHandlung('klopfen', null, z); return jettenburg.handlung().vor; }, zeit);
+    assert.ok(vor > .1 && vor < .285, 'die Hand ragt ' + vor + ' m vor das Auge');
+  }
+  await page.waitForFunction(() => !jettenburg.handlung().art, null, { timeout: 60000 });
+  await page.waitForFunction(() => jettenburg.nah()?.aktion === 'Anklopfen', null, { timeout: 60000 });
+  await page.keyboard.press('KeyE');
   await page.waitForFunction(() => /öffnet|zu\.|still|kommt/.test(document.getElementById('tip').textContent), null, { timeout: 60000 });
   await vor({ x: -125, z: 94, yaw: 2.77, pitch: -.35 }, 'Stein werfen');
   await page.waitForFunction(() => jettenburg.handlung().stein, null, { timeout: 60000, polling: 'raf' });
