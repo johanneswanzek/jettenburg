@@ -45,17 +45,23 @@ function objects(){
   const mat=new T.MeshStandardMaterial({map:tex(name+'_farbe'),normalMap:tex(name+'_normal',true),aoMap:orm,roughnessMap:orm,roughness:1,metalness:0});
   // Am Marktbrunnen steht immer Wasser: Der Fuß ist dunkel und bemoost, vom Rand laufen feuchte Bahnen.
   if(key==='dorfbrunnen'&&!small)mat.onBeforeCompile=s=>{
-   s.vertexShader='varying vec3 steinOrt;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n steinOrt=(instanceMatrix*vec4(position,1.)).xyz;');
-   s.fragmentShader='varying vec3 steinOrt;\n'+FASSADE+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   s.vertexShader='varying vec3 steinOrt,steinNormale;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n steinOrt=(instanceMatrix*vec4(position,1.)).xyz;steinNormale=mat3(instanceMatrix)*normal;');
+   s.fragmentShader='varying vec3 steinOrt,steinNormale;\n'+FASSADE+`
+   // Rauschen von zwei Seiten und von oben, nach der Richtung der Fläche überblendet. So verzieht es sich am Rund nirgends.
+   float steinRauschen(vec3 p,vec3 n,float f){
+    vec3 g=n*n;g*=g;g/=g.x+g.y+g.z;
+    return g.x*fn(p.zy*f)+g.y*fn(p.xz*f+17.)+g.z*fn(p.xy*f+5.);
+   }
+`+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
     // Aus der Lage im Kreis statt aus dem Winkel: Der spränge im Westen und gäbe eine harte Mooskante.
     float steinHoehe=wandhoehe(steinOrt);
-    vec2 steinRund=steinOrt.xz+vec2(41.,21.),steinP=steinRund+steinOrt.y*vec2(.83,-.61);
-    float steinWolke=fn(steinP*2.6)*.55+fn(steinP*8.)*.3+fn(steinP*27.)*.15;
+    vec3 steinN=normalize(steinNormale),steinQ=steinOrt+vec3(41.,0.,21.);vec2 steinRund=steinQ.xz;
+    float steinWolke=steinRauschen(steinQ,steinN,2.6)*.55+steinRauschen(steinQ,steinN,8.)*.3+steinRauschen(steinQ,steinN,27.)*.15;
     float steinNass=1.-smoothstep(.12,.62,steinHoehe-.35*steinWolke+.12);
     steinNass=max(steinNass,.7*smoothstep(.62,.85,fn(normalize(steinRund)*6.4+steinOrt.y*.35)));
     diffuseColor.rgb*=mix(vec3(1.),vec3(.58,.54,.46),steinNass);
     float steinMoos=smoothstep(.56,.70,steinWolke+.20*steinNass-.16*smoothstep(.2,.8,steinHoehe));
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.072,.074,.022)*(.6+.8*fn(steinP*61.)),steinMoos*.7);`)
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.072,.074,.022)*(.6+.8*steinRauschen(steinQ,steinN,61.)),steinMoos*.7);`)
   };
   return [koerper(v,f),mat]
  })

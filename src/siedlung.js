@@ -74,9 +74,10 @@ function siedlung(){
   }
   if(nah)here(x,y+.03,z,Math.atan2(ux,uz),()=>{
    region='stud';
+   const eigen=baueHausTest([[id,type,address,p]],new Set());
    // Bei winkligen Grundrissen liegt nur dort First, wo auch Haus darunter ist.
    // Das Dach steht um `scale` über, `scale` zurückgerechnet liegt die Prüfung auf dem Grundriss.
-   firstziegel(rm,tint,length*scale,s=>hausTest(x+ux*s/scale*.995,z+uz*s/scale*.995,.01)?ridge-senke(s/scale,0):null)
+   firstziegel(rm,tint,length*scale,s=>eigen(x+ux*s/scale*.995,z+uz*s/scale*.995,.01)?ridge-senke(s/scale,0):null)
   });
   let frontSide=-1,best=Infinity,walls=[];
   for(let i=0;i<p.length;i++){

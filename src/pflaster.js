@@ -27,8 +27,8 @@ const PFLASTER=(()=>{
   float tief=${PFLASTER_TIEFE.toFixed(3)}*staerke;
   vec3 v=normalize(cameraPosition-bodenOrt);
   vec2 weg=-v.xz/max(v.y,.16)*tief;
-  // Blick und Schlagschatten verschieben zusammen um weniger als 70 cm.
-  bool nah=rinne(p)<.9;
+  // Blick und Schlagschatten verschieben zusammen um weniger als 80 cm.
+  bool nah=rinne(p)<1.1;
   float t=0.,h=pflasterHoehe(p,gx,gy,nah),vorT=0.,vorH=h;
   for(int i=0;i<16;i++){
    if(1.-t<=h)break;
