@@ -439,8 +439,9 @@ function ulrich(){
 }
 
 const signRathaus=painting(768,128,g=>{
- g.font='58px Georgia';g.textAlign='center';g.fillStyle='#775536';g.fillText('R A T H A U S',384,91)
+ g.font='bold 76px Georgia';g.textAlign='center';g.fillStyle='#5a3d24';g.fillText('R A T H A U S',384,91)
 });
+signRathaus.alphaTest=.04;
 const wheat=painting(384,512,g=>{
  g.scale(2,2);
  g.fillStyle='#386897';g.beginPath();g.roundRect(3,3,186,250,[4,4,91,91]);g.fill();g.strokeStyle=g.fillStyle='#f8edd2';g.lineWidth=7;g.stroke();
@@ -509,7 +510,7 @@ function rathaus(){
    for(let x of [-8.671,-6.855,-4.705,-1.112,5.18,8.29])pane(x,1.986,.836,1.276,0,2,0xd7b787);
    arch(2.366,.102,1.451,2.529,0xb5845f);
    box(quarry,ashlar,2.366,.012,.327,2.038,.226,1.047);
-   draw(plane,signRathaus,0xffffff,2.366,2.981,.136,3.319,.577,1);
+   draw(plane,signRathaus,0xffffff,2.366,3.03,.03,3.319,.577,1);
    draw(plane,wheat,0xffffff,.71,2.188,.146,.679,.946,1);ritzTafel.multiplyMatrices(frame,frameAt(.71,2.188,.146))
   });
   for(let j of [1,-1])facade(0,j*(d/2+.062),j===1?0:pi,()=>{
@@ -554,9 +555,12 @@ function streetscape(){
   for(let i=0;i<42;i++){
    let a=i*2.39996,u=r*range(.44,.94),f=range(.08,.98);
    let v=y0+h*(1-f*f)*.91,z0=z+sin(a)*u*f*(wall?.28:1),x0=x+cos(a)*u*f;
-   let c=C(pick([0x779962,0x829c67,0x97a559,0x5c854e,0x68905b])).multiplyScalar(.39+1.12*(1-f));
+   let c=C(pick([0x779962,0x829c67,0x97a559,0x5c854e,0x68905b])).multiplyScalar(1+.6*(1-f));
    const neigung=range(-1.1,1.1),drehung=range(-1.43,1.43);
-   if(zeichnen)draw(twig,clusters,c,x0,v,z0,.846*r,.762*r,1,neigung,a,drehung)
+   // Der Zweig wächst vom Fuß des Strauchs nach außen, mit etwas Streuung. laubstoff() beleuchtet ihn nach dieser Richtung.
+   const raus=V(x0-x,(v-y0)*.9+h*.35,z0-z).normalize();
+   const lage=new T.Quaternion().setFromUnitVectors(up,raus).multiply(new T.Quaternion().setFromEuler(new T.Euler(neigung*.35,a,drehung*.35,'YXZ')));
+   if(zeichnen)draw(twig,clusters,c,x0,v,z0,.846*r,.762*r,1,lage)
   }
  }
  function vine(x,top,sign){

@@ -312,6 +312,12 @@ test('Kirchhecke steht frei vor dem Sockel, das übrige Dorf bleibt gleich', asy
   assert.deepEqual(protokoll.fehler, []);
 });
 
+test('Sträucher: Zweige wachsen vom Fuß nach außen', async () => {
+  const s = await spiel.page.evaluate(() => jettenburg.strauch());
+  assert.equal(s.zweige, 42, 'Zweige am Strauch hinter der Kirche');
+  assert.ok(s.auswaerts > .7, 'Zweige zeigen nach außen: ' + s.auswaerts);
+});
+
 test('Testschnittstelle liefert einfache Daten', async () => {
   const d = await spiel.page.evaluate(() => JSON.parse(JSON.stringify({ z: jettenburg.zustand(), p: jettenburg.personen(), a: jettenburg.auftraege(), o: jettenburg.orte(), b: jettenburg.bachsteine() })));
   assert.equal(typeof d.z.stage, 'number');
