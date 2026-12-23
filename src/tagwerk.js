@@ -403,9 +403,10 @@ function trageLaib(dt){
  // Auf breiten Tastbildschirmen reicht die Aktionstaste bis an die Kruste.
  if(mobile&&!$('use').hidden)l.q=Math.max(l.q,.95);
  // Alles wird zum Auge hin verkleinert. Das Bild bleibt gleich, aber keine Wand kommt so nah.
- const W=innerWidth,Hb=innerHeight,f=Hb/(2*Math.tan(cam.fov*pi/360)),d=.292*f/Math.min(.39*Hb,.36*W),k=.102/d;
+ const W=innerWidth,Hb=innerHeight,f=Hb/(2*Math.tan(cam.fov*pi/360)),breit=Math.min(.39*Hb,.36*W),d=.292*f/breit,k=.102/d;
  const hub=still.matches?0:-.005*sin(stepClock*tau-.45)*Math.min(vel.length()/2,1);
- l.lage.position.set(Math.min(.22*W,.52*Hb)*d/f,(.5-l.q)*Hb*d/f+hub,-d);
+ // Rechts unten liegt der Knopf der Tasche, im Hochformat rückt der Laib deshalb zur Mitte.
+ l.lage.position.set(Math.min(.22*W,.52*Hb,.5*W-76-.54*breit)*d/f,(.5-l.q)*Hb*d/f+hub,-d);
  l.root.position.copy(cam.position);l.root.quaternion.copy(cam.quaternion);l.root.scale.setScalar(k);
 }
 function bereiteWege(){

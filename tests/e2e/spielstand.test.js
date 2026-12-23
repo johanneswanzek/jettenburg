@@ -125,7 +125,7 @@ test('gespeichert wird beim Stufenwechsel und in ruhigen Abständen, nicht in je
       await page.setViewportSize({ width: 390, height: 640 });
       await page.waitForFunction(n => jettenburg.gezeichnet() > n, gezeichnet, { polling: 100 });
       const gedreht = (await page.evaluate(() => jettenburg.tragelaib())).brot;
-      assert.ok(gedreht.links > 195 && gedreht.rechts < 390, 'im Hochformat liegt er rechts im Bild: ' + JSON.stringify(gedreht));
+      assert.ok(gedreht.links > 140 && gedreht.rechts < 318, 'im Hochformat liegt er zwischen Steuerkreis und Taschenknopf: ' + JSON.stringify(gedreht));
       await page.setViewportSize(groesse);
       await page.evaluate(() => document.getElementById('start').click());
       await freierLaib();
