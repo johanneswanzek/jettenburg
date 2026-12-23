@@ -54,15 +54,19 @@ async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = fals
   if (kerne !== null) await context.addInitScript(n => { Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: () => n, configurable: true }); }, kerne);
   if (!zeigersperre) await context.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.resolve(); });
   // Während des Nachladens steht die Spieluhr: Jedes Bild bekommt dieselbe Zeit. Sonst hinge vom Rechner ab, wo die Leute beim Betreten sind.
-  if (!nurStart) await context.addInitScript(() => {
-    const echt = window.requestAnimationFrame.bind(window);
+  // Gemalt wird solange auch nichts, denn ohne Grafikkarte kostete allein das im CI bis zu drei Minuten je Start. Karten und Netze kommen trotzdem auf die Grafikkarte.
+  if (!nurStart) await context.addInitScript(ohneBild => {
+    const echt = window.requestAnimationFrame.bind(window), gl = WebGL2RenderingContext.prototype;
+    const malen = Object.fromEntries(['drawArrays', 'drawElements', 'drawRangeElements', 'drawArraysInstanced', 'drawElementsInstanced'].map(art => [art, gl[art]]));
+    const nichts = Object.fromEntries(Object.keys(malen).map(art => [art, () => {}]));
     let steht = null;
     window.requestAnimationFrame = bild => echt(zeit => {
-      if (document.getElementById('start')?.disabled === false && window.jettenburg?.nachladen().offen) steht ??= zeit;
-      else steht = null;
+      const laedt = document.getElementById('start')?.disabled === false && window.jettenburg?.nachladen().offen > 0;
+      if (!ohneBild && laedt !== (steht !== null)) Object.assign(gl, laedt ? nichts : malen);
+      steht = laedt ? steht ?? zeit : null;
       bild(steht ?? zeit);
     });
-  });
+  }, ohneBild);
   if (ohneBild) await context.addInitScript(() => {
     const gl = WebGL2RenderingContext.prototype, arten = ['drawArrays', 'drawElements', 'drawRangeElements', 'drawArraysInstanced', 'drawElementsInstanced'];
     const echt = Object.fromEntries([...arten, 'readPixels'].map(art => [art, gl[art]]));
