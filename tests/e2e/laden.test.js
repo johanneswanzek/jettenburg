@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { oeffneSpiel } = require('./harness.js');
+const { pruefeHaube } = require('./fassung/haube.js');
 
 const wurzel = path.resolve(__dirname, '../..');
 const STIMME = /assets\/audio\/(v\d+|r-[\w-]+)\.mp3$/;

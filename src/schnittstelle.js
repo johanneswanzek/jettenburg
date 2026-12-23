@@ -255,9 +255,9 @@ window.jettenburg={
   saum:i=>{
     const o=villagers[i],rock=o?.puppe.rock;if(!rock)return null;
     const {x,y,z}=o.root.position;
-    // Länge der offenen Kanten zwischen Bund und Saum: Dort sähe man durch den Rock.
+    // Länge der offenen Kanten des Rocks zwischen Bund und Saum: Dort sähe man hindurch. Die Schürze ist an den Seiten offen.
     const g=rock.geometry,p=g.attributes.position,kanten=new Map(),wort=i=>[p.getX(i),p.getY(i),p.getZ(i)].map(q=>Math.round(q*12000)).join();
-    for(let k=0;k<g.index.count;k++){const a=g.index.getX(k),b=g.index.getX(k%3<2?k+1:k-2),w=[wort(a),wort(b)].sort().join('|');kanten.set(w,kanten.has(w)?0:V().fromBufferAttribute(p,a).distanceTo(V().fromBufferAttribute(p,b))*Number(p.getY(a)>.2&&p.getY(a)<.9))}
+    for(let k=0;k<g.index.count;k++){const a=g.index.getX(k),b=g.index.getX(k%3<2?k+1:k-2),w=[wort(a),wort(b)].sort().join('|');kanten.set(w,kanten.has(w)?0:V().fromBufferAttribute(p,a).distanceTo(V().fromBufferAttribute(p,b))*Number(p.getY(a)>.2&&p.getY(a)<.9&&g.attributes.stoff.getX(a)===FACH.indexOf('rock')))}
     const naht=[...kanten.values()].reduce((s,l)=>s+l,0);
     return {naht,gewichte:[...rock.morphTargetInfluences],richtung:o.root.rotation.y,x,y,z,abstand:dist(player.x-x,player.z-z)};
   },
