@@ -184,6 +184,15 @@ window.jettenburg={
       }
     }
     return tief},
+  // Nachlauf des Rocksaums von Person i: Gewichte der beiden Formziele, Offenheit der Naht, Richtung, Ort und Abstand. Ohne eigenen Rock null.
+  saum:i=>{
+    const o=villagers[i],rock=o?.puppe.rock;if(!rock)return null;
+    const {x,y,z}=o.root.position;
+    // Größter Abstand zwischen erstem und letztem Meridian, so wie gezeichnet: offen sieht man durch den Rock.
+    let naht=0;const a=new T.Vector3(),b=new T.Vector3();
+    for(let i=0,n=rock.geometry.attributes.position.count;i<17;i++)naht=Math.max(naht,rock.getVertexPosition(i,a).distanceTo(rock.getVertexPosition(n-17+i,b)));
+    return {naht,gewichte:[...rock.morphTargetInfluences],richtung:o.root.rotation.y,x,y,z,abstand:dist(player.x-x,player.z-z)};
+  },
   // Zahl der Schrecken durch die Glocke und Beginn des letzten.
   schwalben:()=>({schrecks:schwalbenSchrecks,beginn:schwalbenBeginn}),
   // Stellt Huhn `i` ruhig an eine Stelle.
@@ -223,6 +232,8 @@ window.jettenburg={
   },
   // Stellt die Figur vor die nächste offene Station.
   stelleVorStation:()=>{const ziel=errands[stage].find(o=>!o.done).root.position;player.x=ziel.x+.6;player.z=ziel.z+.6},
+  // Zielwerte der laufenden Gesprächszeile, ohne laufende Zeile null.
+  stimme:()=>activeLine < 0?null:{zeile:activeLine,...stimmziel()},
   // Die Audioelemente. Verweise für Aufrufe in der Seite, keine einfachen Daten.
   tonspuren:()=>Object.values(tracks),
   // Beendet Vertonung und Kamerafahrt.
