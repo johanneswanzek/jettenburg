@@ -94,10 +94,8 @@ Vogelstimmen, Wind und fließendes Wasser, Thimras, Park Ambiences, CC0. Die Nat
 https://opengameart.org/content/park-ambiences
 Glocken, Handwerksgeräusche und musikalische Signale für den Auftrag wurden lokal synthetisiert.
 
-„Erstes Licht“, „Sankt Ulrich“, „Tanz im Ochsen“, „Am Hollbach“, „Auf der Burgstelle“, „Feierabend“ und „Unter Sternen“ (Morgen, Kirche, Ochsen, Bach, Burg, Abend, Nacht), eigene Kompositionen für Jettenburg. Partitur und Satz stehen in werkstatt/klang/musik.py. Instrumente: Aufnahmen aus Versilian Studios Chamber Orchestra 2 Community Edition (Harfe, Flöte, Oboe, Fagott, Violine, Violen, Celli, Kontrabass, Trommeln, Tamburin, Orgel von Simon Dalzell, Ivy Audio), CC0, dazu eine gerechnete Laute.
-https://github.com/sgossner/VSCO-2-CE
 Orts- und Handlungsklänge (Dateien K_<Name><Nummer>.mp3), gerechnet mit werkstatt/klang/geraeusche.py ohne fremde Aufnahmen: Feuer, Grillen, Laub, Bienen, Fass, Saege, Holzhacken, Besen, Kuckuck, Eule, Specht, Frosch, Wankheim, Kuhglocke, Lammglocke, Eimer, Aufheben, Ablegen, Blatt, Karte, Antwort, Rute, Stein, Steinwasser, Schnalle, Kerze, Balken, Graben, Muenzen, Erde, Scharren, Anstoss, Auftrag, Abschluss, Nahe, Ja, Nein.
-Amboss: bearbeitete Aufnahme Anvil_Hit1 aus derselben Sammlung VSCO 2 CE, CC0.
+Amboss: bearbeitete Aufnahme Anvil_Hit1 aus Versilian Studios Chamber Orchestra 2 Community Edition, CC0. https://github.com/sgossner/VSCO-2-CE
 Gemurmel im Ochsen: die vorhandenen Dialogzeilen dieses Spiels, übereinandergelegt, verstimmt und gedämpft.
 
 Laufbrunnen in der Brunnenstraße und Ziegeldach des Marktbrunnens, eigene Modelle mit eigenen Texturen für Jettenburg. Geometrie und Karten erzeugt werkstatt/blender mit Blender 5.3 (GPL, nur Werkzeug, kein Bestandteil des Spiels).

@@ -3,7 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { oeffneSpiel } = require('./harness.js');
-const { MUSIK, KLANGQUELLEN } = require('../../src/klangplan.js');
+const { MUSIK, MUSIKPLAN, KLANGQUELLEN } = require('../../src/klangplan.js');
 
 const STUECK = new RegExp('/assets/audio/(' + Object.keys(MUSIK).join('|') + ')\\.mp3$');
 const musik = spiel => spiel.page.evaluate(() => jettenburg.musik());
@@ -24,7 +24,7 @@ const warteAufStueck = (spiel, stueck) => spiel.page.waitForFunction(s => {
   return m.stueck === s && spur && spur.laeuft && spur.pegel > .05;
 }, stueck, { timeout: 90000 });
 
-test('ein Rundgang durch fünf Orte wechselt die Musik von selbst', async () => {
+test('ein Rundgang durch fünf Orte folgt dem Plan und wechselt die Musik von selbst', async () => {
   const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne: 4 });
   try {
     const geladen = [];
@@ -34,12 +34,13 @@ test('ein Rundgang durch fünf Orte wechselt die Musik von selbst', async () => 
     await warteAufStueck(spiel, 'Laute');
     assert.deepEqual([...new Set(geladen)], ['Laute'], 'nur das Stück des Orts');
     await verweile(spiel, {}, 2, 3);
-    for (const [x, z, stueck] of [[-14, 9, 'Kirche'], [20, 33, 'Burg'], [-112, 97, 'Bach'], [150, 57, 'Ochsen']]) {
+    for (const [x, z, ort] of [[-14, 9, 'kirche'], [20, 33, 'burg'], [-112, 97, 'bach'], [150, 57, 'ochsen']]) {
+      const vorher = (await musik(spiel)).stueck, passt = MUSIKPLAN[ort].nachmittag.includes(vorher), stueck = passt ? vorher : MUSIKPLAN[ort].nachmittag[0];
       // Schritt für Schritt durch die ganze Blende: Die Summe der Leistungen bleibt, zwei Stücke klingen zugleich.
       const verlauf = (await verweile(spiel, { x, z }, 32, .5)).map(m => Object.values(m.anteile));
       const summen = verlauf.map(v => Math.hypot(...v.map(a => Math.sin(a * Math.PI / 2))));
       assert.ok(Math.min(...summen) > .9, stueck + ': kein Loch beim Wechsel, ' + summen.map(s => s.toFixed(2)));
-      assert.equal(Math.max(...verlauf.map(v => v.length)), 2, stueck + ': beide Stücke klingen in der Blende');
+      assert.equal(Math.max(...verlauf.map(v => v.length)), passt ? 1 : 2, ort + ': beim Wechsel klingen beide Stücke, sonst bleibt eines');
       await warteAufStueck(spiel, stueck);
     }
     // Am Ochsen kreist das Gemurmel, am Abend zirpen die Grillen.
@@ -86,12 +87,12 @@ test('auf null gestellte Musik bleibt nach Ortswechsel und Neuladen stumm, die W
     await spiel.page.waitForTimeout(500); await stumm();
     // Ein festes Stück klingt überall.
     await spiel.pausieren();
-    await spiel.stelle('music', 40); await spiel.stelle('stueck', 'Nacht');
+    await spiel.stelle('music', 40); await spiel.stelle('stueck', 'Haerten');
     await spiel.page.click('#start');
-    await warteAufStueck(spiel, 'Nacht');
+    await warteAufStueck(spiel, 'Haerten');
     await spiel.page.evaluate(() => { jettenburg.versetze({ x: 150, z: 57 }); jettenburg.spule(20); });
     await spiel.page.waitForTimeout(500);
-    assert.equal((await musik(spiel)).stueck, 'Nacht');
+    assert.equal((await musik(spiel)).stueck, 'Haerten');
     assert.deepEqual(spiel.protokoll.fehler, []);
   } finally { await spiel.schliessen(); }
 });
@@ -137,8 +138,8 @@ test('die Laute meldet Annahme und Abschluss eines Auftrags', async () => {
     await spiel.page.evaluate(() => { window.gespielt.length = 0; });
     await spiel.spieleBis(1);
     assert.deepEqual(await mal(), { Auftrag: 1, Abschluss: 0 }, 'Agnes gibt den ersten Auftrag');
-    await spiel.spieleBis(5);
-    assert.deepEqual(await mal(), { Auftrag: 2, Abschluss: 2 }, 'Brot und Minze sind überbracht, Elsbeth hat um die Minze gebeten');
+    await spiel.spieleBis(9);
+    assert.deepEqual(await mal(), { Auftrag: 3, Abschluss: 3 }, 'Brot, Minze und Keil erledigt. Der gefüllte Krug nimmt keinen Auftrag an, er ist schon Teil davon');
     assert.deepEqual(spiel.protokoll.fehler, []);
   } finally { await spiel.schliessen(); }
 });

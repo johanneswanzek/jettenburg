@@ -1,6 +1,6 @@
 """Instrumente der Klangwerkstatt: Aufnahmen aus VSCO 2 CE (CC0) als Sampler, dazu eine gerechnete Laute.
 
-Grundlage jedes Stücks in musik.py. Die Tonhöhe jeder Aufnahme wird gemessen, nicht dem Dateinamen geglaubt:
+Bausteine für Klänge und Musik. Die Tonhöhe jeder Aufnahme wird gemessen, nicht dem Dateinamen geglaubt:
 Die Sammlung zählt die Oktaven je Instrument verschieden.
 """
 import re

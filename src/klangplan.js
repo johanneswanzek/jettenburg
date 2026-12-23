@@ -1,20 +1,13 @@
 'use strict';
 // Welche Musik und welche Klänge wo und wann zu hören sind, als Daten und reine Rechnung ohne DOM (auch im Unit-Test geladen). Wichtige Namen: MUSIK, MUSIKPLAN, musikort, fuehreMusik, KLAENGE, KLANGQUELLEN, quellenPegel.
-// Eigene Stücke und Klänge erzeugt werkstatt/klang. Ein neues Stück braucht drei Dinge: die Datei in assets/audio, einen Eintrag in MUSIK
+// Die Klänge erzeugt werkstatt/klang. Ein neues Stück braucht drei Dinge: die Datei in assets/audio, einen Eintrag in MUSIK
 // (daraus entsteht auch die Auswahl in „Steuerung & Klang“) und mindestens eine Stelle in MUSIKPLAN.
-const MUSIK={
- Haerten:'Auf den Härten',Laute:'Am Brunnen',Morgen:'Erstes Licht',Kirche:'Sankt Ulrich',Ochsen:'Tanz im Ochsen',
- Bach:'Am Hollbach',Burg:'Auf der Burgstelle',Abend:'Feierabend',Nacht:'Unter Sternen'
-};
+const MUSIK={Haerten:'Auf den Härten',Laute:'Am Brunnen'};
 // Je Ort und Tageszeit die Stücke, die dort reihum spielen. Die Tageszeiten heißen wie die Lichtstimmungen in lichtstimmung.js.
 // Fehlt eine Tageszeit, gilt der Nachmittag. So stört eine neue Lichtstimmung die Musik nie.
 const MUSIKPLAN={
- feld:{morgen:['Morgen','Haerten'],nachmittag:['Haerten','Morgen'],abend:['Abend','Haerten'],nacht:['Nacht']},
- markt:{morgen:['Laute','Morgen'],nachmittag:['Laute','Haerten'],abend:['Abend','Laute'],nacht:['Nacht','Abend']},
- kirche:{nachmittag:['Kirche']},
- ochsen:{nachmittag:['Ochsen']},
- bach:{nachmittag:['Bach'],abend:['Bach','Abend'],nacht:['Nacht','Bach']},
- burg:{nachmittag:['Burg']}
+ feld:{nachmittag:['Haerten']},markt:{nachmittag:['Laute']},kirche:{nachmittag:['Haerten']},
+ ochsen:{nachmittag:['Laute']},bach:{nachmittag:['Haerten']},burg:{nachmittag:['Haerten']}
 };
 // Kreise auf der Karte. Wer drin ist, verlässt den Ort erst hinter dem weiteren Rand, damit an der Grenze nichts hin und her springt.
 const MUSIKORTE=[
@@ -35,13 +28,15 @@ const musikliste=(ort,zeit)=>MUSIKPLAN[ort][zeit]||MUSIKPLAN[ort].nachmittag;
 
 // Die Musikregie. Ein Stück gibt an das nächste ab, indem beide gleichzeitig laufen: Der Anteil des neuen steigt genau so, wie der des alten fällt.
 const MUSIKZEITEN={blende:5,mindest:14,bleiben:2.5,ruhe:[9,20]};
-const neueMusik=()=>({t:null,ort:null,kandidat:null,kandidatSeit:0,wahl:null,stueck:null,seit:-Infinity,pauseBis:0,liste:'',anteile:{},zaehler:{},pausen:0});
+const neueMusik=()=>({t:null,ort:null,kandidat:null,kandidatSeit:0,wahl:null,stueck:null,seit:-Infinity,pauseBis:0,liste:'',sprachBis:-Infinity,anteile:{},zaehler:{},pausen:0});
 // Lautstärke eines Stücks zu seinem Anteil. Die Viertelwelle hält die Summe der Leistungen beim Wechsel gleich.
 const musikpegel=anteil=>Math.sin(Math.min(1,Math.max(0,anteil))*Math.PI/2);
 // Rückt die Regie m auf die Spielzeit t vor. lage: {t, ort, zeit, wahl, spricht, stumm}. wahl ist 'auto' oder ein festes Stück aus MUSIK.
 // Solange stumm gilt, läuft die Zeit weiter, aber kein neues Stück beginnt.
 function fuehreMusik(m,{t,ort,zeit,wahl='auto',spricht=false,stumm=false}){
  const dt=m.t===null?0:Math.max(0,t-m.t);m.t=t;
+ // Zwischen zwei Zeilen eines Gesprächs liegt ein Atemzug. Er zählt noch zum Gespräch.
+ if(spricht)m.sprachBis=t+1;else spricht=t<m.sprachBis;
  if(ort!==m.kandidat){m.kandidat=ort;m.kandidatSeit=t}
  if(m.ort===null||t-m.kandidatSeit>=MUSIKZEITEN.bleiben)m.ort=m.kandidat;
  const liste=wahl==='auto'?musikliste(m.ort,zeit):[wahl],schluessel=liste.join();
@@ -51,7 +46,7 @@ function fuehreMusik(m,{t,ort,zeit,wahl='auto',spricht=false,stumm=false}){
  let naechstes=false;
  if(frei&&!stumm&&!liste.includes(m.stueck))naechstes=gewaehlt||m.wechselt||!spricht&&(m.stueck===null?t>=m.pauseBis||schluessel!==m.liste:t-m.seit>=MUSIKZEITEN.mindest);
  // Die Wahl im Menü gilt auch dann sofort, wenn gerade noch eine Blende läuft.
- m.wechselt=(gewaehlt||m.wechselt)&&!naechstes&&m.stueck!==null&&!liste.includes(m.stueck);
+ m.wechselt=(gewaehlt||m.wechselt)&&!naechstes&&!liste.includes(m.stueck);
  if(naechstes){
   const n=m.zaehler[schluessel]=(m.zaehler[schluessel]??-1)+1;
   m.stueck=liste[n%liste.length];m.seit=t;m.anteile[m.stueck]??=0
