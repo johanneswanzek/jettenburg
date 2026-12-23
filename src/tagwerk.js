@@ -8,6 +8,8 @@ import {group,linen,piece,villagers,wool} from './leben.js';
 import {cleanView,direct,player,sanft,stage,stepClock,vel} from './spiel.js';
 import {FASSADE} from './fassade.js';
 import {film,still} from './regie.js';
+import {hautlicht} from './figurstoff.js';
+import {fingers} from './griffe.js';
 const wartezeit=[0,0,0],besuche=[
  [[-42.08,-19.35],[-39.5,-11.6],[-46,-19.65],[-29.2,-11.4]],
  [[-17.825,2],[-17.18,-10.51],[-10.46,8.36],[-23.94,-4.47]],
@@ -191,53 +193,93 @@ function handstueck(kind){
  return root
 }
 // Konrads Laib in der Armbeuge des Spielers. Kamerameter: X nach rechts, Y nach oben, Z zum Auge.
-const laibNeigung=-.83;
+const laibNeigung=-.83,laibStufe=(a,b,x)=>T.MathUtils.smoothstep(x,a,b);
+// Je Schnitt: Ort längs, halbe Breite, Schräge, Mitte und halbe Länge quer (Winkel um den Laib).
+const laibSchnitte=[[-.058,.0090,.50,-.14,.68],[.002,.0152,.30,.05,.88],[.058,.0106,.14,-.04,.64]];
 let tragelaib=null;
+// Bis wohin das Leinen auf der Kruste liegt, als Anteil des Wegs von der Mitte zum Umriss. Links und rechts schlägt je ein Zipfel um,
+// hinten rutscht es unter den Rand der Kruste (laibTief).
+function laibSaum(a){
+ const zipfel=(mitte,breite)=>Math.max(0,1-Math.abs(Math.atan2(sin(a-mitte),cos(a-mitte)))/breite);
+ return .9+.018*sin(3*a+.7)+.012*sin(5*a+2.2)-.36*zipfel(2.72,.5)**1.15-.27*zipfel(.1,.5)
+}
+const laibTief=a=>laibStufe(.62,1,a)*(1-laibStufe(1.75,2.15,a));
+// Relief aus einer Höhe je Bildpunkt, in Metern des Laibs. `teig` ist der Ort am ungeschrumpften Laib.
+const laibRelief=`
+ vec3 relief(vec3 n,vec3 ort,vec3 h,float seite){
+  vec3 sx=dFdx(ort),sy=dFdy(ort),r1=cross(sy,n),r2=cross(n,sx);
+  float det=dot(sx,r1)*seite,mass=length(sx)/max(length(dFdx(teig)),1e-7);
+  return normalize(abs(det)*n-sign(det)*mass*((h.y-h.x)*r1+(h.z-h.x)*r2));
+ }
+`,laibOrt=s=>s.vertexShader='varying vec3 teig;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n teig=position;');
+// Eigene Oberfläche auf dem Gitter von Agnes' Brot: ungleiche Schnitte, spitz auslaufend, links ein aufgestellter Grat.
+function tragebrot(vorlage){
+ const geo=vorlage.clone(),{position:ort,color:farbe}=geo.attributes;
+ for(let n=0;n<ort.count;n++){
+  const a=(n%113/112-.5)*pi,t=(Math.floor(n/113)/72-.5)*tau,r=Math.max(0,cos(a))**.79,h=r*cos(t);
+  const x=.146*sin(a),y=.094*r*sin(t);
+  let z=.032+.078*(h<0?Math.tanh(h*2)*.74:h)+.0012*(sin(61*x+48*y)+.7*sin(97*x-113*y));
+  for(const [mitte,breite,schraeg,quer,lang] of laibSchnitte){
+   const s=(t-quer)/lang,weit=Math.max(0,1-s*s)**.7;
+   if(weit<.02)continue;
+   const e=(x-mitte-schraeg*y)/(breite*weit);
+   z+=weit*(.0036*Math.exp(-(((e+1.25)/.42)**2))-.0095*laibStufe(-1.05,-.5,e)*(1-laibStufe(-.5,1.1,e)))
+  }
+  ort.setXYZ(n,.01+x,y,z);
+  // Verdeckung unter dem Leinen.
+  const w=Math.atan2(Math.sign(y)*Math.abs(y/.094)**(1/.79),x/.146),f=Math.hypot(x/.146,Math.abs(y/.094)**(1/.79));
+  const frei=.35+.65*laibStufe(-.02,.13,laibSaum(w)+.3*laibTief(w)-f);
+  farbe.setXYZ(n,frei,frei,frei)
+ }
+ geo.computeVertexNormals();
+ return geo
+}
 // Leinen um den Laib: Es liegt an dessen Unterseite an, legt sich um den Rand der Kruste, wendet am Saum
 // und fällt außen gerafft unter den Bildrand.
 function tragetuch(brot){
  const {root,surface,finish}=werkform();
  const spalten=small?36:68,reihen=small?12:14,{position:ort,normal:normale}=brot.geometry.attributes;
- const S=(a,b,x)=>T.MathUtils.smoothstep(x,a,b),mix=T.MathUtils.lerp;
+ const S=laibStufe,mix=T.MathUtils.lerp;
  const kippen=new T.Quaternion().setFromEuler(new T.Euler(laibNeigung)),zurueck=kippen.clone().invert(),mitte=V(.01,0,.102);
  // Punkt auf der Kruste, f ist der Anteil des Wegs von der Mitte zum Umriss, ab ist der Abstand nach außen.
  function kruste(a,f,ab){
   const x=.146*f*cos(a),y=.094*f*Math.sign(sin(a))*Math.abs(sin(a))**.79,r=(1-(x/.146)**2)**.395;
   const h=Math.sqrt(Math.max(0,r*r-(y/.094)**2));
-  return V(.01+x,y,.032+.078*h).add(V(x/.146**2,y/.094**2,h/.078).setLength(ab))
+  const tief=laibTief(Math.atan2(sin(a),cos(a)));
+  return V(.01+x*(1-.05*tief),y*(1-.05*tief),.032+.078*h).add(V(x/.146**2,y/.094**2,h/.078).setLength(ab*(1-tief))).add(V(0,0,-.05*tief))
  }
+ // Quetschfalten: Winkel, halbe Breite, Höhe. Drei kräftige links vorn, je zwei oben und rechts.
+ const kniffe=[[3.28,.24,1],[3.72,.2,1.25],[4.16,.24,1.05],[1.18,.26,.7],[1.86,.2,.95],[-.22,.34,.6],[-.75,.3,1],[-1.3,.3,.9]];
+ const falte=a=>kniffe.reduce((hoch,[w,b,h])=>Math.max(hoch,h*Math.max(0,1-Math.abs(Math.atan2(sin(a-w),cos(a-w)))/b)**1.3),0);
  const bahnen=[];
  for(let i=0;i<spalten;i++){
   // Von vorn über rechts nach hinten.
   const a=tau*i/spalten-pi/2,rechts=cos(a),vorn=-sin(a),bahn=[];
   // Unterseite: Das Gitter des Brots läuft längs von Spitze zu Spitze, quer vom Boden (0 und 72) zur breitesten Stelle (18 und 54).
   const k=Math.round(112*(Math.asin(clamp(rechts,-1,1))/pi+.5));
-  for(const q of [0,12,18]){
+  for(const q of [0,18]){
    const n=(vorn>0?q:72-q)*113+k;
    bahn.push(V(0,0,0).fromBufferAttribute(ort,n).addScaledVector(V(0,0,0).fromBufferAttribute(normale,n),-.0015))
   }
-  const wurf=.55*sin(3*a+.7)+.3*sin(5*a+2.2)+.2*sin(8*a);
-  const saum=.875+.045*wurf-.05*S(.4,1,-rechts)+.03*S(.3,.9,vorn);
-  // Drei breite Quetschfalten vorn rechts, dazu flache Falten ringsum.
-  const vorne=S(-.35,.35,vorn),hinten=S(.2,.9,-vorn);
-  const falten=1.5*vorne*sin(5.6*a+1.1*wurf+.4)+(1-.6*vorne)*(.8*sin(9*a+2.4*wurf)+(small?0:.45*sin(14*a+2))),auf=Math.max(0,falten);
-  bahn.push(kruste(a,saum+.02,-.0015),kruste(a,saum,.0012+.0035*auf),kruste(a,saum+.014,.0038+.0035*auf));
-  bahn.push(kruste(a,mix(saum,1,.5),.0085+.0036*falten),kruste(a,1,.0145+.009*hinten+.0052*falten));
-  const seite=V(rechts*.8,-vorn,0).normalize(),rand=bahn[2];
-  bahn.push(V(rand.x,rand.y,.014).addScaledVector(seite,.018+.01*hinten+.0058*falten));
-  bahn.push(V(rand.x,rand.y,-.012-.01*S(.2,.8,vorn)).addScaledVector(seite,.02+.006*falten+.05*S(.3,.9,vorn)));
+  const saum=laibSaum(a),hoch=falte(a)*(1-laibTief(Math.atan2(sin(a),cos(a)))),hinten=S(.2,.9,-vorn)*(1-laibTief(Math.atan2(sin(a),cos(a))));
+  const lose=(1-S(.6,.8,saum))*.003;
+  bahn.push(kruste(a,saum+.02,-.002),kruste(a,saum,-.001+lose),kruste(a,saum+.012,.0034+lose+.002*hoch));
+  bahn.push(kruste(a,mix(saum,.95,.5),.005+.009*hoch),kruste(a,.95,.0065+.014*hoch),kruste(a,1,.007+.006*hinten+.02*hoch));
+  const seite=V(rechts*.8,-vorn,0).normalize(),rand=bahn[1];
+  bahn.push(V(rand.x,rand.y,.014).addScaledVector(seite,.009+.008*hinten+.024*hoch));
+  bahn.push(V(rand.x,rand.y,-.012-.01*S(.2,.8,vorn)).addScaledVector(seite,.010+.027*hoch+.05*S(.3,.9,vorn)));
   // Ab hier hängt der Stoff in Kamerametern nach unten und läuft auf den Griff unter dem Bildrand zu. Hinten endet er hinter dem Brot.
   const fall=reihen-bahn.length,start=bahn[bahn.length-1].clone().sub(mitte).applyQuaternion(kippen),zug=S(-.5,.1,vorn);
   for(let j=1;j<=fall;j++){
-   const w=j/fall,quetsch=.009*falten*zug;
+   const w=j/fall,quetsch=.02*hoch*zug;
    bahn.push(V(mix(start.x,.13,.6*w**1.4*zug)+rechts*quetsch,mix(start.y,mix(start.y-.03,-.3,zug),w),start.z+quetsch+zug*.05*w).applyQuaternion(zurueck).add(mitte))
   }
-  bahn.tal=.5*S(-.3,1.5,-falten);bahnen.push(bahn)
+  bahn.tal=.5*(1-S(0,.6,hoch));bahnen.push(bahn)
  }
  surface(spalten,reihen-1,(u,v)=>{
   const j=Math.round(v*(reihen-1)),bahn=bahnen[Math.round(u*spalten)%spalten],{x,y,z}=bahn[j];
   // Dunkel in der Naht zum Brot und in den Tälern der Falten.
-  const c=C(0xd6c295).multiplyScalar(4.62*((small?[.45,.45,.45,.5,.7,.94]:[.25,.25,.25,.3,.62,.94])[j]??1-bahn.tal));
+  const c=C(0xd6c295).multiplyScalar(4.62*([.4,.4,.4,.6,.95][j]??1-bahn.tal*(j===5?.5:1)));
   return [x,y,z,c]
  });
  finish({map:wool,normalMap:linen,normalScale:new T.Vector2(1.1,1.1)});
@@ -246,7 +288,7 @@ function tragetuch(brot){
  for(let i=0;i<=spalten;i++){
   const bahn=bahnen[i%spalten];
   for(let j=0,weg=0;j<reihen;j++){
-   if(j>4)weg+=bahn[j].distanceTo(bahn[j-1]);
+   if(j>3)weg+=bahn[j].distanceTo(bahn[j-1]);
    uv.setXY(j*breite+i,3*i/spalten,weg/.24)
   }
  }
@@ -255,51 +297,102 @@ function tragetuch(brot){
   const m=V(0,0,0).fromBufferAttribute(normal,n).add(V(0,0,0).fromBufferAttribute(normal,n+spalten)).normalize();
   for(const k of [n,n+spalten])normal.setXYZ(k,m.x,m.y,m.z)
  }
- // Webstreifen neben dem Saum, ein Abdruck von Mehl links vorn, wo der Laib aufdrückt, und Rauheit aus dem Gewebe, ohne weitere Karte.
+ // Leinwandbindung mit ungleich dicken Fäden, Knitter, Webstreifen neben dem Saum und ein Abdruck von Mehl links vorn, wo der Laib
+ // aufdrückt. Alles aus dem Gewebe gerechnet, ohne weitere Karte.
  tuch.material.customProgramCacheKey=()=>'tragetuch';
  tuch.material.onBeforeCompile=s=>{
-  s.fragmentShader=FASSADE+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-  float mehl=1.-smoothstep(.3,1.,length((vMapUv-vec2(2.5,.19))/vec2(.21,.15)));
+  laibOrt(s);
+  s.fragmentShader='varying vec3 teig;\n'+FASSADE+laibRelief+`
+ float knitter(vec2 p){
+  float a=1.-abs(2.*fn(p*vec2(5.,4.)+4.)-1.),b=1.-abs(2.*fn(p*vec2(15.,8.)+vec2(p.y*5.,9.))-1.);
+  return .006*a*a*a+.003*b*b*b;
+ }
+`+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  vec2 stoff=vMapUv*.24,faden=stoff/.0026;
+  float nah=1.-smoothstep(.35,.8,max(fwidth(faden.x),fwidth(faden.y)));
+  float kette=fn(vec2(floor(faden.x)*3.7,stoff.y*38.)),schuss=fn(vec2(stoff.x*38.,floor(faden.y)*3.7+50.));
+  vec2 rund=abs(fract(faden)-.5)*2.;
+  float oben=mod(floor(faden.x)+floor(faden.y),2.),luecke=mix(rund.x,rund.y,oben);
+  diffuseColor.rgb*=mix(1.,(.62+.38*kette+.34*schuss)*(1.16-.55*luecke*luecke),nah)*(.86+.28*fn(vMapUv*5.));
+  diffuseColor.rgb*=.74+.42*smoothstep(.0008,.008,knitter(vMapUv));
+  float mehl=1.-smoothstep(.3,1.,length((vMapUv-vec2(2.2,.21))/vec2(.32,.17)));
   mehl*=smoothstep(.30,.72,.55*fn(vMapUv*19.)+.45*fn(vMapUv*110.));
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.84,.64)*vColor.r/2.9,.85*mehl);
-  float streifen=abs(vMapUv.y*.24-.011),weich=fwidth(streifen)+.0003;
-  diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.10,.06),1.-smoothstep(.0017-weich,.0017+weich,streifen));`)
-  .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.96,.72,smoothstep(.12,.25,sampledDiffuseColor.g));')
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.84,.64)*vColor.r/2.9,.5*mehl);
+  float kruemel=smoothstep(.80,.86,fn(vMapUv*52.+3.))*smoothstep(.45,.7,fn(vMapUv*4.+1.));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.19,.07)*vColor.r/3.,.8*kruemel);
+  float streifen=abs(stoff.y-.0175),weich=fwidth(streifen)+.0003;
+  diffuseColor.rgb*=mix(vec3(1.),vec3(.50,.17,.11)*(.8+.5*kette),1.-smoothstep(.0016-weich,.0016+weich,streifen));`)
+  .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+  normal=relief(normal,-vViewPosition,vec3(knitter(vMapUv),knitter(vMapUv+dFdx(vMapUv)),knitter(vMapUv+dFdy(vMapUv))),faceDirection);`)
+  .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.99,.88,smoothstep(.12,.25,sampledDiffuseColor.g));')
  };
  return tuch
 }
 // Aus einer Armlänge zeigt das Farbgitter des Brots Schlieren. Die Kruste wird deshalb je Bildpunkt gerechnet, in Metern des
-// Brots und mit denselben Schnitten wie in handstueck(0). Agnes' Brot behält seinen Stoff.
+// Brots und mit denselben Schnitten wie in tragebrot(). Agnes' Brot behält seinen Stoff.
 function tragekruste(vorlage){
- const m=vorlage.clone();
+ const m=vorlage.clone(),z=x=>x.toFixed(4);
+ m.bumpMap=null;
  m.customProgramCacheKey=()=>'tragekruste';
  m.onBeforeCompile=s=>{
-  s.vertexShader='varying vec3 teig;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n teig=position;');
-  s.fragmentShader='varying vec3 teig;\n'+FASSADE+s.fragmentShader.replace('#include <color_fragment>',`
+  laibOrt(s);
+  s.fragmentShader='varying vec3 teig;\n'+FASSADE+laibRelief+`
+ // x ist die Lage im Schnitt (-1 am Grat, 1 am Auslauf), y die Öffnung.
+ vec2 schnittlage(vec2 o,float winkel){
+  vec2 nah=vec2(9.,0.);
+  o.x+=.005*(fn(o*vec2(30.,60.))-.5)+.0024*(fn(o*210.)-.5);
+${laibSchnitte.map(([x,b,q,t,l])=>`  {float s=(winkel-(${z(t)}))/${z(l)},w=pow(max(0.,1.-s*s),.7),e=(o.x-(${z(x)})-${z(q)}*o.y)/(${z(b)}*max(w,.02));if(w>.02&&abs(e)<abs(nah.x))nah=vec2(e,w);}`).join('\n')}
+  return nah;
+ }
+ float poren(vec2 o){float a=fn(o*vec2(230.,150.)),b=fn(o*vec2(520.,410.)+7.);return smoothstep(.60,.86,a)+.6*smoothstep(.62,.9,b);}
+ float hoehe(vec2 o,float krume){return mix(.0011*fn(o*95.)+.0007*fn(o*260.),-.0007*poren(o)+.0004*fn(o*vec2(330.,90.)),krume);}
+`+s.fragmentShader.replace('#include <color_fragment>',`
   vec2 o=teig.xy-vec2(.01,0.);
   float r=pow(max(.0001,1.-o.x*o.x/.021316),.395),winkel=asin(clamp(o.y/(.094*r),-1.,1.));
-  float welle=.42*sin(109.*o.x+90.*o.y)+.24*sin(196.*o.x-225.*o.y),d=9.;
-  for(int i=-1;i<2;i++)d=min(d,length(vec2((o.x-.055*float(i)-.31*o.y-.002*welle)/.012,winkel/1.26)));
-  float schnitt=exp(-1.52*d*d*d*d),grat=exp(-14.*(d-1.08)*(d-1.08));
+  vec2 lage=schnittlage(o,winkel);
+  float offen=smoothstep(.05,.3,lage.y),schnitt=offen*smoothstep(-1.06,-.92,lage.x)*(1.-smoothstep(.45,1.12,lage.x+.5*(fn(o*140.)-.5)));
+  float grat=offen*smoothstep(-1.75,-1.12,lage.x)*(1.-smoothstep(-1.02,-.9,lage.x));
   float wolke=fn(o*34.+7.),fein=fn(o*170.),korn=fn(o*620.);
   float hoch=clamp((teig.z-.032)/.078,0.,1.);
-  vec3 kruste=mix(vec3(.17,.045,.012),vec3(.60,.27,.066),clamp(.18+.55*wolke+.35*fein-.25*hoch+.12*welle,0.,1.));
+  vec3 kruste=mix(vec3(.17,.045,.012),vec3(.60,.27,.066),clamp(.12+.6*wolke+.4*fein-.22*hoch,0.,1.));
   float mehl=smoothstep(.45,.95,fn(o*vec2(46.,30.)+3.)*.75+korn*.2+.08*hoch)*.6;
-  kruste=mix(kruste,vec3(.80,.66,.45),mehl)*(1.-.94*grat)*(.82+.3*korn);
-  float ring=length((o-vec2(.092,.034))*vec2(1.,1.3))+.005*(fn(o*230.)-.5),blase=1.-smoothstep(.0045,.0095,ring);
-  kruste=mix(kruste*mix(.45,1.,smoothstep(.005,.018,ring)),vec3(.012,.007,.005),blase);
-  vec3 krume=vec3(.98,.58,.19)*(.70+.30*fn(o*vec2(420.,150.)))*(.8+.25*wolke);
-  diffuseColor.rgb=mix(kruste,krume,schnitt);`)
-  .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(mix(.58+.2*fein,.95,mehl*2.),.92,max(schnitt,blase));')
+  kruste=mix(kruste,vec3(.80,.66,.45),mehl*(1.-grat))*(.82+.3*korn);
+  kruste*=mix(vec3(1.),vec3(.34,.20,.14),grat*(.55+.5*fein));
+  vec2 b=o-vec2(.082,.046);b+=.007*vec2(fn(o*120.)-.5,fn(o*120.+9.)-.5);
+  float blase=(1.-smoothstep(.15,1.,length(b*vec2(1.,1.5))/.0105))*(.7+.5*fein);
+  kruste=mix(kruste,vec3(.085,.026,.010),clamp(.85*blase,0.,1.));
+  vec3 krume=mix(vec3(.93,.63,.29),vec3(.66,.31,.085),smoothstep(-.1,.95,lage.x+.7*(fn(o*85.)-.5)));
+  krume*=(1.-.42*min(1.,poren(o)))*(.84+.3*fn(o*vec2(300.,70.)))*mix(.36,1.,smoothstep(-1.,-.45,lage.x));
+  diffuseColor.rgb=mix(kruste,krume,schnitt)*vColor.r;`)
+  .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+  normal=relief(normal,-vViewPosition,vec3(hoehe(o,schnitt),hoehe(o+dFdx(o),schnitt),hoehe(o+dFdy(o),schnitt)),faceDirection);`)
+  .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(mix(.52+.22*fein,.95,mehl*2.),.92,max(schnitt,blase));')
  };
  return m
 }
+// Die linke Hand greift von der Seite unter das Bündel, der Daumen liegt oben auf dem Leinen.
+function tragehand(){
+ const root=new T.Group(),haut=new T.MeshStandardMaterial({color:0xc48f70,vertexColors:true,roughness:.62});haut.onBeforeCompile=hautlicht;
+ const hand=new T.Mesh(fingers(),haut);hand.morphTargetInfluences[0]=.95;
+ const greif=V(.42,-.30,-.8).normalize(),innen=V(.62,.72,.3),x=innen.addScaledVector(greif,-innen.dot(greif)).normalize().negate(),y=greif.clone().negate();
+ hand.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,x.clone().cross(y)));
+ const stoff=new T.MeshStandardMaterial({map:wool,normalMap:linen,normalScale:new T.Vector2(1.2,1.2),roughness:.98,side:T.DoubleSide,color:C(0xcabfa4).multiplyScalar(1.7)});
+ const profil=[[.034,0],[.047,-.004],[.050,.006],[.049,.030],[.046,.034],[.050,.09],[.056,.18],[.062,.30]].map(([r,y])=>new T.Vector2(r,y));
+ const form=new T.LatheGeometry(profil,26),p=form.attributes.position;
+ for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),w=Math.atan2(z,x),f=1+(y>.035?.05:.012)*sin(3*w+y*46)+.02*sin(5*w-y*31);p.setXYZ(i,x*f,y,z*f)}
+ form.computeVertexNormals();form.attributes.uv.array.forEach((v,i,a)=>{a[i]=v*(i%2?5:4)});
+ const arm=new T.Mesh(form,stoff);arm.quaternion.setFromUnitVectors(V(0,1,0),V(-.42,-.72,.55).normalize());arm.position.copy(y).multiplyScalar(-.012);
+ root.add(hand,arm);root.position.set(-.174,-.063,.082);
+ return root
+}
 function bereiteTragelaib(vorlage){
  if(!vorlage)return;
- const root=group(scene),lage=group(root),brot=vorlage.children[0].clone(),tuch=tragetuch(brot);
- brot.material=tragekruste(brot.material);
- lage.rotation.x=laibNeigung;
- for(const m of [brot,tuch]){m.castShadow=false;m.position.set(-.01,0,-.102);lage.add(m)}
+ const root=group(scene),lage=group(root),brot=vorlage.children[0].clone();
+ brot.geometry=tragebrot(brot.geometry);brot.material=tragekruste(brot.material);
+ const tuch=tragetuch(brot);
+ const buendel=group(lage);buendel.rotation.x=laibNeigung;lage.add(tragehand());
+ for(const m of [brot,tuch]){m.castShadow=false;m.position.set(-.01,0,-.102);buendel.add(m)}
+ root.traverse(o=>{o.frustumCulled=false;if(o.isMesh)o.receiveShadow=true});
  root.visible=false;tragelaib={root,lage,brot,tuch,q:1.16,von:1.16,ziel:null,zeit:0}
 }
 // Läuft nach der Kamera und den Anzeigen. q ist die Höhe des Laibs im Bild, 0 oben, 1 am unteren Rand.
