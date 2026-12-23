@@ -359,7 +359,7 @@ function winds(m,amount){
 // Die Laubkarte zeigt vier Zweige (werkstatt/modelle/zweige.py). Welchen eine Karte trägt und ob er gespiegelt ist, folgt aus ihrem Ort.
 const LAUBWAHL='#include <uv_vertex>\n{float w=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*437.585)*8.;vBlatt=uv;vec2 k=w<4.?uv:vec2(1.-uv.x,uv.y);w=floor(mod(w,4.));vMapUv=(k+vec2(mod(w,2.),floor(w*.5)))*.5;}';
 // Ausschnitt der Laubkarte, für Bild und Schatten derselbe. In der Ferne mitteln die kleineren Stufen die Deckung weg, die Zahl gleicht das aus.
-const LAUBSCHNITT='{vec2 px=vMapUv*1024.,du=dFdx(px),dv=dFdy(px);diffuseColor.a*=1.+.3*max(0.,.5*log2(max(dot(du,du),dot(dv,dv))));diffuseColor.rgb*=mix(.62,1.15,smoothstep(.1,.9,vBlatt.y));}\n#include <alphatest_fragment>';
+const LAUBSCHNITT='{vec2 px=vMapUv*1024.,du=dFdx(px),dv=dFdy(px);diffuseColor.a*=1.+.3*.5*log2(max(1.,max(dot(du,du),dot(dv,dv))));diffuseColor.rgb*=mix(.62,1.15,smoothstep(.1,.9,vBlatt.y));}\n#include <alphatest_fragment>';
 function laubkarte(s){
  s.vertexShader='varying vec2 vBlatt;\n'+s.vertexShader.replace('#include <uv_vertex>',LAUBWAHL);
  s.fragmentShader='varying vec2 vBlatt;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',LAUBSCHNITT)
