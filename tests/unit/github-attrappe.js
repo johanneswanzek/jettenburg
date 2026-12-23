@@ -85,6 +85,12 @@ const ROUTEN = [
     a.merges.push({ nummer: i.nummer, sha: i.pull.sha, methode: body.merge_method, titel: body.commit_title });
     return [200, { merged: true, sha: a.refs.get(HAUPT) }];
   })],
+  // Mischt main in den Zweig: Der PR bekommt einen neuen Commit.
+  ['PUT', /^\/pulls\/(\d+)\/update-branch$/, (a, m, q, body) => a.mitPr(m[1], i => {
+    if (body.expected_head_sha !== i.pull.sha) return [422, { message: 'expected head sha didn\'t match current head ref.' }];
+    a.neuerCommit(i.nummer);
+    return [202, { message: 'Updating pull request branch.' }];
+  })],
   ['GET', /^\/pulls\/(\d+)\/files$/, (a, m, q) => a.mitPr(m[1], i => [200, seite(a.dateien.get(i.nummer) || [], q)])],
   ['GET', /^\/pulls\/(\d+)\/comments$/, (a, m, q) => a.mitPr(m[1], i => [200, seite(a.zeilenkommentare.filter(k => k.nummer === i.nummer).map(k => a.zeilenkommentarJson(k)), q)])],
   // Wie bei GitHub in zeitlicher Reihenfolge, ältestes zuerst.

@@ -123,3 +123,16 @@ test('jeder Gegenstand hat ein Bild, und was man in der Hand hält oder findet, 
   }
   assert.ok(dreiecke < 14000, dreiecke + ' Dreiecke');
 });
+
+test('Dinge aus den ersten Questreihen wandern in die Tasche', () => {
+  const t = g.tascheAusStufen([], 0, 0, { weidenruten: 2, zauberstab: 1, mehlprobe: -1, toString: 1 });
+  assert.deepEqual(t.dinge, { ...g.neueTasche().dinge, weidenruten: 2 });
+  for (const kaputt of [null, 7, 'xy', undefined]) assert.deepEqual(g.tascheAusStufen([], 0, 0, kaputt), g.neueTasche());
+});
+
+test('die Questreihen geben und nehmen nur, was es gibt', () => {
+  const { NEBEN } = require('../../src/reihen.js');
+  const alle = Object.values(NEBEN).flatMap(a => Object.values(a.stufen)).flatMap(s => s.ziele).flatMap(z => [z, ...(z.wahl || [])]).flatMap(z => [...Object.keys(z.gibt || {}), ...Object.keys(z.nimmt || {})]);
+  assert.ok(alle.length > 5);
+  for (const id of alle) assert.ok(id in g.DINGE, id);
+});

@@ -8,6 +8,22 @@ Hierher gehört, was länger gilt: Architektur, Regeln der Zusammenarbeit, Zielr
 
 ## Entscheidungen (neueste zuerst)
 
+### E-019 · 2026-12-23 · Große Pakete mit fester Abnahme, Prüfung nach Risiko
+
+**Beschluss.** Vorgabe des Eigentümers vom 23.12.2026 (gesprochen): „weniger Kleinkram machen, mehr große Änderungen am Stück“. Dazu feste Bewertungs- und Abnahmekriterien für Geschichten, Inhalt und Grafik. Bei Risiko, das nicht hoch ist: ein Review ja, aber mit einem „weniger strengen Mechanismus“.
+
+**Die Regel.**
+- Jedes Paket trägt eine Einstufung mit Art, Vorhaben, Umfang, Wirkung, Modell und Risiko. Ein Spielpaket erreicht einen Mindestumfang und hebt einen der acht Bereiche aus `docs/AAA.md`. Kleine Fehler werden zu mindestens fünft gebündelt, dringende gehen sofort. Was vorher freigegeben war, wird fertig.
+- Die Leitung prüft weiter jeden PR. Bei Risiko `normal` und ohne riskanten Pfad prüft sie kurz: Diff und Abnahme an den Belegen und am grünen CI, ohne Gegenlesung. Sonst gilt die volle Prüfung.
+- Ein konfliktfreies Einmischen von `main` entwertet Freigabe und Gegenlesung nicht mehr. Das CI muss für den neuen Stand grün sein.
+- Ein Entwurf hält sein Paket 24 Stunden ohne Puls. Das Modell (Opus oder Sonnet) steht im Paket.
+
+**Ersetzt** in E-016 und E-018: die Gegenlesung für jeden PR von Claude und die Umsetzung allein auf Sonnet. Der Rest gilt weiter.
+
+**Auslegung von Claude**, der Eigentümer kann sie per Kommentar ändern: die Mindestzahlen je Umfang, die Zahl der Abnahmepunkte und die Liste der riskanten Pfade. Umgesetzt mit PR #365.
+
+_Eingetragen von Claude._
+
 ### E-018 · 2026-12-22 · Mehrere Umsetzer: ein Agent je Paket, vom Bauen bis zum Merge
 
 **Beschluss.** Vorgabe des Eigentümers vom 22.12.2026: „Macht es sinn mehrere agenten zu haben die mit sonnet umsetzen? Wenn baue das dynamisch, so dass es skaliert. Am besten ein Agent pro task, der ihn baut, auf review wartet und dann review tasks umsetzt. Alles in einem chat.“

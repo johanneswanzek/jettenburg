@@ -124,10 +124,12 @@ function wendeStufeAn(tasche,stufe){
 // Eine einzelne Station der Stufe ist erledigt.
 function wendeStationAn(tasche,stufe){return wendeStufeAn(tasche,{gibt:stufe?.jeStation})}
 // Spielstände aus der Zeit vor der Tasche: Was die abgeschlossenen Stufen und die ersten Stationen der laufenden gegeben und genommen haben.
-function tascheAusStufen(stufen,stage,stationen=0){
+// gezaehlt: Die ersten Questreihen führten ihre Gegenstände in progress.reihen.dinge selbst.
+function tascheAusStufen(stufen,stage,stationen=0,gezaehlt={}){
  const tasche=neueTasche();
  stufen.slice(0,stage).forEach(stufe=>{for(let k=0;k<(stufe.orte?.length||0);k++)wendeStationAn(tasche,stufe);wendeStufeAn(tasche,stufe)});
  for(let k=0;k<stationen;k++)wendeStationAn(tasche,stufen[stage]);
+ if(gezaehlt!==null&&typeof gezaehlt==='object')for(const [id,n] of Object.entries(gezaehlt))if(Object.hasOwn(DINGE,id)&&Number.isInteger(n)&&n>0&&n<100)gib(tasche,id,n);
  return tasche
 }
 if(typeof module==='object')module.exports={ARTEN,PLAETZE,DINGE,FUNDORTE,ANFANGSHABE,STAPEL,leereTasche,neueTasche,anzahl,hat,dingName,gib,nimm,legeAn,legeAb,traegt,wirkung,liesTasche,wendeStufeAn,wendeStationAn,tascheAusStufen};
