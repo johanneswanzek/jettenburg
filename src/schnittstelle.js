@@ -20,12 +20,13 @@ import {chapter,chapters,errands,finale,questPeople} from './auftrag.js';
 import {wiesenhalme} from './wiese.js';
 import {brotLage} from './brotstand.js';
 import {STAND_SCHLUESSEL} from './spielstand.js';
-import {activeLine,adapt,anfang,bankToene,direct,factor,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,tracks,use,visit} from './spiel.js';
+import {activeLine,adapt,anfang,bankToene,direct,factor,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,use,visit} from './spiel.js';
 import {bauteile} from './siedlung.js';
 import {REIHEN_AB,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
 import {angebote,aufgabeVon,laufende,stufeVon} from './reihenlauf.js';
 import {firste} from './dach.js';
 import {zeigeMessung} from './messung.js';
+import {klangAn,musikAusblick,tracks} from './klang.js';
 window.jettenburg={
   // Die Antworten, die gerade zur Wahl stehen, oder null.
   antworten:()=>$('wahl')?[...$('wahl').children].map(b=>b.textContent.replace(/^\d+\s+·\s+/,'')):null,
@@ -157,6 +158,8 @@ window.jettenburg={
     return {gruppen:gruppen.length,netze:netze.length,schatten:netze.every(m=>m.castShadow&&m.receiveShadow),
       dreiecke:Object.fromEntries(netze.map(m=>[m.name,m.geometry.index.count/3])),naechstesV,imSockel,ueberstand,
       fuesse:fuesse.map(i=>holz.getY(i)-H(holz.getX(i),holz.getZ(i))),nachbar,hindernisse:obstacles.filter(o=>stoecke.some(([a,b,r])=>dist(o.x-a,o.z-b)<r)).length}},
+  // Spielt einen Klang aus KLAENGE beim Spieler. Ein unbekannter Name wirft.
+  klang:(name,wie)=>klangAn(name,wie),
   // Rechnet den Kontaktschatten auf einer Probe: zwei weiße Wände hintereinander, die vordere endet an einer schrägen Kante.
   // Liefert die Helligkeit aller Bildpunkte, die ganz auf der vorderen Wand liegen. Ohne Nachbearbeitung null.
   kontaktprobe:()=>{
@@ -206,6 +209,8 @@ window.jettenburg={
     return {tuecher:tuecher.length,dreiecke:g.index.count/3,bindungen:[saum(-1.66),saum(1.66)],saum:saum(0)}},
   // Meldet der Messanzeige Bilder mit vorgegebener Bildzeit, damit Tests nicht am Tempo des Rechners hängen.
   messbilder:(dt,anzahl)=>{for(let i=0;i<anzahl;i++)zeigeMessung(dt,{renderer,factor,knapp,small})},
+  // Laufendes Stück, Ort der Musik, Anteile während einer Blende und kreisende Klangquellen.
+  musik:()=>musikAusblick(),
   // Das aktuelle Gegenüber oder null.
   nah:()=>near?{i:near.i,name:near.name,aktion:near.action||null,erledigt:!!near.done}:null,
   // Zahl der offenen Stationen dieser Stufe.

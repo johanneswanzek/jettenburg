@@ -33,7 +33,7 @@
 </section>
 <nav><button class="circle" id="mute" aria-label="Ton umschalten"><svg><use href="#sound"/></svg></button><button class="circle" id="full" aria-label="Vollbild"><svg><use href="#fullscreen"/></svg></button></nav>
 <dialog id="settings"><h2>Steuerung &amp; Klang</h2><p class="desk">Mit <b>W A S D</b> gehen, mit der Maus umsehen. Halte die Umschalttaste zum Laufen. Drücke <b>E</b> zum Sprechen und Benutzen, <b>M</b> für die Karte, <b>J</b> für das Auftragsbuch, <b>F</b> zum Ein- und Ausblenden der Anzeigen und <b>Esc</b> für eine Pause.</p><p class="touch">Bewege den Kreis links zum Gehen. Ziehe rechts über das Bild, um dich umzusehen. Tippe auf den Namen oder die Aktion zum Interagieren.</p>
-<label>Stück<select id="score"><option value="Haerten">Auf den Härten</option><option value="Laute">Am Brunnen</option></select></label><label>Musik<input type="range" min="0" max="100" value="39" id="music"></label><label>Stimmen<input type="range" min="0" max="100" value="90" id="voice"></label><label>Dorfklänge<input type="range" min="0" max="100" value="47" id="ambient"></label>
+<label>Musikstück<select id="stueck"><option value="auto">Nach Ort und Tageszeit</option></select></label><label>Musik<input type="range" min="0" max="100" value="39" id="music"></label><label>Stimmen<input type="range" min="0" max="100" value="90" id="voice"></label><label>Dorfklänge<input type="range" min="0" max="100" value="47" id="ambient"></label>
 <label>Bildqualität<select id="quality"><option value="auto">Automatisch</option><option value="high">Hohe Details</option><option value="low">Sparsam</option></select></label>
 <label>Licht<select id="licht"><option value="geschichte">Folgt der Geschichte</option><option value="nachmittag">Später Nachmittag</option><option value="abend">Früher Abend</option></select></label>
 <p id="info"></p><button class="close">Zurück</button></dialog>
@@ -98,6 +98,8 @@ Dorfstraße <a href="https://commons.wikimedia.org/wiki/File:Jettenburg_Dorfstra
 <link rel="modulepreload" href="src/spielstand.js">
 <link rel="modulepreload" href="src/messung.js">
 <link rel="modulepreload" href="src/schnittstelle.js">
+<link rel="modulepreload" href="src/klangplan.js">
+<link rel="modulepreload" href="src/klang.js">
 <link rel="modulepreload" href="src/spiel.js">
 <script src="vendor/three.min.js"></script>
 <script src="data/dorf.js"></script>
