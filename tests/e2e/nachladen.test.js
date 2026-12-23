@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { oeffneSpiel } = require('./harness.js');
 
 for (const [fassung, kerne, endung] of [['volle', 8, '_nah'], ['sparsame', 4, '_handy']]) test(fassung + ' Fassung, Netzausfall nach dem Startknopf: Das Spiel läuft mit groben Netzen weiter und holt die feinen nach', async () => {
-  const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne, nurStart: true, vorab: () => {
+  const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne, nurStart: true, ohneBild: true, vorab: () => {
     // Nur die feinen Netze fallen aus, bis der Test das Netz freigibt.
     const echt = window.fetch;
     window.netzWeg = true;

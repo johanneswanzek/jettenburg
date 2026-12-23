@@ -25,6 +25,12 @@ test('unter dem Rock sticht im Gang kein Körper durch den Stoff', async () => {
   assert.ok(tief < .003, 'Körper steht ' + (tief * 1000).toFixed(0) + ' mm über dem Stoff');
 });
 
+test('unter der Schaube stechen Hose und Wams im Stehen und Gehen nicht durch', async () => {
+  const { tief, proben } = await spiel.page.evaluate(() => jettenburg.schaubendurchstoss());
+  assert.ok(proben > 1000, 'geprüfte Punkte: ' + proben);
+  assert.ok(tief < .003, 'Hose oder Wams steht ' + (tief * 1000).toFixed(0) + ' mm über der Schaube');
+});
+
 test('unter den Figuren am Startplatz liegen Standflecken, und kein Shader scheitert', async () => {
   const flecken = await spiel.page.evaluate(() => { jettenburg.belebe(.1); return jettenburg.sohlen().flecken; });
   assert.ok(flecken >= 6 && flecken <= 64, flecken + ' Standflecken');

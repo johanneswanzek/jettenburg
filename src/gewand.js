@@ -61,6 +61,22 @@ async function holeFeineNetze(art){
   teilnetze.set(art+teil+FEIN,{p,n,j,w,ao,f})
  })
 }
+// Unter der Schaube liegen Hose und Wams enger an, sonst stechen sie beim Stehen und Gehen durch die Wolle.
+function unterSchaube(pos,von,bis,teil,{names,pos:gelenke,taille}){
+ const glatt=T.MathUtils.smoothstep,[ex,ey,ez]=gelenke[names.indexOf('LeftForeArm')],[hx,hy,hz]=gelenke[names.indexOf('LeftHand')],arm=[hx-ex,hy-ey,hz-ez],lang=arm[0]**2+arm[1]**2+arm[2]**2;
+ for(let q=von*3;q<bis*3;q+=3){
+  const x=pos[q],y=pos[q+1],z=pos[q+2],seite=Math.sign(x)||1,t=((Math.abs(x)-ex)*arm[0]+(y-ey)*arm[1]+(z-ez)*arm[2])/lang;
+  if(teil==='wams'&&t>-.2&&Math.abs(x)>.25){
+   // Der Ärmel des Wamses steckt am Ellenbogen in dem der Schaube und wird erst zum Bündchen hin weit.
+   const eng=.62+.38*glatt(t,.35,.8),a=[ex+arm[0]*t,ey+arm[1]*t,ez+arm[2]*t];
+   pos[q]=seite*(a[0]+(Math.abs(x)-a[0])*eng);pos[q+1]=a[1]+(y-a[1])*eng;pos[q+2]=a[2]+(z-a[2])*eng
+  }else if(y<taille){
+   const stark=.58*glatt(y,.26,.44)*(1-glatt(y,taille-.06,taille)),innen=.07;
+   pos[q]=seite*(Math.min(Math.abs(x),innen)+Math.max(0,Math.abs(x)-innen)*(1-stark));
+   pos[q+2]=.02+(z-.02)*(1-stark)
+  }
+ }
+}
 // Ein Netz für alle genannten Teile. Gleiche Trachten teilen es sich, die Farben stehen im Material.
 function trachtnetz(art,teile,stufe){
  const wort=art+teile+stufe;
@@ -73,10 +89,11 @@ function trachtnetz(art,teile,stufe){
   for(let q=0;q<n*3;q++)pos[von*3+q]=k.p[q]/12000;
   // Unter der Schürze liegt der Rock enger an, sonst stechen seine Falten durch das Leinen.
   if(teile[i]==='rock'&&teile.includes('schuerze'))for(let q=von*3;q<(von+n)*3;q+=3)if(pos[q+2]>.05)pos[q+2]-=.02*(1-T.MathUtils.smoothstep(Math.abs(pos[q]),.12,.2));
+  if(teile.includes('schaube')&&(teile[i]==='beine'||teile[i]==='wams'))unterSchaube(pos,von,von+n,teile[i],GEWAND[art]);
   nor.set(k.n,von*3);gelenk.set(teile[i]==='kopftuch'?k.j.map(j=>j===KOPF?HAUPT:j):k.j,von*4);last.set(k.w,von*4);
   for(let q=0;q<n;q++){stoff[(von+q)*2]=fach;stoff[(von+q)*2+1]=k.ao[q]}
-  // Unter Kittel, Schoß und Rock bleibt die Hose weg, sonst sticht sie im Gang durch.
-  const bis=teile[i]==='beine'?teile.includes('kittel')?.62:teile.includes('wams')?.93:teile.includes('mieder')?.24:9:9;
+  // Unter Kittel, Schoß und Rock bleibt die Hose weg, sonst sticht sie im Gang durch. Unter der Schaube nur in der Ferne, von nahem sieht man sie durch den Spalt.
+  const bis=teile[i]==='beine'?teile.includes('kittel')?.62:teile.includes('schaube')&&stufe===FERN?.36:teile.includes('wams')?.93:teile.includes('mieder')?.24:9:9;
   // Der weite Ärmel der Schaube liegt über dem Wams, dessen Oberarm sieht niemand.
   const oberarm=teile[i]==='wams'&&teile.includes('schaube')?OBERARM:[];
   for(let q=0;q<k.f.length;q+=3)if(k.p[k.f[q]*3+1]/12000<bis&&!oberarm.includes(k.j[k.f[q]*4]))idx.push(von+k.f[q],von+k.f[q+1],von+k.f[q+2]);

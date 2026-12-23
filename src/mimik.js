@@ -1,5 +1,5 @@
 'use strict';
-// Köpfe, Augen und Mimik der Figuren, für Agnes eine eigene Haube. Wichtige Namen: koepfe, MIM, besetzeKopf.
+// Köpfe, Augen und Mimik der Figuren. Wichtige Namen: koepfe, MIM, besetzeKopf.
 // Alle Köpfe teilen Netz, Hautschnitt und Mimik (werkstatt/figuren). Das Netz endet mit Gebiss und Zunge, sie bewegen sich mit.
 import {FRISUREN,frisur,gesichtshaar,haarstoff,haarzufall,stirnband} from './haare.js';
 import {hautlicht} from './figurstoff.js';

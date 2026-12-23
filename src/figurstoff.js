@@ -9,7 +9,6 @@ const STREULICHT=(teil=>{
  return teil.replace(alt,`vec3 weit=vec3(.27,.10,.06)*HAUTTEIL;
  reflectedLight.directDiffuse+=directLight.color*max(vec3(0.),(dot(geometryNormal,directLight.direction)+weit)/((1.+weit)*(1.+weit)))*BRDF_Lambert(material.diffuseColor);`)
 })(T.ShaderChunk.lights_physical_pars_fragment);
-// `anteil` ist ein Ausdruck im Shader: wie viel Haut an dieser Stelle liegt.
 // `anteil`: GLSL-Ausdruck, wie viel eines Bildpunkts Haut ist.
 function hautlichtTeil(s,anteil){s.fragmentShader=s.fragmentShader.replace('#include <lights_physical_pars_fragment>',STREULICHT.replace('HAUTTEIL',anteil))}
 // Eigene Funktion, weil three.js an `onBeforeCompile` als zweites Argument den Renderer übergibt.

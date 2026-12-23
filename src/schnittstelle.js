@@ -180,7 +180,7 @@ window.jettenburg={
   // Rechnet den Kontaktschatten auf einer Probe: zwei weiße Wände hintereinander, die vordere endet an einer schrägen Kante.
   // Liefert die Helligkeit aller Bildpunkte, die ganz auf der vorderen Wand liegen. Ohne Nachbearbeitung null.
   kontaktprobe:()=>{
-    // Drei Meter entfernt: Erst ab dort wirkt die Absenkung voll.
+    // Zwei Meter entfernt: Dort wirkt die Absenkung schon, aber noch nicht voll.
     if(!post)return null;
     const n=64,probe=new T.Scene(),auge=new T.PerspectiveCamera(50,1,cam.near,cam.far),ziel=new T.WebGLRenderTarget(n,n);
     const weiss=new T.MeshBasicMaterial({color:0xffffff}),halb=2*Math.tan(25*pi/180),form=new T.Shape();
@@ -275,6 +275,20 @@ window.jettenburg={
         if(stoff.getX(i)!==fach||p.getY(i)<.2)continue;   // Tiefer schaut der Strumpf im Schritt unter dem Saum hervor.
         const q=lage(mesh,i),weit=q.distanceTo(v.set(achse.x,q.y,achse.z));
         strahl.set(v,q.sub(v).normalize());const stoffe=strahl.intersectObject(huelle).at(-1);
+        if(stoffe){proben++;tief=Math.max(tief,weit-stoffe.distance)}
+      }
+    }
+    return {tief,proben}},
+  // Dasselbe für Hose und Wams von Konrad unter seiner Schaube, vom Knie bis zur Hüfte. Die Innenseiten der Beine zählen nicht, zwischen ihnen klafft die Schaube beim Gehen.
+  schaubendurchstoss:()=>{const v=V(),strahl=new T.Raycaster(),o=villagers[2],mantel=FACH.indexOf('schaube'),darunter=[FACH.indexOf('beine'),FACH.indexOf('wams')];let tief=0,proben=0;
+    for(const abstand of [1,40])for(const [geht,k] of [[0,0],...Array.from({length:8},(_,k)=>[1,k/8])]){
+      const {mesh}=o.puppe;belebt(o,1,.016,abstand,geht,k);o.root.updateMatrixWorld(true);mesh.skeleton.update();
+      const {position:p,stoff}=mesh.geometry.attributes,idx=[...mesh.geometry.index.array],achse=mesh.skeleton.bones[0].position,orte=Array.from({length:p.count},(_,i)=>mesh.getVertexPosition(i,V()));
+      const huelle=new T.Mesh(new T.BufferGeometry().setFromPoints(orte).setIndex(idx.filter((_,n)=>stoff.getX(idx[n-n%3])===mantel)),new T.MeshBasicMaterial({side:T.DoubleSide}));
+      for(const i of new Set(idx)){
+        if(!darunter.includes(stoff.getX(i))||p.getY(i)<.5||p.getY(i)>.9||Math.abs(p.getX(i))>.3||Math.abs(p.getX(i))<.08&&p.getZ(i)>0)continue;
+        const q=orte[i],weit=q.distanceTo(v.set(achse.x,q.y,achse.z));
+        strahl.set(v,q.clone().sub(v).normalize());const stoffe=strahl.intersectObject(huelle).at(-1);
         if(stoffe){proben++;tief=Math.max(tief,weit-stoffe.distance)}
       }
     }
