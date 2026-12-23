@@ -276,10 +276,11 @@ function ersetzeAlte(formen){
 let dingeStand='wartet';
 // Holt die Formen nach dem Startknopf und stellt alles auf einmal auf. Fehlt das Netz, sperren die unsichtbaren Dinge auch nicht, bis ein späterer Versuch gelingt.
 function meldeDingeAn(){
+ let minuten=0;
  spaeter(()=>0,async()=>{
   try{
-   // Hängt die Verbindung, gilt der Versuch nach einer Minute als gescheitert.
-   const formen=dingFormen(await holeDaten(file('dinge.bin'),AbortSignal.timeout(6e4)));
+   // Hängt die Verbindung, gilt der Versuch als gescheitert: der erste nach einer Minute, jeder weitere eine Minute später.
+   const formen=dingFormen(await holeDaten(file('dinge.bin'),AbortSignal.timeout(6e4*++minuten)));
    return ()=>stelleFormenAuf(formen)
   }catch(fehler){
    if(dingeStand==='wartet'){for(const f of [...dingHindernisse,...wagenplaetze]){const i=obstacles.indexOf(f);if(i>=0)obstacles.splice(i,1)}dingeStand='fehlt'}

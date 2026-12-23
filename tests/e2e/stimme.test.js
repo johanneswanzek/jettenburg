@@ -38,3 +38,19 @@ test('Kirchenecke dämpft das Zwiegespräch von Konrad und Elsbeth', async () =>
     assert.deepEqual(spiel.protokoll.fehler, []);
   } finally { await spiel.schliessen(); }
 });
+
+test('fehlende oder kaputte Aufnahme hält kein Gespräch auf, der Text bleibt lesbar', async () => {
+  const spiel = await oeffneOhneBild({ breite: 320, hoehe: 180, kerne: 4 });
+  try {
+    await spiel.page.route('**/v0.mp3', r => r.fulfill({ status: 404, body: '' }));
+    await spiel.page.route('**/v1.mp3', r => r.fulfill({ status: 200, contentType: 'audio/mpeg', body: 'kein Ton' }));
+    await spiel.betreten();
+    for (const [stufe, person, anfang] of [[0, 0, 'He, wart mal!'], [1, 2, 'Ah, das riecht gut!']]) {
+      const gespraech = await spiel.beginneGespraech(person);
+      assert.ok(gespraech.sprecher, 'Stufe ' + stufe);
+      assert.ok(gespraech.text.startsWith(anfang), gespraech.text);
+      await spiel.page.waitForFunction(s => { jettenburg.spule(.5); return jettenburg.zustand().stage === s; }, stufe + 1, { timeout: 60000 });
+    }
+    assert.deepEqual(spiel.protokoll.fehler.filter(f => !/404/.test(f)), []);
+  } finally { await spiel.schliessen(); }
+});
