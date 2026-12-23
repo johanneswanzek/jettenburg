@@ -11,6 +11,6 @@ Wo steht das Spiel in den acht Bereichen aus [AAA.md](AAA.md)? Wer eine Stufe he
 | Musik | 1 | Zwei Stücke, von Hand wählbar | Sechs Stücke nach Ort und Tageszeit (#359) |
 | Vertonung | 1 | 32 Zeilen von sechs Personen, alle vertont | Kette für neue Zeilen, feste Besetzung (#360) |
 | Questdichte | 0 | Vier Aufträge, einer nach dem anderen | Vier weitere, fünf Auftraggeber (#349) |
-| Lebendigkeit | 1 | Schätzung vom 23.12.2026. Gezählt: 182 von 206 Höfen zeigen mindestens 10 Gebrauchsdinge (#382) | Tagesabläufe, die übrigen 24 Höfe, meist ohne freie Wand (#362) |
+| Lebendigkeit | 1 | Schätzung vom 23.12.2026. Gezählt: 182 von 206 Höfen zeigen mindestens 10 Gebrauchsdinge (#382) | Tagesabläufe, die übrigen 24 Höfe (#362) |
 
 „Schätzung“ heißt: noch nicht nach den Punkten in AAA.md nachgemessen. Die nächste Standortbestimmung holt das nach.
