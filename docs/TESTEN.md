@@ -13,10 +13,10 @@ npm run test:all     # beides
 Die Dauer der Browser-Tests ist am 22.12.2026 im CI gemessen (Stand #298: 34 bis 37 Minuten Testzeit), je nach Rechner schwankt sie bis zum Doppelten. Wie im CI lassen sie sich auch lokal aufteilen, etwa wenn ein Aufruf höchstens 10 Minuten dauern darf:
 
 ```bash
-node --test --test-concurrency=1 --test-timeout=600000 --test-shard=1/5 "tests/e2e/*.test.js"   # danach 2/5 bis 5/5
+node tools/e2e-teil.js 1/5   # danach 2/5 bis 5/5
 ```
 
-Der Schalter steht vor dem Dateimuster. Dahinter liest Node ihn nicht mehr, `npm run test:e2e -- --test-shard=1/5` lässt deshalb alles laufen.
+Das Skript verteilt ganze Dateien so, dass alle Teile ähnlich lange dauern. Grundlage ist die Tabelle `DAUER` darin.
 
 Die schnellen Tests brauchen nur Node 22. Git-Tests laufen mit einer leeren Konfigurationsdatei aus `tests/unit/git-umgebung.js`, das CI führt `npm test` zusätzlich unter Windows aus, mit Node 22 und mit Node 24. Ob `tools/agent.js` dort geordnet abbricht (richtiger Exitcode, eine Meldung, kein Absturz), zeigt der kurze Aufruf:
 
@@ -132,7 +132,7 @@ Bei sichtbaren Änderungen gehört ein Vorher-Nachher-Paar in den PR. Bilder wer
 
 ## CI
 
-`.github/workflows/ci.yml` startet bei jedem Pull Request und bei jedem Push auf `main` nebeneinander den Job **Tests** mit den schnellen Prüfungen und fünf Jobs **Browser-Tests (1/5)** bis **(5/5)**. `--test-shard` verteilt ganze Testdateien reihum nach Namen, eine neue Datei verschiebt also die Aufteilung. Braucht ein Teil über 15 Minuten, wird neu aufgeteilt: Matrix, Jobname und Schalter in `ci.yml`, dazu `ciPruefungen` in `tools/agent.config.json`. Ein statischer Test vergleicht beide.
+`.github/workflows/ci.yml` startet bei jedem Pull Request und bei jedem Push auf `main` nebeneinander den Job **Tests** mit den schnellen Prüfungen und fünf Jobs **Browser-Tests (1/5)** bis **(5/5)**. `tools/e2e-teil.js` verteilt ganze Testdateien nach gemessener Dauer. Eine neue Datei gilt als mittel lang, bis ihr Wert in `DAUER` steht. Brauchen die Teile über 20 Minuten, kommt ein Teil dazu: Matrix, Jobname und Aufruf in `ci.yml`, dazu `ciPruefungen` in `tools/agent.config.json`. Ein statischer Test vergleicht beide.
 
 Die schnellen Prüfungen laufen immer. Die Browser-Tests entfallen nur in einem Pull Request, der ausschließlich Markdown ändert. Auf `main` läuft immer nur ein CI-Lauf, und er läuft zu Ende. Kommen inzwischen mehrere Merges dazu, prüft GitHub danach nur den neuesten Stand, die übersprungenen Commits bleiben ohne Prüfung. Der Stand des neuesten geprüften Commits steht für den ganzen Zweig. Wird er rot, kommen alle Commits seit dem letzten grünen Stand in Frage. Einträge in den Entscheidungen (Zweige `…/log-…`) werden erst auf `main` geprüft.
 
