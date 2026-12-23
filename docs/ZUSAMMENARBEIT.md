@@ -127,7 +127,7 @@ Regeln:
 2. Ist das Verhalten getestet? Würde der Test fehlschlagen, wenn die Änderung fehlte?
 3. Spielgefühl: selbst ansehen oder durchspielen (`tools/schnappschuss.js`, E2E-Harness).
 4. Grafik: Vorher und Nachher in voller Qualität selbst aufnehmen, ansehen und gegen die Prüfliste in [GRAFIK.md](GRAFIK.md) werten. Freigabe nur, wenn die im Paket genannte Stufe erreicht ist und kein anderes Merkmal schlechter wird.
-5. Verständlichkeit, Herkunft neuer Inhalte in `Quellen.txt`, kein Rückschritt bei Ladegröße und Leistung.
+5. Verständlichkeit, Herkunft neuer Inhalte in `Quellen.txt`, kein Rückschritt bei Leistung und bei der Größe dessen, was vor dem ersten Bild lädt (Z-5).
 6. Passt es zu Zielen und Architektur? Gibt es einen einfacheren Weg?
 
 **Bedingungen für den Merge.** `pr mergen` prüft alle und nennt bei einer Ablehnung den Grund. Das gilt auch bei `risiko:hoch` und rotem `main`. Eine Wartezeit gibt es nicht, eine Ausnahme auch nicht.

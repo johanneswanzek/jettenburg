@@ -312,6 +312,12 @@ test('Kirchhecke steht frei vor dem Sockel, das übrige Dorf bleibt gleich', asy
   assert.deepEqual(protokoll.fehler, []);
 });
 
+test('Sträucher: Zweige wachsen vom Fuß nach außen', async () => {
+  const s = await spiel.page.evaluate(() => jettenburg.strauch());
+  assert.equal(s.zweige, 42, 'Zweige am Strauch hinter der Kirche');
+  assert.ok(s.auswaerts > .7, 'Zweige zeigen nach außen: ' + s.auswaerts);
+});
+
 test('Testschnittstelle liefert einfache Daten', async () => {
   const d = await spiel.page.evaluate(() => JSON.parse(JSON.stringify({ z: jettenburg.zustand(), p: jettenburg.personen(), a: jettenburg.auftraege(), o: jettenburg.orte(), b: jettenburg.bachsteine() })));
   assert.equal(typeof d.z.stage, 'number');
@@ -401,6 +407,13 @@ test('Wiesenblumen: drei Arten, jede mit Stiel bis zum Boden', async () => {
   }
   assert.ok(b.fuss < .001, 'ein Stiel endet ' + b.fuss.toFixed(3) + ' m neben dem Boden');
   assert.ok(b.tief >= .089 && b.hoch <= .85, 'Höhen von ' + b.tief + ' bis ' + b.hoch + ' m');
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});
+
+test('Gräser: Rispen sind ausgeschnitten, kein schwarzer Kartengrund', async () => {
+  const b = await spiel.page.evaluate(() => jettenburg.rispen());
+  assert.ok(b.gras > 60, 'nur ' + b.gras + ' Bildpunkte Gras');
+  assert.ok(b.schwarz <= b.gras * .02, b.schwarz + ' von ' + b.gras + ' Bildpunkten sind schwarz');
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
 
