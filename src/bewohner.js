@@ -324,10 +324,11 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
   let stride=0;
   if(o.flucht<=0&&closeTo(o,player)<SCHEU){
    o.flucht=1.2;o.weg=null;
-   if(t>=(o.schreck||0)){o.schreck=t+4;klangAn('Huhn',{x:o.x,z:o.z,fassung:klangzufall()<.5?2:3})}
+   if(t>=(o.schar.schreck||0)){o.schar.schreck=t+4;klangAn('Huhn',{x:o.x,z:o.z,umgebung:true,fassung:klangzufall()<.5?2:3})}
   }
-  o.gackern??=t+klangzufall()*14;
-  if(t>=o.gackern){o.gackern=t+7+klangzufall()*14;if(!(o.flucht>0))klangAn('Huhn',{x:o.x,z:o.z,staerke:.5,fassung:klangzufall()<.5?0:1})}
+  // Eine Schar gackert reihum und nicht jedes Huhn für sich, sonst wäre es an der Kirche nie still.
+  o.schar.gackern??=t+klangzufall()*14;
+  if(t>=o.schar.gackern){o.schar.gackern=t+8+klangzufall()*14;const q=o.schar[Math.floor(klangzufall()*o.schar.length)];if(!(q.flucht>0))klangAn('Huhn',{x:q.x,z:q.z,umgebung:true,staerke:.5,fassung:klangzufall()<.5?0:1})}
   if(o.flucht>0){
    const s=3*o.speed*dt;
    // Die einmal gewählte Richtung bleibt, bis sie versperrt ist. Sonst zittert das Huhn an einer Wand hin und her.

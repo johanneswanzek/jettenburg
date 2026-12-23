@@ -8,7 +8,7 @@ import {anglePan,bus,context,effect,faders,hole,player,playing,silent,smooth,t} 
 const MUSIKSPUREN=['Musik0','Musik1'],tracks={};
 for(const [n,titel] of Object.entries(MUSIK))$('stueck').add(new window.Option(titel,n));
 const musik=neueMusik(),schleifen={},klangruhe=KLANGQUELLEN.map(()=>null);
-let klangsaat=1521;
+let klangsaat=1521,ruecksicht=1;
 // Eigener Zufall wie beim Webstuhl, damit die Folge von rand() unberührt bleibt.
 const klangzufall=()=>((klangsaat=Math.imul(klangsaat,1664525)+1013904223>>>0)/4294967296);
 for(const n of MUSIKSPUREN){
@@ -32,17 +32,19 @@ function musikTakt(laut,dauer,spricht,bach){
  }
 }
 // Klang aus KLAENGE auf Zuruf, zum Beispiel klangAn('Aufheben') oder klangAn('Stein',{x,z}). Ohne Ort klingt er beim Spieler.
+// umgebung: Der Klang gehört zum Hintergrund und tritt wie die Quellen des Dorfs zurück, solange jemand spricht.
 // staerke 0 bis 1, fassung legt die Nummer fest, sonst wechselt sie. immer spielt auch, während sich gerade Karte oder Auftragsbuch öffnet.
-function klangAn(name,{x,z,staerke=1,fassung,immer=false}={}){
+function klangAn(name,{x,z,staerke=1,fassung,immer=false,umgebung=false}={}){
  const k=KLAENGE[name];
  if(!k)throw new Error('Unbekannter Klang: '+name);
- const nah=x===undefined?1:clamp(1.12-dist(x-player.x,z-player.z)/22,0,1),g=$('ambient').value/100*k.pegel*staerke*nah;
+ const nah=x===undefined?1:clamp(1.12-dist(x-player.x,z-player.z)/22,0,1),g=$('ambient').value/100*k.pegel*staerke*nah*(umgebung?ruecksicht:1);
  if(!context||silent||g<.002)return;
  effect('K_'+name+(fassung??Math.floor(klangzufall()*k.fassungen)),g,false,x===undefined?0:anglePan(x,z)*.8,{rein:k.rein,immer})
 }
 const klangVorab=()=>Object.entries(KLAENGE).filter(([,k])=>k.vorab).flatMap(([n,k])=>Array.from({length:k.fassungen},(_,i)=>'K_'+n+i));
 // Quellen des Dorfs, einmal je Bild. leise: Faktor, solange jemand spricht.
 function dorfklang(leise,bach){
+ ruecksicht=leise;
  if(!context||!playing)return;
  const amb=$('ambient').value/100*(silent?0:1);
  KLANGQUELLEN.forEach((q,i)=>{

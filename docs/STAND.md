@@ -8,8 +8,8 @@ Wo steht das Spiel in den acht Bereichen aus [AAA.md](AAA.md)? Wer eine Stufe he
 | Spielbarkeit | 1 | Durchlauf aller Aufträge und Handy-Tests im CI. Mehrere Aufträge laufen gleichzeitig, kein Weg endet in einer Sackgasse (`tests/static/reihen.test.js`) | Das Ziel jedes offenen Auftrags zugleich zeigen, heute nur das des verfolgten (#349) |
 | Spielgefühl | 1 | Schätzung vom 23.12.2026 | Bewegung und Rückmeldung je Handlung (#361) |
 | Atmosphäre | 1 | Schätzung vom 23.12.2026 | Abstimmung je Schauplatz, dritte Tageszeit (#362) |
-| Musik | 1 | Zwei Stücke, wechseln weich nach dem Ort (`tests/e2e/musik.test.js`). 39 Klangarten für Orte und Handlungen | Eigenes Thema, sechs Stücke nach Ort und Tageszeit (#359) |
-| Vertonung | 2 | 132 Aufnahmen, jede Zeile vertont, neun Rollen mit eigener Stimme, höchstens 2 LU auseinander (`tests/static/stimmen.test.js`) | Regieworte je Szene, Ausrufe und Reaktionen (#360) |
+| Musik | 1 | Zwei Stücke, wechseln weich nach dem Ort (`tests/e2e/musik.test.js`). 42 Klangarten für Orte und Handlungen | Eigenes Thema, sechs Stücke nach Ort und Tageszeit (#359) |
+| Vertonung | 1 | 132 Aufnahmen, jede Zeile vertont, höchstens 2 LU auseinander, neun Sprechrollen mit eigener Stimme (`tests/static/stimmen.test.js`) | Eigene Stimmen für Kinder und Passanten: Zehn alte Rufe ohne bekannte Besetzung teilen sich 38 Leute (#360) |
 | Questdichte | 1 | Zehn Aufträge von mehr als fünf Auftraggebern, gezählt in `tests/static/reihen.test.js` | Fünf weitere, acht Auftraggeber (#349) |
 | Lebendigkeit | 1 | Schätzung vom 23.12.2026 | Tagesabläufe, Dinge auf den Höfen (#362) |
 

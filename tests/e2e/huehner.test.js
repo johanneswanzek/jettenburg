@@ -58,10 +58,37 @@ test('jedes Huhn flieht flatternd vor dem Spieler und kehrt danach zurück', asy
   }
 });
 
-test('ein aufgeschrecktes Huhn gackert', async () => {
-  const geladen = spiel.page.waitForResponse(r => /K_Huhn[23]\.mp3$/.test(r.url()) && r.ok(), { timeout: 60000 });
-  await spiel.page.evaluate(() => { const o = jettenburg.huehner()[0]; jettenburg.versetze({ x: o.x + .5, z: o.z }); });
-  await geladen;
+test('ein aufgeschrecktes Huhn gackert, eine Schar gackert nicht durcheinander', async () => {
+  // Zählt gestartete Aufnahmen. Netzanfragen taugen nicht dafür, die Dateien sind nach dem ersten Mal geladen.
+  const { schreck, ruhe } = await spiel.page.evaluate(async () => {
+    const start = AudioBufferSourceNode.prototype.start, gespielt = [], marke = b => b.length + ' ' + b.getChannelData(0)[b.length >> 2];
+    AudioBufferSourceNode.prototype.start = function (...a) { gespielt.push(this.buffer); return start.apply(this, a); };
+    try {
+      jettenburg.klang('Huhn', { fassung: 0 });
+      while (!gespielt.length) await new Promise(f => setTimeout(f, 20));
+      const mal = new OfflineAudioContext(1, 1, gespielt[0].sampleRate);
+      const huhn = await Promise.all([0, 1, 2, 3].map(async i => marke(await mal.decodeAudioData(await (await fetch('assets/audio/K_Huhn' + i + '.mp3')).arrayBuffer()))));
+      const zaehle = nummern => gespielt.filter(b => nummern.some(n => huhn[n] === marke(b))).length;
+      const { hof } = jettenburg.huehner()[0];
+      // Zwei Minuten neben dem Hof, niemand schreckt die Hühner auf.
+      jettenburg.versetze({ x: hof.x, z: hof.z + 9 });
+      jettenburg.belebe(10);
+      await new Promise(f => setTimeout(f, 1000));
+      gespielt.length = 0;
+      jettenburg.belebe(120);
+      await new Promise(f => setTimeout(f, 1000));
+      const ruhe = zaehle([0, 1]);
+      gespielt.length = 0;
+      const h = jettenburg.huehner()[0];
+      jettenburg.versetze({ x: h.x + .5, z: h.z });
+      jettenburg.belebe(.5);
+      await new Promise(f => setTimeout(f, 1000));
+      return { ruhe, schreck: zaehle([2, 3]) };
+    } finally { AudioBufferSourceNode.prototype.start = start; }
+  });
+  assert.equal(schreck, 1, 'ein Schreck je Schar');
+  // Eine Schar ruft alle 8 bis 22 Sekunden, höchstens zwei Scharen sind in Hörweite.
+  assert.ok(ruhe >= 3 && ruhe <= 32, ruhe + ' Rufe in zwei Minuten');
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
 

@@ -2,6 +2,7 @@
 // Jede gesprochene Zeile gegen Besetzung und Messprotokoll aus werkstatt/stimmen: Text, Stimme, Dauer und Lautheit der Aufnahme passen zum Spiel.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { personen, zeilen } = require('../../werkstatt/stimmen/zeilen.js');
@@ -26,7 +27,8 @@ test('jede Zeile ist mit ihrem heutigen Text aufgenommen und gemessen', () => {
   const alt = zeilen.filter(z => aufnahmen[z.datei]?.text !== z.text).map(z => z.datei);
   assert.deepEqual(alt, [], 'Text geändert oder nie gemessen: python3 werkstatt/stimmen/stimmen.py offen');
   assert.deepEqual(Object.keys(aufnahmen).filter(n => !zeilen.some(z => z.datei === n)), [], 'Aufnahmen ohne Zeile');
-  const anders = zeilen.filter(z => fs.statSync(path.join(wurzel, 'assets/audio', z.datei + '.mp3')).size !== aufnahmen[z.datei].bytes).map(z => z.datei);
+  // Eine Prüfsumme und nicht die Größe: Bei fester Bitrate ist auch eine lautere Fassung gleich groß.
+  const anders = zeilen.filter(z => crypto.createHash('sha256').update(fs.readFileSync(path.join(wurzel, 'assets/audio', z.datei + '.mp3'))).digest('hex').slice(0, 16) !== aufnahmen[z.datei].sha256).map(z => z.datei);
   assert.deepEqual(anders, [], 'Datei seit der Messung ausgetauscht: python3 werkstatt/stimmen/stimmen.py messen');
 });
 

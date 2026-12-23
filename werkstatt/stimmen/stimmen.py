@@ -1,6 +1,7 @@
 """Von der Rohaufnahme zur Stimmdatei: schneiden, angleichen, messen, gegenhören. Anleitung: README.md im selben Ordner."""
 import argparse
 import difflib
+import hashlib
 import json
 import re
 import subprocess
@@ -71,7 +72,7 @@ def messen(alle):
     with ThreadPoolExecutor() as pool:
         werte = list(pool.map(lambda n: (lautheit(TON / f'{n}.mp3'), dauer(TON / f'{n}.mp3')), da))
     PROTOKOLL.write_text('{\n' + ',\n'.join(
-        f'  {json.dumps(n)}: ' + json.dumps({'text': alle[n]['text'], 'lufs': round(l, 1), 'dauer': round(d, 2), 'bytes': (TON / f'{n}.mp3').stat().st_size}, ensure_ascii=False)
+        f'  {json.dumps(n)}: ' + json.dumps({'text': alle[n]['text'], 'lufs': round(l, 1), 'dauer': round(d, 2), 'sha256': hashlib.sha256((TON / f'{n}.mp3').read_bytes()).hexdigest()[:16]}, ensure_ascii=False)
         for n, (l, d) in zip(da, werte)) + '\n}\n')
     return {n: l for n, (l, d) in zip(da, werte) if abs(l - ZIEL) > SPIEL}
 
