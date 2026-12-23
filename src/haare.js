@@ -238,7 +238,7 @@ function frisur(kopf,stil){
    const x=a.x/mm,y=a.y/mm,z=a.z/mm;
    if(gelaufen>laenge*eigen)break;
    if(offen){
-    const vorn=weichstufe(52,30,Math.abs(x))*weichstufe(40,62,z),grenze=(stil.hut?30:44)*vorn+(stil.lang+18*weichstufe(-30,-90,z)*-.6)*(1-vorn);
+    const vorn=weichstufe(...(stil.hut?[66,50]:[52,30]),Math.abs(x))*weichstufe(...(stil.hut?[22,40]:[40,62]),z),grenze=(stil.hut?30:44)*vorn+(stil.lang+18*weichstufe(-30,-90,z)*-.6)*(1-vorn);
     if(y<grenze+(wurf()-.5)*9)break
    }else if(gescheitelt&&a.distanceTo(nacken)<.02*k)break
   }
@@ -313,15 +313,15 @@ function gesichtshaar(kopf,stil,mimik){
   const lang=stil.bart==='lang',spitz=stil.bart==='spitz',n=Math.round((lang?900:spitz?520:1500)*(small?.55:1));
   for(const w of wurzeln(kopf,n,bartfeld(stil.bart),wurf)){
    const u=Math.abs(w.q.x),s=Math.sign(w.q.x),lippe=w.q.y>-66&&u<36&&w.q.z>40&&w.q.y>-64-.2*u,wange=weichstufe(34,66,u);
-   const l=(lippe?(lang?30:15)*(.75+.5*wurf()):lang?(54+58*wurf())*(1-.62*wange):spitz?17+27*wurf()*weichstufe(20,2,u):(13+9*wurf())*(1-.35*wange))*mm;
-   const weg=[],aus=[],a=w.p.clone().addScaledVector(w.n,-.6*mm),d=w.n.clone().multiplyScalar(lippe?.12:.5).add(V(s*(lippe?.95:.06),lippe?-.55-.2*wurf():-.85,.1)).normalize(),teile=lang?7:4,phase=wurf()*tau;
+   const l=(lippe?(lang?26:11)*(.75+.5*wurf()):lang?(54+58*wurf())*(1-.62*wange):spitz?17+27*wurf()*weichstufe(20,2,u):(13+9*wurf())*(1-.35*wange))*mm;
+   const weg=[],aus=[],a=w.p.clone().addScaledVector(w.n,-.6*mm),d=w.n.clone().multiplyScalar(lippe?.12:.5).add(V(s*(lippe?.95:.06),lippe?-.3-.2*wurf():-.85,.1)).normalize(),teile=lang?7:4,phase=wurf()*tau;
    for(let j=0;j<=teile;j++){
     weg.push(a.clone());aus.push(V(w.n.x,w.n.y*.4+.1,Math.max(.25,w.n.z)).normalize());
-    d.y-=lippe?.32:.2;if(!lippe)d.x-=a.x/k*(lang?3.2:spitz?6:1.4);d.x+=(lang?.16:.05)*sin(j*1.5+phase);if(lang)d.z-=.05;
+    d.y-=lippe?.22:.2;if(!lippe)d.x-=a.x/k*(lang?3.2:spitz?6:1.4);d.x+=(lang?.16:.05)*sin(j*1.5+phase);if(lang)d.z-=.05;
     d.normalize();a.addScaledVector(d,l/teile)
    }
-   const ton=faerbe(stil.bartfarbe,(stil.grau||0)*.6),tief=.78+.3*wurf(),breit=(lippe?2.6:lang?4.6:2.7)*mm*(small?1.4:1)*(.75+.5*wurf());
-   netz.band(weg,aus,t=>breit*(.3+.7*weichstufe(0,.4,t))*(1-.85*weichstufe(.25,1,t)),t=>ton.map(c=>1.5*c*tief*(.8+.25*t)),Math.floor(wurf()*3),w,.4)
+   const ton=faerbe(stil.bartfarbe,(stil.grau||0)*.6),tief=.88+.22*wurf(),breit=(lippe?2.6:lang?4.6:2.7)*mm*(small?1.4:1)*(.75+.5*wurf());
+   netz.band(weg,aus,t=>breit*(.3+.7*weichstufe(0,.4,t))*(1-.85*weichstufe(.25,1,t)),t=>ton.map(c=>1.5*c*tief*(.92+.12*t)),Math.floor(wurf()*3),w,.4)
   }
  }
  const g=netz.geometrie();

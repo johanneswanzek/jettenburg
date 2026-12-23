@@ -37,7 +37,7 @@ HELL, MITTEL, DUNKEL = (.60, .355, .245), (.53, .30, .20), (.44, .235, .15)
 BLOND, BRAUN, DUNKELBRAUN, GRAU, ROT = (.24, .145, .07), (.10, .058, .03), (.042, .025, .016), (.30, .28, .25), (.20, .075, .028)
 
 HAUT = {
-    "agnes": Haut((.57, .335, .23), rot=1.3, sonne=.45, falten=.52, sommersprossen=.4, adern=.7, flecken=.15, brauen=(.12, .07, .038), brauen_dichte=.85, haar=BRAUN, lippe=(.44, .155, .125), spuren={"mehl": .75}, ansatz=52),
+    "agnes": Haut((.57, .335, .23), rot=1.3, sonne=.45, falten=.52, sommersprossen=.4, adern=.7, flecken=.15, brauen=(.12, .07, .038), brauen_dichte=.85, haar=BRAUN, lippe=(.44, .155, .125), spuren={"mehl": .5}, ansatz=52),
     "jakob": Haut(MITTEL, rot=1.15, sonne=.7, falten=.45, adern=.3, brauen=BRAUN, brauen_dichte=1.25, haar=BRAUN, bart="voll", bartfarbe=BRAUN, grau=.08, spuren={"russ": .45}),
     "konrad": Haut((.56, .33, .235), rot=1.1, sonne=.3, falten=1., adern=.8, flecken=.8, brauen=(.27, .25, .22), brauen_dichte=1.2, haar=GRAU, bart="stoppeln", bartfarbe=(.34, .32, .29), grau=.7, lippe=(.36, .16, .13), ansatz=70),
     "elsbeth": Haut(MITTEL, rot=1.05, sonne=.85, falten=.85, adern=.55, flecken=.65, sommersprossen=.2, brauen=(.17, .14, .11), haar=(.2, .17, .14), grau=.5, lippe=(.38, .16, .125), ansatz=52),
@@ -325,7 +325,9 @@ def _haare(h, flaeche, ort, farbe, hoehe, rauheit, wurf, m):
             s = setze(feld, 15000, wuchs, 1.5, .13, feder(h.bartfarbe, h.grau), .8)
             hoehe += .05 * s
         else:
-            farbe = farbe * (1 - .6 * feld[..., None]) + np.array(h.bartfarbe, np.float32) * .75 * .6 * feld[..., None]
+            # Deckender Grund, sonst scheint zwischen den Strähnen rote Haut durch.
+            grund = np.clip(1.25 * feld, 0, .92)[..., None]
+            farbe = farbe * (1 - grund) + np.array(h.bartfarbe, np.float32) * .85 * grund
             s = setze(feld, 21000, wuchs, 6.5, .15, feder(h.bartfarbe, h.grau), .85)
             hoehe += .10 * s
             rauheit = rauheit * (1 - .7 * feld) + .66 * .7 * feld
@@ -337,11 +339,11 @@ def _spuren(spuren, q, x, y, u, vorn, haut, farbe, rauheit, mittel, fein):
         c, s = np.cos(winkel), np.sin(winkel)
         dx, dy = (x - a) * c + (y - b) * s, (y - b) * c - (x - a) * s
         form = np.exp(-(dx / laenge) ** 2 - (dy / breite) ** 2)
-        streifen = .5 + .5 * wolken(np.stack([dx / 14, dy / 1.6, dx * 0], -1), 3, saat)
+        streifen = .7 + .3 * wolken(np.stack([dx / 12, dy / 4, dx * 0], -1), 3, saat)
         return np.clip(form * 1.7 * streifen + .25 * form * fein, 0, 1) * vorn * haut
     for art, kraft in spuren.items():
         if art == "mehl":
-            m = np.clip(wisch(44, -18, 7, 15, .5, 3) + .8 * wisch(-20, 38, 8, 17, -.25, 4) + .5 * wisch(3, -30, 4, 6, 1.1, 5), 0, 1) * kraft
+            m = np.clip(wisch(47, -34, 9, 14, .5, 3) + .8 * wisch(-20, 38, 8, 17, -.25, 4) + .5 * wisch(3, -30, 4, 6, 1.1, 5), 0, 1) * kraft
             ton = [.72, .66, .56]
         elif art == "russ":
             m = np.clip(wisch(-46, -34, 6, 14, -.7, 6) + .8 * wisch(26, 40, 5, 15, .3, 7), 0, 1) * kraft * .7
