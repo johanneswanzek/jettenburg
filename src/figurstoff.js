@@ -1,9 +1,8 @@
 'use strict';
-// Haut, Gewebe, Leder und Kopfbedeckungen der Figuren, dazu der Schatten unter ihren Füßen. Ohne eigene Karten. Wichtige Namen: hautlicht, gewebe, kopfputz, kopftuch, standflecken.
+// Haut, Gewebe, Leder und Kopfbedeckungen der Figuren, dazu der Schatten unter ihren Füßen. Ohne eigene Karten. Wichtige Namen: hautlicht, gewebe, kopfputz, standflecken.
 // Licht dringt in die Haut ein: Rot läuft an der Schattengrenze am weitesten herum, Blau am wenigsten.
 import './details.js';
 import {H,T,V,clamp,cos,pi,scene,sin,small} from './welt.js';
-import {smoothHat} from './mimik.js';
 import {hide,wool} from './leben.js';
 const STREULICHT=(teil=>{
  const alt='reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );';
@@ -49,30 +48,6 @@ function kopfputz(profile,kind=1){
 }
 const BARETT=[[.092,.047],[.105,.046],[.108,.063],[.102,.067],[.12,.08],[.116,.098],[.097,.12],[.063,.139],[.011,.142],[0,.14]];
 const KREMPE=[[.092,.053],[.178,.046],[.185,.047],[.185,.054],[.11,.062],[.102,.11],[.081,.131],[.032,.137],[0,.133]];
-// Kopftuch aus einem Stück: über der Stirn knapp, an den Schläfen herab und hinten bis auf die Schultern.
-function kopftuch(){
- const spalten=48,kuppe=8,fall=9,pos=[],uv=[],idx=[],reihe=spalten+1;
- for(let j=0;j<=kuppe+fall;j++)for(let k=0;k<=spalten;k++){
-  const a=(k/spalten*2-1)*pi,vorn=smoothHat(cos(a)),t=Math.max(0,j-kuppe)/fall;
-  const oben=.036+.022*vorn,saum=oben-(1-T.MathUtils.smoothstep(cos(a),.10,.52))*(.205+.012*sin(3*a+1));
-  const w=Math.min(1,j/kuppe)*pi/2,falte=sin(9*a+2*t)+.5*sin(17*a-t);
-  const r=sin(w)*(.104+.004*vorn)+.0016*falte*sin(w)+t*(.011+.004*falte)-.012*sin(t*pi);
-  const y=j<=kuppe?oben+(.139-oben)*cos(w):oben+(saum-oben)*t;
-  // Hinten liegt der Haarknoten unter dem Tuch.
-  const knoten=.024*Math.max(0,-cos(a))**3*Math.exp(-(((y+.012)/.05)**2));
-  pos.push(r*sin(a),y,(r*1.14+knoten)*cos(a)-.014);uv.push(k/spalten*3,y*4);
-  if(j&&k){const l=j*reihe+k;idx.push(l-reihe-1,l-1,l,l-reihe-1,l,l-reihe)}
- }
- const g=new T.BufferGeometry();
- g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
- g.setIndex(idx);g.computeVertexNormals();
- const n=g.attributes.normal;
- for(let j=0;j<=kuppe+fall;j++){
-  const l=j*reihe,r=l+spalten,m=V().fromBufferAttribute(n,l).add(V().fromBufferAttribute(n,r)).normalize();
-  for(const i of [l,r])n.setXYZ(i,m.x,m.y,m.z)
- }
- g.userData.fabric=1;return g
-}
 // Weicher dunkler Fleck unter jeder Figur. Er bindet sie auch dort an den Boden, wo der Sonnenschatten fehlt oder grob ist.
 const standflecken=(()=>{
  let mesh=null;const lage=new T.Matrix4(),nx=V(),ny=V(),nz=V();
@@ -101,4 +76,4 @@ const standflecken=(()=>{
   anzahl:()=>mesh?mesh.count:0
  }
 })();
-export {BARETT,KREMPE,gewebe,hautlicht,kopfputz,kopftuch,standflecken};
+export {BARETT,KREMPE,gewebe,hautlicht,kopfputz,standflecken};

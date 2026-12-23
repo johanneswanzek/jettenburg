@@ -22,7 +22,7 @@ from naehen import aus_leib, normalen, punkte, wende_an  # noqa: E402
 # Dreiecke je Teil, nah und fern.
 FEIN = {"hemd": (3600, 700), "aermel": (3400, 600), "mieder": (1900, 350), "rock": (7600, 1100), "schuerze": (2600, 320), "guertel": (720, 140),
         "beine": (1900, 420), "schuhe": (1500, 260), "wams": (5600, 1000), "knoepfe": (450, 50), "kittel": (6800, 1100), "schaube": (6200, 1000),
-        "haende": (2600, 260), "gugel": (4200, 420), "brusttuch": (4200, 420)}
+        "haende": (2600, 260), "gugel": (4200, 420), "brusttuch": (4200, 420), "kopftuch": (4600, 460)}
 WEIT = {"rock", "schuerze"}
 
 
@@ -135,6 +135,11 @@ def main():
                     fremd[:] = True
                 # Die Bündchen hängen auf Höhe der Hüfte, gehören aber zum Arm.
                 hang = fremd & (p[:, 1] < s.taille - .02) & (np.hypot(p[:, 0], p[:, 2]) < .37 - .1 * (p[:, 1] > .85)) & (teil in WEIT | {"wams", "kittel", "schaube"})
+                if teil == "kopftuch":
+                    # Bis zum Kinn geht das Tuch mit dem Kopf, darunter liegt es zunehmend auf den Schultern.
+                    fremd[:] = False
+                    kopf = stufe(-.17, -.05, p[:, 1] - augen(leib.grund, leib.p)[0].mean(0)[1])[:, None]
+                    g = leibgewichte(baum, leib.g[punktwahl], p, 24) * (1 - kopf) + np.eye(24)[NAMEN.index("Head")] * kopf
                 g[fremd] = leibgewichte(baum, leib.g[punktwahl], p[fremd]) if fremd.any() else g[fremd]
                 if teil in WEIT | {"guertel"}:
                     g[~hang] = np.eye(24)[0] if teil == "guertel" else g[~hang]

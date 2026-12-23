@@ -21,7 +21,9 @@ function anziehen(o,id,man,extra){
   (p<0?puppet:joints[p]).add(b)
  });
  puppet.updateMatrixWorld(true);
- const skelett=new T.Skeleton(joints),naehe=geo=>{
+ // Ein zusätzliches Gelenk trägt die eigene Drehung des Kopfes, damit das Kopftuch dem Blick folgt.
+ const haupt=new T.Bone();haupt.position.set(0,data.auge[1]-data.pos[17][1],data.auge[2]-AUGE_IM_KOPF-data.pos[17][2]);by.Head.add(haupt);puppet.updateMatrixWorld(true);
+ const skelett=new T.Skeleton([...joints,haupt]),naehe=geo=>{
   const m=new T.SkinnedMesh(geo,mat);puppet.add(m);m.bind(skelett,new T.Matrix4());
   m.boundingSphere=new T.Sphere(V(0,.88,0),1.2);m.castShadow=m.receiveShadow=true;return m
  };
@@ -51,7 +53,7 @@ function anziehen(o,id,man,extra){
  anchor.add(head);head.position.set(0,0,0);
  if(extra&&o.child)head.scale.set(1.19,1.14,1.2);
  o.root.add(puppet);
- o.puppe={mesh,rock,nah,fern,joints,by,rest,puppet,data,extra,man,id,age:0};
+ o.puppe={haupt,mesh,rock,nah,fern,joints,by,rest,puppet,data,extra,man,id,age:0};
 }
 const poseA=new T.Quaternion(),poseB=new T.Quaternion(),poseV=new T.Vector3(),poseE=new T.Euler();
 function belebt(o,t,dt,d,walk,phase,run=false){
@@ -118,6 +120,7 @@ function belebt(o,t,dt,d,walk,phase,run=false){
   const k=sin(pi*o.kick/.48);
   by.LeftUpLeg.rotation.x-=.95*k;by.LeftLeg.rotation.x+=.38*k*k;by.LeftFoot.rotation.x-=.09*k
  }
+ o.puppe.haupt.quaternion.copy(o.head.quaternion);
  if(o.puppe.rock)saumFolgt(o,dt,d)
 }
 function saumFolgt(o,dt,d){

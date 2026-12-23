@@ -7,17 +7,17 @@ import {hide,wool} from './leben.js';
 import {hautlicht} from './figurstoff.js';
 import {SAUM_GRENZE} from './saum.js';
 // Reihenfolge der Farbfächer im Shader. `art`: 0 Wolle, 1 Leinen, 2 Leder, 3 Haut, 4 Metall.
-const FAECHER={hemd:1,aermel:0,mieder:0,rock:0,schuerze:1,guertel:2,beine:0,schuhe:2,wams:0,knoepfe:4,kittel:0,schaube:0,gugel:0,brusttuch:1,haende:3};
+const FAECHER={hemd:1,aermel:0,mieder:0,rock:0,schuerze:1,guertel:2,beine:0,schuhe:2,wams:0,knoepfe:4,kittel:0,schaube:0,gugel:0,brusttuch:1,haende:3,kopftuch:1};
 const FACH=Object.keys(FAECHER);
 // Farben, die Pflanzen und Schafe hergeben: Krapp, Waid, Wau, Walnuss, Erle und ungefärbte Wolle.
 const KRAPP=0x7a3226,WAID=0x3d5268,WAU=0x9a8248,GRUEN=0x4b5038,NUSS=0x5e4430,ERLE=0x3b342e,GRAU=0x837b6e,SCHAF=0xa39678,LEINEN=0xb5a98f,WEISS=0xc9bfa9,ROST=0x8f4f2c,LEDER=0x4b3020,DUNKEL=0x2f221a;
 const FRAU=['mieder','rock','schuerze','beine','schuhe','brusttuch'];
 // Die sechs Sprechenden: Agnes, Jakob, Konrad, Elsbeth, Veit, Lene.
 const TRACHTEN=[
- {teile:['hemd',...FRAU],farben:{hemd:WEISS,mieder:KRAPP,rock:NUSS,schuerze:LEINEN,brusttuch:WEISS,beine:SCHAF}},
+ {teile:['hemd',...FRAU,'kopftuch'],farben:{kopftuch:WEISS,hemd:WEISS,mieder:KRAPP,rock:NUSS,schuerze:LEINEN,brusttuch:WEISS,beine:SCHAF}},
  {teile:['kittel','guertel','beine','schuhe','gugel'],farben:{kittel:GRUEN,beine:GRAU,gugel:ROST}},
  {teile:['wams','knoepfe','schaube','beine','schuhe'],farben:{wams:ERLE,schaube:0x51302a,beine:ERLE}},
- {teile:['aermel',...FRAU],farben:{aermel:GRUEN,mieder:GRUEN,rock:ERLE,schuerze:LEINEN,brusttuch:LEINEN,beine:GRAU}},
+ {teile:['aermel',...FRAU,'kopftuch'],farben:{kopftuch:SCHAF,aermel:GRUEN,mieder:GRUEN,rock:ERLE,schuerze:LEINEN,brusttuch:LEINEN,beine:GRAU}},
  {teile:['wams','knoepfe','guertel','beine','schuhe','gugel'],farben:{wams:WAU,beine:0x474d54,gugel:NUSS}},
  {teile:['aermel',...FRAU],farben:{aermel:WAID,mieder:WAID,rock:0x33465b,schuerze:WEISS,brusttuch:WEISS,beine:SCHAF}}
 ];
@@ -28,14 +28,15 @@ function trachtFuer(o,id,man,extra){
  // Hosen bleiben gedeckt, bunte Beine trugen die Landsknechte.
  const hose=[GRAU,NUSS,ERLE,SCHAF,0x4a4f55],grob=[NUSS,GRAU,GRUEN,ROST,SCHAF,WAID,KRAPP,ERLE],hell=[LEINEN,WEISS,SCHAF];
  const haende=0xffffff;
- if(!man)return {teile:[a%3?'hemd':'aermel',...FRAU.map(t=>t==='schuerze'&&!o.child&&a%4===3?'guertel':t),'haende'],
-  farben:{hemd:waehle(hell,a),aermel:waehle(grob,a*3+1),mieder:waehle(grob,a*3+1),rock:waehle(grob,a*5+2),schuerze:waehle(hell,a+1),brusttuch:waehle(hell,a),beine:SCHAF,haende}};
+ if(!man)return {teile:[a%3?'hemd':'aermel',...FRAU.map(t=>t==='schuerze'&&!o.child&&a%4===3?'guertel':t),...o.tuch?['kopftuch']:[],'haende'],
+  farben:{kopftuch:waehle(hell,a+2),hemd:waehle(hell,a),aermel:waehle(grob,a*3+1),mieder:waehle(grob,a*3+1),rock:waehle(grob,a*5+2),schuerze:waehle(hell,a+1),brusttuch:waehle(hell,a),beine:SCHAF,haende}};
  if(o.child)return {teile:['kittel','guertel','beine','schuhe','haende'],farben:{kittel:waehle(grob,a+4),beine:waehle(hose,a),haende}};
  if(id===13||id===29)return {teile:['wams','knoepfe','schaube','beine','schuhe','haende'],farben:{wams:ERLE,schaube:id===13?KRAPP:0x2f3b4c,beine:ERLE,haende}};
  const wams=a%3===1,gugel=a%4!==2;
  return {teile:[wams?'wams':'kittel',...wams?['knoepfe']:[],'guertel','beine','schuhe',...gugel?['gugel']:[],'haende'],
   farben:{wams:waehle(grob,a*3),kittel:waehle(grob,a*3+2),beine:waehle(hose,a*2+1),gugel:waehle(grob,a*7+1),haende}}
 }
+const KOPF=17,HAUPT=24,KRAGEN=.165;
 const teilnetze=new Map(),trachtnetze=new Map();
 function teilnetz(art,teil,stufe){
  const wort=art+teil+stufe;
@@ -55,8 +56,10 @@ function trachtnetz(art,teile,stufe){
  netze.forEach((k,i)=>{
   const fach=FACH.indexOf(teile[i]),n=k.ao.length;
   for(let q=0;q<n*3;q++)pos[von*3+q]=k.p[q]/12000;
-  nor.set(k.n,von*3);gelenk.set(k.j,von*4);last.set(k.w,von*4);
-  for(let q=0;q<n;q++){stoff[(von+q)*2]=fach;stoff[(von+q)*2+1]=k.ao[q]}
+  nor.set(k.n,von*3);gelenk.set(teile[i]==='kopftuch'?k.j.map(j=>j===KOPF?HAUPT:j):k.j,von*4);last.set(k.w,von*4);
+  // Über dem Halsloch schaut der Kragen des Hemdes heraus.
+  const hals=teile[i]==='kittel'||teile[i]==='wams'?GEWAND[art].auge[1]-KRAGEN:9;
+  for(let q=0;q<n;q++){stoff[(von+q)*2]=k.p[q*3+1]/12000>hals?0:fach;stoff[(von+q)*2+1]=k.ao[q]}
   // Unter Kittel und Schoß bleibt die Hose weg, sonst sticht sie im Gang durch.
   const bis=teile[i]==='beine'?teile.includes('kittel')?.62:teile.includes('wams')?.93:9:9;
   for(let q=0;q<k.f.length;q+=3)if(k.p[k.f[q]*3+1]/12000<bis)idx.push(von+k.f[q],von+k.f[q+1],von+k.f[q+2]);
@@ -86,7 +89,7 @@ function saumziele(geo){
 // Ein Material je Person. Das Gewebe liegt über der Ruhelage, dadurch wandert es beim Gehen nicht und braucht keine UV-Karte.
 function trachtstoff(farben,haut){
  const m=new T.MeshStandardMaterial({roughness:1,side:T.DoubleSide});
- const topf=FACH.map(t=>{const c=new T.Color(t==='haende'?haut:farben[t]??(t==='guertel'?DUNKEL:t==='schuhe'?LEDER:t==='knoepfe'?0x9b7f4c:GRAU));return new T.Vector4(c.r,c.g,c.b,FAECHER[t])});
+ const topf=FACH.map(t=>{const c=new T.Color(t==='haende'?haut:farben[t]??(t==='guertel'?DUNKEL:t==='schuhe'?LEDER:t==='hemd'?LEINEN:t==='knoepfe'?0x9b7f4c:GRAU));return new T.Vector4(c.r,c.g,c.b,FAECHER[t])});
  m.customProgramCacheKey=()=>'tracht';
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,{topf:{value:topf},wollkarte:{value:wool},lederkarte:{value:hide}});
@@ -125,7 +128,7 @@ function trachtstoff(farben,haut){
   float tief=mix(.32,1.,smoothstep(.15,.97,dunkel));ton*=mix(vec3(tief*tief,tief*tief,tief*tief),vec3(tief),clamp(ton*2.,0.,1.));
   float staub=(1.-smoothstep(.02,.30,ruhe.y))*clamp(.25+.9*alt,0.,1.)*step(art,2.5);
   diffuseColor.rgb=mix(ton,vec3(.158,.130,.092),(art>1.5?.22:.5)*staub);
-  if(!gl_FrontFacing)diffuseColor.rgb*=.7;`)
+`)
   .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(stoffrauheit,1.,staub);')
   .replace('#include <normal_fragment_maps>',`
   {float h=stoffhoehe*(art<.5?.0011:art<1.5?.00022*nah:.0007)*step(art,2.5);
@@ -134,6 +137,8 @@ function trachtstoff(farben,haut){
   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
   // Feine Fasern fangen am Umriss Himmelslicht, in tiefen Falten kommt weniger davon an.
   reflectedLight.indirectSpecular*=dunkel*dunkel;
+  // Auf der Innenseite liegt kaum Sonne, dort wäre der Schatten nur körnig.
+  if(!gl_FrontFacing){reflectedLight.directDiffuse*=.22;reflectedLight.indirectDiffuse*=.62;}
   reflectedLight.indirectDiffuse*=mix(.45,1.,dunkel)*(1.+.8*step(art,1.5)*pow(1.-saturate(dot(normal,geometryViewDir)),3.));`);
   if(farben.haende!==undefined)hautlicht(s)
  };

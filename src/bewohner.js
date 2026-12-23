@@ -4,7 +4,7 @@
 import {anziehen,belebt} from './schritte.js';
 import {trifftRechteck} from './kollision.js';
 import {$,C,H,T,V,batches,cam,clamp,cos,dist,intersects,obstacles,onRoad,pi,roads,scene,sin,small,tau,tex} from './welt.js';
-import {BARETT,KREMPE,kopfputz,kopftuch,standflecken} from './figurstoff.js';
+import {BARETT,KREMPE,kopfputz,standflecken} from './figurstoff.js';
 import {IRIS,MIM,augenstoff,hautstoff,koepfe} from './mimik.js';
 import {villagers,wool,woolN} from './leben.js';
 import {qualityLevel} from './licht.js';
@@ -60,7 +60,7 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
   };
   return m
  }
- const cap=kopfputz(BARETT),brimHat=kopfputz(KREMPE),band=kopfputz([[.103,.061],[.11,.061],[.11,.069],[.106,.071]],2),veil=kopftuch();
+ const cap=kopfputz(BARETT),brimHat=kopfputz(KREMPE),band=kopfputz([[.103,.061],[.11,.061],[.11,.069],[.106,.071]],2);
  function joint(parent,x=0,y=0,z=0){
   const node=new T.Object3D();node.position.set(x,y,z);if(parent)parent.add(node);return node
  }
@@ -87,10 +87,7 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
   piece(h,k.ferne,0xffffff,0,0,0,1,1,1,2);
   piece(h,ball,k.ton,0,.029,-.021,.091,.102,.093,2);
   if(dress&&!hooded)piece(h,k.band,hood,0,0,0,1,1,1,1);
-  if(hooded){
-   const c=[0xffe6be,0xbdab8b,0xf4ebd0,0xc0ad8e][(i>>1)%4];
-   piece(h,veil,c,0,0,0,wide*1.03,1,1.02)
-  }else if(hat){
+  if(hat){
    const large=!o.child&&i%6===3;
    piece(h,large?brimHat:cap,large?straw:coat,0,0,0,wide,1,1).rotation.z=large?-.041:.073;
    piece(h,band,large?hide:hood,0,0,0,wide,1,1,1).rotation.z=large?-.041:.073

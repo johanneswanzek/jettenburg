@@ -7,6 +7,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 from leib import NAMEN
+from form import augen  # noqa: E402  (den Pfad legt leib)
 from naehen import aus_leib, feiner, feste, hindernis, netz, normalen, punkte, rock, setze, simuliere, wende_an
 
 ARM = [NAMEN.index(n) for n in ("LeftArm", "LeftForeArm", "RightArm", "RightForeArm")]
@@ -383,6 +384,42 @@ class Schneider:
         o = self._umhang("brusttuch", lambda w: .165 + .085 * max(0, np.cos(w)) ** 5 + .05 * max(0, -np.cos(w)) ** 3, 9, .005, .035, .006, [self.teile["aermel"], self.teile["mieder"]], .3, 0., 76, .0035)
         self.teile["brusttuch"] = saum(o, .003)
 
+    def kopftuch(self):
+        """Leinentuch über dem Haar: vorn am Ansatz festgesteckt, seitlich und hinten fällt es auf die Schultern."""
+        kopf = aus_leib("kopf", self.leib, ["body"], lambda p, g: g[:, [NAMEN.index("Head"), NAMEN.index("neck")]].sum(1).mean() > .9)
+        # Unter dem Tuch liegt das aufgesteckte Haar.
+        auge = augen(self.leib.grund, self.leib.p)[0].mean(0)
+        q = punkte(kopf)
+        haar = .010 * stufe(.02, .06, q[:, 1] - auge[1]) + .014 * stufe(.02, -.05, q[:, 2] - auge[2] + .09) * stufe(-.10, -.03, q[:, 1] - auge[1])
+        aufgeblasen(kopf, haar)
+        for h in (kopf, self.teile["brusttuch"]):
+            hindernis(h, .003)
+        q = punkte(kopf)
+        radius, scheitel = abs(q[:, 0]).max() + .012, q[:, 1].max() + .010
+        vorn = q[abs(q[:, 1] - auge[1] - .056) < .012][:, 2].max() + .004
+        n, m, breit, lang = 78, 58, .65, .50
+        p, f, fest = [], [], []
+        for i in range(n):
+            s = (i / (n - 1) - .5) * breit
+            w = np.clip(s / radius, -np.pi / 2, np.pi / 2)
+            unten = max(0, abs(s) - radius * np.pi / 2)
+            for j in range(m):
+                t = j / (m - 1)
+                # Vorderkante: über der Stirn am weitesten vorn, zu den Schläfen hin zurück.
+                z = vorn - .030 * (1 - np.cos(w)) - .035 * stufe(0, .12, unten) - t * lang
+                hoch = scheitel - radius + radius * np.cos(w) - unten
+                hoch -= (scheitel - auge[1] - .060) * np.exp(-t * lang / .035) * np.cos(w)
+                p.append([radius * np.sin(w), hoch, z])
+                fest.append(1. if j == 0 and abs(w) < 1.15 else .25 if j < 9 and abs(w) < .9 else 0.)
+        for i in range(n - 1):
+            f += [[i * m + j, (i + 1) * m + j, (i + 1) * m + j + 1, i * m + j + 1] for j in range(m - 1)]
+        o = netz("kopftuch", p, f)
+        feste(o, fest)
+        simuliere([o], 80, bending_stiffness=.35, shear_stiffness=2.5, distance_min=.004, mass=.35, collision_quality=5, use_self_collision=True, self_distance_min=.0035)
+        for h in (kopf, self.teile["brusttuch"]):
+            h.modifiers.clear()
+        self.teile["kopftuch"] = saum(ruhig(feiner(o, 1), 2), .003)
+
     def _vorn(self, o, y):
         p = punkte(o)
         q = p[(abs(p[:, 1] - y) < .012) & (abs(p[:, 0]) < .02)]
@@ -399,5 +436,5 @@ def verbinde(teile):
     return teile[0]
 
 
-FRAU = ("hemd", "aermel", "mieder", "rock", "schuerze", "guertel", "beine", "schuhe", "brusttuch")
+FRAU = ("hemd", "aermel", "mieder", "rock", "schuerze", "guertel", "beine", "schuhe", "brusttuch", "kopftuch")
 MANN = ("hemd", "beine", "schuhe", "wams", "kittel", "schaube", "guertel", "gugel")
