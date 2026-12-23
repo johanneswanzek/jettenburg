@@ -47,7 +47,7 @@ function siedlung(){
    senke=(a,s)=>sack*Math.max(0,1-(2*a/length)**2)*Math.max(0,1-2*s/width),
    ry=q=>ridge-Math.abs(span(q))*lift*2/width-senke(along(q),Math.abs(span(q))),
    plaster=pick([0xffedd5,0xe6d2b4,0xfffbdf,0xe9d9c3,0xead0ab,0xebe0cb,0xfaeeda]),
-   post=pick(inn?[0x784c35,0x643e34,0x74503a,0x824437,0x4c3b2e,0x69402d]:[0x7a6450,0x67533f,0x857058,0x6e4d3c,0x574839,0x725c46]),paint=pick([0x446353,0x6a362d,0x39504a,0x695030,0x763e36]),
+   post=pick(inn?[0x784c35,0x643e34,0x74503a,0x824437,0x4c3b2e,0x69402d]:[0x80654b,0x67533f,0x8a7052,0x6e4d3c,0x574839,0x725c46]),paint=pick([0x446353,0x6a362d,0x39504a,0x695030,0x763e36]),
    fach=!barn&&rand()>.18,
    baseMat=barn?boards:lime,col=C(barn?pick([0xa18d76,0xb3a28c,0x8b7a66]):plaster),
    rm=pick([clay,clay,terra,mossRoof]),tint=C(pick([0xd2bfae,0xcfa892,0xe2ccb6,0xaa9a8a,0xc6b2a6])),
@@ -111,7 +111,9 @@ function siedlung(){
   }
   for(let [k,{X,Z,angle,l,ax,az}] of walls.entries()){
    let door=inn?l>14.8&&az>.81&&ax>.42:k===frontSide,count=inn&&door?5:Math.max(1,Math.floor(l/(barn?3.7:2.38))),step=l/count,gable=ry([X,Z])-e;
-   here(X,y,Z,angle,()=>{
+   // Die Balken stehen nur 3 bis 5 cm vor dem Gefach. Tür und Stufe bleiben, wo sie waren.
+   const bund=.068;
+   here(X-ax*bund,y,Z-az*bund,angle,()=>{
     region='stud';rail(post,e-.078,l,.18);
     if(tall)rail(post,2.77,l,.192);
     if(nah&&Math.abs(az*ux-ax*uz)>.9){
@@ -139,7 +141,7 @@ function siedlung(){
     for(let i=0;i<count;i++){
      let u=step*(i+.5)-l/2;
      let enter=door&&i===Math.floor(count/2);
-     if(enter){
+     if(enter)here(0,0,bund,0,()=>{
       region='stud';
       const w=barn?Math.min(step-.3,2.55):1.24;
       simpleDoor(u,floor,w,Math.min(e-.15,2.28),paint);
@@ -152,7 +154,7 @@ function siedlung(){
        if(central)obj('licht',u+.899,1.78,.292,.41);
        if(inn)gaststube(u,step)
       }
-     }
+     });
      if(barn){
       if(!enter&&step>2.42)brace(post,u-step*.465,.43,u+step*.465,e-.21,.16);
       continue
@@ -161,9 +163,9 @@ function siedlung(){
       let m=j?2.77:0,v=m+(j?1.35:1.55),w=Math.min(.91,step*.41),h=j?1.21:1.09;
       region='trim';
       // Ohne Fachwerk sitzt das Fenster in der Wand statt bündig mit den Balken.
-      if(central&&step>1.89){const laden=step>2.48&&rand()<.52?paint:0;here(0,0,fach?0:-.1,0,()=>pane(u,v,w,h,laden,0,post))}
+      if(central&&step>1.89){const laden=step>2.48&&rand()<.52?paint:0;here(0,0,fach?0:bund-.1,0,()=>pane(u,v,w,h,laden,0,post))}
       else{
-       here(0,0,fach?0:-.1,0,()=>fenster(u,v,w,h,0,post,2));
+       here(0,0,fach?0:bund-.1,0,()=>fenster(u,v,w,h,0,post,2));
        if(step>2.4&&rand()<.34)for(let f of [-1,1])plank(paint,u+f*(w*.75+.1),v,w*.46,h+.12)
       }
       if(fach&&step>1.94){

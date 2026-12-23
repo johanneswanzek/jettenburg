@@ -285,9 +285,9 @@ function stall(x,z,a,type){
  here(x,H(x,z),z,a,()=>{
   bench();
   for(let i of [-1,1]){
-   for(let j of [-1,1])box(oak,0x7a6450,i*1.66,1.22,j*1.17,.115,2.82-j*.35,.115);
-   beam([-1.76,2.72-.33*i,1.17*i],[1.76,2.72-.33*i,1.17*i],.09,oak,0x7a6450);
-   beam([i*1.66,2.34,1.21],[i*1.66,3.04,-1.23],.1,oak,0x7a6450);
+   for(let j of [-1,1])box(oak,0x8c7052,i*1.66,1.22,j*1.17,.115,2.82-j*.35,.115);
+   beam([-1.76,2.72-.33*i,1.17*i],[1.76,2.72-.33*i,1.17*i],.09,oak,0x8c7052);
+   beam([i*1.66,2.34,1.21],[i*1.66,3.04,-1.23],.1,oak,0x8c7052);
   }
   spanneMarkttuch(frame.clone(),[[.47,.40,.28],[.40,.35,.25],[.44,.36,.23]][type]);
   if(type===0){
@@ -321,7 +321,7 @@ function market(){
    wave.rotation.x=-pi/2;wave.position.copy(water.position);wave.position.y+=.004;scene.add(wave);
    animated.push(t=>{let f=(i/3+t*.34)%1;wave.scale.setScalar(.05+1.15*f);wave.material.opacity=.19*(1-f)})
   }
-  const alt=0x857058;
+  const alt=0x9a7a58;
   for(let i of [-1,1]){box(oak,alt,i*1.44,1.68,0,.18,3.42,.22);
    beam([i*1.44,2.23,0],[i*.65,3.09,0],.115,oak,alt)}
   box(oak,alt,0,3.14,0,3.74,.22,.21);

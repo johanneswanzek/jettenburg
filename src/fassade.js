@@ -4,7 +4,10 @@
 // wandhoehe() wiederholt den nahen Teil von H(x,z) aus welt.js. Beide Stellen zusammen ändern.
 // Beide Bausteine enden mit einem Zeilenumbruch: three.js setzt #define-Zeilen direkt dahinter.
 // Handys und schwache Rechner (small) lassen das feinste Rauschen weg.
-const FASSADE=(small?'#define SPARSAM\n':'')+`
+// PUTZBRUCH: Schwelle für abgeplatzten Putz, höher heißt seltener. ort.js setzt sie für Rathaus und St. Ulrich herauf.
+const FASSADE=(small?'#define SPARSAM\n':'')+`#ifndef PUTZBRUCH
+ #define PUTZBRUCH .60
+ #endif
  float fh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13+p.y*3.71);}
  float fn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(fh(i),fh(i+vec2(1,0)),f.x),mix(fh(i+vec2(0,1)),fh(i+vec2(1,1)),f.x),f.y);}
  float wandhoehe(vec3 p){return p.y-(-.016*(p.x+35.)-.016*p.z+.55*sin(.037*p.x)*sin(.04*p.z));}
@@ -33,10 +36,12 @@ const FASSADE=(small?'#define SPARSAM\n':'')+`
   farbe*=mix(vec3(1.),mix(vec3(.60,.53,.42),vec3(.50,.52,.34),moos),nass*.9);
   #ifndef SPARSAM
   // Abgeplatzter Putz: unten häufiger, darunter Lehm und Bruchstein. Der Rand wirft oben einen schmalen Schatten.
-  float bruch=.60+.10*smoothstep(.3,2.4,h);
+  float bruch=PUTZBRUCH+.10*smoothstep(.3,2.4,h);
   float lose=fn(w*1.25+40.)*.62+fn(w*5.3+3.)*.27+fn(w*17.)*.11,oben=fn((w+vec2(0.,.018))*1.25+40.)*.62+fn((w+vec2(0.,.018))*5.3+3.)*.27+fn((w+vec2(0.,.018))*17.)*.11;
   float loch=smoothstep(bruch,bruch+.012,lose),schatten=loch*(1.-smoothstep(bruch,bruch+.012,oben));
-  vec3 lehm=vec3(.235,.165,.098)*(.65+.55*fn(w*21.)+.25*fn(w*vec2(4.,9.)));
+  // Der Lehm behält das Korn der Putzkarte. Hohe Frequenzen aus fh() zeigten hier Kästchen.
+  vec2 lp=mat2(.8,-.6,.6,.8)*w;
+  vec3 lehm=vec3(dot(farbe,vec3(.3,.6,.1)))*vec3(.74,.53,.33)*(.70+.35*fn(lp*3.1)+.30*fn(lp*vec2(6.,13.)));
   farbe=mix(farbe*(1.+.10*smoothstep(bruch-.03,bruch,lose)),lehm*(1.-.55*schatten),loch);
   // Haarrisse: Höhenlinien eines ruhigen Rauschens, nur stellenweise und nur aus der Nähe.
   float netz=abs(fn(w*1.9+60.)+.18*fn(w*8.)-.59),breit=.006+fwidth(w.x+w.y)*.9;
@@ -53,7 +58,7 @@ const FASSADE=(small?'#define SPARSAM\n':'')+`
   float fuge=(1.-smoothstep(.045,.075+b,min(f,1.-f)))*(1.-smoothstep(.3,.9,b));
   float ton=fh(vec2(nr,3.)),faser=fn(vec2(s*62.,p.y*1.7+ton*40.)),ast=fn(vec2(s*9.+ton*7.,p.y*.8));
   float grau=.55+.35*fn(vec2(nr*.7,p.y*.35))+.1*faser;
-  farbe=mix(farbe,vec3(dot(farbe,vec3(.35,.5,.15)))*vec3(1.20,1.02,.82)*2.3,clamp(grau,0.,.9));
+  farbe=mix(farbe,vec3(dot(farbe,vec3(.35,.5,.15)))*vec3(1.34,1.03,.74)*2.9,clamp(grau,0.,.9));
   farbe*=(.78+.5*ton)*(.80+.34*faser)*(.88+.2*ast);
   farbe*=1.-.82*fuge;
   farbe=mix(farbe,farbe*vec3(.62,.66,.46),(1.-smoothstep(.1,.75,h+.3*ast))*.8);

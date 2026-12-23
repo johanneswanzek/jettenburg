@@ -71,7 +71,7 @@ function scan(id,repeat,gain=1,n=.72,grain=false){
    vNormalMapUv=vMapUv;vRoughnessMapUv=vMapUv;
   #endif`);
   if(id==='rough_wood'&&!small)s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',KRUMM);
-  s.fragmentShader='varying vec3 localPoint,wandNormale,kantePunkt,kanteMass;varying mat3 kanteAchsen;varying float kantig;\n'+FASSADE+(['rough_wood','sandstone_blocks_04'].includes(id)?KANTEN:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  s.fragmentShader='varying vec3 localPoint,wandNormale,kantePunkt,kanteMass;varying mat3 kanteAchsen;varying float kantig;\n#define PUTZBRUCH .67\n'+FASSADE+(['rough_wood','sandstone_blocks_04'].includes(id)?KANTEN:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
    ${putz?PUTZ:''}
    diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);
    roughnessFactor=clamp(roughnessFactor,.41,1.);
@@ -529,7 +529,7 @@ function rathaus(){
    draw(plane,signRathaus,0xffffff,2.366,3.03,.03,3.319,.577,1);
    draw(plane,wheat,0xffffff,.71,2.188,.146,.679,.946,1);ritzTafel.multiplyMatrices(frame,frameAt(.71,2.188,.146))
   });
-  for(let j of [1,-1])facade(0,j*(d/2+.062),j===1?0:pi,()=>{
+  for(let j of [1,-1])facade(0,j*(d/2-.006),j===1?0:pi,()=>{
    let grid=[-9.691,-8.015,-6.19,-3.479,-1.867,.248,1.818,3.448,5.105,6.805,8.366,9.694];
    framework(w+.096,3.274,2.497,c,grid);rail(c,4.314,w+.1,.098);rail(c,5.061,w+.1,.098);
    for(let i=1;i<grid.length;i++){
