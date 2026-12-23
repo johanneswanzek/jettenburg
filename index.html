@@ -10,6 +10,7 @@
 <symbol id="mapicon" viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></symbol>
 </defs></svg>
 <canvas id="game"></canvas><div id="grain"></div>
+<div id="abenddunkel"></div>
 <section id="menu">
  <div id="hero">
   <svg class="crest" aria-hidden="true"><use href="#crest"/></svg>
@@ -34,7 +35,7 @@
 <dialog id="settings"><h2>Steuerung &amp; Klang</h2><p class="desk">Mit <b>W A S D</b> gehen, mit der Maus umsehen. Halte die Umschalttaste zum Laufen. Drücke <b>E</b> zum Sprechen und Benutzen, <b>M</b> für die Karte, <b>J</b> für das Auftragsbuch, <b>F</b> zum Ein- und Ausblenden der Anzeigen und <b>Esc</b> für eine Pause.</p><p class="touch">Bewege den Kreis links zum Gehen. Ziehe rechts über das Bild, um dich umzusehen. Tippe auf den Namen oder die Aktion zum Interagieren.</p>
 <label>Stück<select id="score"><option value="Haerten">Auf den Härten</option><option value="Laute">Am Brunnen</option></select></label><label>Musik<input type="range" min="0" max="100" value="39" id="music"></label><label>Stimmen<input type="range" min="0" max="100" value="90" id="voice"></label><label>Dorfklänge<input type="range" min="0" max="100" value="47" id="ambient"></label>
 <label>Bildqualität<select id="quality"><option value="auto">Automatisch</option><option value="high">Hohe Details</option><option value="low">Sparsam</option></select></label>
-<label>Licht<select id="licht"><option value="nachmittag">Später Nachmittag</option><option value="abend">Früher Abend</option></select></label>
+<label>Licht<select id="licht"><option value="geschichte">Folgt der Geschichte</option><option value="nachmittag">Später Nachmittag</option><option value="abend">Früher Abend</option></select></label>
 <p id="info"></p><button class="close">Zurück</button></dialog>
 <dialog id="book"><h2>Jettenburg</h2><p>Eine freie Erzählung aus Kusterdingen-Jettenburg auf den Härten. Wege und Gebäudegrundrisse orientieren sich am heutigen Ort. St. Ulrich, Rathaus und die Häuser der Dorfstraße 2, 4 und 6 sind einzeln nach Ortsfotos gestaltet. Die Karte bringt dich direkt zu ihnen. Die Erzählung verbindet die Zeit um 1520 mit späteren Bauformen. Die übrigen Höfe sind historische Interpretationen heutiger Gebäudeumrisse. Die Figuren und ihre Namen sind erfunden.</p>
 <p>Fotovorlagen auf Wikimedia Commons
@@ -52,6 +53,8 @@ Dorfstraße <a href="https://commons.wikimedia.org/wiki/File:Jettenburg_Dorfstra
 <script>let loaded=0;function progress(){document.getElementById('load').style.width=(Math.min(loaded/Math.max(1,jobs.length),1)*100)+'%'};window.addEventListener('error',e=>{if(e.message)document.getElementById('error').hidden=false})</script>
 <script src="vendor/three.min.js"></script>
 <script src="data/dorf.js"></script>
+<script src="src/reihen.js"></script>
+<script src="src/reihenlauf.js"></script>
 <script src="data/kataster.js"></script>
 <script src="src/kollision.js"></script>
 <script src="src/lichtstimmung.js"></script>
@@ -98,6 +101,7 @@ Dorfstraße <a href="https://commons.wikimedia.org/wiki/File:Jettenburg_Dorfstra
 <script src="src/tagwerk.js"></script>
 <script src="src/brotstand.js"></script>
 <script src="src/regie.js"></script>
+<script src="src/reihenspiel.js"></script>
 <script src="src/spielstand.js"></script>
 <script src="src/schnittstelle.js"></script>
 <script src="src/spiel.js"></script>

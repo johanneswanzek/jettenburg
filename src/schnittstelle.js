@@ -3,6 +3,8 @@
 // Jede Funktion ist ein dünner Durchgriff. Die Namen des Spiels werden erst beim Aufruf gelesen, nie beim Laden.
 // Rückgaben sind einfache Daten. Das Spiel selbst ruft nichts hiervon auf.
 window.jettenburg={
+  // Die Antworten, die gerade zur Wahl stehen, oder null.
+  antworten:()=>$('wahl')?[...$('wahl').children].map(b=>b.textContent.replace(/^\d+\s+·\s+/,'')):null,
   // Aufgestellte Stücke eines Werkstücks, je Zeichenaufruf eine Liste mit Drehung und Weltmaßen.
   aufstellung:name=>{const aufrufe=[];scene.traverse(m=>{
     if(!m.isInstancedMesh||!assets[name].some(([g])=>g===m.geometry))return;
@@ -49,6 +51,8 @@ window.jettenburg={
   besuche:i=>visit(i),
   // Spielt der Automatik sekundenlang eine Bildrate vor. faktor: Auflösung, stufe: 0 volle Sichtweite, 1 sparsam, 2 knapp.
   bildrate:(rate,sekunden)=>{for(let i=0;i<rate*sekunden;i++)adapt(1/rate);cull();return {faktor:factor,stufe:qualityLevel}},
+  // Beendet die laufende Zeile wie nach dem Ende der Aufnahme: nächste Zeile, Antworten oder Ende des Gesprächs.
+  blaettere:()=>{if(!redeWeiter())hush()},
   // Brotstand: ob der besondere Laib oder sein Abdruck im Mehl zu sehen ist, die belegten Plätze, der tiefste Punkt der Brote über der Tischplatte und die Zahl der Dreiecke.
   brotstand:()=>brotLage(),
   // Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.
@@ -60,31 +64,38 @@ window.jettenburg={
     const x0=anfang.x-start[0]*h,z0=anfang.z-start[1]*h,breite=Math.floor((ost-x0)/h)+2,tiefe=Math.floor((sued-z0)/h)+2;
     // Die Randzellen liegen außerhalb der Welt und sperren. Die Füllung verlässt das Feld deshalb nie. 1 heißt erreicht, 2 gesperrt.
     const feld=new Uint8Array(breite*tiefe),offen=[];
-    const betritt=k=>{
+    const frei=(x,z)=>inDerWelt(x,z)&&!intersects(x,z,.285);
+    // `d` ist der Schritt, der zur Zelle führt. Auch seine Mitte muss frei sein, sonst übersprünge die Füllung einen dünnen Zaun zwischen zwei Zellen.
+    const betritt=(k,d)=>{
       if(feld[k])return;
       const x=x0+k%breite*h,z=z0+Math.floor(k/breite)*h;
-      if(inDerWelt(x,z)&&!intersects(x,z,.285)){feld[k]=1;offen.push(k)}else feld[k]=2;
+      if(!frei(x,z)){feld[k]=2;return}
+      const quer=Math.abs(d)===1;
+      if(d&&!frei(x-(quer?d*h/2:0),z-(quer?0:Math.sign(d)*h/2)))return;
+      feld[k]=1;offen.push(k)
     };
-    betritt(start[1]*breite+start[0]);
-    while(offen.length){const k=offen.pop();for(const d of [1,-1,breite,-breite])betritt(k+d)}
+    betritt(start[1]*breite+start[0],0);
+    while(offen.length){const k=offen.pop();for(const d of [1,-1,breite,-breite])betritt(k+d,d)}
     const ziel=(art,name,x,z)=>({art,name,x,z,abstand:Infinity}),personen=jettenburg.personen();
     const ziele=[...Object.values(errands).flat().map(o=>ziel('station',o.name,o.root.position.x,o.root.position.z)),
-      ...personen.map(o=>ziel('person',o.name,o.x,o.z)),...landmarks.map(([name,,,x,z])=>ziel('ort',name,x,z))];
+      ...reihenPlaetze.map(o=>ziel('reihenort',o.name,o.root.position.x,o.root.position.z)),...[...personen,...gaeste].map(o=>ziel('person',o.name,o.x,o.z)),...landmarks.map(([name,,,x,z])=>ziel('ort',name,x,z))];
     let erreicht=0;
     for(let k=0;k<feld.length;k++)if(feld[k]===1){
       erreicht++;
       const x=x0+k%breite*h,z=z0+Math.floor(k/breite)*h;
       for(const o of ziele)o.abstand=Math.min(o.abstand,Math.hypot(x-o.x,z-o.z));
     }
-    const figuren=[...personen,...dorfStatistik().map(([name,x,z])=>({name,x,z}))].map(({name,x,z})=>({name,x,z,fest:intersects(x,z,.19)}));
+    const figuren=[...personen,...dorfStatistik().map(([name,x,z])=>({name,x,z})),...kinderInfo().flatMap(g=>g.kinder)].map(({name,x,z})=>({name,x,z,fest:intersects(x,z,.19)}));
     return {erreicht,ziele,figuren};
   },
   // Ob das Spiel die sparsame Fassung gebaut hat, ob die Zeichenfläche Kanten glättet, und die Größe der Schattenkarte.
   fassung:()=>({sparsam:small,kantenglaettung:renderer.getContext().getContextAttributes().antialias,schattenkarte:sun.shadow.mapSize.x}),
   // Schaltet den Fotomodus.
   foto:an=>photograph(an),
-  // Ob Person `i` das Gegenüber ist.
-  gegenueber:i=>near===villagers[i],
+  // Name, Nummer und Ort der Auftraggeber aus den Questreihen.
+  gaeste:()=>gaeste.map(({i,name,x,z})=>({i,name,x,z})),
+  // Ob Person `i` das Gegenüber ist. Ab 6 zählen die Auftraggeber der Questreihen.
+  gegenueber:i=>near===sprecher(i),
   // Gesprächsstand.
   gespraech:()=>({direct,zeile:activeLine}),
   // Zahl der bisherigen Zeichenaufrufe (`render`). Steigt sie, wurde neu gezeichnet.
@@ -173,6 +184,19 @@ window.jettenburg={
       proben:anzahl?[reihe[0],reihe[anzahl-1]].map(({quelle,alter,x,y,z,radius,alpha,abstand})=>({id:quelle.id,alter,x,y,z,radius,alpha,abstand})):[]}},
   // Wie `belebe`, samt Spieluhr und Bewohnern: `s` Sekunden ganze Spielzeit in Schritten von .05 s, ohne Bilder.
   rechne:s=>{for(let k=0;k<s*20;k++){t+=.05;sceneTime+=.05;for(const o of villagers)duty(o,t,.05);belebeDorf(sceneTime,.05)}},
+  // Stand der Questreihen: der gespeicherte Lauf, offene Angebote, laufende Aufträge mit Buchtext und die offenen Orte.
+  reihen:()=>({lauf:structuredClone(reihenlauf),angebote:stage<REIHEN_AB?[]:angebote(reihenlauf),laufende:laufende(reihenlauf).map(id=>({id,stufe:stufeVon(reihenlauf,id),aufgabe:aufgabeVon(reihenlauf,id)})),
+    ziel:reihenZiel()?.name??null,orte:reihenOrte().map(({id,k,name,action,root:{position:p},prop})=>({id,k,name,aktion:action,x:p.x,z:p.z,sichtbar:prop?prop.visible:null}))}),
+  // Zeichnet das obere Drittel des Grasmodells allein vor Magenta und zählt die Bildpunkte: `gras` alle des Modells, `schwarz` davon die fast schwarzen.
+  rispen:()=>{
+    const n=128,ziel=new T.WebGLRenderTarget(n,n),buehne=new T.Scene(),auge=new T.OrthographicCamera(-.25,.25,1.02,.62,0,4),bild=new Uint8Array(4*n*n);
+    buehne.background=new T.Color(0xff00ff);buehne.add(new T.AmbientLight(0xffffff,3));auge.position.z=2;
+    for(const [g,m] of assets.gras){const o=new T.InstancedMesh(g,m,1);o.setMatrixAt(0,new T.Matrix4());o.setColorAt(0,new T.Color(1,1,1));buehne.add(o)}
+    renderer.setRenderTarget(ziel);renderer.render(buehne,auge);renderer.readRenderTargetPixels(ziel,0,0,n,n,bild);renderer.setRenderTarget(null);ziel.dispose();
+    let gras=0,schwarz=0;
+    for(let i=0;i<bild.length;i+=4){if(bild[i]>200&&bild[i+1]<40&&bild[i+2]>200)continue;gras++;if(Math.max(bild[i],bild[i+1],bild[i+2])<6)schwarz++}
+    return {gras,schwarz};
+  },
   // Wie weit der Körper unter dem Rock (Schnitt „leinen“) im Gang höchstens durch den Stoff sticht, in Metern, über acht Phasen und beide Netze.
   rockdurchstoss:()=>{const o=villagers.find(v=>v.gewand==='leinen'),{mesh,puppet}=o.puppe,v=V(),strahl=new T.Raycaster();
     const rock=puppet.children.find(c=>c.isSkinnedMesh&&c!==mesh),lage=(m,i)=>m.getVertexPosition(i,V());let tief=0;
@@ -219,20 +243,28 @@ window.jettenburg={
   stationBereit:()=>!!(near&&near.action&&!near.done),
   // Sichtbarkeit der Werkstücke an den Stationen.
   stationenSichtbar:()=>Object.fromEntries(['minze','becher'].map(g=>[g,errands[STUFEN.findIndex(s=>s.gegenstand===g)].map(o=>o.prop.visible)])),
-  // Ob Statisten angelegt sind.
-  statistik:()=>!!dorfStatistik,
+  // Zahl der Hühner, der Passanten und der spielenden Kinder.
+  statistik:()=>{const alle=dorfStatistik();return {huehner:alle.filter(o=>o[0]==='Huhn').length,passanten:alle.filter(o=>o[0]!=='Huhn').length,kinder:kinderInfo().flatMap(g=>g.kinder).length}},
   // Ob die Spielfigur in einem Hindernis steht.
   steheFest:()=>intersects(player.x,player.z,.285),
   // Stellt die Figur vor eine Person.
   stelleVorPerson:i=>{
     // Die Bewohner gehen umher. Der Standpunkt liegt auf der Seite, die am weitesten von den übrigen entfernt ist.
-    const p=villagers[i].root.position;let bester=null;
+    const p=sprecher(i).root.position;let bester=null;
     for(let k=0;k<8;k++){
       const x=p.x+1.6*Math.cos(k*Math.PI/4),z=p.z+1.6*Math.sin(k*Math.PI/4);
       const frei=Math.min(...villagers.filter(v=>v.i!==i).map(v=>Math.hypot(v.root.position.x-x,v.root.position.z-z)));
       if(!bester||frei>bester.frei)bester={x,z,frei};
     }
     player.x=bester.x;player.z=bester.z;player.pitch=0;player.yaw=Math.atan2(p.x-player.x,player.z-p.z);
+  },
+  // Stellt die Figur vor den offenen Ort `k` des Auftrags `id`, auf freien Boden und mit Blick darauf.
+  stelleVorReihenort:(id,k)=>{
+    const p=reihenOrte().find(o=>o.id===id&&o.k===k).root.position;
+    for(const r of [1.3,1.8,2.4])for(let n=0;n<12;n++){
+      const x=p.x+r*Math.cos(n*pi/6),z=p.z+r*Math.sin(n*pi/6);if(intersects(x,z,.285))continue;
+      player.x=x;player.z=z;player.pitch=-.2;player.yaw=Math.atan2(p.x-x,z-p.z);return
+    }
   },
   // Stellt die Figur vor die nächste offene Station.
   stelleVorStation:()=>{const ziel=errands[stage].find(o=>!o.done).root.position;player.x=ziel.x+.6;player.z=ziel.z+.6},
@@ -251,6 +283,8 @@ window.jettenburg={
   ueberspringe:()=>{hush();endFilm(true)},
   // Setzt die übergebenen Felder der Spielfigur.
   versetze:o=>{for(const k of ['x','z','yaw','pitch'])if(o[k]!==undefined)player[k]=o[k]},
+  // Wählt im Gespräch die Antwort mit der Nummer `n`, ab 0.
+  waehle:n=>waehle(n),
   // Ob der Keil sitzt, dazu die gezählten Anschläge und Nachschläge an Lenes Webstuhl.
   webstuhl:()=>({fest:folgeErreicht(stage,'webstuhl-fest'),anschlaege,nachschlaege}),
   // Lässt die laufende Einstellung bis `sek` weiterlaufen und liest die freie Hand der ersten Person am gezeichneten Skelett:

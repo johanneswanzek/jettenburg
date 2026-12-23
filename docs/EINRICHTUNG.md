@@ -4,7 +4,7 @@ Für den Eigentümer. Was einmal eingerichtet wird, wo es steht und wie man es �
 
 ## 1. Überblick
 
-Claude arbeitet in zwei Rollen mit je einer geplanten Aufgabe: Die **Leitung** plant, prüft und mergt. Die **Umsetzung** baut. Von ihr laufen mehrere Sitzungen gleichzeitig, je Paket eine, vom Bauen bis zum Merge. ChatGPT gestaltet: Es schreibt einmal täglich ausgearbeitete Vorschläge als Issues (E-017). Auch Prüfer laufen gleichzeitig, je Pull Request einer. Nur geplant wird immer von einem einzigen Lauf. Umsetzer und Prüfer halten Paket oder Pull Request mit einem Kommentar dort. Regeln: [ZUSAMMENARBEIT.md](ZUSAMMENARBEIT.md).
+Claude arbeitet in zwei Rollen mit je einer geplanten Aufgabe: Die **Leitung** plant, prüft und mergt. Die **Umsetzung** baut. Von ihr laufen mehrere Sitzungen gleichzeitig, je Paket eine, vom Bauen bis zum Merge. Ihre geplante Aufgabe ruht: Umsetzer startet der Koordinator im Projekt-Chat ([rollen/koordinator.md](rollen/koordinator.md)). ChatGPT gestaltet: Es schreibt einmal täglich ausgearbeitete Vorschläge als Issues (E-017). Auch Prüfer laufen gleichzeitig, je Pull Request einer. Nur geplant wird immer von einem einzigen Lauf. Umsetzer und Prüfer halten Paket oder Pull Request mit einem Kommentar dort. Regeln: [ZUSAMMENARBEIT.md](ZUSAMMENARBEIT.md).
 
 | Baustein | Wo | Eingerichtet von |
 |---|---|---|
@@ -13,17 +13,17 @@ Claude arbeitet in zwei Rollen mit je einer geplanten Aufgabe: Die **Leitung** p
 | Tests im CI | `.github/workflows/ci.yml` | Claude |
 | Issue- und PR-Vorlagen | `.github/` | Claude |
 | Geplante Aufgabe „Jettenburg · Claude-Leitung“ | Claude Code, geplante Aufgaben, Prompt A | Claude |
-| Geplante Aufgabe „Jettenburg · Claude-Umsetzung“ | Claude Code, geplante Aufgaben, Prompt B | Claude |
+| Geplante Aufgabe „Jettenburg · Claude-Umsetzung“ | Claude Code, geplante Aufgaben, Prompt B. **Pausiert seit dem 22.12.2026** | Claude |
 | Geplante Aufgabe von ChatGPT | ChatGPT, täglich um 13:05 Uhr, Abschnitt 3 | **Eigentümer** |
 | Subagenten, Hook, Skills für Claude | `.claude/` | Claude |
 | [Leitstand](https://claude.ai/artifact/Fw5AJ9y5G7xLcXpVBWnrhP): welcher Agent arbeitet woran. Privat, nur für den Eigentümer | Seite im Claude-Projekt. `tools/agent.js` startet nach jedem Befehl `tools/dashboard.js`, das den Stand nach `dashboard/` im Projektordner schreibt | Claude |
 
-**Vorgabe des Eigentümers für die Modelle (21.12.2026, Umsetzung und ChatGPT geändert am 22.12.2026):**
+**Vorgabe des Eigentümers für die Modelle (21.12.2026, ChatGPT geändert am 22.12.2026, Umsetzung am 23.12.2026):**
 
 | Aufgabe | Modell | Aufwand |
 |---|---|---|
 | Claude · Leitung | Fable 5.2 | hoch |
-| Claude · Umsetzung | Sonnet 5.6. Pakete, die `baumeister` nennen, gibt sie an diesen Subagenten (Opus, hoher Aufwand) | mittel |
+| Claude · Umsetzung | Opus oder Sonnet 5.6, je Paket. Die Leitung legt es in der Einstufung fest, der Koordinator startet den Thread damit. Kriterien: [PAKETVORLAGE.md](PAKETVORLAGE.md), „Modell wählen“ | auf Sonnet mittel, auf Opus hoch |
 | ChatGPT · Gestaltung | 6.3 Astra, täglich um 13:05 Uhr | legt der Eigentümer in ChatGPT fest |
 
 Modell und Aufwand werden in der jeweiligen geplanten Aufgabe eingestellt, nicht im Repo. Die Modelle der Subagenten stehen in `.claude/agents/`.
@@ -45,7 +45,7 @@ Zwei geplante Aufgaben mit denselben Einstellungen, nur Name, Modell und Prompt 
 
 **So greifen die Läufe ineinander.**
 
-Seit dem 22.12.2026 ruht „Jettenburg · Claude-Umsetzung“ (`parallel.anstoss: false`, Abschnitt 4). Umsetzer startet der Projekt-Chat, nach jedem Merge einen. Das Folgende zum Anstoßen von Umsetzern gilt, wenn die Aufgabe wieder läuft.
+Seit dem 22.12.2026 ruht „Jettenburg · Claude-Umsetzung“ (`parallel.anstoss: false`, Abschnitt 4). Umsetzer startet der Koordinator, je Vorhaben oder Paket einen Thread. Das Folgende zum Anstoßen von Umsetzern gilt, wenn die Aufgabe wieder läuft.
 
 - **Umsetzung:** ein Vorgang je Sitzung, bis zum Merge. Gleich nach dem Start stößt jeder Umsetzer den nächsten an, solange ein Platz und ein passendes Paket frei sind. Ist der Pull Request gegengelesen und angemeldet, stößt er die Leitung an, wenn `pr anmelden` es sagt, und wieder einen Umsetzer, denn sein Platz ist jetzt frei. Dann wartet er in derselben Sitzung auf das Urteil und setzt Befunde selbst um.
 - **Leitung:** Jeder Lauf bekommt entweder einen PR zur Prüfung oder die Planung. Höchstens `parallel.pruefer` prüfen gleichzeitig, jeder mehrere PRs nacheinander in derselben Sitzung. Er mergt bei Freigabe ohne Wartezeit (E-016) und gibt Mängel an die Sitzung des Umsetzers zurück. Geplant wird immer nur von einem Lauf. Am Ende stößt jeder an, was `lauf ende` nennt.
@@ -132,10 +132,15 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 | `pruefer` | Claude | Diese KI prüft und mergt alle Pull Requests, auch ihre eigenen (E-014, E-016). Eine Wartezeit gibt es nicht. |
 | `logbuchIssue` | 208 | Hierher schreibt `notiz` ohne `--zu`. |
 | `wipLimit` | 25 | Höchstzahl eigener offener PRs und begonnener Pakete zusammen, auch der wartenden. Darüber wird nur geprüft, nachgebessert und geplant. |
-| `parallel.anstoss` | `false` | Entscheidung des Eigentümers vom 22.12.2026: „Jettenburg · Claude-Umsetzung“ ruht, weil ihre Läufe im Projekt mit Opus statt mit dem eingestellten Sonnet starteten. Neue Umsetzer startet der Projekt-Chat auf Sonnet 5.6. `true`: Jeder Lauf nennt wieder, wann ein Umsetzer anzustoßen ist. |
+| `parallel.anstoss` | `false` | Entscheidung des Eigentümers vom 22.12.2026: „Jettenburg · Claude-Umsetzung“ ruht, weil ihre Läufe im Projekt mit Opus statt mit dem eingestellten Sonnet starteten. Neue Umsetzer startet der Koordinator auf dem Modell, das im Paket steht. `true`: Jeder Lauf nennt wieder, wann ein Umsetzer anzustoßen ist. |
 | `parallel.umsetzer` | 12 | Gemessen am 22.12.2026: Das Konto trägt rund 20 Sitzungen gleichzeitig, weitere bekommen keine Cloud-Umgebung. Der Rest bleibt für Prüfer, Planer und Threads des Eigentümers. Bei so vielen bauenden Umsetzern beginnt keiner ein neues Paket. Wer auf das Urteil wartet, zählt nicht. |
 | `parallel.pruefer` | 4 | So viele Läufe der Leitung prüfen höchstens gleichzeitig. Am 22.12.2026 startete jede Anmeldung einen eigenen: 11 zugleich, die meisten ohne Cloud-Umgebung. Sind alle belegt, stößt `pr anmelden` niemanden an, und wer fertig ist, nimmt den nächsten PR. Starten mehrere im selben Augenblick, können es kurz mehr sein. |
 | `parallel.antwortMinuten` | 60 | So lange darf ein PR mit Änderungswünschen oder rotem CI ohne Lebenszeichen seines Umsetzers liegen. Danach übernimmt ein anderer. |
+| `parallel.straenge` | 5 | Richtwert für gleichzeitige große Pakete. Nur bis dahin fordert das Lagebild die Leitung auf, weitere Ideen auszuarbeiten. |
+| `parallel.entwurfStunden` | 24 | So lange hält ein Entwurf sein Paket ohne Puls, gerechnet ab der letzten Bewegung. Große Pakete dauern Tage, keine Sitzung hält so lange den Puls. |
+| `einstufung.umfang` | 3 Quests, 15 Objekte, 5 Figuren, 8 Animationen, 4 Musikstücke, 15 Klänge, 40 Sprechzeilen, 1 Schauplatz, 1 Spielsystem | Mindestumfang eines Spielpakets, eines davon genügt (Vorgabe des Eigentümers, 23.12.2026). Darunter lässt sich kein Paket freigeben. |
+| `einstufung.punkteJeArt` | spiel 8, technik 5, sammel 5, dringend 3 | So viele Punkte hat die Abnahme je Art mindestens. |
+| `einstufung.sammelFehler` | 5 | So viele kleine Fehler bündelt ein Sammelpaket mindestens. |
 | `parallel.dateischutz` | `false` | Vorgabe des Eigentümers vom 22.12.2026: Gleiche Dateien sind kein Grund zu warten, Konflikte löst der Umsetzer in seinem PR. `true` verhindert wieder, dass zwei Pakete mit gleichen Dateien gleichzeitig gebaut werden. |
 | `parallel.sammelstellen` | `index.html`, `src/spiel.js`, `src/schnittstelle.js` und andere | Dateien, in die fast jedes Paket eine Zeile einträgt. Nur mit `parallel.dateischutz`: Sie verhindern nicht, dass zwei Pakete gleichzeitig gebaut werden. |
 | `vorratJeKi` | Claude 3, ChatGPT 0 | So viele bereite Pakete sollen je KI vorliegen. Sonst wird geplant. ChatGPT braucht keine (E-017). |
@@ -150,7 +155,7 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 | `betrieb.frageStunden` | 48 | Eine Frage an den Eigentümer, die älter ist, gilt als auffällig. |
 | `betrieb.stillstandStunden` | 6 | Liegt Arbeit für eine Rolle bereit und hatte sie länger keinen Puls, meldet der Block BETRIEB Stillstand. |
 | `ciPruefungen` | `Tests`, `Browser-Tests (1/5)` bis `Browser-Tests (5/5)` | Namen der CI-Prüfungen. Alle müssen gelaufen und grün sein. Sie stehen auch in `.github/workflows/ci.yml`. |
-| `risikoPfade` | CI, Werkzeug und seine Konfiguration, `package.json`, Regeldokumente, Hook, Gegenleser, `CNAME` | PRs, die diese Dateien ändern, sind immer `risiko:hoch`: Die Leitung prüft sie besonders genau. Dasselbe gilt, wenn ein PR Testdateien löscht. |
+| `risikoPfade` | Spielstand, Kollision, `vendor/`, CI, Werkzeug und seine Konfiguration, `package.json`, Regeldokumente, Hook, Subagenten, `CNAME` | PRs, die diese Dateien ändern, sind immer `risiko:hoch` und bekommen die volle Prüfung mit Gegenlesung, auch wenn das Paket Risiko normal nennt. Dasselbe gilt, wenn ein PR Testdateien löscht. |
 
 ## 5. Steuern
 
@@ -162,7 +167,8 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 | Etwas hat Vorrang | Issue anlegen. Eigentümer-Issues stehen automatisch oben. Zusätzlich `prio:1`. |
 | Einen Pull Request von Claude anhalten | Kommentar im PR. Er wird nicht gemergt, bevor deine Nachricht beantwortet ist. Weil ohne Wartezeit gemergt wird, bleibt dafür nur wenig Zeit. Sicherer ist das Label `pause` oder ein Revert danach. |
 | Ein Paket soll liegen bleiben | Label `blockiert` setzen, Grund als Kommentar. |
-| Mehr oder weniger Tempo | `parallel.umsetzer` anpassen, das ist der wichtigste Regler, dazu `wipLimit`. Mehr Umsetzer helfen nur, solange genug Pakete verschiedene Dateien ändern. |
+| Mehr oder weniger Tempo | Dem Koordinator sagen, wie viele Stränge gleichzeitig laufen sollen. Richtwert sind drei bis fünf große. `parallel.umsetzer` und `wipLimit` sind nur die Obergrenzen im Werkzeug. |
+| Größere oder kleinere Pakete | `einstufung.umfang` anpassen. |
 | Benachrichtigungen | Claude meldet sich per Push nur, wenn du etwas entscheiden oder tun musst (letzter Schritt in den Prompts A und B). GitHub selbst meldet dir Beiträge der KIs nicht, weil sie über dein Konto schreiben. |
 
 ## 6. GitHub-Einstellungen (optional)
@@ -177,7 +183,7 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 |---|---|
 | Claude-Läufe enden nach Sekunden ohne Spur im Repo | In der geplanten Aufgabe fehlt das Repo. Abschnitt 2, „Einmal von Hand“. |
 | Lange kein Lauf | Kontingent leer oder Aufgabe deaktiviert. [#1](https://github.com/johanneswanzek/jettenburg/issues/1) zeigt den letzten Puls der Leitung, [#42](https://github.com/johanneswanzek/jettenburg/issues/42) Beginn oder Ende des letzten Umsetzers. Wer gerade baut, steht als Kommentar an den begonnenen Paketen. [#2](https://github.com/johanneswanzek/jettenburg/issues/2) und [#43](https://github.com/johanneswanzek/jettenburg/issues/43) von ChatGPT ruhen. |
-| Pakete liegen bereit, aber nichts wird umgesetzt | Die Umsetzungs-Aufgabe läuft nicht. Der Block BETRIEB im Lagebild der Leitung meldet das als Stillstand. Aufgabe prüfen (Repo, Modell, aktiviert). |
+| Pakete liegen bereit, aber nichts wird umgesetzt | Der Koordinator hat keinen Umsetzer gestartet, oder das Konto trägt keine weitere Sitzung. Im Projekt-Chat nachfragen. Der Block BETRIEB meldet es als Stillstand. |
 | Pull Requests warten lange auf Merge | Die Leitungs-Aufgabe von Claude läuft nicht. Auch das meldet der Block BETRIEB. |
 | Status zeigt `aktiv`, aber nichts geschieht | Abgebrochener Lauf. Die Sperre verfällt von selbst 45 Minuten nach dem letzten Puls, spätestens nach knapp drei Stunden, falls die Wache im Hintergrund weiterlebt. Sofort lösen: in der Zeile „Zustand“ `frei` eintragen, bei der Planung in Issue #1, bei einem Prüfer in seinem Kommentar am Pull Request, bei einem Umsetzer in seinem Kommentar am Paket. |
 | CI auf `main` rot | Der nächste Lauf repariert das zuerst. Schneller: den letzten Merge per „Revert“ zurücknehmen. |

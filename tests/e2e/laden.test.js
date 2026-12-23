@@ -7,7 +7,7 @@ const path = require('node:path');
 const { oeffneSpiel } = require('./harness.js');
 
 const wurzel = path.resolve(__dirname, '../..');
-const STIMME = /assets\/audio\/v\d+\.mp3$/;
+const STIMME = /assets\/audio\/(v\d+|r-[\w-]+)\.mp3$/;
 
 let spiel;
 const angefragt = new Set();
@@ -45,7 +45,9 @@ test('Dorf lässt sich betreten und die Schleife läuft', async () => {
   assert.equal(z.stage, 0);
   assert.match(z.aufgabe, /Agnes/, 'erstes Ziel nennt Agnes');
   assert.equal(await page.evaluate(() => jettenburg.personen().length), 6);
-  assert.ok(await page.evaluate(() => jettenburg.statistik()), 'Statisten sind angelegt');
+  const { huehner, passanten, kinder } = await page.evaluate(() => jettenburg.statistik());
+  assert.deepEqual({ huehner, kinder }, { huehner: 7, kinder: 4 });
+  assert.ok(passanten >= 20, 'nur ' + passanten + ' Passanten');
 });
 
 test('Stimmen laden erst bei Bedarf', async () => {
@@ -312,6 +314,20 @@ test('Kirchhecke steht frei vor dem Sockel, das übrige Dorf bleibt gleich', asy
   assert.deepEqual(protokoll.fehler, []);
 });
 
+test('Laufspuren: Jede verputzte Wand kennt ihre Oberkante', async () => {
+  const { waende, tiefer, giebel } = await spiel.page.evaluate(() => {
+    let waende = 0, tiefer = 0;
+    for (const m of bauteile) if (m.material.customProgramCacheKey() === 'siedlung_putz') {
+      const p = m.geometry.attributes.position, o = m.geometry.attributes.oben;
+      for (let i = 0; i < p.count; i++) { waende++; if (o.getX(i) < p.getY(i) - .001 || o.getX(i) > p.getY(i) + 15) tiefer++; }
+    }
+    return { waende, tiefer, giebel: [...gableGeo.attributes.giebelform.array].every(w => w === 1) };
+  });
+  assert.ok(waende > 1000, 'Ecken verputzter Wände: ' + waende);
+  assert.equal(tiefer, 0, 'jede Oberkante liegt über der Wand und höchstens 15 m darüber (99 hieße: keine Spuren)');
+  assert.ok(giebel, 'der Giebel ist als schräge Oberkante gekennzeichnet');
+});
+
 test('Sträucher: Zweige wachsen vom Fuß nach außen', async () => {
   const s = await spiel.page.evaluate(() => jettenburg.strauch());
   assert.equal(s.zweige, 42, 'Zweige am Strauch hinter der Kirche');
@@ -407,6 +423,13 @@ test('Wiesenblumen: drei Arten, jede mit Stiel bis zum Boden', async () => {
   }
   assert.ok(b.fuss < .001, 'ein Stiel endet ' + b.fuss.toFixed(3) + ' m neben dem Boden');
   assert.ok(b.tief >= .089 && b.hoch <= .85, 'Höhen von ' + b.tief + ' bis ' + b.hoch + ' m');
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});
+
+test('Gräser: Rispen sind ausgeschnitten, kein schwarzer Kartengrund', async () => {
+  const b = await spiel.page.evaluate(() => jettenburg.rispen());
+  assert.ok(b.gras > 60, 'nur ' + b.gras + ' Bildpunkte Gras');
+  assert.ok(b.schwarz <= b.gras * .02, b.schwarz + ' von ' + b.gras + ' Bildpunkten sind schwarz');
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
 

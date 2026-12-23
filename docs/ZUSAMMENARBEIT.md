@@ -6,10 +6,12 @@ Das Regelwerk. Kurzfassung und Auftrag stehen in [AGENTS.md](../AGENTS.md). Umge
 
 - **GitHub ist das Gedächtnis.** Jeder Lauf beginnt ohne Vorwissen. Was nicht in einem Issue, einem PR oder in den Entscheidungen steht, existiert nicht.
 - **Arbeitspakete sind Issues.** Wer was übernimmt, zeigen Labels.
-- **Zwei Rollen.** Die `leitung` plant, prüft und mergt. Die `umsetzung` baut. Jede hat ihre eigene geplante Aufgabe ([EINRICHTUNG.md](EINRICHTUNG.md)).
+- **Zwei Rollen und ein Koordinator.** Die `leitung` plant, prüft und mergt, sie hat eine geplante Aufgabe ([EINRICHTUNG.md](EINRICHTUNG.md)). Die `umsetzung` baut. Umsetzer startet der Koordinator im Projekt-Chat, je Paket einen Thread, und wählt das Modell ([rollen/koordinator.md](rollen/koordinator.md)).
+- **Wenige große Vorhaben** (Vorgabe des Eigentümers, 23.12.2026). Jedes Paket hat einen Mindestumfang und hebt einen Bereich des [AAA-Maßstabs](AAA.md). Kleinkram wird gebündelt.
 - **Jeder PR wird sofort geprüft.** Ist er angemeldet, stößt die Umsetzung die Leitung an, außer es prüfen schon genug (Abschnitt 2). Die prüft ihn unabhängig und mergt ihn bei Freigabe ohne Wartezeit (E-016).
 - **ChatGPT gestaltet, Claude baut** (E-017). ChatGPT sieht sich einmal täglich das ganze Spiel an und schreibt ausgearbeitete Vorschläge als Issues. Claude bewertet, verbessert, priorisiert und setzt sie um und bringt eigene Ideen ein. ChatGPT programmiert, prüft und mergt nicht.
-- **Verwaltung nur, wo sie nötig ist.** Neue Regeln, Sperren und Werkzeuge entstehen nur, wenn etwas die Arbeit wirklich blockiert.
+- **Verwaltung nur, wo sie nötig ist.** Neue Regeln, Sperren und Werkzeuge entstehen nur, wenn etwas die Arbeit wirklich blockiert. Bis zum 6.1.2027 ruht das Werkzeug ganz, außer für #350, #351 und Fehler, die blockieren.
+- **Regeln stehen im Repo.** Das Projektgedächtnis verweist nur darauf.
 
 | Rolle | Aufgaben | Darf nicht |
 |---|---|---|
@@ -24,14 +26,15 @@ Das Werkzeug lehnt Befehle der anderen Rolle ab. Die Rolle kommt aus `--rolle le
 - **Planen.** Gibt es keinen solchen PR, prüfen schon genug oder wartet der Eigentümer auf Antwort, nimmt der Lauf die Sperre der Planung (Status-Issue #1). Es plant höchstens einer, sonst entstünden Antworten, Pakete und Entscheidungen doppelt. Er prüft keine PRs.
 - Ist beides vergeben, endet der Lauf mit Exit 3.
 
-**Puls.** Sperre und Ansprüche gelten bis `lauf ende`, dazwischen hält sie der Puls. Ihn schreibt eine Wache im Hintergrund, die `lauf start` und `lauf puls` starten. Der Hook in `.claude/settings.json` hilft nur, wenn die Sitzung im Repo selbst startet. Nach 45 Minuten ohne Puls darf der nächste Lauf übernehmen. Exit 3 (belegt oder verloren) und Exit 4 (Pause) heißen: Arbeit sichern, aufhören. Zwei Sitzungen im selben Klon brauchen je ein eigenes `JETTENBURG_LAUF` und `JETTENBURG_ROLLE`.
+**Puls.** Sperre und Ansprüche gelten bis `lauf ende`, dazwischen hält sie der Puls. Ihn schreibt eine Wache im Hintergrund, die `lauf start` und `lauf puls` starten. Der Hook in `.claude/settings.json` hilft nur, wenn die Sitzung im Repo selbst startet. Nach 45 Minuten ohne Puls darf der nächste Lauf übernehmen, außer ein Entwurf hält das Paket (unten). Exit 3 (belegt oder verloren) und Exit 4 (Pause) heißen: Arbeit sichern, aufhören. Zwei Sitzungen im selben Klon brauchen je ein eigenes `JETTENBURG_LAUF` und `JETTENBURG_ROLLE`.
 
 **Mehrere Umsetzer.** Ein Umsetzer, ein Vorgang, eine Sitzung: Er baut das Paket, wartet auf das Urteil, bessert nach und bleibt zuständig bis zum Merge.
 
 - **Anspruch.** `lauf start --rolle umsetzung` wählt den nächsten freien Vorgang und hält ihn mit einem eigenen Kommentar am Paket (bei einem PR ohne Paket dort, bei rotem `main` am Status-Issue #42). Starten mehrere gleichzeitig, gilt der frühere Kommentar, die anderen bekommen den nächsten Vorgang.
 - **Höchstens 12 bauen gleichzeitig** (`parallel.umsetzer`). Das Konto trägt rund 20 Sitzungen zugleich, Prüfer und Planer brauchen auch Platz. Neue Umsetzer startet der Projekt-Chat, nach jedem Merge einen (`parallel.anstoss: false`). Umsetzer, Prüfer und Planer stoßen dann keine an. Wer auf das Urteil wartet, belegt keinen Platz. Nacharbeit und die Reparatur von `main` warten auf keinen Platz, dann arbeiten kurz auch mehr. Für alles Offene zusammen gilt die WIP-Grenze.
 - **Gleiche Dateien sind kein Grund zu warten** (Vorgabe des Eigentümers, 22.12.2026). Reserviert ist nur das Paket. Ändert ein anderer PR dieselbe Datei, löst der Umsetzer den Konflikt beim Einmischen von `main` und prüft danach, dass auch die Änderung des anderen noch wirkt. Mit `parallel.dateischutz` lässt sich der frühere Schutz wieder einschalten.
-- **Übernahme.** Wer baut und 45 Minuten keinen Puls schreibt, verliert den Vorgang. Wer wartet, verliert ihn, wenn sein PR 60 Minuten lang Änderungswünsche oder rotes CI hat, ohne dass er sich meldet. Der nächste Umsetzer setzt die Arbeit fort. PRs von Sitzungen außerhalb der geplanten Läufe tragen keinen Anspruch. Ein Umsetzer greift sie erst auf, wenn sie 60 Minuten unbewegt sind oder die Leitung Änderungen verlangt.
+- **Große Pakete über mehrere Tage.** Der Umsetzer pusht früh und öffnet den PR gleich als Entwurf. Solange er Entwurf ist, gehört ihm das Paket noch 24 Stunden nach dem letzten Puls oder der letzten Bewegung am PR (`parallel.entwurfStunden`), auch mit rotem CI. Für die Reparatur von `main` gilt das nicht. Ohne Puls belegt er dabei keinen Platz. Kommt er zurück, beginnt er mit `lauf puls --paket N`. Geht die Arbeit an einen anderen Thread, gibt er sie mit `lauf ende` frei. Er mischt `main` mindestens täglich ein. Bleibt der PR länger als 24 Stunden still, darf ein anderer übernehmen.
+- **Übernahme.** Wer baut und 45 Minuten keinen Puls schreibt, verliert den Vorgang. Wer wartet, verliert ihn, wenn sein PR 60 Minuten lang Änderungswünsche oder rotes CI hat, ohne dass er sich meldet. Der nächste Umsetzer setzt die Arbeit fort. PRs von Sitzungen außerhalb der geplanten Läufe tragen keinen Anspruch. Ein Umsetzer greift sie erst auf, wenn sie 60 Minuten (als Entwurf 24 Stunden) unbewegt sind oder die Leitung Änderungen verlangt.
 
 ## 2. Ein Lauf
 
@@ -43,7 +46,7 @@ Das Werkzeug lehnt Befehle der anderen Rolle ab. Die Rolle kommt aus `--rolle le
 2. Eigentümer beantworten und sein Feedback als Paket ausarbeiten (Abschnitt 6).
 3. Nennt das Lagebild einen PR ohne Prüfer: „Jettenburg · Claude-Leitung“ einmal anstoßen, nicht selbst prüfen.
 4. Vorschläge von ChatGPT bewerten (Abschnitt 3).
-5. Unfertige Pakete ausarbeiten, Vorrat auffüllen (Abschnitt 3). Bleiben Plätze der Umsetzer leer, weitere Pakete ausarbeiten.
+5. Unfertige Pakete ausarbeiten, Vorrat auffüllen (Abschnitt 3). Lieber ein großes Paket reif machen als mehrere kleine.
 6. Standortbestimmung und Zielrevision, wenn sie fällig sind (Abschnitt 8).
 
 **Umsetzung**, je Lauf genau ein Vorgang. Das Werkzeug vergibt ihn beim Start in dieser Reihenfolge, ohne das, was andere Umsetzer halten:
@@ -59,23 +62,24 @@ Setzt sie einen bestehenden Zweig fort, mischt sie als Erstes `origin/main` ein.
 
 **Pause.** Solange ein offenes Issue das Label `pause` trägt, wird nichts geändert. Steht dort „UNBEKANNT“, ließ sich die Liste nicht vollständig lesen: Lagebild neu laden, vorher nichts ändern.
 
-**So greifen die Läufe ineinander.** Alle Plätze sollen belegt sein. Deshalb stößt jeder Umsetzer gleich nach `lauf start`, noch vor dem Bauen, den nächsten an, solange das Werkzeug einen freien Vorgang nennt. Wer mit `--paket N` gestartet ist, zieht niemanden nach. Dasselbe gilt nach `pr anmelden`, denn dann wird sein Platz frei. Vorher stößt er dort die Leitung an, damit der PR sofort seinen Prüfer bekommt, außer es prüfen schon `parallel.pruefer`. Dann nimmt ihn der nächste, der fertig wird. So warten nicht mehr Läufe auf eine Cloud-Umgebung, als das Konto trägt. Nach dem Merge oder dem Planen nennt `lauf ende` der Leitung, ob wieder etwas frei ist oder Planung ansteht. Immer genau ein Anstoß, die Kette füllt den Rest. Findet ein Anstoß nichts, endet er sofort. Der stündliche Takt fängt alles Übrige auf.
+**So greifen die Läufe ineinander.** Seit dem 22.12.2026 startet der Koordinator die Umsetzer (`parallel.anstoss: false`), das Werkzeug nennt dann keine zum Anstoßen. Wird die geplante Aufgabe wieder eingeschaltet, gilt: Alle Plätze sollen belegt sein. Deshalb stößt jeder Umsetzer gleich nach `lauf start`, noch vor dem Bauen, den nächsten an, solange das Werkzeug einen freien Vorgang nennt. Wer mit `--paket N` gestartet ist, zieht niemanden nach. Dasselbe gilt nach `pr anmelden`, denn dann wird sein Platz frei. Vorher stößt er dort die Leitung an, damit der PR sofort seinen Prüfer bekommt, außer es prüfen schon `parallel.pruefer`. Dann nimmt ihn der nächste, der fertig wird. So warten nicht mehr Läufe auf eine Cloud-Umgebung, als das Konto trägt. Nach dem Merge oder dem Planen nennt `lauf ende` der Leitung, ob wieder etwas frei ist oder Planung ansteht. Immer genau ein Anstoß, die Kette füllt den Rest. Findet ein Anstoß nichts, endet er sofort. Der stündliche Takt fängt alles Übrige auf.
 
 ## 3. Arbeitspakete
 
-Ein Paket ist **bereit**, wenn es ein Modell mittlerer Größe ohne Rückfrage umsetzen kann. Wer umsetzt, kennt nur den Text des Pakets. Vorlage und Maßstab: [PAKETVORLAGE.md](PAKETVORLAGE.md).
+Ein Paket ist **bereit**, wenn es das Modell aus seiner Einstufung ohne Rückfrage umsetzen kann. Wer umsetzt, kennt nur den Text des Pakets. Vorlage und Maßstab: [PAKETVORLAGE.md](PAKETVORLAGE.md).
 
 | Abschnitt | Inhalt |
 |---|---|
+| Einstufung | Tabelle mit Art, Vorhaben, Umfang, Wirkung, Modell und Risiko. Pflicht für jede Freigabe seit dem 23.12.2026 |
 | Ziel | Was ist danach anders, wem nützt es, welches Ziel aus `docs/ZIELE.md` bedient es |
 | Ausgangslage | Was heute geschieht. Fundstellen mit Datei und Funktion, nachgesehen, nicht vermutet |
 | Umsetzung | Schritte in Reihenfolge, je Schritt die Datei, dazu die Vorgaben, die hier gelten |
 | Abnahme | Prüfbare Liste. Jeder Punkt lässt sich mit Ja oder Nein beantworten |
 | Tests | Welche Tests entstehen, wo sie liegen, welche Befehle grün sein müssen |
 | Nicht Teil des Pakets | Abgrenzung. Folgearbeit bekommt ein eigenes Paket |
-| Umsetzer | `umsetzer` oder `baumeister`, mit einem Satz Begründung. `umsetzer` heißt: der Umsetzungs-Lauf von Claude setzt selbst um. `baumeister`: der Umsetzungs-Lauf von Claude gibt das Paket an seinen Subagenten für schwere Pakete |
+| Umsetzer | `umsetzer` oder `baumeister`, mit einem Satz Begründung. `umsetzer` heißt: die Sitzung setzt selbst um. `baumeister`: eine Sitzung auf Sonnet gibt schwere Teile an diesen Subagenten auf Opus. Eine Sitzung auf Opus baut immer selbst |
 
-Ein Paket ergibt einen Pull Request und passt in einen Lauf. Größeres wird geteilt. Unfertiges und Vorschläge tragen `idee`.
+Ein Paket ergibt einen Pull Request. Es hat einen Mindestumfang und darf mehrere Tage dauern. Unfertiges und Vorschläge tragen `idee`.
 
 | Label | Bedeutung |
 |---|---|
@@ -83,15 +87,19 @@ Ein Paket ergibt einen Pull Request und passt in einen Lauf. Größeres wird get
 | `ki:claude` · `ki:chatgpt` | Wer es übernimmt. Ohne dieses Label ist es frei und gehört zum Vorrat von Claude. |
 | `prio:1` · `prio:2` · `prio:3` | Reihenfolge |
 | `bereich:quest` · `grafik` · `audio` · `technik` · `test` · `harness` | Thema. `harness` meint die Arbeitsweise selbst. |
+| `vorhaben:unterbau` · `musterszene` · `figuren` · `inhalt` · `leben` · `klang` · `spielgefuehl` · `feinschliff` | Wofür das Paket arbeitet ([ZIELE.md](ZIELE.md)). Folgt aus der Einstufung |
+| `modell:opus` · `modell:sonnet` | Worauf der Koordinator das Paket startet. Folgt aus der Einstufung |
 | `eigentuemer` | Vom Eigentümer eingereicht. Vorrang. |
 | `frage-an-eigentuemer` | Die KIs brauchen eine Entscheidung. |
-| `review:<ki>` · `aenderungen` · `risiko:hoch` | Zustand eines PRs (Abschnitt 5) |
+| `review:<ki>` · `aenderungen` · `pruefung:kurz` · `risiko:hoch` | Zustand eines PRs (Abschnitt 5). `risiko:hoch` steht auch am Paket |
 | `pause` | Not-Aus |
 | `ki-status` · `logbuch` · `extern` | Vom Werkzeug gesetzt |
 
 Regeln:
 
 - **Mindestmaß.** `paket neu`, `paket ausarbeiten` und die Übernahme lehnen einen Text ab, der dem Paket-Standard nicht genügt, und nennen die Lücken (`paketStandard` in `tools/agent.config.json`).
+- **Keine kleinen Pakete.** Ein Spielpaket bringt mindestens eine vollständige Questreihe (3 Quests), 15 Objekte, 5 Figuren, 8 Animationen, 4 Musikstücke, 15 Klänge, 40 Sprechzeilen, einen ganzen Schauplatz oder ein ganzes Spielsystem und hebt einen Bereich aus [AAA.md](AAA.md). Technikpakete nennen das Vorhaben, das sie freischalten. Kleine Fehler werden zu mindestens fünft gebündelt. Einzeln geht nur ein dringender Fehler, der Spieler behindert oder die Arbeit blockiert. Das Werkzeug lehnt alles andere beim Freigeben ab. Was vorher freigegeben war, wird fertig.
+- **Modell und Risiko** legt die Leitung im Paket fest. Kriterien: [PAKETVORLAGE.md](PAKETVORLAGE.md), „Einstufung“.
 - **Reif für bereit.** Die Leitung gibt ein Paket erst frei, wenn die Fragen aus [PAKETVORLAGE.md](PAKETVORLAGE.md), „Reif für bereit“, am heutigen `main` beantwortet sind und die Probelesung nichts offen lässt. Das Werkzeug verlangt dafür eine Zeile „Geprüft: …“ und je Punkt der Abnahme einen Beleg. Bereits freigegebene Pakete bleiben startbar.
 - **Wortlaut des Eigentümers.** Beim Ausarbeiten bleibt sein Text als Zitat unter `## Wortlaut des Eigentümers` erhalten. Das Werkzeug sorgt dafür. Issues fremder Konten werden nicht überschrieben.
 - **Vorschläge von ChatGPT** kommen als Issue mit `idee` und `ki:claude`. Das Lagebild nennt der Leitung jeden, bis sie dort geschrieben hat. Sie prüft die Fundstellen im Code, verbessert den Text, setzt die Priorität und macht ihn mit `paket ausarbeiten N --datei paket.md --bereit` zum Paket. Kern und Gestaltungsvorgaben bleiben erhalten. Zurückstellen und Ablehnen begründet sie mit `notiz "Bewertung" --zu N --text "…"`. Ein Nachtrag von ChatGPT legt den Vorschlag erneut vor. Ohne Bewertung wird kein Vorschlag umgesetzt.
@@ -101,7 +109,8 @@ Regeln:
 - **WIP-Grenze.** Höchstens 25 eigene offene PRs und begonnene Pakete zusammen. Danach beginnt die Umsetzung nichts Neues.
 - **Vorrat.** Für Claude liegen möglichst 3 Pakete bereit.
 - **Spiel vor Harness.** Ein Paket mit `bereich:harness` entsteht nur, wenn etwas die Arbeit wirklich blockiert oder ein Fehler sich wiederholt.
-- **Realismus.** Solange eine Referenzansicht ein Merkmal der Prüfliste auf Stufe 0 oder 1 hat, hebt mindestens jedes zweite neue Paket den Realismus-Stand ([GRAFIK.md](GRAFIK.md)).
+- **Realismus.** Ein Grafik-Paket nennt Ansicht, Merkmal und Zielstufe der Prüfliste und hebt sie auch wirklich. Die Stufe vergibt der `bildrichter`, nicht wer baut ([GRAFIK.md](GRAFIK.md)).
+- **Vorhaben.** Jedes neue Paket gehört zu einem Vorhaben aus [ZIELE.md](ZIELE.md) oder zum Feinschliff. Eine Idee ohne Einstufung bekommt das Label mit `paket neu … --idee --vorhaben musterszene`.
 
 ## 4. Zweige, Commits, Pull Requests
 
@@ -109,19 +118,30 @@ Regeln:
 - Commits: kurzer englischer Betreff im Imperativ.
 - PR-Beschreibung auf Deutsch nach der Vorlage, mit `Closes #N`. Bei Grafik: die Befehle für Vorher und Nachher in voller Qualität und die Stufe je betroffenem Merkmal vorher und nachher.
 - Vor dem Anmelden: `npm test` und `npm run test:e2e` grün, aktuelles `main` eingemischt.
+- Einen fertigen PR zurückhalten: Label `blockiert` am PR und den Grund als Kommentar. Dann bietet ihn das Werkzeug niemandem an, und er lässt sich weder anmelden noch mergen. Ein Entwurf allein hält nur 24 Stunden, danach stellt ihn ein anderer Umsetzer fertig.
 - `docs/ENTSCHEIDUNGEN.md` wird nie in Arbeits-PRs angefasst. `KOMMUNIKATION.md` ist ein abgeschlossenes Archiv.
 - Lässt sich der Zweig eines früheren Laufs nicht pushen: Stand in den eigenen Zweig übernehmen, neuen PR öffnen, alten mit Verweis schließen.
 
 ## 5. Review und Merge
 
+**Zwei Prüfungen.** Jeder PR bekommt ein Review der Leitung. Wie streng es ist, folgt aus dem Risiko im Paket (Vorgabe des Eigentümers, 23.12.2026). Die Anmeldung legt es fest und sagt es an.
+
+| | Kurz (`pruefung:kurz`) | Voll |
+|---|---|---|
+| Wann | Jedes Paket des PRs ist offen, `bereit` oder `in-arbeit`, trägt Risiko `normal` und kein `risiko:hoch`, und kein riskanter Pfad ist berührt | Risiko `hoch`, ein Pfad aus `risikoPfade` (Spielstand, Werkzeug, Regeln, CI, Auslieferung), gelöschte Tests, kein Paket oder ein Paket ohne Einstufung |
+| Leitung | Diff lesen, Abnahme Punkt für Punkt an den Belegen im PR und am grünen CI. Keine eigenen Testläufe. Bei Grafik das Urteil des `bildrichter` ansehen | Alles aus der Liste unten |
+| Gegenlesung | nein | ja, für den aktuellen Commit |
+
+`pr mergen` rechnet die Prüfungsart neu. Kommt nach der Anmeldung ein riskanter Pfad dazu oder wird das Paket hochgestuft, gilt die volle Prüfung. Sieht die Leitung beim kurzen Lesen ein Risiko, setzt sie `risiko:hoch`.
+
 **Ablauf**
 
-1. Umsetzung: PR öffnen. Ein unabhängiger Subagent mit frischem Kontext (`gegenleser`) liest den gepushten Commit. Mängel beheben, Befund festhalten: `pr gegenlesung N --stand <Commit> --text "…"`. Erst danach `pr anmelden N`, sonst könnte die Leitung mergen, während die Gegenlesung noch läuft. Dann die Leitung anstoßen, wenn `pr anmelden` es nennt, und auf das Urteil warten (Abschnitt 2).
+1. Umsetzung: PR öffnen. Bei voller Prüfung: Ein unabhängiger Subagent mit frischem Kontext (`gegenleser`) liest den gepushten Commit. Mängel beheben, Befund festhalten: `pr gegenlesung N --stand <Commit> --text "…"`. Erst danach `pr anmelden N`, sonst könnte die Leitung mergen, während die Gegenlesung noch läuft. Dann die Leitung anstoßen, wenn `pr anmelden` es nennt, und auf das Urteil warten (Abschnitt 2).
 2. Leitung: PR selbst prüfen (Liste unten). Die Gegenlesung ersetzt diese Prüfung nicht.
 3. Gut: `pr urteil N --freigabe --stand <Commit> --text "…"`, dann `pr mergen N --warten`. Läuft das CI noch, wartet der Befehl bis zu 9 Minuten (Zeitlimit des Aufrufs auf 10 Minuten setzen). Danach einfach wiederholen. In einem Lauf der Umsetzung lehnt das Werkzeug Urteil und Merge ab, auch mit `--rolle leitung`.
-4. Mängel: `pr urteil N --aenderungen --text "…"`. Das Werkzeug nennt die Sitzung des Umsetzers, die Leitung gibt ihm dort mit `send_message` Bescheid. Er bessert nach und meldet neu an. Die Leitung repariert nichts selbst. Auch einen Konflikt mit `main` gibt sie so zurück, denn er weckt niemanden.
+4. Mängel: `pr urteil N --aenderungen --text "…"`. Das Werkzeug nennt die Sitzung des Umsetzers, die Leitung gibt ihm dort mit `send_message` Bescheid. Er bessert nach und meldet neu an. Die Leitung repariert nichts selbst. Auch einen Konflikt mit `main` gibt sie so zurück, denn er weckt niemanden. Fehlt nur das neueste `main` ohne Konflikt, holt sie es selbst: `pr auffrischen N`.
 
-**Was das Review prüft**
+**Was die volle Prüfung umfasst**
 
 1. Erfüllt die Änderung die Abnahme des Pakets? Punkt für Punkt selbst nachvollziehen, nicht glauben.
 2. Ist das Verhalten getestet? Würde der Test fehlschlagen, wenn die Änderung fehlte?
@@ -135,13 +155,13 @@ Regeln:
 | Bedingung | PR von Claude | PR von ChatGPT |
 |---|---|---|
 | Freigabe der Leitung von Claude für den aktuellen Commit | ja | ja |
-| Unabhängige Gegenlesung für den aktuellen Commit | ja | nein, die Prüfung der Leitung ist der unabhängige Blick |
-| Angemeldet, kein Entwurf, kein Label `aenderungen`, Job „Tests“ und alle fünf Jobs „Browser-Tests (n/5)“ grün | ja | ja |
+| Unabhängige Gegenlesung für den aktuellen Commit | ja, außer bei kurzer Prüfung | nein, die Prüfung der Leitung ist der unabhängige Blick |
+| Angemeldet, kein Entwurf, kein Label `aenderungen` oder `blockiert`, Job „Tests“ und alle fünf Jobs „Browser-Tests (n/5)“ grün | ja | ja |
 | Keine Pause, keine unbeantwortete Nachricht des Eigentümers | ja | ja |
 
-PRs aus Forks und von fremden Konten mergt nur der Eigentümer. Ein neuer Commit entwertet Freigabe und Gegenlesung. Vor dem Merge liest das Werkzeug PR und Pause ein zweites Mal, damit ein Stopp in letzter Minute gilt.
+PRs aus Forks und von fremden Konten mergt nur der Eigentümer. Ein neuer Commit entwertet Freigabe und Gegenlesung. Einzige Ausnahme ist das konfliktfreie Einmischen von `main`: Das Werkzeug rechnet jeden Merge-Commit nach (`git merge-tree`). Gleicht er genau dem automatischen Ergebnis und kommt der andere Teil von `main`, gilt die Prüfung weiter. Das CI muss trotzdem für den neuen Stand grün sein. Vor dem Merge liest das Werkzeug PR und Pause ein zweites Mal, damit ein Stopp in letzter Minute gilt.
 
-**`risiko:hoch`** setzt das Werkzeug, wenn ein PR CI, Regeln, Werkzeug oder Auslieferung berührt (`risikoPfade`) oder Tests löscht, sonst die Autorin bei großen Umbauten. Dort liest die Leitung jede Zeile und achtet auf abgeschwächte Tests.
+**`risiko:hoch`** setzt das Werkzeug, wenn das Paket es nennt oder ein PR Spielstand, CI, Regeln, Werkzeug oder Auslieferung berührt (`risikoPfade`) oder Tests löscht, sonst die Autorin bei großen Umbauten. Dort liest die Leitung jede Zeile und achtet auf abgeschwächte Tests.
 
 **Zuordnung.** Das Label `ki:<wer>` geht vor dem Zweignamen. Anmelden darf nur die Autorin. Übergang: Ältere PRs von Claude tragen `review:chatgpt`. Auch das gilt als Anmeldung.
 
@@ -176,7 +196,7 @@ Ein Bericht hat drei bis acht Zeilen: getan, offen, was die Nächsten wissen mü
 Sache der Leitung.
 
 - **Planung**, wenn der Vorrat dünn ist: Spiel ansehen, Schwächen und eigene Ideen als Pakete anlegen, vorhandene schärfen, erledigte schließen.
-- **Standortbestimmung**, spätestens alle 12 Stunden. Erstens den Betrieb: Der Block BETRIEB im Lagebild rechnet Auslastung, Durchlaufzeiten, Wartendes, Fragen und Vorrat aus und nennt Auffälliges. Zweitens den Stand des Spiels an [ZIELE.md](ZIELE.md) messen. Drittens den Realismus-Stand: Referenzansichten in voller Qualität aufnehmen (`node tools/schnappschuss.js --referenz ORDNER`), nach der Prüfliste werten, aus den niedrigsten Stufen Pakete ableiten. Ergebnis mit Kennzahlen als `notiz "Standort: …"`.
+- **Standortbestimmung**, spätestens alle 12 Stunden. Erstens den Betrieb: Der Block BETRIEB im Lagebild rechnet Auslastung, Durchlaufzeiten, Wartendes, Fragen und Vorrat aus und nennt Auffälliges. Zweitens den Stand des Spiels an [ZIELE.md](ZIELE.md) messen. Drittens den Realismus-Stand und die übrigen Bereiche aus [AAA.md](AAA.md), Ergebnis gegen [STAND.md](STAND.md): Referenzansichten in voller Qualität aufnehmen (`node tools/schnappschuss.js --referenz ORDNER`), vom `bildrichter` nach der Prüfliste werten lassen, aus den niedrigsten Stufen große Pakete ableiten. Ergebnis mit Kennzahlen als `notiz "Standort: …"`.
 - **Zielrevision**, spätestens alle 7 Tage: Vorgehen in [ZIELE.md](ZIELE.md).
 - **Rückschau.** Hat etwas den Lauf wirklich blockiert, wird daraus ein Paket (Leitung) oder eine Idee (Umsetzung). Bloße Reibung genügt nicht.
 - **Regeln ändern**: per PR mit `bereich:harness`. Alle Stellgrößen stehen in `tools/agent.config.json`, erklärt in [EINRICHTUNG.md](EINRICHTUNG.md), Abschnitt 4.
