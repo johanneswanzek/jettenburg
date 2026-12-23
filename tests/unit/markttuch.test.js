@@ -1,8 +1,8 @@
 'use strict';
-// Das Tuch über dem Brotstand: dieselbe Datei läuft im Browser als klassisches Skript. Geprüft wird die Form als reine Rechnung.
+// Das Tuch über dem Brotstand: das Modul läuft hier allein, ohne die übrigen Module. Geprüft wird die Form als reine Rechnung.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { tuchPunkt, tuchRaster } = require('../../src/markttuch.js');
+const { tuchPunkt, tuchRaster } = require('../../tools/module.js').fuehreAus(require.resolve('../../src/markttuch.js'), ['tuchPunkt', 'tuchRaster']);
 
 const punkt = (u, v, zeit, ruhig = false) => tuchPunkt(u, v, zeit, ruhig, [0, 0, 0]);
 const anU = x => (x + 1.87) / 3.74;

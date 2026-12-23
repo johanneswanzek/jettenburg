@@ -2,7 +2,7 @@
 // Ziegeldächer: Reihen, Umlaufsinn, Durchhang und die ebene Fassung für Handys.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { REIHE, STUFE, KACHEL, ziegelflaeche, stirnNormalen } = require('../../src/dach.js');
+const { REIHE, STUFE, KACHEL, ziegelflaeche, stirnNormalen } = require('../../tools/module.js').fuehreAus(require.resolve('../../src/dach.js'), ['REIHE', 'STUFE', 'KACHEL', 'ziegelflaeche', 'stirnNormalen']);
 
 // Eine Dachhälfte mit 45° Neigung: 4 m lang, 2,4 m abwärts, First oben bei z = 0.
 const W = Math.SQRT1_2, n = [0, W, W], lang = 4, tief = 2.4;

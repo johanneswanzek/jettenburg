@@ -2,6 +2,8 @@
 // Dorfbrunnen am Markt: dunkler Wasserspiegel und das Seil auf der Winde. Wichtige Namen: marktspiegel, windenseil, EIMER.
 // Das Wasser spiegelt Himmel, Dach, Pfosten, Welle, Eimer und den Steinrand. Die Bauteile sind im Shader einfache Körper,
 // ihre Maße stehen in market() (welt.js) und in werkstatt/blender/modelle/{dorfbrunnen,brunnendach}.py. small spiegelt nur Himmel, Dach und Rand.
+import './pflaster.js';
+import {C,T,V,cos,draw,frame,himmelKarte,himmelVersatz,pi,plain,pole,scene,sin,small,sonneRichtung,spiegelToenung,tau,tickUniform} from './welt.js';
 const EIMER=[.46,.15],WASSERSPIEGEL=.723;
 function marktspiegel(){
  const m=new T.MeshStandardMaterial({color:0x14180f,roughness:.5});
@@ -72,3 +74,4 @@ function windenseil(hoehe,halb){
  class Litze extends T.Curve{constructor(k){super();this.k=k}getPoint(t,p=V(0,0,0)){const w=t*lang*52+this.k*tau/3;return p.set(x+.0088*cos(w),ende+t*lang,z+.0088*sin(w))}}
  for(let k=0;k<3;k++)draw(new T.TubeGeometry(new Litze(k),64,.0098,5),plain,ton,0,0,0,1,1,1)
 }
+export {EIMER,marktspiegel,windenseil};

@@ -28,18 +28,27 @@ test('Licht im Menü: Wahl, Dunst, Spielstand und Vorrang der Adresse', async ()
   try {
     await spiel.betreten();
     await spiel.pausieren();
+    // Eine andere Bildqualität leert die Zeichenfläche. In der Pause wird das stehende Bild sofort neu gemalt.
+    const hell = await spiel.page.evaluate(() => {
+      const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const mitte = () => {
+        probe.clearRect(0, 0, 16, 16); probe.drawImage(document.getElementById('game'), 0, 0, 16, 16);
+        return probe.getImageData(0, 0, 16, 16).data.reduce((s, v, i) => i % 4 < 3 ? s + v : s, 0) / 768;
+      };
+      const feld = document.getElementById('quality'), vorher = feld.value, werte = {};
+      feld.value = 'low'; feld.dispatchEvent(new Event('change', { bubbles: true })); werte.bildqualitaet = mitte();
+      feld.value = vorher; feld.dispatchEvent(new Event('change', { bubbles: true }));
+      return werte;
+    });
+    for (const [weg, wert] of Object.entries(hell)) assert.ok(wert > 20, weg + ': das Bild in der Pause ist leer (Helligkeit ' + wert + ')');
     // Das Bild des Abendhimmels lädt erst beim Wechsel. Kommt es später, malt die Pause noch einmal.
     let freigeben;
     const gehalten = new Promise(f => { freigeben = f; });
     await spiel.page.route('**/himmel_abend.webp', async route => { await gehalten; await route.continue(); });
     await spiel.stelle('licht', 'abend');
-    await spiel.page.evaluate(() => {
-      const echt = paint;
-      window.gemalt = 0;
-      paint = () => { window.gemalt++; echt(); };
-    });
+    const gemalt = await spiel.page.evaluate(() => jettenburg.gezeichnet());
     freigeben();
-    await spiel.page.waitForFunction(() => window.gemalt === 1 && jettenburg.luft().bild.startsWith('himmel_abend'));
+    await spiel.page.waitForFunction(vorher => jettenburg.gezeichnet() > vorher && jettenburg.luft().bild.startsWith('himmel_abend'), gemalt);
     await pruefeWahl(spiel, 'abend');
     assert.equal(await gespeichert(), 'abend');
     await spiel.neuLaden();

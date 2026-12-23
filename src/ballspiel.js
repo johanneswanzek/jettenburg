@@ -42,4 +42,4 @@ function schussplatz(ball,kind,ziel){
  const seite=x*q.z-z*q.x<0?-1:1;
  return {x:ball.x+.35*seite*q.z,z:ball.z-.35*seite*q.x}
 }
-if(typeof module==='object')module.exports={BALL_AM_FUSS,ballbahn,punktAuf,waehleKind,streckeFrei,abstandZurStrecke,schussplatz};
+export {BALL_AM_FUSS,abstandZurStrecke,ballbahn,punktAuf,schussplatz,streckeFrei,waehleKind};

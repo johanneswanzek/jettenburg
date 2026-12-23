@@ -2,6 +2,8 @@
 // Ziegeldächer mit echten Reihen: jede Reihe liegt als schräge Stufe auf der nächsten, der First hängt durch. Wichtige Namen: ziegelflaeche, ziegelnetz, dachStoff, firstziegel.
 // Die Reihen sind 16 cm hoch wie in werkstatt/texturen/dachziegel.py, eine Kachel misst 2,56 m.
 // Handys und schwache Rechner (small) bekommen dieselben Flächen ohne Stufen.
+import {C,T,cyl,draw,frame,pi,scene,small} from './welt.js';
+import {FASSADE} from './fassade.js';
 const REIHE=.16,KACHEL=2.56,STUFE=.021;
 // Schneidet ein konvexes Vieleck an einer Geraden: übrig bleibt der Teil mit vorz*(p[k]-grenze)>=0. Ein Punkt ist [x,y,z,längs,abwärts].
 function dachSchnitt(poly,k,grenze,vorz){
@@ -67,6 +69,8 @@ function dachStoff(mat){
    float dachFern=smoothstep(.10,.30,max(dachWeite.x,dachWeite.y));
    diffuseColor*=texture2D(map,vMapUv,dachFern*3.);`)
   .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n normal=normalize(mix(normal,nonPerturbedNormal,dachFern));')
+  // Raue Ziegel verschatten einander. Ohne Abzug legt der flach gespiegelte Himmel einen violetten Schleier über das Dach.
+  .replace('#include <aomap_fragment>','#include <aomap_fragment>\n reflectedLight.indirectSpecular*=.3;')
   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
    float dachTiefe=texture2D(roughnessMap,vMapUv,dachFern*3.).r;
    diffuseColor.rgb*=mix(mix(.32,1.,dachTiefe),.70,dachFern);
@@ -105,4 +109,4 @@ function firstziegel(mat,farbe,laenge,hoch){
   draw(cyl,mat,C(farbe).multiplyScalar(.82+.34*h),(h-.5)*.016,y+.006*(i%2),z,.118+.008*(i%2),.39,.105,pi/2+.028,0,0)
  }
 }
-if(typeof module==='object')module.exports={REIHE,STUFE,KACHEL,dachSchnitt,ziegelflaeche,stirnNormalen};
+export {dachStoff,firste,firstziegel,stirnNormalen,ziegelflaeche,ziegelnetz};

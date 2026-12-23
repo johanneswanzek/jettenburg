@@ -2,16 +2,10 @@
 // Pflaster am Dorfbrunnen: Die Rinne beginnt am Brunnen, liegt auf dem Platz und läuft mit dem Gefälle.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const { fuehreAus } = require('../../tools/module.js');
 
-const lies = datei => fs.readFileSync(path.resolve(__dirname, '../../src', datei), 'utf8');
-const lade = small => {
-  const raum = { small };
-  vm.runInNewContext(lies('pflaster.js') + '\n;globalThis.wert={PFLASTER,MARKTRINNE};', raum);
-  return raum.wert;
-};
+const lade = small => fuehreAus(path.resolve(__dirname, '../../src/pflaster.js'), ['PFLASTER', 'MARKTRINNE'], { small });
 const [BRUNNEN_X, BRUNNEN_Z] = [-41, -21];
 // Wie H(x,z) in src/welt.js nahe am Ort, wandhoehe() in src/fassade.js wiederholt es.
 const hoehe = (x, z) => -.016 * (x + 35) - .016 * z + .55 * Math.sin(.037 * x) * Math.sin(.04 * z);

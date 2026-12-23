@@ -21,7 +21,8 @@ function probe(t) {
       + '<link rel="stylesheet" href="src/spiel.css"><link rel="stylesheet" href="src/auftrag.css"></head>'
       + '<body class="probe"><script>window.folge = ["inline"];</script>'
       + '<script src="vendor/three.min.js"></script><script src="data/dorf.js"></script>'
-      + '<script src="src/welt.js"></script><a href="https://example.com/">Quelle</a></body></html>',
+      + '<link rel="modulepreload" href="src/welt.js"><link rel="modulepreload" href="src/ende.js">'
+      + '<script type="module" src="src/ende.js"></script><a href="https://example.com/">Quelle</a></body></html>',
     'src/spiel.css': '@font-face{font-family:Probe;src:url( ../assets/fonts/test%20schrift.woff2 )}',
     'src/auftrag.css': stile,
     'assets/fonts/test schrift.woff2': Buffer.from([0, 1, 2, 255]),
@@ -32,7 +33,8 @@ function probe(t) {
     'vendor/three.min.js': 'window.folge.push("three");',
     'vendor/THREE-LICENSE.txt': 'Three-Lizenz',
     'data/dorf.js': skript,
-    'src/welt.js': 'window.folge.push(window.bundle["wand.webp"]); window.ende = "</body>";',
+    'src/welt.js': 'const wand = window.bundle["wand.webp"];\nexport {wand};\n',
+    'src/ende.js': "import {wand} from './welt.js';\nwindow.folge.push(wand); window.ende = '</body>';\n",
     'Quellen.txt': quellen
   };
   for (const [name, inhalt] of Object.entries(dateien)) {
@@ -43,7 +45,7 @@ function probe(t) {
   return wurzel;
 }
 
-test('bettet Ressourcen ein und erhält Skriptreihenfolge und Lizenztexte', t => {
+test('bettet Ressourcen und Module ein und erhält Reihenfolge und Lizenztexte', t => {
   const html = baueOffline(probe(t));
   assert.match(html, /url\("data:font\/woff2;base64,AAEC\/w=="\)/);
   assert.match(html, /href="data:,"/);
@@ -83,6 +85,8 @@ test('CLI arbeitet relativ zum Aufruf und schützt vorhandene Dateien', t => {
   fs.mkdirSync(werkstatt);
   const cli = path.join(werkstatt, 'offline.js');
   fs.copyFileSync(require.resolve('../../werkstatt/offline.js'), cli);
+  fs.mkdirSync(path.join(wurzel, 'tools'));
+  fs.copyFileSync(require.resolve('../../tools/module.js'), path.join(wurzel, 'tools/module.js'));
   const cwd = path.join(wurzel, 'src');
   const name = 'Offline Probe.html';
   const ziel = path.join(cwd, name);

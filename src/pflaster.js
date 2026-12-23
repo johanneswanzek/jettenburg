@@ -2,6 +2,7 @@
 // Pflaster des Marktplatzes als GLSL: Steine mit echter Tiefe, Schlagschatten in den Fugen, Rinne vom Brunnen. Wichtige Namen: PFLASTER, MARKTRINNE.
 // ground() in welt.js setzt es in den Boden ein. ph_dorfpflaster_arm trägt Verdeckung (rot), Rauheit (grün) und Höhe (blau).
 // Die Höhe verschiebt nur das Bild, die Lauffläche bleibt H(x,z). small lässt Tiefe und Schlagschatten weg.
+import {small} from './welt.js';
 const PFLASTER_MASS=3.7,PFLASTER_TIEFE=.06;
 // Die Rinne läuft vom Brunnenfuß mit dem Gefälle nach Osten und versickert am Rand des Platzes. Punkte [x,z].
 const MARKTRINNE=[[-39.35,-21.35],[-37.3,-20.95],[-35.2,-20.1],[-31.2,-19.2]];
@@ -71,3 +72,4 @@ const PFLASTER=(()=>{
   #endif
  }
 `})();
+export {PFLASTER,PFLASTER_MASS};

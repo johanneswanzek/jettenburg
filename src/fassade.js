@@ -4,6 +4,8 @@
 // wandhoehe() wiederholt den nahen Teil von H(x,z) aus welt.js. Beide Stellen zusammen ändern.
 // Beide Bausteine enden mit einem Zeilenumbruch: three.js setzt #define-Zeilen direkt dahinter.
 // Handys und schwache Rechner (small) lassen das feinste Rauschen weg.
+import './licht.js';
+import {small} from './welt.js';
 // PUTZBRUCH: Schwelle für abgeplatzten Putz, höher heißt seltener, über 1 ist es Stein ohne Putz und Risse. ort.js setzt sie für Rathaus und St. Ulrich herauf.
 const FASSADE=(small?'#define SPARSAM\n':'')+`#ifndef PUTZBRUCH
  #define PUTZBRUCH .60
@@ -79,3 +81,4 @@ const BLEIGLAS=`
   return vec4(blei,fh(z),fh(z+7.7),fh(z*1.3+3.1));
  }
 `;
+export {BLEIGLAS,FASSADE};
