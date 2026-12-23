@@ -148,6 +148,21 @@ window.jettenburg={
       proben:anzahl?[reihe[0],reihe[anzahl-1]].map(({quelle,alter,x,y,z,radius,alpha,abstand})=>({id:quelle.id,alter,x,y,z,radius,alpha,abstand})):[]}},
   // Wie `belebe`, samt Spieluhr und Bewohnern: `s` Sekunden ganze Spielzeit in Schritten von .05 s, ohne Bilder.
   rechne:s=>{for(let k=0;k<s*20;k++){t+=.05;sceneTime+=.05;for(const o of villagers)duty(o,t,.05);belebeDorf(sceneTime,.05)}},
+  // Wie weit der Körper unter dem Rock (Schnitt „leinen“) im Gang höchstens durch den Stoff sticht, in Metern, über acht Phasen und beide Netze.
+  rockdurchstoss:()=>{const o=villagers.find(v=>v.gewand==='leinen'),{mesh,puppet}=o.puppe,v=V(),strahl=new T.Raycaster();
+    const rock=puppet.children.find(c=>c.isSkinnedMesh&&c!==mesh),lage=(m,i)=>m.getVertexPosition(i,V());let tief=0;
+    for(const abstand of [1,40])for(let k=0;k<8;k++){
+      belebt(o,1,.016,abstand,1,k/8);o.root.updateMatrixWorld(true);mesh.skeleton.update();
+      const {position:p}=mesh.geometry.attributes,achse=mesh.skeleton.bones[0].position;
+      const huelle=new T.Mesh(new T.BufferGeometry().setFromPoints(Array.from({length:rock.geometry.attributes.position.count},(_,i)=>lage(rock,i))).setIndex(rock.geometry.index),new T.MeshBasicMaterial({side:T.DoubleSide}));
+      for(const i of new Set(mesh.geometry.index.array)){
+        const y=p.getY(i);if(y<.5||y>1||Math.abs(p.getX(i))>.262)continue;
+        const q=lage(mesh,i),weit=q.distanceTo(v.set(achse.x,q.y,achse.z));
+        strahl.set(v,q.sub(v).normalize());const stoff=strahl.intersectObject(huelle).at(-1);
+        if(stoff)tief=Math.max(tief,weit-stoff.distance)
+      }
+    }
+    return tief},
   // Zahl der Schrecken durch die Glocke und Beginn des letzten.
   schwalben:()=>({schrecks:schwalbenSchrecks,beginn:schwalbenBeginn}),
   // Stellt Huhn `i` ruhig an eine Stelle.

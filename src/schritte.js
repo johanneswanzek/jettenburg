@@ -77,11 +77,11 @@ function schnitt(typ){
    v.setXYZ(i,v.getX(i)*(1-.18*k*k),v.getY(i)-.023*k,v.getZ(i)*(1-.26*k))
   }
   if(typ==='leinen'){
-   // Remove the hidden middle of the old trousers under the skirt.
+   // Unter dem Rock bis knapp unter den Bund weglassen, sonst sticht der Körper im Gang durch den Stoff.
    const faces=g.index.array,kept=[];
    for(let j=0;j<faces.length;j+=3){
     const y=v.getY(faces[j]);
-    if(y<.184||y>.81||Math.abs(v.getX(faces[j]))>.262)kept.push(faces[j],faces[j+1],faces[j+2])
+    if(y<.184||y>1.03||Math.abs(v.getX(faces[j]))>.262)kept.push(faces[j],faces[j+1],faces[j+2])
    }
    g.setIndex(kept)
   }
