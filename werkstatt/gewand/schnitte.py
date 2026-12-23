@@ -150,7 +150,7 @@ class Schneider:
         o = aus_leib(name, self.leib, TIGHTS, lambda p, g: unten < p[:, 1].mean() and p[:, 1].max() < oben and (arm is None or g[:, ARM + HAND].sum(1).mean() < arm))
         return glatter_rand(feiner(o, fein))
 
-    def _gerade(self, o, oben=None, unten=None, arm=None, vorn=None):
+    def _gerade(self, o, oben=None, unten=None, arm=None, vorn=None, armloch=None):
         """Schneidet an Ebenen ab: Halsloch, Bund, Ärmelende (von, nach, Anteil) und offene Vorderkante werden gerade."""
         ebenen = [(np.array([0, oben, 0.]), np.array([0, 1., 0]), lambda p, w: w < .5)] if oben else []
         if unten:
@@ -159,6 +159,9 @@ class Schneider:
             if arm:
                 a, b = (self.leib.gelenke[NAMEN.index(seite + n)] for n in arm[:2])
                 ebenen.append((a + (b - a) * arm[2], (b - a) / np.linalg.norm(b - a), lambda p, w, s=s: p[0] * s > 0 and w > .5))
+            if armloch:
+                a = self.leib.gelenke[NAMEN.index(seite + "Arm")]
+                ebenen.append((a - np.array([s * armloch, 0, 0]), np.array([s * .99, -.12, 0]), lambda p, w, s=s, y=a[1] - .105: p[0] * s > .08 and p[1] > y))
             if vorn:
                 ebenen.append((np.array([s * vorn, 0, 0.]), np.array([-s, 0, 0.]), lambda p, w, s=s: p[2] > .05 and p[0] * s > 0 and w < .3))
         for ort, normale, wahl in ebenen:
@@ -198,11 +201,13 @@ class Schneider:
         self.teile["aermel"] = verbinde([saum(o), self._buendchen(.012, .016)])
 
     def mieder(self):
-        o = aufgeblasen(self._gerade(self._oberteil("mieder", 1.335, self.taille - .05, .42), 1.295, self.taille - .02), .017)
+        o = aufgeblasen(self._gerade(self._oberteil("mieder", 1.335, self.taille - .05, .62), 1.295, self.taille - .02, armloch=.022), .017)
         # Das Mieder schnürt: Zwischen den Brüsten spannt der Stoff.
         p = punkte(o)
         s = np.exp(-(p[:, 0] / .05) ** 2) * stufe(1.05, 1.12, p[:, 1]) * stufe(1.27, 1.2, p[:, 1]) * (p[:, 2] > .05)
         p[:, 2] += .016 * s
+        # Am Armloch liegt darunter der bauschige Ärmel, dort steht der Rand etwas ab.
+        p += normalen(o) * (.006 * stufe(.09, .14, abs(p[:, 0])))[:, None]
         setze(o, p)
         self.teile["mieder"] = saum(o, .005)
 
@@ -332,6 +337,52 @@ class Schneider:
         simuliere([r], 50, bending_stiffness=2.2)
         self.teile["schaube"] = verbinde([saum(o, .008), saum(r, .008)])
 
+    def _umhang(self, name, lang, falten, tiefe, oben, luft, gegen, steif=.5, wulst=0., spalten=104, eigen=.007):
+        """Tuch um den Hals, das frei auf Schultern und Brust fällt. `lang(w)` ist die Länge der Bahn im Winkel w (0 vorn)."""
+        for h in gegen:
+            hindernis(h, .003)
+        hals = self.leib.gelenke[NAMEN.index("neck")]
+        p = self.leib.p[sorted(self.leib.grund.gruppen["body"])]
+        y0 = hals[1] + oben
+        ring = p[(abs(p[:, 1] - y0) < .02) & (abs(p[:, 0]) < .1)]
+        mitte = np.array([0, y0, (ring[:, 2].min() + ring[:, 2].max()) / 2])
+        rx, rz = abs(ring[:, 0]).max() + luft, np.ptp(ring[:, 2]) / 2 + luft
+        n, m, q, f = spalten, 17, [], []
+        phase = self.rng.uniform(-.6, .6, 64)
+        for i in range(n):
+            w = 2 * np.pi * i / n
+            aussen = np.array([np.sin(w), 0, np.cos(w)])
+            welle = np.sin(falten * w + .7 * np.sin(2 * w + phase[0]) + phase[1]) + .5 * np.sin((falten * 2 - 3) * w + phase[2])
+            for j in range(m):
+                t = j / (m - 1)
+                weg = lang(w) * t
+                r = np.array([rx * np.sin(w), 0, rz * np.cos(w)]) + aussen * (weg * (.93 - .50 * max(0, np.cos(w)) ** 1.5 - .12 * max(0, -np.cos(w))))
+                e = mitte + r
+                # Vorn liegt der Kragen tiefer als im Nacken, die Bahn beginnt knapp über der Schulter.
+                e[1] += -.030 * (.5 + .5 * np.cos(w)) - weg * (.10 + .76 * max(0, np.cos(w)) ** 1.5 + .2 * max(0, -np.cos(w))) + tiefe * welle * stufe(0, .3, t) + wulst * np.sin(np.pi * min(1, t / .3))
+                q.append(e)
+        for i in range(n):
+            k = (i + 1) % n
+            f += [[i * m + j, i * m + j + 1, k * m + j + 1, k * m + j] for j in range(m - 1)]
+        o = netz(name, q, f)
+        t = np.arange(n * m) % m
+        feste(o, (t < 1) * 1.)
+        simuliere([o], 75, bending_stiffness=steif, shear_stiffness=3, distance_min=.006, mass=.45, collision_quality=6, use_self_collision=True, self_distance_min=eigen)
+        o = feiner(o, 1)
+        for h in gegen:
+            h.modifiers.clear()
+        return ruhig(o, 4)
+
+    def gugel(self):
+        """Umgelegte Gugel: weiter Wollkragen, am Hals zu einem Wulst gestaucht."""
+        o = self._umhang("gugel", lambda w: .235 + .02 * np.cos(w) + .012 * np.sin(3 * w), 6, .007, .045, .009, [self.teile["wams"], self.teile["kittel"]], .7, .03)
+        self.teile["gugel"] = saum(o, .007)
+
+    def brusttuch(self):
+        """Leinentuch über Schultern und Brust, vorn zur Spitze gelegt."""
+        o = self._umhang("brusttuch", lambda w: .165 + .085 * max(0, np.cos(w)) ** 5 + .05 * max(0, -np.cos(w)) ** 3, 9, .005, .035, .006, [self.teile["aermel"], self.teile["mieder"]], .3, 0., 76, .0035)
+        self.teile["brusttuch"] = saum(o, .003)
+
     def _vorn(self, o, y):
         p = punkte(o)
         q = p[(abs(p[:, 1] - y) < .012) & (abs(p[:, 0]) < .02)]
@@ -348,5 +399,5 @@ def verbinde(teile):
     return teile[0]
 
 
-FRAU = ("hemd", "aermel", "mieder", "rock", "schuerze", "guertel", "beine", "schuhe")
-MANN = ("hemd", "beine", "schuhe", "wams", "kittel", "schaube", "guertel")
+FRAU = ("hemd", "aermel", "mieder", "rock", "schuerze", "guertel", "beine", "schuhe", "brusttuch")
+MANN = ("hemd", "beine", "schuhe", "wams", "kittel", "schaube", "guertel", "gugel")

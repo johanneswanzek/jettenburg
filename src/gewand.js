@@ -1,0 +1,140 @@
+'use strict';
+// Kleidung um 1520 aus Einzelteilen: stellt je Person eine Tracht zusammen, dazu Stoffe und Farben. Wichtige Namen: trachtFuer, trachtnetz, trachtstoff.
+// Die Teile kommen aus data/gewand.js (werkstatt/gewand): in Blender als Stoff gefallen, auf einem gemeinsamen Skelett je Mann und Frau.
+import {T,cos,sin} from './welt.js';
+import {decode} from './details.js';
+import {hide,wool} from './leben.js';
+import {hautlicht} from './figurstoff.js';
+import {SAUM_GRENZE} from './saum.js';
+// Reihenfolge der Farbfächer im Shader. `art`: 0 Wolle, 1 Leinen, 2 Leder, 3 Haut, 4 Metall.
+const FAECHER={hemd:1,aermel:0,mieder:0,rock:0,schuerze:1,guertel:2,beine:0,schuhe:2,wams:0,knoepfe:4,kittel:0,schaube:0,gugel:0,brusttuch:1,haende:3};
+const FACH=Object.keys(FAECHER);
+// Farben, die Pflanzen und Schafe hergeben: Krapp, Waid, Wau, Walnuss, Erle und ungefärbte Wolle.
+const KRAPP=0x7a3226,WAID=0x3d5268,WAU=0x9a8248,GRUEN=0x55603a,NUSS=0x5e4430,ERLE=0x3b342e,GRAU=0x837b6e,SCHAF=0xa39678,LEINEN=0xb5a98f,WEISS=0xc9bfa9,ROST=0x8f4f2c,LEDER=0x4b3020,DUNKEL=0x2f221a;
+const FRAU=['mieder','rock','schuerze','beine','schuhe','brusttuch'];
+// Die sechs Sprechenden: Agnes, Jakob, Konrad, Elsbeth, Veit, Lene.
+const TRACHTEN=[
+ {teile:['hemd',...FRAU],farben:{hemd:WEISS,mieder:KRAPP,rock:NUSS,schuerze:LEINEN,brusttuch:WEISS,beine:SCHAF}},
+ {teile:['kittel','guertel','beine','schuhe','gugel'],farben:{kittel:GRUEN,beine:GRAU,gugel:ROST}},
+ {teile:['wams','knoepfe','schaube','beine','schuhe'],farben:{wams:ERLE,schaube:0x51302a,beine:ERLE}},
+ {teile:['aermel',...FRAU],farben:{aermel:GRUEN,mieder:GRUEN,rock:ERLE,schuerze:LEINEN,brusttuch:LEINEN,beine:GRAU}},
+ {teile:['wams','knoepfe','guertel','beine','schuhe','gugel'],farben:{wams:WAU,beine:WAID,gugel:NUSS}},
+ {teile:['aermel',...FRAU],farben:{aermel:WAID,mieder:WAID,rock:0x33465b,schuerze:WEISS,brusttuch:WEISS,beine:SCHAF}}
+];
+// Passanten und Kinder ziehen nach ihrer Nummer an: gleiche Schnitte, eigene Farben.
+function trachtFuer(o,id,man,extra){
+ if(!extra)return TRACHTEN[id];
+ const waehle=(liste,k)=>liste[k%liste.length],a=id>>1;
+ const grob=[NUSS,GRAU,GRUEN,ROST,SCHAF,WAID,KRAPP,ERLE],hell=[LEINEN,WEISS,SCHAF];
+ const haende=0xffffff;
+ if(!man)return {teile:[a%3?'hemd':'aermel',...FRAU.map(t=>t==='schuerze'&&!o.child&&a%4===3?'guertel':t),'haende'],
+  farben:{hemd:waehle(hell,a),aermel:waehle(grob,a*3+1),mieder:waehle(grob,a*3+1),rock:waehle(grob,a*5+2),schuerze:waehle(hell,a+1),brusttuch:waehle(hell,a),beine:SCHAF,haende}};
+ if(o.child)return {teile:['kittel','guertel','beine','schuhe','haende'],farben:{kittel:waehle(grob,a+4),beine:waehle(grob,a),haende}};
+ if(id===13||id===29)return {teile:['wams','knoepfe','schaube','beine','schuhe','haende'],farben:{wams:ERLE,schaube:id===13?KRAPP:0x2f3b4c,beine:ERLE,haende}};
+ const wams=a%3===1,gugel=a%4!==2;
+ return {teile:[wams?'wams':'kittel',...wams?['knoepfe']:[],'guertel','beine','schuhe',...gugel?['gugel']:[],'haende'],
+  farben:{wams:waehle(grob,a*3),kittel:waehle(grob,a*3+2),beine:waehle(grob,a*5+3),gugel:waehle(grob,a*7+1),haende}}
+}
+const teilnetze=new Map(),trachtnetze=new Map();
+function teilnetz(art,teil,stufe){
+ const wort=art+teil+stufe;
+ if(!teilnetze.has(wort)){
+  const [p,n,j,w,ao,f]=GEWAND[art].teile[teil][stufe];
+  teilnetze.set(wort,{p:decode(p,Int16Array),n:decode(n,Int8Array),j:decode(j,Uint8Array),w:decode(w,Uint8Array),ao:decode(ao,Uint8Array),f:decode(f,Uint16Array)})
+ }
+ return teilnetze.get(wort)
+}
+// Ein Netz für alle genannten Teile. Gleiche Trachten teilen es sich, die Farben stehen im Material.
+function trachtnetz(art,teile,stufe){
+ const wort=art+teile+stufe;
+ if(trachtnetze.has(wort))return trachtnetze.get(wort);
+ const netze=teile.map(t=>teilnetz(art,t,stufe)),zahl=netze.reduce((s,k)=>s+k.ao.length,0),g=new T.BufferGeometry();
+ const pos=new Float32Array(zahl*3),nor=new Int8Array(zahl*3),gelenk=new Uint8Array(zahl*4),last=new Uint8Array(zahl*4),stoff=new Uint8Array(zahl*2),idx=[];
+ let von=0;
+ netze.forEach((k,i)=>{
+  const fach=FACH.indexOf(teile[i]),n=k.ao.length;
+  for(let q=0;q<n*3;q++)pos[von*3+q]=k.p[q]/12000;
+  nor.set(k.n,von*3);gelenk.set(k.j,von*4);last.set(k.w,von*4);
+  for(let q=0;q<n;q++){stoff[(von+q)*2]=fach;stoff[(von+q)*2+1]=k.ao[q]}
+  // Unter Kittel und Schoß bleibt die Hose weg, sonst sticht sie im Gang durch.
+  const bis=teile[i]==='beine'?teile.includes('kittel')?.62:teile.includes('wams')?.93:9:9;
+  for(let q=0;q<k.f.length;q+=3)if(k.p[k.f[q]*3+1]/12000<bis)idx.push(von+k.f[q],von+k.f[q+1],von+k.f[q+2]);
+  von+=n
+ });
+ g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,3,true));
+ g.setAttribute('skinIndex',new T.BufferAttribute(gelenk,4));g.setAttribute('skinWeight',new T.BufferAttribute(last,4,true));
+ g.setAttribute('stoff',new T.BufferAttribute(stoff,2));g.setIndex(idx);
+ trachtnetze.set(wort,g);return g
+}
+// Zwei relative Formziele für den Nachlauf des Rocks: 0 bei negativer, 1 bei positiver `lage` (saum.js).
+function saumziele(geo){
+ if(geo.morphAttributes.position)return geo;
+ const ruhe=geo.attributes.position,achse=.02,orte=[],richtungen=[],richtung=geo.attributes.normal;
+ for(const seite of [-1,1]){
+  const o=new Float32Array(ruhe.count*3),n=new Float32Array(ruhe.count*3);
+  for(let i=0;i<ruhe.count;i++){
+   const x=ruhe.getX(i),y=ruhe.getY(i),z=ruhe.getZ(i)-achse,r=Math.hypot(x,z),stark=1-T.MathUtils.smoothstep(y,.20,.82),w=seite*SAUM_GRENZE*stark;
+   // Auf der nachziehenden Seite wirft der Stoff eine einzelne Falte.
+   const falte=stark*Math.max(0,seite*x/r)**24,weit=1+.011*falte/r,c=cos(w),s=sin(w),nx=richtung.getX(i),nz=richtung.getZ(i);
+   o.set([weit*(x*c+z*s)-x,.006*falte,weit*(z*c-x*s)-z],i*3);n.set([nx*c+nz*s-nx,0,nz*c-nx*s-nz],i*3)
+  }
+  orte.push(new T.BufferAttribute(o,3));richtungen.push(new T.BufferAttribute(n,3))
+ }
+ geo.morphAttributes={position:orte,normal:richtungen};geo.morphTargetsRelative=true;return geo
+}
+// Ein Material je Person. Das Gewebe liegt über der Ruhelage, dadurch wandert es beim Gehen nicht und braucht keine UV-Karte.
+function trachtstoff(farben,haut){
+ const m=new T.MeshStandardMaterial({roughness:1,side:T.DoubleSide});
+ const topf=FACH.map(t=>{const c=new T.Color(t==='haende'?haut:farben[t]??(t==='guertel'?DUNKEL:t==='schuhe'?LEDER:t==='knoepfe'?0x9b7f4c:GRAU));return new T.Vector4(c.r,c.g,c.b,FAECHER[t])});
+ m.customProgramCacheKey=()=>'tracht';
+ m.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,{topf:{value:topf},wollkarte:{value:wool},lederkarte:{value:hide}});
+  s.vertexShader='attribute vec2 stoff;varying vec3 ruhe,wuchs;varying float dunkel;flat varying vec4 farbfach;uniform vec4 topf['+FACH.length+'];\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nruhe=position;wuchs=normal;dunkel=stoff.y/255.;farbfach=topf[int(stoff.x+.5)];');
+  s.fragmentShader=`varying vec3 ruhe,wuchs;varying float dunkel;flat varying vec4 farbfach;uniform sampler2D wollkarte,lederkarte;
+  float stoffrauheit,stoffhoehe;
+  float stoffwurf(vec2 q){return fract(sin(dot(q,vec2(12.98,78.23)))*43758.5);}
+  float wolke(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(stoffwurf(i),stoffwurf(i+vec2(1.,0.)),f.x),mix(stoffwurf(i+vec2(0.,1.)),stoffwurf(i+1.),f.x),f.y);}
+  // Fäden über und unter Fäden, mit ungleich dickem Garn.
+  float leinwand(vec2 q){
+   vec2 f=fract(q)-.5,z=floor(q);float quer=mod(z.x+z.y,2.);
+   float garn=.8+.2*stoffwurf(vec2(quer>.5?z.x:z.y,quer));
+   return garn*mix(1.-1.7*f.y*f.y-.5*f.x*f.x,1.-1.7*f.x*f.x-.5*f.y*f.y,quer);
+  }
+  `+s.fragmentShader.replace('#include <map_fragment>',`
+  float art=farbfach.w,quer=smoothstep(.35,.65,wuchs.x*wuchs.x/(dot(wuchs.xz,wuchs.xz)+.001));
+  vec2 bahn=mix(ruhe.xy,ruhe.zy,step(.5,quer));
+  float nah=1.-smoothstep(.25,.9,length(fwidth(bahn))*760.);
+  float alt=wolke(bahn*9.)*.6+wolke(bahn*31.)*.4;
+  vec3 ton=farbfach.rgb;float korn=1.;
+  if(art<.5){
+   vec3 w=texture2D(wollkarte,bahn*5.2).rgb,mittel=textureLod(wollkarte,vec2(.5),9.).rgb;
+   korn=clamp(dot(w,vec3(1.))/dot(mittel,vec3(1.)),.45,1.7);
+   // Pflanzenfarben ziehen ungleich auf, einzelne Fasern bleiben heller.
+   ton*=mix(1.,korn,.8)*(.84+.32*alt);ton=mix(ton,vec3(dot(ton,vec3(.3,.6,.1))),.12+.2*(1.-alt));stoffrauheit=.96;
+  }else if(art<1.5){
+   korn=mix(.82,leinwand(bahn*760.),nah);
+   ton*=(.74+.32*korn)*(.90+.16*alt);ton*=mix(vec3(1.),vec3(.93,.88,.78),smoothstep(.55,.9,alt)*.6);stoffrauheit=.93;
+  }else if(art<2.5){
+   vec3 w=texture2D(lederkarte,bahn*5.3).rgb,mittel=textureLod(lederkarte,vec2(.5),9.).rgb;
+   korn=clamp(w.g/mittel.g,.4,1.8);ton*=.5+.5*korn;stoffrauheit=.62+.12*korn;
+  }else if(art<3.5){ton*=.96+.08*alt;stoffrauheit=.6;}
+  else stoffrauheit=.42;
+  stoffhoehe=korn;
+  // Falten sind innen dunkler und satter. Unten sammelt sich der Staub der Straße.
+  float tief=mix(.22,1.,smoothstep(.15,.97,dunkel));ton*=mix(vec3(tief*tief,tief*tief,tief*tief),vec3(tief),clamp(ton*2.,0.,1.));
+  float staub=(1.-smoothstep(.02,.30,ruhe.y))*clamp(.25+.9*alt,0.,1.)*step(art,2.5);
+  diffuseColor.rgb=mix(ton,vec3(.158,.130,.092),.55*staub);
+  if(!gl_FrontFacing)diffuseColor.rgb*=.45;`)
+  .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(stoffrauheit,1.,staub);')
+  .replace('#include <normal_fragment_maps>',`
+  {float h=stoffhoehe*(art<.5?.0011:art<1.5?.00022*nah:.0007)*step(art,2.5);
+   vec3 qx=dFdx(-vViewPosition),qy=dFdy(-vViewPosition),r1=cross(qy,normal),r2=cross(normal,qx);float det=dot(qx,r1);
+   normal=normalize(abs(det)*normal-sign(det)*(dFdx(h)*r1+dFdy(h)*r2));}`)
+  .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+  // Feine Fasern fangen am Umriss Himmelslicht, in tiefen Falten kommt weniger davon an.
+  reflectedLight.indirectDiffuse*=mix(.45,1.,dunkel)*(1.+.8*step(art,1.5)*pow(1.-saturate(dot(normal,geometryViewDir)),3.));`);
+  if(farben.haende!==undefined)hautlicht(s)
+ };
+ return m
+}
+export {saumziele,trachtFuer,trachtnetz,trachtstoff};

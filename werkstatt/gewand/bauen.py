@@ -16,12 +16,13 @@ from mathutils.kdtree import KDTree
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import schnitte  # noqa: E402
 from leib import ELTERN, NAMEN, Leib  # noqa: E402
+from form import augen  # noqa: E402
 from naehen import aus_leib, normalen, punkte, wende_an  # noqa: E402
 
 # Dreiecke je Teil, nah und fern.
 FEIN = {"hemd": (3600, 700), "aermel": (3400, 600), "mieder": (1900, 350), "rock": (7600, 1100), "schuerze": (2600, 320), "guertel": (720, 140),
         "beine": (1900, 420), "schuhe": (1500, 260), "wams": (5600, 1000), "knoepfe": (450, 50), "kittel": (6800, 1100), "schaube": (6200, 1000),
-        "haende": (2600, 260)}
+        "haende": (2600, 260), "gugel": (4200, 420), "brusttuch": (4200, 420)}
 WEIT = {"rock", "schuerze"}
 
 
@@ -105,6 +106,7 @@ def main():
     a.add_argument("--art", default="frau,mann")
     a = a.parse_args()
     a.ausgabe.mkdir(parents=True, exist_ok=True)
+    gang = json.loads((Path(__file__).resolve().parent / "gang.json").read_text())
     for art in a.art.split(","):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         beginn = time.time()
@@ -121,7 +123,7 @@ def main():
         baum.balance()
         koerper = aus_leib("koerper", leib, ["body"], lambda p, g: True)
         wand = BVHTree.FromPolygons([Vector(q) for q in punkte(koerper)], [tuple(q.vertices) for q in koerper.data.polygons])
-        aus = {"names": NAMEN, "parents": ELTERN, "pos": [[round(float(w), 5) for w in q] for q in leib.gelenke], "taille": s.taille, "teile": {}}
+        aus = {"names": NAMEN, "parents": ELTERN, "pos": [[round(float(w), 5) for w in q] for q in leib.gelenke], "taille": s.taille, "auge": [round(float(w), 4) for w in augen(leib.grund, leib.p)[0].mean(0)], "gang": gang[art], "teile": {}}
         for teil, o in s.teile.items():
             stufen = []
             for k, zahl in enumerate(FEIN[teil]):
