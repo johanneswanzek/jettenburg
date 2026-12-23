@@ -611,9 +611,10 @@ test('Ein bekannter Automat macht einen Vorgang nicht fremd', () => {
 });
 
 test('Fehlt ein PR, bekommt wer etwas hält nur „neu laden“', () => {
-  const schritte = (felder, rolle) => L.empfehlungen(lage({ prLuecken: [7], umsetzerLuecke: true, ...felder }), 'claude', konfig, rolle).map(e => e.art);
+  const schritte = (felder, rolle) => L.empfehlungen(lage({ prLuecken: [7], umsetzerLuecke: true, nachfragen: [{ nummer: 50, titel: 'F', labels: [], wartetAufAntwort: true }], ...felder }), 'claude', konfig, rolle).map(e => e.art);
   assert.deepEqual(schritte({ pruefung: 7 }, 'leitung'), ['neu-laden']);
   assert.deepEqual(schritte({ lauf: 'a', umsetzer: [{ ki: 'claude', lauf: 'a', nummer: 3, lebend: 'aktiv', puls: new Date().toISOString(), module: [] }] }, 'umsetzung'), ['neu-laden']);
+  assert.deepEqual(schritte({ lauf: 'a', umsetzer: [] }, 'umsetzung'), ['neu-laden'], 'auch wenn der Anspruch am fehlenden PR hängt');
 });
 
 test('Ausarbeiten ersetzt den Text und bewahrt den Wortlaut des Eigentümers', () => {

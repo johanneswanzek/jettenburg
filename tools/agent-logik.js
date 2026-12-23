@@ -700,8 +700,9 @@ function empfehlungen(lage, ich, konfig, rolle, hoechstens = 5) {
   if (lage.zieleAlterTage !== null && lage.zieleAlterTage >= konfig.zielRevisionTage)
     dazu('ziele', 'docs/ZIELE.md ist seit ' + Math.round(lage.zieleAlterTage) + ' Tagen unverändert. Zielrevision durchführen (Abschnitt „Zielrevision“ dort).');
   // Ein Umsetzer, ein Vorgang: Wer einen hält, sieht nur diesen, vom Bauen bis zum Merge.
-  // Fehlt ein PR, kann es der eigene sein. Wer etwas hält, bekommt dann keinen Schritt, der daraus folgt.
-  if (lage.prLuecken?.length && ((rolle === 'umsetzung' && meinAnspruch) || (rolle === 'leitung' && lage.pruefung))) return [...liste.filter(e => e.art === 'eigentuemer'),
+  // Fehlt ein PR, kann es der eigene sein, auch ohne sichtbaren Anspruch: Umsetzer und Prüfer bekommen dann keinen anderen Schritt.
+  // Was der Eigentümer schrieb, steht weiter in der Zeile „Eigentümer“.
+  if (lage.prLuecken?.length && (rolle === 'umsetzung' || (rolle === 'leitung' && lage.pruefung))) return [
     { art: 'neu-laden', ziel: null, text: 'PR #' + lage.prLuecken.join(', #') + ' nicht lesbar. Lagebild neu laden: `node tools/agent.js lagebild`. Vorher nichts ändern und den Lauf nicht beenden.' }];
   if (rolle === 'umsetzung' && meinAnspruch) {
     const eigene = liste.filter(e => VORGANG_ARTEN.includes(e.art) && e.vorgang === meinAnspruch.nummer), pr = prZu(meinAnspruch, meine);

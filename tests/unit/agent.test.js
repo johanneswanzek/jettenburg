@@ -1252,7 +1252,7 @@ test('Lagebild: Fällt ein einzelner PR aus, fehlt nur er', () => mitWelt(async 
   erwarte(await agent('lagebild'), 0, /Eigentümer:\s+UNVOLLSTÄNDIG/);
 }));
 
-test('Lagebild: Fehlt der eigene PR, gibt es nur „neu laden“, und die Nachricht des Eigentümers bleibt', () => mitWelt(async ({ a, agent }) => {
+test('Lagebild: Fällt ein PR aus, bleibt die Nachricht des Eigentümers dort erhalten', () => mitWelt(async ({ a, agent }) => {
   const pr = a.neuerPr({ ki: 'claude' }).nummer;
   a.kommentar(pr, konfig.eigentuemer, 'Bitte nicht mergen!', 1);
   a.erzwinge('GET', new RegExp('^/pulls/' + pr + '$'), 503);
