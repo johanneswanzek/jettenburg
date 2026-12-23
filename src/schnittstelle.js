@@ -20,7 +20,7 @@ import {chapter,chapters,errands,finale,questPeople} from './auftrag.js';
 import {wiesenhalme} from './wiese.js';
 import {brotLage} from './brotstand.js';
 import {STAND_SCHLUESSEL} from './spielstand.js';
-import {activeLine,adapt,anfang,bankToene,direct,factor,gangbild,hush,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,tracks,use,vel,visit} from './spiel.js';
+import {activeLine,adapt,anfang,bankToene,direct,factor,gangbild,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,tracks,use,vel,visit} from './spiel.js';
 import {bauteile} from './siedlung.js';
 import {REIHEN_AB,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
 import {angebote,aufgabeVon,laufende,stufeVon} from './reihenlauf.js';
@@ -28,6 +28,7 @@ import {FUNDORTE} from './gegenstaende.js';
 import {AUSRUESTUNG,UNTERLAGE,fundNetze,haende,kerze} from './ausruestung.js';
 import {erhalte,gibAb,tasche,tempo} from './inventar.js';
 import {bewegeHandlung,buehne,handle,handlung,handlungsReihe} from './handlung.js';
+import {zeigeMessung} from './messung.js';
 window.jettenburg={
   // Die Antworten, die gerade zur Wahl stehen, oder null.
   antworten:()=>$('wahl')?[...$('wahl').children].map(b=>b.textContent.replace(/^\d+\s+·\s+/,'')):null,
@@ -119,9 +120,9 @@ window.jettenburg={
   fassung:()=>({sparsam:small,kantenglaettung:renderer.getContext().getContextAttributes().antialias,schattenkarte:sun.shadow.mapSize.x}),
   // Schaltet den Fotomodus.
   foto:an=>photograph(an),
-  // Fundstücke im Dorf: Schlüssel, Gegenstand, Ort, ob ihr Netz zu sehen ist (`null`: noch nicht geladen), und der Abstand des tiefsten Punkts zur Unterlage.
-  funde:()=>Object.entries(FUNDORTE).map(([schluessel,{ding,x,z,auf='boden',menge=1}])=>{const m=fundNetze[schluessel];if(!m?.parent?.parent)return {schluessel,ding,menge,x,z,sichtbar:null};m.updateMatrixWorld(true);
-    return {schluessel,ding,menge,x,z,sichtbar:m.visible,tiefe:new T.Box3().setFromObject(m,true).min.y-H(x,z)-UNTERLAGE[auf]}}),
+  // Fundstücke im Dorf: Schlüssel, Gegenstand, Ort, ob sie noch daliegen (sichtbar, `null`: noch nicht geladen), ob sie nah genug sind, um gezeichnet zu werden, und der Abstand des tiefsten Punkts zur Unterlage.
+  funde:()=>Object.entries(FUNDORTE).map(([schluessel,{ding,x,z,auf='boden',menge=1}])=>{const m=fundNetze[schluessel];if(!m?.parent?.parent?.parent)return {schluessel,ding,menge,x,z,sichtbar:null};m.updateMatrixWorld(true);
+    return {schluessel,ding,menge,x,z,sichtbar:m.visible,gezeichnet:m.visible&&m.parent.visible,tiefe:new T.Box3().setFromObject(m,true).min.y-H(x,z)-UNTERLAGE[auf]}}),
   // Name, Nummer und Ort der Auftraggeber aus den Questreihen.
   gaeste:()=>gaeste.map(({i,name,x,z})=>({i,name,x,z})),
   // Tempo in Metern je Sekunde, Federn der Kamera, Weitung des Bilds beim Laufen und Neigung des Kopfs zur Seite.
@@ -222,6 +223,8 @@ window.jettenburg={
     const {geometry:g,matrixWorld}=tuecher[0],{spalten,zeilen}=g.userData.markttuch,x=g.attributes.position;
     const saum=quer=>{let k=(zeilen-1)*spalten;for(let i=k;i<x.count;i++)if(Math.abs(x.getX(i)-quer)<Math.abs(x.getX(k)-quer))k=i;return V(0,0,0).fromBufferAttribute(x,k).applyMatrix4(matrixWorld).toArray()};
     return {tuecher:tuecher.length,dreiecke:g.index.count/3,bindungen:[saum(-1.66),saum(1.66)],saum:saum(0)}},
+  // Meldet der Messanzeige Bilder mit vorgegebener Bildzeit, damit Tests nicht am Tempo des Rechners hängen.
+  messbilder:(dt,anzahl)=>{for(let i=0;i<anzahl;i++)zeigeMessung(dt,{renderer,factor,knapp,small})},
   // Das aktuelle Gegenüber oder null.
   nah:()=>near?{i:near.i,name:near.name,aktion:near.action||null,erledigt:!!near.done}:null,
   // Nimmt einen Gegenstand wie ein Auftrag. Liefert, ob genug da war.
@@ -380,6 +383,8 @@ window.jettenburg={
     });
     return {arten:arten.sort((a,b)=>a.name<b.name?-1:1),fuss,tief,hoch};
   },
+  // Zuletzt gezeichnete Dreiecke und Aufrufe aller Durchgänge, geladene Texturen und Stand der Qualitätsregelung.
+  zeichenlast:()=>({dreiecke:renderer.info.render.triangles,aufrufe:renderer.info.render.calls,texturen:renderer.info.memory.textures,faktor:factor,knapp,sparsam:small}),
   // Flacher Überblick: Stufe, Gespräch, Kamerafahrt, Kapitel, Ort und Blick, Spielzeit, stumm, Hinweis, Stationen, Schlusstext, Platz am Wirtstisch, Höhe der Kamera über dem Boden.
   zustand:()=>({playing,started,stage,finale,direct,film:!!film,activeLine,silent,notice,mausfund,
     kapitel:chapter(Math.min(stage,finale-1))[1],x:player.x,z:player.z,yaw:player.yaw,pitch:player.pitch,sceneTime,t,

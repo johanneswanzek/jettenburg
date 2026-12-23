@@ -29,6 +29,7 @@ import {oeffneTasche,setzeTasche,tasche,tempo} from './inventar.js';
 import {baueHandlungen,bewegeHandlung,brichHandlungAb,handle,handlungLaeuft,klinge,klopfAngebot,waermeHandlungenVor,wurfAngebot} from './handlung.js';
 import {blicktempo,druecke,gamepad,gehwunsch,greifeSteuerkreis,imGehfeld,joy,joystick,kameraRuhig,liesGamepad,loseSteuerkreis,pruefeVorgemerkt,vergissDruck,vibriere} from './eingabe.js';
 import {GANG,beschleunige,federn,neueFeder,schrittlaenge,wippen,zieltempo} from './gang.js';
+import {zeigeMessung} from './messung.js';
 const anfang={x:-36,z:-14,yaw:-.88,pitch:0},player={...anfang},keys={},vel=new T.Vector2(),pad=new T.Vector2();
 let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,glockeNeu=false,nextTalk=0,tipEnd=0,silent=false;
 // Solange der Spieler am Wirtstisch sitzt: weg von 0 (steht) bis 1 (sitzt), auf (steht gerade auf), gehoert (Bank hat geknarrt).
@@ -588,7 +589,7 @@ function loop(now){
   for(let fn of animated)fn(sceneTime);
   if(playing){move(dt);blendet(dt);dialogue();shoot();bewegeHaende(dt);bewegeHandlung(dt);hud();pruefeVorgemerkt();miniKarte();volume();if(t>=merkenAb)sichern()}
   else if(!started){waermeHandlungenVor();cam.rotation.y+=sin(sceneTime*.43)*dt*.004}
-  paint()
+  paint();zeigeMessung(raw,{renderer,factor,knapp,small})
  }
  if(loaded>=jobs.length&&$('start').disabled){himmelslicht();$('start').disabled=false;$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten';$('load').hidden=true}
  requestAnimationFrame(loop)
