@@ -28,9 +28,9 @@ test('freie Ziele zählen nicht mit und beenden keine Stufe', () => {
   for (const k of [1, 2, 4]) erledige(lauf, 'reifen', k);
   assert.equal(stufeVon(lauf, 'reifen'), 'bringen');
   assert.ok(gespraechFuer(lauf, JAKOB).zeilen.includes('reifen-6b'), 'eine graue Rute genügt für Jakobs Zweifel');
-  const { fertig } = rede(lauf, JAKOB);
+  const { fertig, gibt, nimmt } = rede(lauf, JAKOB);
   assert.equal(fertig, true);
-  assert.deepEqual(lauf.dinge, { daubenbecher: 1 });
+  assert.deepEqual({ gibt, nimmt }, { gibt: { daubenbecher: 1 }, nimmt: { weidenruten: 3 } });
   assert.deepEqual(geplauder(lauf, WIRTIN), ['plausch-fass-schlecht', 'plausch-wirtin']);
 });
 
@@ -72,5 +72,5 @@ test('ein gespeicherter Lauf kommt unverändert zurück, Beschädigtes fällt ei
   assert.deepEqual(liesLauf(JSON.parse(JSON.stringify(lauf))), lauf);
   for (const roh of [null, 7, 'x', [], {}, { auftraege: [] }, { auftraege: { reifen: 3 } }]) assert.deepEqual(liesLauf(roh), neuerLauf());
   const halb = liesLauf({ auftraege: { reifen: lauf.auftraege.reifen, sack: { weg: ['angebot', 'gibtsnicht'] }, fremd: { weg: ['angebot', 'x'] } }, schalter: [1, 'ruten-sproede'], dinge: { weidenruten: 1, x: -2 }, verfolgt: 'fremd' });
-  assert.deepEqual(halb, { auftraege: { reifen: lauf.auftraege.reifen }, schalter: ['ruten-sproede'], dinge: { weidenruten: 1 }, verfolgt: null });
+  assert.deepEqual(halb, { auftraege: { reifen: lauf.auftraege.reifen }, schalter: ['ruten-sproede'], verfolgt: null });
 });

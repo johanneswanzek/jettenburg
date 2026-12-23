@@ -33,6 +33,7 @@ function probe(t) {
     'vendor/three.min.js': 'window.folge.push("three");',
     'vendor/THREE-LICENSE.txt': 'Three-Lizenz',
     'data/dorf.js': skript,
+    'data/netze.json': '{"a":1}',
     'src/welt.js': 'const wand = window.bundle["wand.webp"];\nexport {wand};\n',
     'src/ende.js': "import {wand} from './welt.js';\nwindow.folge.push(wand); window.ende = '</body>';\n",
     'Quellen.txt': quellen
@@ -62,6 +63,7 @@ test('bettet Ressourcen und Module ein und erhält Reihenfolge und Lizenztexte',
   assert.equal(sandbox.window.buchstaben, '</ScRiPt> <!-- <script>');
   assert.equal(sandbox.window.ende, '</body>');
   assert.equal(sandbox.window.bundle['Schritt.mp3'], 'data:audio/mpeg;base64,/wA=');
+  assert.equal(sandbox.window.bundle['netze.json'], 'data:application/json;base64,eyJhIjoxfQ==');
   const hinweise = html.match(/<template id="offline-lizenzen"><pre>([\s\S]*?)<\/pre><\/template>/)[1];
   assert.ok(hinweise.includes('Jettenburg · A &amp; B &lt;!-- &lt;/pre&gt;&lt;/template&gt; --&gt;'));
   for (const name of ['Quellen.txt', 'Three-Lizenz', 'Cinzel-Lizenz', 'Alegreya-Lizenz']) {

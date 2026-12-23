@@ -27,9 +27,10 @@ git rev-parse HEAD:data/dorf.js
 | `data/schneider.js` | `python werkstatt/kleidung/bauen.py QUELLE ../kleidung` | drei [Grab3D-Figuren](kleidung/README.md) aus Figuren5 | zusammen ca. 6 s |
 | `data/kleider6.js` | `python werkstatt/kleidung/bauen.py QUELLE ../kleidung` | drei [Grab3D-Figuren](kleidung/README.md) aus Figuren6 | im selben Lauf |
 | `data/werkstuecke.js` | `python werkstatt/blender/bauen.py ../werkstuecke` | [Blender-Skripte](blender/README.md), bpy 5.3.1 | ca. 11 min |
+| `data/ausruestung.json` | `python werkstatt/blender/ausruestung.py ../ausruestung` | [Gegenstände der Tasche](blender/README.md), bpy 5.3.1 | ca. 1 min |
 | `assets/audio/K_*.mp3` | `python werkstatt/klang/geraeusche.py --quelle VSCO` | [Klangwerkstatt](klang/README.md), VSCO 2 CE | unter 1 min |
 
-`data/werkstuecke.js` und ihre Karten entstehen auf derselben Maschine wiederholbar. Die Zeit dafür stammt von einem Linux-Rechner mit vier Kernen ohne Grafikkarte. Die übrigen sieben Dateien stimmten beim Nachbau aus den Originaleingaben bytegenau mit dem Git-Stand überein. Für die externe Werkstatt gelten die Pfade in den beiden Bauanleitungen. Die großen GLBs, glTF-Pakete und das MakeHuman-Archiv bleiben außerhalb des Repos. Spätere Änderungen an den Downloadquellen können zu Abweichungen führen. Für das Grundmodell lässt sich `quellen/form.obj` auch als `QUELLE/form.obj` verwenden. Für die Hand genügt `python -m pip install numpy==2.2.5`.
+`data/werkstuecke.js` und ihre Karten entstehen auf derselben Maschine wiederholbar. Die Zeit dafür stammt von einem Linux-Rechner mit vier Kernen ohne Grafikkarte. Von den übrigen stimmten die sieben Dateien ohne Blender beim Nachbau aus den Originaleingaben bytegenau mit dem Git-Stand überein. Für die externe Werkstatt gelten die Pfade in den beiden Bauanleitungen. Die großen GLBs, glTF-Pakete und das MakeHuman-Archiv bleiben außerhalb des Repos. Spätere Änderungen an den Downloadquellen können zu Abweichungen führen. Für das Grundmodell lässt sich `quellen/form.obj` auch als `QUELLE/form.obj` verwenden. Für die Hand genügt `python -m pip install numpy==2.2.5`.
 
 ## Quelldaten pflegen
 

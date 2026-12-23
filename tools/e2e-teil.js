@@ -8,7 +8,7 @@ const { spawnSync } = require('node:child_process');
 
 const wurzel = path.resolve(__dirname, '..');
 // Gemessene Sekunden je Datei (23.12.2026, drei gleichzeitig ohne Grafikkarte). Es zählt nur das Verhältnis. Neue Dateien gelten als mittel, bis sie hier stehen.
-const DAUER = { ansprechen: 27, aufraeumen: 1, auftraege: 78, bach: 66, ballspiel: 30, erreichbar: 36, fassung: 116, feierabend: 49, 'feierabend-reihen': 64, figuren: 54, handy: 185, huehner: 42, kontakt: 59, ladebudget: 110, laden: 191, licht: 330, 'licht-menue': 132, markttuch: 38, maus: 47, musik: 61, nahbild: 137, 'nahbild-ersatz': 173, reihen: 58, 'reihen-wege': 68, schwalben: 53, shader: 136, spielstand: 108, stimme: 28, webstuhl: 47, wegweisung: 31, wirtstisch: 53, zeichenlast: 236, zeigersperre: 75 }, MITTEL = 85;
+const DAUER = { ansprechen: 27, aufraeumen: 1, auftraege: 78, bach: 66, ballspiel: 30, erreichbar: 36, fassung: 116, feierabend: 49, 'feierabend-reihen': 64, figuren: 54, handy: 185, huehner: 42, kontakt: 59, ladebudget: 110, laden: 191, licht: 330, 'licht-menue': 132, markttuch: 38, maus: 47, musik: 61, nahbild: 137, 'nahbild-ersatz': 173, reihen: 58, 'reihen-wege': 68, schwalben: 53, shader: 136, spielstand: 108, stimme: 28, tasche: 90, webstuhl: 47, wegweisung: 31, wirtstisch: 53, zeichenlast: 236, zeigersperre: 75 }, MITTEL = 85;
 const dauer = name => DAUER[name] ?? MITTEL;
 const summe = teil => teil.reduce((s, name) => s + dauer(name), 0);
 
