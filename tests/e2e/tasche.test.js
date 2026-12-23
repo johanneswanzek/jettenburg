@@ -38,8 +38,8 @@ test('ein neuer Rundgang beginnt mit Kittel und Schuhen, alle Fundstücke liegen
   assert.equal(await haende(), null, 'ohne Ausrüstung keine Hände im Bild');
   for (const f of await spiel.page.evaluate(() => jettenburg.funde())) {
     assert.equal(f.sichtbar, true, f.schluessel);
-    // Stab und Spieß stehen im Gras, das Beil steckt im Klotz.
-    const tief = { stab: .06, spiess: .2, beil: .04 }[f.schluessel] || .012;
+    // Stab und Spieß lehnen im Gras am Fass, das Beil steckt im Klotz.
+    const tief = { stab: .06, spiess: .07, beil: .04 }[f.schluessel] || .012;
     assert.ok(f.tiefe <= .03 && f.tiefe >= -tief, f.schluessel + ' liegt ' + f.tiefe.toFixed(3) + ' m über seiner Unterlage');
   }
 });
@@ -158,6 +158,24 @@ test('„Neu beginnen“ leert die Tasche', async () => {
   await page.waitForFunction(() => jettenburg.zustand().playing);
   assert.deepEqual((await tasche()).dinge, { kittel: 1, bundschuhe: 1 });
   await page.waitForFunction(() => jettenburg.haende().rechts === null);
+});
+
+test('„Neu beginnen“ auf dem Titelbild lädt die Gegenstände ebenso', async () => {
+  const { page } = spiel;
+  await spiel.neuLaden();
+  await page.click('#fresh'); await page.click('#reset');
+  await page.waitForFunction(() => jettenburg.zustand().playing);
+  await geladen();
+});
+
+test('dicht vor einer Wand bleibt die Waffe im Bild', async () => {
+  const { page } = spiel;
+  await page.evaluate(() => jettenburg.gibDing('bauernwehr'));
+  await page.keyboard.press('i'); await page.click(inFach('bauernwehr')); await page.click('#dingTat');
+  await page.click('#tasche .close');
+  await page.waitForFunction(() => jettenburg.haende()?.rechts === 'bauernwehr');
+  // Näher als .29 m kommt die Figur an kein Hindernis. Die Klinge ragt am weitesten vor.
+  await page.waitForFunction(() => { const { vor } = jettenburg.haende(); return vor > .1 && vor < .29; });
 });
 
 test('am Handy per Tipp: öffnen, anlegen, schließen, und die Faust bleibt im Hochformat im Bild', async () => {

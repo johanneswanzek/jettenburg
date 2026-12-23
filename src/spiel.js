@@ -408,7 +408,7 @@ function move(dt){
 }
 function play(){
  started=playing=true;$('hud').hidden=false;$('menu').hidden=true;
- unlock();suppressLock=false;
+ unlock();suppressLock=false;ladeAusruestung();
  if(!mobile&&renderer.domElement.requestPointerLock&&!document.pointerLockElement){
   lockRequested=true;
   try{const req=renderer.domElement.requestPointerLock();req?.catch(()=>{lockRequested=false})}catch{lockRequested=false}
@@ -437,7 +437,6 @@ $('start').onclick=()=>{
  if(first&&standVeraltet()){ladeStand();resize()}
  if(first){liesStand();if(fremderStand)return frageNeustart()}
  if(first)tipps();
- ladeAusruestung();
  // A resumed village announces nothing anew. The mission line already names the goal.
  play();if(first){if(!fortgesetzt)questNotice(0);nextTalk=t+4.5}
 };
