@@ -49,6 +49,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Werkzeug gegen nachgestelltes GitHub | `tests/unit/agent.test.js` | `tools/agent.js` als Kindprozess: Lauf-Sperre (gleichzeitige Läufe, verwaist, Pause), mehrere Prüfer (je PR einer, Planung nur einmal), mehrere Umsetzer (gleichzeitiger Start, Obergrenze, Nacharbeit, Übernahme), Merge-Regeln in allen Zweigen (auch Änderungen zwischen Prüfung und Merge), Berichte als Kommentare, Entscheidungen mit Wiederholung, `paket neu`, Lagebild, geordneter Abbruch (Exitcode, eine Meldung, danach keine Anfrage mehr), Schutz der Umleitung `JETTENBURG_API` |
 | Laden und Bedienung | `tests/e2e/laden.test.js` | Fehlerfreier Start, jede Datei wird geladen und keine liegt ungenutzt herum, Pause, Karte, Auftragsbuch, Fotomodus, Ton, Baumkronen, Wiesenblumen |
 | Erreichbarkeit | `tests/e2e/erreichbar.test.js` | Jedes Ziel und jede Figur ist zu Fuß erreichbar, niemand steht in einem Hindernis |
+| Zeigersperre | `tests/e2e/zeigersperre.test.js` | Mit echter Zeigersperre: Ihr Verlust pausiert, „Weitergehen“ sperrt neu, selbst pausieren gibt sie frei |
 | Stimmen hinter Wänden | `tests/e2e/stimme.test.js` | Fremdes Zwiegespräch klingt hinter der Kirchenecke leise und dumpf, eigenes Gespräch bleibt klar |
 | Musik und Klang im Spiel | `tests/e2e/musik.test.js` | Rundgang durch alle Orte, Wechsel ohne Loch, höchstens zwei Stücke zugleich, Handlungsklänge |
 | Volle und sparsame Fassung | `tests/e2e/fassung.test.js` | Mit acht gemeldeten Kernen baut das Spiel die volle Fassung, mit vier die sparsame. `kerne` und `vorab` wirken zusammen. Was ein Teil des Dorfs je Fassung zeigt, prüft seine Datei in `tests/e2e/fassung/` |
@@ -106,6 +107,7 @@ node tools/schnappschuss.js --liste                              # Orte der Kart
 node tools/schnappschuss.js --ort 0 --ohne-anzeigen --out /tmp/kirche.png
 node tools/schnappschuss.js --person 3                           # Nahaufnahme einer Bewohnerin
 node tools/schnappschuss.js --x -36 --z -14 --yaw -0.9 --warte 3 # freie Position
+node tools/schnappschuss.js --weg "-37,-17,-0.8,0/-34,-17,-0.8,0" --schritte 9 --out ../weg   # neun Bilder auf gerader Strecke (x,z,yaw,pitch)
 node tools/schnappschuss.js --mobil --breite 390 --hoehe 844     # Handy-Hochformat
 node tools/schnappschuss.js --ort 7 --qualitaet hoch --ohne-anzeigen --out ../bilder/hoch.png   # Qualität: hoch, auto (Vorgabe), niedrig
 node tools/schnappschuss.js --referenz ../referenz               # alle festen Ansichten aus tools/referenzansichten.json in voller Qualität
