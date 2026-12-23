@@ -597,6 +597,19 @@ test('Wortlaut des Eigentümers bleibt beim Ausarbeiten als Zitat erhalten', () 
   assert.deepEqual(luecken(paket() + '\n\n' + L.wortlautDesEigentuemers('## Ziel\n\nBrunnen').abschnitt), [], 'Überschriften im zitierten Wortlaut stören die Prüfung nicht');
 });
 
+test('Mehrere Abschnitte mit dem Wortlaut des Eigentümers bleiben alle erhalten, leere nicht', () => {
+  const kopf = '## Wortlaut des Eigentümers\n\n', { abschnitt } = L.wortlautDesEigentuemers(paket() + '\n\n' + kopf + '\n' + kopf + '> Eins\n\n' + kopf + '> Zwei\n\n— 🤖 Claude');
+  assert.equal(abschnitt, kopf + '> Eins\n\n> Zwei');
+});
+
+test('Ein bekannter Automat macht einen Vorgang nicht fremd', () => {
+  const b = login => ({ nummer: 1, zeit: vor(5), login, text: 'Befund' }), automat = 'chatgpt-codex-connector[bot]';
+  assert.ok(konfig.automaten.includes(automat));
+  const nur = L.gespraeche([b(automat), b(automat)], konfig.eigentuemer, konfig.automaten).get(1);
+  assert.deepEqual([nur.fremd, nur.automat, nur.eigentuemerWartet, nur.kiHatGeantwortet], [null, 2, false, false], 'gezählt, aber weder fremd noch Antwort');
+  assert.equal(L.gespraeche([b(automat), b('fremder')], konfig.eigentuemer, konfig.automaten).get(1).fremd, 'fremder');
+});
+
 test('Ausarbeiten ersetzt den Text und bewahrt den Wortlaut des Eigentümers', () => {
   const neu = paket(), kopf = '## Wortlaut des Eigentümers', vorkommen = t => t.split(kopf).length - 1;
   const a = L.ausgearbeitet('Der Brunnen\nist schief.', neu);
@@ -903,7 +916,7 @@ test('Standortbestimmung: für die Leitung fällig, wenn der eigene Eintrag fehl
   const h = konfig.standortStunden, art = (standort, ki = 'claude') => L.empfehlungen(lage({ standort }), ki, konfig, 'leitung').filter(e => e.art === 'standort');
   assert.equal(art({ claude: h - 1, chatgpt: null }).length, 0, 'frisch: nichts zu tun');
   assert.equal(art({ claude: h, chatgpt: null })[0].text, 'Standortbestimmung fällig (zuletzt vor ' + h + ' h): Erstens den Betrieb prüfen (Block BETRIEB: Auslastung, Durchlaufzeiten, offene Fragen, Hänger, Blocker, Harness) und nur das, was wirklich blockiert, als Paket mit Bereich harness anlegen. ' +
-    'Zweitens den Stand des Spiels an docs/ZIELE.md messen, Spiel ansehen, daraus neue Pakete ableiten. Ergebnis mit Kennzahlen als `notiz "Standort: …"` festhalten.');
+    'Zweitens den Stand des Spiels an docs/ZIELE.md messen, Spiel ansehen, daraus neue Pakete ableiten. Drittens den Realismus-Stand: Referenzansichten in voller Qualität aufnehmen und je Merkmal nach docs/GRAFIK.md einstufen. Ergebnis mit Kennzahlen als `notiz "Standort: …"` festhalten.');
   assert.match(L.empfehlungen(lage({ standort: { claude: null }, auffaellig: ['a', 'b'] }), 'claude', konfig, 'leitung').find(e => e.art === 'standort').text, /festhalten\. Auffällig im Betrieb: 2 Punkte\.$/, 'die Zahl der Auffälligkeiten steht dabei');
   assert.match(art({ claude: null, chatgpt: 1 })[0].text, /^Standortbestimmung fällig \(noch nie\):/);
   assert.equal(art({ claude: null, chatgpt: 1 }, 'chatgpt').length, 0, 'es zählt der Eintrag der eigenen KI');

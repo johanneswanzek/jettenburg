@@ -1239,11 +1239,44 @@ test('Geordneter Abbruch nach HTTP-Antwort: verweigerter Merge, Exit 1', () => m
   assert.deepEqual([a.merges, schreibend(a)], [[], []]);
 }));
 
-test('Geordneter Abbruch: Scheitert eine von vielen gleichzeitigen Abfragen, steht der Fehler einmal da und nichts wird nachgeladen', () => mitWelt(async ({ a, agent }) => {
+test('Lagebild: Fällt ein einzelner PR aus, fehlt nur er', () => mitWelt(async ({ a, agent }) => {
   const prs = [1, 2, 3].map(() => a.neuerPr({ ki: 'claude' }).nummer);
   a.erzwinge('GET', new RegExp('^/pulls/' + prs[0] + '$'), 502);
-  erwarteAbbruch(await agent('lagebild'), 1, 'Fehler: {"message":"Forbidden"}');
-  assert.deepEqual(a.anfragen.map(abfrage).filter(z => /\/files\?/.test(z)), [], 'die übrigen PRs werden nicht weiter gelesen');
+  const r = await agent('lagebild --json');
+  erwarte(r, 0);
+  const { lage } = JSON.parse(r.stdout);
+  assert.deepEqual(lage.prs.map(p => p.nummer).sort(), prs.slice(1).sort());
+  assert.deepEqual(lage.beitragsLuecken, ['PR #' + prs[0] + ' nicht lesbar']);
+  assert.notEqual(lage.standort, null, 'die Standortbestimmung bleibt lesbar');
+  assert.equal(lage.umsetzerLuecke, true, 'solange wird nichts vergeben');
+  erwarte(await agent('lagebild'), 0, /Eigentümer:\s+UNVOLLSTÄNDIG/);
+}));
+
+test('Lagebild: Ohne Kommentarliste ist die Standortbestimmung unbekannt, nicht überfällig', () => mitWelt(async ({ a, agent }) => {
+  a.erzwinge('GET', /^\/issues\/comments$/, 503);
+  const r = await agent('lagebild --json --rolle leitung');
+  erwarte(r, 0);
+  const { lage, empfehlungen } = JSON.parse(r.stdout);
+  assert.equal(lage.standort, null);
+  assert.ok(!empfehlungen.some(e => e.art === 'standort'));
+}));
+
+test('Eine alte Antwort im geschlossenen Vorgang zählt, auch außerhalb des gelesenen Fensters', () => mitWelt(async ({ a, agent }) => {
+  const pr = a.neuerPr({ ki: 'claude', alterStunden: 30 });
+  a.setzeZustand(a.issues.get(pr.nummer), 'closed', 0.4);
+  a.review(pr.nummer, konfig.eigentuemer, 'Warum so?', { vorStunden: 20 });
+  const offen = async () => { const r = await agent('lagebild --json'); erwarte(r, 0); return JSON.parse(r.stdout).lage.nachfragen.map(n => n.nummer); };
+  assert.deepEqual(await offen(), [pr.nummer]);
+  a.kommentar(pr.nummer, konfig.eigentuemer, signiert('Weil es kürzer ist.', 'claude'), 19);
+  // 400 jüngere Kommentare schieben die Antwort aus dem Fenster (vier Seiten zu 100).
+  for (let n = 0; n < 400; n++) a.kommentar(1, konfig.eigentuemer, signiert('Text', 'chatgpt'), 0.1);
+  assert.deepEqual(await offen(), []);
+}));
+
+test('lauf ende ohne --rolle nimmt die Rolle der eigenen Marke, auch nach langer Stille', () => mitWelt(async ({ a, kopie, agent }) => {
+  const k = kopie(), nummer = a.neuesIssue({ titel: 'P', labels: ['in-arbeit', 'ki:claude'], body: signiert('Text', 'claude') });
+  schreibeMarke(k, { rolle: 'umsetzung', vorgang: nummer, zustand: 'aktiv', sitzung: undefined, puls: vorMinuten(120) });
+  erwarte(await agent('lauf ende', { kopie: k, lauf: null, rolle: null }), 0, /Kein eigener Vorgang eingetragen/);
 }));
 
 test('Geordneter Abbruch ohne Netz: Hilfe, unbekannter Befehl, fehlende Angaben und stiller Puls', () => mitWelt(async ({ a, kopie, agent }) => {

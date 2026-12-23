@@ -15,7 +15,7 @@ Vorgehen:
 1. Lies die genannten Dateien und den passenden Abschnitt in `docs/ARCHITEKTUR.md`. Der Spielcode besteht aus klassischen Skripten im globalen Gültigkeitsbereich, die `index.html` in fester Reihenfolge lädt. Es gibt keinen Build-Schritt.
 2. Schreibe zuerst den Test, der das neue Verhalten oder den Fehler zeigt (`tests/unit/` für reine Logik, `tests/e2e/` für Verhalten im Spiel, `tests/static/` für Daten und Struktur). Dann die Änderung.
 3. Führe `npm test` aus, bei Änderungen am Spiel auch `npm run test:e2e`. Beides muss grün sein.
-4. Bei sichtbaren Änderungen: `node tools/schnappschuss.js` und das Bild ansehen.
+4. Bei sichtbaren Änderungen: `node tools/schnappschuss.js … --qualitaet hoch` und das Bild ansehen.
 
 Regeln:
 
