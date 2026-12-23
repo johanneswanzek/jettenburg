@@ -8,7 +8,9 @@ const wiesenton=`
   float a=wn(p*.11)*.6+wn(p*.37+7.)*.4,b=wn(p*1.3+3.);
   vec3 c=mix(vec3(.084,.103,.031),vec3(.150,.150,.070),smoothstep(.42,.88,a));
   return c*(.78+.44*b);
- }`;
+ }
+ // Abstand zum Vorplatz der Dorfstraße 4: unter .8 fester Boden, ab 2.45 Wiese. Boden und Halme lesen dieselbe Form.
+ float vorplatz(vec2 p){vec2 s=p-vec2(-20.5,26.6);return max(abs(dot(s,vec2(.858,-.514))-8.48),abs(dot(s,vec2(.514,.858)))*.21);}`;
 let wiesenmaske,wiesenhalme=null;
 function wiese(){
  const R=2048,u=R/600;
@@ -51,7 +53,7 @@ function wiese(){
    vec2 ort=(c+vec2(z1,z2))*S;
    float d=length(ort-mitte),rand=N*S*.5;
    vec2 m=vec2(.5,.36666667)+ort/600.;
-   float w=texture2D(weg,m).r,frei=(1.-smoothstep(.18,.62,w+(z3-.5)*.3))*step(texture2D(sperre,m).r,.45);
+   float w=texture2D(weg,m).r,frei=(1.-smoothstep(.18,.62,w+(z3-.5)*.3))*step(texture2D(sperre,m).r,.45)*smoothstep(1.3,2.1,vorplatz(ort)+(z3-.5)*.5);
    float feld=wn(ort*.45);
    float hoch=(.10+.20*feld*feld+.10*z3*feld)*frei*(1.-smoothstep(rand*.72,rand,d));
    float phi=z2*6.283;mat2 dreh=mat2(cos(phi),sin(phi),-sin(phi),cos(phi));

@@ -1,14 +1,15 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { FLUG_TURM, turmNummer, flugpose } = require('../../src/schwalbenflug.js');
+const { FLUG_TURM, schwarmGroesse, turmNummer, flugpose } = require('../../src/schwalbenflug.js');
 
-const FASSUNGEN = [{ name: 'voll', klein: false, voegel: 15, turm: [1, 5, 7, 11, 13] }, { name: 'sparsam', klein: true, voegel: 7, turm: [1, 2, 4, 5] }];
+const FASSUNGEN = [{ name: 'voll', klein: false, voegel: 23, turm: [1, 5, 7, 11, 13, 15, 16, 17, 18, 19, 20, 21, 22] }, { name: 'sparsam', klein: true, voegel: 11, turm: [1, 2, 4, 5, 7, 8, 9, 10] }];
 const SCHLAG = 40;
 const turmAbstand = p => Math.hypot(p.x - FLUG_TURM.x, p.z - FLUG_TURM.z);
 
 test('in jeder Fassung kreist die vorgesehene Gruppe am Turm, durchnummeriert', () => {
   for (const f of FASSUNGEN) {
+    assert.equal(schwarmGroesse(f.klein), f.voegel, f.name);
     const gruppe = [...Array(f.voegel).keys()].filter(i => turmNummer(i, f.klein) >= 0);
     assert.deepEqual(gruppe, f.turm, f.name);
     assert.deepEqual(gruppe.map(i => turmNummer(i, f.klein)), gruppe.map((_, n) => n), f.name);
@@ -92,5 +93,20 @@ test('die übrigen Vögel fliegen wie bisher', () => {
     assert.equal(p.neigung, 0);
     for (const [name, ist, soll] of [['x', p.x, x], ['y', p.y, y], ['z', p.z, z], ['richtung', p.richtung, richtung], ['schlag', p.schlag, schlag]])
       assert.ok(Math.abs(ist - soll) < 1e-5, 'Vogel ' + i + ' bei ' + t + ' s, ' + name + ': ' + ist + ' statt ' + soll);
+  }
+});
+
+test('der Turmschwarm steht verteilt am Himmel: meist sind mehrere Vögel zugleich vor dem Platz an der Kirche zu sehen', () => {
+  // Blick von Ort 0 (-24 / -20) auf den Turm. Gezählt wird, wer höchstens 35° neben der Blickrichtung fliegt.
+  for (const f of FASSUNGEN) {
+    let wenig = 0, bilder = 0;
+    for (let t = 0; t < 120; t += .5) {
+      const sichtbar = f.turm.filter(i => {
+        const p = flugpose(i, t, null, { klein: f.klein }), a = Math.atan2(p.z + 20, p.x + 24) - Math.atan2(FLUG_TURM.z + 20, FLUG_TURM.x + 24);
+        return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 35 * Math.PI / 180;
+      }).length;
+      bilder++; if (sichtbar < (f.klein ? 4 : 8)) wenig++;
+    }
+    assert.ok(wenig / bilder < .05, f.name + ': in ' + Math.round(100 * wenig / bilder) + ' % der Zeit zu wenige Vögel');
   }
 });
