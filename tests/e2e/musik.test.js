@@ -23,10 +23,15 @@ test('ein Rundgang durch fünf Orte wechselt die Musik von selbst', async () => 
     await warteAufStueck(spiel, 'Laute');
     assert.deepEqual([...new Set(geladen)], ['Laute'], 'nur das Stück des Orts');
     for (const [x, z, stueck] of [[-14, 9, 'Kirche'], [20, 33, 'Burg'], [-112, 97, 'Bach'], [150, 57, 'Ochsen']]) {
-      await spiel.page.evaluate(o => { jettenburg.versetze(o); jettenburg.spule(16); }, { x, z });
+      // Schritt für Schritt durch die ganze Blende: Die Summe der Leistungen bleibt, zwei Stücke klingen zugleich.
+      const verlauf = await spiel.page.evaluate(o => {
+        jettenburg.versetze(o);
+        return Array.from({ length: 64 }, () => { jettenburg.spule(.25); return Object.values(jettenburg.musik().anteile); });
+      }, { x, z });
+      const summen = verlauf.map(v => Math.hypot(...v.map(a => Math.sin(a * Math.PI / 2))));
+      assert.ok(Math.min(...summen) > .9, stueck + ': kein Loch beim Wechsel, ' + summen.map(s => s.toFixed(2)));
+      assert.equal(Math.max(...verlauf.map(v => v.length)), 2, stueck + ': beide Stücke klingen in der Blende');
       await warteAufStueck(spiel, stueck);
-      const m = await musik(spiel);
-      assert.ok(Math.hypot(...Object.values(m.anteile).map(a => Math.sin(a * Math.PI / 2))) > .9, 'kein Loch beim Wechsel: ' + JSON.stringify(m));
     }
     // Am Ochsen kreist das Gemurmel, am Abend zirpen die Grillen.
     await spiel.page.waitForFunction(() => jettenburg.musik().schleifen.includes('Gemurmel'));
@@ -34,6 +39,25 @@ test('ein Rundgang durch fünf Orte wechselt die Musik von selbst', async () => 
     await spiel.page.waitForFunction(() => jettenburg.musik().schleifen.includes('Grillen'));
     assert.deepEqual(spiel.protokoll.fehler, []);
     assert.deepEqual(spiel.protokoll.antworten.filter(a => a.status >= 400), []);
+  } finally { await spiel.schliessen(); }
+});
+
+test('Brunnen sind kein Bach: Brunnenstraße und Markt behalten ihre Musik, am Dorfbrunnen quakt kein Frosch', async () => {
+  const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne: 4 });
+  try {
+    const froesche = [];
+    spiel.page.on('request', r => { if (r.url().includes('K_Frosch')) froesche.push(r.url()); });
+    await spiel.betreten();
+    const ortBei = (x, z) => spiel.page.evaluate(o => { jettenburg.versetze(o); jettenburg.spule(4); return jettenburg.musik().ort; }, { x, z });
+    assert.equal(await ortBei(57, 34), 'feld', 'am Laufbrunnen in der Brunnenstraße');
+    assert.equal(await ortBei(-112, 97), 'bach');
+    assert.equal(await ortBei(-36, -14), 'markt', 'vom Hollbach auf den Markt gesprungen');
+    await spiel.page.evaluate(() => { jettenburg.setzeLicht('abend'); for (let i = 0; i < 60; i++) jettenburg.spule(.5); });
+    await spiel.page.waitForTimeout(300);
+    assert.deepEqual(froesche, [], 'am Dorfbrunnen');
+    await spiel.page.evaluate(() => { jettenburg.versetze({ x: -112, z: 97 }); for (let i = 0; i < 40; i++) jettenburg.spule(.5); });
+    await spiel.page.waitForTimeout(300);
+    assert.ok(froesche.length, 'am Hollbach schon');
   } finally { await spiel.schliessen(); }
 });
 

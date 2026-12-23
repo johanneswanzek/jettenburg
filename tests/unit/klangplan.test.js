@@ -100,3 +100,27 @@ test('Klangquellen: Hörweite, Tageszeit, Feld und Bach', () => {
 test('Schritte klingen nach dem Boden', () => {
   assert.deepEqual([K.untergrund(-41, -21, true), K.untergrund(60, 60, true), K.untergrund(60, 60, false)], ['stein', 'erde', 'gras']);
 });
+
+test('stumm beginnt kein neues Stück, danach folgt eine volle Blende', () => {
+  const m = K.neueMusik();
+  laufe(m, 0, 30, () => ({}));
+  const stueck = m.stueck;
+  laufe(m, 30, 60, () => ({ ort: 'kirche', stumm: true }));
+  assert.equal(m.stueck, stueck, 'der Ortswechsel wartet');
+  K.musikZuEnde(m, stueck);
+  laufe(m, 60, 300, () => ({ ort: 'kirche', stumm: true }));
+  assert.equal(m.stueck, null);
+  laufe(m, 300, 301, () => ({ ort: 'kirche' }));
+  assert.equal(m.stueck, 'Kirche');
+  assert.ok(m.anteile.Kirche > .1 && m.anteile.Kirche < .3, 'nach einer Sekunde ist ein Fünftel erreicht: ' + m.anteile.Kirche);
+});
+
+test('nach der Ruhe wartet das nächste Stück, bis niemand mehr spricht', () => {
+  const m = K.neueMusik();
+  laufe(m, 0, 30, () => ({}));
+  K.musikZuEnde(m, m.stueck);
+  laufe(m, 30, 60, () => ({ spricht: true }));
+  assert.equal(m.stueck, null);
+  laufe(m, 60, 61, () => ({}));
+  assert.ok(m.stueck);
+});

@@ -12,17 +12,14 @@ for(const n of MUSIKSPUREN){
  el.onended=el.onerror=()=>{if(el.dataset.stueck){musikZuEnde(musik,el.dataset.stueck);el.dataset.stueck=''}}
 }
 const spurVon=stueck=>MUSIKSPUREN.find(n=>tracks[n].dataset.stueck===stueck);
-// laut: Regler und Rücksicht auf Gespräche. bach: Abstand zum Wasser. Steht der Regler auf null, beginnt kein Stück und wird keines geladen.
+// laut: Regler und Rücksicht auf Gespräche. bach: Abstand zum Bachlauf. Ist die Musik auf null oder der Ton aus, beginnt kein Stück und wird keines geladen.
 function musikTakt(laut,dauer,spricht,bach){
- const regler=+$('music').value;
- if(regler>0&&!silent||musik.stueck!==null){
-  fuehreMusik(musik,{t,ort:musikort(player.x,player.z,bach,musik.ort),zeit:stimmungName,wahl:$('stueck').value,spricht});
-  if(musik.stueck!==null&&!spurVon(musik.stueck)){
-   const frei=MUSIKSPUREN.find(n=>!(tracks[n].dataset.stueck in musik.anteile)),el=tracks[frei];
-   el.dataset.stueck=musik.stueck;el.src=file(musik.stueck+'.mp3');
-   // Aus der Pause heraus gewählt, beginnt es mit dem Weitergehen, siehe unlock().
-   if(playing)el.play().catch(()=>{})
-  }
+ fuehreMusik(musik,{t,ort:musikort(player.x,player.z,bach,musik.ort),zeit:stimmungName,wahl:$('stueck').value,spricht,stumm:silent||!+$('music').value});
+ if(musik.stueck!==null&&!spurVon(musik.stueck)){
+  const frei=MUSIKSPUREN.find(n=>!(tracks[n].dataset.stueck in musik.anteile)),el=tracks[frei];
+  el.dataset.stueck=musik.stueck;el.src=file(musik.stueck+'.mp3');
+  // Aus der Pause heraus gewählt, beginnt es mit dem Weitergehen, siehe unlock().
+  if(playing)el.play().catch(()=>{})
  }
  for(const n of MUSIKSPUREN){
   const el=tracks[n],anteil=musik.anteile[el.dataset.stueck];

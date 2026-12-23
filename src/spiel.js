@@ -73,9 +73,11 @@ function volume(){
   o.mund=.45*(o.mund||0)+.55*clamp(Math.sqrt(p/512)*6.8,0,1)
  }
  const speaking=activeLine>=0||!!ruf,source=waterAt(player.x,player.z),well=source[2];
+ // waterAt nennt auch die beiden Brunnen. Bachmusik und Frösche gehören nur an den Hollbach.
+ const bach=player.x<-80?well:Infinity;
  // Am Wirtstisch tritt die Musik zurück, der Tanz im Ochsen gehört dagegen dorthin.
- musikTakt(mel*(sitz&&musik.ort!=='ochsen'?.5:1)*(speaking?.406:.939),speaking?.084:.2,activeLine>=0,well);
- dorfklang(speaking?.55:1,well);
+ musikTakt(mel*(sitz&&musik.ort!=='ochsen'?.5:1)*(speaking?.406:.939),speaking?.084:.2,activeLine>=0,bach);
+ dorfklang(speaking?.55:1,bach);
  smooth(faders.Wiese.gain,amb*(speaking?.215:.412),.27);
  smooth(faders.Wasser.gain,amb*.43*clamp(1-well/13,0,1)**1.72,.126);
  smooth(scenes.Wasser?.pan,anglePan(source[0],source[1])*.77);

@@ -189,7 +189,7 @@ function questObjects(){
 // Die Laute sagt, dass mit der eben erledigten Stufe ein Auftrag angenommen oder erfüllt ist.
 function klangzeichen(erledigt){
  const k=chapter(erledigt);
- if(stage===finale||chapter(stage)!==k)klangAn('Abschluss');else if(k[0]===erledigt)klangAn('Auftrag')
+ if(stage===finale||chapter(stage)!==k)klangAn('Abschluss');else if(k[0]===erledigt&&STUFEN[erledigt].art==='gespraech')klangAn('Auftrag')
 }
 function interactSite(site){
  if(site.done||!errands[stage]?.includes(site))return;

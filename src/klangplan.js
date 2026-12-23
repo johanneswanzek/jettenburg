@@ -23,7 +23,7 @@ const MUSIKORTE=[
  {ort:'burg',x:20,z:25,rein:15,raus:21},
  {ort:'markt',x:-41,z:-21,rein:17,raus:24}
 ];
-// bach: Abstand zum Wasser in Metern. Der Hollbach ist kein Kreis, deshalb zählt für ihn dieser Wert.
+// bach: Abstand zum Bachlauf in Metern, Brunnen zählen nicht. Der Hollbach ist kein Kreis, deshalb zählt für ihn dieser Wert.
 function musikort(x,z,bach,vorher){
  const d=o=>Math.hypot(x-o.x,z-o.z);
  const alt=MUSIKORTE.find(o=>o.ort===vorher);
@@ -38,8 +38,9 @@ const MUSIKZEITEN={blende:5,mindest:14,bleiben:2.5,ruhe:[9,20]};
 const neueMusik=()=>({t:null,ort:null,kandidat:null,kandidatSeit:0,wahl:null,stueck:null,seit:-Infinity,pauseBis:0,liste:'',anteile:{},zaehler:{},pausen:0});
 // Lautstärke eines Stücks zu seinem Anteil. Die Viertelwelle hält die Summe der Leistungen beim Wechsel gleich.
 const musikpegel=anteil=>Math.sin(Math.min(1,Math.max(0,anteil))*Math.PI/2);
-// Rückt die Regie m auf die Spielzeit t vor. lage: {t, ort, zeit, wahl, spricht}. wahl ist 'auto' oder ein festes Stück aus MUSIK.
-function fuehreMusik(m,{t,ort,zeit,wahl='auto',spricht=false}){
+// Rückt die Regie m auf die Spielzeit t vor. lage: {t, ort, zeit, wahl, spricht, stumm}. wahl ist 'auto' oder ein festes Stück aus MUSIK.
+// Solange stumm gilt, läuft die Zeit weiter, aber kein neues Stück beginnt.
+function fuehreMusik(m,{t,ort,zeit,wahl='auto',spricht=false,stumm=false}){
  const dt=m.t===null?0:Math.max(0,t-m.t);m.t=t;
  if(ort!==m.kandidat){m.kandidat=ort;m.kandidatSeit=t}
  if(m.ort===null||t-m.kandidatSeit>=MUSIKZEITEN.bleiben)m.ort=m.kandidat;
@@ -48,8 +49,7 @@ function fuehreMusik(m,{t,ort,zeit,wahl='auto',spricht=false}){
  // Höchstens zwei Stücke klingen zugleich. Ein dritter Wechsel wartet, bis das alte ganz verklungen ist.
  const frei=Object.keys(m.anteile).every(n=>n===m.stueck);
  let naechstes=false;
- if(m.stueck===null)naechstes=frei&&(t>=m.pauseBis||schluessel!==m.liste);
- else if(!liste.includes(m.stueck))naechstes=frei&&(gewaehlt||m.wechselt||!spricht&&t-m.seit>=MUSIKZEITEN.mindest);
+ if(frei&&!stumm&&!liste.includes(m.stueck))naechstes=gewaehlt||m.wechselt||!spricht&&(m.stueck===null?t>=m.pauseBis||schluessel!==m.liste:t-m.seit>=MUSIKZEITEN.mindest);
  // Die Wahl im Menü gilt auch dann sofort, wenn gerade noch eine Blende läuft.
  m.wechselt=(gewaehlt||m.wechselt)&&!naechstes&&m.stueck!==null&&!liste.includes(m.stueck);
  if(naechstes){
@@ -85,7 +85,7 @@ const KLAENGE={
  Antwort:{fassungen:2,pegel:.9},Rute:{fassungen:3,pegel:.9},Stein:{fassungen:2,pegel:.9},Steinwasser:{fassungen:1,pegel:.9},Schnalle:{fassungen:2,pegel:.8},
  Kerze:{fassungen:1,pegel:.9},Balken:{fassungen:3,pegel:.9},Graben:{fassungen:3,pegel:.9},Muenzen:{fassungen:2,pegel:.8},
  // Boden und Bedienung. Bei Erde sind die Nummern 0 bis 2 der rechte, 3 bis 5 der linke Fuß.
- Erde:{fassungen:6,pegel:.45,vorab:true},Scharren:{fassungen:2,pegel:.7},Anstoss:{fassungen:2,pegel:.8},Nahe:{fassungen:1,pegel:.8,vorab:true},Ja:{fassungen:2,pegel:.8,vorab:true},Nein:{fassungen:1,pegel:.8,vorab:true},
+ Erde:{fassungen:6,pegel:.45,vorab:true},Scharren:{fassungen:2,pegel:.7},Anstoss:{fassungen:2,pegel:.8},Nahe:{fassungen:1,pegel:.8},Ja:{fassungen:2,pegel:.8},Nein:{fassungen:1,pegel:.8},
  // Klangzeichen der Laute: Auftrag angenommen, Auftrag erfüllt.
  Auftrag:{fassungen:1,pegel:.9,rein:true,vorab:true},Abschluss:{fassungen:1,pegel:.9,rein:true,vorab:true}
 };
@@ -110,7 +110,7 @@ const KLANGQUELLEN=[
  {klang:'Eule',ueberall:45,laut:.6,pause:[25,70],zeiten:['nacht']},
  {klang:'Frosch',ueberall:8,laut:.7,pause:[3,9],zeiten:DUNKEL,bach:14}
 ];
-// Lautstärke einer Quelle von 0 bis 1 für jemanden bei x, z. bach ist wieder der Abstand zum Wasser.
+// Lautstärke einer Quelle von 0 bis 1 für jemanden bei x, z. bach ist wieder der Abstand zum Bachlauf.
 function quellenPegel(q,x,z,bach,zeit){
  if(q.zeiten&&!q.zeiten.includes(zeit))return 0;
  if(q.feld!==undefined&&Math.hypot(x+10,z+3)<q.feld)return 0;
