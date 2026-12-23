@@ -1,5 +1,5 @@
 'use strict';
-// Spielzustand, Klang, Dialoge, Anzeige, Eingabe, Schleife, Aufbau der Welt, Sichern und Fortsetzen. Wichtige Namen: player, stage, use, line, hud, loop, sichern, setzeStand.
+// Spielzustand, Klang, Dialoge, Anzeige, Eingabe, Schleife, Aufbau der Welt, Sichern und Fortsetzen. Wichtige Namen: player, stage, use, line, stimmziel, hud, loop, sichern, setzeStand.
 const anfang={x:-36,z:-14,yaw:-.88,pitch:0},player={...anfang},keys={},vel=new T.Vector2(),pad=new T.Vector2();
 let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,glockeNeu=false,nextTalk=0,tipEnd=0,silent=false;
 // Solange der Spieler am Wirtstisch sitzt: weg von 0 (steht) bis 1 (sitzt), auf (steht gerade auf), gehoert (Bank hat geknarrt).
@@ -53,6 +53,13 @@ async function gruesse(o){
  if(v.pan){v.gain.connect(v.pan);v.pan.connect(bus)}else v.gain.connect(bus);
  v.node.onended=()=>{o.mund=0;if(ruf===v)ruf=null};v.node.start()
 }
+// Klang der laufenden Gesprächszeile: Pegel, Richtung und Grenzfrequenz. Hinter einer Hauswand klingt ein fremdes Zwiegespräch leise und dumpf.
+function stimmziel(){
+ const vol=$('voice').value/100;
+ if(direct)return {pegel:vol,pan:0,frequenz:14700,gedaempft:false};
+ const who=villagers[D.lines[activeLine][0]],p=who.root.position,d=who.distance||0,gedaempft=verdeckt(player,p,inHauswand);
+ return {pegel:vol*clamp(1.19-d/12,0,1)*(gedaempft?.45:1),pan:anglePan(p.x,p.z)*.84,frequenz:Math.min(gedaempft?1800:14900,clamp(14900-d*1060,2950,14900)),gedaempft}
+}
 function volume(){
  if(!context)return;
  const amb=$('ambient').value/100,vol=$('voice').value/100,mel=$('music').value/100;
@@ -71,10 +78,10 @@ function volume(){
  smooth(faders.Wasser.gain,amb*.43*clamp(1-well/13,0,1)**1.72,.126);
  smooth(scenes.Wasser?.pan,anglePan(source[0],source[1])*.77);
  if(spatial&&speaking){
-  const who=villagers[D.lines[activeLine][0]],p=who.root.position,d=who.distance||0;
-  smooth(spatial.gain,vol*(direct?1:clamp(1.19-d/12,0,1)));
-  smooth(actorPan?.pan,direct?0:anglePan(p.x,p.z)*.84);
-  smooth(voiceFilter.frequency,direct?14700:clamp(14900-d*1060,2950,14900))
+  const {pegel,pan,frequenz}=stimmziel(),s=direct?.055:.12;
+  smooth(spatial.gain,pegel,s);
+  smooth(actorPan?.pan,pan);
+  smooth(voiceFilter.frequency,frequenz,s)
  }
 }
 // Liefert einen Klang als Promise und lädt ihn beim ersten Aufruf. Ohne context bleibt der Zwischenspeicher leer, sonst stünde dort für immer null.
@@ -127,7 +134,9 @@ async function effect(n,g=.5,voice=false,pan=0){
  if(!voice&&(n==='Glocke'||n==='Holz'))(p||gain).connect(room);
  if(voice){
   voiceNode=node;spatial=gain;actorPan=p;
-  voiceFilter=context.createBiquadFilter();voiceFilter.frequency.value=14400;voiceFilter.Q.value=-.8;
+  voiceFilter=context.createBiquadFilter();voiceFilter.Q.value=-.8;
+  // Eine neue Zeile beginnt gleich mit ihrem Klang, sonst wäre ihr Anfang hinter der Wand laut und klar.
+  const z=stimmziel();gain.gain.value=z.pegel;voiceFilter.frequency.value=z.frequenz;if(p)p.pan.value=z.pan;
   node.connect(meter);node.connect(voiceFilter);voiceFilter.connect(gain);volume();
   until=t+buffer.duration+.127;
   node.onended=()=>{if(id===cue)until=Math.min(until,t+.116)};
@@ -421,6 +430,14 @@ $('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();e
 if(!document.fullscreenEnabled)$('full').hidden=true;
 for(let id of ['music','voice','ambient'])$(id).oninput=volume;
 $('quality').onchange=resize;$('score').onchange=volume;
+$('licht').onchange=()=>{
+ lichtAusAdresse=null;stelleLicht();
+ maleStandbild()
+};
+// In der Pause steht das letzte Bild: einmal neu malen, samt Schatten in der sparsamen Fassung.
+// Das Himmelsbild der anderen Stimmung lädt erst beim Wechsel und kommt deshalb später.
+function maleStandbild(){if(started&&!playing){sun.shadow.needsUpdate=true;paint()}}
+himmelGeladen=maleStandbild;
 $('settings').addEventListener('change',()=>sichern());
 window.addEventListener('keydown',e=>{
  if(e.repeat)return;
@@ -482,9 +499,11 @@ function loop(now){
 objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();finishing();atmosphere();flush();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();
 // Saved game. Read once after the world stands, written on stage changes, on pause and at calm intervals.
 // Without localStorage (private window, policy) `speicher` stays empty and the game runs as before.
-const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:GRENZEN,wahl:{score:[...$('score').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value)}};
+const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:GRENZEN,wahl:{score:[...$('score').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value),licht:[...$('licht').options].map(o=>o.value)}};
 // `gemerkt` is the record as this tab last read or wrote it. `fremderStand`: it belongs to a newer version of the game
 // and stays untouched until the player deliberately starts over. `gewarnt`: the very text the open question warned about.
+// Nennt die Adresse eine Stimmung, gilt sie, bis der Spieler selbst wählt. Gespeichert bleibt bis dahin seine eigene Wahl.
+let lichtAusAdresse=stimmungGenannt(location.search),lichtGespeichert;
 let speicher=null,gemerkt=null,merkenAb=0,fortgesetzt=false,fremderStand=false,gewarnt=null;
 try{speicher=window.localStorage}catch{}
 // `ersetzbar` is the one text of a newer version that the player has just agreed to give up. Only neuBeginnen passes it.
@@ -494,6 +513,7 @@ function sichern(ersetzbar=null){
  const einstellungen={silent};
  for(const id of ['music','voice','ambient'])einstellungen[id]=+$(id).value;
  for(const id in standWelt.wahl)einstellungen[id]=$(id).value;
+ if(lichtAusAdresse)einstellungen.licht=lichtGespeichert;
  // Progress is only worth a record once the village was entered. Sound settings count from the title screen on.
  const text=packeStand({fortschritt:started||fortgesetzt?{stage,done:(errands[stage]||[]).map(o=>o.done),player,mausfund}:null,einstellungen});
  if(text===gemerkt&&ersetzbar===null)return;
@@ -524,6 +544,7 @@ function setzeStand(f){
  for(const [s,sites] of Object.entries(errands))sites.forEach((site,k)=>{
   site.done=+s<stage||+s===stage&&!!f?.done[k];zeigeStation(site,+s)
  });
+ zeigeLaib(stage,STUFEN);
  // A spot that has since been built over would hold the player captive.
  const p=f?.player;
  Object.assign(player,p&&!intersects(p.x,p.z,.285)?p:anfang);
@@ -555,12 +576,16 @@ $('fresh').onclick=frageNeustart;
 $('reset').onclick=e=>{if(e.detail<2)neuBeginnen()};
 window.addEventListener('pagehide',()=>sichern());
 function standVeraltet(){try{return !!speicher&&speicher.getItem(STAND_SCHLUESSEL)!==gemerkt}catch{return false}}
+function stelleLicht(){if($('licht').value!==stimmungName)setzeStimmung($('licht').value)}
 function ladeStand(){
  try{gemerkt=speicher?.getItem(STAND_SCHLUESSEL)??null}catch{}
  const {fortschritt,einstellungen,fremd}=leseStand(gemerkt,standWelt);
  meldeFremd(fremd);
  if('silent' in einstellungen){silent=einstellungen.silent;$('mute').classList.toggle('silent',silent)}
- for(const id of ['music','voice','ambient','score','quality'])if(id in einstellungen)$(id).value=einstellungen[id];
+ for(const id of ['music','voice','ambient','score','quality','licht'])if(id in einstellungen)$(id).value=einstellungen[id];
+ lichtGespeichert=einstellungen.licht;
+ if(lichtAusAdresse)$('licht').value=lichtAusAdresse;
+ stelleLicht();
  fortgesetzt=!!fortschritt;setzeStand(fortschritt);$('fresh').hidden=!fortgesetzt&&!fremd;
  if(!$('start').disabled)$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten'
 }
