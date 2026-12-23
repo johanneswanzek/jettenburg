@@ -29,7 +29,7 @@ async function hebeAuf(schluessel, seite = spiel.page) {
 }
 
 test('ein neuer Rundgang beginnt mit Kittel und Schuhen, alle Fundstücke liegen auf', async () => {
-  const dateien = () => spiel.page.evaluate(() => performance.getEntriesByType('resource').filter(r => /\/ausruestung[._](?!js)/.test(r.name)).length);
+  const dateien = () => spiel.page.evaluate(() => performance.getEntriesByType('resource').filter(r => /\/ausruestung(_|\.json)/.test(r.name)).length);
   assert.equal(await dateien(), 0, 'nichts davon lädt vor dem Startknopf');
   await spiel.betreten(); await geladen();
   assert.equal(await dateien(), 5);
