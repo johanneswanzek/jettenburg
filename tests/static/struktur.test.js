@@ -28,7 +28,7 @@ test('Wurzelverzeichnis enthält nur vorgesehene Einträge', () => {
 });
 
 test('Ordner enthalten nur ihre Dateitypen', () => {
-  const regeln = { src: /\.(js|css)$/, data: /\.js$/, 'assets/textures': /\.webp$/, 'assets/audio': /\.mp3$/, 'assets/fonts': /\.(woff2|txt)$/, 'assets/modelle': /\.bin$/, 'assets/vorschau': /\.jpg$/, vendor: /\.(js|txt)$/ };
+  const regeln = { src: /\.(js|css)$/, data: /\.js(on)?$/, 'assets/textures': /\.webp$/, 'assets/audio': /\.mp3$/, 'assets/fonts': /\.(woff2|txt)$/, 'assets/modelle': /\.bin$/, 'assets/vorschau': /\.jpg$/, vendor: /\.(js|txt)$/ };
   for (const [ordner, muster] of Object.entries(regeln)) {
     const fremd = liste(ordner).filter(name => !muster.test(name));
     assert.deepEqual(fremd, [], ordner + ' enthält unerwartete Dateien');
@@ -93,7 +93,7 @@ test('Fensterbau: Baustein vor den Nutzern, alte Zufallsfolge, Karte der Kastenb
 
 test('Jede Datendatei hat einen dokumentierten Erzeuger in der Werkstatt', () => {
   const zeilen = lies('werkstatt/README.md').split('\n');
-  for (const datei of liste('data').filter(name => name.endsWith('.js'))) {
+  for (const datei of liste('data').filter(name => /\.js(on)?$/.test(name))) {
     const zeile = zeilen.find(z => z.startsWith('| `data/' + datei + '` |'));
     assert.ok(zeile, 'Bauanleitung fehlt für ' + datei);
     const skript = /python (werkstatt\/[\w/]+\.py) /.exec(zeile)?.[1];
@@ -165,7 +165,8 @@ test('Auslieferung bleibt im Größenbudget', () => {
   }, 0);
   const gesamt = ['src', 'data', 'assets', 'vendor'].reduce((s, o) => s + groesse(o), 0) + fs.statSync(path.join(wurzel, 'index.html')).size;
   assert.ok(gesamt < 150 * MB, 'Auslieferung ' + (gesamt / MB).toFixed(1) + ' MB überschreitet 150 MB');
-  assert.ok(groesse('src') < 0.6 * MB, 'src/ ist unerwartet groß. Erzeugte Daten gehören nach data/');
+  // src/ ist nur Handgeschriebenes. Mit Klang, Inventar und Dorfdingen sind es Ende Dezember 2026 0,61 MB.
+  assert.ok(groesse('src') < 0.8 * MB, 'src/ ist unerwartet groß. Erzeugte Daten gehören nach data/');
 });
 
 test('Link-Vorschau ist vollständig', () => {

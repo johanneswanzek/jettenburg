@@ -1,5 +1,5 @@
 // Maße der Dorfdinge aus Blender (werkstatt/blender/dinge.py). m: x von, x bis, z von, z bis, Höhe in Metern. sicht: Sichtweite. fest: steht im Weg.
-const DINGE={
+const DORFDINGE={
  apfel:{m:[-0.035,0.035,-0.035,0.036,0.075],sicht:14,fest:0},
  birne:{m:[-0.029,0.029,-0.029,0.029,0.047],sicht:14,fest:0},
  obstkiste:{m:[-0.297,0.297,-0.207,0.207,0.269],sicht:45,fest:1},

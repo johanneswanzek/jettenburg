@@ -38,6 +38,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Struktur | `tests/static/struktur.test.js` | Erlaubte Dateien im Wurzelverzeichnis, Dateitypen je Ordner, Ladereihenfolge, Syntax aller Skripte, Funktionsnamen nur einmal vergeben, Größenbudget, Pflichtdokumente, tote Verweise in der Doku, Paketvorlage, Modelle der Subagenten, WIP-Grenze in der Doku, Status-Issues und Prompts je KI und Rolle |
 | Werkstücke | `tests/static/werkstuecke.test.js` | Geometrie aus `data/werkstuecke.js`, drei Karten je Teil, wirkliche Höhe, ein Modellskript je Schlüssel |
 | Dorfdinge | `tests/static/dinge.test.js`, `tests/e2e/dinge.test.js` | `dinge.bin` passt zu Maßen und Szenen, Dreiecke und Dateigröße im Budget. Im Spiel: laden nach dem Start, jeder Ort ist belebt, nichts steht in Haus, Tür oder Weg. Ohne Netz bleiben keine unsichtbaren Hindernisse |
+| Klang | `tests/static/klang.test.js`, `tests/unit/klangplan.test.js` | Jede Tondatei steht im Klangplan und hat eine Herkunft, jeder Klang seine Datei. Ortswahl, Überblendung, Stille und Hysterese der Musik |
 | Daten | `tests/static/daten.test.js` | Jede Dialogzeile hat Sprecher, Dauer und Tondatei. Zwiegespräche, Bewohner, Kataster, Lizenzdateien, Herkunft jeder Textur in `Quellen.txt` |
 | Nachbau | `tests/unit/nachbau.test.js` | `werkstatt/dorf.py` erzeugt `data/dorf.js` und `data/kataster.js` Byte für Byte neu. Braucht Python ab 3.10, ohne Python lokal übersprungen, im CI Pflicht |
 | Spielstand | `tests/unit/spielstand.test.js` | Speicherform: Hin und zurück, beschädigte Einträge, unbekannte Version, Grenzen von Stufe, Ort und Einstellungen, Umzug älterer Formate |
@@ -55,6 +56,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Erreichbarkeit | `tests/e2e/erreichbar.test.js` | Jedes Ziel und jede Figur ist zu Fuß erreichbar, niemand steht in einem Hindernis |
 | Zeigersperre | `tests/e2e/zeigersperre.test.js` | Mit echter Zeigersperre: Ihr Verlust pausiert, „Weitergehen“ sperrt neu, selbst pausieren gibt sie frei |
 | Stimmen hinter Wänden | `tests/e2e/stimme.test.js` | Fremdes Zwiegespräch klingt hinter der Kirchenecke leise und dumpf, eigenes Gespräch bleibt klar |
+| Musik und Klang im Spiel | `tests/e2e/musik.test.js` | Rundgang durch alle Orte, Wechsel ohne Loch, höchstens zwei Stücke zugleich, Handlungsklänge |
 | Volle und sparsame Fassung | `tests/e2e/fassung.test.js` | Mit acht gemeldeten Kernen baut das Spiel die volle Fassung, mit vier die sparsame. `kerne` und `vorab` wirken zusammen. Was ein Teil des Dorfs je Fassung zeigt, prüft seine Datei in `tests/e2e/fassung/` |
 | Nahbild im Gespräch | `tests/e2e/nahbild.test.js`, `tests/e2e/nahbild-ersatz.test.js` | Hintergrundunschärfe: Schnitt, Ausklang, Abbruch, reduzierte Bewegung. Ohne Wirkung im freien Gang, im Ersatz mit 48° und in der sparsamen Fassung |
 | Ansprechen im Unterbau | `tests/e2e/ansprechen.test.js` | Finden und Ansprechen einer Person geschehen im selben Aufruf, dazwischen vergeht kein Bild |
@@ -67,6 +69,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Questreihen | `tests/e2e/reihen.test.js`, `tests/e2e/reihen-wege.test.js`, `tests/e2e/reihen-glocke.test.js`, `tests/e2e/burg-und-besuch.test.js` | Aufträge laufen gleichzeitig, Wege und Ausgänge der Reihen, Neuladen, Antworten mit Tasten, abgebrochenes Gespräch, Auftragsbuch |
 | Feierabend | `tests/e2e/feierabend.test.js`, `tests/e2e/feierabend-reihen.test.js` | Der Abend kommt beim Platznehmen, wartet auf laufende Aufträge der Reihen und bleibt nach dem Neuladen |
 | Platz am Wirtstisch | `tests/e2e/wirtstisch.test.js` | Erst nach dem letzten Ausschank, hinsetzen, umsehen, aufstehen, Abbruch, Kartensprung, Neuladen, reduzierte Bewegung |
+| Tasche und Ausrüstung | `tests/unit/gegenstaende.test.js`, `tests/e2e/tasche.test.js` | Regeln fürs Tragen und Anlegen, Bild und Netz je Gegenstand, Fundstücke aufheben, Waffe und Laterne in der Hand, Essen, Neuladen, alte Spielstände, Bedienung per Tipp |
 | Ballspiel am Dorfbrunnen | `tests/e2e/ballspiel.test.js` | Pass zu beiden Kindern, Doppeldruck, liegen lassen, weggehen, im Weg stehen, Vorrang des Auftragsziels, Kartensprung, kein Sprung und kein Schweben in jedem Bild |
 | Speichern und Fortsetzen | `tests/e2e/spielstand.test.js` | Beschädigter Eintrag, Schreiben bei Stufenwechsel und in Abständen, Fortsetzen nach dem Neuladen, zweiter Tab, Neuladen mitten im Gespräch, „Neu beginnen“ vom Titelbild und aus der Pause, voller und gesperrter Speicher |
 | Die Maus am Rathaus | `tests/e2e/maus.test.js` | Angebot nur an der richtigen Stelle, Fund im Auftragsbuch und im Speicher, Neuladen, „Neu beginnen“ |

@@ -32,6 +32,23 @@ Die Vorschaubilder bleiben außerhalb des Repos. Übernimm `werkstuecke.js` und 
 
 Gemessen auf einem Linux-Rechner mit vier Kernen ohne Grafikkarte: rund 11 Minuten für den Laufbrunnen bei 2048 Pixeln (3,6 Millionen feine Dreiecke), rund 3,5 Minuten mit `--groesse 512`. Die meiste Zeit braucht das Backen. Zwei Läufe auf derselben Maschine liefern bytegleiche Dateien.
 
+## Ausrüstung und Habe
+
+Die Gegenstände der Tasche haben einen eigenen Erzeuger, `ausruestung.py`. Kleine Dinge brauchen kein feines Modell: Die Werkstoffe werden direkt auf das Spielnetz gebacken, alle Netze teilen sich einen Kartensatz von 1024 Pixeln.
+
+```sh
+../blender-venv/bin/python werkstatt/blender/ausruestung.py ../ausruestung
+```
+
+`ausruestung.json` kommt nach `data/`, die vier Karten `ausruestung_*.webp` nach `assets/textures/`, immer gemeinsam aus einem Lauf. `ausruestung_tafel.webp` enthält je Gegenstand ein gerendertes Bild für das Fenster. Ein neuer Gegenstand braucht:
+
+1. einen Eintrag in `DINGE` (`src/gegenstaende.js`),
+2. eine Funktion mit seinem Namen in `ausruestung.py`, die Teile aus Stoff, Form und Fase liefert,
+3. eine Zeile in `TAFEL` für sein Bild und, wenn man ihn hält oder findet, seinen Namen in `NETZE`,
+4. bei Dingen für die Hand eine `HALTUNG` in `src/ausruestung.js`. Der Ursprung des Netzes liegt dort, wo die Faust greift.
+
+`tests/unit/gegenstaende.test.js` meldet, was davon fehlt.
+
 ## Vertrag eines Modellskripts
 
 Der Dateiname ohne Endung ist der Schlüssel des Werkstücks. Er darf in `MODELS` (`data/formen.js`) nicht vorkommen. Das Skript stellt eine Funktion bereit:

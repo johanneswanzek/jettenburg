@@ -3,29 +3,31 @@
 // Die Aufträge als Daten. Der Index in STUFEN ist der Wert von stage. Kein DOM und keine anderen Globalen: läuft auch in Node.
 // Stationen: ort heißt die Station im Wegweiser, hoehe ist die Höhe der Markierung über dem Boden, orte sind [x,z].
 // danach sagt, was mit dem gegenstand an einer erledigten Station geschieht: 'weg' (geerntet) oder 'da' (abgestellt).
+// klang heißt der Klang aus KLAENGE (klangplan.js), der beim Erledigen einer Station zu hören ist.
 // hinweis steht an der Stufe, die beginnt. glocke: Zahl der Schläge, wenn ein Gespräch zu dieser Stufe führt.
+// nimmt und gibt je {Gegenstand: Anzahl} aus gegenstaende.js. Beides geschieht, wenn die Stufe abgeschlossen ist. jeStation: Das gibt es stattdessen an jeder Station einzeln.
 // person ist der Index in D.people (0 Agnes, 2 Konrad, 3 Elsbeth, 4 Veit, 5 Lene), zeile der Index in D.lines.
 const AUFTRAEGE=[
  {titel:'Der erste Laib',lohn:'Ein Stück Zwetschgenfladen',stufen:[
-  {aufgabe:'Sprich mit Agnes Beck am Brunnen',art:'gespraech',person:0,zeile:0},
-  {aufgabe:'Bring Konrad Sauter das Brot zur Kirche',art:'gespraech',person:2,zeile:1,hinweis:'Erhalten · Ein warmer Brotlaib'},
-  {aufgabe:'Kehre zu Agnes Beck zurück',art:'gespraech',person:0,zeile:2,hinweis:'Überbracht · Ein warmer Brotlaib',glocke:3}
+  {aufgabe:'Sprich mit Agnes Beck am Brunnen',art:'gespraech',person:0,zeile:0,gibt:{brotlaib:1}},
+  {aufgabe:'Bring Konrad Sauter das Brot zur Kirche',art:'gespraech',person:2,zeile:1,nimmt:{brotlaib:1},hinweis:'Erhalten · Ein warmer Brotlaib'},
+  {aufgabe:'Kehre zu Agnes Beck zurück',art:'gespraech',person:0,zeile:2,gibt:{fladen:1},hinweis:'Überbracht · Ein warmer Brotlaib',glocke:3}
  ]},
  {titel:'Minze am Hollbach',lohn:'Drei Zweige Bachminze',stufen:[
   {aufgabe:'Frag Elsbeth nach der Minze',art:'gespraech',person:3,zeile:6},
-  {aufgabe:'Pflücke drei Zweige am Hollbach',art:'stationen',hinweis:'Karte · Hollbach',
-   ort:'Hollbach',aktion:'Minze pflücken',hoehe:.98,gegenstand:'minze',danach:'weg',orte:[[-119,96.2],[-112,94.6],[-105,98.5]]}
+  {aufgabe:'Pflücke drei Zweige am Hollbach',art:'stationen',jeStation:{bachminze:1},hinweis:'Karte · Hollbach',
+   ort:'Hollbach',aktion:'Minze pflücken',klang:'Rute',hoehe:.98,gegenstand:'minze',danach:'weg',orte:[[-119,96.2],[-112,94.6],[-105,98.5]]}
  ]},
  {titel:'Der lose Keil',lohn:'Ein Stück blaues Leinen',stufen:[
   {aufgabe:'Frag Lene, was am Webstuhl klappert',art:'gespraech',person:5,zeile:28},
-  {aufgabe:'Bitte Veit um einen Keil aus Eiche',art:'gespraech',person:4,zeile:29},
-  {aufgabe:'Bring Lene den Eichenkeil',art:'gespraech',person:5,zeile:8,folge:'webstuhl-fest',hinweis:'Erhalten · Ein Keil aus Eiche'}
+  {aufgabe:'Bitte Veit um einen Keil aus Eiche',art:'gespraech',person:4,zeile:29,gibt:{eichenkeil:1}},
+  {aufgabe:'Bring Lene den Eichenkeil',art:'gespraech',person:5,zeile:8,folge:'webstuhl-fest',nimmt:{eichenkeil:1},gibt:{leinen:1},hinweis:'Erhalten · Ein Keil aus Eiche'}
  ]},
  {titel:'Durst im Ochsen',lohn:'Ein Platz am Wirtstisch',stufen:[
-  {aufgabe:'Fülle den Krug am Brunnen in der Brunnenstraße',art:'stationen',
-   ort:'Brunnenstraße',aktion:'Krug füllen',hoehe:1.96,orte:[[56.58,31.14]]},
-  {aufgabe:'Schenke an drei Tischen beim Ochsen Minzwasser aus',art:'stationen',folge:'wirtstisch',hinweis:'Gefüllt · Ein Krug mit frischer Minze',
-   ort:'Zum Ochsen',aktion:'Minzwasser ausschenken',hoehe:1.63,gegenstand:'becher',danach:'da',orte:[[146.09,53.01],[151.64,49.12],[141.95,54.32]]}
+  {aufgabe:'Fülle den Krug am Brunnen in der Brunnenstraße',art:'stationen',nimmt:{bachminze:3},gibt:{minzkrug:1},
+   ort:'Brunnenstraße',aktion:'Krug füllen',klang:'Eimer',hoehe:1.96,orte:[[56.58,31.14]]},
+  {aufgabe:'Schenke an drei Tischen beim Ochsen Minzwasser aus',art:'stationen',folge:'wirtstisch',nimmt:{minzkrug:1},hinweis:'Gefüllt · Ein Krug mit frischer Minze',
+   ort:'Zum Ochsen',aktion:'Minzwasser ausschenken',klang:'Ablegen',hoehe:1.63,gegenstand:'becher',danach:'da',orte:[[146.09,53.01],[151.64,49.12],[141.95,54.32]]}
  ]}
 ];
 // Was Agnes und Konrad sagen, wenn sie gerade nicht dran sind. Der erste passende Eintrag gilt.

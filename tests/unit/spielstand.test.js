@@ -5,8 +5,8 @@ const assert = require('node:assert/strict');
 const { STAND_SCHLUESSEL, STAND_UMZUEGE, packeStand, migriereStand, leseStand } = require('../../src/spielstand.js');
 
 // So beschreibt src/spiel.js die Welt: zehn Stufen, Stationen in den Stufen 4, 8 und 9.
-const welt = { finale: 10, stationen: { 4: 3, 8: 1, 9: 3 }, grenzen: [-224, 228, -184, 347], wahl: { score: ['Haerten', 'Laute'], quality: ['auto', 'high', 'low'], licht: ['nachmittag', 'abend'] } };
-const einstellungen = { silent: true, music: 12, voice: 90, ambient: 0, score: 'Laute', quality: 'low', licht: 'abend' };
+const welt = { finale: 10, stationen: { 4: 3, 8: 1, 9: 3 }, grenzen: [-224, 228, -184, 347], wahl: { stueck: ['Haerten', 'Laute'], quality: ['auto', 'high', 'low'], licht: ['nachmittag', 'abend'] } };
+const einstellungen = { silent: true, music: 12, voice: 90, ambient: 0, stueck: 'Laute', quality: 'low', licht: 'abend' };
 const spieler = { x: -118.2, z: 95.75, yaw: 2.5, pitch: -.25 };
 const satz = (aenderung = {}) => JSON.stringify({ v: 1, progress: { stage: 4, done: [true, false, false], player: spieler }, settings: einstellungen, ...aenderung });
 const leer = { fortschritt: null, einstellungen: {}, fremd: false };
@@ -87,7 +87,7 @@ test('ein Ort außerhalb der Welt oder mit kaputten Zahlen fällt auf den Anfang
 });
 
 test('ungültige Einstellungen fallen einzeln weg', () => {
-  const gelesen = leseStand(satz({ settings: { silent: 'ja', music: 101, voice: 55.4, ambient: -1, score: 'Orgel', quality: 'high', fremd: 1 } }), welt);
+  const gelesen = leseStand(satz({ settings: { silent: 'ja', music: 101, voice: 55.4, ambient: -1, stueck: 'Orgel', quality: 'high', fremd: 1 } }), welt);
   assert.deepEqual(gelesen.einstellungen, { voice: 55, quality: 'high' });
   assert.equal(gelesen.fortschritt.stage, 4, 'der Fortschritt hängt nicht an den Einstellungen');
   for (const settings of [null, 'x', [], undefined]) assert.deepEqual(leseStand(satz({ settings }), welt).einstellungen, {});
@@ -134,6 +134,14 @@ test('Mausfund bleibt optional', () => {
     assert.equal('mausfund' in gelesen(wert), false, 'gelesen: ' + wert);
     assert.equal('mausfund' in JSON.parse(packeStand({ fortschritt: { ...fortschritt, mausfund: wert }, einstellungen })).progress, false, 'gepackt: ' + wert);
   }
+});
+
+test('die Tasche kommt so zurück, wie sie gespeichert wurde, und fehlt in alten Ständen', () => {
+  const fortschritt = { stage: 4, done: [true, false, false], player: spieler };
+  const tasche = { dinge: { apfel: 2, beil: 1 }, an: { rechts: 'beil' }, funde: ['beil'] };
+  assert.deepEqual(leseStand(packeStand({ fortschritt: { ...fortschritt, tasche }, einstellungen }), welt).fortschritt.tasche, tasche);
+  assert.equal('tasche' in leseStand(satz(), welt).fortschritt, false, 'die Aufrufer leiten sie dann aus der Stufe ab');
+  for (const kaputt of [null, 7, 'x', []]) assert.deepEqual(leseStand(satz({ progress: { ...fortschritt, tasche: kaputt } }), welt).fortschritt, fortschritt, JSON.stringify(kaputt));
 });
 
 test('der erreichte Abend bleibt gespeichert und ist optional', () => {

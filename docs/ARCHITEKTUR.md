@@ -31,7 +31,7 @@ Die [Werkstatt](../werkstatt/README.md) beschreibt für jede Datei den Erzeuger.
 | `formen.js` | `MODELS` | Gegenstände und Laub von Poly Haven |
 | `pflanzen.js` | `PFLANZEN` | Wiesen- und Beetpflanzen von Poly Haven, je Art mehrere Formen, die letzte ist die leichte fürs Handy |
 | `werkstuecke.js` | `WERKSTUECKE` | Werkstücke aus Blender mit eigenen PBR-Karten `werk_<key>_farbe`, `_normal` und `_orm` ([Bauanleitung](../werkstatt/blender/README.md)) |
-| `dinge.js` | `DINGE` | Maße, Sichtweite und Kollision der 87 Dorfdinge aus Blender. Ihre Formen liegen in `assets/modelle/dinge.bin`, ihre Karten in `dinge_*.webp`, beides lädt erst nach dem Start |
+| `dinge.js` | `DORFDINGE` | Maße, Sichtweite und Kollision der 87 Dorfdinge aus Blender. Ihre Formen liegen in `assets/modelle/dinge.bin`, ihre Karten in `dinge_*.webp`, beides lädt erst nach dem Start |
 | `schneider.js` · `kleider6.js` | `KLEID` | Körper, Kleidung, Skelette, Bewegungsdaten |
 | `koepfe.js` · `hand.js` | `MH` · `HAND` | Kopf- und Handgeometrie nach MakeHuman |
 
@@ -41,9 +41,10 @@ Die [Werkstatt](../werkstatt/README.md) beschreibt für jede Datei den Erzeuger.
 - **Zufall mit festem Startwert**: `rand()` in `welt.js` erzeugt bei jedem Start dieselbe Folge. Die Reihenfolge der Aufrufe bestimmt das Aussehen des ganzen Dorfs. Wer beim Aufbau einen `rand()`-Aufruf einfügt, verschiebt alles, was danach entsteht. Neue Inhalte bringen deshalb einen eigenen kleinen Generator mit (Beispiel am Anfang von `bewohner.js`) oder rechnen mit festen Formeln.
 - **Zeichnen in Stapeln**: `draw`, `box`, `pole` und `beam` sammeln Instanzen je Geometrie und Material. `flush()` macht daraus wenige Draw Calls. Einzelne `Mesh`-Objekte nur, wo sich etwas bewegt.
 - **Kollision**: `block()` meldet ein Hindernis an, `intersects(x, z, radius)` prüft dagegen und gegen die Häuser (`hausTest`). Entschieden wird die Kollision in `src/kollision.js`, `intersects()` und `walkStep()` reichen nur durch.
-- **Dorfdinge**: `src/dinge.js` ordnet Karren, Fässer, Körbe und Geschirr zu Szenen (`SZENEN`). `stelleDinge()` verteilt sie vor `flush()` an freie Hauswände des ganzen Dorfs und an die Plätze aus `PLAETZE`, meldet die Hindernisse an und würfelt mit eigener Zufallsfolge. Türen, Wege, Stationen, Personen und alles, was schon steht, bleiben frei, deshalb wandern Szenen von selbst mit, wenn sich das Dorf ändert. `ladeDinge()` holt Formen und Karten mit dem Betreten des Dorfs oder nach 300 Bildern im Menü. Scheitert das viermal, verschwinden auch die Hindernisse. Neues Ding: Form in `werkstatt/blender/dinge/formen.py`, dann eine Zeile in einer Szene. Am Handy verschmilzt `src/kleinkram.js` alles bis 80 m Sichtweite je Feld von 36 m zu einem Netz, gebaut erst in der Nähe: Ein Zeichenaufruf steht dann für viele Arten.
+- **Dorfdinge**: `src/dinge.js` ordnet Karren, Fässer, Körbe und Geschirr zu Szenen (`SZENEN`). `stelleDinge()` verteilt sie vor `flush()` an freie Hauswände des ganzen Dorfs und an die Plätze aus `DINGPLAETZE`, meldet die Hindernisse an und würfelt mit eigener Zufallsfolge. Türen, Wege, Stationen, Personen und alles, was schon steht, bleiben frei, deshalb wandern Szenen von selbst mit, wenn sich das Dorf ändert. `ladeDinge()` holt Formen und Karten mit dem Betreten des Dorfs oder nach 300 Bildern im Menü. Scheitert das viermal, verschwinden auch die Hindernisse. Neues Ding: Form in `werkstatt/blender/dinge/formen.py`, dann eine Zeile in einer Szene. Am Handy verschmilzt `src/kleinkram.js` alles bis 80 m Sichtweite je Feld von 36 m zu einem Netz, gebaut erst in der Nähe: Ein Zeichenaufruf steht dann für viele Arten.
 - **Assets**: Texturen lädt `tex('name')`, Klänge `sound('name')` und `effect('name')`. Den Ordner ergänzt `file()` nach Dateityp. Das Einzeldatei-Paket der Werkstatt (`window.bundle`) schlägt weiter über den bloßen Dateinamen nach.
 - **Stimmen bei Bedarf**: Beim Betreten lädt `unlock()` nur Schritte, Rufe, Glocke, Holz und die Zeile, auf die der Auftrag wartet. Die übrigen Stimmen holt `hole('v'+i)` erst, wenn der Spieler vor einer Person steht, die Auftragsstufe wechselt oder in der Nähe ein Zwiegespräch bevorsteht, spätestens beim Sprechen. Der Text erscheint immer sofort, ein verspäteter Ton setzt ein, solange seine Zeile noch läuft.
+- **Musik und Klang**: `src/klangplan.js` hält fest, was wo und wann klingt, reine Daten und Regeln ohne Browser. `MUSIKPLAN` nennt je Ort und Tageszeit die Stücke, `fuehreMusik` entscheidet je Bild über Wechsel und Überblendung: erst nach kurzem Verweilen, nie während jemand spricht, höchstens zwei Stücke zugleich, nach dem Ende einige Sekunden Stille. `src/klang.js` spielt das auf zwei festen Audio-Elementen, denn iOS erlaubt den Start nur Elementen, die eine Berührung freigeschaltet hat. Klänge spielt `klangAn('Name', {x, z})` mit Entfernung und Richtung, Dauerklänge (Feuer, Grillen, Gemurmel) stehen in `KLANGQUELLEN`. Ein neuer Klang braucht nur Datei, Eintrag in `KLAENGE` und Zeile in `Quellen.txt`. Erzeugt wird alles in der [Klangwerkstatt](../werkstatt/klang/README.md).
 - **Leistungsstufen**: `small` gilt für Handys und Rechner mit wenig Kernen und senkt Details. `adapt()` regelt die Auflösung nach der Bildrate. Reicht die niedrigste nicht, setzt es `knapp`: `cull()` zeichnet dann weniger Gras und Dinge unter 70 m Sichtweite erst aus der Nähe. Jede neue Schönheit braucht eine sparsame Fassung für `small`.
 - **Stil**: dichte Module mit `'use strict'`. Neue Dateien folgen dem Stil ihrer Nachbarn. Kommentare erklären das Warum.
 - **Baumkronen**: `greenery()` setzt je Baum 270 der 440 Zweigkarten aus `MODELS.laub`, eine Welle je Baum lässt Lücken zwischen den Büscheln. Der Stiel jeder Karte zeigt zur Kronenmitte, beleuchtet wird nach der Richtung des Zweigs (`laubstoff()` in `welt.js`, auch für Sträucher und Ranken). Jede Karte wählt nach ihrem Ort einen von vier Zweigen aus `laub_zweige.webp`. Das Laub würfelt mit eigener Folge je Baum, die gemeinsame Zufallsfolge läuft unverändert weiter. Volle Kronen mit Stammmodell stehen im Dorfkern, am Hollbach und am Ochsen, sonst jede vierte Karte, auf Geräten mit Fingerbedienung jede achte. Den Schatten wirft `laubSchatten` mit demselben Wind und demselben Ausschnitt (`LAUBSCHNITT`) wie das sichtbare Laub.
@@ -111,6 +112,7 @@ Ein Auftrag mit bekannten Gegenständen ist ein neuer Eintrag in `AUFTRAEGE` (`t
 - `danach`: `'weg'` (geerntet) oder `'da'` (abgestellt), Pflicht bei `gegenstand`.
 - `hinweis`: Zeile unter dem Ziel, wenn diese Stufe beginnt.
 - `glocke`: Zahl der Glockenschläge, wenn ein Gespräch zu dieser Stufe führt.
+- `nimmt`, `gibt`: je `{Gegenstand: Anzahl}` aus `DINGE`, beides beim Abschluss der Stufe. `jeStation`: Das gibt es stattdessen an jeder Station einzeln.
 
 ## Ein Gespräch in einem Auftrag ändern
 
@@ -118,12 +120,25 @@ Ein Auftrag mit bekannten Gegenständen ist ein neuer Eintrag in `AUFTRAEGE` (`t
 2. `npm test` prüft Sprecher und Tondatei und vergleicht die Gesprächsregel mit der Vorgabe in `tests/unit/auftragsdaten.test.js`. Eine gewollte Änderung dort mit nachtragen.
 3. `npm run test:e2e` spielt alle Aufträge durch.
 
+## Tasche und Ausrüstung
+
+`src/gegenstaende.js` enthält den Katalog `DORFDINGE`, die Plätze am Körper `PLAETZE`, die Fundstellen `FUNDORTE` und alle Regeln als reine Funktionen auf einer Tasche `{dinge, an, funde}`. `src/inventar.js` hält die Tasche des Spielers und zeichnet das Fenster (Taste I, Knopf `#beutel`). `src/ausruestung.js` zeichnet Hände, Hut, Kerzenlicht und Fundstücke.
+
+- **Aufträge** benutzen `erhalte(id,n)`, `gibAb(id,n)` und `besitzt(id,n)` aus `inventar.js`. Nehmen geht ganz oder gar nicht und liefert, ob es gelang. Keine der drei sichert oder meldet, das macht der Auftrag einmal am Ende seines Schritts. In `AUFTRAEGE` genügen `gibt`, `nimmt` und `jeStation`.
+- **Hände:** `bewegeHaende()` läuft in der Schleife nach der Gesprächskamera. Die Faust ist die feine Hand aus `griffe.js`, `HALTUNG` nennt Lage und Neigung je Gegenstand. Im Gespräch und im Fotomodus sind die Hände verborgen, am Wirtstisch sinken sie ab.
+- **Laden:** Netze (`data/ausruestung.json`), Karten und Bildtafel holt `ladeAusruestung()` erst beim Betreten, nichts davon hält den Startknopf auf. Bis dahin ist `AUSRUESTUNG` `null`, die Tasche zeigt leere Fächer und Fundstücke sind noch nicht da. Scheitert das Laden, versucht es der nächste Klick auf „Weitergehen“ erneut.
+- **Laterne:** Ein weiteres Licht ändert alle Shader. `stelleKerze()` lässt sie zuerst mit `uebersetze()` für das Ziel von `paint()` übersetzen und schaltet das Licht erst danach ein.
+- **Fundstücke** liegen auf Fass, Kiste oder Hackklotz. `fundstellen()` ruft kein `rand()` auf. Der Schlüssel in `FUNDORTE` steht im Spielstand und darf sich nicht ändern.
+- **Neuer Gegenstand:** Anleitung in `werkstatt/blender/README.md`, Abschnitt „Ausrüstung und Habe“.
+
 ## Spielstand
+
+Die Tasche liegt als `progress.tasche` im Eintrag, ohne neue Formatversion. Fehlt sie, leitet `tascheAusStufen()` sie aus der erreichten Stufe ab. Dazu kommt, was die ersten Questreihen in `progress.reihen.dinge` selbst zählten. Unbekannte Gegenstände fallen beim Lesen einzeln weg.
 
 Der Fortschritt liegt im `localStorage` des Browsers unter dem Schlüssel `jettenburg.v1`, als ein JSON-Eintrag:
 
 ```json
-{"v":1,"settings":{"silent":false,"music":39,"voice":90,"ambient":47,"score":"Haerten","quality":"auto","licht":"nachmittag"},
+{"v":1,"settings":{"silent":false,"music":39,"voice":90,"ambient":47,"stueck":"auto","quality":"auto","licht":"nachmittag"},
  "progress":{"stage":4,"done":[true,false,false],"player":{"x":-118.4,"z":96.8,"yaw":2.345,"pitch":-0.21}}}
 ```
 

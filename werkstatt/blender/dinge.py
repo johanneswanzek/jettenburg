@@ -222,7 +222,7 @@ def main():
     zeilen = ",\n".join(f' {n}:{{m:{json.dumps(a["m"], separators=(",", ":"))},sicht:{a["sicht"]},fest:{a["fest"]}}}' for n, a in masse.items())
     (ziel / "dinge.js").write_text(
         "// Maße der Dorfdinge aus Blender (werkstatt/blender/dinge.py). m: x von, x bis, z von, z bis, Höhe in Metern. sicht: Sichtweite. fest: steht im Weg.\n"
-        "const DINGE={\n" + zeilen + "\n};\n", encoding="utf-8", newline="\n")
+        "const DORFDINGE={\n" + zeilen + "\n};\n", encoding="utf-8", newline="\n")
     print(f"dinge.bin {(ziel / 'dinge.bin').stat().st_size / 1024:.0f} KB")
 
 

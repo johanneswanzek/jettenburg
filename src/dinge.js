@@ -1,5 +1,5 @@
 'use strict';
-// Dorfdinge aus Blender: Karren, Fässer, Körbe, Holzstapel, Obst und Geschirr, zu Szenen geordnet. Wichtige Namen: SZENEN, PLAETZE, stelleDinge, ladeDinge.
+// Dorfdinge aus Blender: Karren, Fässer, Körbe, Holzstapel, Obst und Geschirr, zu Szenen geordnet. Wichtige Namen: SZENEN, DINGPLAETZE, stelleDinge, ladeDinge.
 // Der Platz jedes Dings steht vor dem Start fest (Kollision, Bodenschatten, Wiese). Formen und Karten kommen erst mit dem Betreten des Dorfs, wer länger im Menü bleibt, bekommt sie nach 300 Bildern.
 // Eine Zeile einer Szene: [Ding, u, v, Drehung, Inhalt]. u läuft an der Wand entlang, v ist der Abstand der Rückseite von der Wand.
 // Der Inhalt steht in den Maßen des Dings auf seiner Platte: [Ding, x, z, Drehung, Höhe über der Platte].
@@ -15,6 +15,7 @@ import {einzelbau,hausTest} from './siedlung.js';
 import {waterAt} from './alltag.js';
 import {sperreWiese} from './wiese.js';
 import {prevOrigin} from './licht.js';
+import {FUNDORTE} from './gegenstaende.js';
 const PLATTE={holztisch:.757,vorratsbank:.513,sitzbank:.457,stammbank:.434,bienenstand:.498,trockengestell:1.71,truhe:.462,weinfass:.85,arbeitstisch:.795,melkschemel:.278,karren:.68,brettstapel:.425};
 const MAHLZEIT=[['teller',-.45,.16],['loeffel',-.27,.17,.3],['brotlaib',-.5,-.14,.4],['bierkrug',-.12,.2,2.2],['steinkrug',.08,-.12,.8],['schale',.4,.12],['holzbecher',.62,.16],['apfel',.31,-.17,1],['apfel',.38,-.11,3],['kaese',.62,-.16,.5]];
 const SZENEN={
@@ -60,7 +61,7 @@ const AM_HAUS=['wasser','holzklein','kueche','sitz','geraete','obst','holz','vor
 const AM_STALL=['heukarren','holz','ernte','stall','karren','mist','brett','pflug','geraete','traenke','keller','zimmer','steine','schmied','huehner','leiterwagen'];
 const AN_DER_KIRCHE=['stamm','steine','wasser','gemuese','geraete','sitz'];
 // Freie Szenen von Hand: [Szene, x, z, Drehung]. Ist der Fleck belegt, rückt die Szene bis zu drei Meter weiter.
-const PLAETZE=[
+const DINGPLAETZE=[
  // rund um den Dorfbrunnen und das Rathaus
  ['ackerwagen',-55.5,-29.5,.5],['wasser',-44.6,-31.8,-.2],['tafel',-42.3,-35.4,-.25],['obst',-52.8,-11.6,.15],['heuwiese',-61.5,-14.8,0],['imker',-30.8,-45.4,.2],['feuer',-52.5,-37,.4],
  ['holz',-39.5,-38.5,.1],['vorrat',-22.8,-38.5,.5],['keller',-56.3,-20.5,1.4],['gemuese',-32.6,-30,-1.5],['zimmer',-58.5,-26.5,1.3],['huehner',-46.5,-38,.3],
@@ -92,7 +93,7 @@ const WIRTSMAHL=[['teller',-.85,.1],['loeffel',-.7,.04,-.2],['brotlaib',-.35,-.1
 const dinge=[],dingHindernisse=[],dingeAusgelassen=[],WANDABSTAND=.13;
 // Umriss eines gedrehten Dings im Rahmen der Szene.
 function dingUmriss(name,a){
- const [x0,x1,z0,z1]=DINGE[name].m,c=cos(a),s=sin(a),X=[],Z=[];
+ const [x0,x1,z0,z1]=DORFDINGE[name].m,c=cos(a),s=sin(a),X=[],Z=[];
  for(const x of [x0,x1])for(const z of [z0,z1]){X.push(x*c+z*s);Z.push(-x*s+z*c)}
  return [Math.min(...X),Math.max(...X),Math.min(...Z),Math.max(...Z)]
 }
@@ -103,7 +104,7 @@ function spiegelLage(name,u,dreh){
 }
 // Fläche eines Dings am Boden als Rechteck wie aus block().
 function dingFlaeche(name,x,z,a){
- const [x0,x1,z0,z1]=DINGE[name].m,c=cos(a),s=sin(a),mx=(x0+x1)/2,mz=(z0+z1)/2;
+ const [x0,x1,z0,z1]=DORFDINGE[name].m,c=cos(a),s=sin(a),mx=(x0+x1)/2,mz=(z0+z1)/2;
  return {x:x+mx*c+mz*s,z:z-mx*s+mz*c,r:(x1-x0)/2,t:(z1-z0)/2,s,c,a}
 }
 // Verteilt alle Szenen. Läuft vor flush(): Die Stapel verraten, was schon im Weg steht. Eigener Zufall, die gemeinsame Folge bleibt unberührt.
@@ -127,8 +128,8 @@ function stelleDinge(){
  const felder=(x,z,w)=>{const l=[];for(let i=Math.floor((x-w)/8);i<=(x+w)/8;i++)for(let j=Math.floor((z-w)/8);j<=(z+w)/8;j++)l.push(i*4096+j);return l};
  const lege=(raster,x,z,w,was)=>{for(const k of felder(x,z,w)){if(!raster.has(k))raster.set(k,[]);raster.get(k).push(was)}};
  const suche=(raster,x,z,w)=>[...new Set(felder(x,z,w).flatMap(k=>raster.get(k)||[]))];
- // Kreise [x, z, Radius] ohne Dinge: Türen, die Hecke an der Kirche (sie hat keine Kollision) und die Höfe der Hühner.
- const freiKreise=[...tueren,...scene.getObjectByName('kirchhecke').userData.stoecke,...HUEHNERHOEFE];
+ // Kreise [x, z, Radius] ohne Dinge: Türen, die Hecke an der Kirche (sie hat keine Kollision) die Höfe der Hühner und die Fundstücke.
+ const freiKreise=[...tueren,...scene.getObjectByName('kirchhecke').userData.stoecke,...HUEHNERHOEFE,...Object.values(FUNDORTE).map(({x,z})=>[x,z,1.2])];
  const flaechen=[],hindernisse=new Map(),strassen=new Map(),raster=new Map();
  for(const o of obstacles)lege(hindernisse,o.x,o.z,Math.hypot(o.r,o.t),o);
  // Neben dem Weg bleibt so viel frei, wie routes() (bewohner.js) für die Spuren der Passanten verlangt. Sonst liefen sie andere Strecken.
@@ -158,7 +159,7 @@ function stelleDinge(){
   for(const [ding,u,v,dreh=0,inhalt] of SZENEN[name]){
    const d=dreh*spiegel,uu=spiegel<0?spiegelLage(ding,u,dreh):u,vv=v+WANDABSTAND-dingUmriss(ding,d)[2],X=x+uu*c+vv*s,Z=z-uu*s+vv*c;
    const f=dingFlaeche(ding,X,Z,a+d);
-   if(frei(f,DINGE[ding].fest?.03:-.05))plan.push([ding,X,Z,a+d,inhalt,f]);
+   if(frei(f,DORFDINGE[ding].fest?.03:-.05))plan.push([ding,X,Z,a+d,inhalt,f]);
    else if(streng||!plan.length)return false
   }
   for(const [ding,X,Z,w,inhalt,f] of plan)setze(ding,X,Z,w,inhalt,f,name);
@@ -168,7 +169,7 @@ function stelleDinge(){
   // Lange Dinge folgen der Neigung des Bodens.
   const n=V(H(x-.5,z)-H(x+.5,z),1,H(x,z-.5)-H(x,z+.5)).normalize(),lage=new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(up,n)).multiply(new T.Matrix4().makeRotationY(a)).setPosition(x,H(x,z)-.008,z);
   dinge.push({ding,lage,szene:name});flaechen.push(f);
-  if(DINGE[ding].fest){dingHindernisse.push(f);lege(hindernisse,f.x,f.z,Math.hypot(f.r,f.t),f)}
+  if(DORFDINGE[ding].fest){dingHindernisse.push(f);lege(hindernisse,f.x,f.z,Math.hypot(f.r,f.t),f)}
   for(const [was,u,v,d=0,hoch=0] of inhalt||[])dinge.push({ding:was,lage:lage.clone().multiply(frameAt(u,PLATTE[ding]+hoch,v,d)),szene:name,auf:ding})
  }
  for(const [x,z,a,oben] of STAENDE){
@@ -184,7 +185,7 @@ function stelleDinge(){
   for(let i=0;i<5;i++)dinge.push({ding:'apfel',lage:lage.clone().multiply(frameAt(.113+.09*sin(i*1.26),1.03,.067+.065*cos(i*1.26),i*2)),szene:'wirtstisch',auf:'wirtstisch'});
   for(const [was,u,v,d=0] of WIRTSMAHL)dinge.push({ding:was,lage:lage.clone().multiply(frameAt(u,.858,v,d)),szene:'wirtstisch',auf:'wirtstisch'})
  }
- for(const [name,x,z,a] of PLAETZE){
+ for(const [name,x,z,a] of DINGPLAETZE){
   let steht=false;
   for(let i=0;i<40&&!steht;i++){const r=3*Math.sqrt(i/40);steht=szene(name,x+r*cos(i*2.4),z+r*sin(i*2.4),a,1,i<25)}
   if(!steht)dingeAusgelassen.push(name+' '+x+' '+z)
@@ -254,7 +255,7 @@ function dingFormen(puffer){
   g.setAttribute('uv',new T.InterleavedBufferAttribute(uv,2,3,true));
   g.setAttribute('color',new T.InterleavedBufferAttribute(new T.InterleavedBuffer(ton,4),3,0,true));
   g.setIndex(new T.BufferAttribute(new Uint16Array(puffer,ab+index,m),1));
-  g.name='ding_'+name;g.userData.range=DINGE[name].sicht*(small?.8:1);formen[name]=g
+  g.name='ding_'+name;g.userData.range=DORFDINGE[name].sicht*(small?.8:1);formen[name]=g
  }
  return formen
 }
@@ -262,7 +263,7 @@ function dingFormen(puffer){
 const GEGENSTUECK={fass:'weinfass',kiste:'truhe',korb:'obstkiste',krug:'steinkrug',eimer:'holzeimer'};
 function ersetzeAlte(formen){
  for(const [alt,neu] of Object.entries(GEGENSTUECK)){
-  const g=formen[neu].clone(),p=g.attributes.position,mal=1/DINGE[neu].m[4];
+  const g=formen[neu].clone(),p=g.attributes.position,mal=1/DORFDINGE[neu].m[4];
   for(let i=0;i<p.count;i++)p.setXYZ(i,p.getX(i)*mal,p.getY(i)*mal,p.getZ(i)*mal);
   const teile=assets[alt].map(([f])=>f);
   for(const m of scene.children)if(m.isInstancedMesh&&teile.includes(m.geometry)){

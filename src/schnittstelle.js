@@ -20,12 +20,16 @@ import {chapter,chapters,errands,finale,questPeople} from './auftrag.js';
 import {wiesenhalme} from './wiese.js';
 import {brotLage} from './brotstand.js';
 import {STAND_SCHLUESSEL} from './spielstand.js';
-import {activeLine,adapt,anfang,bankToene,direct,factor,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,tracks,use,visit} from './spiel.js';
+import {activeLine,adapt,anfang,bankToene,direct,factor,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,use,visit} from './spiel.js';
 import {bauteile,inHauswand} from './siedlung.js';
 import {REIHEN_AB,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
 import {angebote,aufgabeVon,laufende,stufeVon} from './reihenlauf.js';
+import {FUNDORTE} from './gegenstaende.js';
+import {UNTERLAGE,fundNetze,haende,kerze} from './ausruestung.js';
+import {erhalte,gibAb,tasche,tempo} from './inventar.js';
 import {GEGENSTUECK,dingHindernisse,dinge,dingeAusgelassen,dingeStand} from './dinge.js';
 import {zeigeMessung} from './messung.js';
+import {klangAn,musikAusblick,tracks} from './klang.js';
 window.jettenburg={
   // Die Antworten, die gerade zur Wahl stehen, oder null.
   antworten:()=>$('wahl')?[...$('wahl').children].map(b=>b.textContent.replace(/^\d+\s+·\s+/,'')):null,
@@ -112,7 +116,7 @@ window.jettenburg={
     while(offen.length){const k=offen.pop();for(const d of [1,-1,breite,-breite])betritt(k+d,d)}
     const ziel=(art,name,x,z)=>({art,name,x,z,abstand:Infinity}),personen=jettenburg.personen();
     const ziele=[...Object.values(errands).flat().map(o=>ziel('station',o.name,o.root.position.x,o.root.position.z)),
-      ...reihenPlaetze.map(o=>ziel('reihenort',o.name,o.root.position.x,o.root.position.z)),...[...personen,...gaeste].map(o=>ziel('person',o.name,o.x,o.z)),...landmarks.map(([name,,,x,z])=>ziel('ort',name,x,z))];
+      ...Object.entries(FUNDORTE).map(([k,o])=>ziel('fund',k,o.x,o.z)),...reihenPlaetze.map(o=>ziel('reihenort',o.name,o.root.position.x,o.root.position.z)),...[...personen,...gaeste].map(o=>ziel('person',o.name,o.x,o.z)),...landmarks.map(([name,,,x,z])=>ziel('ort',name,x,z))];
     let erreicht=0;
     for(let k=0;k<feld.length;k++)if(feld[k]===1){
       erreicht++;
@@ -126,6 +130,9 @@ window.jettenburg={
   fassung:()=>({sparsam:small,kantenglaettung:renderer.getContext().getContextAttributes().antialias,schattenkarte:sun.shadow.mapSize.x}),
   // Schaltet den Fotomodus.
   foto:an=>photograph(an),
+  // Fundstücke im Dorf: Schlüssel, Gegenstand, Ort, ob sie noch daliegen (sichtbar, `null`: noch nicht geladen), ob sie nah genug sind, um gezeichnet zu werden, und der Abstand des tiefsten Punkts zur Unterlage.
+  funde:()=>Object.entries(FUNDORTE).map(([schluessel,{ding,x,z,auf='boden',menge=1}])=>{const m=fundNetze[schluessel];if(!m?.parent?.parent?.parent)return {schluessel,ding,menge,x,z,sichtbar:null};m.updateMatrixWorld(true);
+    return {schluessel,ding,menge,x,z,sichtbar:m.visible,gezeichnet:m.visible&&m.parent.visible,tiefe:new T.Box3().setFromObject(m,true).min.y-H(x,z)-UNTERLAGE[auf]}}),
   // Name, Nummer und Ort der Auftraggeber aus den Questreihen.
   gaeste:()=>gaeste.map(({i,name,x,z})=>({i,name,x,z})),
   // Ob Person `i` das Gegenüber ist. Ab 6 zählen die Auftraggeber der Questreihen.
@@ -134,6 +141,12 @@ window.jettenburg={
   gespraech:()=>({direct,zeile:activeLine}),
   // Zahl der bisherigen Zeichenaufrufe (`render`). Steigt sie, wurde neu gezeichnet.
   gezeichnet:()=>renderer.info.render.frame,
+  // Gibt einen Gegenstand wie ein Auftrag.
+  gibDing:(id,n)=>erhalte(id,n),
+  // Die eigenen Hände, wie sie zuletzt gezeichnet wurden: was sie halten, ob sie zu sehen sind, die Lage der rechten Faust im Bild (-1 bis 1) und wie weit das Ding darin höchstens vor das Auge ragt (Meter).
+  haende:()=>haende?{sichtbar:haende.gruppe.visible,rechts:haende.rechts.wurzel.visible?haende.rechts.ding:null,links:haende.links.wurzel.visible?haende.links.ding:null,hut:haende.hut.visible,gehoben:haende.rechts.hoch===1,
+    faust:haende.rechts.wurzel.getWorldPosition(V()).project(cam).toArray().slice(0,2),licht:!!kerze?.licht.visible,
+    vor:haende.rechts.netz?-new T.Box3().setFromObject(haende.rechts.netz,true).applyMatrix4(cam.matrixWorldInverse).min.z:0}:null,
   // Zahl der Hauben namens `baeckerhaube` bei Agnes und Elsbeth. Maße der von Agnes in Metern im Raum des Kopfes,
   // `schutz` ist ihr tiefster Punkt über den Brauen. Ohne Haube bleiben die Maße weg.
   haube:()=>{
@@ -164,6 +177,8 @@ window.jettenburg={
     return {gruppen:gruppen.length,netze:netze.length,schatten:netze.every(m=>m.castShadow&&m.receiveShadow),
       dreiecke:Object.fromEntries(netze.map(m=>[m.name,m.geometry.index.count/3])),naechstesV,imSockel,ueberstand,
       fuesse:fuesse.map(i=>holz.getY(i)-H(holz.getX(i),holz.getZ(i))),nachbar,hindernisse:obstacles.filter(o=>stoecke.some(([a,b,r])=>dist(o.x-a,o.z-b)<r)).length}},
+  // Spielt einen Klang aus KLAENGE beim Spieler. Ein unbekannter Name wirft.
+  klang:(name,wie)=>klangAn(name,wie),
   // Rechnet den Kontaktschatten auf einer Probe: zwei weiße Wände hintereinander, die vordere endet an einer schrägen Kante.
   // Liefert die Helligkeit aller Bildpunkte, die ganz auf der vorderen Wand liegen. Ohne Nachbearbeitung null.
   kontaktprobe:()=>{
@@ -213,8 +228,12 @@ window.jettenburg={
     return {tuecher:tuecher.length,dreiecke:g.index.count/3,bindungen:[saum(-1.66),saum(1.66)],saum:saum(0)}},
   // Meldet der Messanzeige Bilder mit vorgegebener Bildzeit, damit Tests nicht am Tempo des Rechners hängen.
   messbilder:(dt,anzahl)=>{for(let i=0;i<anzahl;i++)zeigeMessung(dt,{renderer,factor,knapp,small})},
+  // Laufendes Stück, Ort der Musik, Anteile während einer Blende und kreisende Klangquellen.
+  musik:()=>musikAusblick(),
   // Das aktuelle Gegenüber oder null.
   nah:()=>near?{i:near.i,name:near.name,aktion:near.action||null,erledigt:!!near.done}:null,
+  // Nimmt einen Gegenstand wie ein Auftrag. Liefert, ob genug da war.
+  nimmDing:(id,n)=>gibAb(id,n),
   // Zahl der offenen Stationen dieser Stufe.
   offeneStationen:()=>(errands[stage]||[]).filter(o=>!o.done).length,
   // Sehenswürdigkeiten mit Ort und Hindernis-Prüfung.
@@ -321,6 +340,8 @@ window.jettenburg={
       ort.setFromMatrixPosition(q);if(dist(ort.x-fuss.x,ort.z-fuss.z)>.82)continue;
       n++;summe+=hoch.setFromMatrixColumn(q,1).normalize().dot(ort.sub(fuss).normalize())}
     return {zweige:n,auswaerts:n?summe/n:0}},
+  // Eine Kopie der Tasche und der Faktor auf die Gehgeschwindigkeit.
+  tasche:()=>({...JSON.parse(JSON.stringify(tasche)),tempo:tempo()}),
   // Die Audioelemente. Verweise für Aufrufe in der Seite, keine einfachen Daten.
   tonspuren:()=>Object.values(tracks),
   // Beendet Vertonung und Kamerafahrt.

@@ -7,17 +7,17 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const wurzel = path.resolve(__dirname, '../..'), lies = datei => fs.readFileSync(path.join(wurzel, datei), 'utf8');
-const DINGE = vm.runInNewContext(lies('data/dinge.js') + ';DINGE');
+const DORFDINGE = vm.runInNewContext(lies('data/dinge.js') + ';DORFDINGE');
 const quelle = lies('src/dinge.js');
-const { SZENEN, PLATTE, STAENDE, WIRTSMAHL, listen, PLAETZE, dingUmriss, spiegelLage } = vm.runInNewContext(
-  quelle.slice(quelle.indexOf('const PLATTE'), quelle.indexOf('// Stellen vor den Haustüren und')) + quelle.slice(quelle.indexOf('// Umriss eines gedrehten'), quelle.indexOf('// Fläche eines Dings am Boden')) + ';({SZENEN,PLATTE,STAENDE,WIRTSMAHL,PLAETZE,dingUmriss,spiegelLage,listen:[AM_HAUS,AM_STALL,AN_DER_KIRCHE]})', { pi: Math.PI, cos: Math.cos, sin: Math.sin, DINGE });
+const { SZENEN, PLATTE, STAENDE, WIRTSMAHL, listen, DINGPLAETZE, dingUmriss, spiegelLage } = vm.runInNewContext(
+  quelle.slice(quelle.indexOf('const PLATTE'), quelle.indexOf('// Stellen vor den Haustüren und')) + quelle.slice(quelle.indexOf('// Umriss eines gedrehten'), quelle.indexOf('// Fläche eines Dings am Boden')) + ';({SZENEN,PLATTE,STAENDE,WIRTSMAHL,DINGPLAETZE,dingUmriss,spiegelLage,listen:[AM_HAUS,AM_STALL,AN_DER_KIRCHE]})', { pi: Math.PI, cos: Math.cos, sin: Math.sin, DORFDINGE });
 const bin = fs.readFileSync(path.join(wurzel, 'assets/modelle/dinge.bin'));
 const kopf = JSON.parse(bin.toString('utf8', 8, 8 + bin.readUInt32LE(4))), ab = 8 + bin.readUInt32LE(4);
 
 test('dinge.bin enthält jedes Ding fein und leicht, mit gültigem Index und den Maßen aus data/dinge.js', () => {
   assert.equal(bin.toString('latin1', 0, 4), 'DING');
-  assert.deepEqual(Object.keys(kopf).sort(), Object.keys(DINGE).sort());
-  assert.ok(Object.keys(DINGE).length >= 80);
+  assert.deepEqual(Object.keys(kopf).sort(), Object.keys(DORFDINGE).sort());
+  assert.ok(Object.keys(DORFDINGE).length >= 80);
   for (const [name, fassungen] of Object.entries(kopf)) {
     assert.equal(fassungen.length, 2, name);
     const dreiecke = fassungen.map(([ecken, n, index, m, mal], fassung) => {
@@ -27,7 +27,7 @@ test('dinge.bin enthält jedes Ding fein und leicht, mit gültigem Index und den
         min[k] = Math.min(min[k], v); max[k] = Math.max(max[k], v);
       }
       for (let i = 0; i < m; i++) assert.ok(bin.readUInt16LE(ab + index + i * 2) < n, name + ': Index außerhalb');
-      if (fassung === 0) for (const [ist, soll] of [[min[0], 0], [max[0], 1], [min[2], 2], [max[2], 3], [max[1], 4]].map(([v, i]) => [v, DINGE[name].m[i]]))
+      if (fassung === 0) for (const [ist, soll] of [[min[0], 0], [max[0], 1], [min[2], 2], [max[2], 3], [max[1], 4]].map(([v, i]) => [v, DORFDINGE[name].m[i]]))
         assert.ok(Math.abs(ist - soll) < .002, name + ': Maß ' + ist + ' statt ' + soll);
       return m / 3;
     });
@@ -39,25 +39,25 @@ test('dinge.bin enthält jedes Ding fein und leicht, mit gültigem Index und den
 test('Szenen nennen nur vorhandene Dinge, jedes Ding und jede Szene wird benutzt', () => {
   const benutzt = new Set(STAENDE.flatMap(s => s[3].map(d => d[0])));
   for (const [name, zeilen] of Object.entries(SZENEN)) for (const [ding, , , , inhalt] of zeilen) {
-    assert.ok(DINGE[ding], name + ': ' + ding);
+    assert.ok(DORFDINGE[ding], name + ': ' + ding);
     benutzt.add(ding);
     if (inhalt) assert.ok(PLATTE[ding] > 0, ding + ' trägt etwas, PLATTE nennt aber keine Höhe');
     for (const [oben, x, z] of inhalt || []) {
-      assert.ok(DINGE[oben], name + ': ' + oben);
+      assert.ok(DORFDINGE[oben], name + ': ' + oben);
       benutzt.add(oben);
-      const [x0, x1, z0, z1] = DINGE[ding].m;
+      const [x0, x1, z0, z1] = DORFDINGE[ding].m;
       assert.ok(x > x0 && x < x1 && z > z0 && z < z1, name + ': ' + oben + ' liegt neben ' + ding);
     }
   }
-  assert.deepEqual(Object.keys(DINGE).filter(d => !benutzt.has(d)), [], 'gebaut, aber nirgends aufgestellt');
-  const szenen = new Set([...listen.flat(), ...PLAETZE.map(p => p[0])]);
+  assert.deepEqual(Object.keys(DORFDINGE).filter(d => !benutzt.has(d)), [], 'gebaut, aber nirgends aufgestellt');
+  const szenen = new Set([...listen.flat(), ...DINGPLAETZE.map(p => p[0])]);
   assert.deepEqual([...szenen].filter(s => !SZENEN[s]), [], 'unbekannte Szene');
   assert.deepEqual(Object.keys(SZENEN).filter(s => !szenen.has(s)), [], 'Szene ohne Platz');
 });
 
 // Umriss eines Dings als Vieleck, Rundes als Achteck.
 function vieleck([ding, x, z, a = 0]) {
-  const [x0, x1, z0, z1] = DINGE[ding].m, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, r = (x1 - x0) / 2, t = (z1 - z0) / 2, rund = Math.abs(r - t) < .15 * Math.max(r, t);
+  const [x0, x1, z0, z1] = DORFDINGE[ding].m, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, r = (x1 - x0) / 2, t = (z1 - z0) / 2, rund = Math.abs(r - t) < .15 * Math.max(r, t);
   const ecken = rund ? Array.from({ length: 8 }, (_, i) => [mx + r * Math.cos(i * Math.PI / 4), mz + t * Math.sin(i * Math.PI / 4)]) : [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
   return ecken.map(([u, v]) => [x + u * Math.cos(a) + v * Math.sin(a), z - u * Math.sin(a) + v * Math.cos(a)]);
 }
@@ -75,7 +75,7 @@ function tiefe(p, q) {
 const GEWOLLT = ['garbe garbe', 'trockengestell weidenkorb', 'trockengestell flechtkorb'];
 // Flaches wie Streu liegt unter anderem, Gestapeltes (mit eigener Höhe) darüber.
 function verkeilt(name, liste, erlaubt) {
-  const funde = [], steht = liste.filter(([ding, , , , hoch]) => DINGE[ding].m[4] > .04 && !(hoch > 0));
+  const funde = [], steht = liste.filter(([ding, , , , hoch]) => DORFDINGE[ding].m[4] > .04 && !(hoch > 0));
   steht.forEach((p, i) => steht.slice(i + 1).forEach(q => { const t = tiefe(vieleck(p), vieleck(q)); if (t > erlaubt && !GEWOLLT.includes(p[0] + ' ' + q[0])) funde.push(name + ': ' + p[0] + ' und ' + q[0] + ' ' + Math.round(t * 100) + ' cm'); }));
   return funde;
 }
