@@ -29,18 +29,19 @@ window.jettenburg={
     return {dreiecke:n.length/3,normaleMin:Math.min(...n),normaleMax:Math.max(...n),radiusMin:Math.min(...r),radiusMax:Math.max(...r),sicht:g.userData.range};
   }),
   // Liest die gebaute Szene: Wie viele Laubkarten und Stämme es gibt und wie gut die Hochachse jeder Nah-Karte von der nächsten Kronenmitte nach außen zeigt.
-  baeume:()=>{let nah=0,fern=0,amOchsen=0,staemme=0,summe=0,schattenPasst=true,kartenTiefe=0;const m4=new T.Matrix4(),ort=V(0,0,0),hoch=V(0,0,0);
+  baeume:()=>{let nah=0,fern=0,amOchsen=0,staemme=0,fernkrone=0,summe=0,schattenPasst=true,kartenTiefe=0;const m4=new T.Matrix4(),ort=V(0,0,0),hoch=V(0,0,0);
     scene.traverse(m=>{if(!m.isInstancedMesh)return;const n=m.instanceMatrix.count;
       if(m.geometry===assets.baum[0][0])staemme+=n;
       if(m.material.userData.laub&&m.customDepthMaterial!==laubSchatten)schattenPasst=false;
       if(m.material!==leaf)return;
       for(let i=0;i<n;i++){m.getMatrixAt(i,m4);const e=m4.elements;kartenTiefe=Math.max(kartenTiefe,Math.abs(Math.hypot(e[4],e[5],e[6])-Math.hypot(e[8],e[9],e[10])))}
+      if(m.userData.ab)fernkrone+=n;
       if(!leaves.includes(m)){fern+=n;return}
       nah+=n;for(let i=0;i<n;i++){m.getMatrixAt(i,m4);ort.setFromMatrixPosition(m4);hoch.setFromMatrixColumn(m4,1).normalize();
         if(dist(ort.x-160.4,ort.z-57.5)<45)amOchsen++;
         let mitte=kronen[0];for(const k of kronen)if(k.distanceToSquared(ort)<mitte.distanceToSquared(ort))mitte=k;
         summe+=hoch.dot(ort.sub(mitte).normalize())}});
-    return {nah,fern,amOchsen,staemme,kronen:kronen.length,auswaerts:nah?summe/nah:0,schattenPasst,kartenTiefe}},
+    return {nah,fern,fernkrone,amOchsen,staemme,kronen:kronen.length,auswaerts:nah?summe/nah:0,schattenPasst,kartenTiefe}},
   // Wie oft die Bank geknarrt hat.
   bankTon:()=>bankToene,
   // Rechnet das Treiben der Statisten um `s` Sekunden weiter, in kleinen Schritten, ohne Bilder und ohne Warten.
@@ -300,6 +301,13 @@ window.jettenburg={
   waehle:n=>waehle(n),
   // Ob der Keil sitzt, dazu die gezählten Anschläge und Nachschläge an Lenes Webstuhl.
   webstuhl:()=>({fest:folgeErreicht(stage,'webstuhl-fest'),anschlaege,nachschlaege}),
+  // Lässt die laufende Einstellung bis `sek` weiterlaufen und liest die freie Hand der ersten Person am gezeichneten Skelett:
+  // `grad` neben der Richtung zur Kirche, `hoch` in Metern über der Schulter.
+  weisendeHand:sek=>{const teil={},p=villagers[0].root;while(film&&t-film.began<sek)jettenburg.rechne(.05);
+    p.traverse(n=>{if(n.isBone)teil[n.name]=n});p.updateMatrixWorld(true);
+    const s=teil.LeftArm.getWorldPosition(V()),h=teil.LeftHand.getWorldPosition(V());
+    const w=Math.atan2(h.x-s.x,h.z-s.z)-Math.atan2(landmarks[0][1]-p.position.x,landmarks[0][2]-p.position.z);
+    return {grad:Math.atan2(sin(w),cos(w))*180/pi,hoch:h.y-s.y}},
   // Je Werkstück aus Blender die Zahl der gebauten Teile und ihrer Karten.
   werkstuecke:()=>Object.keys(WERKSTUECKE).map(name=>({name,teile:(assets[name]||[]).length,
     karten:(assets[name]||[]).reduce((n,[,m])=>n+[m.map,m.normalMap,m.aoMap,m.roughnessMap].filter(Boolean).length,0)})),

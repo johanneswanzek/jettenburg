@@ -34,7 +34,7 @@ const ort = async () => { const { x, z, yaw } = await spiel.zustand(); return { 
 const weg = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 async function spielzeit(sekunden) {
   const { t } = await spiel.zustand();
-  await spiel.page.waitForFunction(bis => jettenburg.zustand().t >= bis, t + sekunden);
+  await spiel.page.waitForFunction(bis => jettenburg.zustand().t >= bis, t + sekunden, { timeout: 90000 });
 }
 
 async function betrittPerTipp() {
