@@ -31,7 +31,7 @@ function migriereStand(satz,umzuege=STAND_UMZUEGE){
 // `welt` describes what the running game knows: {finale, stationen:{stage:count}, grenzen:[x0,x1,z0,z1], wahl:{id:[values]}}.
 // Always answers {fortschritt, einstellungen, fremd}. `fremd` marks a record of a newer version than this game knows.
 // Its content is not interpreted, and the caller must not overwrite it unasked. Whatever cannot be trusted is left out and never throws:
-// The bag comes back as stored: liesTasche() in gegenstaende.js knows the items and checks it.
+// Die Tasche kommt zurück, wie sie gespeichert ist: liesTasche() in gegenstaende.js kennt die Gegenstände und prüft sie.
 // an unusable stage drops the whole progress, a bad position or station list only falls back to its default.
 function leseStand(text,welt,umzuege=STAND_UMZUEGE){
  const leer={fortschritt:null,einstellungen:{},fremd:false};
@@ -57,4 +57,4 @@ function leseStand(text,welt,umzuege=STAND_UMZUEGE){
  const player=standDing(o)&&standZahl(o.x,x0,x1)&&standZahl(o.z,z0,z1)&&standZahl(o.yaw,-1e6,1e6)&&standZahl(o.pitch,-1.5,1.5)?{x:o.x,z:o.z,yaw:o.yaw,pitch:o.pitch}:null;
  return {fortschritt:{stage:p.stage,done,player,...(p.mausfund===true?{mausfund:true}:{}),...(p.abend===true?{abend:true}:{}),...(standDing(p.reihen)?{reihen:p.reihen}:{}),...(standDing(p.tasche)?{tasche:p.tasche}:{})},einstellungen,fremd:false}
 }
-if(typeof module==='object')module.exports={STAND_SCHLUESSEL,STAND_UMZUEGE,packeStand,migriereStand,leseStand};
+export {STAND_SCHLUESSEL,STAND_UMZUEGE,leseStand,migriereStand,packeStand};

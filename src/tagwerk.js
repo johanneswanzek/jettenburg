@@ -2,6 +2,10 @@
 // Werkzeuge und Werkstücke, Wegfindung der Bewohner. Wichtige Namen: bereiteWege, weg, beiseite.
 // A work shift starts at a bench, includes an errand with another worker and returns home.
 // The three pairs keep independent clocks so that a conversation pauses only its own pair.
+import './wegweiser.js';
+import {C,T,clamp,cos,dist,intersects,orb,pi,sin,tau,wood} from './welt.js';
+import {group,linen,piece,villagers} from './leben.js';
+import {direct,player} from './spiel.js';
 const wartezeit=[0,0,0],besuche=[
  [[-42.08,-19.35],[-39.5,-11.6],[-46,-19.65],[-29.2,-11.4]],
  [[-17.825,2],[-17.18,-10.51],[-10.46,8.36],[-23.94,-4.47]],
@@ -300,3 +304,4 @@ function beiseite(o,x,z,dt){
  if(intersects(x+o.shift.x,z+o.shift.y,.232))o.shift.set(0,0);
  return [x+o.shift.x,z+o.shift.y]
 }
+export {arbeitsgeraet,beiseite,bereiteWege,handstueck,wartezeit,weg};

@@ -1,8 +1,8 @@
 'use strict';
-// Bewegungen der eigenen Hand (src/handlung.js): Jede Handlung kommt rasch ins Bild, hält unterwegs nicht an und verlässt es wieder.
+// Bewegungen der eigenen Hand (src/handpose.js): Jede Handlung kommt rasch ins Bild, hält unterwegs nicht an und verlässt es wieder.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { HANDLUNGEN, handpose } = require('../../src/handlung.js');
+const { HANDLUNGEN, handpose } = require('../../src/handpose.js');
 const { STUFEN } = require('../../src/auftragsdaten.js');
 const { NEBEN } = require('../../src/reihen.js');
 

@@ -1,5 +1,12 @@
 'use strict';
 // Eingabe über Tasten, Steuerkreis und Gamepad als ein Gehwunsch, Empfindlichkeit beim Umsehen, Vibration, vorgemerkter Tastendruck. Wichtige Namen: gehwunsch, greifeSteuerkreis, joy, liesGamepad, druecke, pruefeVorgemerkt, vibriere, kameraRuhig.
+import './reihenspiel.js';
+import {film,journal,still} from './regie.js';
+import {$,clamp,mobile} from './welt.js';
+import {aufstehen,cleanView,direct,keys,near,openDialog,pad,pause,playing,sitz,t,turn,use} from './spiel.js';
+import {stickGang,stickKurve,stickLauf} from './gang.js';
+import {klinge} from './handlung.js';
+import {oeffneTasche} from './inventar.js';
 const kameraRuhig=()=>still.matches||$('bewegung').value==='aus';
 // Empfindlichkeit beim Umsehen: Mitte 1, die Enden gut halb und gut doppelt so rasch.
 const blicktempo=()=>2**((+$('umsehen').value-50)/50*1.2);
@@ -49,6 +56,7 @@ function druecke(){
  if(!near){vorgemerkt=t+VORMERKEN;return}
  vorgemerkt=null;belebeKnopf('gedrueckt');use()
 }
+function vergissDruck(){vorgemerkt=null}
 function pruefeVorgemerkt(){
  if(vorgemerkt===null)return;
  if(direct||film){vorgemerkt=null;return}
@@ -82,3 +90,4 @@ function liesGamepad(dt){
  else if((neu(0)||neu(9))&&!$('start').disabled)$('start').click();
  gamepad.tasten=an
 }
+export {blicktempo,druecke,gamepad,gehwunsch,greifeSteuerkreis,imGehfeld,joy,joystick,kameraRuhig,liesGamepad,loseSteuerkreis,pruefeVorgemerkt,vergissDruck,vibriere};

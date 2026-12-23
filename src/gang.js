@@ -45,4 +45,4 @@ function federn(f,dt,kreis=15,daempfung=.55,ziel=0){
  for(let i=0;i<n;i++){f.v+=(-kreis*kreis*(f.x-ziel)-2*daempfung*kreis*f.v)*h;f.x+=f.v*h}
  return f.x
 }
-if(typeof module==='object')module.exports={GANG,stickKurve,zieltempo,stickLauf,stickGang,beschleunige,schrittlaenge,wippen,neueFeder,federn};
+export {GANG,beschleunige,federn,neueFeder,schrittlaenge,stickGang,stickKurve,stickLauf,wippen,zieltempo};

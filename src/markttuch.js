@@ -4,6 +4,9 @@
 // Beim Einlesen entsteht nichts. tuchPunkt() und tuchRaster() kommen ohne DOM und three.js aus, tests/unit/markttuch.test.js lädt dieselbe Datei.
 // Alle Maße in Metern des Standes: x quer, y über dem Boden, z nach vorn. Das Holz dazu steht in stall() in welt.js.
 // Umschlag im Schnitt: über die vordere Stange, vor die Laternen (bis z=1,293), dann hängend bis zum Saum.
+import {linen,wool} from './leben.js';
+import {T,V,animated,cam,scene,small,sonneRichtung,sun,tau} from './welt.js';
+import {still} from './regie.js';
 const TUCH_UMSCHLAG_Z=[1.17,1.232,1.325,1.35,1.353,1.352,1.35],TUCH_UMSCHLAG_Y=[2.442,2.441,2.385,2.30,2.215,2.13,2.045];
 // Länge entlang des Tuchs: Dach, dann der Umschlag Stück für Stück. Danach richten sich Gewebe, Nähte und Flicken.
 const TUCH_DACH=Math.hypot(2.34,.66);
@@ -179,4 +182,4 @@ function spanneMarkttuch(matrix){
   position.needsUpdate=true;geo.computeVertexNormals()
  })
 }
-if(typeof module==='object')module.exports={tuchPunkt,tuchRaster};
+export {spanneMarkttuch,tuchPunkt,tuchRaster};

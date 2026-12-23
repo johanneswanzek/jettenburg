@@ -132,4 +132,4 @@ function tascheAusStufen(stufen,stage,stationen=0,gezaehlt={}){
  if(gezaehlt!==null&&typeof gezaehlt==='object')for(const [id,n] of Object.entries(gezaehlt))if(Object.hasOwn(DINGE,id)&&Number.isInteger(n)&&n>0&&n<100)gib(tasche,id,n);
  return tasche
 }
-if(typeof module==='object')module.exports={ARTEN,PLAETZE,DINGE,FUNDORTE,ANFANGSHABE,STAPEL,leereTasche,neueTasche,anzahl,hat,dingName,gib,nimm,legeAn,legeAb,traegt,wirkung,liesTasche,wendeStufeAn,wendeStationAn,tascheAusStufen};
+export {ARTEN,DINGE,FUNDORTE,PLAETZE,STAPEL,anzahl,dingName,gib,hat,leereTasche,legeAb,legeAn,liesTasche,neueTasche,nimm,tascheAusStufen,traegt,wendeStationAn,wendeStufeAn,wirkung};

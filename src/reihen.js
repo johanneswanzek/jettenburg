@@ -64,7 +64,7 @@ const REIHEN=[{id:'pfund',titel:'Das leichte Pfund',auftraege:['reifen','sack','
 //
 // Ein Auftrag: titel, lohn, wenn, stufen. Die Stufe 'angebot' ist das erste Gespräch, vorher steht nichts im Buch.
 // Eine Stufe: aufgabe (Buchtext), hinweis (Zeile auf der Rolle), ziele, brauche (Zahl der nötigen Ziele, sonst alle ohne frei), nach (nächste Stufe).
-// Ein Ziel ist ein Gespräch {person, rede, wahl} oder ein Ort {ort, aktion, x, z, hoehe, ding, danach, bleibt, fund, klang, handlung, greift}. handlung nennt die Bewegung der eigenen Hand aus handlung.js, greift das Ding darin, wenn es nicht das aus gibt ist. bleibt: Was der Spieler nicht genommen hat, steht auch nach der Stufe noch da. klang nennt einen Klang für klangAn(), ohne dieses Modul bleibt die Aktion stumm. Beide kennen:
+// Ein Ziel ist ein Gespräch {person, rede, wahl} oder ein Ort {ort, aktion, x, z, hoehe, ding, danach, bleibt, fund, klang, handlung, greift}. handlung nennt die Bewegung der eigenen Hand aus handpose.js, greift das Ding darin, wenn es nicht das aus gibt ist. bleibt: Was der Spieler nicht genommen hat, steht auch nach der Stufe noch da. klang nennt einen Klang für klangAn(), ohne dieses Modul bleibt die Aktion stumm. Beide kennen:
 //  wenn (sonst gibt es das Ziel nicht), frei (hilft, ist aber nicht nötig), setzt [Schalter], gibt/nimmt {Gegenstand: Anzahl}, nach (springt sofort weiter).
 // rede: Schlüssel aus REDE oder {wenn, zeile}. wahl: [{text, rede, setzt, gibt, nimmt, nach}]. fund: Text, der nach der Aktion erscheint.
 // nach:'fertig' beendet den Auftrag.
@@ -126,4 +126,4 @@ const REDE_NR={};
 if(typeof D==='object')for(const [schluessel,[person,text,dauer]] of Object.entries(REDE)){
  REDE_NR[schluessel]=D.lines.length;D.lines.push([person,text]);D.durations.push(dauer)
 }
-if(typeof module==='object')module.exports={GAESTE,REDE,REIHEN,NEBEN,GEPLAUDER};
+export {GAESTE,GEPLAUDER,NEBEN,REDE,REDE_NR,REIHEN};

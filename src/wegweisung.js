@@ -13,4 +13,4 @@ function wegweisung(sek,dx,dz,blick){
   *(1-(richtung<0?weich(Math.PI/18,Math.PI*5/36,-richtung):weich(Math.PI/3,Math.PI*7/18,richtung)));
  return staerke?{staerke,richtung}:{staerke:0,richtung:0}
 }
-if(typeof module==='object')module.exports={wegweisung};
+export {wegweisung};

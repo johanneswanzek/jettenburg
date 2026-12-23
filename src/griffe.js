@@ -2,6 +2,10 @@
 // Hände für Nahaufnahmen. Wichtige Namen: feineHaende, nahOhneHaende, mitHaenden.
 // Preserve the coarse hands of the distant mesh. For close shots, re-use
 // the indexed MakeHuman surface and curl each digit about three joints.
+import './alltag.js';
+import {T,V,clamp,cos,sin,small} from './welt.js';
+import {hautlicht} from './figurstoff.js';
+import {garment,group,handShape,leatherMat,piece,stitched} from './leben.js';
 const fingerDaten=new Map(),schnittDaten=new WeakMap();
 function nahOhneHaende(g,data){
  if(schnittDaten.has(g))return schnittDaten.get(g);
@@ -96,3 +100,4 @@ function mitHaenden(o,t,d){
  }
 }
 
+export {feineHaende,fingers,mitHaenden,nahOhneHaende};

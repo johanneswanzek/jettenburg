@@ -1,5 +1,5 @@
 'use strict';
-// Auftragstabelle und Gesprächsregel ohne Browser. Dieselbe Datei läuft im Browser als klassisches Skript.
+// Auftragstabelle und Gesprächsregel ohne Browser. Dasselbe Modul läuft im Browser.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { PLAUDERN, STUFEN, KAPITEL, PERSONEN, AUFGABEN, ABSCHLUSS, ABSCHLUSS_KURZ, abschluss, folgeErreicht, gespraechsSchritt } = require('../../src/auftragsdaten.js');

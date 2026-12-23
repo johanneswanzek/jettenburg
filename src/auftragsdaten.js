@@ -4,7 +4,7 @@
 // Stationen: ort heißt die Station im Wegweiser, hoehe ist die Höhe der Markierung über dem Boden, orte sind [x,z].
 // danach sagt, was mit dem gegenstand an einer erledigten Station geschieht: 'weg' (geerntet) oder 'da' (abgestellt).
 // hinweis steht an der Stufe, die beginnt. glocke: Zahl der Schläge, wenn ein Gespräch zu dieser Stufe führt.
-// handlung ist die Bewegung der Hand aus HANDLUNGEN in handlung.js, ohne Angabe 'aufnehmen'.
+// handlung ist die Bewegung der Hand aus HANDLUNGEN in handpose.js, ohne Angabe 'aufnehmen'.
 // nimmt und gibt je {Gegenstand: Anzahl} aus gegenstaende.js. Beides geschieht, wenn die Stufe abgeschlossen ist. jeStation: Das gibt es stattdessen an jeder Station einzeln.
 // person ist der Index in D.people (0 Agnes, 2 Konrad, 3 Elsbeth, 4 Veit, 5 Lene), zeile der Index in D.lines.
 const AUFTRAEGE=[
@@ -52,4 +52,4 @@ function gespraechsSchritt(stufe,person){
  const p=PLAUDERN.find(e=>e.person===person&&stufe>=e.abStufe);
  return {zeile:p?p.zeile:person+3,naechste:null}
 }
-if(typeof module==='object')module.exports={AUFTRAEGE,PLAUDERN,STUFEN,KAPITEL,PERSONEN,AUFGABEN,ABSCHLUSS,ABSCHLUSS_KURZ,abschluss,folgeErreicht,gespraechsSchritt};
+export {ABSCHLUSS,ABSCHLUSS_KURZ,AUFGABEN,AUFTRAEGE,KAPITEL,PERSONEN,PLAUDERN,STUFEN,abschluss,folgeErreicht,gespraechsSchritt};

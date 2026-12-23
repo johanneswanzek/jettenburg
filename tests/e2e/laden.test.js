@@ -121,6 +121,19 @@ test('Brunnendach: zwei gedrehte Hälften decken den Marktbrunnen in einem Zeich
   nah(max(1), .841 + 4.35, .02, 'First'); assert.ok(min(1) > .841 + 2.6, 'über der Welle');
 });
 
+test('Lauf- und Marktbrunnen: je ein aufrechtes Stück in einem Zeichenaufruf', async () => {
+  const stand = await spiel.page.evaluate(() => ['laufbrunnen', 'dorfbrunnen'].map(name => ({ hoehe: WERKSTUECKE[name].hoehe, aufrufe: jettenburg.aufstellung(name) })));
+  const nah = (ist, soll, grenze, was) => assert.ok(Math.abs(ist - soll) <= grenze, was + ': ' + ist + ' statt ' + soll);
+  // Ort (x, z), Oberkante und Breite entlang x und z in Metern. Der Laufbrunnen steht schräg zu den Achsen.
+  for (const [i, [name, x, z, oben, breit, tief]] of [['Laufbrunnen', 56.58, 31.14, .738, 2.87, 2.42], ['Marktbrunnen', -41, -21, 1.784, 3.15, 3.14]].entries()) {
+    assert.deepEqual(stand[i].aufrufe.map(a => a.length), [1], name + ': ein Aufruf mit einem Stück');
+    const [{ matrix, min, max }] = stand[i].aufrufe[0];
+    nah(matrix[5], stand[i].hoehe, 1e-4, name + ' aufrecht und in ganzer Höhe');
+    nah(matrix[12], x, .01, name + ' x'); nah(matrix[14], z, .01, name + ' z'); nah(max[1], oben, .03, name + ' Oberkante');
+    nah(max[0] - min[0], breit, .05, name + ' Breite x'); nah(max[2] - min[2], tief, .05, name + ' Breite z');
+  }
+});
+
 test('Bachsteine: Normalen vollständig, Maße und Budget eingehalten', async () => {
   const { page, protokoll } = spiel;
   const { steine, sparsam } = await page.evaluate(() => ({ steine: jettenburg.bachsteine(), sparsam: jettenburg.fassung().sparsam }));
@@ -315,17 +328,19 @@ test('Kirchhecke steht frei vor dem Sockel, das übrige Dorf bleibt gleich', asy
 });
 
 test('Laufspuren: Jede verputzte Wand kennt ihre Oberkante', async () => {
-  const { waende, tiefer, giebel } = await spiel.page.evaluate(() => {
-    let waende = 0, tiefer = 0;
-    for (const m of bauteile) if (m.material.customProgramCacheKey() === 'siedlung_putz') {
-      const p = m.geometry.attributes.position, o = m.geometry.attributes.oben;
-      for (let i = 0; i < p.count; i++) { waende++; if (o.getX(i) < p.getY(i) - .001 || o.getX(i) > p.getY(i) + 15) tiefer++; }
-    }
-    return { waende, tiefer, giebel: [...gableGeo.attributes.giebelform.array].every(w => w === 1) };
-  });
+  const { waende, tiefer, giebel } = await spiel.page.evaluate(() => jettenburg.laufspuren());
   assert.ok(waende > 1000, 'Ecken verputzter Wände: ' + waende);
   assert.equal(tiefer, 0, 'jede Oberkante liegt über der Wand und höchstens 15 m darüber (99 hieße: keine Spuren)');
   assert.ok(giebel, 'der Giebel ist als schräge Oberkante gekennzeichnet');
+});
+
+test('Fehlt ein Modul, erscheint der Hinweis statt eines ewigen Ladebalkens', async () => {
+  const seite = await spiel.page.context().newPage();
+  try {
+    await seite.route('**/src/kollision.js', r => r.abort());
+    await seite.goto(spiel.page.url(), { waitUntil: 'commit' });
+    await seite.waitForSelector('#error', { state: 'visible' });
+  } finally { await seite.close(); }
 });
 
 test('Sträucher: Zweige wachsen vom Fuß nach außen', async () => {
