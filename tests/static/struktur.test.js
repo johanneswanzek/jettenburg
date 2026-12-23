@@ -28,7 +28,7 @@ test('Wurzelverzeichnis enthält nur vorgesehene Einträge', () => {
 });
 
 test('Ordner enthalten nur ihre Dateitypen', () => {
-  const regeln = { src: /\.(js|css)$/, data: /\.js(on)?$/, 'assets/textures': /\.webp$/, 'assets/audio': /\.mp3$/, 'assets/fonts': /\.(woff2|txt)$/, 'assets/modelle': /\.bin$/, 'assets/vorschau': /\.jpg$/, vendor: /\.(js|txt)$/ };
+  const regeln = { src: /\.(js|css)$/, data: /\.js(on)?$/, 'assets/textures': /\.webp$/, 'assets/klein': /\.webp$|^stand\.json$/, 'assets/ktx': /\.ktx2$|^stand\.json$/, 'vendor/basis': /\.(js|wasm|txt)$/, 'assets/modelle': /\.bin$/, 'assets/audio': /\.mp3$/, 'assets/fonts': /\.(woff2|txt)$/, 'assets/vorschau': /\.jpg$/, vendor: /\.(js|txt)$|^basis$/ };
   for (const [ordner, muster] of Object.entries(regeln)) {
     const fremd = liste(ordner).filter(name => !muster.test(name));
     assert.deepEqual(fremd, [], ordner + ' enthält unerwartete Dateien');
@@ -165,8 +165,7 @@ test('Auslieferung bleibt im Größenbudget', () => {
   }, 0);
   const gesamt = ['src', 'data', 'assets', 'vendor'].reduce((s, o) => s + groesse(o), 0) + fs.statSync(path.join(wurzel, 'index.html')).size;
   assert.ok(gesamt < 150 * MB, 'Auslieferung ' + (gesamt / MB).toFixed(1) + ' MB überschreitet 150 MB');
-  // src/ ist nur Handgeschriebenes. Mit Klang, Inventar und Dorfdingen sind es Ende Dezember 2026 0,61 MB.
-  assert.ok(groesse('src') < 0.8 * MB, 'src/ ist unerwartet groß. Erzeugte Daten gehören nach data/');
+  assert.ok(groesse('src') < 0.6 * MB, 'src/ ist unerwartet groß. Erzeugte Daten gehören nach data/');
 });
 
 test('Link-Vorschau ist vollständig', () => {

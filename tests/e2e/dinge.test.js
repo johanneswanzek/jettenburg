@@ -30,11 +30,11 @@ test('Dorfdinge stehen im ganzen Dorf, auf dem Boden und frei von Häusern, Tür
   } finally { await spiel.schliessen(); }
 });
 
-test('Ohne Formen bleiben keine unsichtbaren Hindernisse, das Spiel läuft weiter', async () => {
+test('Ohne Formen bleiben keine unsichtbaren Hindernisse, das Spiel läuft weiter und stellt sie später auf', async () => {
   // Der Riegel sitzt vor dem ersten Skript der Seite.
-  const spiel = await oeffneSpiel({ breite: 480, hoehe: 270, vorab: () => {
+  const spiel = await oeffneSpiel({ breite: 480, hoehe: 270, nurStart: true, ohneBild: true, vorab: () => {
     const hole = window.fetch;
-    window.fetch = (adresse, ...rest) => String(adresse).includes('dinge.bin') ? Promise.reject(new TypeError('kein Netz')) : hole(adresse, ...rest);
+    window.fetch = (adresse, ...rest) => String(adresse).includes('dinge.bin') && !window.netzDa ? Promise.reject(new TypeError('kein Netz')) : hole(adresse, ...rest);
   } });
   try {
     await spiel.betreten();
@@ -43,17 +43,24 @@ test('Ohne Formen bleiben keine unsichtbaren Hindernisse, das Spiel läuft weite
     assert.equal(stand.feste, 0);
     assert.ok(stand.alte > 0, 'die alten Formen bleiben stehen');
     assert.equal((await spiel.zustand()).playing, true);
+    await spiel.page.evaluate(() => { window.netzDa = true; });
+    await warte(spiel.page, 'da');
+    const danach = await spiel.page.evaluate(() => jettenburg.dinge());
+    assert.equal(danach.feste, danach.hindernisse, 'jedes feste Ding sperrt wieder');
   } finally { await spiel.schliessen(); }
 });
 
-test('Wer im Menü bleibt, bekommt die Dorfdinge nach 300 Bildern', async () => {
-  // Gezählt werden Bilder, nicht ihr Inhalt. Ohne Grafikkarte dauern 300 gezeichnete im CI über zwei Minuten, deshalb zeichnet hier nichts.
-  const spiel = await oeffneSpiel({ breite: 160, hoehe: 90, kerne: 4, vorab: () => {
-    for (const ruf of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) WebGL2RenderingContext.prototype[ruf] = () => {};
+test('Die Dorfdinge laden erst nach dem Startknopf, auch wenn man im Menü bleibt', async () => {
+  const spiel = await oeffneSpiel({ breite: 160, hoehe: 90, kerne: 4, nurStart: true, ohneBild: true, vorab: () => {
+    const hole = window.fetch;
+    window.fetch = (adresse, ...rest) => {
+      if (String(adresse).includes('dinge.bin')) window.zuFrueh = document.getElementById('start').disabled;
+      return hole(adresse, ...rest);
+    };
   } });
   try {
-    assert.equal((await spiel.page.evaluate(() => jettenburg.dinge())).stand, 'wartet', 'nichts lädt vor dem Startknopf');
     await warte(spiel.page, 'da');
+    assert.equal(await spiel.page.evaluate(() => window.zuFrueh), false, 'lädt vor dem Startknopf');
     assert.equal((await spiel.zustand()).playing, false);
   } finally { await spiel.schliessen(); }
 });

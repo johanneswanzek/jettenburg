@@ -1,10 +1,10 @@
 'use strict';
-// Dorfdinge aus Blender: Karren, Fässer, Körbe, Holzstapel, Obst und Geschirr, zu Szenen geordnet. Wichtige Namen: SZENEN, DINGPLAETZE, stelleDinge, ladeDinge.
+// Dorfdinge aus Blender: Karren, Fässer, Körbe, Holzstapel, Obst und Geschirr, zu Szenen geordnet. Wichtige Namen: SZENEN, DINGPLAETZE, stelleDinge.
 // Der Platz jedes Dings steht vor dem Start fest (Kollision, Bodenschatten, Wiese). Formen und Karten kommen erst mit dem Betreten des Dorfs, wer länger im Menü bleibt, bekommt sie nach 300 Bildern.
 // Eine Zeile einer Szene: [Ding, u, v, Drehung, Inhalt]. u läuft an der Wand entlang, v ist der Abstand der Rückseite von der Wand.
 // Der Inhalt steht in den Maßen des Dings auf seiner Platte: [Ding, x, z, Drehung, Höhe über der Platte].
-import {H,T,V,batches,clamp,cos,dist,draw,file,flush,frame,frameAt,loader,obstacles,pi,region,roads,scene,setzeWelt,sin,small,sun,tueren,up,verkleinere,wagenplaetze} from './welt.js';
-import {assets,dunkleBoden} from './details.js';
+import {H,T,V,batches,clamp,cos,dist,draw,file,flush,frame,frameAt,obstacles,pi,region,roads,scene,setzeWelt,sin,small,sun,tex,tueren,up,wagenplaetze} from './welt.js';
+import {assets,dunkleBoden,holeDaten} from './details.js';
 import {legeKleinkram} from './kleinkram.js';
 import {errands} from './auftrag.js';
 import {footprints,landmarks} from './ort.js';
@@ -16,6 +16,7 @@ import {waterAt} from './alltag.js';
 import {sperreWiese} from './wiese.js';
 import {prevOrigin} from './licht.js';
 import {FUNDORTE} from './gegenstaende.js';
+import {spaeter} from './nachladen.js';
 const PLATTE={holztisch:.757,vorratsbank:.513,sitzbank:.457,stammbank:.434,bienenstand:.498,trockengestell:1.71,truhe:.462,weinfass:.85,arbeitstisch:.795,melkschemel:.278,karren:.68,brettstapel:.425};
 const MAHLZEIT=[['teller',-.45,.16],['loeffel',-.27,.17,.3],['brotlaib',-.5,-.14,.4],['bierkrug',-.12,.2,2.2],['steinkrug',.08,-.12,.8],['schale',.4,.12],['holzbecher',.62,.16],['apfel',.31,-.17,1],['apfel',.38,-.11,3],['kaese',.62,-.16,.5]];
 const SZENEN={
@@ -236,11 +237,12 @@ function stelleDinge(){
   b.data=b.data.filter(([m])=>{const e=m.elements;return !raster.get(Math.floor(e[12]/8)*4096+Math.floor(e[14]/8))?.some(f=>trifftRechteck(f,e[12],e[14],.03))});
  for(const [k,b] of batches)if(!b.data.length)batches.delete(k);
  for(const f of dingHindernisse){dunkleBoden(f);sperreWiese(f)}
- obstacles.push(...dingHindernisse)
+ obstacles.push(...dingHindernisse);
+ meldeDingeAn()
 }
 
 // Eine Karte für alle Dinge: Farbe, Normalen, dazu Rauheit und Metall. Die Farbe der Ecken trägt Ton, Schatten in den Winkeln und Erde vom Boden, 128 heißt unverändert.
-const dingStoff=new T.MeshStandardMaterial({color:new T.Color(2,2,2),vertexColors:true,roughness:1,metalness:1,side:T.DoubleSide});
+const dingStoff=new T.MeshStandardMaterial({color:new T.Color(2,2,2),vertexColors:true,roughness:1,metalness:1,side:T.DoubleSide,map:tex('dinge_farbe'),normalMap:tex('dinge_normal',true),roughnessMap:tex('dinge_orm',true),metalnessMap:tex('dinge_orm',true)});
 // Liest dinge.bin (Aufbau in werkstatt/blender/dinge.py): je Ding die feine und die leichte Fassung.
 function dingFormen(puffer){
  const kopf=new DataView(puffer);
@@ -272,35 +274,25 @@ function ersetzeAlte(formen){
  }
 }
 let dingeStand='wartet';
-// Holt Formen und Karten beim Betreten des Dorfs oder nach 300 Bildern im Menü und stellt alles auf einmal auf. Bricht das Netz weg, folgen drei weitere Versuche.
-async function ladeDinge(){
- if(dingeStand!=='wartet')return;
- dingeStand='lädt';
- const hole=async()=>{
-  const antwort=await fetch(file('dinge.bin'));if(!antwort.ok)throw new Error('dinge.bin: '+antwort.status);
-  const karten=['farbe','normal','orm'].map(n=>loader.loadAsync(file('dinge_'+n+'.webp')));
-  return Promise.all([antwort.arrayBuffer(),...karten])
- };
- for(let versuch=0;versuch<4;versuch++){
-  try{
-   // Hängt die Verbindung, gilt der Versuch nach einer Minute als gescheitert.
-   const [puffer,...karten]=await Promise.race([hole(),new Promise((_,nein)=>setTimeout(nein,6e4,new Error('nach 60 Sekunden noch nicht geladen')))]),formen=dingFormen(puffer);
-   for(const t of karten){verkleinere(t);t.anisotropy=small?2:6}
-   karten[0].colorSpace=T.SRGBColorSpace;
-   [dingStoff.map,dingStoff.normalMap]=karten;dingStoff.roughnessMap=dingStoff.metalnessMap=karten[2];
-   const alt=region,rahmen=frame;
-   for(const {ding,lage} of dinge){
-    // Alles wird in der sparsamen Fassung je Feld verschmolzen (kleinkram.js).
-    if(small){legeKleinkram(formen[ding],lage,dingStoff);continue}
-    setzeWelt.region('dinge');setzeWelt.frame(lage);
-    draw(formen[ding],dingStoff,0xffffff,0,0,0,1,1,1)
-   }
-   setzeWelt.region(alt);setzeWelt.frame(rahmen);flush();ersetzeAlte(formen);
-   prevOrigin.set(1e6,0,0);sun.shadow.needsUpdate=true;dingeStand='da';if(started&&!playing)maleStandbild();return
-  }catch(fehler){console.warn('Dorfdinge: '+fehler.message);if(versuch<3)await new Promise(r=>setTimeout(r,2000*2**versuch))}
- }
- // Ohne Formen dürfen auch keine unsichtbaren Hindernisse bleiben.
- for(const f of [...dingHindernisse,...wagenplaetze]){const i=obstacles.indexOf(f);if(i>=0)obstacles.splice(i,1)}
- dingeStand='fehlt'
+// Holt die Formen nach dem Startknopf und stellt alles auf einmal auf. Fehlt das Netz, sperren die unsichtbaren Dinge auch nicht, bis ein späterer Versuch gelingt.
+function meldeDingeAn(){
+ spaeter(()=>10,async()=>{
+  let puffer;
+  try{puffer=await holeDaten(file('dinge.bin'))}
+  catch(fehler){if(dingeStand==='wartet'){for(const f of [...dingHindernisse,...wagenplaetze]){const i=obstacles.indexOf(f);if(i>=0)obstacles.splice(i,1)}dingeStand='fehlt'}throw fehler}
+  return ()=>stelleFormenAuf(dingFormen(puffer))
+ })
 }
-export {GEGENSTUECK,dingHindernisse,dinge,dingeAusgelassen,dingeStand,ladeDinge,stelleDinge};
+function stelleFormenAuf(formen){
+ const alt=region,rahmen=frame;
+ for(const {ding,lage} of dinge){
+  // In der sparsamen Fassung wird alles je Feld verschmolzen (kleinkram.js).
+  if(small){legeKleinkram(formen[ding],lage,dingStoff);continue}
+  setzeWelt.region('dinge');setzeWelt.frame(lage);
+  draw(formen[ding],dingStoff,0xffffff,0,0,0,1,1,1)
+ }
+ setzeWelt.region(alt);setzeWelt.frame(rahmen);flush();ersetzeAlte(formen);
+ if(dingeStand==='fehlt')obstacles.push(...dingHindernisse,...wagenplaetze);
+ prevOrigin.set(1e6,0,0);sun.shadow.needsUpdate=true;dingeStand='da';if(started&&!playing)maleStandbild()
+}
+export {GEGENSTUECK,dingHindernisse,dinge,dingeAusgelassen,dingeStand,stelleDinge};

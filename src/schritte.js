@@ -2,13 +2,16 @@
 // Kleidung am Skelett, Gangarten. Wichtige Namen: anziehen, belebt.
 // Imported, weighted meshes and joint tracks. All joints use the common rest axes in metres.
 import {feineHaende,mitHaenden,nahOhneHaende} from './griffe.js';
-import {C,T,V,clamp,cos,dist,pi,scene,sin,small,tau,tex} from './welt.js';
-import {decode} from './details.js';
+import {C,T,V,clamp,cos,dist,file,pi,scene,sin,small,tau,tex} from './welt.js';
+import {decode,holeDaten} from './details.js';
 import {gewebe} from './figurstoff.js';
 import {group,linen,wool,woolN} from './leben.js';
 import {SAUM_GRENZE,saumSchritt} from './saum.js';
 import {still} from './regie.js';
+import {spaeter} from './nachladen.js';
 const schneiderei={};
+// Ein Netz besteht aus Punkten, Normalen, Kartenlage, Knochen, Gewichten und Dreiecken. So liegen die Teile auch in assets/modelle/kleid_*.bin: vorn sechs Längen in Byte, dann jedes Teil auf vier Byte aufgefüllt.
+const NETZTEILE=[Int16Array,Int8Array,Int16Array,Uint8Array,Uint8Array,Uint16Array];
 // Local body axes, neckline height and shoulder span for each garment.
 const masse={
  kittel:[.922,1.012,.963,1.446,1.091],tracht:[1.064,1.113,1.03,1.293,.853],wams:[.87,.954,.963,1.53,1.17],
@@ -116,15 +119,14 @@ function schnitt(typ){
  const data=KLEID[typ];
  const fetchTex=(s)=>{const a=tex(typ+'_'+s,s!=='farbe');a.flipY=false;return a};
  const map=fetchTex('farbe'),normalMap=fetchTex('relief'),roughnessMap=fetchTex('stoff');
- function netz(lod){
-  const [p,n,u,j,w,f]=data[lod],g=new T.BufferGeometry();
-  const dec=(s,k)=>Float32Array.from(decode(s,Int16Array),x=>x/k);
+ function netz([p,n,u,j,w,f]){
+  const g=new T.BufferGeometry(),dec=(s,k)=>Float32Array.from(s,x=>x/k);
   g.setAttribute('position',new T.BufferAttribute(dec(p,12000),3));
-  g.setAttribute('normal',new T.BufferAttribute(new Int8Array(decode(n,Int8Array)),3,true));
+  g.setAttribute('normal',new T.BufferAttribute(n,3,true));
   g.setAttribute('uv',new T.BufferAttribute(dec(u,30000),2));
-  g.setAttribute('skinIndex',new T.BufferAttribute(new Uint8Array(decode(j,Uint8Array)),4));
-  g.setAttribute('skinWeight',new T.BufferAttribute(Float32Array.from(decode(w,Uint8Array),k=>k/255),4));
-  g.setIndex(new T.BufferAttribute(new Uint16Array(decode(f,Uint16Array)),1));
+  g.setAttribute('skinIndex',new T.BufferAttribute(j,4));
+  g.setAttribute('skinWeight',new T.BufferAttribute(Float32Array.from(w,k=>k/255),4));
+  g.setIndex(new T.BufferAttribute(f,1));
   if(typ==='tracht'){
    const v=g.attributes.position;
    for(let i=0;i<v.count;i++){
@@ -152,14 +154,22 @@ function schnitt(typ){
    }
    g.setIndex(kept)
   }
-  data[lod]=null;
+  new T.SkinnedMesh(g).normalizeSkinWeights();
   return g
  }
- return schneiderei[typ]={map,normalMap,roughnessMap,nah:netz('nah'),fern:netz('fern'),data}
+ const fern=netz(data.fern.map((s,k)=>decode(s,NETZTEILE[k])));data.fern=null;
+ const puppen=[];
+ // Das feine Netz für die Nähe folgt nach dem Startknopf. Bis dahin ist auch von nahem das grobe zu sehen.
+ spaeter(()=>3,async()=>{
+  const roh=await holeDaten(file('kleid_'+typ+'.bin')),laengen=new Uint32Array(roh,0,6);let ab=24;
+  const nah=netz(NETZTEILE.map((art,k)=>{const teil=new art(roh,ab,laengen[k]/art.BYTES_PER_ELEMENT);ab+=laengen[k]+3&~3;return teil}));
+  return()=>{schneiderei[typ].nah=nah;for(const p of puppen)p.nah=p.extra?nah:nahOhneHaende(nah,data)}
+ });
+ return schneiderei[typ]={map,normalMap,roughnessMap,nah:fern,fern,data,puppen}
 }
 function anziehen(o,id,man,extra){
  const typ=gewand(o,id,man,extra);o.gewand=typ;
- const {map,normalMap,roughnessMap,nah,fern,data}=schnitt(typ);
+ const {map,normalMap,roughnessMap,nah,fern,data,puppen}=schnitt(typ);
  const pigment=[0x7c4030,0x3b5060,0x6e4433,0x4b5b43,0x71503c,0x43496a,0x80683f,0x683a47];
  const ink=C(o.stoff??pigment[extra?(id*3+2)%8:id]);
  const mat=new T.MeshStandardMaterial({map,normalMap,roughnessMap,roughness:.98,side:T.DoubleSide});
@@ -172,7 +182,8 @@ function anziehen(o,id,man,extra){
   vec3 c=diffuseColor.rgb;
   float lum=dot(c,vec3(.3,.55,.15));
   float mask=1.-smoothstep(.19,.27,abs(cut.x))*smoothstep(.67,.84,cut.y)*(1.-smoothstep(1.17,1.28,cut.y));
-  float dye=smoothstep(.21,.50,max(c.r-c.g,max(c.b-c.g,c.g-c.r))/(lum+.014))*mask;
+  // Komprimierte Karten bringen die Färbung in der Deckkraft mit (schreibeMaske in tools/kleine-karten.js), aus ihren Farben gerechnet gäbe es Flecken.
+  float dye=(diffuseColor.a<.9?diffuseColor.a/.75:smoothstep(.21,.50,max(c.r-c.g,max(c.b-c.g,c.g-c.r))/(lum+.014)))*mask;
   dye*=${man?'smoothstep(.455,.56,cut.y)':'smoothstep(.26,.35,cut.y)'};
   ${typ==='leinen'?'c*=mix(vec3(.50,.33,.21),vec3(1.),smoothstep(.20,.26,cut.y));dye=.69*smoothstep(.94,1.18,cut.y)*(1.-smoothstep(.15,.20,abs(cut.x)));':typ==='kaufmann'?'dye=max(dye,.79*(1.-smoothstep(.88,.94,cut.y)));c*=vec3(.72,.67,.58);':typ==='wirt'?'dye=max(dye,.74*smoothstep(.46,.69,cut.y)*(1.-smoothstep(.18,.28,abs(cut.x))));c=mix(c,vec3(lum),.37);':''}
   ${['wirt','leinen','kaufmann'].includes(typ)?'float hand=smoothstep(.31,.38,abs(cut.x))*(1.-smoothstep(.88,.96,cut.y));c=mix(c,vec3(.75,.38,.225)*(.53+lum),hand*.95);dye*=1.-hand;':''}
@@ -190,9 +201,7 @@ function anziehen(o,id,man,extra){
   if(p>=0)b.position.sub(V(...data.pos[p]));
   (p<0?puppet:joints[p]).add(b)
  });
- const mesh=new T.SkinnedMesh(nah,mat);if(!data.normalized){
-  mesh.normalizeSkinWeights();mesh.geometry=fern;mesh.normalizeSkinWeights();data.normalized=true
- }
+ const mesh=new T.SkinnedMesh(fern,mat);
  puppet.add(mesh);puppet.updateMatrixWorld(true);mesh.bind(new T.Skeleton(joints));
  mesh.boundingSphere=new T.Sphere(V(0,.88,0),1.2);mesh.castShadow=mesh.receiveShadow=true;
  const rock=typ==='leinen'?faltenrock(mesh,puppet,ink,id):null;
@@ -311,7 +320,7 @@ function anziehen(o,id,man,extra){
  }
  if(extra&&o.child)head.scale.set(1.19,1.14,1.2);
  o.root.add(puppet);
- o.puppe={mesh,rock,nah:extra?nah:nahOhneHaende(nah,data),fern,joints,by,rest,puppet,data,extra,man,id,age:0};
+ o.puppe={mesh,rock,nah:extra?nah:nahOhneHaende(nah,data),fern,joints,by,rest,puppet,data,extra,man,id,age:0};puppen.push(o.puppe);
 }
 const poseA=new T.Quaternion(),poseB=new T.Quaternion(),poseV=new T.Vector3(),poseE=new T.Euler();
 function belebt(o,t,dt,d,walk,phase,run=false){
@@ -393,4 +402,4 @@ function saumFolgt(o,dt,d){
 const poseCVec=new T.Vector3();
 
 
-export {anziehen,belebt};
+export {anziehen,belebt,schneiderei};

@@ -31,7 +31,7 @@ Stand: 23. Dezember 2026. Der Eigentümer hat an diesem Tag entschieden: wenige 
 
 | Nr. | Ziel | Messgröße | Stand |
 |---|---|---|---|
-| Z-5 | **Unterbau.** Das Spiel steht auf einer Technik, die das Zielbild trägt, und lädt rasch. Vorhaben `unterbau` (#341 bis #345). | Spiel läuft als ES-Module auf aktuellem three.js. Bis zum Startknopf höchstens 38 MB, Ziel 15 MB (`tests/e2e/ladebudget.test.js`), insgesamt höchstens 150 MB. Drei Ansichten halten ein gemessenes Budget. Schattenseiten bekommen gerechnetes Licht. | begonnen: 37,4 MB und rund 160 Anfragen vor dem Startknopf, rund 0,9 Mio. Dreiecke am Handy, three.js r160 |
+| Z-5 | **Unterbau.** Das Spiel steht auf einer Technik, die das Zielbild trägt, und lädt rasch. Vorhaben `unterbau` (#341 bis #345). | Spiel läuft als ES-Module auf aktuellem three.js. Bis zum Startknopf höchstens 10 MB (`tests/e2e/ladebudget.test.js`), insgesamt höchstens 150 MB. Drei Ansichten halten ein gemessenes Budget. Schattenseiten bekommen gerechnetes Licht. | begonnen: ES-Module und three.js r188 (#342), 7,9 statt 37,4 MB vor dem Startknopf (#344), rund 0,9 Mio. Dreiecke am Handy |
 | Z-4 | **Realismus auf AAA-Niveau.** Eine Szene beweist das Zielbild, danach folgt das Dorf. Vorhaben `musterszene` (#340, #346). | Der Markt am Dorfbrunnen erreicht im Umkreis von 40 m Stufe 3 nach `docs/GRAFIK.md`, am Rechner und am Handy, gemessen am Zielbild, das der Eigentümer freigibt. | begonnen: streng gewertet Stufe 1, beim Material 1 bis 2. Zielbild in Arbeit |
 | Z-8 | **Figuren aus der Nähe.** Wer mit jemandem spricht, sieht einen Menschen. Vorhaben `figuren` (#348). | Agnes und Jakob erreichen im Gesprächs-Nahbild Stufe 2 in jedem Merkmal. | offen |
 | Z-3 | **Inhalt.** Aus dem Rundgang wird ein Rollenspiel. Vorhaben `inhalt` (#349, Inventar). | Der fünfte Auftrag ist vertont im Spiel. Danach Questreihen mit zusammen mindestens 5 bis 10 neuen Quests, nicht alle linear, mit mehreren Auftraggebern und gleichzeitig machbar. Ein Pull Request je Reihe. Dazu ein Inventar, eventuell mit Ausrüstung und Waffen. | begonnen: 6 Personen, 32 Zeilen, 4 Aufträge als Daten. Der Text des fünften liegt in `docs/auftraege/` |
@@ -51,7 +51,7 @@ Reihenfolge, wo eines auf dem anderen aufbaut. Was nichts voraussetzt, läuft gl
 
 1. **Jetzt:** Messanzeige (#341), Zielbild für den Dorfbrunnen (#340), Questreihen (#349), Inventar, Dorfobjekte, Figuren (#348) mit gerechnetem Licht (#345), Musik und Stimmen (#359, #360), Spielgefühl (#361).
 2. **Sobald der Eigentümer das Zielbild freigibt:** Musterszene (#346).
-3. **Unterbau, sobald die Messanzeige Zahlen liefert:** ES-Module und aktuelles three.js (#342), Texturen als KTX2 (#343), GLB und Nachladen (#344). #342 berührt fast jede Datei und braucht ein Fenster ohne große offene Pull Requests.
+3. **Unterbau:** erledigt mit ES-Modulen, aktuellem three.js (#342), Nachladen (#344) und KTX2 (#343).
 4. **Danach:** Gelände und Umland (#347), Tageslauf und Wetter im ganzen Dorf (#362), Innenräume (#349).
 
 ### Wo jede Empfehlung der Gesamtbewertung steht
@@ -70,11 +70,11 @@ Vorgabe des Eigentümers vom 23.12.2026: „Wichtig ist mir, dass wir alles, was
 | Messen auf dem iPhone, Budgets je Ansicht | #341 | in Arbeit |
 | Werkzeug zwei Wochen einfrieren, außer #350 und #351 | [ZUSAMMENARBEIT.md](ZUSAMMENARBEIT.md), Abschnitt 1 | gilt bis 6.1.2027 |
 | Vorab gerechnetes Licht | #345 | offen |
-| Ladekette: KTX2, GLB, Nachladen | #343, #344 | offen, harte Grenze vor dem Start seit #369 |
+| Ladekette: KTX2, GLB, Nachladen | #343, #344 | erledigt |
 | Musterszene am Dorfbrunnen | #346 | wartet auf das Zielbild |
 | Echtes Gelände und Umland | #347 | offen, Höhendaten entscheidet der Eigentümer |
 | Figuren im Nahbild | #348 | in Arbeit |
-| ES-Module, aktuelles three.js | #342 | offen |
+| ES-Module, aktuelles three.js | #342 | erledigt |
 | Erzählbogen, Entscheidungen, Inventar, Innenräume | #349 | in Arbeit |
 | Tageslauf der Bewohner | #362 | offen |
 | Linter und Typprüfung | mit #342 | offen |
@@ -84,7 +84,7 @@ Vorgabe des Eigentümers vom 23.12.2026: „Wichtig ist mir, dass wir alles, was
 | Bildvergleich im CI, Werkzeugtests nur bei Änderungen am Werkzeug | mit #351 | offen |
 | Alte Zweige und das Archiv `KOMMUNIKATION.md` aufräumen, `ARCHITEKTUR.md` straffen | mit #350 | offen |
 
-Das Größenbudget (150 MB insgesamt, 38 MB bis zum Startknopf) gilt seit #369 vorläufig, der Eigentümer kann es jederzeit ändern. Bei ihm liegen: bezahlte Erzeugung außer ElevenLabs, Lizenz und Serverfreigabe der Höhendaten.
+Das Größenbudget (150 MB insgesamt, 10 MB bis zum Startknopf) gilt seit #369 und #344 vorläufig, der Eigentümer kann es jederzeit ändern. Bei ihm liegen: bezahlte Erzeugung außer ElevenLabs, Lizenz und Serverfreigabe der Höhendaten.
 
 ## Themenspeicher
 
