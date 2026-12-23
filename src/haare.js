@@ -211,7 +211,7 @@ function frisur(kopf,stil){
   // Unter Haube und Tuch ist nur das Haar am Gesicht zu sehen. Es liegt eng an und zieht vom Scheitel über das Ohr nach hinten.
   if(verdeckt&&(z<-20||y<2))return 0;
   // Am Ansatz dichter, dort sieht man zwischen die Strähnen.
-  return 1+3*weichstufe(16,3,haaransatz(x,y,z,stil.ansatz))+(gescheitelt?2.5*weichstufe(38,8,Math.abs(x))*weichstufe(70,95,y):0)
+  return 1+(stil.hut?2.5*weichstufe(20,34,y)*weichstufe(54,66,Math.abs(x)):0)+3*weichstufe(16,3,haaransatz(x,y,z,stil.ansatz))+(gescheitelt?2.5*weichstufe(38,8,Math.abs(x))*weichstufe(70,95,y):0)
  };
  const zahl=Math.round({kolbe:stil.hut?600:820,kranz:400,zurück:560,krone:980,zoepfe:980,knoten:980}[art]*(small?.55:1)),weit=small?1.45:1;
  for(const {p,n,q} of wurzeln(kopf,zahl,dichte,wurf)){
@@ -227,7 +227,7 @@ function frisur(kopf,stil){
     const fall=weichstufe(.085,.035,a.y/k);fluss.x*=1-.8*fall;fluss.z*=1-.8*fall;fluss.y-=1.6*fall;
     const vorn=weichstufe(.02,.07,a.z/k)*weichstufe(.05,.03,Math.abs(a.x)/k);
     // An der Schläfe nach hinten gekämmt, sonst hängt das Haar wie ein Vorhang vor der Wange.
-    if(stil.hut)fluss.z-=.9*weichstufe(-.005,.03,a.z/k)*weichstufe(.045,.06,Math.abs(a.x)/k);
+    if(stil.hut)fluss.z-=.9*weichstufe(.015,.04,a.z/k)*weichstufe(.045,.06,Math.abs(a.x)/k);
     fluss.y-=.2;fluss.x+=.4*(1-vorn)*seite*weichstufe(.02,.05,a.z/k);
     if(stil.welle)fluss.x+=stil.welle*.35*sin(gelaufen/k*95+phase*.4),fluss.z+=stil.welle*.4*cos(gelaufen/k*95+phase*.4)
    }
@@ -314,7 +314,7 @@ function gesichtshaar(kopf,stil,mimik){
   }
  });
  if(stil.bart){
-  const lang=stil.bart==='lang',spitz=stil.bart==='spitz',n=Math.round((lang?900:spitz?700:2300)*(small?.55:1));
+  const lang=stil.bart==='lang',spitz=stil.bart==='spitz',n=Math.round((lang?900:spitz?700:2300)*(small?.55:1.6));
   const feld=bartfeld(stil.bart);
   for(const w of wurzeln(kopf,n,feld,wurf)){
    // Zum Rand hin kürzer, dazu Büschel, die gemeinsam wachsen und in eine Richtung fallen.
@@ -322,7 +322,7 @@ function gesichtshaar(kopf,stil,mimik){
    if(dicht<.13)continue;
    const kurz=(.3+.7*dicht*dicht)*(1+.22*busch);
    const u=Math.abs(w.q.x),s=Math.sign(w.q.x),lippe=u<36&&w.q.z>40&&w.q.y>-68-.35*u,wange=weichstufe(34,66,u);
-   const l=(lippe?(lang?26:11)*(.75+.5*wurf()):lang?(54+58*wurf())*(1-.62*wange):spitz?17+27*wurf()*weichstufe(20,2,u):(14+12*wurf())*(1-.35*wange)*kurz)*mm;
+   const l=(lippe?(lang?26:11)*(.75+.5*wurf()):lang?(54+58*wurf())*(1-.62*wange):spitz?17+27*wurf()*weichstufe(20,2,u):(10+21*wurf()**1.6)*(1-.35*wange)*kurz)*mm;
    const weg=[],aus=[],a=w.p.clone().addScaledVector(w.n,-.6*mm),d=w.n.clone().multiplyScalar(lippe?.12:.5).add(V(s*(lippe?.95:.06)+(lippe?0:.3*busch+.25*(wurf()-.5)),lippe?-.3-.2*wurf():-.85,.1)).normalize(),teile=lang?7:4,phase=wurf()*tau;
    for(let j=0;j<=teile;j++){
     weg.push(a.clone());aus.push(V(w.n.x,w.n.y*.4+.1,Math.max(.25,w.n.z)).normalize());
@@ -331,7 +331,7 @@ function gesichtshaar(kopf,stil,mimik){
     // Der Schnurrbart endet an der Oberlippe.
     if(lippe&&!lang&&u<27)a.y=Math.max(a.y,w.p.y-Math.max(.4,w.q.y+63.5-.12*u)*mm)
    }
-   const ton=faerbe(stil.bartfarbe,(stil.grau||0)*.6),tief=.5+.75*wurf()**1.5,breit=(lippe?2.6:lang?4.6:2)*mm*(small?1.6:1)*(.75+.5*wurf())*(.3+.7*dicht);
+   const ton=faerbe(stil.bartfarbe,(stil.grau||0)*.6),tief=.5+.75*wurf()**1.5,breit=(lippe?2:lang?3.6:1.45)*mm*(small?1.6:1)*(.75+.5*wurf())*(.3+.7*dicht);
    netz.band(weg,aus,t=>breit*(.3+.7*weichstufe(0,.4,t))*(1-.85*weichstufe(.25,1,t)),t=>ton.map(c=>1.5*c*tief*(.92+.12*t)),Math.floor(wurf()*3),w,.4)
   }
  }

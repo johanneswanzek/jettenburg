@@ -129,7 +129,7 @@ function trachtstoff(farben,haut){
   else stoffrauheit=.42;
   stoffhoehe=korn;
   // Falten sind innen dunkler und satter. Unten sammelt sich der Staub der Straße.
-  float tief=mix(.32,1.,smoothstep(.15,.97,dunkel));ton*=mix(vec3(tief*tief,tief*tief,tief*tief),vec3(tief),clamp(ton*2.,0.,1.));
+  float tief=mix(art>.5&&art<1.5?.6:.32,1.,smoothstep(.15,.97,dunkel));ton*=mix(vec3(tief*tief,tief*tief,tief*tief),vec3(tief),clamp(ton*2.,0.,1.));
   float staub=(1.-smoothstep(.02,.30,ruhe.y))*clamp(.25+.9*alt,0.,1.)*step(art,2.5);
   diffuseColor.rgb=mix(ton,vec3(.158,.130,.092),(art>1.5?.22:.5)*staub);
 `)

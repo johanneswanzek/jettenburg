@@ -131,13 +131,14 @@ function hautkorn(s,krempe){
  s.vertexShader='varying vec3 kopfort;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n kopfort=position;');
  s.fragmentShader='uniform sampler2D poren;uniform vec3 krempe;varying vec3 kopfort;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;',`mapN.xy*=normalScale;
   vec3 pore=texture2D(poren,vNormalMapUv*26.).xyz;mapN.xy+=(pore.xy*2.-1.)*.55;`)).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  {float fleck=texture2D(poren,vMapUv*5.).z*.6+texture2D(poren,vMapUv*13.+.3).z*.4;diffuseColor.rgb*=mix(vec3(1.),vec3(.84,.70,.66)+vec3(.24,.44,.50)*fleck,.75)*(.80+.21*texture2D(poren,vMapUv*26.).z);}
   roughnessFactor=clamp(roughnessFactor+.35*(1.-texture2D(poren,vMapUv*26.).z),.3,1.);`).replace('#include <aomap_fragment>',`#include <aomap_fragment>
   // Hut und Kopftuch beschatten Stirn und Schläfen. Die Schattenkarte ist dafür zu grob.
   float unter=mix(1.,mix(.34,1.,smoothstep(0.,.034,krempe.x-kopfort.y)),krempe.y);
   unter*=mix(1.,mix(.4,1.,smoothstep(.074,.052,abs(kopfort.x))),krempe.z*smoothstep(-.10,-.02,kopfort.y));
   reflectedLight.directDiffuse*=unter;reflectedLight.indirectDiffuse*=mix(unter,1.,.25);reflectedLight.directSpecular*=unter;reflectedLight.indirectSpecular*=unter*unter;
   // Im Schatten leuchtet das Blut durch, sonst wirkt Haut unter blauem Himmel grau.
-  reflectedLight.indirectDiffuse*=vec3(1.2,.97,.86);`)
+  reflectedLight.indirectDiffuse*=vec3(1.09,.98,.92);`)
 }
 // Augapfel: Iris mit Strahlen, dunklem Rand und Tiefe, feuchtes Weiß mit Adern, Schatten des Oberlids. `farbe` ist die Iris.
 const IRIS={agnes:0x6b5a36,jakob:0x5c6260,konrad:0x7a5133,elsbeth:0x6f4a30,veit:0x7d8c5b,lene:0x56798a,apollonia:0x6d5a3a,veltin:0x5a6b62,jodok:0x6b7f8c,utz:0x7fa0ad,caspar:0x4e3220,maedchen:0x6a8799,bub:0x6e5230};
@@ -169,7 +170,7 @@ function augenstoff(uniforms){
    diffuseColor.rgb*=(1.-.78*smoothstep(-1.2,4.4,q.y+.012*q.x*q.x))*(1.-.45*smoothstep(7.,11.5,abs(q.x)))*(1.-.22*smoothstep(-3.6,-6.,q.y));
    roughnessFactor_=mix(.12,.34,smoothstep(5.2,6.4,r));
    float saum=length((q-reflex.xy)/vec2(1.05,.62)),weich=max(fwidth(saum),.25);
-   totalEmissiveRadiance+=himmelFarbe*.55*reflex.z*(1.-smoothstep(1.-weich,1.+weich,saum))*(1.-smoothstep(3.1,4.6,q.y))*smoothstep(2.,4.,11.6/max(fwidth(q.x),.001));
+   totalEmissiveRadiance+=himmelFarbe*.95*reflex.z*(1.-smoothstep(1.-weich,1.+weich,saum))*(1.-smoothstep(3.1,4.6,q.y))*smoothstep(2.,4.,11.6/max(fwidth(q.x),.001));
    `).replace('vec3 totalEmissiveRadiance = emissive;','vec3 totalEmissiveRadiance = emissive;float roughnessFactor_;').replace('#include <roughnessmap_fragment>','float roughnessFactor=roughnessFactor_;')
  };
  return m

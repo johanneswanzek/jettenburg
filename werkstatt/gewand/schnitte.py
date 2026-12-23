@@ -364,7 +364,7 @@ class Schneider:
                 r = np.array([rx * np.sin(w), 0, rz * np.cos(w)]) + aussen * (weg * (.93 - .50 * max(0, np.cos(w)) ** 1.5 - .12 * max(0, -np.cos(w))))
                 e = mitte + r
                 # Vorn liegt der Kragen tiefer als im Nacken, die Bahn beginnt knapp über der Schulter.
-                e[1] += -(.030 + 2 * max(0, wulst - .02)) * (.5 + .5 * np.cos(w)) - weg * (.10 + .76 * max(0, np.cos(w)) ** 1.5 + .2 * max(0, -np.cos(w))) + tiefe * welle * stufe(0, .3, t) + wulst * np.sin(np.pi * min(1, t / .3))
+                e[1] += -(.030 + 2 * max(0, wulst - .02)) * (.5 + .5 * np.cos(w)) - weg * (.10 + .76 * max(0, np.cos(w)) ** 1.5 + .2 * max(0, -np.cos(w))) + tiefe * welle * stufe(.12, .5, t) + wulst * np.sin(np.pi * min(1, t / .3))
                 q.append(e)
         for i in range(n):
             k = (i + 1) % n
@@ -376,7 +376,7 @@ class Schneider:
         o = feiner(o, 1)
         for h in gegen:
             h.modifiers.clear()
-        return ruhig(o, 4)
+        return ruhig(o, 6)
 
     def gugel(self):
         """Umgelegte Gugel: weiter Wollkragen, am Hals zu einem Wulst gestaucht."""
@@ -420,6 +420,13 @@ class Schneider:
         o = netz("kopftuch", p, f)
         feste(o, fest)
         simuliere([o], 80, bending_stiffness=2.2, shear_stiffness=4., distance_min=.005, mass=.35, collision_quality=5, use_self_collision=True, self_distance_min=.0035)
+        # Die Seiten fallen frei verschieden, eine davon knüllt. Die glattere wird gespiegelt, am Hinterkopf bleibt der eigene Fall.
+        p = punkte(o).reshape(n, m, 3)
+        unruhe = [np.abs(np.diff(p[s, :], 2, axis=0)).sum() for s in (slice(0, n // 2), slice(n // 2, n))]
+        gut = p if unruhe[0] < unruhe[1] else p[::-1] * (-1, 1, 1)
+        w = np.linspace(-1, 1, n)[:, None, None]
+        spiegel = np.where(w > 0, gut[::-1] * (-1, 1, 1), gut)
+        setze(o, (spiegel + (gut - spiegel) * stufe(.35, .1, abs(w))).reshape(-1, 3))
         for h in (kopf, self.teile["brusttuch"]):
             h.modifiers.clear()
         self.teile["kopftuch"] = saum(ruhig(feiner(o, 1), 6), .003)

@@ -172,6 +172,8 @@ function paint(){
   const nah=small||quality==='auto'&&factor<.80?0:nahbildGewicht();
   let w=renderer.domElement.width,h=renderer.domElement.height;
   // Der Fokus bleibt nach dem Nahbild länger stehen. Ohne Gewicht gilt für den alten Filter weiter seine Schwelle.
+  // Der weiche Schattenrand ist aus der Nähe ein Korn aus Einzelproben.
+  sun.shadow.radius=2-1.2*nah;
   ao.uniforms.closeUp.value=nah;ao.uniforms.depthFocus.value=nah>0||kameraAnteil>.7?cameraFocus.value:0;
   framebuffer.setSize(w,h);ao.uniforms.size.value.set(w,h);
   ao.uniforms.lens.value.set(1/cam.projectionMatrix.elements[0],1/cam.projectionMatrix.elements[5]);
