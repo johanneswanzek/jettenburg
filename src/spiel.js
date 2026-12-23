@@ -480,7 +480,7 @@ function release(e){
 }
 for(let evt of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(evt,release);
 // In der Pause ruht die Schleife. Ohne ein eigenes Bild bliebe die Zeichenfläche nach dem Drehen des Handys schwarz.
-window.addEventListener('resize',()=>{resize();if(!started)home();else if(!playing)paint()});
+window.addEventListener('resize',()=>{resize();if(!started)home();else if(!playing){trageLaib(0);paint()}});
 function loop(now){
  const raw=last?(now-last)*.001:.016,dt=Math.min(.072,raw);last=now;
  if(!started||playing){

@@ -120,6 +120,15 @@ test('gespeichert wird beim Stufenwechsel und in ruhigen Abständen, nicht in je
       await laibWeg();
       await page.evaluate(() => jettenburg.foto(false));
       await freierLaib();
+      // Dreht jemand das Handy in der Pause, rückt der Laib im ruhenden Bild an seinen neuen Platz.
+      const gezeichnet = await page.evaluate(() => { document.getElementById('stop').click(); return jettenburg.gezeichnet(); }), groesse = page.viewportSize();
+      await page.setViewportSize({ width: 390, height: 640 });
+      await page.waitForFunction(n => jettenburg.gezeichnet() > n, gezeichnet, { polling: 100 });
+      const gedreht = (await page.evaluate(() => jettenburg.tragelaib())).brot;
+      assert.ok(gedreht.links > 195 && gedreht.rechts < 390, 'im Hochformat liegt er rechts im Bild: ' + JSON.stringify(gedreht));
+      await page.setViewportSize(groesse);
+      await page.evaluate(() => document.getElementById('start').click());
+      await freierLaib();
     }
     if (k === 1) await laibWeg();
   }
