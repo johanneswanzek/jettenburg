@@ -32,13 +32,16 @@ const FASSADE=(small?'#define SPARSAM\n':'')+`#ifndef PUTZBRUCH
   float weit=mix(.35,2.6,fn(vec2(s*2.1,7.))),aus=clamp(tief/weit,0.,1.);
   float lauf=smoothstep(.36+.3*aus,.8,fn(vec2(s*6.5+.35*fn(vec2(p.y*1.3,s)),3.)))*smoothstep(.2,.55,fn(vec2(s*.8+4.,1.)))*(1.-aus)*(1.-aus*.4);
   farbe*=mix(vec3(1.),vec3(.70,.67,.60),lauf*.9);
+  // Unter dem Dachüberstand kommt wenig Himmel an.
+  farbe*=mix(.58,1.,smoothstep(-.02,.75,tief));
   // Spritzwasser und Moos am Fuß.
   float rand=.62+.75*fn(vec2(s*1.6,3.))+.16*fein;
   float nass=1.-smoothstep(rand*.25,rand,h);
   farbe*=mix(vec3(1.),mix(vec3(.60,.53,.42),vec3(.50,.52,.34),moos),nass*.9);
   #ifndef SPARSAM
   // Abgeplatzter Putz: unten häufiger, darunter Lehm und Bruchstein. Der Rand wirft oben einen schmalen Schatten.
-  float bruch=PUTZBRUCH+.10*smoothstep(.3,2.4,h);
+  // In der Mitte der Wand hält der Putz. Er fällt, wo Wasser steht: am Sockel und unter der Traufe.
+  float bruch=PUTZBRUCH-.03+.21*smoothstep(.3,1.3,h)*smoothstep(.1,.8,tief);
   float lose=fn(w*1.25+40.)*.62+fn(w*5.3+3.)*.27+fn(w*17.)*.11,oben=fn((w+vec2(0.,.018))*1.25+40.)*.62+fn((w+vec2(0.,.018))*5.3+3.)*.27+fn((w+vec2(0.,.018))*17.)*.11;
   float loch=smoothstep(bruch,bruch+.012,lose),schatten=loch*(1.-smoothstep(bruch,bruch+.012,oben));
   // Der Lehm behält das Korn der Putzkarte. Hohe Frequenzen aus fh() zeigten hier Kästchen.
@@ -46,8 +49,8 @@ const FASSADE=(small?'#define SPARSAM\n':'')+`#ifndef PUTZBRUCH
   vec3 lehm=vec3(dot(farbe,vec3(.3,.6,.1)))*vec3(.74,.53,.33)*(.70+.35*fn(lp*3.1)+.30*fn(lp*vec2(6.,13.)));
   farbe=mix(farbe*(1.+.10*smoothstep(bruch-.03,bruch,lose)),lehm*(1.-.55*schatten),loch);
   // Haarrisse: Höhenlinien eines ruhigen Rauschens, nur stellenweise und nur aus der Nähe.
-  float netz=abs(fn(w*1.9+60.)+.18*fn(w*8.)-.59),breit=.006+fwidth(w.x+w.y)*.9;
-  farbe*=1.-.42*(1.-smoothstep(breit*.4,breit,netz))*smoothstep(.45,.62,fn(w*.7+80.))*(1.-smoothstep(.03,.09,breit))*(1.-loch)*step(PUTZBRUCH,1.);
+  float netz=abs(fn(w*vec2(2.6,1.3)+60.)+.30*fn(w*6.)+.10*fn(w*23.)-.70),breit=.006+fwidth(w.x+w.y)*.9;
+  farbe*=1.-.34*(1.-smoothstep(breit*.4,breit,netz))*smoothstep(.54,.70,fn(w*.7+80.))*(1.-smoothstep(.03,.09,breit))*(1.-loch)*step(PUTZBRUCH,1.);
   #endif
   return farbe;
  }

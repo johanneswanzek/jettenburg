@@ -136,7 +136,7 @@ function siedlung(){
     }
     if(gable>2.25&&l>4.7&&!barn){
      region='trim';
-     for(let j of [-1,1])pane(j*.734,e+.92,.54,.81,0,0,post);
+     for(let j of [-1,1])pane(j*.734,e+.92,.54,.81,0,0,post,2,bund);
      rail(post,e+.362,Math.min(l*.77,4.2),.114)
     }
     const floor=H(X,Z)-y;
@@ -165,15 +165,17 @@ function siedlung(){
       let m=j?2.77:0,v=m+(j?1.35:1.55),w=Math.min(.91,step*.41),h=j?1.21:1.09;
       region='trim';
       // Ohne Fachwerk sitzt das Fenster in der Wand statt bündig mit den Balken.
-      if(central&&step>1.89){const laden=step>2.48&&rand()<.52?paint:0;here(0,0,fach?0:bund-.1,0,()=>pane(u,v,w,h,laden,0,post))}
+      if(central&&step>1.89){const laden=step>2.48&&rand()<.52?paint:0;here(0,0,fach?0:bund-.1,0,()=>pane(u,v,w,h,laden,0,post,2,fach?bund:.1))}
       else{
-       here(0,0,fach?0:bund-.1,0,()=>fenster(u,v,w,h,0,post,2));
+       here(0,0,fach?0:bund-.1,0,()=>{fenster(u,v,w,h,0,post,2);sohlspur(u,v,w,h,fach?bund:.1)});
        if(step>2.4&&rand()<.34)for(let f of [-1,1])plank(paint,u+f*(w*.75+.1),v,w*.46,h+.12)
       }
       if(fach&&step>1.94){
-       let side=i<count*.5?-1:1;
-       brace(post,u+side*(step*.5-.034),m+.17,u+side*(w*.5+.12),v-.19,.101);
-       if(j&&step>2.31)brace(post,u-side*step*.46,m+.13,u+side*(w*.5+.105),v-h*.5-.13,.11)
+       // Das Fenster sitzt zwischen Brust- und Sturzriegel. Streben enden auf Holz: unten am Pfosten, oben auf dem Brustriegel.
+       const brust=v-h*.5-.155,sturz=v+h*.5+.165,seite=i<count*.5?-1:1,fuss=m?2.86:.55;
+       holz(post,u,brust,.052,step,.115,.13);
+       if(sturz<(j||!tall?e-.2:2.62))holz(post,u,sturz,.052,step,.115,.13);
+       for(const k of j?[-1,1]:[seite])brace(post,u+k*(step*.5-.05),fuss,u+k*w*.32,brust-.04,.10)
       }
      }
     }
@@ -200,7 +202,7 @@ function siedlung(){
   let g=new T.BufferGeometry();
   for(let [n,a,s] of [['position',pos,3],['uv',uv,2],['color',rgb,3],['oben',oben,1]])g.setAttribute(n,new T.Float32BufferAttribute(a,s));
   g.computeVertexNormals();g.computeBoundingSphere();
-  if([clay,terra,mossRoof].includes(mat))materials.set(mat,dachStoff(mat));
+  if([clay,terra,mossRoof].includes(mat)){materials.set(mat,dachStoff(mat));stirnNormalen(uv,g.attributes.normal.array)}
   if(!materials.has(mat)){
    let m=mat.clone();m.vertexColors=true;m.side=T.DoubleSide;
    // Putz verwittert, Scheunen sind verbrettert. Beides braucht den Ort in der Welt.

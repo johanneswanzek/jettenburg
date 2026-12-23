@@ -2,7 +2,7 @@
 // Ziegeldächer: Reihen, Umlaufsinn, Durchhang und die ebene Fassung für Handys.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { REIHE, STUFE, KACHEL, ziegelflaeche } = require('../../src/dach.js');
+const { REIHE, STUFE, KACHEL, ziegelflaeche, stirnNormalen } = require('../../src/dach.js');
 
 // Eine Dachhälfte mit 45° Neigung: 4 m lang, 2,4 m abwärts, First oben bei z = 0.
 const W = Math.SQRT1_2, n = [0, W, W], lang = 4, tief = 2.4;
@@ -52,4 +52,18 @@ test('Dach: ein Dreieck ohne ganze Reihe bleibt heil', () => {
   const d = baue([punkt(0, .05), punkt(1, .05), punkt(.5, .11)], undefined, true);
   assert.ok(d.length >= 1);
   for (const e of d.flat()) assert.ok(e.every(Number.isFinite));
+});
+
+test('Dach: Stirnen tragen die Normale ihrer Reihe', () => {
+  const d = baue(dach, undefined, true), uv = d.flat().flatMap(e => [e[3], e[4]]);
+  const einheit = t => { const m = normale(t), l = Math.hypot(...m); return m.map(v => v / l); };
+  const vorher = d.flatMap(t => [0, 1, 2].flatMap(() => einheit(t))), nachher = Float32Array.from(vorher);
+  stirnNormalen(uv, nachher);
+  let stirnen = 0;
+  d.forEach((t, i) => {
+    const n1 = [...nachher.slice(i * 9, i * 9 + 3)], stirn = Math.abs(t[0][4] - t[1][4]) < 1e-6 && Math.abs(t[0][4] - t[2][4]) < 1e-6;
+    if (stirn) stirnen++;
+    assert.ok(n1.every((v, k) => Math.abs(v - (stirn ? einheit(d[0]) : einheit(t))[k]) < 1e-5), 'Dreieck ' + i);
+  });
+  assert.ok(stirnen >= Math.round(tief / REIHE) * 2, 'Stirnen: ' + stirnen);
 });

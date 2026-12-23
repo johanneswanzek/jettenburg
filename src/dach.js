@@ -43,6 +43,16 @@ function ziegelflaeche(poly,n,gib,senke=()=>0,stufen=true){
   }
  }
 }
+// Die Stirnen der Reihen tragen die Normale ihrer Reihe. Mit eigener Normale bleiben sie auf fernen Dächern als schwebendes Streifenmuster stehen.
+// Aus der Nähe dunkelt der Shader sie ab. Stirnen erkennt man an gleicher v-Koordinate, ihre Reihe kommt im Netz direkt davor.
+function stirnNormalen(uv,normalen){
+ let reihe=-1;
+ for(let i=0;i*9<normalen.length;i++){
+  const v=k=>uv[i*6+k*2+1];
+  if(Math.abs(v(0)-v(1))>1e-6||Math.abs(v(0)-v(2))>1e-6){reihe=i;continue}
+  if(reihe>=0)for(let k=0;k<9;k++)normalen[i*9+k]=normalen[reihe*9+k%3]
+ }
+}
 const dachStoffe=new Map();
 // Ziegel mit eigenen UV und Eckenfarben statt der Instanz-Rechnung aus scan(). Moos wächst in Flecken und zieht in die Fugen.
 function dachStoff(mat){
@@ -51,9 +61,17 @@ function dachStoff(mat){
  m.customProgramCacheKey=()=>'dach';
  m.onBeforeCompile=s=>{
   s.vertexShader='varying vec3 dachOrt;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n dachOrt=position;');
-  s.fragmentShader='varying vec3 dachOrt;\n'+FASSADE+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-   float dachTiefe=texture2D(roughnessMap,vMapUv).r;
-   diffuseColor.rgb*=mix(.32,1.,dachTiefe);
+  s.fragmentShader='varying vec3 dachOrt;\n'+FASSADE+s.fragmentShader.replace('#include <map_fragment>',`
+   // Ab zwei Reihen auf drei Bildpunkte verschwimmen Karte und Relief zur Fläche, sonst schwebt ein Streifenmuster über fernen Dächern.
+   vec2 dachWeite=fwidth(vMapUv)*${(KACHEL/REIHE).toFixed(1)};
+   float dachFern=smoothstep(.10,.30,max(dachWeite.x,dachWeite.y));
+   diffuseColor*=texture2D(map,vMapUv,dachFern*3.);`)
+  .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n normal=normalize(mix(normal,nonPerturbedNormal,dachFern));')
+  .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+   float dachTiefe=texture2D(roughnessMap,vMapUv,dachFern*3.).r;
+   diffuseColor.rgb*=mix(mix(.32,1.,dachTiefe),.70,dachFern);
+   vec2 dachLauf=vec2(dFdx(vMapUv.y),dFdy(vMapUv.y));
+   diffuseColor.rgb*=1.-.62*(1.-dachFern)*step(dot(dachLauf,dachLauf),1e-12);
    #ifndef SPARSAM
    vec2 dachP=vec2(dachOrt.x+dachOrt.z*.7,dachOrt.z-dachOrt.x*.4+dachOrt.y);
    float dachWolke=fn(dachP*.42)*.65+fn(dachP*1.9+7.)*.35;
@@ -72,7 +90,7 @@ function ziegelnetz(mat,farbe,flaechen,senke){
  }},senke,!small);
  const g=new T.BufferGeometry();
  for(const [k,d,l] of [['position',pos,3],['uv',uv,2],['color',rgb,3]])g.setAttribute(k,new T.Float32BufferAttribute(d,l));
- g.computeVertexNormals();
+ g.computeVertexNormals();stirnNormalen(uv,g.attributes.normal.array);
  const netz=new T.Mesh(g,dachStoff(mat));netz.castShadow=netz.receiveShadow=true;scene.add(netz);return netz
 }
 // Hohlziegel längs der z-Achse des laufenden Rahmens, je 36 cm, jeder etwas anders gelegt. hoch(z): Firsthöhe an der Stelle, null lässt sie frei.
@@ -87,4 +105,4 @@ function firstziegel(mat,farbe,laenge,hoch){
   draw(cyl,mat,C(farbe).multiplyScalar(.82+.34*h),(h-.5)*.016,y+.006*(i%2),z,.118+.008*(i%2),.39,.105,pi/2+.028,0,0)
  }
 }
-if(typeof module==='object')module.exports={REIHE,STUFE,KACHEL,dachSchnitt,ziegelflaeche};
+if(typeof module==='object')module.exports={REIHE,STUFE,KACHEL,dachSchnitt,ziegelflaeche,stirnNormalen};

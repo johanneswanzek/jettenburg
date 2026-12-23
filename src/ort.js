@@ -104,8 +104,10 @@ function brace(col,x,y,u,v,r=.12,z=.05){
  let a=Math.atan2(x-u,v-y);
  holz(col,(x+u)/2,(y+v)/2,z,r,dist(u-x,v-y)+.045,.113,0,0,a)
 }
-function pane(x,y,w,h,shut=0,mode=0,frameColor=0x926548,bars=2){
+// ebene: Lage der Putzfläche vor dem Fenster, dort liegen die Laufspuren.
+function pane(x,y,w,h,shut=0,mode=0,frameColor=0x926548,bars=2,ebene=0){
  here(x,y,0,0,()=>{
+  if(mode!==2)sohlspur(0,0,w,h,ebene);
   fenster(0,0,w,h,mode,frameColor,bars);
   // So viele Zufallszahlen verbrauchten die einzeln gebauten Scheiben. Ohne sie rücken in siedlung.js Farben, Läden und Häuser.
   for(let n=3*bars*Math.max(2,Math.round(h/.415));n;n--)rand();

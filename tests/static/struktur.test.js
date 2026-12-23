@@ -74,7 +74,7 @@ test('Fensterbau: Baustein vor den Nutzern, alte Zufallsfolge, Karte der Kastenb
   const skripte = [...lies('index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]), platz = name => skripte.indexOf(name);
   assert.ok(platz('src/fassade.js') < platz('src/fenster.js') && platz('src/fenster.js') < platz('src/ort.js'), 'fassade.js, fenster.js, ort.js in dieser Folge');
   const { zaehle, folge } = vm.runInNewContext(`let seed=1,n=0;const rand=()=>{n++;return .5},range=(a,b)=>a+(b-a)*rand(),T={},V=()=>({applyMatrix4:()=>({x:1,z:2})}),frame=0;
-    const here=(x,y,z,a,fn)=>fn(),plank=()=>{},bluete=()=>{},fenster=()=>{};
+    const here=(x,y,z,a,fn)=>fn(),plank=()=>{},bluete=()=>{},fenster=()=>{},sohlspur=()=>{};
     ${/^function pane\([\s\S]*?^}/m.exec(lies('src/ort.js'))[0]}
     ${/^function windowGarden\([\s\S]*?^}/m.exec(lies('src/ort.js'))[0]}
     ;({zaehle:f=>{n=0;f();return n},folge:{klein:()=>pane(0,0,.5,.5),hoch:()=>pane(0,0,1,3.451,0,2,0,3),kasten:()=>windowGarden(0,0)}})`, {});
