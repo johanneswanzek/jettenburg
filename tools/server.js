@@ -27,7 +27,8 @@ function starte(port = 0, wurzel = WURZEL) {
   return new Promise(fertig => server.listen(port, '127.0.0.1', () => fertig({
     server,
     url: 'http://127.0.0.1:' + server.address().port + '/',
-    stop: () => new Promise(zu => server.close(zu))
+    // Bricht offene Verbindungen ab: Ein Browser, der noch lädt, hält das Beenden sonst auf.
+    stop: () => new Promise(zu => { server.close(zu); server.closeAllConnections(); })
   })));
 }
 

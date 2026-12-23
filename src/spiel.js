@@ -352,8 +352,26 @@ function hinsetzen(){clearInput();sitz={weg:0,auf:false,gehoert:false}}
 function aufstehen(){if(sitz)sitz.auf=true}
 function sitzen(dt){
  sitz.weg=clamp(sitz.weg+(still.matches?1:dt/(sitz.auf?.3:.45))*(sitz.auf?-1:1),0,1);
- if(sitz.weg===1&&!sitz.gehoert){sitz.gehoert=true;bankToene++;effect('Holz',$('ambient').value*.003)}
+ if(sitz.weg===1&&!sitz.gehoert){sitz.gehoert=true;bankToene++;effect('Holz',$('ambient').value*.003);wirdAbend()}
  if(sitz.auf&&sitz.weg===0)sitz=null
+}
+// Nach dem letzten Auftrag wird es Abend, sobald der Platz am Wirtstisch eingenommen ist: kurz dunkel, dann steht die Sonne tief.
+// Gilt nur, wenn das Licht der Geschichte folgt. q ist die Dunkelheit des Bildes, geduld die Wartezeit auf das Himmelsbild.
+function wirdAbend(){
+ if(stage!==finale||feierabend)return;
+ feierabend=true;
+ if(lichtZiel()===stimmungName)return;
+ if(!himmelBilder[lichtZiel()])stelleHimmel(lichtZiel());
+ blende={q:0,auf:false,geduld:4}
+}
+function blendet(dt){
+ if(!blende)return;
+ if(!blende.auf){
+  blende.q=Math.min(1,blende.q+dt/1.3);
+  if(blende.q===1){stelleLicht();sun.shadow.needsUpdate=true;blende.auf=true;hint('Es wird Abend im Dorf',5)}
+ }else if(himmelBilder[stimmungName]||(blende.geduld-=dt)<0)blende.q=Math.max(0,blende.q-dt/2.4);
+ $('abenddunkel').style.opacity=blende.q;
+ if(blende.auf&&blende.q===0)blende=null
 }
 function move(dt){
  const s=sin(player.yaw),c=cos(player.yaw);
@@ -489,7 +507,7 @@ function loop(now){
   if(direct&&activeLine>=0)wartezeit[D.lines[activeLine][0]>>1]+=dt;
   articulation(dt);for(let o of villagers)duty(o,started?t:sceneTime,dt);belebeDorf(sceneTime,dt);
   for(let fn of animated)fn(sceneTime);
-  if(playing){move(dt);dialogue();shoot();hud();trageLaib(dt);miniKarte();volume();if(t>=merkenAb)sichern()}
+  if(playing){move(dt);blendet(dt);dialogue();shoot();hud();trageLaib(dt);miniKarte();volume();if(t>=merkenAb)sichern()}
   else if(!started){cam.rotation.y+=sin(sceneTime*.43)*dt*.004}
   paint()
  }
@@ -503,7 +521,8 @@ const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map
 // `gemerkt` is the record as this tab last read or wrote it. `fremderStand`: it belongs to a newer version of the game
 // and stays untouched until the player deliberately starts over. `gewarnt`: the very text the open question warned about.
 // Nennt die Adresse eine Stimmung, gilt sie, bis der Spieler selbst wählt. Gespeichert bleibt bis dahin seine eigene Wahl.
-let lichtAusAdresse=stimmungGenannt(location.search),lichtGespeichert;
+// feierabend: Die Geschichte ist am Abend angekommen. blende: der laufende Übergang dorthin.
+let feierabend=false,blende=null,lichtAusAdresse=stimmungGenannt(location.search),lichtGespeichert;
 let speicher=null,gemerkt=null,merkenAb=0,fortgesetzt=false,fremderStand=false,gewarnt=null;
 try{speicher=window.localStorage}catch{}
 // `ersetzbar` is the one text of a newer version that the player has just agreed to give up. Only neuBeginnen passes it.
@@ -540,7 +559,7 @@ function meldeFremd(fremd){fremderStand=fremd;$('fremdHinweis').hidden=!fremd;$(
 // Puts the game into a saved progress, or back to the very beginning without one.
 function setzeStand(f){
  sitz=null;ballspielAus(true);schwalbenBeginn=null;glockeNeu=false;
- stage=f?f.stage:0;mausfund=f?.mausfund===true;
+ stage=f?f.stage:0;feierabend=stage===finale;blende=null;$('abenddunkel').style.opacity=0;stelleLicht();mausfund=f?.mausfund===true;
  for(const [s,sites] of Object.entries(errands))sites.forEach((site,k)=>{
   site.done=+s<stage||+s===stage&&!!f?.done[k];zeigeStation(site,+s)
  });
@@ -576,7 +595,8 @@ $('fresh').onclick=frageNeustart;
 $('reset').onclick=e=>{if(e.detail<2)neuBeginnen()};
 window.addEventListener('pagehide',()=>sichern());
 function standVeraltet(){try{return !!speicher&&speicher.getItem(STAND_SCHLUESSEL)!==gemerkt}catch{return false}}
-function stelleLicht(){if($('licht').value!==stimmungName)setzeStimmung($('licht').value)}
+function lichtZiel(){const wahl=$('licht').value;return wahl!=='geschichte'?wahl:feierabend?'abend':STANDARD_STIMMUNG}
+function stelleLicht(){if(lichtZiel()!==stimmungName)setzeStimmung(lichtZiel())}
 function ladeStand(){
  try{gemerkt=speicher?.getItem(STAND_SCHLUESSEL)??null}catch{}
  const {fortschritt,einstellungen,fremd}=leseStand(gemerkt,standWelt);
@@ -585,7 +605,6 @@ function ladeStand(){
  for(const id of ['music','voice','ambient','score','quality','licht'])if(id in einstellungen)$(id).value=einstellungen[id];
  lichtGespeichert=einstellungen.licht;
  if(lichtAusAdresse)$('licht').value=lichtAusAdresse;
- stelleLicht();
  fortgesetzt=!!fortschritt;setzeStand(fortschritt);$('fresh').hidden=!fortgesetzt&&!fremd;
  if(!$('start').disabled)$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten'
 }

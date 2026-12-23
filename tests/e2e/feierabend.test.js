@@ -1,0 +1,52 @@
+'use strict';
+// Nach dem letzten Auftrag wird es Abend: beim Platznehmen am Wirtstisch, beim Laden eines abgeschlossenen Spielstands,
+// nicht gegen die eigene Wahl im Menü. Ein Browser, zwei Neuladungen.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { oeffneSpiel } = require('./harness.js');
+
+const ZUGANG = { x: 146.01, z: 51.15, yaw: 2.58, pitch: -.12 };
+const stand = licht => JSON.stringify({ v: 1, settings: licht ? { licht } : {}, progress: { stage: 9, done: [true, false, true], player: ZUGANG } });
+const UNTERSCHIEBEN = `try{if(!localStorage.getItem('jettenburg.test')){localStorage.setItem('jettenburg.test','1');localStorage.setItem('jettenburg.v1',${JSON.stringify(stand())})}}catch{}`;
+
+test('Feierabend: Platz nehmen bringt den Abend, Laden behält ihn, Neubeginn und eigene Wahl gehen vor', async () => {
+  const spiel = await oeffneSpiel({ breite: 640, hoehe: 360, vorab: UNTERSCHIEBEN }), { page } = spiel;
+  const licht = () => page.evaluate(() => jettenburg.licht().name);
+  const dunkel = () => page.evaluate(() => +getComputedStyle(document.getElementById('abenddunkel')).opacity);
+  const setzDich = async () => {
+    await page.evaluate(o => jettenburg.versetze(o), ZUGANG);
+    await page.waitForFunction(() => jettenburg.nah()?.aktion === 'Platz nehmen', null, { timeout: 90000 });
+    await page.evaluate(() => jettenburg.benutze());
+    await page.waitForFunction(() => jettenburg.zustand().sitzt);
+  };
+  try {
+    await spiel.betreten();
+    assert.equal(await licht(), 'nachmittag');
+    await spiel.erledigeStationen();
+    assert.equal(await licht(), 'nachmittag', 'der letzte Ausschank allein ändert das Licht nicht');
+    await setzDich();
+    const gewechselt = await page.waitForFunction(() => jettenburg.licht().name === 'abend' && document.getElementById('abenddunkel').style.opacity, null, { timeout: 90000 });
+    assert.equal(await gewechselt.jsonValue(), '1', 'gewechselt wird erst, wenn das Bild ganz dunkel ist');
+    await page.waitForFunction(() => +document.getElementById('abenddunkel').style.opacity === 0, null, { timeout: 90000 });
+    await spiel.pausieren();
+
+    await spiel.neuLaden();
+    assert.equal(await licht(), 'abend', 'ein abgeschlossener Spielstand lädt am Abend');
+    await page.click('#fresh');
+    await page.click('#reset');
+    assert.equal(await licht(), 'nachmittag', 'ein Neubeginn beginnt am Nachmittag');
+    assert.equal(await dunkel(), 0);
+
+    // Wer selbst den Nachmittag gewählt hat, behält ihn auch am Wirtstisch.
+    await spiel.pausieren();
+    await page.evaluate(s => { sichern = () => {}; localStorage.setItem('jettenburg.v1', s); }, stand('nachmittag'));
+    await spiel.neuLaden();
+    await spiel.betreten();
+    await spiel.erledigeStationen();
+    await setzDich();
+    await page.evaluate(() => new Promise(f => { let n = 5; const b = () => --n ? requestAnimationFrame(b) : f(); b(); }));
+    assert.equal(await licht(), 'nachmittag');
+    assert.equal(await dunkel(), 0);
+    assert.deepEqual(spiel.protokoll.fehler, []);
+  } finally { await spiel.schliessen(); }
+});
