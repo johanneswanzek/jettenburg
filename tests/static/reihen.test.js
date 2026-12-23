@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { GAESTE, REDE, REIHEN, NEBEN, GEPLAUDER } = require('../../src/reihen.js');
+const { AUFTRAEGE } = require('../../src/auftragsdaten.js');
 const { neuerLauf, angebote, laufende, zieleVon, erledige, redeVon, aufgabeVon } = require('../../src/reihenlauf.js');
 const { leereTasche, hat, wendeStufeAn } = require('../../src/gegenstaende.js');
 
@@ -56,25 +57,59 @@ test('Stufen, Bedingungen und Schalter verweisen nur auf Vorhandenes', () => {
   }
 });
 
+test('Questdichte Stufe 1: mindestens 8 Aufträge von 5 Auftraggebern', () => {
+  const reihen = Object.values(NEBEN), geber = new Set(reihen.map(n => n.stufen.angebot.ziele[0].person));
+  assert.ok(AUFTRAEGE.length + reihen.length >= 8);
+  assert.ok(geber.size >= 5, [...geber].join());
+});
+
 // Geht alle Entscheidungen durch: Reihenfolge der Ziele, Antworten und die Aufträge selbst.
-test('jeder Weg durch die Aufträge führt zum Ende, und niemand gibt ab, was er nicht hat', () => {
-  const gesehen = new Set(), offen = [{ lauf: neuerLauf(), tasche: leereTasche() }], enden = new Set();
-  while (offen.length) {
-    const { lauf, tasche } = offen.pop(), offeneIds = [...laufende(lauf), ...angebote(lauf)];
-    if (!offeneIds.length) { enden.add(lauf.schalter.slice().sort().join()); assert.equal(lauf.verfolgt, null); continue; }
-    for (const id of offeneIds) {
-      const da = zieleVon(lauf, id);
-      assert.ok(da.length, id + ' steckt fest: ' + JSON.stringify(lauf));
-      assert.ok(aufgabeVon(lauf, id, lauf.auftraege[id]?.weg.at(-1) || 'angebot'));
-      for (const { k, ziel } of da) for (const antwort of ziel.wahl ? ziel.wahl.keys() : [null]) {
-        if (ziel.person !== undefined) assert.ok(redeVon(lauf, ziel.rede).length, id + ' schweigt');
-        for (const [ding, n] of Object.entries({ ...ziel.nimmt, ...ziel.wahl?.[antwort]?.nimmt })) assert.ok(hat(tasche, ding, n), id + ' nimmt ' + ding);
-        const neu = structuredClone(lauf), danach = structuredClone(tasche);
-        wendeStufeAn(danach, erledige(neu, id, k, antwort));
-        const schluessel = JSON.stringify([Object.entries(neu.auftraege).map(([i, a]) => [i, a.weg.at(-1), a.erledigt.slice().sort()]).sort(), neu.schalter.slice().sort(), Object.entries(danach.dinge).sort()]);
-        if (!gesehen.has(schluessel)) { gesehen.add(schluessel); offen.push({ lauf: neu, tasche: danach }); }
+// Ein Stand ist ein Lauf samt Tasche. Tut einen Schritt auf einer Kopie und prüft dabei, dass niemand schweigt oder abgibt, was er nicht hat.
+function schritt({ lauf, tasche }, id, { k, ziel }, antwort) {
+  if (ziel.person !== undefined) assert.ok(redeVon(lauf, ziel.rede).length, id + ' schweigt');
+  for (const [ding, n] of Object.entries({ ...ziel.nimmt, ...ziel.wahl?.[antwort]?.nimmt })) assert.ok(hat(tasche, ding, n), id + ' nimmt ' + ding);
+  const neu = structuredClone({ lauf, tasche });
+  wendeStufeAn(neu.tasche, erledige(neu.lauf, id, k, antwort));
+  return neu;
+}
+function schritte(lauf, ids) {
+  return ids.flatMap(id => {
+    const da = zieleVon(lauf, id);
+    assert.ok(da.length, id + ' steckt fest: ' + JSON.stringify(lauf));
+    assert.ok(aufgabeVon(lauf, id, lauf.auftraege[id]?.weg.at(-1) || 'angebot'));
+    return da.flatMap(z => (z.ziel.wahl ? [...z.ziel.wahl.keys()] : [null]).map(antwort => [id, z, antwort]));
+  });
+}
+const anfang = () => ({ lauf: neuerLauf(), tasche: leereTasche() });
+const offene = lauf => [...laufende(lauf), ...angebote(lauf)];
+
+test('jeder Weg durch eine Reihe führt zum Ende, mit jedem Ausgang der Reihen davor und ohne sie', () => {
+  let anfaenge = [anfang()];
+  for (const { id: reihe, auftraege } of REIHEN) {
+    const gesehen = new Set(), offen = anfaenge.slice(), enden = new Map();
+    while (offen.length) {
+      const stand = offen.pop(), { lauf } = stand, ids = offene(lauf).filter(id => auftraege.includes(id));
+      if (!ids.length) { assert.ok(auftraege.every(id => lauf.auftraege[id]?.weg.at(-1) === 'fertig'), reihe + ' endet nicht'); enden.set(lauf.schalter.slice().sort().join(), stand); continue; }
+      for (const s of schritte(lauf, ids)) {
+        const neu = schritt(stand, ...s);
+        const schluessel = JSON.stringify([auftraege.map(i => [neu.lauf.auftraege[i]?.weg.at(-1), neu.lauf.auftraege[i]?.erledigt.slice().sort()]), neu.lauf.schalter.slice().sort(), Object.entries(neu.tasche.dinge).sort()]);
+        if (!gesehen.has(schluessel)) { gesehen.add(schluessel); offen.push(neu); }
       }
     }
+    if (reihe === 'pfund') for (const s of ['veltin-still', 'veltin-laut']) assert.ok([...enden.keys()].some(e => e.includes(s)), s + ' ist erreichbar');
+    // Verschiedene Ausgänge der eigenen Reihe genügen als Anfang der nächsten, dazu ein Spiel ohne diese Reihe.
+    anfaenge = [anfang(), ...enden.values()];
   }
-  assert.ok([...enden].some(e => e.includes('veltin-still')) && [...enden].some(e => e.includes('veltin-laut')), 'beide Ausgänge sind erreichbar');
+});
+
+test('alle Reihen gleichzeitig, bunt gemischt: Kein Weg endet in einer Sackgasse', () => {
+  let saat = 1520;
+  const wuerfel = n => (saat = saat * 48271 % 2147483647) % n;
+  for (let n = 0; n < 1500; n++) {
+    let stand = anfang();
+    for (let ids; (ids = offene(stand.lauf)).length;) { const wahl = schritte(stand.lauf, ids); stand = schritt(stand, ...wahl[wuerfel(wahl.length)]); }
+    const { lauf } = stand;
+    assert.deepEqual(Object.keys(NEBEN).filter(id => lauf.auftraege[id]?.weg.at(-1) !== 'fertig'), []);
+    assert.equal(lauf.verfolgt, null);
+  }
 });

@@ -61,7 +61,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Hollbach am Abend | `tests/e2e/bach.test.js` | Das Wasser bleibt im Abendlicht kühl, das Moos auf den Steinen zeigt kein Raster aus Zweierpaaren von Bildpunkten |
 | Figuren | `tests/e2e/figuren.test.js` | Sohlen berühren im Stand und im Gang den Boden, unter dem Rock sticht kein Körper durch den Stoff, am Startplatz liegen Standflecken unter den Figuren, alle Shader übersetzen |
 | Hühner | `tests/e2e/huehner.test.js` | Sieben Hühner bleiben an ihrem Hof, weichen dem Spieler flatternd aus, kommen auch von einer Hauswand frei und halten ihn nicht auf |
-| Questreihen | `tests/e2e/reihen.test.js`, `tests/e2e/reihen-wege.test.js` | Aufträge laufen gleichzeitig, beide Ausgänge der ersten Reihe, Neuladen, Antworten mit Tasten, abgebrochenes Gespräch, Auftragsbuch |
+| Questreihen | `tests/e2e/reihen.test.js`, `tests/e2e/reihen-wege.test.js`, `tests/e2e/reihen-glocke.test.js`, `tests/e2e/burg-und-besuch.test.js` | Aufträge laufen gleichzeitig, Wege und Ausgänge der Reihen, Neuladen, Antworten mit Tasten, abgebrochenes Gespräch, Auftragsbuch |
 | Feierabend | `tests/e2e/feierabend.test.js`, `tests/e2e/feierabend-reihen.test.js` | Der Abend kommt beim Platznehmen, wartet auf laufende Aufträge der Reihen und bleibt nach dem Neuladen |
 | Platz am Wirtstisch | `tests/e2e/wirtstisch.test.js` | Erst nach dem letzten Ausschank, hinsetzen, umsehen, aufstehen, Abbruch, Kartensprung, Neuladen, reduzierte Bewegung |
 | Tasche und Ausrüstung | `tests/unit/gegenstaende.test.js`, `tests/e2e/tasche.test.js` | Regeln fürs Tragen und Anlegen, Bild und Netz je Gegenstand, Fundstücke aufheben, Waffe und Laterne in der Hand, Essen, Neuladen, alte Spielstände, Bedienung per Tipp |

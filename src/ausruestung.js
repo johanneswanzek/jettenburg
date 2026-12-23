@@ -1,6 +1,7 @@
 'use strict';
 // Ausrüstung in der Welt: Netze aus AUSRUESTUNG, die eigenen Hände mit Waffe, Stab und Laterne, die Hutkrempe im Blick, Fundstücke im Dorf. Wichtige Namen: ausruestungsNetz, zeigeAusruestung, haende, fundstellen, fundAnbieten.
 // Netze und Bildliste aus data/ausruestung.json. Sie laden mit ihren Karten erst nach dem Betreten, damit der Startknopf nicht auf sie wartet.
+import './bewohner.js';
 import {$,C,H,T,V,bark,block,cam,clamp,cos,cyl,dist,draw,file,loader,pi,renderer,scene,sin,small,sun,up,wood} from './welt.js';
 import {framebuffer,nachbearbeitet} from './licht.js';
 import {hebeAuf,maleTasche,tasche} from './inventar.js';

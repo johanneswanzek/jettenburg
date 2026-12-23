@@ -179,6 +179,12 @@ STOFFE = {
     "stein": ("a59c8b", "6b6457", 40, (1, 1, 1), .7, .93, .6),
     "wachs": ("e8d6a2", "c9ac68", 16, (1, 1, 1), .08, .45, .4),
     "wurzel": ("4b382b", "1f1712", 60, (1, 1, .3), .8, .95, .6),
+    "altarleinen": ("ece6d6", "c9c0aa", 260, (1, 1, 1), .3, .95, .5),
+    "borte": ("8c2f2a", "5a1a1c", 240, (1, 1, 1), .35, .93, .5),
+    "salbei": ("93a582", "5f7355", 90, (1, 1, 1), .5, .8, .5),
+    "rosmarin": ("55704a", "2c4030", 80, (1, 1, 1), .3, .7, .5),
+    "birnholz": ("9c5f3c", "6a3a22", 70, (1, 1, .3), .1, .38, .5),
+    "gefieder": ("2a3350", "12151f", 90, (1, 1, .2), .2, .4, .5),
     "mark": ("efe6cf", "cdbf9d", 60, (1, 1, 1), .2, .7, .5),
 }
 
@@ -506,7 +512,7 @@ def gewichtsstein():
     return [("stein", (p, f), 0), ("eisen", ring, 0)] + marke
 
 
-def glockenriemen():
+def riemen():
     t = np.linspace(0, 1, 40)
     w = -.5 * PI + t * TAU * 1.12
     weg = np.stack(((.085 + .012 * t) * np.cos(w), .03 * t, .10 + (.085 + .012 * t) * np.sin(w)), -1)
@@ -518,10 +524,15 @@ def glockenriemen():
     return [("leder", (p, f), 0)] + [("eisen", (q + (.0, -.001, .009), g), 0) for q, g in (rahmen, dorn)]
 
 
-def wachskerze():
-    p, f = drehform([(0, 0), (.0155, 0), (.016, .004), (.0145, .10), (.0135, .19), (.012, .197), (.005, .194), (0, .192)], 18)
-    p[:, :2] *= (1 + .03 * rauschen(p * 60, 9))[:, None]
-    return [("wachs", (p, f), 0), ("wurzel", rohr([(0, 0, .19), (.001, 0, .204), (.004, 0, .212)], .0014, 5), 0)]
+def kerzen():
+    teile = []
+    for x, kipp, lang in ((-.017, -.05, 1.), (.017, .09, .93)):
+        p, f = drehform([(0, 0), (.0155, 0), (.016, .004), (.0145, .10), (.0135, .19), (.012, .197), (.005, .194), (0, .192)], 18)
+        p[:, :2] *= (1 + .03 * rauschen(p * 60, 9))[:, None]
+        docht, g = rohr([(0, 0, .19), (.001, 0, .204), (.004, 0, .212)], .0014, 5)
+        for stoff, q, h in (("wachs", p, f), ("wurzel", docht, g)):
+            teile.append((stoff, (np.stack((q[:, 0] + x + q[:, 2] * lang * kipp, q[:, 1], q[:, 2] * lang), -1), h), 0))
+    return teile
 
 
 def burgnagel():
@@ -566,6 +577,77 @@ def daubenbecher():
     return teile
 
 
+def altartuch():
+    teile = [("altarleinen", lage(.010 + i * .017, .15 - .004 * i, .085 - .002 * i, .0095, 60 + i), 0) for i in range(4)]
+    # Gewebter Streifen über der obersten Lage.
+    return teile + [("borte", rohr([(x, -.090, .012), (x, -.092, .045), (x, -.070, .0735), (x, .070, .0735), (x, .090, .045)], .0075, 6, .25), 0) for x in (-.095, .095)]
+
+
+def balken():
+    # Ein handlanges Stück genügt fürs Bild: Kanten vom Beil, Stirnseite mit Zapfen.
+    z = RNG(11)
+    schnitte = []
+    for t in np.linspace(0, .52, 14):
+        r = .048 + z.uniform(-.002, .002, 4)
+        schnitte.append([(-r[0], -r[1], t), (r[1], -r[2], t), (r[2], r[3], t), (-r[3], r[0], t)])
+    return [("eiche", zug(schnitte), .004), ("eiche", quader((0, 0, .555), (.036, .070, .07)), .002)]
+
+
+def kraeuterstrauss():
+    teile = []
+    for k, (kipp, tief) in enumerate(((-.42, .0), (-.2, .014), (0, -.012), (.22, .012), (.44, 0))):
+        c, s = math.cos(kipp), math.sin(kipp)
+        if k % 2:
+            # Rosmarin: ein Stiel mit schmalen Nadeln.
+            zweig, zufall = [("hasel", rohr([(0, 0, h) for h in np.linspace(0, .25, 6)], .0022, 6), 0)], RNG(k)
+            for h in np.linspace(.08, .25, 26):
+                a = zufall.uniform(0, TAU)
+                zweig.append(("rosmarin", blatt((0, 0, h), (math.cos(a), math.sin(a), 1.1), .034, .0065), 0))
+        else:
+            zweig = krautstiel(k + 3, .24 - .015 * abs(k - 2), 5, "salbei")
+        for stoff, (p, f), fase in zweig:
+            h = p[:, 2] - .06
+            teile.append((stoff, (np.stack((p[:, 0] * c + h * s, p[:, 1] + tief, h * c - p[:, 0] * s), -1), f), fase))
+    return teile + [("leinen", rohr(drall(40, .017, -.008, .010, 3), .0035, 5), 0)]
+
+
+def kreisel():
+    koerper = drehform([(0, .004), (.005, .012), (.030, .048), (.036, .062), (.034, .070), (.010, .075), (.0065, .082), (.0055, .112), (.004, .116), (0, .117)], 48, rund=1)
+    ringe = [("wurzel", rohr([(r * math.cos(a), r * math.sin(a), z) for a in np.linspace(0, TAU, 41)], .0011, 5), 0) for z, r in ((.044, .0275), (.0665, .0355))]
+    return [("eiche", koerper, 0), ("eisen", drehform([(0, 0), (.0025, .002), (.005, .013), (0, .014)], 12), 0)] + ringe
+
+
+def rosenkranz():
+    def weg(a):
+        return np.array((.072 * math.cos(a), .004 * math.sin(5 * a), .086 * math.sin(a) * (1 - .10 * math.cos(2 * a))))
+
+    teile = [("sack", rohr([weg(a) for a in np.linspace(0, TAU, 90)], .0011, 5), 0)]
+    for i in range(44):
+        r = .0058 if i % 11 == 0 else .0042
+        kugel, f = drehform([(0, -r), (r * .7, -r * .7), (r, 0), (r * .7, r * .7), (0, r)], 14, rund=2)
+        teile.append(("birnholz", (kugel + weg(-PI / 2 + TAU * i / 44), f), 0))
+    teile.append(("sack", rohr([(0, 0, -.093), (0, 0, -.122)], .0012, 5), 0))
+    teile += [("birnholz", quader((0, 0, -.148), (.007, .006, .054)), .001), ("birnholz", quader((0, 0, -.138), (.034, .006, .007)), .001)]
+    return teile
+
+
+def schwalbenfeder():
+    def kiel(t):
+        return np.array((.030 * t * t, 0, .20 * t))
+
+    # Die Steuerfeder ist außen schmal und innen breit, an der Spitze läuft sie aus.
+    teile = [("mark", rohr([kiel(t) for t in np.linspace(-.18, .97, 16)], np.linspace(.0021, .0005, 16), 7), 0)]
+    for seite, breite in ((-1, .008), (1, .019)):
+        schnitte = []
+        for t in np.linspace(.08, 1, 30):
+            b = breite * min(1, (t - .06) * 7) * (1 - t ** 5) + .0006
+            m, aussen = kiel(t), kiel(t) + (seite * b, -.0015, b * .9)
+            quer = [m + (0, -.0005, 0), aussen + (0, -.0002, 0), aussen + (0, .0002, 0), m + (0, .0005, 0)]
+            schnitte.append(quer if seite > 0 else quer[::-1])
+        teile.append(("gefieder", zug(schnitte), 0))
+    return teile
+
+
 # Netze fürs Spiel. laternenhorn gehört zur Laterne und hat kein eigenes Bild.
 NETZE = ("wanderstab", "bauernwehr", "wirtsmesser", "beil", "spiess", "hirtenstab", "laterne", "laternenhorn", "strohhut", "umhang", "apfel")
 SCHAERFE = {"umhang": .45, "bauernwehr": 1.6, "wirtsmesser": 1.6, "beil": 1.5, "laterne": 1.3, "apfel": 1.4, "spiess": .8, "wanderstab": .8, "hirtenstab": .8, "strohhut": .9}
@@ -575,8 +657,9 @@ TAFEL = {
     "wanderstab": (38, 0, 5, .12, .25), "bauernwehr": (45, 62, 0), "beil": (32, 72, 0), "spiess": (38, 75, 0, .66, .30), "laterne": (0, 22, 14),
     "brotlaib": (0, 20, 36), "bachminze": (0, 0, 12), "eichenkeil": (50, 35, 10), "minzkrug": (0, -25, 14), "leinen": (0, 32, 34),
     "fladen": (0, 40, 44), "apfel": (0, 10, 16),
-    "weidenruten": (50, 0, 8), "mehlprobe": (0, 0, 14), "gewichtsstein": (0, 24, 14), "glockenriemen": (0, 24, 16), "wachskerze": (24, 0, 12),
+    "weidenruten": (50, 0, 8), "mehlprobe": (0, 0, 14), "gewichtsstein": (0, 24, 14), "riemen": (0, 24, 16), "kerzen": (18, 0, 12),
     "burgnagel": (48, 30, 6), "beinwell": (20, 0, 6), "lammglocke": (0, 26, 6), "daubenbecher": (0, 0, 28), "wirtsmesser": (45, 62, 0), "hirtenstab": (38, 90, 0, .36, .22),
+    "altartuch": (0, 32, 34), "balken": (52, 30, 14), "kraeuterstrauss": (12, 0, 8), "kreisel": (22, 20, 18), "rosenkranz": (0, 12, 10), "schwalbenfeder": (32, 0, 6),
 }
 
 
