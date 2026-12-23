@@ -69,13 +69,18 @@ window.jettenburg={
     const x0=anfang.x-start[0]*h,z0=anfang.z-start[1]*h,breite=Math.floor((ost-x0)/h)+2,tiefe=Math.floor((sued-z0)/h)+2;
     // Die Randzellen liegen außerhalb der Welt und sperren. Die Füllung verlässt das Feld deshalb nie. 1 heißt erreicht, 2 gesperrt.
     const feld=new Uint8Array(breite*tiefe),offen=[];
-    const betritt=k=>{
+    const frei=(x,z)=>inDerWelt(x,z)&&!intersects(x,z,.285);
+    // `d` ist der Schritt, der zur Zelle führt. Auch seine Mitte muss frei sein, sonst übersprünge die Füllung einen dünnen Zaun zwischen zwei Zellen.
+    const betritt=(k,d)=>{
       if(feld[k])return;
       const x=x0+k%breite*h,z=z0+Math.floor(k/breite)*h;
-      if(inDerWelt(x,z)&&!intersects(x,z,.285)){feld[k]=1;offen.push(k)}else feld[k]=2;
+      if(!frei(x,z)){feld[k]=2;return}
+      const quer=Math.abs(d)===1;
+      if(d&&!frei(x-(quer?d*h/2:0),z-(quer?0:Math.sign(d)*h/2)))return;
+      feld[k]=1;offen.push(k)
     };
-    betritt(start[1]*breite+start[0]);
-    while(offen.length){const k=offen.pop();for(const d of [1,-1,breite,-breite])betritt(k+d)}
+    betritt(start[1]*breite+start[0],0);
+    while(offen.length){const k=offen.pop();for(const d of [1,-1,breite,-breite])betritt(k+d,d)}
     const ziel=(art,name,x,z)=>({art,name,x,z,abstand:Infinity}),personen=jettenburg.personen();
     const ziele=[...Object.values(errands).flat().map(o=>ziel('station',o.name,o.root.position.x,o.root.position.z)),
       ...personen.map(o=>ziel('person',o.name,o.x,o.z)),...landmarks.map(([name,,,x,z])=>ziel('ort',name,x,z))];
@@ -85,7 +90,7 @@ window.jettenburg={
       const x=x0+k%breite*h,z=z0+Math.floor(k/breite)*h;
       for(const o of ziele)o.abstand=Math.min(o.abstand,Math.hypot(x-o.x,z-o.z));
     }
-    const figuren=[...personen,...dorfStatistik().map(([name,x,z])=>({name,x,z}))].map(({name,x,z})=>({name,x,z,fest:intersects(x,z,.19)}));
+    const figuren=[...personen,...dorfStatistik().map(([name,x,z])=>({name,x,z})),...kinderInfo().flatMap(g=>g.kinder)].map(({name,x,z})=>({name,x,z,fest:intersects(x,z,.19)}));
     return {erreicht,ziele,figuren};
   },
   // Ob das Spiel die sparsame Fassung gebaut hat, ob die Zeichenfläche Kanten glättet, und die Größe der Schattenkarte.
@@ -182,6 +187,16 @@ window.jettenburg={
       proben:anzahl?[reihe[0],reihe[anzahl-1]].map(({quelle,alter,x,y,z,radius,alpha,abstand})=>({id:quelle.id,alter,x,y,z,radius,alpha,abstand})):[]}},
   // Wie `belebe`, samt Spieluhr und Bewohnern: `s` Sekunden ganze Spielzeit in Schritten von .05 s, ohne Bilder.
   rechne:s=>{for(let k=0;k<s*20;k++){t+=.05;sceneTime+=.05;for(const o of villagers)duty(o,t,.05);belebeDorf(sceneTime,.05)}},
+  // Zeichnet das obere Drittel des Grasmodells allein vor Magenta und zählt die Bildpunkte: `gras` alle des Modells, `schwarz` davon die fast schwarzen.
+  rispen:()=>{
+    const n=128,ziel=new T.WebGLRenderTarget(n,n),buehne=new T.Scene(),auge=new T.OrthographicCamera(-.25,.25,1.02,.62,0,4),bild=new Uint8Array(4*n*n);
+    buehne.background=new T.Color(0xff00ff);buehne.add(new T.AmbientLight(0xffffff,3));auge.position.z=2;
+    for(const [g,m] of assets.gras){const o=new T.InstancedMesh(g,m,1);o.setMatrixAt(0,new T.Matrix4());o.setColorAt(0,new T.Color(1,1,1));buehne.add(o)}
+    renderer.setRenderTarget(ziel);renderer.render(buehne,auge);renderer.readRenderTargetPixels(ziel,0,0,n,n,bild);renderer.setRenderTarget(null);ziel.dispose();
+    let gras=0,schwarz=0;
+    for(let i=0;i<bild.length;i+=4){if(bild[i]>200&&bild[i+1]<40&&bild[i+2]>200)continue;gras++;if(Math.max(bild[i],bild[i+1],bild[i+2])<6)schwarz++}
+    return {gras,schwarz};
+  },
   // Wie weit der Körper unter dem Rock (Schnitt „leinen“) im Gang höchstens durch den Stoff sticht, in Metern, über acht Phasen und beide Netze.
   rockdurchstoss:()=>{const o=villagers.find(v=>v.gewand==='leinen'),{mesh,puppet}=o.puppe,v=V(),strahl=new T.Raycaster();
     const rock=puppet.children.find(c=>c.isSkinnedMesh&&c!==mesh),lage=(m,i)=>m.getVertexPosition(i,V());let tief=0;
@@ -228,8 +243,8 @@ window.jettenburg={
   stationBereit:()=>!!(near&&near.action&&!near.done),
   // Sichtbarkeit der Werkstücke an den Stationen.
   stationenSichtbar:()=>Object.fromEntries(['minze','becher'].map(g=>[g,errands[STUFEN.findIndex(s=>s.gegenstand===g)].map(o=>o.prop.visible)])),
-  // Ob Statisten angelegt sind.
-  statistik:()=>!!dorfStatistik,
+  // Zahl der Hühner, der Passanten und der spielenden Kinder.
+  statistik:()=>{const alle=dorfStatistik();return {huehner:alle.filter(o=>o[0]==='Huhn').length,passanten:alle.filter(o=>o[0]!=='Huhn').length,kinder:kinderInfo().flatMap(g=>g.kinder).length}},
   // Ob die Spielfigur in einem Hindernis steht.
   steheFest:()=>intersects(player.x,player.z,.285),
   // Stellt die Figur vor eine Person.
