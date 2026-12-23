@@ -215,7 +215,18 @@ test('Licht im Menü: Wahl, Dunst, Spielstand und Vorrang der Adresse', async ()
   try {
     await spiel.betreten();
     await spiel.pausieren();
+    // Das Bild des Abendhimmels lädt erst beim Wechsel. Kommt es später, malt die Pause noch einmal.
+    let freigeben;
+    const gehalten = new Promise(f => { freigeben = f; });
+    await spiel.page.route('**/himmel_abend.webp', async route => { await gehalten; await route.continue(); });
     await spiel.stelle('licht', 'abend');
+    await spiel.page.evaluate(() => {
+      const echt = paint;
+      window.gemalt = 0;
+      paint = () => { window.gemalt++; echt(); };
+    });
+    freigeben();
+    await spiel.page.waitForFunction(() => window.gemalt === 1 && jettenburg.luft().bild.startsWith('himmel_abend'));
     await pruefeWahl(spiel, 'abend');
     assert.equal(await gespeichert(), 'abend');
     await spiel.neuLaden();
