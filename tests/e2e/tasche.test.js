@@ -101,7 +101,7 @@ test('im Fenster anlegen, ablegen und essen, mit Maus und Tastatur', async () =>
 
 test('Spieß braucht beide Hände, die Laterne leuchtet', async () => {
   await hebeAuf('laterne');
-  await spiel.page.waitForFunction(() => { const h = jettenburg.haende(); return h.links === 'laterne' && h.rechts === 'beil' && h.licht; }, null, { timeout: 90000 });
+  await spiel.page.waitForFunction(() => { const h = jettenburg.haende(); return h.links === 'laterne' && h.rechts === 'beil' && h.licht && h.hell > 1; }, null, { timeout: 90000 });
   await hebeAuf('spiess');
   assert.deepEqual([(await tasche()).an.rechts, (await tasche()).an.links], ['beil', 'laterne'], 'das Fundstück räumt keine volle Hand');
   await spiel.page.keyboard.press('i');
@@ -140,9 +140,8 @@ test('nach dem Neuladen ist alles noch da, und der Auftrag nimmt seinen Gegensta
   };
   await lege('laterne');
   assert.equal((await tasche()).an.links, 'laterne');
-  await spiel.spule(1);
-  const dunkel = await haende();
-  assert.deepEqual([dunkel.links, dunkel.licht], [null, false], 'mit dem Laib im Arm leuchtet keine Laterne');
+  // `licht` meldet, dass die Lampe bereitsteht. Trotzdem ist sie dunkel.
+  await spiel.page.waitForFunction(() => { const h = jettenburg.haende(); return h.licht && h.hell < .05 && h.links === null; }, null, { timeout: 90000 });
   await lege('spiess');
   await spiel.spieleBis(3);
   await spiel.page.waitForFunction(() => jettenburg.haende().rechts === 'spiess' && !jettenburg.tragelaib().sichtbar);
