@@ -69,6 +69,7 @@ function fulfill(){
  const completed=afterLine;afterLine=null;
  if(completed!==null){
   const warFest=folgeErreicht(stage,'webstuhl-fest');
+  stufeErfuellt(STUFEN[stage]);
   stage=completed;displayStage=completed;questAt=t+.49;
   zeigeLaib(stage,STUFEN);
   // Lene hält kurz inne, bevor der erste Schlag ohne Nachklappern kommt.

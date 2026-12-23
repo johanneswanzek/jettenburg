@@ -189,10 +189,10 @@ function questObjects(){
 function interactSite(site){
  if(site.done||!errands[stage]?.includes(site))return;
  site.done=true;
- zeigeStation(site,stage);
+ zeigeStation(site,stage);stationErfuellt(STUFEN[stage]);
  $('questScroll')?.remove();
  if(errands[stage].every(o=>o.done)){
-  stage++;displayStage=stage;questAt=t+.15;tipEnd=0
+  stufeErfuellt(STUFEN[stage]);stage++;displayStage=stage;questAt=t+.15;tipEnd=0
  }else hint(questGoal(stage),2);
  sichern()
 }

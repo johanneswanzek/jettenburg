@@ -145,7 +145,8 @@ test('Auslieferung bleibt im Größenbudget', () => {
     return summe + (stat.isDirectory() ? groesse(ordner + '/' + name) : stat.size);
   }, 0);
   const gesamt = ['src', 'data', 'assets', 'vendor'].reduce((s, o) => s + groesse(o), 0) + fs.statSync(path.join(wurzel, 'index.html')).size;
-  assert.ok(gesamt < 40 * MB, 'Auslieferung ' + (gesamt / MB).toFixed(1) + ' MB überschreitet 40 MB');
+  // 23.12.2026: von 40 auf 41 für Ausrüstung und Bildtafel der Tasche (0,75 MB).
+  assert.ok(gesamt < 41 * MB, 'Auslieferung ' + (gesamt / MB).toFixed(1) + ' MB überschreitet 41 MB');
   assert.ok(groesse('src') < 0.6 * MB, 'src/ ist unerwartet groß. Erzeugte Daten gehören nach data/');
 });
 

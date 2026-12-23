@@ -15,12 +15,15 @@ test('alle Ziele sind vom Startpunkt aus zu Fuß erreichbar', async () => {
   assert.deepEqual(namen('station'), Object.values(auftraege.stationen).flat().map(o => o.name), 'jede Station ist dabei');
   assert.equal(namen('station').length, 7);
   assert.equal(namen('person').length, 6, 'alle sechs sprechenden Personen sind dabei');
+  assert.deepEqual(namen('fund'), await spiel.page.evaluate(() => jettenburg.funde().map(f => f.schluessel)), 'jedes Fundstück ist dabei');
   assert.deepEqual(namen('ort'), orte.map(o => o.name), 'jede Sehenswürdigkeit ist dabei');
 
   const stelle = o => o.name + ' (' + o.x.toFixed(2) + ', ' + o.z.toFixed(2) + ')';
   // Stationen lassen sich aus 3,1 m auslösen. Näher als 3 m muss die Figur an jedes Ziel herankommen.
   const fern = stand.ziele.filter(o => !(o.abstand <= 3)).map(o => stelle(o) + ': nächste erreichte Stelle ' + o.abstand.toFixed(2) + ' m entfernt');
   assert.deepEqual(fern, [], 'nicht zu Fuß erreichbar, bei ' + stand.erreicht + ' erreichten Stellen');
+  // Aufheben geht aus 1,9 m. Das Raster der Füllung ist 0,75 m weit.
+  assert.deepEqual(stand.ziele.filter(o => o.art === 'fund' && !(o.abstand <= 1.4)).map(stelle), [], 'Fundstücke außer Reichweite');
 
   assert.ok(stand.figuren.length > 6 + 20, 'sprechende Personen und Passanten sind dabei');
   assert.deepEqual(stand.figuren.filter(o => o.fest).map(stelle), [], 'Figuren in einem Gebäude oder Hindernis');

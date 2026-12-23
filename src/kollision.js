@@ -64,7 +64,7 @@ function schritt(x,z,dx,dz,open,free){
   for(let w=.1;w<1.45;w+=.1){
    const c=Math.cos(w),q=Math.sin(w);
    // Eine Achse führt genau an ihrer Wand entlang, eine Drehung nur ungefähr. Bei ähnlichem Gewinn gilt deshalb die Achse.
-   if(c*c<=gewinn*1.3)break;
+   if(c*c<=gewinn*2)break;
    const seite=[1,-1].map(a=>[x+c*(dx*c-dz*q*a),z+c*(dx*q*a+dz*c)]).find(([u,v])=>open(u,v));
    if(seite){frei=seite;break}
   }
