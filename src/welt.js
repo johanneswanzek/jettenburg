@@ -209,8 +209,7 @@ function ground(){
   
   float path=smoothstep(.15,.83,texture2D(mask,vec2(.5,.36666667)+p/600.+(meadow.rg-.13)*.002).r+.55*(rock.r-.28));
   float plaza=1.-smoothstep(6.,10.,length(p-vec2(-41.,-21.))+meadow.g*3.);
-  vec2 street=p-vec2(-20.5,26.6);
-  float nearDoor=max(abs(dot(street,vec2(.858,-.514))-8.48),abs(dot(street,vec2(.514,.858)))*.21);
+  float nearDoor=vorplatz(p);
   float apron=1.-smoothstep(.8,2.45,nearDoor+meadow.g*.38);
   path=max(path,apron);plaza=max(plaza,apron*.93);
   float edge=min(length(p-vec2(-15.,-4.)),length(p-vec2(-15.,-20.)));
