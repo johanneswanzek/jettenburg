@@ -238,6 +238,7 @@ test('CI, Werkzeug und Claude-Konfiguration passen zusammen', () => {
   assert.doesNotMatch(ci, /^ +needs:/m, 'ci.yml: Mit needs legt GitHub Prüfungen erst später an, das Werkzeug meldet bis dahin „keine“ statt „laeuft“');
   assert.doesNotMatch(ci, /^[ -]+continue-on-error:/m, 'ci.yml: continue-on-error kann rote Tests verdecken');
   assert.match(ci, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/, 'auf main darf kein Lauf abgebrochen werden, sonst bleibt ein roter Stand unbemerkt');
+  assert.match(ci, /^  group: ci-\$\{\{ github\.event\.pull_request\.number \|\| github\.ref \}\}$/m, 'auf main wartet höchstens ein Lauf, sonst stauen sich die Prüfungen nach jeder Merge-Welle');
   assert.match(ci, /github\.event_name \}\}" != "pull_request"/, 'auf main laufen die Browser-Tests immer');
   assert.ok(lies('docs/ENTSCHEIDUNGEN.md').includes('\n' + konfig.entscheidungsMarke + '\n'), 'docs/ENTSCHEIDUNGEN.md: Marke für neue Einträge fehlt (entscheidungsMarke)');
   for (const pfad of konfig.risikoPfade) assert.ok(fs.existsSync(path.join(wurzel, pfad)), 'risikoPfade nennt ' + pfad + ', das es nicht gibt');
