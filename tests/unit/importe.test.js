@@ -32,7 +32,7 @@ test('zieht fehlende Importe und Exporte nach, auch in Dateien mit Windows-Zeile
 });
 
 test('meldet Tippfehler, überflüssige Importe und Zuweisungen an fremde Namen', t => {
-  const { wurzel } = probe(t, { 'a.js': 'let eins=1;const zwei=2;\nexport {eins,zwei};\n', 'b.js': "import {eins,fehlt,zwei} from './a.js';\neins=5;gibtesnicht();fehlt();if(typeof spaeter==='function')spaeter();\n" });
+  const { wurzel } = probe(t, { 'a.js': 'let eins=1;const zwei=2;\nexport {eins,zwei};\n', 'b.js': "import {eins,fehlt,zwei} from './a.js';\neins=5;gibtesnicht();fehlt();if(typeof gibtesnichtsicher==='function'||typeof spaeter==='function')spaeter();\n" });
   const { funde } = pruefe(wurzel);
   for (const wort of ['gibtesnicht gibt es nirgends', 'hat kein fehlt', 'Import zwei ist überflüssig', 'eins gehört ./a.js und lässt sich hier nicht setzen']) assert.ok(funde.some(f => f.includes(wort)), wort + ': ' + funde.join(' | '));
   assert.equal(funde.length, 4);

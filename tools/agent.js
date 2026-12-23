@@ -20,15 +20,16 @@ const HILFE = `Aufruf: node tools/agent.js <befehl> [--ki claude|chatgpt] [--rol
   lauf start --rolle umsetzung [--paket N]   (umsetzung) Den nächsten freien Vorgang beanspruchen, mit --paket genau diesen. Exit 3: kein Platz oder kein passendes Paket. Exit 4: Pause.
   lauf puls [--paket N] [--notiz T]  (beide) Herzschlag. Mindestens alle 20 Minuten (lauf start und lauf puls starten dafür eine Wache im Hintergrund). Umsetzung: nach dem Warten zuerst aufrufen, mit --paket auch in einem neuen Klon. Exit 3: Sperre oder Vorgang verloren. Exit 4: Pause.
   lauf ende [--notiz T]            (beide) Eigene Sperre, eigenen PR oder eigenen Vorgang freigeben. Die Leitung erfährt, was jetzt anzustoßen ist.
-  paket neu "Titel" --text T [--fuer claude|chatgpt] [--bereich B] [--prio 1-3] [--idee|--frage]   (leitung, mit --idee oder --frage beide) Arbeitspaket als Issue anlegen. Ohne --idee und --frage nur, wenn der Text dem Paket-Standard genügt (docs/PAKETVORLAGE.md). --frage: Frage an den Eigentümer.
-  paket ausarbeiten N --datei PFAD [--bereit]   (leitung) Text eines Pakets durch eine Fassung nach dem Paket-Standard ersetzen. Der Wortlaut des Eigentümers bleibt als Zitat erhalten. --bereit: aus idee wird bereit.
+  paket neu "Titel" --text T [--fuer claude|chatgpt] [--bereich B] [--vorhaben V] [--prio 1-3] [--idee|--frage]   (leitung, mit --idee oder --frage beide) Arbeitspaket als Issue anlegen. Ohne --idee und --frage nur, wenn der Text dem Paket-Standard samt Einstufung (Umfang, Wirkung, Modell, Risiko) genügt (docs/PAKETVORLAGE.md). Die Labels für Vorhaben, Modell und Risiko folgen aus der Einstufung. --frage: Frage an den Eigentümer.
+  paket ausarbeiten N --datei PFAD [--vorhaben V] [--bereit]   (leitung) Text eines Pakets durch eine Fassung nach dem Paket-Standard ersetzen. Der Wortlaut des Eigentümers bleibt als Zitat erhalten. --bereit: aus idee wird bereit.
   paket nehmen N                   (umsetzung) Wie lauf start --rolle umsetzung --paket N.
   paket abgeben N --grund T        (umsetzung) Paket zurück an die Leitung (Label unklar), der Vorgang ist frei.
-  pr anmelden N [--risiko hoch]    (umsetzung) PR kennzeichnen und zur Prüfung durch die Leitung von Claude anmelden. Der Vorgang wartet dann, der Platz ist frei für andere. Setzt risiko:hoch von selbst, wenn der PR CI, Merge-Regeln oder Auslieferung berührt.
+  pr anmelden N [--risiko hoch]    (umsetzung) PR kennzeichnen und zur Prüfung durch die Leitung von Claude anmelden. Der Vorgang wartet dann, der Platz ist frei für andere. Setzt risiko:hoch von selbst, wenn der PR Spielstand, CI, Regeln oder Auslieferung berührt. Nennt das Paket Risiko normal, gilt sonst die kurze Prüfung ohne Gegenlesung.
   pr urteil N --freigabe --stand SHA --text T   (leitung von claude) Freigabe nach eigener Prüfung. SHA: der Commit, den du geprüft hast.
   pr urteil N --aenderungen --text T            (leitung von claude) Mängel zurück an die Umsetzung (Label aenderungen, bis zur neuen Anmeldung).
-  pr gegenlesung N --stand SHA --text T   (beide) Befund der unabhängigen Gegenlesung am eigenen PR festhalten (Pflicht vor dem Merge).
-  pr mergen N [--warten]           (leitung von claude) PR mergen (Squash). Verlangt grünes CI, Freigabe und Gegenlesung für den aktuellen Stand. Keine Wartezeit (E-016). --warten: läuft das CI noch, bis zu 9 Minuten darauf warten (Zeitlimit des Aufrufs auf 10 Minuten setzen).
+  pr gegenlesung N --stand SHA --text T   (beide) Befund der unabhängigen Gegenlesung am eigenen PR festhalten (Pflicht vor dem Merge, außer bei kurzer Prüfung).
+  pr auffrischen N                 (leitung) Neuestes main in den Zweig des PRs mischen, wenn es ohne Konflikt geht. Freigabe und Gegenlesung bleiben gültig, das CI läuft neu.
+  pr mergen N [--warten]           (leitung von claude) PR mergen (Squash). Verlangt grünes CI und Freigabe für den aktuellen Stand, außer bei kurzer Prüfung auch die Gegenlesung. Keine Wartezeit (E-016). --warten: läuft das CI noch, bis zu 9 Minuten darauf warten (Zeitlimit des Aufrufs auf 10 Minuten setzen).
   notiz "Betreff" --text T [--zu N] [--an claude|chatgpt|alle]   (beide) Bericht als Kommentar: mit --zu am Issue oder PR N, sonst im Logbuch-Issue.
   entscheidung "Titel" --text T    (leitung) Eintrag in docs/ENTSCHEIDUNGEN.md (eigener kleiner PR, sofort auf main).
   einrichten                       (beide) Labels und Status-Issues je KI und Rolle anlegen (einmalig, wiederholbar).
@@ -340,7 +341,9 @@ async function umsetzungStart(ki, wunsch) {
       continue;
     }
     // Auch wer den PR eines Pakets übernimmt, hält das Paket. Das Label nach dem Gewinn setzen: Ein Unterlegener kann es eben abgenommen haben.
-    if (paket) { await labelDazu(nummer, ['ki:' + ki, 'in-arbeit']); await labelWeg(nummer, 'bereit'); }
+    // Was die Leitung nie freigegeben hat, bleibt als idee erkennbar: Daran sieht die Anmeldung, dass sein Risiko nicht eingestuft ist.
+    const freigegeben = paket?.labels.some(l => ['bereit', 'in-arbeit'].includes(l));
+    if (paket) { await labelDazu(nummer, ['ki:' + ki, 'in-arbeit', ...(freigegeben ? [] : ['idee'])]); await labelWeg(nummer, 'bereit'); }
     // Verwaiste Ansprüche am selben Vorgang oder am selben PR beenden, auch einen eigenen aus einem abgebrochenen Start. Wacht der frühere Umsetzer doch noch auf, sieht er: nicht mehr meiner.
     const zuvor = frisch.filter(u => u.kommentar !== a.kommentar && u.zustand !== 'frei' && (u.nummer === nummer || (pr && L.prZu(u, [pr])))), alte = zuvor.filter(u => u.lauf !== lauf);
     for (const u of zuvor) await still(() => schreibeAnspruch({ ...u, zustand: 'frei', notiz: 'Übernommen von ' + lauf }));
@@ -581,6 +584,8 @@ async function sammleBeitraege(offene, ausfall = null) {
   return { beitraege, luecken, offeneLuecke };
 }
 
+// Eine Umbenennung zählt als neue und als gelöschte Datei.
+const geaendert = dateien => dateien.flatMap(d => [{ name: d.filename, entfernt: d.status === 'removed' }, ...(d.previous_filename ? [{ name: d.previous_filename, entfernt: true }] : [])]);
 async function sammleLage() {
   const jetzt = Date.now(), seit = zeit => (jetzt - Date.parse(zeit)) / 3600000, eigner = konfig.eigentuemer;
   // Bricht die Liste ab, bleiben die gelesenen Seiten. Der Grund steht dabei: Ein fehlender Zugang sähe sonst aus wie eine Störung.
@@ -619,12 +624,16 @@ async function sammleLage() {
       const { pr, laeufe, wartet, dateien } = zuPr.get(e.number), rot = laeufe.filter(c => konfig.ciPruefungen.includes(c.name) && c.completed_at).map(c => c.completed_at).sort().pop();
       basis.extern = fremderPr(pr);
       const kommentare = beitraege.filter(b => b.nummer === e.number).sort((a, b) => Date.parse(a.zeit) - Date.parse(b.zeit)).map(b => ({ user: { login: b.login }, body: b.text }));
-      const { review, gegenlesung } = L.leseUrteile(kommentare, konfig.pruefer, eigner);
+      const urteile = L.leseUrteile(kommentare, konfig.pruefer, eigner), { review, gegenlesung } = urteile;
+      const pakete = L.schliesst(pr.body).map(n => offene.find(i => i.number === n && !i.pull_request) || null);
+      const kurz = L.kurzGeprueft(labels, L.pruefungsart({ pakete, regeln: L.beruehrtRegeln(geaendert(dateien), konfig) }, konfig));
+      const frueher = !basis.extern && !pr.draft && labels.some(l => l.startsWith('review:')) ? eingemischt(pr.head.sha, urteile) : [];
+      const gilt = sha => !!sha && (pr.head.sha.startsWith(sha) || frueher.includes(sha));
       lage.prs.push({
         ...basis, ki: basis.extern ? null : L.kiVon(labels, pr.head.ref, konfig), zweig: pr.head.ref, entwurf: pr.draft, ci: L.ciUrteil(laeufe, konfig.ciPruefungen),
-        reviewSeitStunden: wartet, rotSeitStunden: rot ? seit(rot) : null, freigegeben: review?.art === 'freigabe' && !!review.sha && pr.head.sha.startsWith(review.sha), gegengelesen: !!gegenlesung?.sha && pr.head.sha.startsWith(gegenlesung.sha), mergebar: pr.mergeable_state,
+        reviewSeitStunden: wartet, rotSeitStunden: rot ? seit(rot) : null, freigegeben: review?.art === 'freigabe' && gilt(review.sha), kurz, gegengelesen: kurz ? null : gilt(gegenlesung?.sha), mergebar: pr.mergeable_state,
         module: L.moduleAus(dateien.map(d => d.filename), konfig),
-        schliesst: [...(pr.body || '').matchAll(/(?:closes|fixes|resolves|schlie(?:ß|ss)t)\s+#(\d+)/gi)].map(m => Number(m[1])),
+        schliesst: L.schliesst(pr.body),
         wartetAufAntwort: g.eigentuemerWartet
       });
     } else {
@@ -757,18 +766,21 @@ async function lagebild(ki, r) {
 // ---------- Arbeitspakete ----------
 // Maßgeblich ist der im Paket genannte Commit. Kennt ihn dieser Klon nicht, zählt der Arbeitsbaum.
 const gibtEs = (datei, commit) => commit && git('rev-parse', '--verify', '--quiet', commit + '^{commit}') ? !!git('cat-file', '-t', commit + ':' + datei) : fs.existsSync(path.join(WURZEL, datei));
-const reife = inhalt => L.paketReife(inhalt, konfig, gibtEs);
+const reife = (inhalt, begonnen) => L.paketReife(inhalt, konfig, gibtEs, begonnen);
 async function paketNeu(titel) {
-  if (!titel) ende(1, 'Titel fehlt: paket neu "Titel" --text "…" [--fuer claude|chatgpt] [--bereich technik] [--prio 2] [--idee|--frage]');
+  if (!titel) ende(1, 'Titel fehlt: paket neu "Titel" --text "…" [--fuer claude|chatgpt] [--bereich technik] [--vorhaben musterszene] [--prio 2] [--idee|--frage]');
   const ki = ich(), labels = opt.frage ? ['frage-an-eigentuemer'] : [opt.idee ? 'idee' : 'bereit', 'prio:' + (['1', '2', '3'].includes(String(opt.prio)) ? opt.prio : 2)];
   // Vorschläge von ChatGPT richten sich an Claude (E-017).
   const fuer = opt.fuer || (opt.idee && ki !== konfig.pruefer ? konfig.pruefer : null);
   if (fuer && fuer !== 'frei') labels.push('ki:' + fuer);
   for (const bereich of String(typeof opt.bereich === 'string' ? opt.bereich : '').split(',').filter(Boolean)) labels.push('bereich:' + bereich);
+  const inhalt = text();
+  // Die Einstufung im Text geht vor. --vorhaben braucht nur eine Idee, die noch keine hat.
+  const ausText = opt.frage ? [] : L.einstufungLabels(inhalt, konfig);
+  labels.push(...ausText, ...(typeof opt.vorhaben === 'string' && !ausText.some(l => l.startsWith('vorhaben:')) ? ['vorhaben:' + opt.vorhaben] : []));
   const unbekannt = labels.filter(l => !konfig.labels.some(([name]) => name === l));
   if (unbekannt.length) ende(1, 'Unbekannte Labels: ' + unbekannt.join(', ') + '. Erlaubt: siehe labels in tools/agent.config.json.');
   // Ein bereites Paket muss ohne Rückfrage umsetzbar sein. Die Prüfung steht vor jedem Aufruf von GitHub: Bei Lücken entsteht nichts.
-  const inhalt = text();
   if (!opt.idee && !opt.frage) {
     const luecken = [...L.paketLuecken(inhalt, konfig), ...reife(inhalt)];
     if (luecken.length) ende(1, 'Kein Paket angelegt. Der Text genügt dem Paket-Standard nicht:\n' + liste(luecken) +
@@ -790,13 +802,15 @@ async function paketNehmen(nummer) {
 }
 // Ersetzt den Text eines Pakets durch eine ausgearbeitete Fassung. Was der Eigentümer geschrieben hat, bleibt als Zitat stehen.
 async function paketAusarbeiten(nummer) {
-  if (!nummer) ende(1, 'Nummer fehlt: paket ausarbeiten N --datei paket.md [--bereit]');
+  if (!nummer) ende(1, 'Nummer fehlt: paket ausarbeiten N --datei paket.md [--vorhaben V] [--bereit]');
+  const vorhaben = typeof opt.vorhaben === 'string' ? 'vorhaben:' + opt.vorhaben : null;
+  if (vorhaben && !konfig.labels.some(([name]) => name === vorhaben)) ende(1, 'Unbekanntes Label: ' + vorhaben + '. Erlaubt: siehe labels in tools/agent.config.json.');
   const ki = ich(), issue = await api('GET', R + '/issues/' + nummer);
   if (issue.state !== 'open') ende(1, '#' + nummer + ' ist geschlossen.');
   if (issue.pull_request) ende(1, '#' + nummer + ' ist ein Pull Request, kein Paket.');
   if (issue.user.login !== konfig.eigentuemer) ende(1, '#' + nummer + ' stammt von einem fremden Konto. Solche Issues werden nicht überschrieben. Bei Bedarf ein eigenes Paket anlegen und darauf verweisen.');
   // Reif sein muss der Text, sobald ihn ein Umsetzer bekommen kann oder schon hat.
-  const neu = text(), luecken = [...L.paketLuecken(neu, konfig), ...(opt.bereit || labelNamen(issue).some(l => ['bereit', 'in-arbeit'].includes(l)) ? reife(neu) : [])];
+  const neu = text(), luecken = [...L.paketLuecken(neu, konfig), ...(opt.bereit || labelNamen(issue).some(l => ['bereit', 'in-arbeit'].includes(l)) ? reife(neu, labelNamen(issue).includes('in-arbeit') && !L.einstufung(issue.body, konfig)) : [])];
   if (luecken.length) ende(1, 'Nichts geändert. Der neue Text genügt dem Paket-Standard nicht:\n' + liste(luecken) + '\nVorlage und Maßstab: docs/PAKETVORLAGE.md.');
   // Mitgelieferte Zitate sind nicht die Arbeit der Ausarbeitung. Ohne sie muss der Text ebenso genügen.
   const eigene = L.paketLuecken(L.ohneWortlaut(neu), konfig);
@@ -807,6 +821,8 @@ async function paketAusarbeiten(nummer) {
     ende(1, 'Nichts geändert. Der Wortlaut des Eigentümers wäre im neuen Text nicht als eigener Abschnitt lesbar. Wahrscheinlich ist darin ein Codeblock (``` oder ~~~) nicht geschlossen.');
   await api('PATCH', R + '/issues/' + nummer, { body });
   if (ergebnis.eigentuemer) await labelDazu(nummer, ['eigentuemer']);
+  const ausText = L.einstufungLabels(neu, konfig), neue = ausText.length ? ausText : vorhaben ? [vorhaben] : [], alte = ausText.length ? L.EINSTUFUNGS_LABEL : /^vorhaben:/;
+  if (neue.length) { for (const l of labelNamen(issue).filter(l => alte.test(l) && !neue.includes(l))) await labelWeg(nummer, l); await labelDazu(nummer, neue); }
   if (opt.bereit) { for (const l of ['idee', 'unklar']) if (issue.labels.some(e => e.name === l)) await labelWeg(nummer, l); await labelDazu(nummer, ['bereit']); }
   await kommentiere(nummer, 'Ausgearbeitet nach Paket-Standard (docs/PAKETVORLAGE.md).', ki);
   console.log('#' + nummer + ' ausgearbeitet.' + (ergebnis.eigentuemer ? ' Der Wortlaut des Eigentümers steht als Zitat im Text.' : ''));
@@ -825,17 +841,23 @@ async function paketAbgeben(nummer) {
 }
 
 // ---------- Pull Requests ----------
+// Geprüfte Stände, auf die seither nur main ohne Konflikt kam. Im Attrappenmodus gibt es keinen Git-Zugriff auf origin.
+const eingemischt = (kopf, { review, gegenlesung }) => attrappe ? [] : [...new Set([review?.sha, gegenlesung?.sha])]
+  .filter(sha => sha && !kopf.startsWith(sha) && G.nurEingemischt({ wurzel: WURZEL, hauptzweig: konfig.hauptzweig, von: sha, kopf }));
 async function liesPr(nummer, ki) {
   const pr = await api('GET', R + '/pulls/' + nummer), labels = pr.labels.map(l => l.name), extern = fremderPr(pr), laeufe = await checkRuns(pr.head.sha);
-  const dateien = (await alle(R + '/pulls/' + nummer + '/files')).flatMap(d => [{ name: d.filename, entfernt: d.status === 'removed' }, ...(d.previous_filename ? [{ name: d.previous_filename, entfernt: true }] : [])]);
+  const dateien = geaendert(await alle(R + '/pulls/' + nummer + '/files')), regeln = L.beruehrtRegeln(dateien, konfig);
+  // Das Risiko steht im Paket und wird jedes Mal neu gelesen, auch vor dem Merge. Riskante Pfade stufen den PR in jedem Fall hoch.
+  const pakete = await Promise.all([...new Set(L.schliesst(pr.body))].map(n => still(() => api('GET', R + '/issues/' + n))));
+  const paketHoch = pakete.some(i => i && (i.labels.some(l => l.name === 'risiko:hoch') || L.einstufungLabels(i.body, konfig).includes('risiko:hoch')));
   const kommentare = await alle(R + '/issues/' + nummer + '/comments');
   // Hat der Eigentümer hier etwas geschrieben, das noch keine KI beantwortet hat? Dann wird nicht gemergt.
-  const beitraege = kommentare.map(k => ({ nummer, zeit: k.created_at, login: k.user.login, text: k.body }));
+  const urteile = L.leseUrteile(kommentare, ki, konfig.eigentuemer), beitraege = kommentare.map(k => ({ nummer, zeit: k.created_at, login: k.user.login, text: k.body }));
   for (const k of await alle(R + '/pulls/' + nummer + '/comments')) beitraege.push({ nummer, zeit: k.created_at, login: k.user.login, text: k.body });
   for (const r of await alle(R + '/pulls/' + nummer + '/reviews')) if (r.body || r.state === 'CHANGES_REQUESTED') beitraege.push({ nummer, zeit: r.submitted_at, login: r.user.login, text: r.body || 'Änderungen verlangt' });
   return {
     pr, labels, extern, ki: extern ? null : L.kiVon(labels, pr.head.ref, konfig), ci: L.ciUrteil(laeufe, konfig.ciPruefungen),
-    regeln: L.beruehrtRegeln(dateien, konfig), urteile: L.leseUrteile(kommentare, ki, konfig.eigentuemer),
+    regeln, paketHoch, art: L.pruefungsart({ pakete, regeln }, konfig), urteile, eingemischt: eingemischt(pr.head.sha, urteile),
     eigentuemerWartet: !!L.gespraeche(beitraege, konfig.eigentuemer).get(nummer)?.eigentuemerWartet
   };
 }
@@ -854,24 +876,28 @@ function warneBaum(pr) {
   if (warnung) console.error('WARNUNG: ' + warnung);
 }
 async function prAnmelden(nummer) {
-  const ki = ich(), pruefer = L.prueferVon(ki, konfig), { pr, labels, extern, regeln, ki: bisher } = await liesPr(nummer, ki);
+  const ki = ich(), pruefer = L.prueferVon(ki, konfig), { pr, labels, extern, regeln, paketHoch, art: artLautPaket, ki: bisher } = await liesPr(nummer, ki);
   if (extern) ende(1, 'PR #' + nummer + ' kommt nicht aus diesem Repo oder nicht vom Konto des Eigentümers. Nicht anmelden, nur lesen.');
   if (pr.state !== 'open') ende(1, 'PR #' + nummer + ' ist nicht offen.');
   if (pr.draft) ende(1, 'PR #' + nummer + ' ist noch ein Entwurf. Die Leitung sieht ihn so nicht. Erst als bereit markieren, dann anmelden.');
   // Anmelden darf nur, wem der PR gehört. Sonst machte sich eine KI zur Autorin eines fremden PRs und die Gegenlesung entfiele oder käme von der falschen Seite.
   if (bisher !== ki && (bisher || labels.some(l => l.startsWith('ki:'))))
     ende(1, 'PR #' + nummer + ' gehört ' + (bisher ? konfig.kis[bisher].name : 'laut Labels beiden KIs') + ' (Label oder Zweigname). Nur die Autorin meldet an. Fremde PRs bekommen ein Urteil: pr urteil.');
+  if (labels.includes('blockiert')) ende(1, 'PR #' + nummer + ' wird zurückgehalten (Label blockiert). Der Grund steht im PR. Erst wenn das Label weg ist, anmelden.');
+  const hoch = opt.risiko === 'hoch' || regeln || paketHoch, art = hoch || labels.includes('risiko:hoch') ? 'voll' : artLautPaket;
+  if (art === 'voll' && labels.includes('pruefung:kurz')) await labelWeg(nummer, 'pruefung:kurz');
   // Erst abnehmen, dann setzen: So entsteht ein neues Ereignis, und das Lagebild zählt die Zeit ab dieser Anmeldung.
   for (const label of labels.filter(l => l.startsWith('review:'))) await labelWeg(nummer, label);
-  await labelDazu(nummer, ['ki:' + ki, 'review:' + pruefer, ...(opt.risiko === 'hoch' || regeln ? ['risiko:hoch'] : [])]);
+  await labelDazu(nummer, ['ki:' + ki, 'review:' + pruefer, ...(hoch ? ['risiko:hoch'] : []), ...(art === 'kurz' ? ['pruefung:kurz'] : [])]);
   await labelWeg(nummer, 'aenderungen');
   warneBaum(pr);
   // Ab jetzt wartet der Umsetzer in derselben Sitzung auf das Urteil. Sein Platz zum Bauen ist frei.
   const vorgang = liesMarke()?.rolle === 'umsetzung' ? liesMarke().vorgang : null;
   const wartet = vorgang ? await aendereAnspruch(ki, meinLauf(true), vorgang, { zustand: 'wartet', pr: nummer, notiz: 'PR #' + nummer + ' liegt bei der Leitung' }).catch(fehler => { if (fehler instanceof Abbruch) throw fehler; console.error('WARNUNG: ' + fehler.message); return null; }) : null;
   console.log('PR #' + nummer + ' angemeldet. Die Leitung von ' + konfig.kis[pruefer].name + ' prüft und mergt ihn ohne Wartezeit (E-016).' +
-    (regeln ? ' risiko:hoch gesetzt: Der PR berührt CI, Regeln oder Auslieferung oder löscht Tests.' : '') +
-    (ki === pruefer ? ' Fehlt die Gegenlesung für diesen Stand noch, jetzt nachholen (pr gegenlesung). Danach ' + await prueferHinweis() : ''));
+    (regeln ? ' risiko:hoch gesetzt: Der PR berührt Spielstand, CI, Regeln oder Auslieferung oder löscht Tests.' : '') +
+    (art === 'kurz' ? ' Kurze Prüfung: Risiko normal, keine Gegenlesung nötig.' : ' Volle Prüfung.') +
+    (ki === pruefer ? (art === 'kurz' ? ' Jetzt ' : ' Fehlt die Gegenlesung für diesen Stand noch, jetzt nachholen (pr gegenlesung). Danach ') + await prueferHinweis() : ''));
   if (wartet) console.log('Dein Vorgang #' + wartet.nummer + ' wartet jetzt auf das Urteil. Bleib in dieser Sitzung zuständig bis zum Merge, beende aber nach Anstoß und Wecker sofort den Zug samt eigenen Hintergrundprozessen: Eine laufende Sitzung nimmt anderen den Platz. ' + await anstossHinweis(ki));
 }
 // Mit dem Urteil „Änderungen“ oder dem Merge ist die Prüfung vorbei. Der PR wird sofort frei: Eine schnelle neue Anmeldung fände sonst keinen Prüfer.
@@ -910,6 +936,19 @@ async function prGegenlesung(nummer) {
   warneBaum(pr);
   console.log('Gegenlesung an PR #' + nummer + ' festgehalten. Sie gilt für den Stand ' + pr.head.sha.slice(0, 10) + '.');
 }
+// Das Einmischen von main ist keine Änderung am Paket. Die Leitung darf es, damit ein geprüfter PR nicht für jeden fremden Merge zurückgeht.
+async function prAuffrischen(nummer) {
+  const ki = ich(), { pr, extern, ki: autor } = await liesPr(nummer, ki);
+  if (await pauseIssue()) ende(4, 'PAUSE: Es wird nichts eingemischt.');
+  if (extern || !autor) ende(1, 'PR #' + nummer + ' ist keiner KI zugeordnet oder kommt von außen.');
+  if (pr.state !== 'open' || pr.draft) ende(1, 'PR #' + nummer + ' ist nicht offen oder noch ein Entwurf.');
+  if (pr.mergeable_state === 'dirty') ende(1, 'PR #' + nummer + ' hat einen Konflikt mit main. Zurückgeben: pr urteil ' + nummer + ' --aenderungen --text "…".');
+  try { await api('PUT', R + '/pulls/' + nummer + '/update-branch', { expected_head_sha: pr.head.sha }); } catch (fehler) {
+    if (fehler.status !== 403) throw fehler;
+    ende(1, 'Der Zugang dieser Sitzung darf keine Zweige schreiben. Zurückgeben, damit der Umsetzer main einmischt: pr urteil ' + nummer + ' --aenderungen --text "…". Die Gegenlesung gilt danach weiter, wenn es keinen Konflikt gab, die Freigabe ist neu zu erteilen.');
+  }
+  console.log('main ist in PR #' + nummer + ' eingemischt. Freigabe und Gegenlesung gelten weiter, das CI läuft neu. Danach: pr mergen ' + nummer + ' --warten');
+}
 async function prMergen(nummer) {
   const ki = ich();
   const lies = async () => {
@@ -918,9 +957,9 @@ async function prMergen(nummer) {
     if (p.pr.state !== 'open') ende(1, 'PR #' + nummer + ' ist nicht offen.');
     return p;
   };
-  const urteile = p => L.mergeUrteil({ ich: ki, autor: p.ki, extern: p.extern, entwurf: p.pr.draft, labels: p.labels, ci: p.ci, sha: p.pr.head.sha, eigentuemerWartet: p.eigentuemerWartet, ...p.urteile }, konfig);
+  const urteile = p => L.mergeUrteil({ ich: ki, autor: p.ki, extern: p.extern, entwurf: p.pr.draft, labels: p.labels, ci: p.ci, sha: p.pr.head.sha, eigentuemerWartet: p.eigentuemerWartet, art: p.art, eingemischt: p.eingemischt, ...p.urteile }, konfig);
   const vorher = await lies();
-  if (vorher.regeln && !vorher.labels.includes('risiko:hoch')) await still(() => labelDazu(nummer, ['risiko:hoch']));
+  if ((vorher.regeln || vorher.paketHoch) && !vorher.labels.includes('risiko:hoch')) await still(() => labelDazu(nummer, ['risiko:hoch']));
   // Gewartet wird nur, wenn allein das laufende CI den Merge aufhält.
   if (opt.warten && vorher.ci === 'laeuft' && urteile({ ...vorher, ci: 'gruen' }).erlaubt)
     for (const bis = Date.now() + 9 * 60000; await still(() => ciStand(vorher.pr.head.sha)) === 'laeuft' && Date.now() < bis;) await warte(attrappe ? 50 : 20000);
@@ -1017,7 +1056,7 @@ const befehle = {
   lagebild: () => lagebild(ich(), rolle()),
   'lauf start': laufStart, 'lauf puls': laufPuls, 'lauf ende': laufEnde, 'lauf wache': laufWache,
   'paket neu': () => paketNeu(worte[2]), 'paket ausarbeiten': () => paketAusarbeiten(Number(worte[2])), 'paket nehmen': () => paketNehmen(Number(worte[2])), 'paket abgeben': () => paketAbgeben(Number(worte[2])),
-  'pr anmelden': () => prAnmelden(Number(worte[2])), 'pr urteil': () => prUrteil(Number(worte[2])), 'pr gegenlesung': () => prGegenlesung(Number(worte[2])), 'pr mergen': () => prMergen(Number(worte[2])),
+  'pr anmelden': () => prAnmelden(Number(worte[2])), 'pr urteil': () => prUrteil(Number(worte[2])), 'pr gegenlesung': () => prGegenlesung(Number(worte[2])), 'pr mergen': () => prMergen(Number(worte[2])), 'pr auffrischen': () => prAuffrischen(Number(worte[2])),
   notiz: () => notiz(worte[1]), entscheidung: () => entscheidung(worte[1]), einrichten
 };
 async function haupt() {
@@ -1026,8 +1065,8 @@ async function haupt() {
   if (!befehl) ende(worte.length ? 1 : 0, HILFE);
   // Jeder Befehl nur in seiner Rolle (Regel in befehlErlaubt). Nur der Puls aus dem Hook prüft nichts: Er darf die Arbeit nie stören.
   if (!(befehlName === 'lauf puls' && opt.auto)) { const grund = L.befehlErlaubt(befehlName, rolle(), opt); if (grund) ende(1, grund); }
-  // Wer gerade umsetzt, gibt nicht frei und mergt nicht, auch nicht mit --rolle leitung. Sonst prüfte die Umsetzung ihre eigene Arbeit (E-016).
-  if (['pr urteil', 'pr mergen'].includes(befehlName) && (process.env.JETTENBURG_ROLLE === 'umsetzung' || L.rolleVon({ marke: liesMarke(), sitzung: sitzungsKennung(), rollen: konfig.rollen, jetzt: Date.now(), minuten: konfig.sperreMinuten }) === 'umsetzung'))
+  // Wer gerade umsetzt, gibt nicht frei, mergt nicht und ändert nicht die Einstufung seines Pakets, auch nicht mit --rolle leitung. Sonst prüfte die Umsetzung ihre eigene Arbeit (E-016).
+  if ((['pr urteil', 'pr mergen', 'pr auffrischen', 'paket ausarbeiten'].includes(befehlName) || (befehlName === 'paket neu' && !opt.idee && !opt.frage)) && (process.env.JETTENBURG_ROLLE === 'umsetzung' || L.rolleVon({ marke: liesMarke(), sitzung: sitzungsKennung(), rollen: konfig.rollen, jetzt: Date.now(), minuten: konfig.sperreMinuten }) === 'umsetzung'))
     ende(1, '`' + befehlName + '` ist in einem Lauf der Umsetzung gesperrt, auch mit --rolle leitung. Das macht die Leitung in einem eigenen Lauf mit frischem Kontext.');
   // Der Leitstand des Eigentümers erfährt von jedem gelungenen Befehl (tools/dashboard.js). Abgekoppelt: Er hält nichts auf, und ein Fehler dort bleibt dort.
   if (!attrappe && process.env.CLAUDE_CODE_REMOTE_SESSION_ID && befehlName !== 'lauf wache' && !opt.auto) process.on('exit', code => {
