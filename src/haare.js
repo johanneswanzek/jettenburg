@@ -37,7 +37,7 @@ const haarkarte=(()=>{
  const deckung=g.getImageData(0,0,n,n).data,ton=new Float32Array(n),daten=new Uint8Array(n*n*4);
  for(let x=0;x<n;x++)ton[x]=.62+.38*wurf();
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-  const i=(y*n+x)*4,w=ton[(x+Math.round(3*sin(y*.05)))&255]*(x<192?.35+.65*helle[x]:.9);
+  const i=(y*n+x)*4,w=ton[(x+Math.round(3*sin(y*.05)))&255]*(x<192?.55+.45*helle[x]:.9);
   daten[i]=daten[i+1]=daten[i+2]=255*clamp(w*1.05,0,1);daten[i+3]=x>=192?255:deckung[i]
  }
  const t=new T.DataTexture(daten,n,n);t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;
@@ -211,7 +211,7 @@ function frisur(kopf,stil){
   // Am Ansatz dichter, dort sieht man zwischen die Strähnen.
   return 1+3*weichstufe(16,3,haaransatz(x,y,z,stil.ansatz))+(gescheitelt?2.5*weichstufe(38,8,Math.abs(x))*weichstufe(70,95,y):0)
  };
- const zahl=Math.round({kolbe:stil.hut?430:620,kranz:300,zurück:420,krone:760,zoepfe:760,knoten:760}[art]*(small?.55:1)),weit=small?1.45:1;
+ const zahl=Math.round({kolbe:stil.hut?600:820,kranz:400,zurück:560,krone:980,zoepfe:980,knoten:980}[art]*(small?.55:1)),weit=small?1.45:1;
  for(const {p,n,q} of wurzeln(kopf,zahl,dichte,wurf)){
   const lage=wurf(),fein=(gescheitelt?1:.6*weichstufe(0,20,q.z))*weichstufe(20,5,haaransatz(q.x,q.y,q.z,stil.ansatz)),luft=(verdeckt?.7+1.3*lage:gescheitelt?1+3*lage:(stil.hut&&q.y>34?1.2:2)+(stil.hut?4:6.5)*lage)*mm;
   const weg=[],aus=[],d=V(),fluss=V(),aussen=V(),a=p.clone(),phase=wurf()*tau,eigen=.86+.28*wurf(),seite=Math.sign(p.x+(wurf()-.5)*.002)||1;
@@ -244,7 +244,7 @@ function frisur(kopf,stil){
   }
   if(weg.length<3)continue;
   const g=(stil.grau||0)*wurf(),h=.72+.56*wurf(),f=stil.farbe.map((w,m)=>(w+(grau[m]-w)*g)*h),dunkel=(gescheitelt?.75:.55)+(gescheitelt?.25:.45)*lage;
-  const w=(offen?7.5:6)*(1-.55*fein)*mm*weit*(.75+.5*wurf());
+  const w=(offen?5.4:4.6)*(1-.55*fein)*mm*weit*(.75+.5*wurf());
   netz.band(weg,aus,t=>w*T.MathUtils.lerp(gescheitelt?.75-.67*fein:.22-.14*fein,1,weichstufe(0,.35,t))*(1-.7*weichstufe(.5,1,t)),t=>f.map(c=>1.5*c*dunkel*((gescheitelt?.9:.6)+(gescheitelt?.1:.4)*weichstufe(0,.3,t))*(1+.18*weichstufe(.5,1,t))),Math.floor(wurf()*3))
  }
  const nachAussen=p=>V().subVectors(p,form.mitte).normalize(),heller=stil.farbe.map(w=>w*1.12);
@@ -294,7 +294,7 @@ function gesichtshaar(kopf,stil,mimik){
  for(const w of wurzeln(kopf,Math.round(560*(stil.dichte||1)*(small?.6:1)),braue,wurf)){
   const u=Math.abs(w.q.x),s=Math.sign(w.q.x),hoch=clamp(.95-(u-11)/32,-.35,.95)-.12*(w.q.y-18);
   const r=V(s*(.4+.55*weichstufe(11,22,u))+.24*(wurf()-.5),hoch+.3*(wurf()-.5),0);r.addScaledVector(w.n,-r.dot(w.n)).normalize().addScaledVector(w.n,.16).normalize();
-  haar(w.p,r,w.n,(5+3.6*wurf())*mm,(.2+.14*wurf())*mm*(small?1.5:1),faerbe(stil.braue),w,w.n.clone().multiplyScalar(-.13))
+  haar(w.p,r,w.n,(5+3.6*wurf())*mm,(.34+.2*wurf())*mm*(small?1.3:1),faerbe(stil.braue).map((c,m)=>c*1.25+[.03,.016,.01][m]),w,w.n.clone().multiplyScalar(-.13))
  }
  // Wimpern sitzen auf der Lidkante, oben lang und geschwungen. Beim Lidschlag kippen sie mit nach unten.
  const dunkel=stil.braue.map(w=>w*.35+.004);
@@ -310,7 +310,7 @@ function gesichtshaar(kopf,stil,mimik){
   }
  });
  if(stil.bart){
-  const lang=stil.bart==='lang',spitz=stil.bart==='spitz',n=Math.round((lang?900:spitz?520:1500)*(small?.55:1));
+  const lang=stil.bart==='lang',spitz=stil.bart==='spitz',n=Math.round((lang?900:spitz?700:2300)*(small?.55:1));
   for(const w of wurzeln(kopf,n,bartfeld(stil.bart),wurf)){
    const u=Math.abs(w.q.x),s=Math.sign(w.q.x),lippe=u<36&&w.q.z>40&&w.q.y>-68-.35*u,wange=weichstufe(34,66,u);
    const l=(lippe?(lang?26:11)*(.75+.5*wurf()):lang?(54+58*wurf())*(1-.62*wange):spitz?17+27*wurf()*weichstufe(20,2,u):(13+9*wurf())*(1-.35*wange))*mm;
@@ -322,7 +322,7 @@ function gesichtshaar(kopf,stil,mimik){
     // Der Schnurrbart endet an der Oberlippe.
     if(lippe&&!lang&&u<27)a.y=Math.max(a.y,w.p.y-Math.max(.4,w.q.y+63.5-.12*u)*mm)
    }
-   const ton=faerbe(stil.bartfarbe,(stil.grau||0)*.6),tief=.88+.22*wurf(),breit=(lippe?2.6:lang?4.6:2.7)*mm*(small?1.4:1)*(.75+.5*wurf());
+   const ton=faerbe(stil.bartfarbe,(stil.grau||0)*.6),tief=.88+.22*wurf(),breit=(lippe?2.6:lang?4.6:2)*mm*(small?1.6:1)*(.75+.5*wurf());
    netz.band(weg,aus,t=>breit*(.3+.7*weichstufe(0,.4,t))*(1-.85*weichstufe(.25,1,t)),t=>ton.map(c=>1.5*c*tief*(.92+.12*t)),Math.floor(wurf()*3),w,.4)
   }
  }

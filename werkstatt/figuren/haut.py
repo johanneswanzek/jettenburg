@@ -180,6 +180,10 @@ def male(name, flaeche, ort, ring, lidring, kopfhaut):
     # Schatten unter dem Kiefer und hinter den Wangen. Er ist gemalt, weil Schattenkarte und Kontaktabsenkung dort zu grob sind.
     kehle = stufe(-88, -122, y + .10 * u) * (1 - .45 * stufe(-140, -190, y)) + .45 * stufe(62, 78, u) * stufe(30, 0, z) * stufe(10, -30, y)
     farbe *= np.exp(-np.clip(kehle, 0, 1)[..., None] * np.array([.50, .68, .74], np.float32))
+    # Ebenso der weiche Schatten unter Hut, Haube und Tuch.
+    if name not in ("lene", "maedchen", "bub", "jodok"):
+        krempe = np.clip(stufe(20, 52, y) * stufe(0, 30, z) + .5 * stufe(46, 66, u) * stufe(-10, 25, y), 0, 1)
+        farbe *= np.exp(-krempe[..., None] * np.array([.55, .70, .76], np.float32))
 
     # Lippen
     # Grundton nach dem Alter, dazu senkrechte Risse
