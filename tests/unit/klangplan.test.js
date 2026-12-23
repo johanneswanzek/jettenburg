@@ -48,7 +48,7 @@ test('beim Wechsel sinkt die Lautstärke nie auf null und springt nie', () => {
 
 test('kein Wechsel mitten im Gespräch und nie mehr als zwei Stücke zugleich', () => {
   const m = K.neueMusik();
-  const bilder = laufe(m, 0, 120, t => ({ ort: t < 20 ? 'feld' : ['kirche', 'burg', 'markt'][Math.floor(t / 4) % 3], spricht: t < 50 }));
+  const bilder = laufe(m, 0, 120, t => ({ ort: t < 20 ? 'feld' : ['kirche', 'burg', 'markt'][Math.floor(t / 4) % 3], spricht: t > 5 && t < 50 }));
   assert.ok(bilder.filter(b => b.t < 50).every(b => b.stueck === 'Haerten'));
   assert.ok(bilder.every(b => Object.keys(b.anteile).length <= 2));
 });

@@ -7,6 +7,17 @@ const { MUSIK, KLANGQUELLEN } = require('../../src/klangplan.js');
 
 const STUECK = new RegExp('/assets/audio/(' + Object.keys(MUSIK).join('|') + ')\\.mp3$');
 const musik = spiel => spiel.page.evaluate(() => jettenburg.musik());
+// Springt an einen Ort und rückt die Spielzeit in Schritten vor. Jeder Schritt bekommt ein Bild, denn die Musikregie läuft einmal je Bild.
+const verweile = (spiel, ort, schritte, sekunden) => spiel.page.evaluate(async ([o, n, s]) => {
+  jettenburg.versetze(o);
+  const verlauf = [];
+  for (let i = 0; i < n; i++) {
+    jettenburg.spule(s);
+    await new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f)));
+    verlauf.push(jettenburg.musik());
+  }
+  return verlauf;
+}, [ort, schritte, sekunden]);
 const warteAufStueck = (spiel, stueck) => spiel.page.waitForFunction(s => {
   const m = jettenburg.musik(), spur = m.spuren.find(p => p.stueck === s);
   document.getElementById('questScroll')?.remove();
@@ -22,12 +33,10 @@ test('ein Rundgang durch fünf Orte wechselt die Musik von selbst', async () => 
     await spiel.betreten();
     await warteAufStueck(spiel, 'Laute');
     assert.deepEqual([...new Set(geladen)], ['Laute'], 'nur das Stück des Orts');
+    await verweile(spiel, {}, 2, 3);
     for (const [x, z, stueck] of [[-14, 9, 'Kirche'], [20, 33, 'Burg'], [-112, 97, 'Bach'], [150, 57, 'Ochsen']]) {
       // Schritt für Schritt durch die ganze Blende: Die Summe der Leistungen bleibt, zwei Stücke klingen zugleich.
-      const verlauf = await spiel.page.evaluate(o => {
-        jettenburg.versetze(o);
-        return Array.from({ length: 64 }, () => { jettenburg.spule(.25); return Object.values(jettenburg.musik().anteile); });
-      }, { x, z });
+      const verlauf = (await verweile(spiel, { x, z }, 32, .5)).map(m => Object.values(m.anteile));
       const summen = verlauf.map(v => Math.hypot(...v.map(a => Math.sin(a * Math.PI / 2))));
       assert.ok(Math.min(...summen) > .9, stueck + ': kein Loch beim Wechsel, ' + summen.map(s => s.toFixed(2)));
       assert.equal(Math.max(...verlauf.map(v => v.length)), 2, stueck + ': beide Stücke klingen in der Blende');
@@ -48,15 +57,14 @@ test('Brunnen sind kein Bach: Brunnenstraße und Markt behalten ihre Musik, am D
     const froesche = [];
     spiel.page.on('request', r => { if (r.url().includes('K_Frosch')) froesche.push(r.url()); });
     await spiel.betreten();
-    const ortBei = (x, z) => spiel.page.evaluate(o => { jettenburg.versetze(o); jettenburg.spule(4); return jettenburg.musik().ort; }, { x, z });
+    const ortBei = async (x, z) => (await verweile(spiel, { x, z }, 3, 2)).at(-1).ort;
     assert.equal(await ortBei(57, 34), 'feld', 'am Laufbrunnen in der Brunnenstraße');
     assert.equal(await ortBei(-112, 97), 'bach');
     assert.equal(await ortBei(-36, -14), 'markt', 'vom Hollbach auf den Markt gesprungen');
-    await spiel.page.evaluate(() => { jettenburg.setzeLicht('abend'); for (let i = 0; i < 60; i++) jettenburg.spule(.5); });
-    await spiel.page.waitForTimeout(300);
+    await spiel.page.evaluate(() => jettenburg.setzeLicht('abend'));
+    await verweile(spiel, {}, 20, 1.5);
     assert.deepEqual(froesche, [], 'am Dorfbrunnen');
-    await spiel.page.evaluate(() => { jettenburg.versetze({ x: -112, z: 97 }); for (let i = 0; i < 40; i++) jettenburg.spule(.5); });
-    await spiel.page.waitForTimeout(300);
+    await verweile(spiel, { x: -112, z: 97 }, 14, 1.5);
     assert.ok(froesche.length, 'am Hollbach schon');
   } finally { await spiel.schliessen(); }
 });
