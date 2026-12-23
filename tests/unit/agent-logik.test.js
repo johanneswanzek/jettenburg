@@ -788,9 +788,10 @@ test('Nacharbeit hebt eine frühere Freigabe auf, auch ohne neuen Commit, und is
   assert.equal(L.gespraeche([b(30, 'Bitte den Giebel noch ändern'), b(20, nacharbeit.body)], konfig.eigentuemer).get(1).eigentuemerWartet, true);
 });
 
-test('Verteiler: nur der Puls aus dem Hook übergeht die Rollenprüfung', () => {
+test('Verteiler: nur der Puls aus dem Hook übergeht die Rollenprüfung', t => {
   // Ohne gh, ohne Token und ohne git: Das Werkzeug erreicht GitHub nicht, die Marke liegt im leeren Ordner.
   const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'jettenburg-verteiler-'));
+  t.after(() => fs.rmSync(ordner, { recursive: true, force: true }));
   const rufe = (...args) => spawnSync(process.execPath, [path.join(__dirname, '../../tools/agent.js'), ...args],
     { cwd: ordner, encoding: 'utf8', env: { PATH: '', TMPDIR: ordner, TMP: ordner, TEMP: ordner, JETTENBURG_KI: 'claude' } });
   const urteil = rufe('pr', 'urteil', '7', '--aenderungen', '--text', 'x', '--rolle', 'umsetzung', '--auto');

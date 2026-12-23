@@ -34,7 +34,7 @@ Speichere die glTF-Datei als `SOURCE/objekte/<Asset-ID>/model.gltf`. Lege die `.
 
 | Schlüssel im Spiel | Asset-ID |
 | --- | --- |
-| `baum`, `laub` | `tree_small_02` |
+| `baum`, `laub` | `tree_small_02` (die Blattpositionen der Kronen in `data/formen.js` stammen noch aus `island_tree_01`) |
 | `strauch` | `shrub_02` |
 | `gras` | `grass_medium_01` |
 | `fass` | `wooden_barrels_01` |

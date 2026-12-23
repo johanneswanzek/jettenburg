@@ -4,7 +4,7 @@ Alle Befehle laufen vom Repo-Stamm aus. Ergebnisse gehören in einen neuen Ordne
 
 ## Erster Nachbau
 
-Mit Python ab 3.10 und Git lässt sich das Dorf ohne Downloads nachbauen. Die beiden Git-Befehle müssen beim unveränderten Textbuch dieselbe Objektkennung ausgeben.
+Mit Python ab 3.10 und Git lässt sich das Dorf ohne Downloads nachbauen. Die beiden Git-Befehle müssen beim unveränderten Textbuch dieselbe Objektkennung ausgeben. Heißt Python auf deinem Rechner nur `python3`, setze es in allen Befehlen dieser Anleitung ein.
 
 ```sh
 python werkstatt/dorf.py dorf ../nachbau
