@@ -4,6 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { HANDLUNGEN, handpose } = require('../../src/handlung.js');
 const { STUFEN } = require('../../src/auftragsdaten.js');
+const { NEBEN } = require('../../src/reihen.js');
 
 test('Schlüsselbilder laufen von 0 bis zur Dauer, der Kontakt liegt dazwischen', () => {
   assert.ok(Object.keys(HANDLUNGEN).length >= 8);
@@ -41,4 +42,10 @@ test('jede Handlung hat eine Bewegung, einen Stoß und außer dem Abstützen ein
 
 test('die Aufträge nennen nur Handlungen, die es gibt', () => {
   for (const s of STUFEN) if (s.handlung) assert.ok(HANDLUNGEN[s.handlung], s.handlung);
+});
+
+test('jeder Ort der Questreihen nennt eine Bewegung der Hand', () => {
+  const orte = Object.values(NEBEN).flatMap(({ stufen }) => Object.values(stufen).flatMap(({ ziele }) => ziele)).filter(z => z.ort);
+  assert.ok(orte.length > 0);
+  for (const { ort, aktion, handlung } of orte) assert.ok(HANDLUNGEN[handlung], ort + ', ' + aktion + ': ' + handlung);
 });

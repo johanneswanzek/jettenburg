@@ -85,19 +85,19 @@ const DINGFORM={
   const bund=new T.Group(),rute=new T.CylinderGeometry(.0022,.0045,.52,6),rinde=new T.MeshStandardMaterial({color:0x8f9440,roughness:.85});
   for(let i=0;i<9;i++){const m=new T.Mesh(rute,rinde),r=.0065*Math.sqrt(i);m.position.set(r*sin(i*2.4),.09,r*cos(i*2.4));m.rotation.set(.05*sin(i*3.1),0,.05*cos(i*2.3));bund.add(m)}
   return bund
- },lage:[-.03,0,-.07],dreh:[-.5,0,.2]},
+ },lage:[.004,-.03,-.055],dreh:[-.35,0,.1]},
  daubenbecher:{form:()=>{
   const g=new T.Group(),holz=new T.MeshStandardMaterial({map:wood.map,color:0xb98a57,roughness:.8,side:T.DoubleSide}),reif=new T.MeshStandardMaterial({color:0x7a6a3c,roughness:.9});
   g.add(new T.Mesh(new T.CylinderGeometry(.036,.042,.1,12,1,true),holz));
   const boden=new T.Mesh(new T.CircleGeometry(.04,12).rotateX(-pi/2),holz);boden.position.y=-.038;g.add(boden);
   for(const [y,r] of [[-.03,.0418],[.03,.0382]]){const m=new T.Mesh(new T.TorusGeometry(r,.0028,6,24).rotateX(pi/2),reif);m.position.y=y;g.add(m)}
   return g
- },lage:[-.05,.005,-.08],dreh:[0,0,0]},
+ },lage:[-.03,0,-.05],dreh:[0,0,1.571]},
  mehlprobe:{form:()=>{
   const sack=new T.LatheGeometry([[0,-.045],[.03,-.043],[.041,-.02],[.036,.012],[.014,.032],[.012,.038],[.024,.056],[.02,.058],[0,.045]].map(a=>new T.Vector2(...a)),18);
   return new T.Mesh(sack,new T.MeshStandardMaterial({map:wool,normalMap:woolN,color:0xd8cba8,roughness:.97,side:T.DoubleSide}))
- },lage:[-.045,.01,-.08],dreh:[-1.4,0,0]},
- gewichtsstein:{form:()=>{const g=new T.Group();gewicht(g,0,-.03,0,.036);return g},lage:[-.045,0,-.08],dreh:[-1.4,0,0]},
+ },lage:[-.024,0,-.05],dreh:[0,0,1.571]},
+ gewichtsstein:{form:()=>{const g=new T.Group();gewicht(g,0,-.03,0,.036);return g},lage:[-.018,0,-.055],dreh:[0,0,1.571]},
  kiesel:{form:()=>{const m=new T.Mesh(kiesel[0],new T.MeshStandardMaterial({color:0x8d8674,roughness:.9}));m.scale.setScalar(.023);return m},lage:[-.03,-.008,-.062],dreh:[0,0,0]},
  kohle:{form:()=>new T.Mesh(new T.CylinderGeometry(.005,.004,.12,7),new T.MeshStandardMaterial({color:0x211d19,roughness:.95})),lage:[-.03,.02,-.09],dreh:[-1.25,0,.25]}
 };
@@ -225,6 +225,8 @@ function bewegeHandlung(dt){
   const h=handlung,d=HANDLUNGEN[h.art],zeiten=d.schlaege||[d.kontakt];
   h.zeit+=dt;legeHand();b.gruppe.updateMatrixWorld(true);
   while(handlung===h&&h.schlag<zeiten.length&&(still.matches?h.schlag?h.zeit>=zeiten[h.schlag]:true:h.zeit>=zeiten[h.schlag]))trifftHand(h);
+  // Im selben Bild, in dem das Ding aus der Welt verschwindet, liegt es in der Hand.
+  if(handlung===h&&h.schlag)legeHand();
   if(handlung===h&&h.zeit>=(still.matches?Math.max(d.kontakt+.35,...zeiten):d.dauer))handlung=null
  }
  b.gruppe.visible=handlungLaeuft();
