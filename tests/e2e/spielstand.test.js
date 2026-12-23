@@ -4,7 +4,7 @@
 // deshalb teilen sich mehrere Fragen einen Ladevorgang. Das kleine Fenster hält die Bildzeit unter SwiftShader niedrig.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { oeffneSpiel } = require('./harness.js');
+const { oeffneOhneBild } = require('./harness.js');
 
 // Abgeschnitten mitten im Eintrag. Die Einstellung davor wäre für sich lesbar und darf trotzdem nicht gelten.
 const BESCHAEDIGT = '{"v":1,"settings":{"silent":true},"progress":{"stage":7,"done":[],"pl';
@@ -12,7 +12,7 @@ const BESCHAEDIGT = '{"v":1,"settings":{"silent":true},"progress":{"stage":7,"do
 const UNTERSCHIEBEN = `try{if(!localStorage.getItem('jettenburg.test')){localStorage.setItem('jettenburg.test','1');localStorage.setItem('jettenburg.v1',${JSON.stringify(BESCHAEDIGT)})}}catch{}`;
 
 let spiel;
-before(async () => { spiel = await oeffneSpiel({ breite: 640, hoehe: 360, vorab: UNTERSCHIEBEN }); });
+before(async () => { spiel = await oeffneOhneBild({ breite: 640, hoehe: 360, vorab: UNTERSCHIEBEN }); });
 after(async () => { await spiel?.schliessen(); });
 
 const nah = (a, b, toleranz) => Math.abs(a - b) <= toleranz;

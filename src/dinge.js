@@ -64,7 +64,7 @@ const PLAETZE=[
  ['ackerwagen',-55.5,-29.5,.5],['wasser',-44.6,-31.8,-.2],['tafel',-42.3,-35.4,-.25],['obst',-52.8,-11.6,.15],['heuwiese',-61.5,-14.8,0],['imker',-30.8,-45.4,.2],['feuer',-52.5,-37,.4],
  ['holz',-39.5,-38.5,.1],['vorrat',-22.8,-38.5,.5],['keller',-56.3,-20.5,1.4],['gemuese',-32.6,-30,-1.5],['zimmer',-58.5,-26.5,1.3],['huehner',-46.5,-38,.3],
  // zwischen den Häusern an der Dorfstraße
- ['wasser',-20.4,-4.2,2.1],['kueche',-31.2,-1,1.5],['stamm',-17.6,13.4,.54],['stamm',-4.4,22.4,1],['obst',-2.8,27.4,1.9],['vorrat',-20.8,-11.6,.3],['gemuese',-9,7.4,2.6],['traenke',-40.4,5.6,-1.3],['heukarren',-55,12.5,1.3],['holz',-38.5,30.5,.2],
+ ['kueche',-31.2,-1,1.5],['stamm',-17.6,13.4,.54],['stamm',-4.4,22.4,1],['obst',-2.8,27.4,1.9],['vorrat',-26.4,3.4,.95],['gemuese',-9,7.4,2.6],['traenke',-40.4,5.6,-1.3],['heukarren',-55,12.5,1.3],['holz',-38.5,30.5,.2],
  ['leiterwagen',-50,-1,.4],['zimmer',-6.4,9.8,-.55],['trocknen',-33.5,22,1.5],['imker',-44.2,34.5,.3],['weide',-60,26,.2],['holz',-55.5,6,1.3],['garbenfeld',-61,38,.1],['karren',.8,4.9,-.5],
  // Friedrichsplatz
  ['tafel',-36.6,60.5,1.5],['wasser',-24.6,66,-1.5],
@@ -82,7 +82,7 @@ const STAENDE=[
  [-18.75,-31.6,-pi/2,[['tuchballen',-.9,0,.05],['tuchballen',-.32,.02,-.05],['wollkorb',.17,-.24],['wollkorb',.62,-.25,1],['tuchballen',.84,.2,1.5],['kerze',.08,.28],['kerze',.2,.36],['kerze',.31,.27]]]
 ];
 // Die zwei Höfe der Hühner [x, z, Radius] und zwei Hauswände, an denen sie auf der Flucht entlanglaufen. hofraum() (bewohner.js) sucht freien Boden: Stünde hier etwas, zögen die Hühner um.
-const HUEHNERHOEFE=[[-18.55,-6.4,2.8],[-41.58,-5.24,2.8],[-12.7,-6.8,1.3],[-43.1,.25,1.3]];
+const HUEHNERHOEFE=[[-18.55,-6.4,6.2],[-41.58,-5.24,4.6],[-12.7,-6.8,1.3],[-43.1,.25,1.3]];
 // Auf den drei Wirtshaustischen beim Ochsen stehen schon Krüge und ein Topf (wirtschaft()), hier kommt das Essen dazu.
 const WIRTSTISCHE=[[146.09,53.01],[151.64,49.12],[141.95,54.32]];
 const WIRTSMAHL=[['teller',-.85,.1],['loeffel',-.7,.04,-.2],['brotlaib',-.35,-.1,.6],['bierkrug',-.95,-.2,1],['teller',.86,-.08],['bierkrug',.98,.2,2.6],['kaese',.42,-.01,.4],['holzbecher',.8,.29]];

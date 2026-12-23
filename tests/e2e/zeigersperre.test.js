@@ -3,10 +3,10 @@
 // Die Blickrichtung prüft hier niemand: Kopfloses Chromium dreht sie beim Erteilen der Sperre gelegentlich (siehe harness.js).
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { oeffneSpiel } = require('./harness.js');
+const { oeffneOhneBild } = require('./harness.js');
 
 let spiel;
-before(async () => { spiel = await oeffneSpiel({ zeigersperre: true, kerne: 4, breite: 640, hoehe: 360 }); });
+before(async () => { spiel = await oeffneOhneBild({ zeigersperre: true, kerne: 4, breite: 640, hoehe: 360 }); });
 after(async () => { await spiel?.schliessen(); });
 
 // `document.pointerLockElement` steht schon, bevor das Spiel das Ereignis dazu bekommen hat. Verliert es die Sperre dazwischen,

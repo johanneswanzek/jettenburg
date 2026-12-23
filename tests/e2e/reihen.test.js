@@ -2,12 +2,12 @@
 // Questreihe „Das leichte Pfund“: gleichzeitige Aufträge, stiller Ausgang und Neuladen.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { oeffneSpiel } = require('./harness.js');
+const { oeffneOhneBild } = require('./harness.js');
 
 const [AGNES, JAKOB, LENE, WIRTIN, VELTIN] = [0, 1, 5, 6, 7];
 const stand = stufe => JSON.stringify({ v: 1, progress: { 'stage': stufe, done: [], player: { x: -36, z: -14, yaw: 0, pitch: 0 } }, settings: { silent: true } });
 let spiel;
-before(async () => { spiel = await oeffneSpiel({ breite: 640, hoehe: 360 }); });
+before(async () => { spiel = await oeffneOhneBild({ breite: 640, hoehe: 360 }); });
 after(async () => { await spiel?.schliessen(); });
 
 const reihen = () => spiel.page.evaluate(() => jettenburg.reihen());
@@ -25,7 +25,7 @@ test('zwei Aufträge laufen zugleich, überstehen das Neuladen und führen still
   assert.deepEqual((await reihen()).angebote, [], 'der erste Laib bleibt ungestört');
 
   await beginneBei(3);
-  assert.deepEqual((await reihen()).angebote, ['reifen', 'sack']);
+  assert.deepEqual((await reihen()).angebote, ['reifen', 'sack', 'riemen']);
   enthaelt(await spiel.fuehreGespraech(JAKOB), 'drei Bund frische Weidenruten');
   enthaelt(await spiel.fuehreGespraech(AGNES), 'Aber leise');
   assert.deepEqual(await aufgaben(), {
@@ -49,7 +49,7 @@ test('zwei Aufträge laufen zugleich, überstehen das Neuladen und führen still
 
   enthaelt(await spiel.fuehreGespraech(VELTIN, 0), 'So einen Kunden hab ich gern');
   enthaelt(await spiel.fuehreGespraech(AGNES), 'eine alte Waage');
-  assert.deepEqual((await reihen()).angebote, ['probe'], 'der dritte Auftrag öffnet sich erst nach dem Säckchen');
+  assert.deepEqual((await reihen()).angebote, ['probe', 'riemen'], 'der dritte Auftrag öffnet sich erst nach dem Säckchen');
   await spiel.fuehreGespraech(WIRTIN);
   enthaelt(await spiel.fuehreGespraech(VELTIN), 'heut Abend liegt er wieder hier');
   await spiel.tueAmOrt('probe', 0);
