@@ -1,30 +1,44 @@
 'use strict';
+// Dunst nach Blickrichtung und Tonwertkurve: ersetzt Shader-Bausteine von three.js, muss vor dem ersten Material laufen. Wichtige Namen: LUFTFARBE.
 // Gemeinsame Luft: Dunst nach Blickrichtung für alle Stoffe und die Tonwertkurve. Muss vor dem ersten Material geladen sein.
-// Die Sonnenrichtung liegt in einem Wert, den sich alle Stoffe teilen: setzeLuftSonne() dreht Dunst und Horizont zur Laufzeit.
+// Sonne und Farben liegen in Werten, die sich alle Stoffe teilen: setzeLuft() stellt sie zur Laufzeit auf eine andere Stimmung um.
 {
- // Kein THREE.Vector3: three.js klont Vektoren beim Bau eines Materials, dann käme ein Wechsel nicht an.
- const luftSonne={x:0,y:1,z:0};
- window.setzeLuftSonne=([x,y,z])=>{const l=Math.hypot(x,y,z);luftSonne.x=x/l;luftSonne.y=y/l;luftSonne.z=z/l};
- setzeLuftSonne(STIMMUNGEN[stimmungAus(location.search)].sonneVersatz);
- for(const lib of Object.values(THREE.ShaderLib))lib.uniforms.luftSonne={value:luftSonne};
- // r = Blickrichtung in Weltachsen. Kühl von der Sonne weg, warm und hell zur Sonne hin.
+ // Keine THREE.Vector3: three.js klont Vektoren beim Bau eines Materials, dann käme ein Wechsel nicht an.
+ const leer=()=>({x:0,y:0,z:0}),luft={luftSonne:leer(),luftKuehl:leer(),luftWarm:leer(),luftGlut:leer(),luftStufen:leer()};
+ const setze=(o,[x,y,z])=>{o.x=x;o.y=y;o.z=z};
+ window.setzeLuft=name=>{
+  const w=LUFTWERTE[name],s=STIMMUNGEN[name].sonneVersatz,l=Math.hypot(...s);
+  setze(luft.luftSonne,s.map(n=>n/l));setze(luft.luftKuehl,w.kuehl);setze(luft.luftWarm,w.warm);
+  setze(luft.luftGlut,w.glut.map(n=>n*w.glutStaerke));setze(luft.luftStufen,[w.dunst,w.himmelKontrast,w.himmelHelle])
+ };
+ setzeLuft(stimmungAus(location.search));
+ window.LUFTWERT=Object.fromEntries(Object.entries(luft).map(([k,value])=>[k,{value}]));
+ for(const lib of Object.values(THREE.ShaderLib))Object.assign(lib.uniforms,LUFTWERT);
+ // r = Blickrichtung in Weltachsen. Kühl von der Sonne weg, warm und hell zur Sonne hin, rund um die Sonne ein Schein.
+ // luftStufen: Dichte des Dunstes, Kontrast und Helligkeit des Himmelsbilds.
  window.LUFTFARBE=`
- uniform vec3 luftSonne;
+ uniform vec3 luftSonne,luftKuehl,luftWarm,luftGlut,luftStufen;
  vec3 luftfarbe(vec3 r){
-  float zurSonne=max(dot(normalize(vec3(r.x,0.,r.z)),normalize(vec3(luftSonne.x,0.,luftSonne.z))),0.);
-  return mix(vec3(.38,.50,.66),vec3(.98,.83,.64),.16+.84*zurSonne*zurSonne*zurSonne)*.92;
+  float zurSonne=max(dot(normalize(vec3(r.x,.0001,r.z)),normalize(vec3(luftSonne.x,0.,luftSonne.z))),0.);
+  float schein=max(dot(normalize(r),luftSonne),0.);schein*=schein;schein*=schein;
+  return mix(luftKuehl,luftWarm,.16+.84*zurSonne*zurSonne*zurSonne)*.92+luftGlut*schein*schein;
  }`;
  const c=THREE.ShaderChunk;
  c.fog_pars_vertex='#ifdef USE_FOG\n varying vec3 vLuft;\n#endif';
  c.fog_vertex='#ifdef USE_FOG\n vLuft=(vec4(mvPosition.xyz,0.)*viewMatrix).xyz;\n#endif';
  c.fog_pars_fragment='#ifdef USE_FOG\n uniform vec3 fogColor;uniform float fogDensity;varying vec3 vLuft;'+LUFTFARBE+'\n#endif';
  c.fog_fragment=`#ifdef USE_FOG
-  float weit=max(length(vLuft)-30.,0.);
-  float dunst=1.-exp(-weit*fogDensity*.5);
+  float weit=max(length(vLuft)-14.,0.);
+  // Der Dunst liegt am Boden: Ein Blick nach oben verlässt ihn, ein Blick hinab taucht tiefer ein.
+  float steigt=clamp(vLuft.y*.04,-1.,8.);
+  float dicht=abs(steigt)<.01?1.:(1.-exp(-steigt))/steigt;
+  float dunst=1.-exp(-weit*fogDensity*luftStufen.x*dicht);
   vec3 ferne=luftfarbe(vLuft);
   // Dieser Baustein läuft nach Tonwertkurve und Farbraum. Ohne Nachbearbeitung (Handy) muss der Dunst beides selbst durchlaufen.
   #ifdef TONE_MAPPING
    ferne=toneMapping(ferne);
+  #else
+   dunst*=.62; // Mit Nachbearbeitung mischt sich der Dunst vor der Tonwertkurve und deckt dadurch stärker.
   #endif
   gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(ferne,1.)).rgb,dunst*.93);
  #endif`;
@@ -38,8 +52,8 @@
   vec3 k=AgXToneMapping(color); // kann bei sattem, dunklem Grün leicht negativ werden, pow() wäre dann undefiniert
   k=pow(max(k,vec3(0.)),vec3(1.22));float l=dot(k,vec3(.2126,.7152,.0722));
   return clamp(mix(vec3(l),k,1.12)*1.07,0.,1.);}`);
- const L=THREE.ShaderLib.lambert;
- L.fragmentShader=L.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ const lambert=THREE.ShaderLib.lambert;
+ lambert.fragmentShader=lambert.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
   {float gruenheit=smoothstep(.0,.12,diffuseColor.g-max(diffuseColor.b,diffuseColor.r*.86));
    float hell=dot(diffuseColor.rgb,vec3(.3,.59,.11));
    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(hell),diffuseColor.rgb,.62)*vec3(.80,.72,.62),gruenheit);}`);

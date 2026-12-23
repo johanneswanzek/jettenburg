@@ -48,6 +48,7 @@ test('index.html lädt nur vorhandene Dateien in tragfähiger Reihenfolge', () =
   for (const daten of ['data/dorf.js', 'data/kataster.js']) assert.ok(platz(daten) < platz('src/welt.js'), daten + ' vor welt.js');
   assert.ok(platz('src/lichtstimmung.js') < platz('src/welt.js'), 'lichtstimmung.js vor welt.js');
   assert.ok(platz('src/welt.js') < platz('src/details.js'), 'welt.js vor den übrigen Modulen');
+  assert.ok(platz('src/rauch.js') >= 0 && platz('src/rauch.js') < platz('src/details.js'), 'rauch.js vor details.js');
   assert.ok(platz('data/werkstuecke.js') >= 0 && platz('data/werkstuecke.js') < platz('src/details.js'), 'werkstuecke.js vor details.js');
   // Jede Datei aus src/ und data/ muss eingebunden sein, sonst ist sie toter Code oder wurde vergessen.
   for (const ordner of ['src', 'data']) for (const name of liste(ordner).filter(n => n.endsWith('.js')))
@@ -68,6 +69,21 @@ test('Fassaden-Bausteine stehen vor ihren Nutzern und enden mit einem Zeilenumbr
   }
 });
 
+test('Fensterbau: Baustein vor den Nutzern, alte Zufallsfolge, Karte der Kastenblumen', () => {
+  const skripte = [...lies('index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]), platz = name => skripte.indexOf(name);
+  assert.ok(platz('src/fassade.js') < platz('src/fenster.js') && platz('src/fenster.js') < platz('src/ort.js'), 'fassade.js, fenster.js, ort.js in dieser Folge');
+  const { zaehle, folge } = vm.runInNewContext(`let seed=1,n=0;const rand=()=>{n++;return .5},range=(a,b)=>a+(b-a)*rand(),T={},V=()=>({applyMatrix4:()=>({x:1,z:2})}),frame=0;
+    const here=(x,y,z,a,fn)=>fn(),plank=()=>{},bluete=()=>{},fenster=()=>{};
+    ${/^function pane\([\s\S]*?^}/m.exec(lies('src/ort.js'))[0]}
+    ${/^function windowGarden\([\s\S]*?^}/m.exec(lies('src/ort.js'))[0]}
+    ;({zaehle:f=>{n=0;f();return n},folge:{klein:()=>pane(0,0,.5,.5),hoch:()=>pane(0,0,1,3.451,0,2,0,3),kasten:()=>windowGarden(0,0)}})`, {});
+  // So viele Zufallszahlen zog der frühere Bau aus einzelnen Scheiben und Blüten. Andere Zahlen verschieben Häuser und Farben.
+  assert.equal(zaehle(folge.klein), 12);
+  assert.equal(zaehle(folge.hoch), 72);
+  assert.equal(zaehle(folge.kasten), 103);
+  assert.ok(fs.statSync(path.join(wurzel, 'assets/textures/kastenblumen.webp')).size < 80000);
+});
+
 test('Jede Datendatei hat einen dokumentierten Erzeuger in der Werkstatt', () => {
   const zeilen = lies('werkstatt/README.md').split('\n');
   for (const datei of liste('data').filter(name => name.endsWith('.js'))) {
@@ -79,7 +95,7 @@ test('Jede Datendatei hat einen dokumentierten Erzeuger in der Werkstatt', () =>
 });
 
 test('alle Skripte sind syntaktisch gültig', () => {
-  for (const ordner of ['src', 'data', 'tools', 'werkstatt', 'tests/static', 'tests/unit', 'tests/e2e']) {
+  for (const ordner of ['src', 'data', 'tools', 'werkstatt', 'tests/static', 'tests/unit', 'tests/e2e', 'tests/e2e/fassung']) {
     if (!fs.existsSync(path.join(wurzel, ordner))) continue;
     for (const name of liste(ordner).filter(n => n.endsWith('.js'))) {
       const code = lies(ordner + '/' + name).replace(/^#!.*/, '');
@@ -390,12 +406,26 @@ test('Wer Pakete baut, lädt Ponytail, und das Paket hat dabei Vorrang', () => {
     assert.ok(vorspann.includes(stelle), pfad + ': im Vorspann fehlt „' + stelle + '“');
 });
 
+// Eine gemeinsame Liste oder ein gemeinsames Ende bringt gleichzeitige Pull Requests in Konflikt. Deshalb beschreibt sich jedes Modul selbst.
+test('Jedes Modul in src/ sagt in der zweiten Zeile, was es tut', () => {
+  const stumm = liste('src').filter(n => n.endsWith('.js') && n !== 'schnittstelle.js' && !/^\/\/ \S.* Wichtige Namen: \S/.test(lies('src/' + n).split(/\r?\n/)[1]));
+  assert.deepEqual(stumm, [], 'Zeile 1 ist \'use strict\', Zeile 2 heißt „// Aufgabe. Wichtige Namen: a, b.“');
+});
+
+test('Die Testschnittstelle ist nach dem Alphabet sortiert und beschrieben', () => {
+  const zeilen = lies('src/schnittstelle.js').split('\n'), eintraege = zeilen.map((z, i) => ({ name: z.match(/^  (\w+)\s*[:(]/)?.[1], davor: zeilen[i - 1] })).filter(e => e.name);
+  const namen = eintraege.map(e => e.name);
+  assert.ok(namen.length > 30, 'Einträge gefunden');
+  assert.deepEqual(namen, [...new Set(namen)].sort(), 'Neue Einträge kommen an ihren Platz im Alphabet, nicht ans Ende, und keiner steht doppelt');
+  assert.deepEqual(eintraege.filter(e => !/^  \/\/ \S/.test(e.davor)).map(e => e.name), [], 'Über jedem Eintrag steht als Kommentar, was er liefert');
+});
+
 test('Tests sprechen das Spiel nur über window.jettenburg an', () => {
   const globale = ['player', 'stage', 'finale', 'villagers', 'errands', 'questPeople', 'chapters', 'landmarks', 'near', 'playing', 'started', 'direct', 'activeLine', 'sceneTime', 'dorfStatistik', 'intersects', 'use', 'hush', 'endFilm', 'visit', 'photograph', 'chapter', 'STAND_SCHLUESSEL', 'standWelt', 'notice', 'tracks'];
   const muster = new RegExp('(?<![\\w$.])(' + globale.join('|') + ')(?![\\w$])(?!\\s*:)', 'g');
   // Kommentare und Zeichenketten werden durch Leerraum gleicher Länge ersetzt, damit die Zeilen stimmen.
   const leer = t => t.replace(/[^\n]/g, ' ');
-  const dateien = [...liste('tests/e2e').filter(n => n.endsWith('.js')).map(n => 'tests/e2e/' + n), 'tools/schnappschuss.js'];
+  const dateien = [...['tests/e2e', 'tests/e2e/fassung'].flatMap(ordner => liste(ordner).filter(n => n.endsWith('.js')).map(n => ordner + '/' + n)), 'tools/schnappschuss.js'];
   const funde = [];
   for (const datei of dateien) {
     const code = lies(datei).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\[\s\S])*`/g, leer);

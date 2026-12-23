@@ -1,4 +1,5 @@
 'use strict';
+// Bildausgabe mit Kontaktschatten und Hintergrundunschärfe im Gespräch. Wichtige Namen: paint, cull.
 // Depth-based contact shadows. Full resolution for PC, bypassed in the power-saving profile.
 const post=renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float');
 let framebuffer,screenScene,screenCam,ao,nachbearbeitet=false;
@@ -34,7 +35,7 @@ if(post){
     sum+=horizon(p,norm,delta,radius)+horizon(p,norm,-delta,radius);
     spin=mat2(-.737,.676,-.676,-.737)*spin;
    }
-   contact=exp(-.18*sum*(1.-smoothstep(28.,55.,-p.z)));rgb*=contact;
+   contact=exp(-.30*sum*(1.-smoothstep(28.,55.,-p.z)));rgb*=contact;
   }
   if(closeUp>0.){
    // Nahbild: zwölf feste Proben. Die scharfe Ebene gibt keine Farbe ab: An der Figur kommen Tiefe und Farbe vom selben Texel.
@@ -87,16 +88,16 @@ if(post){
 }
 let prevOrigin=V(800,0,800),prevFacing=V(0,0,0),lookVector=V(0,0,0),rangeObjects=[],qualityLevel=0;
 function cull(){
- let low=$('quality').value==='low'||$('quality').value==='auto'&&(small||factor<.67);
+ let low=$('quality').value==='low'||$('quality').value==='auto'&&(small||knapp||factor<.67),stufe=low?($('quality').value==='auto'&&knapp?2:1):0;
  cam.getWorldDirection(lookVector);
- if(cam.position.distanceToSquared(prevOrigin)>3.2||low!==qualityLevel||low&&lookVector.dot(prevFacing)<.95){
+ if(cam.position.distanceToSquared(prevOrigin)>3.2||stufe!==qualityLevel||low&&lookVector.dot(prevFacing)<.95){
   prevFacing.copy(lookVector);
   const spread=Math.cos(Math.atan(Math.tan(cam.fov*pi/360)*Math.max(cam.aspect,1))+.48);
   const forward=Math.hypot(lookVector.x,lookVector.z);
-  prevOrigin.copy(cam.position);qualityLevel=low;
+  prevOrigin.copy(cam.position);qualityLevel=stufe;
   for(let m of rangeObjects){
    let count=0,b=m.userData;
-   const radius=low?b.r*.643:b.r;
+   const radius=b.r*(!low?1:stufe===2&&b.r<70?.5:.643);   // Bäume und Fachwerk springen auch knapp nicht auf.
    for(let block of b.blocks){
     if((block.x-cam.position.x)**2+(block.z-cam.position.z)**2>(radius+20)**2)continue;
     for(let [matrix,c] of block.items){
@@ -115,13 +116,14 @@ function cull(){
    const b=m.geometry.boundingSphere,d=cam.position.distanceTo(b.center)-b.radius;
    m.visible=d<(low?138:253);m.castShadow=d<79
   }
+  if(wiesenhalme)wiesenhalme.instanceCount=Math.round(wiesenhalme.attributes.zelle.count*[1,.45,.2][stufe]);
   sun.shadow.autoUpdate=!low;
  }
  for(let v of villagers)v.root.visible=v.root.position.distanceToSquared(cam.position)<(low?1600:4900);
  if(low&&renderer.info.render.frame%4===0)sun.shadow.needsUpdate=true
 }
 function paint(){
- cull();
+ cull();richteRauch();
  const quality=$('quality').value;
  nachbearbeitet=post&&(quality==='high'||(!small&&quality==='auto'&&factor>.62));
  if(nachbearbeitet){

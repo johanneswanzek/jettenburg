@@ -6,17 +6,17 @@ Kein Merge ohne grüne Tests. Das CI führt bei jedem PR dieselben Tests aus wie
 
 ```bash
 npm test             # statische Prüfungen und Unit-Tests, rund 15 Sekunden, keine Installation nötig
-npm run test:e2e     # Browser-Tests im kopflosen Chromium, am Stück 11 bis 21 Minuten
+npm run test:e2e     # Browser-Tests im kopflosen Chromium, am Stück rund 40 Minuten
 npm run test:all     # beides
 ```
 
-Die Dauer der Browser-Tests ist am 22.12.2026 im CI gemessen (38 Tests, 668 bis 1265 Sekunden), je nach Rechner schwankt sie bis zum Doppelten. Wie im CI lassen sie sich auch lokal aufteilen, etwa wenn ein Aufruf höchstens 10 Minuten dauern darf:
+Die Dauer der Browser-Tests ist am 22.12.2026 im CI gemessen (Stand #298: 34 bis 37 Minuten Testzeit), je nach Rechner schwankt sie bis zum Doppelten. Wie im CI lassen sie sich auch lokal aufteilen, etwa wenn ein Aufruf höchstens 10 Minuten dauern darf:
 
 ```bash
-node --test --test-concurrency=1 --test-timeout=600000 --test-shard=1/3 "tests/e2e/*.test.js"   # danach 2/3 und 3/3
+node --test --test-concurrency=1 --test-timeout=600000 --test-shard=1/5 "tests/e2e/*.test.js"   # danach 2/5 bis 5/5
 ```
 
-Der Schalter steht vor dem Dateimuster. Dahinter liest Node ihn nicht mehr, `npm run test:e2e -- --test-shard=1/3` lässt deshalb alles laufen.
+Der Schalter steht vor dem Dateimuster. Dahinter liest Node ihn nicht mehr, `npm run test:e2e -- --test-shard=1/5` lässt deshalb alles laufen.
 
 Die schnellen Tests brauchen nur Node 22. Git-Tests laufen mit einer leeren Konfigurationsdatei aus `tests/unit/git-umgebung.js`, das CI führt `npm test` zusätzlich unter Windows aus, mit Node 22 und mit Node 24. Ob `tools/agent.js` dort geordnet abbricht (richtiger Exitcode, eine Meldung, kein Absturz), zeigt der kurze Aufruf:
 
@@ -39,17 +39,22 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Werkstücke | `tests/static/werkstuecke.test.js` | Geometrie aus `data/werkstuecke.js`, drei Karten je Teil, ein Modellskript je Schlüssel |
 | Daten | `tests/static/daten.test.js` | Jede Dialogzeile hat Sprecher, Dauer und Tondatei. Zwiegespräche, Bewohner, Kataster, Lizenzdateien |
 | Spielstand | `tests/unit/spielstand.test.js` | Speicherform: Hin und zurück, beschädigte Einträge, unbekannte Version, Grenzen von Stufe, Ort und Einstellungen, Umzug älterer Formate |
+| Ballspiel | `tests/unit/ballspiel.test.js` | Bahn des Balls gegen feste Werte der alten Formel, Wahl des Kindes samt Gleichstand, Hindernis auf der Strecke, Platz neben der Schussbahn |
 | Regeln | `tests/unit/agent-logik.test.js` | Lauf-Sperre, Ansprüche mehrerer Umsetzer und gemeinsame Dateien, Rollen und erlaubte Befehle je Rolle, Signaturen, Erkennen von Eigentümer-Feedback, Auswertung des CI, Merge-Regeln, Rangfolge im Lagebild je Rolle, Standortbestimmung, Betriebsbild, Paket-Standard, Berichte |
 | Leitstand | `tests/unit/dashboard.test.js` | Phase je Paket, Zuordnung der Agenten samt Prüfern, Meldung und Wache je Sitzung, Ausfall von GitHub, stört nie |
 | Entscheidungen über git | `tests/unit/agent-git.test.js` | Eintrag als Commit auf neuem Zweig gegen ein lokales Repo, Arbeitsbaum und Index bleiben unberührt |
 | Werkzeug gegen nachgestelltes GitHub | `tests/unit/agent.test.js` | `tools/agent.js` als Kindprozess: Lauf-Sperre (gleichzeitige Läufe, verwaist, Pause), mehrere Prüfer (je PR einer, Planung nur einmal), mehrere Umsetzer (gleichzeitiger Start, Obergrenze, Nacharbeit, Übernahme), Merge-Regeln in allen Zweigen (auch Änderungen zwischen Prüfung und Merge), Berichte als Kommentare, Entscheidungen mit Wiederholung, `paket neu`, Lagebild, geordneter Abbruch (Exitcode, eine Meldung, danach keine Anfrage mehr), Schutz der Umleitung `JETTENBURG_API` |
 | Laden und Bedienung | `tests/e2e/laden.test.js` | Fehlerfreier Start, jede Datei wird geladen und keine liegt ungenutzt herum, Pause, Karte, Auftragsbuch, Fotomodus, Ton, Baumkronen |
-| Volle und sparsame Fassung | `tests/e2e/fassung.test.js` | Mit acht gemeldeten Kernen baut das Spiel die volle Fassung, mit vier die sparsame. `kerne` und `vorab` wirken zusammen. Hintergrundunschärfe im Nahbild des Gesprächs: Schnitt, Ausklang, Abbruch, Ersatz mit 48°, reduzierte Bewegung, sparsame Fassung |
-| Bedienung am Handy | `tests/e2e/handy.test.js` | Mit echten Berührungen: betreten, Steuerkreis, Wischen, Ansprechen. Im Hoch- und Querformat ragt keine Anzeige aus dem Bild oder überdeckt den Steuerkreis |
+| Volle und sparsame Fassung | `tests/e2e/fassung.test.js` | Mit acht gemeldeten Kernen baut das Spiel die volle Fassung, mit vier die sparsame. `kerne` und `vorab` wirken zusammen. Was ein Teil des Dorfs je Fassung zeigt, prüft seine Datei in `tests/e2e/fassung/` |
+| Nahbild im Gespräch | `tests/e2e/nahbild.test.js`, `tests/e2e/nahbild-ersatz.test.js` | Hintergrundunschärfe: Schnitt, Ausklang, Abbruch, reduzierte Bewegung. Ohne Wirkung im freien Gang, im Ersatz mit 48° und in der sparsamen Fassung |
+| Bedienung am Handy | `tests/e2e/handy.test.js` | Mit echten Berührungen: betreten, Steuerkreis, Wischen, Ansprechen, Pass zu den Kindern. Im Hoch- und Querformat ragt keine Anzeige aus dem Bild oder überdeckt den Steuerkreis. Kantenglättung, Ton trotz Stummschalter, Schließen-Knopf im Querformat |
 | Aufträge | `tests/e2e/auftraege.test.js` | Stimmige Auftragstabellen. Kompletter Durchlauf aller Stufen bis zum Abschluss |
-| Hühner | `tests/e2e/huehner.test.js` | Sieben Hühner bleiben an ihrem Hof, weichen dem Spieler flatternd aus und halten ihn nicht auf |
+| Figuren | `tests/e2e/figuren.test.js` | Sohlen berühren im Stand und im Gang den Boden, unter dem Rock sticht kein Körper durch den Stoff, am Startplatz liegen Standflecken unter den Figuren, alle Shader übersetzen |
+| Hühner | `tests/e2e/huehner.test.js` | Sieben Hühner bleiben an ihrem Hof, weichen dem Spieler flatternd aus, kommen auch von einer Hauswand frei und halten ihn nicht auf |
 | Platz am Wirtstisch | `tests/e2e/wirtstisch.test.js` | Erst nach dem letzten Ausschank, hinsetzen, umsehen, aufstehen, Abbruch, Kartensprung, Neuladen, reduzierte Bewegung |
+| Ballspiel am Dorfbrunnen | `tests/e2e/ballspiel.test.js` | Pass zu beiden Kindern, Doppeldruck, liegen lassen, weggehen, im Weg stehen, Vorrang des Auftragsziels, Kartensprung, kein Sprung und kein Schweben in jedem Bild |
 | Speichern und Fortsetzen | `tests/e2e/spielstand.test.js` | Beschädigter Eintrag, Schreiben bei Stufenwechsel und in Abständen, Fortsetzen nach dem Neuladen, zweiter Tab, Neuladen mitten im Gespräch, „Neu beginnen“ vom Titelbild und aus der Pause, voller und gesperrter Speicher |
+| Die Maus am Rathaus | `tests/e2e/maus.test.js` | Angebot nur an der richtigen Stelle, Fund im Auftragsbuch und im Speicher, Neuladen, „Neu beginnen“ |
 | Lenes Webstuhl | `tests/e2e/webstuhl.test.js` | Nachschlag bis zur Übergabe, Abstand und Pause, Innehalten, Neuladen, „Neu beginnen“ |
 
 ## Neue Tests schreiben
@@ -73,6 +78,7 @@ await spiel.schliessen();
 
 - Scheitert der Start, schließt `oeffneSpiel` selbst den bereits gestarteten Browser und stoppt den Server. Neue Startschritte gehören deshalb in die Funktion `ladeSpiel` oder in den `try`-Block von `oeffneSpiel`.
 - Neue Zugriffe auf das Spiel bekommen zuerst eine Funktion in `src/schnittstelle.js` (dünner Durchgriff, einfache Daten) und werden dann im Test über `jettenburg.…` aufgerufen. Der statische Test „Tests sprechen das Spiel nur über window.jettenburg an“ meldet jeden direkten Zugriff auf Spielglobale.
+- **Unterschiede zwischen voller und sparsamer Fassung** bekommen je Teil des Dorfs eine eigene Datei in `tests/e2e/fassung/` (Vorbild `rauch.js`: `lies`, `voll`, `sparsam`). `fassung.test.js` führt sie alle in denselben zwei Seitenaufrufen aus und bleibt dabei unverändert. Die Reihenfolge der Dateien darf keine Rolle spielen.
 - Tests warten auf Zustände (`page.waitForFunction`), nie auf feste Zeiten. Die Bildrate schwankt je nach Maschine stark.
 - **Das Werkzeug `tools/agent.js`** wird nie gegen das echte GitHub getestet. `tests/unit/github-attrappe.js` ist ein nachgestelltes GitHub im Testprozess (Zustand im Speicher, Hilfen für Ausgangszustand und Fehler). `JETTENBURG_API=http://127.0.0.1:<Port>/` schickt die Anfragen des Werkzeugs dorthin und gilt nur für den eigenen Rechner. Ein Endpunkt, den die Attrappe nicht kennt, erscheint in `unbekannt` und lässt den Test scheitern. Neue Aufrufe in `agent.js` brauchen daher auch eine Route in der Attrappe.
 - Ein Fehler bekommt zuerst einen Test, der ihn zeigt. Danach die Behebung.
@@ -106,8 +112,8 @@ Bei sichtbaren Änderungen gehört ein Vorher-Nachher-Paar in den PR. Bilder wer
 
 ## CI
 
-`.github/workflows/ci.yml` startet bei jedem Pull Request und bei jedem Push auf `main` nebeneinander den Job **Tests** mit den schnellen Prüfungen und drei Jobs **Browser-Tests (1/3)** bis **(3/3)**. `--test-shard` verteilt ganze Testdateien reihum nach Namen, eine neue Datei verschiebt also die Aufteilung. Braucht ein Teil über 15 Minuten, wird neu aufgeteilt: Matrix, Jobname und Schalter in `ci.yml`, dazu `ciPruefungen` in `tools/agent.config.json`. Ein statischer Test vergleicht beide.
+`.github/workflows/ci.yml` startet bei jedem Pull Request und bei jedem Push auf `main` nebeneinander den Job **Tests** mit den schnellen Prüfungen und fünf Jobs **Browser-Tests (1/5)** bis **(5/5)**. `--test-shard` verteilt ganze Testdateien reihum nach Namen, eine neue Datei verschiebt also die Aufteilung. Braucht ein Teil über 15 Minuten, wird neu aufgeteilt: Matrix, Jobname und Schalter in `ci.yml`, dazu `ciPruefungen` in `tools/agent.config.json`. Ein statischer Test vergleicht beide.
 
 Die schnellen Prüfungen laufen immer. Die Browser-Tests entfallen nur in einem Pull Request, der ausschließlich Markdown ändert. Auf `main` laufen sie nach jedem Push, auch nach einem Eintrag in den Entscheidungen, und kein Lauf wird dort abgebrochen: Der Stand des neuesten geprüften Commits steht für den ganzen Zweig. Einträge in den Entscheidungen (Zweige `…/log-…`) werden erst auf `main` geprüft.
 
-Das Werkzeug mergt nur, wenn alle vier Jobs gelaufen und bestanden sind. Ein offener PR, dessen Zweig die Browser-Jobs noch nicht kennt, mischt `main` ein. Ein übersprungener oder abgebrochener Job gilt nicht als grün. Wird ein Lauf wiederholt, zählt der spätere. Schlägt ein Browser-Test im CI fehl, lädt der Job ein Bild des Spiels als Artefakt `test-bilder-<Teil>` hoch.
+Das Werkzeug mergt nur, wenn der Job **Tests** und alle fünf Browser-Jobs gelaufen und bestanden sind. Ein offener PR, dessen Zweig die aktuelle Aufteilung noch nicht kennt (`CI keine`), mischt `main` ein. Ein übersprungener oder abgebrochener Job gilt nicht als grün. Wird ein Lauf wiederholt, zählt der spätere. Schlägt ein Browser-Test im CI fehl, lädt der Job ein Bild des Spiels als Artefakt `test-bilder-<Teil>` hoch.

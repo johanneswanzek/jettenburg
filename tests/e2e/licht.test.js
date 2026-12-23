@@ -3,7 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { oeffneSpiel } = require('./harness.js');
-const { STIMMUNGEN } = require('../../src/lichtstimmung.js');
+const { STIMMUNGEN, LUFTWERTE } = require('../../src/lichtstimmung.js');
 
 const nah = (a, b, toleranz = 1e-3) => Math.abs(a - b) <= toleranz;
 
@@ -100,6 +100,30 @@ test('Sonnenglanz im Wasser folgt dem Lichtwechsel', async () => {
   } finally { await spiel.schliessen(); }
 });
 
+test('Dunst, Himmelsbild und Lichtstrahlen folgen dem Lichtwechsel', async () => {
+  const spiel = await oeffneSpiel({ breite: 640, hoehe: 360, kerne: 4 });
+  try {
+    await spiel.betreten();
+    const vorher = await spiel.page.evaluate(() => jettenburg.luft());
+    assert.equal(vorher.bild, 'himmel.webp');
+    assert.ok(vorher.liest, 'der Himmel liest die gemeinsame Sonnenrichtung');
+    assert.ok(vorher.staubGlimmt, 'der Staub leuchtet nur gegen die Sonne');
+    assert.ok(vorher.strahlen > 0, 'unter den Kronen stehen Lichtstrahlen');
+    await spiel.page.evaluate(() => jettenburg.setzeLicht('abend'));
+    await spiel.page.waitForFunction(() => jettenburg.luft().bild === 'himmel_abend.webp');
+    const abend = await spiel.page.evaluate(() => jettenburg.luft());
+    const v = STIMMUNGEN.abend.sonneVersatz, l = Math.hypot(...v);
+    ['x', 'y', 'z'].forEach((k, i) => {
+      assert.ok(nah(abend.sonne[k], v[i] / l), 'Sonne im Dunst ' + k);
+      assert.ok(nah(abend.warm[k], LUFTWERTE.abend.warm[i]), 'Farbe des Dunstes ' + k);
+    });
+    assert.equal(abend.kraft, LUFTWERTE.abend.strahlen);
+    await spiel.page.evaluate(() => jettenburg.setzeLicht('nachmittag'));
+    assert.equal((await spiel.page.evaluate(() => jettenburg.luft())).bild, 'himmel.webp', 'das geladene Bild ist sofort zurück');
+    assert.deepEqual(spiel.protokoll.fehler, []);
+  } finally { await spiel.schliessen(); }
+});
+
 test('Hollbach: kein Wasserstück liegt doppelt, und der übersetzte Shader liest die Richtung der Sonne', async () => {
   const spiel = await oeffneSpiel({ breite: 640, hoehe: 360 });
   try {
@@ -172,7 +196,7 @@ test('sparsame Fassung: Der Himmel brennt nicht aus, und das Himmelslicht übers
 
 // Licht und Dunst stehen auf den Werten der Stimmung. `liest` belegt, dass der Shader der Himmelskugel den gemeinsamen Wert benutzt.
 async function pruefeWahl(spiel, name) {
-  const { licht, dunst, feld } = await spiel.page.evaluate(() => ({ licht: jettenburg.licht(), dunst: jettenburg.luftSonne(), feld: document.getElementById('licht').value }));
+  const { licht, dunst, feld } = await spiel.page.evaluate(() => ({ licht: jettenburg.licht(), dunst: jettenburg.luft(), feld: document.getElementById('licht').value }));
   const soll = STIMMUNGEN[name], laenge = Math.hypot(...soll.sonneVersatz);
   assert.equal(feld, name, 'Auswahlfeld');
   assert.equal(licht.name, name);
@@ -180,9 +204,9 @@ async function pruefeWahl(spiel, name) {
   assert.ok(nah(licht.sonneStaerke, soll.sonneStaerke), 'Stärke der Sonne');
   soll.sonneVersatz.forEach((v, i) => {
     assert.ok(nah(licht.sonne[i], v), 'Sonnenversatz ' + 'xyz'[i] + ': ' + licht.sonne[i] + ' statt ' + v);
-    assert.ok(nah(dunst.wert['xyz'[i]], v / laenge), 'Dunst ' + 'xyz'[i] + ': ' + dunst.wert['xyz'[i]] + ' statt ' + v / laenge);
+    assert.ok(nah(dunst.sonne['xyz'[i]], v / laenge), 'Dunst ' + 'xyz'[i] + ': ' + dunst.sonne['xyz'[i]] + ' statt ' + v / laenge);
   });
-  assert.equal(dunst.liest, true, 'der Shader liest luftSonne');
+  assert.equal(dunst.liest, true, 'der Shader der Himmelskugel liest die Sonne des Dunstes');
 }
 
 test('Licht im Menü: Wahl, Dunst, Spielstand und Vorrang der Adresse', async () => {

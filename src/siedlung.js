@@ -1,4 +1,5 @@
 'use strict';
+// Übrige Häuser aus Kataster-Umrissen samt Kollision. Wichtige Namen: siedlung, hausTest, einzelbau.
 // X nach Osten, Z nach Süden, Y Höhe. Die fünf fotografisch modellierten Häuser haben eigene Kollisionen.
 const einzelbau=new Set([35404726,35404730,35404731,35538707,76765563]);
 const bauteile=[],hausTest=baueHausTest(KAT.buildings,einzelbau);
@@ -42,7 +43,7 @@ function siedlung(){
    fach=!barn&&rand()>.18,
    baseMat=barn?boards:lime,col=C(barn?pick([0x9c7658,0xb39373,0x7d6146]):plaster),
    rm=pick([clay,clay,terra,mossRoof]),tint=C(pick([0xe9c5ae,0xe9ab90,0xfbdabe,0xb89c89,0xe2c3b7])),
-   unit=rm===clay?2.15:rm===terra?3.3:2.06,scale=1+.48/Math.max(3,width);
+   unit=rm===mossRoof?2.06:2.6,scale=1+.48/Math.max(3,width);
   // Cut each triangle on the ridge, even on L-shaped and concave plans.
   function roofPt(q){
    return [x+(q[0]-x)*scale,y+ry(q)+.025,z+(q[1]-z)*scale,along(q)/unit,-Math.abs(span(q))*Math.hypot(1,2*lift/width)/unit]
@@ -136,11 +137,10 @@ function siedlung(){
      for(let j=enter?1:0;j<(tall?2:1);j++){
       let m=j?2.77:0,v=m+(j?1.35:1.55),w=Math.min(.91,step*.41),h=j?1.21:1.09;
       region='trim';
-      if(central&&step>1.89)pane(u,v,w,h,step>2.48&&rand()<.52?paint:0,0,post);
+      // Ohne Fachwerk sitzt das Fenster in der Wand statt bündig mit den Balken.
+      if(central&&step>1.89){const laden=step>2.48&&rand()<.52?paint:0;here(0,0,fach?0:-.1,0,()=>pane(u,v,w,h,laden,0,post))}
       else{
-       plank(post,u,v,w+.16,h+.16);box(panes,0x293437,u,v,.139,w,h,.067);
-       plank(post,u,v,w,.053,.08,.173);plank(post,u,v,.051,h,.08,.175);
-       plank(post,u,v-h/2-.067,w+.29,.119,.32,.101);
+       here(0,0,fach?0:-.1,0,()=>fenster(u,v,w,h,0,post,2));
        if(step>2.4&&rand()<.34)for(let f of [-1,1])plank(paint,u+f*(w*.75+.1),v,w*.46,h+.12)
       }
       if(fach&&step>1.94){
@@ -164,7 +164,8 @@ function siedlung(){
     box(rubble,0xc4a389,0,-.31,0,.63,2.89,.59);
     box(quarry,0xc4ad8b,0,1.11,0,.781,.199,.71);
     for(let j of [-.141,.141])pole(clay,0xa4765d,j,1.32,0,.122,.31);
-    if(central&&rand()<.32)smoke.push(b.clone().add(V(0,1.4,0)))
+    // `ort` entscheidet wie bisher, welche Häuser rauchen. Der Rauch selbst kommt aus einem der beiden Rohre, `auslass` ist dessen Oberkante.
+    if(central&&rand()<.32)smoke.push({id,ort:b.clone().add(V(0,1.4,0)),auslass:V(id%2?-.141:.141,1.32+.31/2,0).applyMatrix4(frame)})
    })
   }
  }
@@ -174,7 +175,7 @@ function siedlung(){
   g.computeVertexNormals();g.computeBoundingSphere();
   if(!materials.has(mat)){
    let m=mat.clone();m.vertexColors=true;m.side=T.DoubleSide;
-   m.onBeforeCompile=s=>{if(m.roughnessMap)s.fragmentShader=(mat===lime?'varying vec3 localPoint,wandNormale;\n'+FASSADE:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);'+(mat===lime?'\n diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint,wandNormale);':''));
+   m.onBeforeCompile=s=>{if(m.roughnessMap)s.fragmentShader=(mat===lime?'varying vec3 localPoint,wandNormale;\n'+FASSADE:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n '+(mat===lime?PUTZ:'')+'\n diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);'+(mat===lime?'\n diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint,wandNormale);':''));
     if(mat===lime)s.vertexShader='varying vec3 localPoint,wandNormale;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n localPoint=position;wandNormale=normal;')};
    m.customProgramCacheKey=()=>'siedlung_'+(mat===lime?'putz':'rest');
    materials.set(mat,m)

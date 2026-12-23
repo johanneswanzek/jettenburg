@@ -1,4 +1,5 @@
 'use strict';
+// Speicherform des Spielstands als reine Funktionen ohne DOM: packen, lesen, prüfen, migrieren. Wichtige Namen: STAND_SCHLUESSEL, packeStand, leseStand, migriereStand.
 // Saved game as plain data: pack, read, check, migrate. No DOM and no renderer in this file,
 // so that tests/unit/spielstand.test.js runs the very same code without a browser.
 // The storage slot keeps its name. The format carries its own version `v` and is lifted by STAND_UMZUEGE.
@@ -11,9 +12,10 @@ function packeStand({fortschritt,einstellungen},version=STAND_UMZUEGE.length+1){
  const rund=(n,stellen)=>+n.toFixed(stellen);
  const satz={v:version,settings:einstellungen};
  if(fortschritt){
-  const {stage,done,player:{x,z,yaw,pitch}}=fortschritt;
+  const {stage,done,player:{x,z,yaw,pitch},mausfund}=fortschritt;
   // Centimetres are plenty. Rounding also keeps an idle player from producing a new record every time.
-  satz.progress={stage,done,player:{x:rund(x,2),z:rund(z,2),yaw:rund(yaw,3),pitch:rund(pitch,3)}}
+  satz.progress={stage,done,player:{x:rund(x,2),z:rund(z,2),yaw:rund(yaw,3),pitch:rund(pitch,3)}};
+  if(mausfund===true)satz.progress.mausfund=true
  }
  return JSON.stringify(satz)
 }
@@ -48,6 +50,6 @@ function leseStand(text,welt,umzuege=STAND_UMZUEGE){
  const done=gueltig?p.done.slice():Array(anzahl).fill(false);
  const [x0,x1,z0,z1]=welt.grenzen,o=p.player;
  const player=standDing(o)&&standZahl(o.x,x0,x1)&&standZahl(o.z,z0,z1)&&standZahl(o.yaw,-1e6,1e6)&&standZahl(o.pitch,-1.5,1.5)?{x:o.x,z:o.z,yaw:o.yaw,pitch:o.pitch}:null;
- return {fortschritt:{stage:p.stage,done,player},einstellungen,fremd:false}
+ return {fortschritt:{stage:p.stage,done,player,...(p.mausfund===true?{mausfund:true}:{})},einstellungen,fremd:false}
 }
 if(typeof module==='object')module.exports={STAND_SCHLUESSEL,STAND_UMZUEGE,packeStand,migriereStand,leseStand};

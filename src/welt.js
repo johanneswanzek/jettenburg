@@ -1,11 +1,13 @@
 'use strict';
+// Fundament: Kurzformen, Zufall, Szene, Licht, Texturen, Instanz-Zeichnen, Kollision, Gelände, Boden, Markt, Bewuchs. Wichtige Namen: T, $, V, C, rand, tex, file, draw, box, here, flush, block, intersects, H, onRoad.
 const T=THREE, $=id=>document.getElementById(id), pi=Math.PI, tau=2*pi, V=(x,y,z)=>new T.Vector3(x,y,z), C=x=>new T.Color(x),clamp=T.MathUtils.clamp;
 const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1, small=mobile||navigator.hardwareConcurrency<=4;
 let seed=72127;
 function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
 const range=(a,b)=>a+(b-a)*rand(),pick=l=>l[Math.floor(rand()*l.length)],sin=Math.sin,cos=Math.cos,dist=Math.hypot;
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(65,1,.045,620);
-const renderer=new T.WebGLRenderer({canvas:$('game'),powerPreference:'high-performance',antialias:!small,alpha:false});
+// Geräte mit Touch glätten die Kanten: Handy-Chips tun das günstig im Kachelspeicher. Schwache Rechner ohne Touch sparen es ein.
+const renderer=new T.WebGLRenderer({canvas:$('game'),powerPreference:'high-performance',antialias:mobile||!small,alpha:false});
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.toneMapping=T.CustomToneMapping;
 // Alle Lichtwerte stehen in src/lichtstimmung.js. setzeStimmung() überträgt eine Stimmung auf Belichtung, Nebel und Lichter.
@@ -20,10 +22,13 @@ scene.add(hemi,sun,sun.target,bounce);
 const loader=new T.TextureLoader(),jobs=[];
 // Assets liegen nach Typ sortiert unter assets/. Das Einzeldatei-Paket (window.bundle) schlägt weiter über den bloßen Dateinamen nach.
 const ordner={webp:'assets/textures/',mp3:'assets/audio/'},file=f=>window.bundle?.[f]||(ordner[f.slice(f.lastIndexOf('.')+1)]||'')+f;
+// Jede Karte wird nur einmal geladen, auch wenn mehrere Stoffe sie benutzen.
+const karten=new Map();
 function tex(n,normal=false){
+ const schluessel=n+normal;if(karten.has(schluessel))return karten.get(schluessel);
  const t=loader.load(file(n+'.webp'),()=>{
   const im=t.image;
-  if(small&&im&&Math.max(im.width,im.height)>1024&&n!=='himmel'){
+  if(small&&im&&Math.max(im.width,im.height)>1024&&!n.startsWith('himmel')){
    const k=1024/Math.max(im.width,im.height),proxy=document.createElement('canvas');
    proxy.width=Math.round(im.width*k);proxy.height=Math.round(im.height*k);
    proxy.getContext('2d').drawImage(im,0,0,proxy.width,proxy.height);t.image=proxy;t.needsUpdate=true
@@ -31,9 +36,13 @@ function tex(n,normal=false){
   loaded++;progress()
  },undefined,()=>{loaded++;progress()});
  if(!normal)t.colorSpace=T.SRGBColorSpace;
- t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;jobs.push(t);return t
+ t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;jobs.push(t);karten.set(schluessel,t);return t
 }
-const sky=new T.Mesh(new T.SphereGeometry(505,48,30),new T.MeshBasicMaterial({map:tex('himmel'),side:T.BackSide,fog:false,color:stimmung0.himmelToenung}));
+// Himmelsbild je Stimmung. Wasser, Glas und Himmelskugel lesen himmelKarte.
+const himmelBilder={[stimmungAus(location.search)]:tex(LUFTWERTE[stimmungAus(location.search)].himmelBild)},himmelKarte={value:Object.values(himmelBilder)[0]};
+// Drehung des Himmelsbilds als Anteil am Vollkreis für Spiegelungen. Das Wasser im Marktbrunnen trägt das Bild als Karte.
+const himmelVersatz={value:0};let marktwasser=null;
+const sky=new T.Mesh(new T.SphereGeometry(505,48,30),new T.MeshBasicMaterial({map:himmelKarte.value,side:T.BackSide,fog:false,color:stimmung0.himmelToenung}));
 sky.material.onBeforeCompile=s=>{
  s.vertexShader='varying vec3 blick;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n blick=mat3(modelMatrix)*position;');
  s.fragmentShader='varying vec3 blick;\n'+LUFTFARBE+`
@@ -41,7 +50,9 @@ sky.material.onBeforeCompile=s=>{
  `+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
   vec3 r=normalize(blick);float az=atan(r.x,-r.z),h=r.y/max(length(r.xz),.001);
   vec3 luft=luftfarbe(r);
-  diffuseColor.rgb=pow(diffuseColor.rgb,vec3(.86))*1.55;
+  diffuseColor.rgb=pow(diffuseColor.rgb,vec3(luftStufen.y))*luftStufen.z;
+  float schein=max(dot(r,luftSonne),0.);
+  diffuseColor.rgb+=luftGlut*(.5*pow(schein,40.)+.9*pow(schein,420.));
   diffuseColor.rgb=mix(diffuseColor.rgb,luft,1.-smoothstep(-.02,.26,h));
   float sued=smoothstep(-.35,.75,-cos(az));
   for(int i=0;i<3;i++){float f=float(i);
@@ -50,13 +61,31 @@ sky.material.onBeforeCompile=s=>{
    vec3 wald=vec3(.07,.11,.085)*(.8+.4*sin(az*260.+f*9.)*sin(az*91.));
    diffuseColor.rgb=mix(diffuseColor.rgb,mix(wald,luft,.80-.13*f),in1);}
  `)};
-sky.rotation.y=-2.44;sky.scale.y=.74;sky.scale.x=-1;sky.material.side=T.BackSide;scene.add(sky);
+sky.scale.x=-1;sky.material.side=T.BackSide;scene.add(sky);
 // Farbfaktor der Himmelsspiegelung in Wasser und Fensterglas (Shader lesen ihn) und Stoffe des Rauchs (details.js trägt sie ein).
 const spiegelToenung={value:new T.Color(stimmung0.spiegelToenung)},rauchStoffe=[];
 // Richtung zur Sonne für den Glanz im Wasser. setzeStimmung hält sie auf dem Versatz der Stimmung.
 const sonneRichtung={value:V(...stimmung0.sonneVersatz).normalize()};
 let stimmungName=stimmungAus(location.search),sonneVersatz=stimmung0.sonneVersatz.slice();
+// Deckkraft der Lichtstrahlen (strahlen.js).
+const strahlenKraft={value:0};
 let umgebung=null,umgebungMitHimmel=false;
+// spiel.js hängt hier das Neumalen des stehenden Bildes ein.
+let himmelGeladen=()=>{};
+// Dreht die Himmelskugel so, dass die Sonne des Bildes dort steht, woher das Licht kommt. Das Bild einer anderen Stimmung lädt erst
+// beim Wechsel. Bis es da ist, bleibt das alte stehen.
+function stelleHimmel(name){
+ const w=LUFTWERTE[name],bild=himmelBilder[name];
+ if(!bild){
+  loader.load(file(w.himmelBild+'.webp'),t=>{
+   t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;himmelBilder[name]=t;
+   if(stimmungName===name){stelleHimmel(name);himmelslicht();himmelGeladen()}
+  });return
+ }
+ bild.offset.y=w.himmelNeigung;sky.material.map=himmelKarte.value=bild;
+ himmelVersatz.value=w.himmelDrehung/tau;if(marktwasser)marktwasser.map=bild;
+ sky.rotation.y=w.himmelDrehung;sky.scale.y=w.himmelHoehe
+}
 // Umgebungskarte aus der Himmelskugel für alle PBR-Stoffe. spiel.js ruft sie zweimal: vor dem ersten Bild als Platzhalter ohne
 // Himmelsbild und noch einmal nach dem Laden. Ohne den Platzhalter übersetzt der Browser jeden Shader doppelt (ohne und mit Umgebung).
 function himmelslicht(){
@@ -74,9 +103,8 @@ function stelleSonne(){
 function setzeStimmung(name){
  if(typeof name!=='string'||!Object.prototype.hasOwnProperty.call(STIMMUNGEN,name))return false;
  const st=STIMMUNGEN[name];
- stimmungName=name;if(umgebung)himmelslicht();sonneVersatz=st.sonneVersatz.slice();stelleSonne();
+ stimmungName=name;setzeLuft(name);strahlenKraft.value=LUFTWERTE[name].strahlen;stelleHimmel(name);if(umgebung)himmelslicht();sonneVersatz=st.sonneVersatz.slice();stelleSonne();
  sonneRichtung.value.set(...st.sonneVersatz).normalize();
- setzeLuftSonne(st.sonneVersatz);
  renderer.toneMappingExposure=st.belichtung;
  scene.fog.color.setHex(st.nebelFarbe);scene.fog.density=st.nebelDichte;
  sun.color.setHex(st.sonneFarbe);sun.intensity=st.sonneStaerke;
@@ -103,7 +131,7 @@ function surface(name,span,ns=.55){
  #endif`)};
  m.customProgramCacheKey=()=>name;return m
 }
-const wood=surface('medieval_wood',1.25),walls=surface('white_plaster_rough_01',2.2,.36),stone=surface('old_stone_wall_02',3.3),tile=surface('clay_roof_tiles_02',3.25,.78),reed=surface('reed_roof_04',2.7),boards=surface('wooden_rough_planks',2),bark=surface('bark_brown_02',2.6);
+const wood=surface('medieval_wood',1.25),walls=surface('white_plaster_rough_01',2.2,.36),stone=surface('old_stone_wall_02',3.3),tile=surface('clay_roof_tiles_02',3.25,.78),reed=surface('reed_roof_04',2.7),boards=surface('weathered_brown_planks',2,.9),bark=surface('bark_brown_02',2.6);
 let batches=new Map(),frame=new T.Matrix4(),obstacles=[],houses=[],smoke=[],trees=[],leaves=[],animated=[],shadows=[],region='core';
 function frameAt(x,y,z,a=0){return new T.Matrix4().makeRotationY(a).setPosition(x,y,z)}
 function here(x,y,z,a,fn){let saved=frame;frame=saved.clone().multiply(frameAt(x,y,z,a));fn();frame=saved}
@@ -131,7 +159,7 @@ function flush(){
   let m=new T.InstancedMesh(geo,mat,data.length);
   for(let i=0;i<data.length;i++){m.setMatrixAt(i,data[i][0]);m.setColorAt(i,data[i][1])}
   m.castShadow=region!=='far'&&region!=='meadow'&&region!=='horizon';m.receiveShadow=true;m.computeBoundingSphere();scene.add(m);
-  if(mat===leaf)m.customDepthMaterial=laubSchatten;
+  if(mat.userData.laub)m.customDepthMaterial=laubSchatten;
   let cutoff=geo.userData.range||({far:205,tree:185,trim:70,stud:112,detail:45}[region])||(region==='meadow'?56:(region==='leaf'?89:0));
   if(cutoff){
    const blocks=new Map();
@@ -146,7 +174,7 @@ function flush(){
  }
  batches.clear()
 }
-// Den nahen Teil dieser Formel wiederholt wandhoehe() in fassade.js als GLSL. Beide Stellen zusammen ändern.
+// wandhoehe() in fassade.js (nur den nahen Teil) und boden() in wiese.js wiederholen diese Formel als GLSL. Alle Stellen zusammen ändern.
 function H(x,z){return -.016*(x+35)-.016*z+.55*sin(.037*x)*sin(.04*z)+Math.pow(Math.max(0,dist(x,z-75)-335),1.18)*(.023+.021*sin(x*.034)*cos(z*.028))}
 const roads=KAT.roads;
 let mask,maskCtx;
@@ -167,17 +195,18 @@ function ground(){
   }
  });mask.flipY=false;
  let earth=tex('brown_mud_dry'),en=tex('brown_mud_dry_n',true);
- let dirt=tex('stony_dirt_path'),grass=tex('grass_ground'),dn=tex('stony_dirt_path_n',true),gn=tex('grass_ground_n',true),cob=tex('cobblestone_floor_05'),cn=tex('cobblestone_floor_05_n',true);
- const mat=new T.MeshStandardMaterial({map:grass,normalMap:gn,roughness:.95,normalScale:new T.Vector2(.56,.56)});
+ let dirt=tex('ph_trampelpfad'),grass=tex('grass_ground'),dn=tex('ph_trampelpfad_n',true),gn=tex('grass_ground_n',true),cob=tex('cobblestone_floor_05'),cn=tex('cobblestone_floor_05_n',true);
+ const mat=new T.MeshStandardMaterial({map:grass,normalMap:gn,roughness:.95,normalScale:new T.Vector2(1.,1.)});
  mat.onBeforeCompile=s=>{
   Object.assign(s.uniforms,{earth:{value:earth},en:{value:en},contact:{value:contact},dirt:{value:dirt},mask:{value:mask},dn:{value:dn},cob:{value:cob},cn:{value:cn}});
-  s.fragmentShader='uniform sampler2D dirt,mask,dn,cob,cn,contact,earth,en;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+  s.fragmentShader=wiesenton+'uniform sampler2D dirt,mask,dn,cob,cn,contact,earth,en;\n'+s.fragmentShader.replace('#include <map_fragment>',`
   vec2 p=vMapUv;
   vec3 meadow=texture2D(map,p/4.).rgb;
   float noise=texture2D(map,p/21.).r;
   vec2 jitter=texture2D(map,p/13.).rg*.55;
-  vec3 rock=mix(texture2D(dirt,p/3.8+jitter*.12).rgb,texture2D(dirt,p.yx/8.5+jitter*.2).rgb,.42);
-  rock=mix(rock,texture2D(earth,p/4.5+.05*jitter).rgb,clamp(.63+noise*1.1-.09*meadow.g,.42,.92));
+  vec3 rock=mix(texture2D(dirt,p/1.9+jitter*.06).rgb,texture2D(dirt,p.yx/5.3+jitter*.1).rgb,.38);
+  rock=mix(rock,texture2D(earth,p/4.5+.05*jitter).rgb,clamp(.05+noise*1.1-.09*meadow.g,.05,.4));
+  rock=pow(rock/.24,vec3(1.55))*.24;
   rock=mix(rock,vec3(dot(rock,vec3(.3,.55,.15))),.22);
   
   float path=smoothstep(.15,.83,texture2D(mask,vec2(.5,.36666667)+p/600.+(meadow.rg-.13)*.002).r+.55*(rock.r-.28));
@@ -188,7 +217,7 @@ function ground(){
   path=max(path,apron);plaza=max(plaza,apron*.93);
   float edge=min(length(p-vec2(-15.,-4.)),length(p-vec2(-15.,-20.)));
   plaza=max(plaza,1.-smoothstep(4.5,10.,edge+meadow.g*4.));
-  vec3 soil=mix(rock*vec3(1.52,1.42,1.32),texture2D(cob,p/4.).rgb,plaza*.74);
+  vec3 soil=mix(rock*vec3(.80,.78,.80),texture2D(cob,p/4.).rgb,plaza*.74);
   vec2 texel=vec2(1./600.,0.);
   vec2 mp=vec2(.5,.36666667)+p/600.;
   vec2 side=vec2(texture2D(mask,mp+texel).r-texture2D(mask,mp-texel).r,texture2D(mask,mp+texel.yx).r-texture2D(mask,mp-texel.yx).r);
@@ -198,9 +227,11 @@ function ground(){
   float debris=smoothstep(.05,.46,noise+meadow.r*.23);
   meadow=mix(meadow,meadow*vec3(1.36,1.03,.82),debris);
   soil*=.94+.28*texture2D(earth,p/1.76).r;
-  diffuseColor.rgb*=mix(meadow*vec3(.99,1.11,.67),soil,path)*(.675+noise*1.72)*texture2D(contact,vec2(.5,.36666667)+p/600.).r;
+  float korn=.6+1.6*texture2D(map,p/1.7).g;
+  vec3 gras=wiesenton(p)*korn;
+  diffuseColor.rgb*=mix(gras,soil*(.675+noise*1.72)*.92,path)*texture2D(contact,vec2(.5,.36666667)+p/600.).r;
   `).replace('#include <normal_fragment_maps>',`
-  vec3 mapN=mix(texture2D(normalMap,p/4.).xyz,mix(mix(texture2D(dn,p/3.5).xyz,texture2D(en,p/4.5).xyz,.76),texture2D(cn,p/4.).xyz,plaza*.74),path)*2.-1.;
+  vec3 mapN=mix(texture2D(normalMap,p/4.).xyz,mix(mix(texture2D(dn,p/1.9+jitter*.06).xyz,texture2D(en,p/4.5).xyz,.25),texture2D(cn,p/4.).xyz,plaza*.74),path)*2.-1.;
   mapN.xy*=normalScale;normal=normalize(tbn*mapN);
   `)
  };
@@ -227,16 +258,6 @@ function onRoad(x,z,r){
 
 const gableGeo=(()=>{let shape=new T.Shape();shape.moveTo(-.5,0);shape.lineTo(.5,0);shape.lineTo(0,1);shape.closePath();return new T.ExtrudeGeometry(shape,{depth:1,bevelEnabled:false})})();
 
-function roof(w,d,y,h,mat,color,wall){
- let a=Math.atan2(h,w/2),len=dist(h,w/2);
- draw(gableGeo,lime,wall,0,y,-d/2,w,h,d);
- for(let i of [-1,1]){
-  box(mat,color,i*(w/4+.16),y+h/2-.16*Math.tan(a)+.11,0,len+.39/cos(a),.21,d+.96,0,0,-i*a);
-  box(wood,0x775442,i*(w/2+.24),y-.27,0,.19,.22,d+1);
-  for(let j of [-1,1])beam([0,y+h+.13,j*(d*.5+.51)],[i*(w/2+.4),y-.4*Math.tan(a)+.1,j*(d*.5+.51)],.19,wood,0xa37e59);
- }
- pole(mat,color,0,y+h+.15,0,.18,d+1.12,pi*.5)
-}
 function village(){ortskern()}
 function barrel(x,z,h=.98){here(x,0,z,0,()=>{obj('fass',0,-.018,0,h,.71);block(0,0,.72*h,.72*h)})}
 function bench(){
@@ -254,7 +275,8 @@ function stall(x,z,a,type){
    beam([-1.76,2.72-.33*i,1.17*i],[1.76,2.72-.33*i,1.17*i],.09);
    beam([i*1.66,2.34,1.21],[i*1.66,3.04,-1.23],.1);
   }
-  for(let j=-5;j<=5;j++){
+  if(type===0)spanneMarkttuch(frame.clone());
+  else for(let j=-5;j<=5;j++){
    let c=j%2===0?0xffe6b3:[0xa55138,0x557268,0x58728a][type];
    box(plain,c,j*.34,2.74,0,.345,.034,2.77,.27);
    box(plain,c,j*.34,2.24,1.33,.342,.26,.04);
@@ -285,12 +307,8 @@ function market(){
   barrel(1.99,0);barrel(2.62,.49,.79)
  });
  here(-41,H(-41,-21),-21,0,()=>{
-  block(0,0,2.65,2.65);pole(stone,0xb7af9c,0,.06,0,1.58,.22);
-  for(let j=0;j<16;j++)here(0,0,0,j*pi/8,()=>{
-   box(stone,0xddd2bb,0,.48,1.32,.53,.74,.28);
-   box(stone,0xf5e1c4,0,.87,1.32,.534,.14,.37)
-  });
-  let water=new T.Mesh(new T.CircleGeometry(1.208,64),new T.MeshStandardMaterial({map:sky.material.map,color:0x6a9185,roughness:.24,metalness:.18}));
+  block(0,0,2.65,2.65);werkstueck('dorfbrunnen',0,0,0);
+  let water=new T.Mesh(new T.CircleGeometry(1.208,64),marktwasser=new T.MeshStandardMaterial({map:sky.material.map,color:0x6a9185,roughness:.24,metalness:.18}));
   water.position.copy(V(0,.723,0).applyMatrix4(frame));water.rotation.x=-pi/2;water.receiveShadow=true;scene.add(water);
   for(let i=0;i<3;i++){
    let wave=new T.Mesh(new T.RingGeometry(.978,1,44),new T.MeshBasicMaterial({transparent:true,opacity:.2,color:0xfff5dc,depthWrite:false}));
@@ -303,7 +321,7 @@ function market(){
   pole(wood,0xad8064,0,2.02,0,.139,3.47,0,0,pi/2);
   pole(plain,0x77583e,.46,1.62,0,.018,.87);
   obj('eimer',.46,.826,0,.435,.8);
-  here(0,0,0,pi/2,()=>roof(1.85,3.42,3.16,1.02,tile,0xe0b68a,0xffd9a1))
+  for(let a of [0,pi])werkstueck('brunnendach',0,0,0,a)
  });
  for(let [x,z,a] of [[-37,-5,1.1],[-50,-24,0],[2,11,1.7]]){
   here(x,H(x,z),z,a,()=>{
@@ -331,22 +349,8 @@ function market(){
   })
  }
 }
-function foliageTexture(){
- let t=canvas(512,512,g=>{
-  function limb(x,y,a,l,s,k){
-   let u=x+cos(a)*l,v=y+sin(a)*l;
-   g.strokeStyle=k>1?'#675c37':'#88944a';g.lineWidth=s*.59;if(k<3){g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke()}
-   if(k>0)for(let i=-1;i<=1;i++)limb(u,v,a+i*range(.44,.94)+range(-.2,.2),l*range(.56,.75),s*.61,k-1);
-   if(k<=1)for(let i=0;i<7;i++){
-    let b=a+range(-1.6,1.6),f=range(-.23,1.34);
-    g.save();g.translate(x+(u-x)*f+range(-9,9),y+(v-y)*f+range(-9,9));g.rotate(b);
-    g.fillStyle=pick(['#859e37','#647927','#b9b937','#99b645','#8b932f','#bad359','#cfb543']);
-    let m=range(14,32);g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(m*.39,-m*.54,m,0);g.quadraticCurveTo(m*.51,m*.54,0,0);g.fill();g.restore()
-   }
-  }
-  for(let i=-1;i<=1;i++)limb(253,505,-pi*.5+i*.36,range(121,155),6,4)
- });t.colorSpace=T.SRGBColorSpace;return t
-}
+// Die frühere, gemalte Laubkarte verbrauchte 14691 Zufallszahlen. Die Folge läuft gleich weit, sonst verschiebt sich das ganze Dorf.
+for(let i=0;i<14691;i++)rand();
 const tickUniform={value:0};
 function winds(m,amount){
  m.onBeforeCompile=s=>{s.uniforms.seconds=tickUniform;
@@ -354,22 +358,34 @@ function winds(m,amount){
  transformed.x+=sin(seconds*1.44+instanceMatrix[3].x*1.3+instanceMatrix[3].z*.6)*uv.y*${amount};`)};
  m.customProgramCacheKey=()=>String(amount)
 }
-const leaf=new T.MeshLambertMaterial({map:foliageTexture(),side:T.DoubleSide,alphaTest:.47});
-winds(leaf,'0.04');
-// Ausschnitt der Laubkarte, für Bild und Schatten derselbe.
-const LAUBSCHNITT='{float t=length(vMapUv-vec2(.5,.5));float lu=sin(vMapUv.x*23.+vMapUv.y*7.)*sin(vMapUv.y*19.-vMapUv.x*11.);diffuseColor.a*=1.-smoothstep(.36,.5,t+.05*lu);diffuseColor.rgb*=mix(.42,1.25,smoothstep(.12,.85,vMapUv.y))*(1.-.28*lu);}\n#include <alphatest_fragment>';
+// Die Laubkarte zeigt vier Zweige (werkstatt/modelle/zweige.py). Welchen eine Karte trägt und ob er gespiegelt ist, folgt aus ihrem Ort.
+const LAUBWAHL='#include <uv_vertex>\n{float w=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*437.585)*8.;vBlatt=uv;vec2 k=w<4.?uv:vec2(1.-uv.x,uv.y);w=floor(mod(w,4.));vMapUv=(k+vec2(mod(w,2.),floor(w*.5)))*.5;}';
+// Ausschnitt der Laubkarte, für Bild und Schatten derselbe. In der Ferne mitteln die kleineren Stufen die Deckung weg, die Zahl gleicht das aus.
+const LAUBSCHNITT='{vec2 px=vMapUv*1024.,du=dFdx(px),dv=dFdy(px);diffuseColor.a*=1.+.3*.5*log2(max(1.,max(dot(du,du),dot(dv,dv))));diffuseColor.rgb*=mix(.62,1.15,smoothstep(.1,.9,vBlatt.y));}\n#include <alphatest_fragment>';
+function laubkarte(s){
+ s.vertexShader='varying vec2 vBlatt;\n'+s.vertexShader.replace('#include <uv_vertex>',LAUBWAHL);
+ s.fragmentShader='varying vec2 vBlatt;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',LAUBSCHNITT)
+}
 // Laub wird nach der Richtung seines Zweigs beleuchtet (lokale Hochachse der Karte), nicht nach der Kartenfläche.
-// So hat die Krone eine Licht- und eine Schattenseite. Der runde Ausschnitt nimmt der Karte den geraden Rand.
-{const wind=leaf.onBeforeCompile;
-leaf.onBeforeCompile=s=>{wind(s);
- s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n objectNormal=normalize(vec3(0.,1.,0.)+objectNormal*.3);');
- s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal*=faceDirection;\n#endif').replace('#include <alphatest_fragment>',LAUBSCHNITT)};
-leaf.customProgramCacheKey=()=>'laub'}
+// So hat die Krone eine Licht- und eine Schattenseite. Karten, die man von der Kante sieht, lösen sich auf, sonst stehen sie als Spieße im Bild.
+const LAUBKANTE='{vec3 kante=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));diffuseColor.a*=smoothstep(.08,.38,abs(dot(kante,normalize(vViewPosition))));}\n';
+const laubzweige=tex('laub_zweige');laubzweige.wrapS=laubzweige.wrapT=T.ClampToEdgeWrapping;
+// Kronen, Sträucher und Ranken teilen sich die Zweigkarte. wind: Ausschlag in Metern.
+function laubstoff(wind){
+ const m=new T.MeshLambertMaterial({map:laubzweige,side:T.DoubleSide,alphaTest:.4});m.color.setRGB(1.55,1.62,1.75);m.userData.laub=true;
+ winds(m,wind);const weht=m.onBeforeCompile;
+ m.onBeforeCompile=s=>{weht(s);
+  s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n objectNormal=normalize(vec3(0.,1.,0.)+objectNormal*.3);');
+  s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal*=faceDirection;\n#endif');
+  laubkarte(s);s.fragmentShader=s.fragmentShader.replace(LAUBSCHNITT,LAUBKANTE+LAUBSCHNITT)};
+ m.customProgramCacheKey=()=>'laub'+wind;return m
+}
+const leaf=laubstoff('0.04');
 // Der Schatten braucht denselben Wind und denselben Ausschnitt, sonst wirft die ganze Karte Schatten.
 const laubSchatten=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
 winds(laubSchatten,'0.04');
 {const wind=laubSchatten.onBeforeCompile;
-laubSchatten.onBeforeCompile=s=>{wind(s);s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>',LAUBSCHNITT)};
+laubSchatten.onBeforeCompile=s=>{wind(s);laubkarte(s)};
 laubSchatten.customProgramCacheKey=()=>'laubSchatten'}
 function flora(){
  for(let [x,z,h] of [[-51,-6.8,11],[-49,-31,10],[-34,-17,8],[-36.9,19,10.6],[-31,36,9.4],[-20,52,10.3],[-.64,47.87,8.2],[1.68,22.26,9.4],[-1.4,8.86,7.89],[-24.99,-39.62,9.3],[-61,-20,9],[-36,24,12],[11,8,7],[30,22,10],[-29,-45,10],[4,-33,12]])if(!intersects(x,z,.33)&&!onRoad(x,z,-.75))greenery(x,z,h);
@@ -392,7 +408,7 @@ function flora(){
   }
  });grassTex.colorSpace=T.SRGBColorSpace;
  const grass=new T.MeshLambertMaterial({side:T.DoubleSide,map:grassTex,alphaTest:.47});winds(grass,'0.063');
- const pixels=maskCtx.getImageData(0,0,2048,2048).data;bodenwuchs(grass,pixels);
+ const pixels=maskCtx.getImageData(0,0,2048,2048).data;wiese();
  for(let i=0;i<(small?22500:42500);i++){
   let x=i%3?range(-96,85):range(-237,242),z=i%3?range(-80,84):range(-192,350);
   const road=pixels[4*(Math.floor((z+220)*2048/600)*2048+Math.floor((x+300)*2048/600))];

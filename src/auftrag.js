@@ -1,4 +1,5 @@
 'use strict';
+// Auftragssystem, Stationen samt Gegenständen, Hinweisrolle, Minikarte. Wichtige Namen: chapters, questPeople, errands, GEGENSTAENDE, questGoal, interactSite.
 function questNotice(stage){
  if(!D.tasks[stage])return;
  const previous=stage===finale||chapter(stage)[0]===stage&&stage>0?chapter(stage-1):null,done=!!previous,hud=$('hud');
@@ -134,23 +135,22 @@ function questSite(name,x,z,y,action){
  return {name,root,marker,y,action,done:false}
 }
 // Gegenstände, die eine Station zeigen kann. Der Name steht als gegenstand in auftragsdaten.js.
-const leafShape=new T.SphereGeometry(1,8,5),leafGreen=new T.MeshStandardMaterial({color:0x65942c});
+const leafShape=new T.SphereGeometry(1,8,5);
 const GEGENSTAENDE={
  minze(site){
   const plant=site.prop=new T.Group();
   site.root.add(plant);
-  for(let j=0;j<3;j++){
-   const stalk=new T.Mesh(new T.CylinderGeometry(.009,.014,.61,6),leafGreen);
-   stalk.position.set(.13*sin(j*2.1),.29,.13*cos(j*2.1));
-   stalk.rotation.z=(j-1)*.39;plant.add(stalk);
-   for(let i=0;i<5;i++)for(let sign of [-1,1]){
-    const leaf=new T.Mesh(leafShape,leafGreen);
-    leaf.scale.set(.12,.018,.062);
-    leaf.position.set(sign*.095*cos(i*1.52),i*.105-.155,sign*.095*sin(i*1.52));
-    leaf.rotation.set(0,-i*1.52,sign*.37,'YXZ');stalk.add(leaf)
+  // Bachminze: das Nesselmodell (sehr ähnliches Blatt) mit blassvioletten Blütenquirlen, fest im Boden.
+  const kraut=new T.MeshLambertMaterial({map:tex('pfl_nessel'),side:T.DoubleSide,alphaTest:.45,color:0xe4f2dc}),bluete=new T.MeshStandardMaterial({color:0xb48ac0,roughness:.9});
+  const formen=(small?PFLANZEN.nessel.slice(-1):PFLANZEN.nessel.slice(0,-1)).map(([,v,f])=>koerper(v,f));
+  for(let j=0;j<5;j++){
+   const h=.44+.09*(j%3),stiel=new T.Group();
+   stiel.position.set(.17*sin(j*2.4),-.03,.17*cos(j*2.4));stiel.rotation.set(.1*cos(j*2.4),j*1.7,-.1*sin(j*2.4));
+   const m=new T.Mesh(formen[j%formen.length],kraut);m.scale.setScalar(h);stiel.add(m);
+   for(let i=0;i<3;i++){
+    const q=new T.Mesh(leafShape,bluete);q.position.y=h*(1-.13*i);q.scale.set(.02+.006*i,.017,.02+.006*i);stiel.add(q)
    }
-   const flower=new T.Mesh(leafShape,new T.MeshStandardMaterial({color:0xbd8ab7}));
-   flower.position.y=.32;flower.scale.set(.03,.07,.03);stalk.add(flower)
+   stiel.traverse(o=>{if(o.isMesh)o.receiveShadow=true});plant.add(stiel)
   }
  },
  becher(site){

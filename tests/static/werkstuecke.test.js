@@ -22,6 +22,15 @@ function entpacke(text, Typ) {
   return new Typ(roh.buffer.slice(roh.byteOffset, roh.byteOffset + roh.length));
 }
 
+// Eckpunkte in Metern, je drei ein Dreieck.
+function punkte(key) {
+  const { hoehe, teile } = WERKSTUECKE[key];
+  return teile.flatMap(([, v, f]) => {
+    const e = entpacke(v, Int16Array);
+    return Array.from(entpacke(f, Uint16Array), i => [0, 1, 2].map(k => e[i * 8 + k] / 1e4 * hoehe));
+  });
+}
+
 test('Werkstücke sind vollständig und ihre Geometrie ist gültig', () => {
   assert.ok(schluessel.length >= 1, 'mindestens ein Werkstück');
   for (const key of schluessel) {
@@ -91,11 +100,7 @@ function rueckseiten(ecken, auge, ziel, feld = 360) {
 test('Werkstücke haben von keiner Seite ein Loch', () => {
   // Wer durch eine offene Stelle schaut, sieht die Rückseite der gegenüberliegenden Wand. Einseitig gezeichnet ist dort nichts.
   for (const key of schluessel) {
-    const { hoehe, teile } = WERKSTUECKE[key], ecken = [];
-    for (const [, v, f] of teile) {
-      const e = entpacke(v, Int16Array);
-      for (const i of entpacke(f, Uint16Array)) ecken.push([0, 1, 2].map(k => e[i * 8 + k] / 1e4 * hoehe));
-    }
+    const ecken = punkte(key);
     const grenze = k => [Math.min(...ecken.map(p => p[k])), Math.max(...ecken.map(p => p[k]))];
     const [x, y, z] = [0, 1, 2].map(grenze), mitte = [x, y, z].map(g => (g[0] + g[1]) / 2);
     const abstand = Math.hypot(x[1] - x[0], y[1] - y[0], z[1] - z[0]) / 2 + .4, offen = [];
@@ -105,6 +110,73 @@ test('Werkstücke haben von keiner Seite ein Loch', () => {
       if (n) offen.push(i * 15 + '° in ' + auge + ' m: ' + n);
     }
     assert.deepEqual(offen, [], key + ': Bildpunkte mit Rückseite je Blickrichtung und Augenhöhe');
+  }
+});
+
+// Kleinster Abstand eines Dreiecks zum Ursprung in der Ebene, 0 wenn es ihn überdeckt. Punkte als [x, z].
+function abstandZurMitte(ecken) {
+  const strecken = ecken.map((a, i) => [a, ecken[(i + 1) % 3]]);
+  const seiten = strecken.map(([a, b]) => a[0] * b[1] - a[1] * b[0]);
+  if (seiten.some(s => s !== 0) && (seiten.every(s => s >= 0) || seiten.every(s => s <= 0))) return 0;
+  return Math.min(...strecken.map(([a, b]) => {
+    const d = [b[0] - a[0], b[1] - a[1]], lang = d[0] * d[0] + d[1] * d[1];
+    const t = lang ? Math.max(0, Math.min(1, -(a[0] * d[0] + a[1] * d[1]) / lang)) : 0;
+    return Math.hypot(a[0] + t * d[0], a[1] + t * d[1]);
+  }));
+}
+
+test('Dorfbrunnen lässt den Schacht frei und hält die Maße', () => {
+  assert.equal(abstandZurMitte([[-2, -2], [2, -2], [0, 2]]), 0, 'ein Dreieck über der Mitte zählt als Abdeckung');
+  assert.equal(abstandZurMitte([[-2, 1], [2, 1], [0, 3]]), 1, 'eine Kante zählt näher als ihre Enden');
+
+  assert.ok(WERKSTUECKE.dorfbrunnen, 'data/werkstuecke.js enthält dorfbrunnen');
+  const ecken = punkte('dorfbrunnen'), hoehen = ecken.map(p => p[1]), oben = Math.max(...hoehen), unten = Math.min(...hoehen);
+  assert.ok(oben >= .925 && oben <= .955, 'höchster Stein auf ' + oben.toFixed(3) + ' m');
+  assert.ok(unten >= -.07 && unten <= -.03, 'unterster Punkt auf ' + unten.toFixed(3) + ' m');
+  const aussen = Math.max(...ecken.map(p => Math.hypot(p[0], p[2])));
+  assert.ok(aussen <= 1.6, 'Außenradius ' + aussen.toFixed(3) + ' m');
+  assert.ok(ecken.length / 3 <= 4500, ecken.length / 3 + ' Dreiecke');
+
+  let frei = Infinity;
+  for (let i = 0; i < ecken.length; i += 3) {
+    const dreieck = ecken.slice(i, i + 3);
+    if (dreieck.some(p => p[1] > .7)) frei = Math.min(frei, abstandZurMitte(dreieck.map(p => [p[0], p[2]])));
+  }
+  assert.ok(Number.isFinite(frei), 'oberhalb des Wassers stehen Steine');
+  assert.ok(frei >= 1.1, 'oberhalb des Wassers sind nur ' + frei.toFixed(3) + ' m um die Mitte frei');
+});
+
+// Abstände vom Start, in denen ein Strahl entlang einer Achse Dreiecke trifft, gleich von welcher Seite.
+function treffer(ecken, start, achse, laenge) {
+  const [u, v] = [0, 1, 2].filter(k => k !== achse), weiten = [];
+  for (let i = 0; i < ecken.length; i += 3) {
+    const [a, b, c] = ecken.slice(i, i + 3), kante = (p, q) => (q[u] - p[u]) * (start[v] - p[v]) - (q[v] - p[v]) * (start[u] - p[u]);
+    const [wa, wb, wc] = [kante(b, c), kante(c, a), kante(a, b)], summe = wa + wb + wc;
+    if (Math.abs(summe) < 1e-12 || Math.min(wa, wb, wc) < 0 && Math.max(wa, wb, wc) > 0) continue;
+    const weite = ((wa * a[achse] + wb * b[achse] + wc * c[achse]) / summe - start[achse]) / Math.sign(laenge);
+    if (weite >= 0 && weite <= Math.abs(laenge)) weiten.push(weite);
+  }
+  return weiten.sort((a, b) => a - b);
+}
+
+test('Brunnendach trägt und lässt den Giebel offen', () => {
+  // Beide Hälften, wie market() in src/welt.js sie aufstellt. Höhen ab Brunnenboden.
+  const haelfte = punkte('brunnendach'), dach = [...haelfte, ...haelfte.map(([x, y, z]) => [-x, y, -z])];
+  assert.ok(haelfte.length / 3 <= 6000, haelfte.length / 3 + ' Dreiecke je Hälfte');
+  const [x, y, z] = [0, 1, 2].map(k => dach.reduce(([a, b], p) => [Math.min(a, p[k]), Math.max(b, p[k])], [Infinity, -Infinity]));
+  assert.ok(Math.abs(x[1] - x[0] - 4.4) <= .03, 'Länge ' + (x[1] - x[0]).toFixed(3));
+  assert.ok(Math.abs(z[1] - z[0] - 2.68) <= .08, 'Tiefe ' + (z[1] - z[0]).toFixed(3));
+  assert.ok(y[0] > 2.6, 'tiefster Punkt ' + y[0].toFixed(3) + ', die Welle dreht bei 2,02');
+  assert.ok(Math.abs(y[1] - 4.35) <= .02, 'First ' + y[1].toFixed(3));
+  // Die Pfosten in market() sind 0,18 × 0,22 m stark und enden bei 3,39. Der Sattel liegt über der ganzen Fläche auf.
+  for (const pfosten of [-1.44, 1.44]) for (const dx of [-.085, 0, .085]) for (const dz of [-.105, 0, .105]) {
+    const [weite] = treffer(dach, [pfosten + dx, 3.2, dz], 1, .4);
+    assert.ok(weite >= .16 && weite <= .19, 'Sattel über dem Pfosten bei ' + pfosten + ': ' + weite);
+  }
+  for (const seite of [-1, 1]) {
+    for (const dz of [-.2, 0, .2]) assert.deepEqual(treffer(dach, [seite * 2.3, 3.53, dz], 0, -seite * .5), [], 'Giebel frei bei z ' + dz);
+    for (const hoehe of [3.42, 3.68]) for (const dz of [-.24, .24]) assert.deepEqual(treffer(dach, [seite * 2.3, hoehe, dz], 0, -seite * .5), [], 'Ecke des Fensters');
+    assert.ok(treffer(dach, [seite * 2.3, 4, .003], 0, -seite * .5).length, 'das Firstholz steht im Giebel');
   }
 });
 
