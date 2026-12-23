@@ -8,9 +8,9 @@ let stoff;
 function legeKleinkram(form,lage,material){
  const weit=Math.min(form.userData.range,GRENZE);
  stoff=material;
- // Drei Lagen: Äpfel und Löffel verschwinden früher als Körbe, Körbe früher als Tische. Nur die großen werfen Schatten.
- const lagen=weit<24?0:weit<40?1:2,kante=36,e=lage.elements,i=Math.floor(e[12]/kante),j=Math.floor(e[14]/kante),k=i+','+j+','+lagen;
- if(!felder.has(k))felder.set(k,{x:(i+.5)*kante,z:(j+.5)*kante,kante,schatten:lagen>1,weit:0,liste:[],netz:null});
+ // Zwei Lagen: Äpfel, Eimer und Körbe verschwinden früher als Tische und Karren. Nur die großen werfen Schatten.
+ const lagen=weit<40?0:1,kante=36,e=lage.elements,i=Math.floor(e[12]/kante),j=Math.floor(e[14]/kante),k=i+','+j+','+lagen;
+ if(!felder.has(k))felder.set(k,{x:(i+.5)*kante,z:(j+.5)*kante,kante,schatten:lagen>0,weit:0,liste:[],netz:null});
  const f=felder.get(k);f.liste.push([form,lage]);f.weit=Math.max(f.weit,weit)
 }
 function verschmilz(liste){
