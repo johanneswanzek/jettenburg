@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { GRENZEN, inDerWelt, baueHausTest, trifftRechteck, trifft, schritt } = require('../../src/kollision.js');
+const { GRENZEN, inDerWelt, baueHausTest, trifftRechteck, trifft, verdeckt, schritt } = require('../../src/kollision.js');
 
 const wurzel = path.resolve(__dirname, '../..');
 function lade(datei, name) {
@@ -166,4 +166,18 @@ test('Schritt führt nie in ein Gebäude', () => {
 test('Startpunkt ist frei', () => {
   assert.equal(inDerWelt(-36, -14), true);
   assert.equal(trifft(-36, -14, RADIUS, hausTest, []), false);
+});
+
+test('verdeckt: Wand zwischen zwei Punkten, Lücke daneben, gedrehtes Haus, Randfälle', () => {
+  const a = { x: 0, z: 0 }, b = { x: 4, z: 0 }, frei = () => false;
+  const wand = (von, bis) => (x, z) => Math.abs(x - 2) < .15 && z > von && z < bis;
+  assert.equal(verdeckt(a, b, frei), false, 'freies Feld');
+  assert.equal(verdeckt(a, b, wand(-3, .5)), true, 'Wand dazwischen');
+  assert.equal(verdeckt(b, a, wand(-3, .5)), true, 'in Gegenrichtung ebenso');
+  assert.equal(verdeckt(a, b, wand(.5, 3)), false, 'Wand neben der Linie');
+  const haus = { x: 2, z: 0, r: 1, t: .2, s: Math.SQRT1_2, c: Math.SQRT1_2 };
+  assert.equal(verdeckt(a, b, (x, z) => trifftRechteck(haus, x, z, .04)), true, 'gedrehtes Haus');
+  assert.equal(verdeckt(a, a, () => true), false, 'gleicher Ort');
+  assert.equal(verdeckt(a, { x: NaN, z: 0 }, () => true), false, 'ungültiger Ort');
+  assert.equal(verdeckt(a, { x: .2, z: 0 }, () => true), false, 'dicht beieinander, kein Punkt dazwischen');
 });
