@@ -41,7 +41,7 @@ function trachtFuer(o,id,man,extra){
 }
 const KOPF=17,HAUPT=24,OBERARM=[13,21],KRAGEN=.165;
 // Stufen in data/gewand.js: 0 nah, 1 fern, 2 nah auf dem Handy.
-const NAH=small?2:0;
+const NAHNETZ=small?2:0;
 const teilnetze=new Map(),trachtnetze=new Map();
 function teilnetz(art,teil,stufe){
  const wort=art+teil+stufe;
@@ -154,4 +154,4 @@ function trachtstoff(art,teile,farben,haut){
  };
  return m
 }
-export {FACH,NAH,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff};
+export {FACH,NAHNETZ,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff};

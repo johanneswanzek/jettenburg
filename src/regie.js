@@ -11,6 +11,7 @@ import {chapter,finale,klangzeichen,questGoal} from './auftrag.js';
 import {activeLine,amZiel,clearInput,direction,mausfund,openDialog,player,setzeSpiel,sichern,stage,t,target} from './spiel.js';
 import {hausTest} from './siedlung.js';
 import {reihenBuch,reihenlauf} from './reihenspiel.js';
+import {stufeErfuellt} from './inventar.js';
 let film=null,shots=0,afterLine=null,questAt=Infinity,displayStage=null;
 const still=matchMedia('(prefers-reduced-motion: reduce)');
 const flatFov=()=>cam.aspect<.88?84:65;
@@ -81,6 +82,7 @@ function fulfill(){
  const completed=afterLine;afterLine=null;
  if(completed!==null){
   const warFest=folgeErreicht(stage,'webstuhl-fest'),vorher=stage;
+  stufeErfuellt(STUFEN[stage]);
   setzeSpiel.stage(completed);displayStage=completed;questAt=t+.49;
   zeigeLaib(stage,STUFEN);
   // Lene hält kurz inne, bevor der erste Schlag ohne Nachklappern kommt.

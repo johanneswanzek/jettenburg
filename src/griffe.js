@@ -1,5 +1,5 @@
 'use strict';
-// Hände für Nahaufnahmen. Wichtige Namen: feineHaende, mitHaenden.
+// Hände für Nahaufnahmen. Wichtige Namen: feineHaende, fingers, mitHaenden.
 import './alltag.js';
 import {T,V,clamp,cos,sin,small} from './welt.js';
 import {hautlicht} from './figurstoff.js';
@@ -75,4 +75,4 @@ function mitHaenden(o,t,d){
  }
 }
 
-export {feineHaende,mitHaenden};
+export {feineHaende,fingers,mitHaenden};

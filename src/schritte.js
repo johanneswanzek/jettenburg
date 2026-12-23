@@ -3,7 +3,7 @@
 import {feineHaende,mitHaenden} from './griffe.js';
 import {T,V,clamp,pi,scene,sin,small} from './welt.js';
 import {group} from './leben.js';
-import {NAH,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff} from './gewand.js';
+import {NAHNETZ,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff} from './gewand.js';
 import {SAUM_GRENZE,saumSchritt} from './saum.js';
 import {still} from './regie.js';
 // Wuchs und Lage des Kopfes: Augenhöhe der Figuren wie bei Hüten, Kamera und Stationen erwartet.
@@ -12,7 +12,7 @@ const HAUTTON=[0xdba385,0xba795a,0xc1896c,0xd39872,0xc98d68,0xe5b29a];
 function anziehen(o,id,man,extra){
  const art=man?'mann':'frau',data=GEWAND[art],{teile,farben}=trachtFuer(o,id,man,extra);o.gewand=art;
  const rockteile=extra||man?[]:teile.filter(t=>t==='rock'||t==='schuerze'),rest0=teile.filter(t=>!rockteile.includes(t));
- const nah=trachtnetz(art,rest0,NAH),fern=trachtnetz(art,extra?rest0:[...rest0,'haende'],1);
+ const nah=trachtnetz(art,rest0,NAHNETZ),fern=trachtnetz(art,extra?rest0:[...rest0,'haende'],1);
  const mat=trachtstoff(art,teile,farben,HAUTTON[id%6]);
  const puppet=new T.Group(),joints=data.pos.map(()=>new T.Bone()),by={};
  data.parents.forEach((p,j)=>{
@@ -27,7 +27,7 @@ function anziehen(o,id,man,extra){
   const m=new T.SkinnedMesh(geo,mat);puppet.add(m);m.bind(skelett,new T.Matrix4());
   m.boundingSphere=new T.Sphere(V(0,.88,0),1.2);m.castShadow=m.receiveShadow=true;return m
  };
- const mesh=naehe(nah),rock=rockteile.length?naehe(saumziele(trachtnetz(art,rockteile,NAH))):null;
+ const mesh=naehe(nah),rock=rockteile.length?naehe(saumziele(trachtnetz(art,rockteile,NAHNETZ))):null;
  const build=extra?o.child?-.045:.093*sin(id*2.37):[.043,.075,-.03,-.02,.037,-.016][id];
  const y=AUGENHOEHE[art]/data.auge[1],x=(1+y)/2*(1+build),z=(1+y)/2*(1+build*.93);
  puppet.scale.set(x,y,z);
@@ -68,7 +68,7 @@ function kreuz(brust,data){
 const STAND_TIEF=.013,sohlen=new Map();
 function sohlentiefe(data,art,run){
  const wort=art+run;if(sohlen.has(wort))return sohlen.get(wort);
- const {p,j}=teilnetz(art,'schuhe',NAH),spur=data.gang[run?'run':'walk'],welt=data.pos.map(()=>new T.Matrix4()),lage=new T.Matrix4(),eins=V(1,1,1),q=new T.Quaternion(),v=V();
+ const {p,j}=teilnetz(art,'schuhe',NAHNETZ),spur=data.gang[run?'run':'walk'],welt=data.pos.map(()=>new T.Matrix4()),lage=new T.Matrix4(),eins=V(1,1,1),q=new T.Quaternion(),v=V();
  const punkte=[];for(let i=0;i<p.length;i+=3)if(p[i+1]<360)punkte.push([j[i/3*4],V(p[i],p[i+1],p[i+2]).divideScalar(12000).sub(V(...data.pos[j[i/3*4]]))]);
  let tief=spur.r.map((r,n)=>{
   data.parents.forEach((eltern,k)=>{

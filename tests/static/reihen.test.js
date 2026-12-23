@@ -7,6 +7,7 @@ const path = require('node:path');
 const { GAESTE, REDE, REIHEN, NEBEN, GEPLAUDER } = require('../../src/reihen.js');
 const { AUFTRAEGE } = require('../../src/auftragsdaten.js');
 const { neuerLauf, angebote, laufende, zieleVon, erledige, redeVon, aufgabeVon } = require('../../src/reihenlauf.js');
+const { leereTasche, hat, wendeStufeAn } = require('../../src/gegenstaende.js');
 
 const audio = path.resolve(__dirname, '../../assets/audio');
 const personen = 6 + GAESTE.length;
@@ -63,12 +64,12 @@ test('Questdichte Stufe 1: mindestens 8 Aufträge von 5 Auftraggebern', () => {
 });
 
 // Geht alle Entscheidungen durch: Reihenfolge der Ziele, Antworten und die Aufträge selbst.
-// Tut einen Schritt auf einer Kopie des Laufs und prüft dabei, dass niemand schweigt oder abgibt, was er nicht hat.
-function schritt(lauf, id, { k, ziel }, antwort) {
+// Ein Stand ist ein Lauf samt Tasche. Tut einen Schritt auf einer Kopie und prüft dabei, dass niemand schweigt oder abgibt, was er nicht hat.
+function schritt({ lauf, tasche }, id, { k, ziel }, antwort) {
   if (ziel.person !== undefined) assert.ok(redeVon(lauf, ziel.rede).length, id + ' schweigt');
-  for (const [ding, n] of Object.entries({ ...ziel.nimmt, ...ziel.wahl?.[antwort]?.nimmt })) assert.ok((lauf.dinge[ding] || 0) >= n, id + ' nimmt ' + ding);
-  const neu = structuredClone(lauf);
-  erledige(neu, id, k, antwort);
+  for (const [ding, n] of Object.entries({ ...ziel.nimmt, ...ziel.wahl?.[antwort]?.nimmt })) assert.ok(hat(tasche, ding, n), id + ' nimmt ' + ding);
+  const neu = structuredClone({ lauf, tasche });
+  wendeStufeAn(neu.tasche, erledige(neu.lauf, id, k, antwort));
   return neu;
 }
 function schritte(lauf, ids) {
@@ -79,24 +80,25 @@ function schritte(lauf, ids) {
     return da.flatMap(z => (z.ziel.wahl ? [...z.ziel.wahl.keys()] : [null]).map(antwort => [id, z, antwort]));
   });
 }
+const anfang = () => ({ lauf: neuerLauf(), tasche: leereTasche() });
 const offene = lauf => [...laufende(lauf), ...angebote(lauf)];
 
 test('jeder Weg durch eine Reihe führt zum Ende, mit jedem Ausgang der Reihen davor und ohne sie', () => {
-  let anfaenge = [neuerLauf()];
+  let anfaenge = [anfang()];
   for (const { id: reihe, auftraege } of REIHEN) {
     const gesehen = new Set(), offen = anfaenge.slice(), enden = new Map();
     while (offen.length) {
-      const lauf = offen.pop(), ids = offene(lauf).filter(id => auftraege.includes(id));
-      if (!ids.length) { assert.ok(auftraege.every(id => lauf.auftraege[id]?.weg.at(-1) === 'fertig'), reihe + ' endet nicht'); enden.set(lauf.schalter.slice().sort().join(), lauf); continue; }
+      const stand = offen.pop(), { lauf } = stand, ids = offene(lauf).filter(id => auftraege.includes(id));
+      if (!ids.length) { assert.ok(auftraege.every(id => lauf.auftraege[id]?.weg.at(-1) === 'fertig'), reihe + ' endet nicht'); enden.set(lauf.schalter.slice().sort().join(), stand); continue; }
       for (const s of schritte(lauf, ids)) {
-        const neu = schritt(lauf, ...s);
-        const schluessel = JSON.stringify([auftraege.map(i => [neu.auftraege[i]?.weg.at(-1), neu.auftraege[i]?.erledigt.slice().sort()]), neu.schalter.slice().sort(), Object.entries(neu.dinge).sort()]);
+        const neu = schritt(stand, ...s);
+        const schluessel = JSON.stringify([auftraege.map(i => [neu.lauf.auftraege[i]?.weg.at(-1), neu.lauf.auftraege[i]?.erledigt.slice().sort()]), neu.lauf.schalter.slice().sort(), Object.entries(neu.tasche.dinge).sort()]);
         if (!gesehen.has(schluessel)) { gesehen.add(schluessel); offen.push(neu); }
       }
     }
     if (reihe === 'pfund') for (const s of ['veltin-still', 'veltin-laut']) assert.ok([...enden.keys()].some(e => e.includes(s)), s + ' ist erreichbar');
     // Verschiedene Ausgänge der eigenen Reihe genügen als Anfang der nächsten, dazu ein Spiel ohne diese Reihe.
-    anfaenge = [neuerLauf(), ...enden.values()];
+    anfaenge = [anfang(), ...enden.values()];
   }
 });
 
@@ -104,8 +106,9 @@ test('alle Reihen gleichzeitig, bunt gemischt: Kein Weg endet in einer Sackgasse
   let saat = 1520;
   const wuerfel = n => (saat = saat * 48271 % 2147483647) % n;
   for (let n = 0; n < 1500; n++) {
-    let lauf = neuerLauf();
-    for (let ids; (ids = offene(lauf)).length;) { const wahl = schritte(lauf, ids); lauf = schritt(lauf, ...wahl[wuerfel(wahl.length)]); }
+    let stand = anfang();
+    for (let ids; (ids = offene(stand.lauf)).length;) { const wahl = schritte(stand.lauf, ids); stand = schritt(stand, ...wahl[wuerfel(wahl.length)]); }
+    const { lauf } = stand;
     assert.deepEqual(Object.keys(NEBEN).filter(id => lauf.auftraege[id]?.weg.at(-1) !== 'fertig'), []);
     assert.equal(lauf.verfolgt, null);
   }
