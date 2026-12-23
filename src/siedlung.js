@@ -1,15 +1,21 @@
 'use strict';
-// Übrige Häuser aus Kataster-Umrissen samt Kollision. Wichtige Namen: siedlung, hausTest, einzelbau.
+// Übrige Häuser aus Kataster-Umrissen samt Kollision. Wichtige Namen: siedlung, hausTest, inHauswand, einzelbau.
 // X nach Osten, Z nach Süden, Y Höhe. Die fünf fotografisch modellierten Häuser haben eigene Kollisionen.
 const einzelbau=new Set([35404726,35404730,35404731,35538707,76765563]);
 const bauteile=[],hausTest=baueHausTest(KAT.buildings,einzelbau);
+// Nur Hauswände, für den Schall: Kataster und die fünf Einzelbauten. Bänke und Zäune in `obstacles` schlucken keine Stimme.
+let hauswaende=null;
+function inHauswand(x,z){
+ hauswaende??=footprints.map(([x,z,a,w,d])=>({x,z,r:w/2,t:d/2,s:sin(a),c:cos(a)}));
+ return trifft(x,z,.04,hausTest,hauswaende)
+}
 function siedlung(){
  const saved=seed,tiles=new Map(),materials=new Map();
  function put(mat,tint,a,b,c){
   const key=mat.id+'_'+Math.floor((a[0]+b[0]+c[0])/345)+'_'+Math.floor((a[2]+b[2]+c[2])/345);
-  if(!tiles.has(key))tiles.set(key,{mat,pos:[],uv:[],rgb:[]});
+  if(!tiles.has(key))tiles.set(key,{mat,pos:[],uv:[],rgb:[],oben:[]});
   let t=tiles.get(key);
-  for(let [x,y,z,u,v,f=1] of [a,b,c]){t.pos.push(x,y,z);t.uv.push(u,v);t.rgb.push(tint.r*f,tint.g*f,tint.b*f)}
+  for(let [x,y,z,u,v,f=1,oben=y+99] of [a,b,c]){t.oben.push(oben);t.pos.push(x,y,z);t.uv.push(u,v);t.rgb.push(tint.r*f,tint.g*f,tint.b*f)}
  }
  function crossing(a,b,sa,sb){
   const f=sa/(sa-sb);
@@ -43,7 +49,7 @@ function siedlung(){
    fach=!barn&&rand()>.18,
    baseMat=barn?boards:lime,col=C(barn?pick([0x9c7658,0xb39373,0x7d6146]):plaster),
    rm=pick([clay,clay,terra,mossRoof]),tint=C(pick([0xe9c5ae,0xe9ab90,0xfbdabe,0xb89c89,0xe2c3b7])),
-   unit=rm===clay?2.15:rm===terra?3.3:2.06,scale=1+.48/Math.max(3,width);
+   unit=rm===mossRoof?2.06:2.6,scale=1+.48/Math.max(3,width);
   // Cut each triangle on the ridge, even on L-shaped and concave plans.
   function roofPt(q){
    return [x+(q[0]-x)*scale,y+ry(q)+.025,z+(q[1]-z)*scale,along(q)/unit,-Math.abs(span(q))*Math.hypot(1,2*lift/width)/unit]
@@ -66,7 +72,7 @@ function siedlung(){
    let s=span(a),t=span(b),parts=[a,b];if(s*t<-.00001)parts.splice(1,0,crossing(a,b,s,t));
    for(let j=1;j<parts.length;j++){
     let A=parts[j-1],B=parts[j],u=dist(a[0]-A[0],a[1]-A[1]),v=dist(a[0]-B[0],a[1]-B[1]);
-    let pt=(q,k,h,f)=>[q[0],y+h,q[1],k/2.45,h/2.45,f];
+    let pt=(q,k,h,f)=>[q[0],y+h,q[1],k/2.45,h/2.45,f,y+ry(q)];
     let row=(h1,h2,h3,h4,m,c,f1,f2)=>{
      let a=pt(A,u,h1,f1),b=pt(A,u,h2,f2),c1=pt(B,v,h3,f2),d=pt(B,v,h4,f1);
      put(m,c,a,b,c1);put(m,c,a,c1,d)
@@ -137,11 +143,10 @@ function siedlung(){
      for(let j=enter?1:0;j<(tall?2:1);j++){
       let m=j?2.77:0,v=m+(j?1.35:1.55),w=Math.min(.91,step*.41),h=j?1.21:1.09;
       region='trim';
-      if(central&&step>1.89)pane(u,v,w,h,step>2.48&&rand()<.52?paint:0,0,post);
+      // Ohne Fachwerk sitzt das Fenster in der Wand statt bündig mit den Balken.
+      if(central&&step>1.89){const laden=step>2.48&&rand()<.52?paint:0;here(0,0,fach?0:-.1,0,()=>pane(u,v,w,h,laden,0,post))}
       else{
-       plank(post,u,v,w+.16,h+.16);box(panes,0x293437,u,v,.139,w,h,.067);
-       plank(post,u,v,w,.053,.08,.173);plank(post,u,v,.051,h,.08,.175);
-       plank(post,u,v-h/2-.067,w+.29,.119,.32,.101);
+       here(0,0,fach?0:-.1,0,()=>fenster(u,v,w,h,0,post,2));
        if(step>2.4&&rand()<.34)for(let f of [-1,1])plank(paint,u+f*(w*.75+.1),v,w*.46,h+.12)
       }
       if(fach&&step>1.94){
@@ -170,14 +175,14 @@ function siedlung(){
    })
   }
  }
- for(let {mat,pos,uv,rgb} of tiles.values()){
+ for(let {mat,pos,uv,rgb,oben} of tiles.values()){
   let g=new T.BufferGeometry();
-  for(let [n,a,s] of [['position',pos,3],['uv',uv,2],['color',rgb,3]])g.setAttribute(n,new T.Float32BufferAttribute(a,s));
+  for(let [n,a,s] of [['position',pos,3],['uv',uv,2],['color',rgb,3],['oben',oben,1]])g.setAttribute(n,new T.Float32BufferAttribute(a,s));
   g.computeVertexNormals();g.computeBoundingSphere();
   if(!materials.has(mat)){
    let m=mat.clone();m.vertexColors=true;m.side=T.DoubleSide;
-   m.onBeforeCompile=s=>{if(m.roughnessMap)s.fragmentShader=(mat===lime?'varying vec3 localPoint,wandNormale;\n'+FASSADE:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);'+(mat===lime?'\n diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint,wandNormale);':''));
-    if(mat===lime)s.vertexShader='varying vec3 localPoint,wandNormale;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n localPoint=position;wandNormale=normal;')};
+   m.onBeforeCompile=s=>{if(m.roughnessMap)s.fragmentShader=(mat===lime?'varying float traufe;varying vec3 localPoint,wandNormale;\n'+FASSADE:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n '+(mat===lime?PUTZ:'')+'\n diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);'+(mat===lime?'\n diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint,wandNormale,traufe-localPoint.y);':''));
+    if(mat===lime)s.vertexShader='attribute float oben;varying float traufe;varying vec3 localPoint,wandNormale;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n localPoint=position;wandNormale=normal;traufe=oben;')};
    m.customProgramCacheKey=()=>'siedlung_'+(mat===lime?'putz':'rest');
    materials.set(mat,m)
   }

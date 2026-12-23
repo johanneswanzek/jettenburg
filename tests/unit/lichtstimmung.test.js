@@ -2,7 +2,7 @@
 // Lichtstimmungen: dieselbe Datei läuft im Browser als klassisches Skript. Der Standard darf nicht unbemerkt wandern.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { STIMMUNGEN, STANDARD_STIMMUNG, stimmungAus } = require('../../src/lichtstimmung.js');
+const { STIMMUNGEN, LUFTWERTE, STANDARD_STIMMUNG, stimmungAus, stimmungGenannt } = require('../../src/lichtstimmung.js');
 
 test('beide Stimmungen haben dieselben Felder', () => {
   assert.deepEqual(Object.keys(STIMMUNGEN).sort(), ['abend', 'nachmittag']);
@@ -19,21 +19,31 @@ test('beide Stimmungen haben dieselben Felder', () => {
 test('der Standard ist der Nachmittag mit genau diesen Werten', () => {
   assert.equal(STANDARD_STIMMUNG, 'nachmittag');
   const n = STIMMUNGEN.nachmittag;
-  assert.equal(n.belichtung, 1.42);
+  assert.equal(n.belichtung, 1.62);
   assert.equal(n.nebelFarbe, 0xe9dfc6);
   assert.equal(n.nebelDichte, .0071);
   assert.equal(n.sonneFarbe, 0xffe6bd);
-  assert.equal(n.sonneStaerke, 5.2);
+  assert.equal(n.sonneStaerke, 5.8);
   assert.deepEqual(n.sonneVersatz, [39, 43, -34]);
   assert.equal(n.himmelOben, 0xd3e0ff);
-  assert.equal(n.himmelUnten, 0xe3c7b2);
+  assert.equal(n.himmelUnten, 0xe8c39a);
   assert.equal(n.himmelStaerke, .62);
   assert.equal(n.aufhellerFarbe, 0xffefd2);
-  assert.equal(n.aufhellerStaerke, .22);
+  assert.equal(n.aufhellerStaerke, .16);
   assert.equal(n.himmelToenung, 0xfff7ea, 'Farbe der Himmelskugel wie bisher');
   assert.equal(n.spiegelToenung, 0xffffff, 'Spiegelung unverändert');
   assert.equal(n.rauchFarbe, 0xdbd6c6);
   assert.equal(n.schattenWeite, 38);
+});
+
+test('jede Stimmung hat Luft und Himmel mit denselben Feldern', () => {
+  assert.deepEqual(Object.keys(LUFTWERTE).sort(), Object.keys(STIMMUNGEN).sort());
+  const felder = Object.keys(LUFTWERTE.nachmittag).sort();
+  for (const [name, w] of Object.entries(LUFTWERTE)) {
+    assert.deepEqual(Object.keys(w).sort(), felder, name);
+    for (const feld of ['kuehl', 'warm', 'glut']) assert.ok(w[feld].length === 3 && w[feld].every(n => Number.isFinite(n) && n >= 0), name + '.' + feld);
+    for (const feld of felder.filter(f => !['kuehl', 'warm', 'glut', 'himmelBild'].includes(f))) assert.ok(Number.isFinite(w[feld]), name + '.' + feld);
+  }
 });
 
 test('der Abend steht tiefer in der Sonne als der Nachmittag', () => {
@@ -48,4 +58,10 @@ test('stimmungAus wählt aus der Adresse und fällt auf den Nachmittag zurück',
   assert.equal(stimmungAus('?licht=nachmittag'), 'nachmittag');
   for (const suche of ['', '?', '?licht=', '?licht=nacht', '?licht=ABEND', '?licht=constructor', '?licht=__proto__', '?Licht=abend', undefined, null, 5])
     assert.equal(stimmungAus(suche), 'nachmittag', String(suche));
+});
+
+test('stimmungGenannt nennt nur vorhandene Stimmungen', () => {
+  assert.equal(stimmungGenannt('?licht=abend'), 'abend');
+  for (const suche of ['', '?licht=', '?licht=mond', '?licht=constructor', undefined])
+    assert.equal(stimmungGenannt(suche), null, String(suche));
 });

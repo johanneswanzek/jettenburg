@@ -325,6 +325,8 @@ test('Einarbeitung: lauf start liefert Anleitung, Paket und Kommentare, eine Abl
   // Der Anstoß steht vor den langen Texten, der Prüfer bekommt Anleitung, Paket und PR.
   erwarte(await alsUmsetzer(agent, mitAnleitung, 'lauf-5')('lauf start'), 0, /DEIN AUFTRAG[^]*Vor dem Bauen: [^]*===== PAKET[^]*===== ENDE DER AUSGABE =====\s*$/);
   const pr = angemeldeterPr(a, 'src/z.js', { body: signiert('Closes #' + zu + ', Closes #' + zu, 'claude') });
+  // Wartet der Eigentümer auf Antwort, geht Planen vor Prüfen. Die Zeit liegt fest eine Stunde später, sonst entschiede die Millisekunde.
+  a.kommentar(nummer, konfig.eigentuemer, signiert('Kommt zuerst.', 'claude'), -1);
   const prueft = await agent('lauf start', { kopie: mitAnleitung(), lauf: 'lauf-p' });
   erwarte(prueft, 0, new RegExp('# Rolle Leitung[^]*===== PAKET #' + zu + '[^]*===== PULL REQUEST #' + pr.nummer));
   assert.equal(prueft.stdout.split('===== PAKET #').length, 2, 'jedes Paket einmal');
@@ -461,6 +463,21 @@ test('Wache: hält den Puls im Hintergrund und endet beim Warten und mit lauf en
   erwarte(await agent('lauf ende', opt), 0);
   assert.ok(await endet(zweite), 'nach lauf ende bleibt kein Prozess zurück');
   assert.equal(ansprueche(a, paket)[0].zustand, 'frei');
+}));
+
+test('Marke: Sie wird im Ganzen ersetzt, nie im Bestand überschrieben', () => mitWelt(async ({ a, kopie, agent }) => {
+  a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET() });
+  const k = kopie(), opt = { kopie: k, lauf: 'lauf-u', rolle: 'umsetzung' }, alt = k.marke + '.alt';
+  erwarte(await agent('lauf start', opt), 0);
+  // Der zweite Name zeigt auf dieselbe Datei. Schriebe das Werkzeug in sie hinein, änderte sich auch dieser Inhalt.
+  fs.linkSync(k.marke, alt);
+  fs.appendFileSync(alt, ' ');
+  const vorher = fs.readFileSync(alt, 'utf8');
+  erwarte(await agent('lauf puls', opt), 0);
+  assert.equal(fs.readFileSync(alt, 'utf8'), vorher);
+  assert.notEqual(fs.readFileSync(k.marke, 'utf8'), vorher);
+  assert.equal(liesMarke(k).lauf, 'lauf-u');
+  assert.deepEqual(fs.readdirSync(path.dirname(k.marke)).filter(n => n.endsWith('.neu')), [], 'keine Nebendatei bleibt liegen');
 }));
 
 test('Wache: Ein Puls, der noch unterwegs ist, überschreibt weder „wartet“ noch „frei“', () => mitWelt(async ({ a, kopie, agent }) => {
@@ -1222,11 +1239,79 @@ test('Geordneter Abbruch nach HTTP-Antwort: verweigerter Merge, Exit 1', () => m
   assert.deepEqual([a.merges, schreibend(a)], [[], []]);
 }));
 
-test('Geordneter Abbruch: Scheitert eine von vielen gleichzeitigen Abfragen, steht der Fehler einmal da und nichts wird nachgeladen', () => mitWelt(async ({ a, agent }) => {
+test('Lagebild: Fällt ein einzelner PR aus, fehlt nur er', () => mitWelt(async ({ a, agent }) => {
   const prs = [1, 2, 3].map(() => a.neuerPr({ ki: 'claude' }).nummer);
   a.erzwinge('GET', new RegExp('^/pulls/' + prs[0] + '$'), 502);
-  erwarteAbbruch(await agent('lagebild'), 1, 'Fehler: {"message":"Forbidden"}');
-  assert.deepEqual(a.anfragen.map(abfrage).filter(z => /\/files\?/.test(z)), [], 'die übrigen PRs werden nicht weiter gelesen');
+  const r = await agent('lagebild --json');
+  erwarte(r, 0);
+  const { lage } = JSON.parse(r.stdout);
+  assert.deepEqual(lage.prs.map(p => p.nummer).sort(), prs.slice(1).sort());
+  assert.deepEqual(lage.beitragsLuecken, ['PR #' + prs[0] + ' nicht lesbar']);
+  assert.notEqual(lage.standort, null, 'die Standortbestimmung bleibt lesbar');
+  assert.equal(lage.umsetzerLuecke, true, 'solange wird nichts vergeben');
+  erwarte(await agent('lagebild'), 0, /Eigentümer:\s+UNVOLLSTÄNDIG/);
+}));
+
+test('Lagebild: Fällt ein PR aus, bleibt die Nachricht des Eigentümers dort erhalten', () => mitWelt(async ({ a, agent }) => {
+  const pr = a.neuerPr({ ki: 'claude' }).nummer;
+  a.kommentar(pr, konfig.eigentuemer, 'Bitte nicht mergen!', 1);
+  a.erzwinge('GET', new RegExp('^/pulls/' + pr + '$'), 503);
+  const r = await agent('lagebild --json');
+  erwarte(r, 0);
+  const { lage } = JSON.parse(r.stdout);
+  assert.deepEqual(lage.prLuecken, [pr]);
+  assert.deepEqual(lage.nachfragen.map(n => n.nummer), [pr]);
+}));
+
+test('Lagebild: Ein Kommentar des bekannten Automaten macht den PR nicht extern', () => mitWelt(async ({ a, agent }) => {
+  const pr = a.neuerPr({ ki: 'claude' }).nummer;
+  a.kommentar(pr, konfig.automaten[0], 'Befund', 1);
+  const r = await agent('lagebild --json');
+  erwarte(r, 0);
+  const { lage } = JSON.parse(r.stdout);
+  assert.deepEqual(lage.extern, []);
+  assert.equal(lage.prs[0].automat, 1);
+}));
+
+test('Lagebild: Ohne lesbares altes Logbuch ist die Standortbestimmung unbekannt', () => mitWelt(async ({ a, agent }) => {
+  a.erzwinge('GET', /^\/contents\/KOMMUNIKATION\.md/, 503);
+  const r = await agent('lagebild --json --rolle leitung');
+  erwarte(r, 0);
+  assert.equal(JSON.parse(r.stdout).lage.standort, null);
+}));
+
+test('Lagebild: Ohne Kommentarliste ist die Standortbestimmung unbekannt, nicht überfällig', () => mitWelt(async ({ a, agent }) => {
+  a.erzwinge('GET', /^\/issues\/comments$/, 503);
+  const r = await agent('lagebild --json --rolle leitung');
+  erwarte(r, 0);
+  const { lage, empfehlungen } = JSON.parse(r.stdout);
+  assert.equal(lage.standort, null);
+  assert.ok(!empfehlungen.some(e => e.art === 'standort'));
+}));
+
+test('Eine alte Antwort im geschlossenen Vorgang zählt, auch außerhalb des gelesenen Fensters', () => mitWelt(async ({ a, agent }) => {
+  const pr = a.neuerPr({ ki: 'claude', alterStunden: 30 });
+  a.setzeZustand(a.issues.get(pr.nummer), 'closed', 0.4);
+  a.review(pr.nummer, konfig.eigentuemer, 'Warum so?', { vorStunden: 20 });
+  const offen = async () => { const r = await agent('lagebild --json'); erwarte(r, 0); return JSON.parse(r.stdout).lage.nachfragen.map(n => n.nummer); };
+  assert.deepEqual(await offen(), [pr.nummer]);
+  a.kommentar(pr.nummer, konfig.eigentuemer, signiert('Weil es kürzer ist.', 'claude'), 19);
+  // 400 jüngere Kommentare schieben die Antwort aus dem Fenster (vier Seiten zu 100).
+  for (let n = 0; n < 400; n++) a.kommentar(1, konfig.eigentuemer, signiert('Text', 'chatgpt'), 0.1);
+  assert.deepEqual(await offen(), []);
+}));
+
+test('lauf ende ohne --rolle nimmt die Rolle der eigenen Marke, auch nach langer Stille', () => mitWelt(async ({ a, kopie, agent }) => {
+  const k = kopie(), nummer = a.neuesIssue({ titel: 'P', labels: ['in-arbeit', 'ki:claude'], body: signiert('Text', 'claude') });
+  schreibeMarke(k, { rolle: 'umsetzung', vorgang: nummer, zustand: 'aktiv', sitzung: undefined, puls: vorMinuten(120) });
+  erwarte(await agent('lauf ende', { kopie: k, lauf: null, rolle: null }), 0, /Kein eigener Vorgang eingetragen/);
+}));
+
+test('lauf puls ohne --rolle nimmt die Rolle der eigenen Marke, auch nach langer Stille', () => mitWelt(async ({ a, kopie, agent }) => {
+  const k = kopie(), nummer = a.neuesIssue({ titel: 'P', labels: ['in-arbeit', 'ki:claude'], body: signiert('Text', 'claude') });
+  schreibeMarke(k, { rolle: 'umsetzung', vorgang: nummer, zustand: 'aktiv', sitzung: undefined, puls: vorMinuten(120) });
+  const r = await agent('lauf puls', { kopie: k, lauf: null, rolle: null });
+  erwarte(r, 3, new RegExp('Vorgang #' + nummer + ' verloren')); // als Leitung hieße es „Sperre verloren“
 }));
 
 test('Geordneter Abbruch ohne Netz: Hilfe, unbekannter Befehl, fehlende Angaben und stiller Puls', () => mitWelt(async ({ a, kopie, agent }) => {

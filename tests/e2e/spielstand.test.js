@@ -22,6 +22,16 @@ const knopf = id => spiel.page.evaluate(i => !document.getElementById(i).hidden,
 // Die Zeile unter dem Spieltitel, auf dem Titelbild wie im Pausenmenü.
 const kapitel = () => spiel.page.evaluate(() => document.querySelector('.chapter').textContent.trim());
 const stationenImBild = () => spiel.page.evaluate(() => jettenburg.stationenSichtbar());
+// Agnes' Brote am Stand, gelesen aus den gebauten Netzen. Vor der Übergabe fünfzehn, danach fehlt genau der Laib vorn in der Mitte.
+const PLAETZE = [-2, -1, 0, 1, 2].flatMap(j => [-1, 0, 1].map(k => j + '/' + k));
+const pruefeBrote = async (anzahl, wann) => {
+  const { besonderer, abdruck, plaetze, tiefste } = await spiel.page.evaluate(() => jettenburg.brotstand());
+  assert.equal(plaetze.length, anzahl, wann + ': Brote am Stand');
+  assert.deepEqual(plaetze.map(p => p.join('/')).sort(), PLAETZE.filter(p => anzahl === 15 || p !== '0/1').sort(), wann + ': belegte Plätze');
+  assert.equal(besonderer, anzahl === 15, wann + ': der besondere Laib');
+  assert.equal(abdruck, anzahl === 14, wann + ': Fingerspuren und Krümel im Mehl');
+  assert.ok(Math.abs(tiefste) <= .0005, wann + ': die Brote liegen auf der Platte, Abstand ' + tiefste);
+};
 // Die Hinweisrolle blendet sich nach gut vier Sekunden selbst aus. Wer nur nachsieht, ob sie gerade da ist, kommt unter
 // SwiftShader leicht zu spät. Deshalb hält ein Beobachter fest, welche Rolle seit seinem Start erschienen ist.
 const beobachteRolle = () => spiel.page.evaluate(() => {
@@ -49,7 +59,7 @@ test('ein beschädigter Eintrag führt zu einem sauberen Neustart', async () => 
   assert.equal(await knopf('error'), false);
   assert.equal(await kapitel(), 'Der erste Laib', 'das Titelbild nennt das erste Kapitel');
   // Was das Spiel über seine Welt weiß, muss zu dem passen, womit tests/unit/spielstand.test.js rechnet.
-  assert.deepEqual(await page.evaluate(() => jettenburg.standWelt()), { finale: 10, stationen: { 4: 3, 8: 1, 9: 3 }, grenzen: [-224, 228, -184, 347], wahl: { score: ['Haerten', 'Laute'], quality: ['auto', 'high', 'low'] } });
+  assert.deepEqual(await page.evaluate(() => jettenburg.standWelt()), { finale: 10, stationen: { 4: 3, 8: 1, 9: 3 }, grenzen: [-224, 228, -184, 347], wahl: { score: ['Haerten', 'Laute'], quality: ['auto', 'high', 'low'], licht: ['geschichte', 'nachmittag', 'abend'] } });
   await zaehleSchreiben();
   await beobachteRolle();
   await spiel.betreten();
@@ -82,10 +92,12 @@ test('gespeichert wird beim Stufenwechsel und in ruhigen Abständen, nicht in je
   const ort = await spiel.zustand();
   assert.ok(nah((await spiel.gespeichert()).progress.player.x, ort.spieler.x, .011), 'der Ort wird in Abständen nachgeführt');
 
-  // Stufenwechsel: sofort, ohne auf die Uhr zu warten.
+  // Stufenwechsel: sofort, ohne auf die Uhr zu warten. Agnes gibt dabei den Laib vorn in der Mitte her, danach ändert sich am Stand nichts mehr.
+  await pruefeBrote(15, 'vor dem Gespräch mit Agnes');
   for (const [k, person] of [0, 2, 0, 3].entries()) {
     await spiel.sprichMit(person);
     assert.equal((await spiel.gespeichert()).progress.stage, k + 1, 'Stufe ' + (k + 1) + ' steht sofort im Speicher');
+    await pruefeBrote(14, 'Stufe ' + (k + 1));
   }
   assert.equal(await spiel.erledigeStationen(1), 1);
   const { stage: stufe, done } = (await spiel.gespeichert()).progress;
@@ -116,6 +128,7 @@ test('Neuladen setzt Stufe, Stationen, Ort, Blick, Auftragsbuch und Einstellunge
   assert.deepEqual({ stage: geladen.stage, stationen: geladen.stationen }, { stage: 4, stationen: [true, false, false] });
   // Die gepflückte Minze bleibt weg, die übrigen Stauden stehen noch.
   assert.deepEqual((await stationenImBild()).minze, [false, true, true]);
+  await pruefeBrote(14, 'nach dem Neuladen');
 
   // Ein zweiter Tab hat inzwischen gespeichert. Dieser hier zeigt nur das Titelbild und wird verlassen.
   const eigener = await roh(), fremder = eigener.replace('"stage":4', '"stage":3').replace(/"done":\[[^\]]*\]/, '"done":[]');
@@ -194,6 +207,7 @@ test('der Abschluss übersteht das Neuladen, „Neu beginnen“ fragt nach und b
     assert.equal(await page.evaluate(() => document.getElementById('neustart').open), false);
     assert.match(await rolle(), /Agnes/, 'der erste Auftrag wird neu angekündigt');
     assert.deepEqual(await stationenImBild(), { minze: [true, true, true], becher: [false, false, false] }, 'Minze und Tische sehen aus wie am Anfang');
+    await pruefeBrote(15, 'nach dem Neubeginn');
     assert.equal(await page.evaluate(() => Object.values(jettenburg.auftraege().stationen).flat().filter(o => o.done).length), 0, 'alle Stationen sind wieder offen');
     const eintrag = await spiel.gespeichert();
     assert.equal(eintrag.progress.stage, 0, 'der Neubeginn steht sofort im Speicher');
@@ -206,6 +220,7 @@ test('der Abschluss übersteht das Neuladen, „Neu beginnen“ fragt nach und b
   assert.deepEqual(ende, { stage: ende.finale, finale: ende.finale, started: false });
   assert.equal(await kapitel(), 'Alle vier Aufträge erfüllt', 'das Titelbild nennt den Abschluss');
   assert.deepEqual(await stationenImBild(), { minze: [false, false, false], becher: [true, true, true] }, 'gepflückt bleibt gepflückt, ausgeschenkt bleibt ausgeschenkt');
+  await pruefeBrote(14, 'nach dem Abschluss');
   await spiel.betreten();
   await page.waitForFunction(() => document.getElementById('goal').textContent === jettenburg.zustand().aufgabenText);
   assert.equal(await page.evaluate(() => document.getElementById('pointer').textContent), '', 'nach dem Abschluss zeigt kein Wegweiser mehr');
@@ -238,6 +253,13 @@ test('der Abschluss übersteht das Neuladen, „Neu beginnen“ fragt nach und b
   assert.deepEqual(await page.evaluate(() => { const z = jettenburg.zustand(); return { stage: z.stage, started: z.started }; }), { stage: 1, started: false });
   await neustart();
   assert.match(await page.evaluate(() => jettenburg.zustand().notice), /umsehen/, 'der Bedienhinweis des ersten Betretens erscheint');
+
+  // Bisher war jede Zeile übersprungen. Wer Agnes ausreden lässt, sieht dasselbe, und zwar erst nach ihrem letzten Wort.
+  assert.equal((await spiel.beginneGespraech(0)).zeile, 0);
+  await pruefeBrote(15, 'während Agnes spricht');
+  await spiel.spule(60);
+  await page.waitForFunction(() => jettenburg.zustand().stage === 1);
+  await pruefeBrote(14, 'nach der ausgesprochenen Zeile');
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
 
@@ -422,6 +444,34 @@ test('Neuere Fassung während des Rundgangs', async () => {
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
 
+test('Neuerer Stand erscheint im schon offenen Pausenmenü', async () => {
+  const { page, protokoll } = spiel, eigener = '{"v":1,"settings":{},"progress":{"stage":1,"done":[]}}';
+  assert.equal((await spiel.zustand()).playing, false);
+  // Ein zweiter Tab derselben Herkunft schreibt. Das löst hier das Ereignis `storage` aus. Der erste Tab liegt dabei hinten und zeichnet nicht, deshalb `polling`.
+  const zweiter = await page.context().newPage();
+  await zweiter.goto(new URL('Quellen.txt', page.url()).href);
+  // Der Test davor hinterlässt den neueren Stand samt Hinweis. Deshalb zuerst den eigenen schreiben.
+  await zweiter.evaluate(([k, text]) => localStorage.setItem(k, text), [await page.evaluate(() => jettenburg.standSchluessel()), eigener]);
+  await page.waitForFunction(() => !document.getElementById('nichtGespeichert').checkVisibility(), null, { polling: 100 });
+  await zweiter.evaluate(([k, text]) => localStorage.setItem(k, text), [await page.evaluate(() => jettenburg.standSchluessel()), NEUER]);
+  await page.waitForFunction(() => document.getElementById('nichtGespeichert').checkVisibility(), null, { polling: 100 });
+  assert.equal(await roh(), NEUER);
+  await zweiter.close();
+  await spiel.speichere(NEUER);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  assert.equal(await pausenHinweis(), HINWEIS);
+  await spiel.speichere(eigener);
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  assert.equal(await pausenHinweis(), null);
+  // Das Drehen des Handys in der Pause zeichnet das Bild neu.
+  const bilder = () => page.evaluate(() => jettenburg.gezeichnet());
+  const vorher = await bilder(), groesse = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 640 });
+  await page.waitForFunction(n => jettenburg.gezeichnet() > n, vorher, { polling: 100 });
+  await page.setViewportSize(groesse);
+  assert.deepEqual(protokoll.fehler, []);
+});
+
 test('Neuerer Stand nach Öffnen des Dialogs', async () => {
   const { page } = spiel;
   const lage = () => page.evaluate(() => ({ spielt: jettenburg.zustand().playing, dialog: document.getElementById('neustart').open, hinweis: document.getElementById('fremdHinweis').checkVisibility(), fokus: document.activeElement.textContent }));
@@ -441,6 +491,9 @@ test('Neuerer Stand nach Öffnen des Dialogs', async () => {
   await spiel.speichere(NEUER);
   await page.click('#reset');
   assert.deepEqual(await lage(), gefragt, 'statt zu beginnen fragt das Spiel erneut, der Fokus liegt auf „Zurück“');
+  assert.equal(await page.isVisible('#nochmals'), true, 'und sagt, dass es noch einmal fragt');
+  // Der Vorleser nimmt die Beschreibung vom sichtbaren Block: Versteckte Absätze darin zählen nicht mit.
+  assert.equal(await page.getAttribute('#neustart', 'aria-describedby'), 'neustartText');
   await nichtsGeschehen(NEUER, 'erster Klick auf „Neu beginnen“');
   await page.click('#neustart .close');
   assert.equal((await lage()).dialog, false);
@@ -454,6 +507,9 @@ test('Neuerer Stand nach Öffnen des Dialogs', async () => {
   await page.click('#reset');
   assert.deepEqual(await lage(), gefragt);
   await nichtsGeschehen(NOCHMALS, 'Klick bei geändertem Stand');
+  await page.locator('#reset').evaluate(knopf => knopf.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 })));
+  assert.deepEqual(await lage(), gefragt, 'der zweite Klick eines Doppelklicks bestätigt nicht');
+  await nichtsGeschehen(NOCHMALS, 'Doppelklick');
   await page.keyboard.press('Escape');
   assert.equal((await lage()).dialog, false);
   await nichtsGeschehen(NOCHMALS, 'Escape');

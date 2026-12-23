@@ -31,6 +31,6 @@ module.exports = {
     assert.ok(proben[0].abstand >= proben[1].abstand, 'von hinten nach vorn sortiert');
   },
   sparsam(rauch) {
-    assert.equal(rauch.partikel, 0, 'die sparsame Fassung bleibt ohne Rauch');
+    assert.ok(rauch.partikel > 0 && rauch.partikel <= 96, 'höchstens sechs Fahnen in der sparsamen Fassung: ' + rauch.partikel);
   }
 };

@@ -14,51 +14,64 @@ const landmarks=[
  ['Hollbach',-112,93,-112,96.4,-121,93,.7]
 ];
 const footprints=[],front=pi/2;
+// Kalkputz: zwei Maßstäbe derselben Aufnahme, der zweite gedreht. Das Relief bleibt fein, die Flecken wiederholen sich nicht sichtbar.
+// Der Farbton kommt vom Haus, die Aufnahme liefert nur Hell und Dunkel. siedlung.js benutzt denselben Baustein.
+const PUTZ=`{
+    vec3 nah=texture2D(map,vMapUv).rgb,fern=texture2D(map,vMapUv.yx*.37+.31).rgb;
+    float korn=dot(nah,vec3(.3,.6,.1))/.225,fleck=dot(fern,vec3(.3,.6,.1))/.225;
+    diffuseColor.rgb*=vec3(.285)*pow(korn,.55)*pow(fleck,.4)/max(nah,vec3(.02));
+   }`;
+// Gebrochene, von Hand behauene Kanten ohne zusätzliche Dreiecke: Nahe der Kante kippt die Normale zur Nachbarfläche,
+// die Kantenlinie ist unruhig, und das Holz ist dort heller abgestoßen.
+const KANTEN=`
+ vec3 gebrochen(vec3 n,vec3 glatt,inout vec3 farbe){
+  vec3 rest=kanteMass-abs(kantePunkt),seite=sign(kantePunkt);
+  float r=min(.022,.32*min(kanteMass.x,min(kanteMass.y,kanteMass.z))),lauf=dot(kantePunkt,vec3(1.))+dot(localPoint,vec3(.37));
+  vec3 e=1.-smoothstep(vec3(0.),vec3(r)*(.55+.9*fn(vec2(lauf*7.,localPoint.y*3.+2.))),rest);
+  vec3 k=vec3(0.);
+  for(int i=0;i<3;i++){vec3 a=kanteAchsen[i]*seite[i];k+=a*e[i]*(1.-step(.95,abs(dot(glatt,kanteAchsen[i]))));}
+  float s=clamp(length(k),0.,1.);
+  farbe*=1.+.55*s*s*fn(vec2(lauf*19.,localPoint.x*11.));
+  return normalize(n+k*.95);
+ }
+`;
 function scan(id,repeat,gain=1,n=.72,grain=false){
- let key='ph_'+id,packed=tex(key+'_arm',true);
+ let key='ph_'+id,putz=grain==='putz',packed=tex(key+'_arm',true);
  let mat=new T.MeshStandardMaterial({color:C(0xffffff).multiplyScalar(gain),map:tex(key),normalMap:tex(key+'_n',true),roughnessMap:packed,normalScale:new T.Vector2(n,n),roughness:1});
- mat.customProgramCacheKey=()=>key;
+ mat.customProgramCacheKey=()=>key+(putz?'_putz':'');
  mat.onBeforeCompile=s=>{
-  s.vertexShader='varying vec3 localPoint,wandNormale;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+  s.vertexShader='attribute float giebelform;varying float giebel;varying vec3 localPoint,wandNormale,kantePunkt,kanteMass;varying mat3 kanteAchsen;varying float kantig;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
   #ifdef USE_INSTANCING
-   localPoint=(instanceMatrix*vec4(position,1.)).xyz;
+   giebel=giebelform;localPoint=(instanceMatrix*vec4(position,1.)).xyz;
    vec3 sides=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
    wandNormale=mat3(instanceMatrix)*(normal/(sides*sides));
+   // Lage im Balken in Metern und seine Achsen im Blickraum, für gebrochene Kanten. Rundhölzer (Radius 1) bleiben außen vor.
+   kantePunkt=position*sides;kanteMass=sides*.5;kantig=step(max(abs(position.x),abs(position.z)),.51);
+   kanteAchsen=normalMatrix*mat3(instanceMatrix[0].xyz/sides.x,instanceMatrix[1].xyz/sides.y,instanceMatrix[2].xyz/sides.z);
    vec2 len=abs(normal.x)>.88?sides.zy:(abs(normal.y)>.88?sides.xz:sides.xy);
    vec2 realuv=len*uv;
-   ${grain?'if(len.x>len.y*1.6)realuv=realuv.yx;':''}
+   ${grain===true?'if(len.x>len.y*1.6)realuv=realuv.yx;':''}
    vMapUv=realuv/${repeat.toFixed(3)}+instanceMatrix[3].xz*vec2(.397,.253);
    vNormalMapUv=vMapUv;vRoughnessMapUv=vMapUv;
   #endif`);
-  s.fragmentShader='varying vec3 localPoint,wandNormale;\n'+FASSADE+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  s.fragmentShader='varying float giebel;varying vec3 localPoint,wandNormale,kantePunkt,kanteMass;varying mat3 kanteAchsen;varying float kantig;\n'+FASSADE+(['rough_wood','sandstone_blocks_04'].includes(id)?KANTEN:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+   ${putz?PUTZ:''}
    diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);
    roughnessFactor=clamp(roughnessFactor,.41,1.);
-   ${['plastered_wall_04','sandstone_blocks_04','grey_plaster_02'].includes(id)?`
-    diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint,wandNormale);
+   ${['sandstone_blocks_04','grey_plaster_02'].includes(id)?`
+    // Oberkante des Bauteils, beim Giebel die Schräge. Teile unter 1,2 m Höhe (Quader, niedrige Sockel) tragen keine Laufspuren.
+    float oben=giebel>.5?2.*kanteMass.y*(1.-abs(kantePunkt.x)/kanteMass.x):kanteMass.y;
+    diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint,wandNormale,kanteMass.y>.6?oben-kantePunkt.y:99.);
    `:''}`)
+ 
+  if(['rough_wood','sandstone_blocks_04'].includes(id))s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+   if(kantig>.99)normal=gebrochen(normal,normalize(vNormal),diffuseColor.rgb);`)
  };return mat
 }
-const oak=scan('rough_wood',1.18,2.1,.65,true),lime=scan('plastered_wall_04',2.45,2.16,.52),quarry=scan('sandstone_blocks_04',1.65,1.13),rubble=scan('old_stone_wall',2.25,1.38),grey=scan('grey_plaster_02',2.66,1.36),clay=scan('roof_tiles_14',2.15,1.19,.88),mossRoof=scan('roof_07',2.06,1.04,.83),terra=scan('clay_roof_tiles',3.3,1.21,.8);
+const oak=scan('rough_wood',1.18,2.1,.65,true),lime=scan('grey_plaster_02',2.45,2.16,1.5,'putz'),quarry=scan('sandstone_blocks_04',1.65,1.13),rubble=scan('old_stone_wall',2.25,1.38),grey=scan('grey_plaster_02',2.66,1.36),clay=scan('biber',2.6,.62,1.1),mossRoof=scan('roof_07',2.06,1.04,.83),terra=scan('biber',2.6,.5,1.1);
+// Gebrannter Ton ist selten rein rot: beide Dächer etwas ins Braune.
+clay.color.multiply(C(0xdcf2f2));terra.color.multiply(C(0xf0ecec));
 const whitewash=0xfff9eb,ashlar=0xe6d6c3,oxblood=0xda6e64,walnut=0x886354,bottle=0x38504a;
-const panes=new T.MeshStandardMaterial({roughness:.22,metalness:.18});
-panes.onBeforeCompile=s=>{
- s.uniforms.reflection={value:sky.material.map};s.uniforms.spiegelToenung=spiegelToenung;
- s.vertexShader='varying vec2 scheibe;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-  // Lage entlang der eigenen Wand, sonst trügen Wände längs der z-Achse überall dieselben Rauten.
-  scheibe=position.xy*vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz))+vec2(dot(instanceMatrix[3].xyz,normalize(instanceMatrix[0].xyz)),instanceMatrix[3].y);`);
- s.fragmentShader='varying vec2 scheibe;uniform sampler2D reflection;uniform vec3 spiegelToenung;\n'+FASSADE+BLEIGLAS+s.fragmentShader.replace('#include <opaque_fragment>',`
-  // Jede Raute sitzt etwas schief im Blei und spiegelt deshalb einen anderen Fleck Himmel.
-  vec4 g=bleiglas(scheibe);
-  vec3 krumm=normalize(normal+vec3(g.y-.5,g.z-.5,0.)*.34);
-  vec3 refl=inverseTransformDirection(reflect(-normalize(vViewPosition),krumm),viewMatrix);
-  vec2 uvSky=vec2(atan(refl.z,refl.x)*.159155+.12,clamp(.507+refl.y*.42,.462,.98));
-  float fres=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
-  vec3 himmel=textureLod(reflection,uvSky,4.).rgb*spiegelToenung;
-  vec3 glas=mix(vec3(.030,.036,.026),vec3(.075,.078,.048),g.w)+himmel*vec3(.80,.88,.78)*(.03+.17*g.y*g.y*smoothstep(-.1,.4,refl.y)+.22*fres)+min(outgoingLight*.05,vec3(.3));
-  outgoingLight=mix(glas,vec3(.045,.044,.040)+min(outgoingLight*.10,vec3(.05)),g.x);
-  #include <opaque_fragment>`)
-};
-
 function facade(x,z,a,fn){here(x,0,z,a,fn)}
 function place(i,a,w,d,fn){
  const [name,x,z]=landmarks[i];footprints.push([x,z,a,w,d,name]);
@@ -73,16 +86,9 @@ function brace(col,x,y,u,v,r=.12,z=.05){
 }
 function pane(x,y,w,h,shut=0,mode=0,frameColor=0x926548,bars=2){
  here(x,y,0,0,()=>{
-  const border=mode===2?quarry:oak;
-  box(border,mode===2?ashlar:frameColor,0,0,.042,w+.16,h+.16,.17);
-  box(plain,0x211c19,0,0,.136,w+.036,h+.036,.032);
-  let rows=Math.max(2,Math.round(h/.415));
-  for(let k=0;k<bars;k++)for(let q=0;q<rows;q++){
-   box(panes,pick([0x3e4544,0x3e4143,0x37302c,0x2c3333]),(k+.5)*w/bars-w/2,(q+.5)*h/rows-h/2,.154,w/bars-.013,h/rows-.012,.032,range(-.022,.022),range(-.04,.04))
-  }
-  for(let q=1;q<bars;q++)plank(frameColor,q*w/bars-w/2,0,.031,h,.041,.191);
-  for(let q=1;q<rows;q++)plank(frameColor,0,q*h/rows-h/2,w,.033,.039,.19);
-  box(border,mode===2?ashlar:frameColor,0,-h/2-.078,.14,w+.26,.078,.31);
+  fenster(0,0,w,h,mode,frameColor,bars);
+  // So viele Zufallszahlen verbrauchten die einzeln gebauten Scheiben. Ohne sie rücken in siedlung.js Farben, Läden und Häuser.
+  for(let n=3*bars*Math.max(2,Math.round(h/.415));n;n--)rand();
   if(shut){
    for(let j of [-1,1]){
     if(mode===1&&j<0||mode===-1&&j>0)continue;
@@ -435,9 +441,11 @@ function ulrich(){
 }
 
 const signRathaus=painting(768,128,g=>{
- g.font='58px Georgia';g.textAlign='center';g.fillStyle='#775536';g.fillText('R A T H A U S',384,91)
+ g.font='bold 76px Georgia';g.textAlign='center';g.fillStyle='#5a3d24';g.fillText('R A T H A U S',384,91)
 });
-const wheat=painting(192,256,g=>{
+signRathaus.alphaTest=.04;
+const wheat=painting(384,512,g=>{
+ g.scale(2,2);
  g.fillStyle='#386897';g.beginPath();g.roundRect(3,3,186,250,[4,4,91,91]);g.fill();g.strokeStyle=g.fillStyle='#f8edd2';g.lineWidth=7;g.stroke();
  for(let x of [57,135]){
   g.fillRect(x-4,51,8,157);for(let y of [59,78,97,116])for(let b of [-1,1]){
@@ -445,6 +453,29 @@ const wheat=painting(192,256,g=>{
   }
  }
 });
+// Die Ritzung im Lack zeigt sich erst schräg von der Seite. Rot: Tiefe der Rille, Grün: ihr Gefälle längs der Tafel.
+const ritzTafel=new T.Matrix4(),ritzkarte=(()=>{
+ const w=384,h=512,q=canvas(w,h,g=>{g.filter='blur(1px)';g.fillStyle=g.strokeStyle='#fff';mausPfad(g)}).image.getContext('2d').getImageData(0,0,w,h).data;
+ const daten=new Uint8Array(w*h*4),tief=(x,y)=>q[(y*w+clamp(x,0,w-1))*4+3];
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=((h-1-y)*w+x)*4;daten[i]=tief(x,y);daten[i+1]=clamp(128+(tief(x+2,y)-tief(x-2,y))*.5,0,255);daten[i+3]=255
+ }
+ const t=new T.DataTexture(daten,w,h);t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t
+})();
+wheat.onBeforeCompile=s=>{
+ s.uniforms.ritzkarte={value:ritzkarte};
+ s.vertexShader='varying vec3 tafelQuer;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  tafelQuer=(modelViewMatrix*instanceMatrix*vec4(1.,0.,0.,0.)).xyz;`);
+ s.fragmentShader='uniform sampler2D ritzkarte;varying vec3 tafelQuer;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+  vec3 zurKamera=normalize(vViewPosition);
+  float flach=degrees(acos(clamp(abs(dot(normalize(vNormal),zurKamera)),0.,1.)));
+  float zeigt=smoothstep(20.,40.,flach)*(1.-smoothstep(60.,75.,flach));
+  vec2 ritz=texture2D(ritzkarte,vMapUv).rg;
+  float rand=(ritz.g-.502)*2.*sign(dot(normalize(tafelQuer),zurKamera));
+  outgoingLight*=1.-.62*ritz.r*zeigt;
+  outgoingLight+=vec3(.62,.72,.85)*.30*max(rand,0.)*zeigt;
+  #include <opaque_fragment>`)
+};
 // Four planes meet on a shortened ridge. UVs follow the roof courses.
 function hip(w,d,y,h,r){
  const side=dist(d/2,h),end=dist(w/2-r,h);
@@ -464,12 +495,12 @@ function hip(w,d,y,h,r){
  box(terra,0xefaf87,0,y+h,0,2*r+.132,.112,.156)
 }
 function windowGarden(x,y){
- plank(0x875738,x,y,1.044,.242,.226,.312);
- for(let i=0;i<23;i++){
-  const u=x+range(-.55,.55),v=y+range(-.142,.268);
-  draw(rock,plain,pick([0x4c6225,0x607632,0x3e5a25]),u,v,.406,.095,.152,.108,0,0,range(-1,1));
-  if(i%2)draw(round,plain,pick([0xb2192d,0xc43222,0xf5c0ba]),u,v+.083,.488,.067,.053,.054)
- }
+ plank(0x875738,x,y,1.044,.2,.226,.312);
+ for(const j of [-1,1])plank(0x6b4a34,x+j*.36,y-.135,.075,.08,.42,.19);
+ const ort=V(x,y,0).applyMatrix4(frame),art=Math.abs(Math.floor(ort.x*3.7+ort.z*2.3))%2;
+ for(let i=-1;i<2;i++)bluete((art+(i?0:1))%2,x+i*.32,y+.09,.35,1.12+.06*i,i*.3);
+ // Die früheren Blüten zogen 103 Zufallszahlen. Ohne sie rückt alles, was danach gebaut wird.
+ for(let n=103;n;n--)rand()
 }
 function rathaus(){
  const w=19.5,d=11.5,c=0xffd9ad;
@@ -481,8 +512,8 @@ function rathaus(){
    for(let x of [-8.671,-6.855,-4.705,-1.112,5.18,8.29])pane(x,1.986,.836,1.276,0,2,0xd7b787);
    arch(2.366,.102,1.451,2.529,0xb5845f);
    box(quarry,ashlar,2.366,.012,.327,2.038,.226,1.047);
-   draw(plane,signRathaus,0xffffff,2.366,2.981,.136,3.319,.577,1);
-   draw(plane,wheat,0xffffff,.71,2.188,.146,.679,.946,1)
+   draw(plane,signRathaus,0xffffff,2.366,3.03,.03,3.319,.577,1);
+   draw(plane,wheat,0xffffff,.71,2.188,.146,.679,.946,1);ritzTafel.multiplyMatrices(frame,frameAt(.71,2.188,.146))
   });
   for(let j of [1,-1])facade(0,j*(d/2+.062),j===1?0:pi,()=>{
    let grid=[-9.691,-8.015,-6.19,-3.479,-1.867,.248,1.818,3.448,5.105,6.805,8.366,9.694];
@@ -519,15 +550,19 @@ function ortskern(){
 // Late summer plantings and building furniture, placed in each local street elevation.
 function streetscape(){
  const saved=seed;
- const clusters=new T.MeshLambertMaterial({map:leaf.map,alphaTest:.47,side:T.DoubleSide});
- const twig=new T.PlaneGeometry();twig.userData.range=36;winds(clusters,'0.027');
- function bush(x,z,r,h,wall=false){
+ const clusters=laubstoff('0.027');
+ const twig=new T.PlaneGeometry();twig.name='strauch';twig.userData.range=36;
+ function bush(x,z,r,h,wall=false,zeichnen=true){
   let base=V(x,0,z).applyMatrix4(frame),y0=H(base.x,base.z)-base.y;
   for(let i=0;i<42;i++){
    let a=i*2.39996,u=r*range(.44,.94),f=range(.08,.98);
    let v=y0+h*(1-f*f)*.91,z0=z+sin(a)*u*f*(wall?.28:1),x0=x+cos(a)*u*f;
-   let c=C(pick([0x779962,0x829c67,0x97a559,0x5c854e,0x68905b])).multiplyScalar(.39+1.12*(1-f));
-   draw(twig,clusters,c,x0,v,z0,.846*r,.762*r,1,range(-1.1,1.1),a,range(-1.43,1.43))
+   let c=C(pick([0x779962,0x829c67,0x97a559,0x5c854e,0x68905b])).multiplyScalar(1+.6*(1-f));
+   const neigung=range(-1.1,1.1),drehung=range(-1.43,1.43);
+   // Der Zweig wächst vom Fuß des Strauchs nach außen, mit etwas Streuung. laubstoff() beleuchtet ihn nach dieser Richtung.
+   const raus=V(x0-x,(v-y0)*.9+h*.35,z0-z).normalize();
+   const lage=new T.Quaternion().setFromUnitVectors(up,raus).multiply(new T.Quaternion().setFromEuler(new T.Euler(neigung*.35,a,drehung*.35,'YXZ')));
+   if(zeichnen)draw(twig,clusters,c,x0,v,z0,.846*r,.762*r,1,lage)
   }
  }
  function vine(x,top,sign){
@@ -545,13 +580,8 @@ function streetscape(){
  }
  function planter(x,z,h){
   obj('topf',x,0,z,h,range(.1,2),0xaf7759);
-  here(x,h*.75,z,0,()=>{
-   for(let i=0;i<12;i++){
-    const a=2.4*i,r=h*range(.206,.568);
-    draw(twig,clusters,0x8db975,r*cos(a),h*.476,r*sin(a),h,h*1.04,1,.43,a,.55);
-    draw(round,plain,pick([0xbd5184,0xa73716,0xecc485,0xc0513d]),r*cos(a)*1.24,h*range(.601,1.052),r*sin(a)*1.24,.037,.039,.037)
-   }
-  })
+  for(let i=0;i<3;i++)bluete(2+i%2,x+h*.16*cos(i*2.1),h*.9,z+h*.16*sin(i*2.1),h*1.75,i*2.1);
+  for(let n=36;n;n--)rand()
  }
  function site(i,fn){
   const [x,z,a,w,d]=footprints[i];here(x,H(x,z)-.04,z,a,()=>facade(0,d/2,0,()=>fn(w,d)))
@@ -584,8 +614,11 @@ function streetscape(){
   }
  });
 
+ // An der Kirche steht statt der ersten vier Sträucher die Hecke. Sie ziehen ihre Zufallszahlen weiter, sonst verschöbe sich alles Folgende.
+ kirchhecke();
+ let nr=0;
  for(let [x,z,r,h] of [[-17.02,-4.081,1.42,1.22],[-18.158,-4.173,.96,.78],[-14,-8,1.022,1.21],[-16.4,-5.444,.76,.597],[-10.22,8.29,.819,1.075],[-34,-16.968,1.088,.731],[-45.37,-26,1.621,1.475],[-48,-26,1.638,1.088],[-56,-22.66,1.671,1.425],[-53.85,-23.834,1.541,1.179],[-26.197,-37.5,1.927,1.529],[-32,15.2,1.782,1.473]]){
-  bush(x,z,r,h);if(h>1.3)block(x,z,r,r)
+  bush(x,z,r,h,false,nr++>3);if(h>1.3)block(x,z,r,r)
  }
  for(let [x,z,a,w,d] of houses){
   if(dist(x+33,z+12)>46)continue;

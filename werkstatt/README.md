@@ -4,7 +4,7 @@ Alle Befehle laufen vom Repo-Stamm aus. Ergebnisse gehören in einen neuen Ordne
 
 ## Erster Nachbau
 
-Mit Python ab 3.10 und Git lässt sich das Dorf ohne Downloads nachbauen. Die beiden Git-Befehle müssen beim unveränderten Textbuch dieselbe Objektkennung ausgeben.
+Mit Python ab 3.10 und Git lässt sich das Dorf ohne Downloads nachbauen. Die beiden Git-Befehle müssen beim unveränderten Textbuch dieselbe Objektkennung ausgeben. Heißt Python auf deinem Rechner nur `python3`, setze es in allen Befehlen dieser Anleitung ein.
 
 ```sh
 python werkstatt/dorf.py dorf ../nachbau
@@ -22,6 +22,7 @@ git rev-parse HEAD:data/dorf.js
 | `data/hand.js` | `python werkstatt/dorf.py hand ../nachbau` | hm08, NumPy | ca. 1 s |
 | `data/kataster.js` | `python werkstatt/dorf.py kataster ../nachbau` | OSM-Auszug | ca. 1 s |
 | `data/formen.js` | `python werkstatt/modelle/formen.py QUELLE ../nachbau` | elf [Poly-Haven-Modelle](modelle/README.md) | ca. 4 s |
+| `data/pflanzen.js` | `python werkstatt/modelle/pflanzen.py QUELLE` (schreibt direkt ins Repo, dazu `pfl_*.webp`) | sieben [Poly-Haven-Pflanzen](modelle/README.md) | ca. 10 s |
 | `data/koepfe.js` | `python werkstatt/modelle/koepfe.py QUELLE ../nachbau` | hm08, [MakeHuman-Targets und Systempaket](modelle/README.md) | ca. 2 s |
 | `data/schneider.js` | `python werkstatt/kleidung/bauen.py QUELLE ../kleidung` | drei [Grab3D-Figuren](kleidung/README.md) aus Figuren5 | zusammen ca. 6 s |
 | `data/kleider6.js` | `python werkstatt/kleidung/bauen.py QUELLE ../kleidung` | drei [Grab3D-Figuren](kleidung/README.md) aus Figuren6 | im selben Lauf |

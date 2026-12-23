@@ -1,0 +1,32 @@
+'use strict';
+// Figuren: Sie stehen und gehen auf dem Boden, und ihre Shader übersetzen ohne Fehler.
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { oeffneSpiel } = require('./harness.js');
+
+let spiel;
+before(async () => {
+  spiel = await oeffneSpiel({ breite: 640, hoehe: 360 });
+  await spiel.betreten();
+});
+after(async () => { await spiel?.schliessen(); });
+
+test('Sohlen berühren im Stand und im Gang den Boden', async () => {
+  const { figuren } = await spiel.page.evaluate(() => jettenburg.sohlen());
+  assert.equal(figuren.length, 6);
+  for (const { name, stand, gang } of figuren)
+    // Die Gangspuren allein trügen jede Figur 1 bis 3,5 cm über dem Boden.
+    for (const hoehe of [stand, ...gang]) assert.ok(Math.abs(hoehe) < .016, name + ': Sohle bei ' + (hoehe * 100).toFixed(1) + ' cm');
+});
+
+test('unter dem Rock sticht im Gang kein Körper durch den Stoff', async () => {
+  const tief = await spiel.page.evaluate(() => jettenburg.rockdurchstoss());
+  assert.ok(tief < .003, 'Körper steht ' + (tief * 1000).toFixed(0) + ' mm über dem Stoff');
+});
+
+test('unter den Figuren am Startplatz liegen Standflecken, und kein Shader scheitert', async () => {
+  const flecken = await spiel.page.evaluate(() => { jettenburg.belebe(.1); return jettenburg.sohlen().flecken; });
+  assert.ok(flecken >= 6 && flecken <= 64, flecken + ' Standflecken');
+  await spiel.page.evaluate(() => new Promise(fertig => { let n = 3; const bild = () => n-- ? requestAnimationFrame(bild) : fertig(); bild(); }));
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});

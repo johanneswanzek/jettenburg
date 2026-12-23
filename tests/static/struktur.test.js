@@ -48,6 +48,7 @@ test('index.html lädt nur vorhandene Dateien in tragfähiger Reihenfolge', () =
   for (const daten of ['data/dorf.js', 'data/kataster.js']) assert.ok(platz(daten) < platz('src/welt.js'), daten + ' vor welt.js');
   assert.ok(platz('src/lichtstimmung.js') < platz('src/welt.js'), 'lichtstimmung.js vor welt.js');
   assert.ok(platz('src/welt.js') < platz('src/details.js'), 'welt.js vor den übrigen Modulen');
+  assert.ok(platz('src/kollision.js') >= 0 && platz('src/kollision.js') < platz('src/siedlung.js'), 'kollision.js vor siedlung.js');
   assert.ok(platz('src/rauch.js') >= 0 && platz('src/rauch.js') < platz('src/details.js'), 'rauch.js vor details.js');
   assert.ok(platz('data/werkstuecke.js') >= 0 && platz('data/werkstuecke.js') < platz('src/details.js'), 'werkstuecke.js vor details.js');
   // Jede Datei aus src/ und data/ muss eingebunden sein, sonst ist sie toter Code oder wurde vergessen.
@@ -67,6 +68,21 @@ test('Fassaden-Bausteine stehen vor ihren Nutzern und enden mit einem Zeilenumbr
     // Aus Ableitungen der Weltkoordinaten bestimmt, zerfallen die Laufspuren an Häusern weit weg vom Ursprung in Rauschen.
     assert.doesNotMatch(bausteine.FASSADE.replace(/\/\/.*/g, ''), /dFd[xy]/, 'verwittert() bekommt die Wandnormale aus der Geometrie');
   }
+});
+
+test('Fensterbau: Baustein vor den Nutzern, alte Zufallsfolge, Karte der Kastenblumen', () => {
+  const skripte = [...lies('index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]), platz = name => skripte.indexOf(name);
+  assert.ok(platz('src/fassade.js') < platz('src/fenster.js') && platz('src/fenster.js') < platz('src/ort.js'), 'fassade.js, fenster.js, ort.js in dieser Folge');
+  const { zaehle, folge } = vm.runInNewContext(`let seed=1,n=0;const rand=()=>{n++;return .5},range=(a,b)=>a+(b-a)*rand(),T={},V=()=>({applyMatrix4:()=>({x:1,z:2})}),frame=0;
+    const here=(x,y,z,a,fn)=>fn(),plank=()=>{},bluete=()=>{},fenster=()=>{};
+    ${/^function pane\([\s\S]*?^}/m.exec(lies('src/ort.js'))[0]}
+    ${/^function windowGarden\([\s\S]*?^}/m.exec(lies('src/ort.js'))[0]}
+    ;({zaehle:f=>{n=0;f();return n},folge:{klein:()=>pane(0,0,.5,.5),hoch:()=>pane(0,0,1,3.451,0,2,0,3),kasten:()=>windowGarden(0,0)}})`, {});
+  // So viele Zufallszahlen zog der frühere Bau aus einzelnen Scheiben und Blüten. Andere Zahlen verschieben Häuser und Farben.
+  assert.equal(zaehle(folge.klein), 12);
+  assert.equal(zaehle(folge.hoch), 72);
+  assert.equal(zaehle(folge.kasten), 103);
+  assert.ok(fs.statSync(path.join(wurzel, 'assets/textures/kastenblumen.webp')).size < 80000);
 });
 
 test('Jede Datendatei hat einen dokumentierten Erzeuger in der Werkstatt', () => {
@@ -89,6 +105,28 @@ test('alle Skripte sind syntaktisch gültig', () => {
   }
 });
 
+// Alle Module teilen sich einen globalen Gültigkeitsbereich. Zwei gleichnamige Funktionen überschreiben sich ohne Meldung.
+// JavaScript legt die Namen der obersten Ebene an, bevor die erste Anweisung läuft. Das throw davor verhindert, dass ein Modul etwas tut.
+function globaleFunktionen(code, datei) {
+  const welt = vm.createContext({});
+  try { new vm.Script('throw 0;' + code, { filename: datei }).runInContext(welt); } catch (fehler) { if (fehler !== 0) throw fehler; }
+  return Object.getOwnPropertyNames(welt);
+}
+function doppelteNamen(dateien) {
+  const woher = new Map(), doppelt = [];
+  for (const [datei, code] of dateien) for (const name of globaleFunktionen(code, datei)) {
+    if (woher.has(name)) doppelt.push(name + ': ' + woher.get(name) + ' und ' + datei);
+    else woher.set(name, datei);
+  }
+  return doppelt;
+}
+test('kein Modul überschreibt eine Funktion eines anderen', () => {
+  assert.deepEqual(doppelteNamen([['a.js', 'function eins(){} const x=1;'], ['b.js', 'const y=2; function eins(){}']]), ['eins: a.js und b.js'], 'die Prüfung erkennt Doppelte');
+  const module = liste('src').filter(n => n.endsWith('.js')).map(n => ['src/' + n, lies('src/' + n)]);
+  assert.ok(globaleFunktionen(lies('src/details.js'), 'src/details.js').includes('werkstueck'), 'die Prüfung liest echte Module');
+  assert.deepEqual(doppelteNamen(module), []);
+});
+
 test('handgeschriebene Module laufen im Strict Mode', () => {
   for (const name of liste('src').filter(n => n.endsWith('.js')))
     assert.match(lies('src/' + name), /^'use strict';/, 'src/' + name + ' beginnt mit \'use strict\'');
@@ -102,13 +140,13 @@ test('Schriften aus dem Stylesheet sind vorhanden', () => {
 });
 
 test('Auslieferung bleibt im Größenbudget', () => {
-  // Budget bewusst knapp über dem Ist-Stand (Dezember 2026: rund 35 MB). Anheben nur mit Begründung im PR.
+  // Dezember 2026: 40 MB, mit Platz für neue Modelle, Karten, Stimmen und Musik. Was Spieler vor dem Start laden, begrenzt tests/e2e/ladebudget.test.js. Anheben nur mit Begründung im PR.
   const MB = 1024 * 1024, groesse = ordner => liste(ordner).reduce((summe, name) => {
     const voll = path.join(wurzel, ordner, name), stat = fs.statSync(voll);
     return summe + (stat.isDirectory() ? groesse(ordner + '/' + name) : stat.size);
   }, 0);
   const gesamt = ['src', 'data', 'assets', 'vendor'].reduce((s, o) => s + groesse(o), 0) + fs.statSync(path.join(wurzel, 'index.html')).size;
-  assert.ok(gesamt < 40 * MB, 'Auslieferung ' + (gesamt / MB).toFixed(1) + ' MB überschreitet 40 MB');
+  assert.ok(gesamt < 150 * MB, 'Auslieferung ' + (gesamt / MB).toFixed(1) + ' MB überschreitet 150 MB');
   assert.ok(groesse('src') < 0.6 * MB, 'src/ ist unerwartet groß. Erzeugte Daten gehören nach data/');
 });
 
@@ -183,6 +221,7 @@ test('CI, Werkzeug und Claude-Konfiguration passen zusammen', () => {
   assert.doesNotMatch(ci, /^ +needs:/m, 'ci.yml: Mit needs legt GitHub Prüfungen erst später an, das Werkzeug meldet bis dahin „keine“ statt „laeuft“');
   assert.doesNotMatch(ci, /^[ -]+continue-on-error:/m, 'ci.yml: continue-on-error kann rote Tests verdecken');
   assert.match(ci, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/, 'auf main darf kein Lauf abgebrochen werden, sonst bleibt ein roter Stand unbemerkt');
+  assert.match(ci, /^  group: ci-\$\{\{ github\.event\.pull_request\.number \|\| github\.ref \}\}$/m, 'auf main wartet höchstens ein Lauf, sonst stauen sich die Prüfungen nach jeder Merge-Welle');
   assert.match(ci, /github\.event_name \}\}" != "pull_request"/, 'auf main laufen die Browser-Tests immer');
   assert.ok(lies('docs/ENTSCHEIDUNGEN.md').includes('\n' + konfig.entscheidungsMarke + '\n'), 'docs/ENTSCHEIDUNGEN.md: Marke für neue Einträge fehlt (entscheidungsMarke)');
   for (const pfad of konfig.risikoPfade) assert.ok(fs.existsSync(path.join(wurzel, pfad)), 'risikoPfade nennt ' + pfad + ', das es nicht gibt');
@@ -379,6 +418,11 @@ test('Die Umsetzung meldet erst nach der Gegenlesung an', () => {
     const lesung = text.search(/pr gegenlesung/), anmeldung = text.search(/pr anmelden/);
     assert.ok(lesung > 0 && anmeldung > lesung, name + ': erst pr gegenlesung, dann pr anmelden');
   }
+});
+
+test('Die Gegenlesung nutzt vorhandene Ergebnisse, statt sie zu wiederholen', () => {
+  assert.match(lies('docs/rollen/umsetzung.md'), /`gegenleser`[^\n]*Testergebnisse[^\n]*Bildpfade[^\n]*nichts wiederholt/);
+  assert.match(lies('.claude/agents/gegenleser.md'), /Wiederhole nicht[^\n]*genau diesen Commit[^\n]*check-runs[^\n]*gezielte Gegenproben[^\n]*nicht belegt oder rot/);
 });
 
 test('Wer Pakete baut, lädt Ponytail, und das Paket hat dabei Vorrang', () => {

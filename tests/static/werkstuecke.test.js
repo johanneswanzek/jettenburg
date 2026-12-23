@@ -113,6 +113,39 @@ test('Werkstücke haben von keiner Seite ein Loch', () => {
   }
 });
 
+// Kleinster Abstand eines Dreiecks zum Ursprung in der Ebene, 0 wenn es ihn überdeckt. Punkte als [x, z].
+function abstandZurMitte(ecken) {
+  const strecken = ecken.map((a, i) => [a, ecken[(i + 1) % 3]]);
+  const seiten = strecken.map(([a, b]) => a[0] * b[1] - a[1] * b[0]);
+  if (seiten.some(s => s !== 0) && (seiten.every(s => s >= 0) || seiten.every(s => s <= 0))) return 0;
+  return Math.min(...strecken.map(([a, b]) => {
+    const d = [b[0] - a[0], b[1] - a[1]], lang = d[0] * d[0] + d[1] * d[1];
+    const t = lang ? Math.max(0, Math.min(1, -(a[0] * d[0] + a[1] * d[1]) / lang)) : 0;
+    return Math.hypot(a[0] + t * d[0], a[1] + t * d[1]);
+  }));
+}
+
+test('Dorfbrunnen lässt den Schacht frei und hält die Maße', () => {
+  assert.equal(abstandZurMitte([[-2, -2], [2, -2], [0, 2]]), 0, 'ein Dreieck über der Mitte zählt als Abdeckung');
+  assert.equal(abstandZurMitte([[-2, 1], [2, 1], [0, 3]]), 1, 'eine Kante zählt näher als ihre Enden');
+
+  assert.ok(WERKSTUECKE.dorfbrunnen, 'data/werkstuecke.js enthält dorfbrunnen');
+  const ecken = punkte('dorfbrunnen'), hoehen = ecken.map(p => p[1]), oben = Math.max(...hoehen), unten = Math.min(...hoehen);
+  assert.ok(oben >= .925 && oben <= .955, 'höchster Stein auf ' + oben.toFixed(3) + ' m');
+  assert.ok(unten >= -.07 && unten <= -.03, 'unterster Punkt auf ' + unten.toFixed(3) + ' m');
+  const aussen = Math.max(...ecken.map(p => Math.hypot(p[0], p[2])));
+  assert.ok(aussen <= 1.6, 'Außenradius ' + aussen.toFixed(3) + ' m');
+  assert.ok(ecken.length / 3 <= 4500, ecken.length / 3 + ' Dreiecke');
+
+  let frei = Infinity;
+  for (let i = 0; i < ecken.length; i += 3) {
+    const dreieck = ecken.slice(i, i + 3);
+    if (dreieck.some(p => p[1] > .7)) frei = Math.min(frei, abstandZurMitte(dreieck.map(p => [p[0], p[2]])));
+  }
+  assert.ok(Number.isFinite(frei), 'oberhalb des Wassers stehen Steine');
+  assert.ok(frei >= 1.1, 'oberhalb des Wassers sind nur ' + frei.toFixed(3) + ' m um die Mitte frei');
+});
+
 // Abstände vom Start, in denen ein Strahl entlang einer Achse Dreiecke trifft, gleich von welcher Seite.
 function treffer(ecken, start, achse, laenge) {
   const [u, v] = [0, 1, 2].filter(k => k !== achse), weiten = [];
@@ -145,6 +178,12 @@ test('Brunnendach trägt und lässt den Giebel offen', () => {
     for (const hoehe of [3.42, 3.68]) for (const dz of [-.24, .24]) assert.deepEqual(treffer(dach, [seite * 2.3, hoehe, dz], 0, -seite * .5), [], 'Ecke des Fensters');
     assert.ok(treffer(dach, [seite * 2.3, 4, .003], 0, -seite * .5).length, 'das Firstholz steht im Giebel');
   }
+});
+
+test('Werkstücke haben ihre wirkliche Größe', () => {
+  // hoehe streckt das ganze Stück. Ein falscher Wert fällt sonst erst im Bild auf. Ein neues Werkstück trägt hier seine Höhe in Metern ein.
+  const SOLL = { brunnendach: 1.6172, dorfbrunnen: .993, laufbrunnen: 2.38 };
+  assert.deepEqual(Object.fromEntries(schluessel.map(key => [key, WERKSTUECKE[key].hoehe])), SOLL);
 });
 
 test('jedes Teil hat seine drei Karten', () => {

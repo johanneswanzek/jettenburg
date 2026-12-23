@@ -5,8 +5,8 @@ const assert = require('node:assert/strict');
 const { STAND_SCHLUESSEL, STAND_UMZUEGE, packeStand, migriereStand, leseStand } = require('../../src/spielstand.js');
 
 // So beschreibt src/spiel.js die Welt: zehn Stufen, Stationen in den Stufen 4, 8 und 9.
-const welt = { finale: 10, stationen: { 4: 3, 8: 1, 9: 3 }, grenzen: [-224, 228, -184, 347], wahl: { score: ['Haerten', 'Laute'], quality: ['auto', 'high', 'low'] } };
-const einstellungen = { silent: true, music: 12, voice: 90, ambient: 0, score: 'Laute', quality: 'low' };
+const welt = { finale: 10, stationen: { 4: 3, 8: 1, 9: 3 }, grenzen: [-224, 228, -184, 347], wahl: { score: ['Haerten', 'Laute'], quality: ['auto', 'high', 'low'], licht: ['nachmittag', 'abend'] } };
+const einstellungen = { silent: true, music: 12, voice: 90, ambient: 0, score: 'Laute', quality: 'low', licht: 'abend' };
 const spieler = { x: -118.2, z: 95.75, yaw: 2.5, pitch: -.25 };
 const satz = (aenderung = {}) => JSON.stringify({ v: 1, progress: { stage: 4, done: [true, false, false], player: spieler }, settings: einstellungen, ...aenderung });
 const leer = { fortschritt: null, einstellungen: {}, fremd: false };
@@ -112,4 +112,26 @@ test('ein Umzug, der scheitert, führt zum Neustart statt zu einem Fehler', () =
   const wirft = [() => { throw new Error('kaputt'); }], liefertNichts = [() => null];
   assert.deepEqual(leseStand('{"v":1}', welt, wirft), leer);
   assert.deepEqual(leseStand('{"v":1}', welt, liefertNichts), leer);
+});
+
+test('Lichtstimmung: fehlend oder unbekannt fällt weg, der Fortschritt bleibt', () => {
+  const { licht, ...ohne } = einstellungen;
+  for (const settings of [ohne, { ...ohne, licht: 'mond' }]) {
+    const gelesen = leseStand(satz({ settings }), welt);
+    assert.deepEqual(gelesen.einstellungen, ohne);
+    assert.equal(gelesen.fortschritt.stage, 4);
+  }
+});
+
+test('Mausfund bleibt optional', () => {
+  const fortschritt = { stage: 4, done: [true, false, false], player: spieler };
+  const gelesen = mausfund => leseStand(satz({ progress: { ...fortschritt, mausfund } }), welt).fortschritt;
+  assert.deepEqual(gelesen(undefined), fortschritt, 'ein alter Stand ohne Feld liest sich wie bisher');
+  assert.deepEqual(gelesen(true), { ...fortschritt, mausfund: true });
+  const rund = leseStand(packeStand({ fortschritt: { ...fortschritt, mausfund: true }, einstellungen }), welt).fortschritt;
+  assert.equal(rund.mausfund, true);
+  for (const wert of ['true', 1, false]) {
+    assert.equal('mausfund' in gelesen(wert), false, 'gelesen: ' + wert);
+    assert.equal('mausfund' in JSON.parse(packeStand({ fortschritt: { ...fortschritt, mausfund: wert }, einstellungen })).progress, false, 'gepackt: ' + wert);
+  }
 });
