@@ -1,49 +1,9 @@
 'use strict';
 // Die sechs sprechenden Bewohner und ihr Tagesablauf. Wichtige Namen: resident, duty, villagers.
-const villagers=[],headShape=new T.BufferGeometry();
-const facePos=D.heads.map(x=>x*.000103);
-headShape.setAttribute('position',new T.Float32BufferAttribute(facePos,3));headShape.setIndex(D.faces);headShape.computeVertexNormals();
+const villagers=[];
 const handShape=new T.BufferGeometry();
 handShape.setAttribute('position',new T.Float32BufferAttribute(HAND[0].map(x=>x*.000102),3));handShape.setIndex(HAND[1]);handShape.computeVertexNormals();
 const handMat=new T.MeshStandardMaterial({color:0xc98664,roughness:.8});
-const openMouth=facePos.slice();
-for(let k=0;k<openMouth.length;k+=3){
- const x=openMouth[k],y=openMouth[k+1],z=openMouth[k+2];
- if(z>.042&&y<-.059)openMouth[k+1]-=.008*clamp((-y-.059)/.009,0,1)*clamp((.051-Math.abs(x))/.032,0,1);
-}
-headShape.morphAttributes.position=[new T.Float32BufferAttribute(openMouth,3)];
-const smile=facePos.slice(),blink=facePos.slice();
-for(let k=0;k<facePos.length;k+=3){
- let x=facePos[k],y=facePos[k+1],z=facePos[k+2];
- if(z<.061)continue;
- let cheek=Math.exp(-((Math.abs(x)-.024)**2*5800+(y+.06)**2*6250));
- smile[k]+=.0034*Math.sign(x)*cheek;smile[k+1]+=.0048*cheek;
- if(y>-.013&&y<.014&&Math.abs(Math.abs(x)-.032)<.022){
-  blink[k+1]*=.168;blink[k+2]+=.0028
- }
-}
-headShape.morphAttributes.position.push(new T.Float32BufferAttribute(smile,3),new T.Float32BufferAttribute(blink,3));
-const faceTint=[];
-for(let i=0;i<facePos.length;i+=3){
- let x=Math.abs(facePos[i]),y=facePos[i+1],z=facePos[i+2];
- let color=C(0xd89674);
- color.multiplyScalar(.975+.04*sin(1384*x+62*y)*sin(1432*y-z*182));
- let blush=Math.exp(-((x-.043)**2*2406+(y+.027)**2*2762));
- color.lerp(C(0xc8674f),.34*blush);
- if(z>.079){
-  let lips=(x/.024)**2+((y+.064-.002*cos(x*160))/.007)**2;
-  color.lerp(C(0x833e37),.68*clamp(1.34-lips,0,1));
-  color.multiplyScalar(1-.48*Math.exp(-((y+.064)**2*1800000+x*x*2100)));
-  const socket=Math.exp(-((x-.033)**2*2300+(y-.002)**2*5400));
-  color.multiplyScalar(1-.38*socket);
- }
- const n=facePos.length?headShape.attributes.normal.getY(i/3):0;
- color.multiplyScalar(.94+clamp(n,-.8,.72)*.32);
- if(z>.028&&y>-.033&&y<-.011&&x>.023)color.lerp(C(0xc56a51),.32);
- if(y>.01&&y<.021&&x>.012&&x<.054&&z>.065)color.lerp(C(0x774832),.39);
- faceTint.push(...color.toArray())
-}
-headShape.setAttribute('color',new T.Float32BufferAttribute(faceTint,3));
 function group(parent,x=0,y=0,z=0){let obj=new T.Group();obj.position.set(x,y,z);parent.add(obj);return obj}
 const fabrics=new Map(),linen=tex('rough_linen_n',true),wool=tex('poly_wool_herringbone'),woolN=tex('poly_wool_herringbone_n',true),hide=tex('brown_leather');
 const cloth=new T.MeshStandardMaterial({map:wool,normalMap:woolN,color:C(0xffffff).multiplyScalar(1.72),roughness:.99,normalScale:new T.Vector2(.47,.47)});
@@ -162,23 +122,18 @@ function resident(person,i){
  const [name,trade,color]=person,man=[1,2,4].includes(i),tunic=parseInt(color,16),skin=0xc2815b,sleeve=man?0xb5a284:0xe6d6b1,leather=0x472e20;
  const root=group(scene),body=group(root,0,.9),head=group(body,0,.735,.026),arms=[],legs=[];
  root.scale.setScalar([.975,1.03,1,.953,1.06,.96][i]);
- const width=[.958,1.128,1.009,1.047,1.047,.941][i],eyes=[],brows=[];
- const face=besetzeKopf(head,i,man,width,eyes,brows);
- const nackenhaut=new T.MeshStandardMaterial({color:man?0xaf7558:0xc58c70,roughness:.68});nackenhaut.onBeforeCompile=hautlicht;
- piece(head,new T.LatheGeometry([[.065,-.191],[.058,-.15],[.051,-.105],[.056,-.081],[.066,-.061],[.063,-.034]].map(a=>new T.Vector2(...a)),36),nackenhaut,0,0,-.025,1,1,.97);
+ const width=[.99,1.05,1.01,1.02,1.03,1][i],eyes=[];
+ const face=besetzeKopf(head,i,man,width,eyes);
  if(man){
   const filz=cloth.clone();filz.side=T.DoubleSide;filz.normalScale.set(.9,.9);filz.color=C(i===2?0x6b5138:i===4?0x7a5a35:tunic).multiplyScalar(i===1?2.2:3.6);
   const hut=piece(head,kopfputz(i===4?KREMPE:BARETT),filz,0,0,.002,i===1?1.09:1.03,1.03,1.05);hut.rotation.z=i===1?.07:-.04;
   // Das Band liegt knapp außen auf dem Hut und macht dessen Falten und Neigung mit.
   piece(hut,kopfputz(i===4?[[.108,.064],[.1135,.066],[.1125,.082],[.106,.084]]:[[.105,.048],[.112,.05],[.112,.067],[.104,.07]]),stitched(i),0,0,0);
  }
- if(!man&&i!==5){
+ if(i===0){
   const coif=garment(head,sleeve,[[-.169,.078],[-.13,.098],[-.05,.112],[.023,.113],[.078,.09],[.096,.059]],1,.003,1.64);
-  coif.rotation.y=pi;coif.position.z=-.014;
-  piece(head,orb,sleeve,0,-.076,-.131,.055,.048,.048);
-  for(let f of [-1,1])piece(head,orb,sleeve,.029*f,-.128,-.127,.023,.084,.013).rotation.z=f*.33
+  coif.rotation.y=pi;coif.position.z=-.014
  }
- for(let brow of brows)brow.userData.animated=true;
  joinTrim(head);
  const waist=group(root,0,.881);
  const edging=[0xc49b63,0xac864e,0x927549,0xbd985d,0xc58b49,0xa09873][i];
@@ -251,7 +206,7 @@ function resident(person,i){
  }
  const tool=i===0||i===3?new T.Group():arbeitsgeraet(i);
  const path=[person[3],person[7],person[5]],lens=path.slice(1).map(([x,z],k)=>dist(x-path[k][0],z-path[k][1]));
- villagers.push({waist,root,face,eyes,brows,head,body,arms,legs,tool,person,path,lens,phase:0,i,name,trade,angle:person[4]*pi/180})
+ villagers.push({waist,root,face,eyes,head,body,arms,legs,tool,person,path,lens,phase:0,i,name,trade,angle:person[4]*pi/180})
 }
 
 // Estimate phrase boundaries from the recording length. No word timestamps are available.
@@ -373,17 +328,13 @@ function duty(o,t,dt){
   follow('look',look+glanceAway-.81*body.rotation.y+.025*sin(t*1.21+i),12),
   follow('roll',.019*settle+(giver?1:-1)*.091*tilt+.016*breath));
  const shut=Math.pow(Math.max(0,cos(t*(1.36+i*.077)+i*1.67+.55*sin(.93*t+i)+.47*sin(.41*t))),407);
- for(const e of o.eyes)e.scale.y=[1,.98,1.017,.972,1.025,1.031][i]*(1-.973*shut);
- for(const b of o.brows)b.position.y=-.008+.0024*stress+.0036*tilt+.0004*breath;
- const m=o.face.morphTargetInfluences;
- m[2]=shut+(1-shut)*(.083+.052*sin(t*2.82+i)+.102*stress);m[1]+=ease*((engage?.24+.19*g+.071*breath-.11*tilt:.064)-m[1]);m[0]+=(1-Math.exp(-dt*29))*((talking?jaw:0)-m[0]);
- m[3]+=(1-Math.exp(-dt*17))*((talking?roundSound:0)-m[3]);
- const teeth=o.face.userData.teeth;
- teeth.visible=m[0]>.24;
- teeth.scale.y=clamp((m[0]-.21)*1.69,.01,1);
- teeth.scale.x=1-.19*m[3];
+ const m=o.face.morphTargetInfluences,nahe=(k,ziel,rate)=>m[k]+=(1-Math.exp(-dt*rate))*(ziel-m[k]);
+ m[MIM.lid]=shut+(1-shut)*(.05+.035*sin(t*2.82+i)+.06*stress);
+ nahe(MIM.laecheln,engage?.2+.17*g+.06*breath-.1*tilt:.05,8);
+ nahe(MIM.auf,talking?jaw:0,29);
+ nahe(MIM.rund,talking?roundSound:0,17);
+ nahe(MIM.brauen,clamp(.45*stress+.7*tilt+.12*g,0,1),9);
  
- for(const eye of o.eyes)eye.position.x=.00078*sin(1.33*t+i)+.00031*sin(3.1*t);
  tool.visible=w>.45;
  tool.rotation.x=hammer?.16*beat:i===2?.29+.22*beat:.07*beat;
  for(let k=0;k<2;k++){
