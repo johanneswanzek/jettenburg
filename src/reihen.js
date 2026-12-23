@@ -2,10 +2,11 @@
 // Die Questreihen als Daten: Personen, gesprochene Zeilen, Aufträge mit Stufen, Zielen, Antworten und Folgen. Wichtige Namen: GAESTE, REDE, REIHEN, NEBEN, GEPLAUDER, REDE_NR.
 // Kein DOM. Den Ablauf rechnet src/reihenlauf.js, ins Spiel bringt ihn src/reihenspiel.js. Bauanleitung: docs/questreihen.md.
 //
-// Personen: 0 bis 5 wie in D.people. Ab 6 stehen sie hier, an festem Ort, mit blick in Grad (0 nach Süden) und figur (Aussehen in bewohner.js: gerade Zahlen Frauen, ungerade Männer).
+// Personen: 0 bis 5 wie in D.people. Ab 6 stehen sie hier, an festem Ort, mit blick in Grad (0 nach Süden) und figur (Aussehen in bewohner.js: gerade Zahlen Frauen, ungerade Männer). stoff ersetzt die Farbe des Gewands, talar kleidet einen Geistlichen samt Holzkreuz.
 const GAESTE=[
  {name:'Apollonia Renz',trade:'Ochsenwirtin',x:149.6,z:53.6,blick:20,figur:8},
- {name:'Veltin Kremer',trade:'Händler',x:-36.65,z:66.5,blick:90,figur:15}
+ {name:'Veltin Kremer',trade:'Händler',x:-36.65,z:66.5,blick:90,figur:15},
+ {name:'Jodok Haug',trade:'Pfarrer',x:-4.4,z:4.6,blick:-60,figur:21,stoff:0x232127,talar:true}
 ];
 // Jede Zeile: [Person, Text, Dauer der Aufnahme in Sekunden]. Der Schlüssel ist der Dateiname der Stimme: assets/audio/r-<schlüssel>.mp3.
 const REDE={
@@ -56,16 +57,69 @@ const REDE={
  'plausch-veltin-laut':[7,'Mit dir red ich nicht mehr. Morgen pack ich zusammen und zieh nach Reutlingen.',4.21],
  'plausch-agnes-still':[0,'Zwei Säcke hat mir der Veltin hingestellt. Einfach so! Was hast du dem bloß gesagt?',4.97],
  'plausch-agnes-laut':[0,'Jetzt hol ich mein Mehl selber in Mähringen. Weit, aber der Sack ist voll.',4.18],
- 'plausch-jakob':[1,'Wenn ich bei der Agnes anklopf, dann ruf ich gleich noch nach einem Wecken!',3.71]
+ 'plausch-jakob':[1,'Wenn ich bei der Agnes anklopf, dann ruf ich gleich noch nach einem Wecken!',3.71],
+ // Der fehlende Riemen
+ 'riemen-1':[2,'Hast du heut Mittag die Glocke gehört? Ich auch nicht. Der Klöppel liegt am Boden.',4.72],
+ 'riemen-2':[2,'Der Riemen ist weg, an dem er hängt. Gutes Hirschleder! Heut früh war er noch da.',5.01],
+ 'riemen-3':[2,'Der Veit war im Turm, und der Jakob braucht Leder. Frag sie. Aber klag keinen an!',5.15],
+ 'riemen-veit':[4,'Ich hab bloß nach dem Balken gesehen. Da lag der Riemen unten auf der Stufe.',4.25],
+ 'riemen-veit-2':[4,'Frisch gefettet war er. Den hat einer hingelegt, nicht verloren.',4.21],
+ 'riemen-jakob':[1,'Leder brauch ich immer. Aber aus dem Turm? Da ess ich lieber meinen Schlegel!',5.15],
+ 'riemen-jakob-2':[1,'Die Lene hab ich dort gesehen. Mit der Hand unter der Schürze.',3.71],
+ 'riemen-lene':[5,'Ja, ich war es. Voller Fett lag er da. Ich hab gedacht, den wirft er weg!',5.87],
+ 'riemen-lene-2':[5,'Jetzt hat ihn der Schäfer. Einen ganzen Sack Wolle hat er mir dafür gegeben.',4.57],
+ 'riemen-mut':[5,'Selber hingehen? Mir zittern die Knie. Aber recht hast du. Ich geh gleich.',5.26],
+ 'riemen-dank':[5,'Das vergess ich dir nicht. Und wenn du mal Leinen brauchst, dann komm zu mir.',4.21],
+ 'riemen-neu-veit':[4,'Nimm den Riemen von meiner Axt. Rindsleder, der hält. Ich bind sie halt mit Hanf.',4.79],
+ 'riemen-neu-veltin':[7,'Für die Glocke? Da, Rossleder, zwei Finger breit. Von der Kirche nehm ich nichts.',6.12],
+ 'riemen-ende-mut':[2,'Die Lene war schon da und hat geweint. Dabei hab ich ihn selber liegen lassen!',4.1],
+ 'riemen-ende-still':[2,'Keiner war es? Hm. Dann hat ihn eine Krähe geholt. Eine mit langen Fingern.',4.93],
+ 'riemen-ende':[2,'Gib her, ich häng den Klöppel ein. Und du halt dir besser die Ohren zu!',3.78],
+ // Besuch aus Mähringen
+ 'besuch-1':[8,'Na endlich, sie läutet wieder! Ich bin der Jodok, der Pfarrer. Morgen ist hier Messe.',6.37],
+ 'besuch-2':[8,'Aber drinnen sieht es aus wie im Hühnerstall. Kerzen brauch ich, und ein Altartuch.',5.69],
+ 'besuch-3':[8,'Und etwas, das gut riecht. Frag herum. Du kennst die Leute hier besser als ich.',5.26],
+ 'besuch-veltin':[7,'Zwei Wachskerzen für die Messe? Da, nimm. Und sag dem Pfarrer, von wem sie sind.',5.62],
+ 'besuch-wirtin':[6,'Wachs hab ich keins, bloß Talglichter vom Hammel. Hell sind die auch. Sie stinken halt.',6.23],
+ 'besuch-lene-mut':[5,'Nimm das Tuch da vom Stuhl. Ich bin der Kirche noch was schuldig.',3.46],
+ 'besuch-lene-dank':[5,'Mein gutes Leinen? Für dich schon. Du hast ja auch was für mich getan.',4.64],
+ 'besuch-elsbeth':[3,'Salbei und Rosmarin. Häng den Strauß an die Tür, dann riecht es bis zum Altar.',5.44],
+ 'besuch-wachs':[8,'Wachs und Leinen und Salbei. So riecht der Sonntag! Das hast du gut gemacht.',6.08],
+ 'besuch-talg':[8,'Talg? Jetzt riecht die ganze Kirche nach Hammel. Na ja. Hell ist es immerhin.',5.62],
+ 'besuch-frage':[8,'Aber sag mir noch eins. Warum war die Glocke heut Mittag stumm?',4.0],
+ 'besuch-lene':[8,'Die Weberin? Dann webt sie mir ein neues Altartuch, und die Sache ist vergessen.',4.57],
+ 'besuch-konrad':[8,'Der Konrad! Vergesslich war er schon als Bub. Ich red mit ihm. In aller Ruhe.',6.05],
+ 'besuch-kraehe':[8,'Eine Krähe. Soso. Dann beten wir morgen für die Krähe. Und ein bissle auch für dich.',6.52],
+ 'besuch-lohn':[8,'Da, ein Rosenkranz aus Birnholz. Den hat mein Vorgänger schon glatt gebetet.',5.04],
+ // Unterm Burghügel
+ 'burg-1':[4,'Hörst du, wie es im Turm knarrt? Der Balken unter der Glocke ist morsch.',4.14],
+ 'burg-2':[4,'Oben auf der Burg liegt altes Eichenholz. Klopf dran! Klingt es hell, ist es gesund.',5.22],
+ 'burg-elsbeth':[3,'Auf der Burg hat meine Ahne noch Mauern gesehen. Nimm nicht alles mit von dort.',4.57],
+ 'burg-zeichen':[4,'Ein Beil mit drei Kerben? Das ist das Zeichen von meinem Großvater!',4.32],
+ 'burg-zeichen-2':[4,'Dann hat er dort oben gebaut. Und nie was gesagt! Such du den Balken aus. Ich trau dir.',5.76],
+ 'burg-ahn':[4,'Du bringst den vom Großvater! Jetzt trägt er die Glocke. Da schlaf ich gleich besser.',5.11],
+ 'burg-glatt':[4,'Den glatten? Gut so. Dem Großvater seiner soll liegen, wo er ihn hingelegt hat.',5.04],
+ 'burg-lohn':[4,'Der Kreisel ist aus dem morschen Balken. Das letzte gute Stück. Lass ihn tanzen!',4.75],
+ // Danach
+ 'plausch-jodok-stumm':[8,'Den ganzen Weg von Mähringen bin ich gelaufen. Und hier läutet nicht mal die Glocke!',4.93],
+ 'plausch-jodok':[8,'Morgen läutet der Konrad, und ich steh pünktlich da. Wenn der Riemen hält.',5.08],
+ 'plausch-lene-tuch':[5,'Ein Altartuch soll ich weben, drei Ellen lang! Na ja. Billig bin ich davongekommen.',6.19],
+ 'plausch-konrad-pfarrer':[2,'Vergesslich, sagt der Pfarrer! Wo hab ich denn jetzt den Schlüssel hingelegt?',3.96],
+ 'plausch-konrad-kraehe':[2,'Für eine Krähe will er beten! Was hast du dem Pfarrer bloß erzählt?',4.0],
+ 'plausch-veit-ahn':[4,'Jeden Abend, wenn es läutet, denk ich: Gut gemacht, Großvater.',3.82],
+ 'plausch-veit-glatt':[4,'Am Sonntag geh ich auf die Burg und zeig meinem Buben das Zeichen.',3.6]
 };
 // Eine Reihe fasst Aufträge zusammen, die eine Geschichte erzählen.
-const REIHEN=[{id:'pfund',titel:'Das leichte Pfund',auftraege:['reifen','sack','probe']}];
+const REIHEN=[
+ {id:'pfund',titel:'Das leichte Pfund',auftraege:['reifen','sack','probe']},
+ {id:'glocke',titel:'Die stumme Glocke',auftraege:['riemen','besuch','burg']}
+];
 // Bedingungen (wenn): fertig [Aufträge], schalter [gesetzt], ohne [nicht gesetzt]. Alles muss gelten.
 //
 // Ein Auftrag: titel, lohn, wenn, stufen. Die Stufe 'angebot' ist das erste Gespräch, vorher steht nichts im Buch.
 // Eine Stufe: aufgabe (Buchtext), hinweis (Zeile auf der Rolle), ziele, brauche (Zahl der nötigen Ziele, sonst alle ohne frei), nach (nächste Stufe).
-// Ein Ziel ist ein Gespräch {person, rede, wahl} oder ein Ort {ort, aktion, x, z, hoehe, ding, danach, bleibt, fund, klang}. bleibt: Was der Spieler nicht genommen hat, steht auch nach der Stufe noch da. klang nennt einen Klang für klangAn(), ohne dieses Modul bleibt die Aktion stumm. Beide kennen:
-//  wenn (sonst gibt es das Ziel nicht), frei (hilft, ist aber nicht nötig), setzt [Schalter], gibt/nimmt {Gegenstand: Anzahl}, nach (springt sofort weiter).
+// Ein Ziel ist ein Gespräch {person, rede, wahl} oder ein Ort {ort, aktion, x, z, hoehe, richtung/dreh (Drehung des Orts oder des Gegenstands), ding, danach, bleibt, fund, klang, fassung (des Klangs)}. bleibt: Was der Spieler nicht genommen hat, steht auch nach der Stufe noch da. klang nennt einen Klang für klangAn(), ohne dieses Modul bleibt die Aktion stumm. Beide kennen:
+//  wenn (sonst gibt es das Ziel nicht), frei (hilft, ist aber nicht nötig), setzt [Schalter], gibt/nimmt {Gegenstand: Anzahl}, laeutet (Schläge der Kirchenglocke), nach (springt sofort weiter).
 // rede: Schlüssel aus REDE oder {wenn, zeile}. wahl: [{text, rede, setzt, gibt, nimmt, nach}]. fund: Text, der nach der Aktion erscheint.
 // nach:'fertig' beendet den Auftrag.
 const NEBEN={
@@ -107,6 +161,53 @@ const NEBEN={
    {person:6,rede:['probe-wirtin','probe-wirtin-2','probe-lohn'],nimmt:{gewichtsstein:1},gibt:{wirtsmesser:1},setzt:['veltin-laut'],nach:'fertig'}]},
   bericht:{aufgabe:'Geh zu Apollonia Renz am Ochsen',hinweis:'Du hast entschieden',nach:'fertig',ziele:[
    {person:6,rede:[{wenn:{schalter:['veltin-still']},zeile:'probe-dank-still'},{wenn:{schalter:['veltin-laut']},zeile:'probe-dank-laut'},'probe-lohn'],gibt:{wirtsmesser:1}}]}
+ }},
+ riemen:{titel:'Der fehlende Riemen',lohn:'Eine Schwalbenfeder vom Turm',stufen:{
+  angebot:{aufgabe:'Sprich mit Konrad Sauter an der Kirche',nach:'spuren',ziele:[{person:2,rede:['riemen-1','riemen-2','riemen-3']}]},
+  spuren:{aufgabe:'Finde zwei Spuren zum Glockenriemen',hinweis:'Frag Veit und Jakob, sieh dir die Kirchenstufe an',brauche:2,nach:'lene',ziele:[
+   {person:4,rede:['riemen-veit','riemen-veit-2']},{person:1,rede:['riemen-jakob','riemen-jakob-2']},
+   {ort:'Kirchenstufe von St. Ulrich',aktion:'Stufe absuchen',x:-12.04,z:3.14,richtung:.54,hoehe:1,ding:'fussel',danach:'weg',fund:'Ein Fettfleck, daneben blaue Wolle. Frisch gefärbt.'}]},
+  lene:{aufgabe:'Sprich mit Lene Weber über den Riemen',hinweis:'Alles führt zur Weberin',nach:'ersatz',ziele:[
+   {person:5,rede:['riemen-lene','riemen-lene-2'],wahl:[
+    {text:'Geh selber zum Konrad und sag es ihm.',rede:['riemen-mut'],setzt:['lene-mut']},
+    {text:'Von mir erfährt es keiner.',rede:['riemen-dank'],setzt:['lene-gedeckt']}]}]},
+  ersatz:{aufgabe:'Besorg einen neuen Riemen für den Klöppel',hinweis:'Veit und der Händler haben Leder',brauche:1,nach:'haengen',ziele:[
+   {person:4,rede:['riemen-neu-veit'],gibt:{riemen:1}},
+   {person:7,wenn:{ohne:['veltin-laut']},rede:['riemen-neu-veltin'],gibt:{riemen:1}}]},
+  haengen:{aufgabe:'Bring Konrad Sauter den neuen Riemen',hinweis:'Erhalten · Ein Lederriemen',nach:'fertig',ziele:[
+   {person:2,rede:[{wenn:{schalter:['lene-mut']},zeile:'riemen-ende-mut'},{wenn:{schalter:['lene-gedeckt']},zeile:'riemen-ende-still'},'riemen-ende'],nimmt:{riemen:1},gibt:{schwalbenfeder:1},laeutet:3}]}
+ }},
+ besuch:{titel:'Besuch aus Mähringen',lohn:'Ein Rosenkranz aus Birnholz',wenn:{fertig:['riemen']},stufen:{
+  angebot:{aufgabe:'Sprich mit Pfarrer Jodok an der Kirche',nach:'sammeln',ziele:[{person:8,rede:['besuch-1','besuch-2','besuch-3']}]},
+  sammeln:{aufgabe:'Besorg Kerzen, ein Altartuch und Kräuter',hinweis:'Kerzen haben der Händler und die Ochsenwirtin',brauche:3,nach:'schmuecken',ziele:[
+   {person:7,wenn:{ohne:['veltin-laut','kerzen']},rede:['besuch-veltin'],gibt:{kerzen:2},setzt:['kerzen']},
+   {person:6,wenn:{ohne:['kerzen']},rede:['besuch-wirtin'],gibt:{kerzen:2},setzt:['kerzen','talg']},
+   {person:5,rede:[{wenn:{schalter:['lene-mut']},zeile:'besuch-lene-mut'},{wenn:{schalter:['lene-gedeckt']},zeile:'besuch-lene-dank'}],gibt:{altartuch:1}},
+   {person:3,rede:['besuch-elsbeth'],gibt:{kraeuterstrauss:1}}]},
+  schmuecken:{aufgabe:'Schmück die Kirchentür von St. Ulrich',hinweis:'Kerzen, Altartuch und Kräuter sind beisammen',nach:'frage',ziele:[
+   {ort:'Kirchentür von St. Ulrich',aktion:'Strauß und Kerzen richten',x:-12.04,z:3.14,richtung:.54,hoehe:2.2,ding:'kirchenschmuck',danach:'da',nimmt:{kerzen:2,altartuch:1,kraeuterstrauss:1},fund:'Es duftet nach Salbei und Rosmarin.'}]},
+  frage:{aufgabe:'Zeig Pfarrer Jodok die Kirche',hinweis:'Alles ist gerichtet',nach:'fertig',ziele:[
+   {person:8,rede:[{wenn:{ohne:['talg']},zeile:'besuch-wachs'},{wenn:{schalter:['talg']},zeile:'besuch-talg'},'besuch-frage'],gibt:{rosenkranz:1},laeutet:3,wahl:[
+    {text:'Lene hat den Riemen vertauscht.',rede:['besuch-lene','besuch-lohn'],setzt:['jodok-lene']},
+    {text:'Konrad hat ihn liegen lassen.',rede:['besuch-konrad','besuch-lohn'],setzt:['jodok-konrad']},
+    {text:'Eine Krähe hat ihn geholt.',rede:['besuch-kraehe','besuch-lohn'],setzt:['jodok-kraehe']}]}]}
+ }},
+ burg:{titel:'Unterm Burghügel',lohn:'Ein Kreisel aus Eichenholz',wenn:{fertig:['riemen']},stufen:{
+  angebot:{aufgabe:'Sprich mit Veit Zimmermann',nach:'suche',ziele:[{person:4,rede:['burg-1','burg-2']}]},
+  suche:{aufgabe:'Finde auf der Burg zwei gesunde Balken',hinweis:'Klopf an das alte Holz und hör hin',brauche:2,nach:'zeichen',ziele:[
+   {person:3,rede:['burg-elsbeth'],frei:true},
+   {ort:'Auf der Burg',aktion:'An den Balken klopfen',x:21,z:30,hoehe:1.1,ding:'balkenMorsch',dreh:.5,klang:'Balken',fassung:2,fund:'Dumpf. Da sitzt der Wurm drin.',frei:true},
+   {ort:'Auf der Burg',aktion:'An den Balken klopfen',x:24.5,z:29.5,hoehe:1.1,klang:'Balken',fund:'Hell und klar. Der ist gesund.'},
+   {ort:'Auf der Burg',aktion:'An den Balken klopfen',x:23,z:26.5,hoehe:1.1,klang:'Balken',fund:'Hell! Unter dem Moos ist ein Beil mit drei Kerben eingeschnitten.'}]},
+  zeichen:{aufgabe:'Erzähl Veit Zimmermann von dem Zeichen',hinweis:'Zwei Balken klingen gesund',nach:'holen',ziele:[{person:4,rede:['burg-zeichen','burg-zeichen-2']}]},
+  holen:{aufgabe:'Hol einen Balken von der Burg',hinweis:'Den glatten oder den mit dem Zeichen',brauche:1,nach:'ablegen',ziele:[
+   {ort:'Auf der Burg',aktion:'Glatten Balken nehmen',x:24.5,z:29.5,dreh:-.35,hoehe:1.1,ding:'balkenGlatt',danach:'weg',bleibt:true,gibt:{balken:1}},
+   {ort:'Auf der Burg',aktion:'Balken mit dem Zeichen nehmen',x:23,z:26.5,dreh:.15,hoehe:1.1,ding:'balkenZeichen',danach:'weg',bleibt:true,gibt:{balken:1},setzt:['balken-ahn']}]},
+  ablegen:{aufgabe:'Leg den Balken am Turm von St. Ulrich ab',hinweis:'Auf der Schulter · Ein Eichenbalken',brauche:1,nach:'melden',ziele:[
+   {ort:'Turm von St. Ulrich',aktion:'Balken ablegen',x:-1.7,z:-3.1,richtung:.54,hoehe:1.1,ding:'balkenGlatt',danach:'da',bleibt:true,wenn:{ohne:['balken-ahn']},nimmt:{balken:1}},
+   {ort:'Turm von St. Ulrich',aktion:'Balken ablegen',x:-1.7,z:-3.1,richtung:.54,hoehe:1.1,ding:'balkenZeichen',danach:'da',bleibt:true,wenn:{schalter:['balken-ahn']},nimmt:{balken:1}}]},
+  melden:{aufgabe:'Sag Veit Zimmermann, dass der Balken da ist',hinweis:'Der Balken liegt am Turm',nach:'fertig',ziele:[
+   {person:4,rede:[{wenn:{schalter:['balken-ahn']},zeile:'burg-ahn'},{wenn:{ohne:['balken-ahn']},zeile:'burg-glatt'},'burg-lohn'],gibt:{kreisel:1}}]}
  }}
 };
 // Was jemand sagt, wenn er gerade nichts will. Der erste passende Eintrag gilt, bei mehreren Zeilen im Wechsel. Personen 0 bis 5 ohne Treffer plaudern wie bisher.
@@ -119,7 +220,14 @@ const GEPLAUDER=[
  {person:6,zeilen:['plausch-wirtin']},
  {person:7,wenn:{schalter:['veltin-still']},zeilen:['plausch-veltin-still']},
  {person:7,wenn:{schalter:['veltin-laut']},zeilen:['plausch-veltin-laut']},
- {person:7,zeilen:['plausch-veltin']}
+ {person:7,zeilen:['plausch-veltin']},
+ {person:8,wenn:{fertig:['riemen']},zeilen:['plausch-jodok']},
+ {person:8,zeilen:['plausch-jodok-stumm']},
+ {person:5,wenn:{schalter:['jodok-lene'],fertig:['besuch']},zeilen:['plausch-lene-tuch']},
+ {person:2,wenn:{schalter:['jodok-konrad'],fertig:['besuch']},zeilen:['plausch-konrad-pfarrer']},
+ {person:2,wenn:{schalter:['jodok-kraehe'],fertig:['besuch']},zeilen:['plausch-konrad-kraehe']},
+ {person:4,wenn:{schalter:['balken-ahn'],fertig:['burg']},zeilen:['plausch-veit-ahn']},
+ {person:4,wenn:{ohne:['balken-ahn'],fertig:['burg']},zeilen:['plausch-veit-glatt']}
 ];
 // Im Spiel hängen sich die Zeilen an D.lines an, bevor leben.js daraus die Gesten rechnet. REDE_NR führt vom Schlüssel zur Nummer.
 const REDE_NR={};
