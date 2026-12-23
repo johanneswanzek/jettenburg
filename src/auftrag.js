@@ -186,13 +186,18 @@ function questObjects(){
  }
  return nearby
 }
+// Die Laute sagt, dass mit der eben erledigten Stufe ein Auftrag angenommen oder erfüllt ist.
+function klangzeichen(erledigt){
+ const k=chapter(erledigt);
+ if(stage===finale||chapter(stage)!==k)klangAn('Abschluss');else if(k[0]===erledigt)klangAn('Auftrag')
+}
 function interactSite(site){
  if(site.done||!errands[stage]?.includes(site))return;
  site.done=true;if(STUFEN[stage].klang)klangAn(STUFEN[stage].klang);
  zeigeStation(site,stage);
  $('questScroll')?.remove();
  if(errands[stage].every(o=>o.done)){
-  stage++;displayStage=stage;questAt=t+.15;tipEnd=0
+  stage++;displayStage=stage;klangzeichen(stage-1);questAt=t+.15;tipEnd=0
  }else hint(questGoal(stage),2);
  sichern()
 }

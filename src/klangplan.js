@@ -85,7 +85,9 @@ const KLAENGE={
  Antwort:{fassungen:2,pegel:.9},Rute:{fassungen:3,pegel:.9},Stein:{fassungen:2,pegel:.9},Steinwasser:{fassungen:1,pegel:.9},Schnalle:{fassungen:2,pegel:.8},
  Kerze:{fassungen:1,pegel:.9},Balken:{fassungen:3,pegel:.9},Graben:{fassungen:3,pegel:.9},Muenzen:{fassungen:2,pegel:.8},
  // Boden und Bedienung. Bei Erde sind die Nummern 0 bis 2 der rechte, 3 bis 5 der linke Fuß.
- Erde:{fassungen:6,pegel:.45,vorab:true},Scharren:{fassungen:2,pegel:.7},Anstoss:{fassungen:2,pegel:.8},Nahe:{fassungen:1,pegel:.8,vorab:true},Ja:{fassungen:2,pegel:.8,vorab:true},Nein:{fassungen:1,pegel:.8,vorab:true}
+ Erde:{fassungen:6,pegel:.45,vorab:true},Scharren:{fassungen:2,pegel:.7},Anstoss:{fassungen:2,pegel:.8},Nahe:{fassungen:1,pegel:.8,vorab:true},Ja:{fassungen:2,pegel:.8,vorab:true},Nein:{fassungen:1,pegel:.8,vorab:true},
+ // Klangzeichen der Laute: Auftrag angenommen, Auftrag erfüllt.
+ Auftrag:{fassungen:1,pegel:.9,rein:true,vorab:true},Abschluss:{fassungen:1,pegel:.9,rein:true,vorab:true}
 };
 // Was im Dorf und auf den Feldern von selbst klingt. weit: bis hierhin zu hören, ab: näher als das schweigt die Quelle (man sähe sonst, dass dort niemand
 // arbeitet). pause: Sekunden zwischen zwei Klängen. zeiten: Tageszeiten, ohne Angabe immer. ueberall: Meter Abstand zum Hörer in wechselnder Richtung,

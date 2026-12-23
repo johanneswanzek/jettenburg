@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from instrumente import RATE, falte, hall, lies, schreibe
+from instrumente import RATE, Laute, falte, hall, lies, schreibe
 
 RAND = .2
 KLAENGE = {}
@@ -531,6 +531,24 @@ def nein(r, i, q):
     setze(y, holz(r, 310, .14, .9), 0, 1)
     setze(y, holz(r, 232, .16, 1), .1, .9)
     return y
+
+
+def zeichen(folge):
+    """Kurze Lautenfigur nur aus D und A, sie verträgt sich mit jedem Stück."""
+    laute, y = Laute(), np.zeros(int(3.4 * RATE))
+    for ab, midi, staerke in folge:
+        setze(y, laute.spiele(midi, 1.7, staerke), ab, 1)
+    return y
+
+
+@klang('Auftrag', 1, ziel=-24)
+def auftrag(r, i, q):
+    return zeichen([(0, 57, .8), (.17, 62, .9), (.34, 69, 1)])
+
+
+@klang('Abschluss', 1, ziel=-23)
+def abschluss(r, i, q):
+    return zeichen([(0, 62, .8), (.16, 69, .9), (.32, 74, 1), (.72, 50, .9), (.74, 57, .7), (.76, 62, .8), (.79, 69, .8), (.82, 74, 1)])
 
 
 def baue(auftrag):

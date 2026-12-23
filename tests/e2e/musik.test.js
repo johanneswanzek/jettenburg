@@ -82,3 +82,31 @@ test('jeder Klang des Dorfs lässt sich abspielen, Karte und Stationen klingen',
     assert.deepEqual(spiel.protokoll.fehler, []);
   } finally { await spiel.schliessen(); }
 });
+
+test('die Laute meldet Annahme und Abschluss eines Auftrags', async () => {
+  const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne: 4 });
+  try {
+    await spiel.betreten();
+    // Merkt sich jeden gestarteten Puffer. Welcher davon die Laute ist, zeigt ein Aufruf mit Namen.
+    await spiel.page.evaluate(() => {
+      const start = AudioBufferSourceNode.prototype.start;
+      window.gespielt = [];
+      AudioBufferSourceNode.prototype.start = function (...a) { window.gespielt.push(this.buffer); return start.apply(this, a); };
+    });
+    const zeichen = {};
+    for (const name of ['Auftrag', 'Abschluss']) {
+      zeichen[name] = await spiel.page.evaluateHandle(async n => {
+        window.gespielt.length = 0; jettenburg.klang(n);
+        while (!window.gespielt.some(b => b.duration > 2)) await new Promise(f => setTimeout(f, 20));
+        return window.gespielt.find(b => b.duration > 2);
+      }, name);
+    }
+    const mal = () => spiel.page.evaluate(z => Object.fromEntries(Object.entries(z).map(([n, b]) => [n, window.gespielt.filter(g => g === b).length])), zeichen);
+    await spiel.page.evaluate(() => { window.gespielt.length = 0; });
+    await spiel.spieleBis(1);
+    assert.deepEqual(await mal(), { Auftrag: 1, Abschluss: 0 }, 'Agnes gibt den ersten Auftrag');
+    await spiel.spieleBis(5);
+    assert.deepEqual(await mal(), { Auftrag: 2, Abschluss: 2 }, 'Brot und Minze sind überbracht, Elsbeth hat um die Minze gebeten');
+    assert.deepEqual(spiel.protokoll.fehler, []);
+  } finally { await spiel.schliessen(); }
+});

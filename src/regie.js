@@ -68,13 +68,14 @@ function shoot(){
 function fulfill(){
  const completed=afterLine;afterLine=null;
  if(completed!==null){
-  const warFest=folgeErreicht(stage,'webstuhl-fest');
+  const warFest=folgeErreicht(stage,'webstuhl-fest'),vorher=stage;
   stage=completed;displayStage=completed;questAt=t+.49;
   zeigeLaib(stage,STUFEN);
   // Lene hält kurz inne, bevor der erste Schlag ohne Nachklappern kommt.
   if(!warFest&&folgeErreicht(stage,'webstuhl-fest'))villagers[5].innehalten=t+2.6;
   const schlaege=STUFEN[stage]?.glocke;
   if(schlaege){ringAt=t+.35;ringCount=schlaege;glockeNeu=true}
+  else klangzeichen(vorher); // Die Glocke steht für sich.
   sichern()
  }
  endFilm()
