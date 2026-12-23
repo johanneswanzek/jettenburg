@@ -136,6 +136,14 @@ test('Mausfund bleibt optional', () => {
   }
 });
 
+test('die Tasche kommt so zurück, wie sie gespeichert wurde, und fehlt in alten Ständen', () => {
+  const fortschritt = { stage: 4, done: [true, false, false], player: spieler };
+  const tasche = { dinge: { apfel: 2, beil: 1 }, an: { rechts: 'beil' }, funde: ['beil'] };
+  assert.deepEqual(leseStand(packeStand({ fortschritt: { ...fortschritt, tasche }, einstellungen }), welt).fortschritt.tasche, tasche);
+  assert.equal('tasche' in leseStand(satz(), welt).fortschritt, false, 'die Aufrufer leiten sie dann aus der Stufe ab');
+  for (const kaputt of [null, 7, 'x', []]) assert.deepEqual(leseStand(satz({ progress: { ...fortschritt, tasche: kaputt } }), welt).fortschritt, fortschritt, JSON.stringify(kaputt));
+});
+
 test('der erreichte Abend bleibt gespeichert und ist optional', () => {
   const fortschritt = { stage: 10, done: [], player: spieler };
   const rund = abend => leseStand(packeStand({ fortschritt: { ...fortschritt, abend }, einstellungen }), welt).fortschritt;

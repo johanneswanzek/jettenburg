@@ -8,6 +8,7 @@ import {AUFGABEN,KAPITEL,PERSONEN,STUFEN} from './auftragsdaten.js';
 import {setzeRegie,still} from './regie.js';
 import {amZiel,bus,cleanView,context,direct,hint,openDialog,player,playing,setzeSpiel,sichern,silent,stage,t,target} from './spiel.js';
 import {angebotOrte,folgeWeiter} from './reihenspiel.js';
+import {stationErfuellt,stufeErfuellt} from './inventar.js';
 import {klangAn} from './klang.js';
 function questNotice(stage){
  if(!D.tasks[stage])return;
@@ -212,10 +213,10 @@ function klangzeichen(erledigt){
 function interactSite(site){
  if(site.done||!errands[stage]?.includes(site))return;
  site.done=true;if(STUFEN[stage].klang)klangAn(STUFEN[stage].klang);
- zeigeStation(site,stage);
+ zeigeStation(site,stage);stationErfuellt(STUFEN[stage]);
  $('questScroll')?.remove();
  if(errands[stage].every(o=>o.done)){
-  setzeSpiel.stage(stage+1);folgeWeiter();setzeRegie.displayStage(stage);klangzeichen(stage-1);setzeRegie.questAt(t+.15);setzeSpiel.tipEnd(0)
+  stufeErfuellt(STUFEN[stage]);setzeSpiel.stage(stage+1);folgeWeiter();setzeRegie.displayStage(stage);klangzeichen(stage-1);setzeRegie.questAt(t+.15);setzeSpiel.tipEnd(0)
  }else hint(questGoal(stage),2);
  sichern()
 }

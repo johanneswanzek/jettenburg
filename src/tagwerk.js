@@ -8,8 +8,7 @@ import {group,linen,piece,villagers,wool} from './leben.js';
 import {cleanView,direct,player,sanft,stage,stepClock,vel} from './spiel.js';
 import {FASSADE} from './fassade.js';
 import {film,still} from './regie.js';
-import {hautlicht} from './figurstoff.js';
-import {fingers} from './griffe.js';
+import {baueHand,faerbeAermel} from './ausruestung.js';
 const wartezeit=[0,0,0],besuche=[
  [[-42.08,-19.35],[-39.5,-11.6],[-46,-19.65],[-29.2,-11.4]],
  [[-17.825,2],[-17.18,-10.51],[-10.46,8.36],[-23.94,-4.47]],
@@ -372,32 +371,30 @@ ${laibSchnitte.map(([x,b,q,t,l])=>`  {float s=(winkel-(${z(t)}))/${z(l)},w=pow(m
 }
 // Die linke Hand greift von der Seite unter das Bündel, der Daumen liegt oben auf dem Leinen.
 function tragehand(){
- const root=new T.Group(),haut=new T.MeshStandardMaterial({color:0xc48f70,vertexColors:true,roughness:.62});haut.onBeforeCompile=hautlicht;
- const hand=new T.Mesh(fingers(),haut);hand.morphTargetInfluences[0]=.95;
- const greif=V(.42,-.30,-.8).normalize(),innen=V(.62,.72,.3),x=innen.addScaledVector(greif,-innen.dot(greif)).normalize().negate(),y=greif.clone().negate();
- hand.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,x.clone().cross(y)));
- const stoff=new T.MeshStandardMaterial({map:wool,normalMap:linen,normalScale:new T.Vector2(1.2,1.2),roughness:.98,side:T.DoubleSide,color:C(0xcabfa4).multiplyScalar(1.7)});
- const profil=[[.034,0],[.047,-.004],[.050,.006],[.049,.030],[.046,.034],[.050,.09],[.056,.18],[.062,.30]].map(([r,y])=>new T.Vector2(r,y));
- const form=new T.LatheGeometry(profil,26),p=form.attributes.position;
- for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),w=Math.atan2(z,x),f=1+(y>.035?.05:.012)*sin(3*w+y*46)+.02*sin(5*w-y*31);p.setXYZ(i,x*f,y,z*f)}
- form.computeVertexNormals();form.attributes.uv.array.forEach((v,i,a)=>{a[i]=v*(i%2?5:4)});
- const arm=new T.Mesh(form,stoff);arm.quaternion.setFromUnitVectors(V(0,1,0),V(-.42,-.72,.55).normalize());arm.position.copy(y).multiplyScalar(-.012);
- root.add(hand,arm);root.position.set(-.174,-.063,.082);
- return root
+ const h=baueHand(-1),greif=V(.42,-.3,-.8).normalize(),innen=V(.62,.72,.3);
+ const x=innen.addScaledVector(greif,-innen.dot(greif)).normalize().negate(),y=greif.clone().negate();
+ const lage=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,x.clone().cross(y)));
+ h.hand.morphTargetInfluences[0]=.95;h.hand.morphTargetInfluences[1]=0;
+ h.griff.quaternion.copy(lage).multiply(h.hand.parent.quaternion.clone().invert());
+ h.griff.position.copy(h.hand.position).applyQuaternion(lage).negate();
+ h.arm.position.copy(y).multiplyScalar(-.012);h.arm.quaternion.setFromUnitVectors(V(0,1,0),V(-.42,-.72,.55).normalize());
+ h.wurzel.position.set(-.174,-.063,.082);h.wurzel.visible=true;
+ return h
 }
 function bereiteTragelaib(vorlage){
  if(!vorlage)return;
- const root=group(scene),lage=group(root),brot=vorlage.children[0].clone();
+ const root=group(scene),lage=group(root),hand=tragehand(),brot=vorlage.children[0].clone();
  brot.geometry=tragebrot(brot.geometry);brot.material=tragekruste(brot.material);
  const tuch=tragetuch(brot);
- const buendel=group(lage);buendel.rotation.x=laibNeigung;lage.add(tragehand());
+ const buendel=group(lage);buendel.rotation.x=laibNeigung;lage.add(hand.wurzel);
  for(const m of [brot,tuch]){m.castShadow=false;m.position.set(-.01,0,-.102);buendel.add(m)}
  root.traverse(o=>{o.frustumCulled=false;if(o.isMesh)o.receiveShadow=true});
- root.visible=false;tragelaib={root,lage,brot,tuch,q:1.16,von:1.16,ziel:null,zeit:0}
+ root.visible=false;tragelaib={root,lage,brot,tuch,hand,q:1.16,von:1.16,ziel:null,zeit:0}
 }
 // Läuft nach der Kamera und den Anzeigen. q ist die Höhe des Laibs im Bild, 0 oben, 1 am unteren Rand.
 function trageLaib(dt){
  const l=tragelaib;if(!l)return;
+ faerbeAermel(l.hand.stoff);
  l.root.visible=stage===1&&!direct&&!film&&!cleanView;
  if(!l.root.visible){l.q=1.16;l.ziel=null;return}
  const ziel=!$('words').hidden||$('tip').textContent?1.16:!$('use').hidden||$('questScroll')?.95:.9;
