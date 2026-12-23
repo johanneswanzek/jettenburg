@@ -509,7 +509,7 @@ function standortAlter(logbuch, name, jetzt) {
 const eintraegeSeit = (logbuch, name, jetzt, stundenZurueck) => logbuchKoepfe(logbuch).filter(k => k.absender === name && jetzt - k.zeit <= stundenZurueck * 3600000).length;
 
 // Betriebsbild für die Leitung: Wie gut läuft das System? Das Werkzeug rechnet, die Leitung deutet.
-// Liefert sechs Zeilen für das Lagebild und je Überschreitung einer Schwelle aus konfig.betrieb einen Satz.
+// Liefert sieben Zeilen für das Lagebild und je Überschreitung einer Schwelle aus konfig.betrieb einen Satz.
 // Fehlende Felder der Lage führen zu „–“, nie zu einem Fehler.
 function betrieb(lage, konfig) {
   const s = konfig.betrieb, kis = Object.keys(konfig.kis), name = ki => konfig.kis[ki].name, rName = r => konfig.rollen[r].name;
@@ -550,6 +550,11 @@ function betrieb(lage, konfig) {
   zeilen.push('Vorrat: ' + kis.map(ki => name(ki) + ' ' + vorrat(ki)).join(' · ') + ' · frei ' + vorrat(null) + ' · blockiert ' + blockiert.length);
 
   zeilen.push('Harness: ' + issues.filter(i => i.labels.includes('bereich:harness')).length + ' offene Pakete mit bereich:harness · main CI ' + (lage.main?.ci || '–'));
+
+  // Wofür arbeitet die Umsetzung? Bereite und begonnene Pakete je Vorhaben. Ideen zählen nicht, sie binden niemanden.
+  const vorhaben = i => i.labels.find(l => l.startsWith('vorhaben:'))?.slice(9), laufend = issues.filter(i => i.labels.includes('bereit') || i.labels.includes('in-arbeit'));
+  const namen = konfig.labels.map(([l]) => l).filter(l => l.startsWith('vorhaben:')).map(l => l.slice(9)), ohne = laufend.filter(i => !vorhaben(i));
+  zeilen.push('Vorhaben: ' + namen.map(n => n + ' ' + laufend.filter(i => vorhaben(i) === n).length).join(' · ') + ' · ohne ' + ohne.length + (ohne.length ? ' (' + ohne.map(i => '#' + i.nummer).join(', ') + ')' : ''));
 
   // Schwellen: „länger als“ heißt echt größer.
   const pruefer = name(konfig.pruefer);

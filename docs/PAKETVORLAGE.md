@@ -83,6 +83,7 @@ ChatGPT gestaltet, Claude setzt um (E-017). Ein Vorschlag benutzt dieselbe Vorla
 
 - **Themen:** Grafik, Atmosphäre, Spielmechaniken, Quests, Charaktere, Sounddesign, Arbeitsweise. Auch bestehende Grundannahmen dürfen fallen.
 - **Weg:** Das ganze Spiel betrachten, mindestens drei unterschiedliche Lösungsansätze durchdenken, den besten ausarbeiten. Die verworfenen in je einem Satz nennen.
+- **Vorhaben:** Der Abschnitt „Ziel“ nennt das Vorhaben aus [ZIELE.md](ZIELE.md), dem der Vorschlag dient. Vorschläge ohne Bezug stellt die Leitung zurück.
 - **Inhalt:** technische Umsetzung, betroffene Dateien und Funktionen, Gestaltungsvorgaben, Abnahme, Tests. Was nicht nachgesehen ist, steht als Annahme da.
 - **Umsetzer:** `umsetzer` oder `baumeister`. ChatGPT programmiert nicht.
 - **Zeile „Geprüft: …“:** weglassen. Die trägt nur die Leitung ein, nach ihrer Prüfung und der Probelesung.

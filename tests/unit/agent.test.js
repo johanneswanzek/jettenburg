@@ -1120,8 +1120,8 @@ test('paket neu: unbekannter Bereich oder unbekannte KI bricht mit Exit 1 ab, oh
 test('paket neu: Labels, Vorgaben und Signatur eines gültigen Pakets', () => mitWelt(async ({ a, agent }) => {
   const text = 'Ein Stall.\n\n' + ['## Ziel', '## Ausgangslage', '## Umsetzung', '## Abnahme', '## Tests', '## Nicht Teil des Pakets', '## Umsetzer']
     .map(k => k + '\n' + (k === '## Abnahme' ? ABNAHME : k === '## Umsetzer' ? 'umsetzer' : (k === '## Ausgangslage' ? GEPRUEFT : '') + 'Der Stall steht in `tools/agent.js` und ist ' + 'ausführlich beschrieben. '.repeat(14))).join('\n\n');
-  erwarte(await agent(['paket', 'neu', 'Stall bauen', '--text', text, '--fuer', 'chatgpt', '--bereich', 'technik,test', '--prio', '1']), 0, /Paket #3 angelegt \(bereit, prio:1, ki:chatgpt, bereich:technik, bereich:test\)/);
-  assert.deepEqual(a.labels(3), ['bereit', 'prio:1', 'ki:chatgpt', 'bereich:technik', 'bereich:test']);
+  erwarte(await agent(['paket', 'neu', 'Stall bauen', '--text', text, '--fuer', 'chatgpt', '--bereich', 'technik,test', '--vorhaben', 'inhalt', '--prio', '1']), 0, /Paket #3 angelegt \(bereit, prio:1, ki:chatgpt, bereich:technik, bereich:test, vorhaben:inhalt\)/);
+  assert.deepEqual(a.labels(3), ['bereit', 'prio:1', 'ki:chatgpt', 'bereich:technik', 'bereich:test', 'vorhaben:inhalt']);
   assert.equal(a.issues.get(3).title, 'Stall bauen');
   assert.match(a.issues.get(3).body, /^Ein Stall\.\n\n## Ziel[\s\S]*\n\n— 🤖 Claude\n/);
   // Ungültige Priorität wird zu 2, "frei" setzt keine KI, --idee ersetzt bereit.
@@ -1177,6 +1177,14 @@ test('Zitate füllen keine Mindestlänge', () => mitWelt(async ({ a, agent }) =>
 }));
 
 // ---------- Lagebild ----------
+test('paket ausarbeiten --vorhaben: ersetzt das Vorhaben, ein unbekanntes ändert nichts', () => mitWelt(async ({ a, agent }) => {
+  const nummer = a.neuesIssue({ titel: 'Stall', labels: ['idee', 'vorhaben:feinschliff'], body: 'Ein Stall.\n\n— 🤖 Claude' });
+  erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', paketText(), '--vorhaben', 'unsinn']), 1, /Unbekanntes Label: vorhaben:unsinn/);
+  assert.deepEqual(schreibend(a), []);
+  erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', paketText(), '--vorhaben', 'inhalt']), 0, /ausgearbeitet/);
+  assert.deepEqual(a.labels(nummer), ['idee', 'vorhaben:inhalt']);
+}));
+
 test('lagebild --json: liest Issues, PRs, Kommentare und main aus der Attrappe und ordnet sie', () => mitWelt(async ({ a, agent }) => {
   const pr = a.neuerPr({ ki: 'chatgpt', titel: 'Fremder Fortschritt' });
   a.neuesIssue({ titel: 'Bereites Paket', labels: ['bereit', 'prio:1', 'ki:claude', 'bereich:technik'], body: 'Text.\n\n— 🤖 Claude' });

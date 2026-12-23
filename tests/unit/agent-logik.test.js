@@ -941,19 +941,28 @@ const frisch = () => ({ claude: { leitung: sperre(0.1, 'aktiv'), umsetzung: sper
 const betrieb = teil => L.betrieb(lage({ status: frisch(), ...teil }), konfig);
 const meldet = (teil, muster) => betrieb(teil).auffaellig.filter(s => muster.test(s));
 
-test('Betrieb: ruhige Lage hat sechs Zeilen und nichts Auffälliges, fehlende Felder führen zu –', () => {
+test('Betrieb: ruhige Lage hat sieben Zeilen und nichts Auffälliges, fehlende Felder führen zu –', () => {
   const ruhig = betrieb({});
-  assert.deepEqual(ruhig.zeilen.map(z => z.split(':')[0]), ['Auslastung', 'Durchlauf', 'Warten', 'Fragen', 'Vorrat', 'Harness']);
+  assert.deepEqual(ruhig.zeilen.map(z => z.split(':')[0]), ['Auslastung', 'Durchlauf', 'Warten', 'Fragen', 'Vorrat', 'Harness', 'Vorhaben']);
   assert.deepEqual(ruhig.auffaellig, []);
   assert.match(ruhig.zeilen[0], /Claude Leitung aktiv, Puls vor 6 min/);
   assert.match(ruhig.zeilen[0], /Läufe in 24 h: –/, 'ohne laeufe24h ein Strich');
   assert.equal(ruhig.zeilen[1], 'Durchlauf: –', 'ohne gemergt ein Strich');
   const leer = L.betrieb({ jetzt: JETZT }, konfig);
-  assert.equal(leer.zeilen.length, 6, 'eine Lage ohne jedes Feld wirft keinen Fehler');
+  assert.equal(leer.zeilen.length, 7, 'eine Lage ohne jedes Feld wirft keinen Fehler');
   assert.ok(leer.zeilen.every(z => typeof z === 'string'));
   const ohneBewegung = betrieb({ prs: [pr(5, 'claude', ['ki:claude', 'aenderungen'])], issues: [issue(6, ['in-arbeit', 'ki:claude'])] });
   assert.match(ohneBewegung.zeilen[2], /Nacharbeit 1 \(älteste #5, –\)/, 'ohne bewegtStunden steht ein Strich statt der Zeit');
   assert.deepEqual(ohneBewegung.auffaellig, []);
+});
+
+test('Betrieb: bereite und begonnene Pakete je Vorhaben, Pakete ohne Vorhaben werden genannt, aber nicht bemängelt', () => {
+  const b = betrieb({ issues: [
+    issue(50, ['bereit', 'ki:claude', 'vorhaben:musterszene']), issue(51, ['in-arbeit', 'ki:claude', 'vorhaben:musterszene']), issue(52, ['bereit', 'ki:claude', 'vorhaben:inhalt']),
+    issue(53, ['in-arbeit', 'ki:claude']), issue(54, ['idee', 'ki:claude']), issue(55, ['idee', 'vorhaben:figuren'])
+  ] });
+  assert.equal(b.zeilen[6], 'Vorhaben: unterbau 0 · musterszene 2 · figuren 0 · inhalt 1 · feinschliff 0 · ohne 1 (#53)');
+  assert.deepEqual(b.auffaellig, []);
 });
 
 test('Betrieb: Auslastung und Durchlaufzeiten mit Median je KI', () => {

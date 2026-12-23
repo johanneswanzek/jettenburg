@@ -83,6 +83,7 @@ Ein Paket ergibt einen Pull Request und passt in einen Lauf. Größeres wird get
 | `ki:claude` · `ki:chatgpt` | Wer es übernimmt. Ohne dieses Label ist es frei und gehört zum Vorrat von Claude. |
 | `prio:1` · `prio:2` · `prio:3` | Reihenfolge |
 | `bereich:quest` · `grafik` · `audio` · `technik` · `test` · `harness` | Thema. `harness` meint die Arbeitsweise selbst. |
+| `vorhaben:unterbau` · `musterszene` · `figuren` · `inhalt` · `feinschliff` | Wofür das Paket arbeitet ([ZIELE.md](ZIELE.md)) |
 | `eigentuemer` | Vom Eigentümer eingereicht. Vorrang. |
 | `frage-an-eigentuemer` | Die KIs brauchen eine Entscheidung. |
 | `review:<ki>` · `aenderungen` · `risiko:hoch` | Zustand eines PRs (Abschnitt 5) |
@@ -101,7 +102,8 @@ Regeln:
 - **WIP-Grenze.** Höchstens 25 eigene offene PRs und begonnene Pakete zusammen. Danach beginnt die Umsetzung nichts Neues.
 - **Vorrat.** Für Claude liegen möglichst 3 Pakete bereit.
 - **Spiel vor Harness.** Ein Paket mit `bereich:harness` entsteht nur, wenn etwas die Arbeit wirklich blockiert oder ein Fehler sich wiederholt.
-- **Realismus.** Solange eine Referenzansicht ein Merkmal der Prüfliste auf Stufe 0 oder 1 hat, hebt mindestens jedes zweite neue Paket den Realismus-Stand ([GRAFIK.md](GRAFIK.md)).
+- **Realismus.** Ein Grafik-Paket nennt Ansicht, Merkmal und Zielstufe der Prüfliste und hebt sie auch wirklich ([GRAFIK.md](GRAFIK.md)).
+- **Vorhaben.** Jedes neue Paket gehört zu einem der vier Vorhaben aus [ZIELE.md](ZIELE.md) oder zum Feinschliff und trägt das Label dazu (`paket neu … --vorhaben musterszene`). Verteilung und Richtwert stehen dort.
 
 ## 4. Zweige, Commits, Pull Requests
 

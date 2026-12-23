@@ -20,8 +20,8 @@ const HILFE = `Aufruf: node tools/agent.js <befehl> [--ki claude|chatgpt] [--rol
   lauf start --rolle umsetzung [--paket N]   (umsetzung) Den nächsten freien Vorgang beanspruchen, mit --paket genau diesen. Exit 3: kein Platz oder kein passendes Paket. Exit 4: Pause.
   lauf puls [--paket N] [--notiz T]  (beide) Herzschlag. Mindestens alle 20 Minuten (lauf start und lauf puls starten dafür eine Wache im Hintergrund). Umsetzung: nach dem Warten zuerst aufrufen, mit --paket auch in einem neuen Klon. Exit 3: Sperre oder Vorgang verloren. Exit 4: Pause.
   lauf ende [--notiz T]            (beide) Eigene Sperre, eigenen PR oder eigenen Vorgang freigeben. Die Leitung erfährt, was jetzt anzustoßen ist.
-  paket neu "Titel" --text T [--fuer claude|chatgpt] [--bereich B] [--prio 1-3] [--idee|--frage]   (leitung, mit --idee oder --frage beide) Arbeitspaket als Issue anlegen. Ohne --idee und --frage nur, wenn der Text dem Paket-Standard genügt (docs/PAKETVORLAGE.md). --frage: Frage an den Eigentümer.
-  paket ausarbeiten N --datei PFAD [--bereit]   (leitung) Text eines Pakets durch eine Fassung nach dem Paket-Standard ersetzen. Der Wortlaut des Eigentümers bleibt als Zitat erhalten. --bereit: aus idee wird bereit.
+  paket neu "Titel" --text T [--fuer claude|chatgpt] [--bereich B] [--vorhaben V] [--prio 1-3] [--idee|--frage]   (leitung, mit --idee oder --frage beide) Arbeitspaket als Issue anlegen. Ohne --idee und --frage nur, wenn der Text dem Paket-Standard genügt (docs/PAKETVORLAGE.md). --frage: Frage an den Eigentümer.
+  paket ausarbeiten N --datei PFAD [--vorhaben V] [--bereit]   (leitung) Text eines Pakets durch eine Fassung nach dem Paket-Standard ersetzen. Der Wortlaut des Eigentümers bleibt als Zitat erhalten. --bereit: aus idee wird bereit.
   paket nehmen N                   (umsetzung) Wie lauf start --rolle umsetzung --paket N.
   paket abgeben N --grund T        (umsetzung) Paket zurück an die Leitung (Label unklar), der Vorgang ist frei.
   pr anmelden N [--risiko hoch]    (umsetzung) PR kennzeichnen und zur Prüfung durch die Leitung von Claude anmelden. Der Vorgang wartet dann, der Platz ist frei für andere. Setzt risiko:hoch von selbst, wenn der PR CI, Merge-Regeln oder Auslieferung berührt.
@@ -759,12 +759,13 @@ async function lagebild(ki, r) {
 const gibtEs = (datei, commit) => commit && git('rev-parse', '--verify', '--quiet', commit + '^{commit}') ? !!git('cat-file', '-t', commit + ':' + datei) : fs.existsSync(path.join(WURZEL, datei));
 const reife = inhalt => L.paketReife(inhalt, konfig, gibtEs);
 async function paketNeu(titel) {
-  if (!titel) ende(1, 'Titel fehlt: paket neu "Titel" --text "…" [--fuer claude|chatgpt] [--bereich technik] [--prio 2] [--idee|--frage]');
+  if (!titel) ende(1, 'Titel fehlt: paket neu "Titel" --text "…" [--fuer claude|chatgpt] [--bereich technik] [--vorhaben musterszene] [--prio 2] [--idee|--frage]');
   const ki = ich(), labels = opt.frage ? ['frage-an-eigentuemer'] : [opt.idee ? 'idee' : 'bereit', 'prio:' + (['1', '2', '3'].includes(String(opt.prio)) ? opt.prio : 2)];
   // Vorschläge von ChatGPT richten sich an Claude (E-017).
   const fuer = opt.fuer || (opt.idee && ki !== konfig.pruefer ? konfig.pruefer : null);
   if (fuer && fuer !== 'frei') labels.push('ki:' + fuer);
   for (const bereich of String(typeof opt.bereich === 'string' ? opt.bereich : '').split(',').filter(Boolean)) labels.push('bereich:' + bereich);
+  if (typeof opt.vorhaben === 'string') labels.push('vorhaben:' + opt.vorhaben);
   const unbekannt = labels.filter(l => !konfig.labels.some(([name]) => name === l));
   if (unbekannt.length) ende(1, 'Unbekannte Labels: ' + unbekannt.join(', ') + '. Erlaubt: siehe labels in tools/agent.config.json.');
   // Ein bereites Paket muss ohne Rückfrage umsetzbar sein. Die Prüfung steht vor jedem Aufruf von GitHub: Bei Lücken entsteht nichts.
@@ -790,7 +791,9 @@ async function paketNehmen(nummer) {
 }
 // Ersetzt den Text eines Pakets durch eine ausgearbeitete Fassung. Was der Eigentümer geschrieben hat, bleibt als Zitat stehen.
 async function paketAusarbeiten(nummer) {
-  if (!nummer) ende(1, 'Nummer fehlt: paket ausarbeiten N --datei paket.md [--bereit]');
+  if (!nummer) ende(1, 'Nummer fehlt: paket ausarbeiten N --datei paket.md [--vorhaben V] [--bereit]');
+  const vorhaben = typeof opt.vorhaben === 'string' ? 'vorhaben:' + opt.vorhaben : null;
+  if (vorhaben && !konfig.labels.some(([name]) => name === vorhaben)) ende(1, 'Unbekanntes Label: ' + vorhaben + '. Erlaubt: siehe labels in tools/agent.config.json.');
   const ki = ich(), issue = await api('GET', R + '/issues/' + nummer);
   if (issue.state !== 'open') ende(1, '#' + nummer + ' ist geschlossen.');
   if (issue.pull_request) ende(1, '#' + nummer + ' ist ein Pull Request, kein Paket.');
@@ -807,6 +810,7 @@ async function paketAusarbeiten(nummer) {
     ende(1, 'Nichts geändert. Der Wortlaut des Eigentümers wäre im neuen Text nicht als eigener Abschnitt lesbar. Wahrscheinlich ist darin ein Codeblock (``` oder ~~~) nicht geschlossen.');
   await api('PATCH', R + '/issues/' + nummer, { body });
   if (ergebnis.eigentuemer) await labelDazu(nummer, ['eigentuemer']);
+  if (vorhaben) { for (const l of labelNamen(issue).filter(l => l.startsWith('vorhaben:') && l !== vorhaben)) await labelWeg(nummer, l); await labelDazu(nummer, [vorhaben]); }
   if (opt.bereit) { for (const l of ['idee', 'unklar']) if (issue.labels.some(e => e.name === l)) await labelWeg(nummer, l); await labelDazu(nummer, ['bereit']); }
   await kommentiere(nummer, 'Ausgearbeitet nach Paket-Standard (docs/PAKETVORLAGE.md).', ki);
   console.log('#' + nummer + ' ausgearbeitet.' + (ergebnis.eigentuemer ? ' Der Wortlaut des Eigentümers steht als Zitat im Text.' : ''));

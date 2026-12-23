@@ -27,17 +27,20 @@ Eine Änderung ist gut, wenn sie mindestens eines davon erreicht und keines vers
 
 ## Aktuelle Ziele
 
-Stand: 21. Dezember 2026 (Ersteinrichtung). Jedes Ziel hat eine Messgröße. Die Arbeitspakete dazu sind Issues.
+Stand: 23. Dezember 2026. Der Eigentümer hat an diesem Tag entschieden: wenige große Vorhaben statt vieler kleiner Verbesserungen. Grundlage ist die unabhängige Gesamtbewertung vom selben Tag (Kurzfassung im Logbuch #208). Jedes Ziel hat eine Messgröße, die ersten vier sind die Vorhaben.
 
 | Nr. | Ziel | Messgröße | Stand |
 |---|---|---|---|
-| Z-1 | **Sicherheitsnetz.** Wichtiges Spielverhalten ist durch Tests geschützt, die bei jedem PR laufen. | CI läuft auf jedem PR. Auftragsdurchlauf, Bedienung, Daten und Struktur sind abgedeckt. Kollision, Wegfindung und Auftragslogik sind ohne Browser testbar. | begonnen: 158 schnelle Tests, 23 Browser-Tests. Kollision und Gesprächsregel laufen ohne Browser, die Wegfindung noch nicht |
-| Z-2 | **Fortschritt bleibt erhalten.** Wer das Spiel schließt, macht später dort weiter. | Stufe, Ort und Einstellungen überleben ein Neuladen. Test vorhanden. | erreicht mit Paket #4: `tests/e2e/spielstand.test.js` |
-| Z-3 | **Aufträge als Daten.** Ein neuer Auftrag entsteht durch einen Dateneintrag, nicht durch Eingriffe in die Spielschleife. | Die vier bestehenden Aufträge laufen aus einer Tabelle. Danach: zwei neue, vertonte Aufträge. | begonnen: Die vier Aufträge laufen aus der Tabelle, neue Aufträge fehlen noch |
-| Z-4 | **Realismus auf AAA-Niveau.** Das Dorf hält dem Vergleich mit großen Produktionen stand. | Stufe 0 bis 3 je Merkmal und Referenzansicht nach `docs/GRAFIK.md`. Erste Etappe: kein Merkmal mehr auf 0, im Nahbereich keine rohen Quader. Bildrate auf einem mittleren Handy bleibt stabil. | begonnen: Erhebung steht aus |
-| Z-5 | **Rasch im Dorf.** Das Spiel ist schnell spielbar. | Zeit bis zum ersten Bild und Größe dessen, was davor geladen wird, unter 30 MB. Stimmen und Karten ferner Dinge laden nach. Die Gesamtgröße darf für den Realismus wachsen. | begonnen: Stimmen laden bei Bedarf |
-| Z-6 | **Werkstatt im Repo.** Alles, was `data/` und `assets/` erzeugt, liegt im Repo und ist wiederholbar. | Erzeugerskripte und Anleitung vorhanden. Eine erzeugte Datei lässt sich nachbauen. | offen |
-| Z-7 | **Selbsttragende Zusammenarbeit.** Beide KIs arbeiten ohne Eingriff des Eigentümers. | 7 Tage ohne Stillstand. Jeder PR ist vor dem Merge von der Leitung geprüft. Eigentümer-Feedback wird im nächsten Lauf beantwortet. | begonnen |
+| Z-5 | **Unterbau.** Das Spiel steht auf einer Technik, die das Zielbild trägt, und lädt rasch. Vorhaben `unterbau` (#341 bis #345). | Spiel läuft als ES-Module auf aktuellem three.js. Vor dem ersten Bild weniger als 30 MB. Drei Ansichten halten ein gemessenes Budget. Schattenseiten bekommen gerechnetes Licht. | begonnen: 39 MB und 160 Anfragen vor dem Startknopf, rund 0,9 Mio. Dreiecke am Handy, three.js r160 |
+| Z-4 | **Realismus auf AAA-Niveau.** Eine Szene beweist das Zielbild, danach folgt das Dorf. Vorhaben `musterszene` (#340, #346). | Der Markt am Dorfbrunnen erreicht im Umkreis von 40 m Stufe 3 nach `docs/GRAFIK.md`, am Rechner und am Handy, gemessen am Zielbild, das der Eigentümer freigibt. | begonnen: streng gewertet Stufe 1, beim Material 1 bis 2. Zielbild in Arbeit |
+| Z-8 | **Figuren aus der Nähe.** Wer mit jemandem spricht, sieht einen Menschen. Vorhaben `figuren` (#348). | Agnes und Jakob erreichen im Gesprächs-Nahbild Stufe 2 in jedem Merkmal. | offen |
+| Z-3 | **Inhalt.** Aus dem Rundgang wird ein Rollenspiel. Vorhaben `inhalt` (#48, #349). | Der fünfte Auftrag ist vertont im Spiel. Danach ein Erzählbogen mit mindestens einer Entscheidung, die Folgen hat. | begonnen: 6 Personen, 32 Zeilen, 4 Aufträge als Daten. Der Text des fünften liegt in `docs/auftraege/` |
+| Z-1 | **Sicherheitsnetz.** Wichtiges Spielverhalten ist durch Tests geschützt, und `main` bleibt grün. | CI je Pull Request unter 10 Minuten. Höchstens einer von 20 Merges macht `main` rot. | begonnen: 330 schnelle Tests, 83 Browser-Tests. CI im Median 18 Minuten, `main` nach 6 von 53 Merges rot |
+| Z-7 | **Selbsttragende Zusammenarbeit.** Die KIs arbeiten ohne Eingriff des Eigentümers. | 7 Tage ohne Stillstand. Nacharbeit nur wegen Konflikten mit `main` ist die Ausnahme. Eigentümer-Feedback wird im nächsten Lauf beantwortet. | begonnen: 43 von 45 Nacharbeiten betrafen Konflikte oder Zeitlimits (#350, #351) |
+
+### So verteilt sich die Arbeit
+
+Jedes Paket trägt das Label seines Vorhabens: `vorhaben:unterbau`, `vorhaben:musterszene`, `vorhaben:figuren`, `vorhaben:inhalt` oder `vorhaben:feinschliff` für alles andere (Einzelheiten, Fehler, Werkzeug). Richtwert für neue Pakete: 60 % Unterbau, Musterszene und Figuren, 25 % Inhalt, 15 % Feinschliff. Das Lagebild zählt mit (Zeile „Vorhaben“ im Block BETRIEB). Einzelheiten, die erst nach der Musterszene Sinn ergeben, bleiben als `idee` liegen.
 
 ## Themenspeicher
 
@@ -68,5 +71,6 @@ Wann: spätestens alle 7 Tage (das Lagebild erinnert daran), sobald die Mehrheit
 | Datum | Änderung |
 |---|---|
 | 2026-12-21 | Erste Fassung bei der Einrichtung der Zusammenarbeit (Claude). Gegenprüfung durch ChatGPT steht aus. |
+| 2026-12-23 | Zielrevision: vier Vorhaben ersetzen den Strom einzelner Ideen, Entscheidung des Eigentümers. Erreicht und beendet: Z-2 (Spielstand, #4) und Z-6 (Werkstatt im Repo, Nachbau-Test mit #116). Z-8 ist neu. |
 | 2026-12-22 | Leitbild auf Vorgabe des Eigentümers neu gefasst: AAA-Mittelalter-Rollenspiel, „Alles ist möglich.“ (E-017). |
 | 2026-12-21 | Zielbild AAA-Realismus auf Vorgabe des Eigentümers (E-013), Maßstab, Z-4 und Z-5 neu gefasst. |
