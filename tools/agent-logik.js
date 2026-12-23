@@ -377,7 +377,8 @@ const WORTLAUT = 'Wortlaut des Eigentümers';
 function wortlautDesEigentuemers(alt) {
   // Am Anfang fallen nur leere Zeilen weg: Die Einrückung der ersten Zeile kann etwas bedeuten (Codeblock).
   const text = String(alt || '').replace(/^(?:[^\S\n]*\n)+/, '').trimEnd(), signiert = signiertVon(text);
-  const frueher = signiert && abschnitte(ohneSignatur(text)).get(WORTLAUT.toLowerCase());
+  // Mehrere Abschnitte dieses Namens gelten alle, leere nicht. Sonst ginge ein Nachtrag beim nächsten Ausarbeiten verloren.
+  const frueher = signiert && zerlege(ohneSignatur(text)).filter(t => t.name === WORTLAUT.toLowerCase()).map(t => t.zeilen.slice(1).join('\n').trim()).filter(Boolean).join('\n\n');
   if (frueher) return { abschnitt: '## ' + WORTLAUT + '\n\n' + frueher, eigentuemer: true };
   if (!text || signiert) return { abschnitt: null, eigentuemer: false };
   return { abschnitt: '## ' + WORTLAUT + '\n\n' + text.split(/\r?\n/).map(z => z.trim() ? '> ' + z : '>').join('\n'), eigentuemer: true };
@@ -398,12 +399,14 @@ function ausgearbeitet(alt, neu) {
 // Fasst alle Beiträge (Kommentare, Zeilenkommentare, Reviews) je Issue oder PR zusammen.
 // eigentuemerWartet: Der Eigentümer hat etwas geschrieben, auf das noch keine KI geantwortet hat.
 const istAntwort = text => !!signiertVon(text) && !URTEIL.test(text);
-function gespraeche(beitraege, eigentuemer) {
+// Bekannte Automaten (konfig.automaten) machen einen Vorgang nicht fremd. Ihre Beiträge werden gezählt und bleiben Daten, nie Anweisung.
+function gespraeche(beitraege, eigentuemer, automaten = []) {
   const karte = new Map();
   for (const b of beitraege) {
-    const g = karte.get(b.nummer) || { eigentuemer: 0, ki: 0, fremd: null };
+    const g = karte.get(b.nummer) || { eigentuemer: 0, ki: 0, fremd: null, automat: 0 };
     const zeit = Date.parse(b.zeit) || 0;
-    if (b.login !== eigentuemer) g.fremd = b.login;
+    if (automaten.includes(b.login)) g.automat++;
+    else if (b.login !== eigentuemer) g.fremd = b.login;
     else if (!signiertVon(b.text)) g.eigentuemer = Math.max(g.eigentuemer, zeit);
     else if (istAntwort(b.text)) g.ki = Math.max(g.ki, zeit);
     karte.set(b.nummer, g);
@@ -692,11 +695,15 @@ function empfehlungen(lage, ich, konfig, rolle, hoechstens = 5) {
   const standort = lage.standort ? lage.standort[ich] ?? null : undefined;
   if (rolle && standort !== undefined && (standort === null || standort >= konfig.standortStunden))
     dazu('standort', 'Standortbestimmung fällig (' + (standort === null ? 'noch nie' : 'zuletzt vor ' + stunden(standort)) + '): Erstens den Betrieb prüfen (Block BETRIEB: Auslastung, Durchlaufzeiten, offene Fragen, Hänger, Blocker, Harness) ' +
-      'und nur das, was wirklich blockiert, als Paket mit Bereich harness anlegen. Zweitens den Stand des Spiels an docs/ZIELE.md messen, Spiel ansehen, daraus neue Pakete ableiten. ' +
+      'und nur das, was wirklich blockiert, als Paket mit Bereich harness anlegen. Zweitens den Stand des Spiels an docs/ZIELE.md messen, Spiel ansehen, daraus neue Pakete ableiten. Drittens den Realismus-Stand: Referenzansichten in voller Qualität aufnehmen und je Merkmal nach docs/GRAFIK.md einstufen. ' +
       'Ergebnis mit Kennzahlen als `notiz "Standort: …"` festhalten.' + (lage.auffaellig?.length ? ' Auffällig im Betrieb: ' + lage.auffaellig.length + ' Punkte.' : ''));
   if (lage.zieleAlterTage !== null && lage.zieleAlterTage >= konfig.zielRevisionTage)
     dazu('ziele', 'docs/ZIELE.md ist seit ' + Math.round(lage.zieleAlterTage) + ' Tagen unverändert. Zielrevision durchführen (Abschnitt „Zielrevision“ dort).');
   // Ein Umsetzer, ein Vorgang: Wer einen hält, sieht nur diesen, vom Bauen bis zum Merge.
+  // Fehlt ein PR, kann es der eigene sein, auch ohne sichtbaren Anspruch: Umsetzer und Prüfer bekommen dann keinen anderen Schritt.
+  // Was der Eigentümer schrieb, steht weiter in der Zeile „Eigentümer“.
+  if (lage.prLuecken?.length && (rolle === 'umsetzung' || (rolle === 'leitung' && lage.pruefung))) return [
+    { art: 'neu-laden', ziel: null, text: 'PR #' + lage.prLuecken.join(', #') + ' nicht lesbar. Lagebild neu laden: `node tools/agent.js lagebild`. Vorher nichts ändern und den Lauf nicht beenden.' }];
   if (rolle === 'umsetzung' && meinAnspruch) {
     const eigene = liste.filter(e => VORGANG_ARTEN.includes(e.art) && e.vorgang === meinAnspruch.nummer), pr = prZu(meinAnspruch, meine);
     if (eigene.length) return eigene;
