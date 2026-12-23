@@ -3,7 +3,7 @@
 // Die Prüfungen bauen aufeinander auf und laufen in dieser Reihenfolge. Das kleine Fenster hält die Bildzeit unter SwiftShader niedrig.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { oeffneSpiel } = require('./harness.js');
+const { oeffneOhneBild } = require('./harness.js');
 
 // Vor der Bank, mit Blick über den Tisch auf den Platz.
 const ZUGANG = { x: 146.01, z: 51.15, yaw: 2.58, pitch: -.12 };
@@ -12,7 +12,7 @@ const stand = done => JSON.stringify({ v: 1, settings: {}, progress: { stage: 9,
 const UNTERSCHIEBEN = `try{if(!localStorage.getItem('jettenburg.test')){localStorage.setItem('jettenburg.test','1');localStorage.setItem('jettenburg.v1',${JSON.stringify(stand([true, false, true]))})}}catch{}`;
 
 let spiel;
-before(async () => { spiel = await oeffneSpiel({ breite: 640, hoehe: 360, vorab: UNTERSCHIEBEN }); });
+before(async () => { spiel = await oeffneOhneBild({ breite: 640, hoehe: 360, vorab: UNTERSCHIEBEN }); });
 after(async () => { await spiel?.schliessen(); });
 
 // Bewohner und Passanten gehen umher und haben Vorrang vor dem Sitzplatz. Deshalb wird gewartet, bis der Platz frei ist.
