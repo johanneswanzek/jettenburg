@@ -55,7 +55,7 @@ function wiese(){
    vec2 m=vec2(.5,.36666667)+ort/600.;
    float w=texture2D(weg,m).r,frei=(1.-smoothstep(.18,.62,w+(z3-.5)*.3))*step(texture2D(sperre,m).r,.45)*smoothstep(1.3,2.1,vorplatz(ort)+(z3-.5)*.5);
    float feld=wn(ort*.45);
-   float hoch=(.10+.20*feld*feld+.10*z3*feld)*frei*(1.-smoothstep(rand*.45,rand,d+rand*.35*(z2-.5)));
+   float hoch=(.10+.20*feld*feld+.10*z3*feld)*frei*(1.-smoothstep(rand*.45,rand,d+rand*.35*(z2-.5)*(1.-smoothstep(rand*.8,rand,d))));
    float phi=z2*6.283;mat2 dreh=mat2(cos(phi),sin(phi),-sin(phi),cos(phi));
    vec3 transformed=position;
    transformed.xz=dreh*transformed.xz*vec2(1.+d*.06);
