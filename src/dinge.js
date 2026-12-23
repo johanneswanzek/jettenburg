@@ -108,6 +108,8 @@ function stelleDinge(){
  const felder=(x,z,w)=>{const l=[];for(let i=Math.floor((x-w)/8);i<=(x+w)/8;i++)for(let j=Math.floor((z-w)/8);j<=(z+w)/8;j++)l.push(i*4096+j);return l};
  const lege=(raster,x,z,w,was)=>{for(const k of felder(x,z,w)){if(!raster.has(k))raster.set(k,[]);raster.get(k).push(was)}};
  const suche=(raster,x,z,w)=>[...new Set(felder(x,z,w).flatMap(k=>raster.get(k)||[]))];
+ // Kreise [x, z, Radius] ohne Dinge: Türen, die Hecke an der Kirche (sie hat keine Kollision) und die Hauswand, an der die Hühner Auslauf brauchen.
+ const freiKreise=[...tueren,...scene.getObjectByName('kirchhecke').userData.stoecke,[-12.7,-6.8,1.3]];
  const flaechen=[],hindernisse=new Map(),strassen=new Map(),raster=new Map();
  for(const o of obstacles)lege(hindernisse,o.x,o.z,Math.hypot(o.r,o.t),o);
  for(const [,breit,pts] of roads)for(let i=1;i<pts.length;i++){
@@ -120,7 +122,7 @@ function stelleDinge(){
  function frei(f,rand){
   const R=f.r+rand,S=f.t+rand,w=Math.hypot(R,S),nu=Math.max(1,Math.ceil(2*R/.28)),nv=Math.max(1,Math.ceil(2*S/.28));
   for(const [x,z] of ziele)if(trifftRechteck(f,x,z,1.15))return false;
-  for(const [x,z,r] of tueren)if(trifftRechteck(f,x,z,r))return false;
+  for(const [x,z,r] of freiKreise)if(trifftRechteck(f,x,z,r))return false;
   for(let x=Math.floor(f.x-w);x<=f.x+w;x++)for(let z=Math.floor(f.z-w);z<=f.z+w;z++)
    for(const [a,b] of belegt.get(x*4096+z)||[])if(trifftRechteck(f,a,b,.12))return false;
   const steht=suche(hindernisse,f.x,f.z,w),wege=suche(strassen,f.x,f.z,w),bach=f.x<-90&&f.z>70;
