@@ -42,7 +42,8 @@ if(post){
     sum+=horizon(p,norm,delta,radius)+horizon(p,norm,-delta,radius);
     spin=mat2(-.737,.676,-.676,-.737)*spin;
    }
-   contact=exp(-.30*sum*(1.-smoothstep(28.,55.,-p.z)));rgb*=contact;
+   // Ganz nah zerfällt die Absenkung in sichtbare Stufen je Probe und Dreieck, zum Beispiel am Hals über dem Kragen. Dort bleibt nur ein Rest.
+   contact=exp(-.30*sum*mix(.2,1.,smoothstep(1.2,3.,-p.z))*(1.-smoothstep(28.,55.,-p.z)));rgb*=contact;
   }
   if(closeUp>0.){
    // Nahbild: zwölf feste Proben. Die scharfe Ebene gibt keine Farbe ab: An der Figur kommen Tiefe und Farbe vom selben Texel.

@@ -18,7 +18,7 @@ git rev-parse HEAD:data/dorf.js
 
 | Datei | Befehl | Eingaben | Laufzeit |
 |---|---|---|---|
-| `data/dorf.js` | `python werkstatt/dorf.py dorf ../nachbau` | Textbuch, Sprachdauern und hm08 | ca. 1 s |
+| `data/dorf.js` | `python werkstatt/dorf.py dorf ../nachbau` | Textbuch, Sprachdauern | ca. 1 s |
 | `data/hand.js` | `python werkstatt/dorf.py hand ../nachbau` | hm08, NumPy | ca. 1 s |
 | `data/kataster.js` | `python werkstatt/dorf.py kataster ../nachbau` | OSM-Auszug | ca. 1 s |
 | `data/formen.js` | `python werkstatt/modelle/formen.py QUELLE ../nachbau` | elf [Poly-Haven-Modelle](modelle/README.md) | ca. 4 s |

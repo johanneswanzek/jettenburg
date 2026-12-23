@@ -31,6 +31,12 @@ test('unter den Figuren am Startplatz liegen Standflecken, und kein Shader schei
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
 
+test('unbedecktes Haar ist auch von oben geschlossen', async () => {
+  // Lene trägt nur ein Haarband. Aus Augenhöhe sieht der Spieler Kindern und Frauen auf den Scheitel.
+  const anteil = await spiel.page.evaluate(() => jettenburg.scheitel(5));
+  assert.ok(anteil > .97, 'Anteil geschlossen: ' + anteil);
+});
+
 test('unter dem Kopftuch liegt das Haar eng an, kein Knoten und kein Zopfkranz', async () => {
   const leute = await spiel.page.evaluate(() => jettenburg.passanten());
   const mitTuch = leute.filter(o => o.tuch);

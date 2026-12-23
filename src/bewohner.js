@@ -16,7 +16,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
   maedchen:[['maedchen','lene',.12],['maedchen','bub',.45]],bub:[['bub','maedchen',.3],['bub','veit',.15]]
  };
  const saetze=new Map();
- // Vier Netze je Gesicht: Haut, Augen, Haar und feines Haar. `art` überschreibt die Frisur, `voll` gilt für Gäste mit eigenem Gesicht.
+ // Vier Netze je Gesicht: Haut, Augen, Haar und feines Haar. `art` überschreibt die Frisur.
  function kopfsatz([name,zweiter=name,teil=0,art=FRISUREN[name].art],bedeckt){
   const schluessel=[name,zweiter,teil,art,bedeckt].join();
   if(saetze.has(schluessel))return saetze.get(schluessel);
@@ -32,7 +32,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
    satz={grund,band,ferne,haut,augen,fein,iris:IRIS[name],ton:C().setRGB(...stil.farbe).multiplyScalar(1.25).getHex()}
   }
   const haar=frisur(form,stil);haar.userData.stoff=()=>haarstoff();
-  saetze.set(schluessel,satz={...satz,haar});return satz
+  saetze.set(schluessel,satz={...satz,haar,art});return satz
  }
  // Mund und Lider aus dem Instanzwert `lips`: x öffnet den Mund, y schließt die Lider.
  function sprechend(m){
@@ -61,7 +61,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
   const piece=(...args)=>shape(o,...args);
   const hooded=dress&&!o.child&&i%8!==2,hat=!dress&&!o.child&&i%8!==5||o.child&&!dress&&i===3;
   const reihe=GESICHTER[o.child?dress?'maedchen':'bub':dress?'frau':'mann'],[name,zweiter,teil,frei]=reihe[o.child?Number(i>3):(i>>1)%reihe.length],k=kopfsatz([name,zweiter,teil,hooded?'zurück':frei],hat);
-  o.tuch=hooded;o.frisur=hooded?'zurück':frei||FRISUREN[name].art;
+  o.tuch=hooded;o.frisur=k.art;
   piece(h,k.haut,[0xffffff,0xfff6ee,0xf3e2d6,0xfff0e6,0xf8ece0][i%5],0,0,0,1,1,1,1);
   o.eye=piece(h,k.augen,[k.iris,0x6f4a30,0x6f8a98,k.iris][i%4],0,0,0,1,1,1,1);
   const haarton=[0xffffff,0xe6d2c4,0xfff1da,0xd8ccc4][(i>>2)%4];

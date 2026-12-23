@@ -127,14 +127,15 @@ window.jettenburg={
   // Rechnet den Kontaktschatten auf einer Probe: zwei weiße Wände hintereinander, die vordere endet an einer schrägen Kante.
   // Liefert die Helligkeit aller Bildpunkte, die ganz auf der vorderen Wand liegen. Ohne Nachbearbeitung null.
   kontaktprobe:()=>{
+    // Drei Meter entfernt: Erst ab dort wirkt die Absenkung voll.
     if(!post)return null;
     const n=64,probe=new T.Scene(),auge=new T.PerspectiveCamera(50,1,cam.near,cam.far),ziel=new T.WebGLRenderTarget(n,n);
-    const weiss=new T.MeshBasicMaterial({color:0xffffff}),halb=2*Math.tan(25*pi/180),form=new T.Shape();
+    const weiss=new T.MeshBasicMaterial({color:0xffffff}),halb=3*Math.tan(25*pi/180),form=new T.Shape();
     // Kante in Bildpunkten von links: 20 am unteren, 44 am oberen Rand.
     const x=k=>(k/n*2-1)*halb;
     form.moveTo(-9*halb,-halb);form.lineTo(x(20),-halb);form.lineTo(x(44),halb);form.lineTo(-9*halb,halb);
     const vorn=new T.Mesh(new T.ShapeGeometry(form),weiss),hinten=new T.Mesh(new T.PlaneGeometry(20,20),weiss);
-    vorn.position.z=-2;hinten.position.z=-2.1;probe.add(vorn,hinten);
+    vorn.position.z=-3;hinten.position.z=-3.1;probe.add(vorn,hinten);
     const u=ao.uniforms;u.closeUp.value=0;u.depthFocus.value=0;u.size.value.set(n,n);
     u.lens.value.set(1/auge.projectionMatrix.elements[0],1/auge.projectionMatrix.elements[5]);
     // Wie in paint(): Beim Anlegen braucht die Textur alle Stufen, sonst bleibt das Bild schwarz.
@@ -216,6 +217,13 @@ window.jettenburg={
     for(let i=0,n=rock.geometry.attributes.position.count;i<17;i++)naht=Math.max(naht,rock.getVertexPosition(i,a).distanceTo(rock.getVertexPosition(n-17+i,b)));
     return {naht,gewichte:[...rock.morphTargetInfluences],richtung:o.root.rotation.y,x,y,z,abstand:dist(player.x-x,player.z-z)};
   },
+  // Anteil der Blicke von oben auf den Oberkopf einer Person, die auf geschlossenes Haar treffen. Lücken zwischen Strähnen zählen nicht als Haar.
+  scheitel:i=>{const {head}=villagers[i],haar=head.children.find(m=>m.geometry?.attributes.strich),strahl=new T.Raycaster();strahl.camera=cam;let zu=0,alle=0;
+    head.updateWorldMatrix(true,true);
+    for(let x=-4;x<=4;x++)for(let z=-6;z<=3;z++){
+      strahl.set(head.localToWorld(V(x*.01,.4,z*.01)),V(0,-1,0));alle++;if(strahl.intersectObject(haar,false).some(o=>o.uv.x>=.75))zu++
+    }
+    return zu/alle},
   // Zahl der Schrecken durch die Glocke und Beginn des letzten.
   schwalben:()=>({schrecks:schwalbenSchrecks,beginn:schwalbenBeginn}),
   // Stellt Huhn `i` ruhig an eine Stelle.
