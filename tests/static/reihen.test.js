@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { GAESTE, REDE, REIHEN, NEBEN, GEPLAUDER } = require('../../src/reihen.js');
+const { AUFTRAEGE } = require('../../src/auftragsdaten.js');
 const { neuerLauf, angebote, laufende, zieleVon, erledige, redeVon, aufgabeVon } = require('../../src/reihenlauf.js');
 
 const audio = path.resolve(__dirname, '../../assets/audio');
@@ -53,6 +54,12 @@ test('Stufen, Bedingungen und Schalter verweisen nur auf Vorhandenes', () => {
       for (const n of [nach, ...ziele.flatMap(z => [z.nach, ...(z.wahl || []).map(w => w.nach)])]) assert.ok(n === undefined || n === 'fertig' || stufen[n], id + ': ' + n);
     }
   }
+});
+
+test('Questdichte Stufe 1: mindestens 8 Aufträge von 5 Auftraggebern', () => {
+  const reihen = Object.values(NEBEN), geber = new Set(reihen.map(n => n.stufen.angebot.ziele[0].person));
+  assert.ok(AUFTRAEGE.length + reihen.length >= 8);
+  assert.ok(geber.size >= 5, [...geber].join());
 });
 
 // Geht alle Entscheidungen durch: Reihenfolge der Ziele, Antworten und die Aufträge selbst.
