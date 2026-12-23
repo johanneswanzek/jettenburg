@@ -85,7 +85,7 @@ window.jettenburg={
   gegenueber:i=>near===villagers[i],
   // Gesprächsstand.
   gespraech:()=>({direct,zeile:activeLine}),
-  // Zahl der bisher gezeichneten Bilder.
+  // Zahl der bisherigen Zeichenaufrufe (`render`). Steigt sie, wurde neu gezeichnet.
   gezeichnet:()=>renderer.info.render.frame,
   // Zahl der Hauben namens `baeckerhaube` bei Agnes und Elsbeth. Maße der von Agnes in Metern im Raum des Kopfes,
   // `schutz` ist ihr tiefster Punkt über den Brauen. Ohne Haube bleiben die Maße weg.

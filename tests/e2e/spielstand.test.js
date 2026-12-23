@@ -428,12 +428,12 @@ test('Neuerer Stand erscheint im schon offenen Pausenmenü', async () => {
   // Ein zweiter Tab derselben Herkunft schreibt. Das löst hier das Ereignis `storage` aus. Der erste Tab liegt dabei hinten und zeichnet nicht, deshalb `polling`.
   const zweiter = await page.context().newPage();
   await zweiter.goto(new URL('Quellen.txt', page.url()).href);
+  // Der Test davor hinterlässt den neueren Stand samt Hinweis. Deshalb zuerst den eigenen schreiben.
+  await zweiter.evaluate(([k, text]) => localStorage.setItem(k, text), [await page.evaluate(() => jettenburg.standSchluessel()), eigener]);
+  await page.waitForFunction(() => !document.getElementById('nichtGespeichert').checkVisibility(), null, { polling: 100 });
   await zweiter.evaluate(([k, text]) => localStorage.setItem(k, text), [await page.evaluate(() => jettenburg.standSchluessel()), NEUER]);
   await page.waitForFunction(() => document.getElementById('nichtGespeichert').checkVisibility(), null, { polling: 100 });
   assert.equal(await roh(), NEUER);
-  // Wer nur zurückkehrt, ohne dass das Ereignis ankam, erfährt es ebenso.
-  await zweiter.evaluate(([k, text]) => localStorage.setItem(k, text), [await page.evaluate(() => jettenburg.standSchluessel()), eigener]);
-  await page.waitForFunction(() => !document.getElementById('nichtGespeichert').checkVisibility(), null, { polling: 100 });
   await zweiter.close();
   await spiel.speichere(NEUER);
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -443,9 +443,10 @@ test('Neuerer Stand erscheint im schon offenen Pausenmenü', async () => {
   assert.equal(await pausenHinweis(), null);
   // Das Drehen des Handys in der Pause zeichnet das Bild neu.
   const bilder = () => page.evaluate(() => jettenburg.gezeichnet());
-  const vorher = await bilder();
+  const vorher = await bilder(), groesse = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 640 });
   await page.waitForFunction(n => jettenburg.gezeichnet() > n, vorher, { polling: 100 });
+  await page.setViewportSize(groesse);
   assert.deepEqual(protokoll.fehler, []);
 });
 
@@ -469,6 +470,8 @@ test('Neuerer Stand nach Öffnen des Dialogs', async () => {
   await page.click('#reset');
   assert.deepEqual(await lage(), gefragt, 'statt zu beginnen fragt das Spiel erneut, der Fokus liegt auf „Zurück“');
   assert.equal(await page.isVisible('#nochmals'), true, 'und sagt, dass es noch einmal fragt');
+  // Der Vorleser nimmt die Beschreibung vom sichtbaren Block: Versteckte Absätze darin zählen nicht mit.
+  assert.equal(await page.getAttribute('#neustart', 'aria-describedby'), 'neustartText');
   await nichtsGeschehen(NEUER, 'erster Klick auf „Neu beginnen“');
   await page.click('#neustart .close');
   assert.equal((await lage()).dialog, false);
