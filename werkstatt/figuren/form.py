@@ -16,9 +16,9 @@ def paar(name, wert):
 # Geschlecht, Alter (0 jung, 1 alt) und Eigenheiten. Reihenfolge der Gesprächsfiguren, danach zwei Kinder und die fünf Gäste der Questreihen.
 KOEPFE = {
     "agnes": ("female", .30, {
-        "head-round": .55, "head-fat-incr": .42, **paar("cheek-volume-incr", .55), "nose-point-up": .35, "nose-point-width-incr": .3,
+        "head-round": .4, "head-fat-incr": .22, **paar("cheek-volume-incr", .42), "nose-point-up": .35, "nose-point-width-incr": .3,
         "nose-scale-vert-decr": .15, "mouth-angles-up": .45, "mouth-lowerlip-volume-incr": .35, "mouth-scale-horiz-incr": .15,
-        "chin-width-incr": .15, "neck-double-incr": .25, **paar("eye-height2-decr", .15), "eyebrows-angle-up": .2, "head-age-incr": .12}),
+        "chin-width-incr": .15, "neck-double-incr": .12, "eyebrows-angle-up": .2, "head-age-incr": .12}),
     "jakob": ("male", .42, {
         "head-square": .6, "head-fat-incr": .22, **paar("cheek-bones-incr", .35), "nose-scale-horiz-incr": .5, "nose-hump-incr": .55,
         "nose-point-width-incr": .5, "nose-flaring-incr": .3, "chin-width-incr": .5, "chin-jaw-drop-incr": .2, "forehead-trans-forward": .25,

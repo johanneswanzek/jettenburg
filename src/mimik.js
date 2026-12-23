@@ -102,7 +102,9 @@ function hautkorn(s){
  hautlicht(s);s.uniforms.poren={value:poren};
  s.fragmentShader='uniform sampler2D poren;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;',`mapN.xy*=normalScale;
   vec3 pore=texture2D(poren,vNormalMapUv*26.).xyz;mapN.xy+=(pore.xy*2.-1.)*.30;`)).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-  roughnessFactor=clamp(roughnessFactor+.35*(1.-texture2D(poren,vMapUv*26.).z),.3,1.);`)
+  roughnessFactor=clamp(roughnessFactor+.35*(1.-texture2D(poren,vMapUv*26.).z),.3,1.);`).replace('#include <aomap_fragment>',`#include <aomap_fragment>
+  // Im Schatten leuchtet das Blut durch, sonst wirkt Haut unter blauem Himmel grau.
+  reflectedLight.indirectDiffuse*=vec3(1.2,.97,.86);`)
 }
 // Augapfel: Iris mit Strahlen, dunklem Rand und Tiefe, feuchtes Weiß mit Adern, Schatten des Oberlids. `farbe` ist die Iris.
 const IRIS={agnes:0x7d8a5e,jakob:0x54707f,konrad:0x7a5133,elsbeth:0x6f4a30,veit:0x7d8c5b,lene:0x56798a,apollonia:0x6d5a3a,veltin:0x5a6b62,jodok:0x6b7f8c,utz:0x7fa0ad,caspar:0x4e3220,maedchen:0x6a8799,bub:0x6e5230};

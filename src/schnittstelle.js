@@ -16,8 +16,6 @@ window.jettenburg={
     stationen:Object.fromEntries(Object.entries(errands).map(([s,orte])=>[s,orte.map(o=>({name:o.name,aktion:o.action,x:o.root.position.x,z:o.root.position.z,done:!!o.done,gegenstand:!!o.prop}))])),
     bewohner:villagers.length}),
   // Lichtsaum in den Augen der Person, wie er zuletzt gezeichnet wurde. Ohne Person null.
-  // Mimik eines Bewohners als Gewichte von 0 bis 1 (auf, laecheln, lid, rund, breit, presse, brauen, zorn).
-  mimik:i=>villagers[i]?Object.fromEntries(Object.entries(MIM).map(([name,k])=>[name,villagers[i].face.morphTargetInfluences[k]])):null,
   augenlicht:i=>{
     const m=villagers[i]?.eyes[0].userData.augenlicht;
     return m?{x:m.reflex.x,y:m.reflex.y,gewicht:m.reflex.z,blick:m.gaze.toArray(),abstand:m.abstand}:null;
@@ -161,6 +159,8 @@ window.jettenburg={
     const {geometry:g,matrixWorld}=tuecher[0],{spalten,zeilen}=g.userData.markttuch,x=g.attributes.position;
     const saum=quer=>{let k=(zeilen-1)*spalten;for(let i=k;i<x.count;i++)if(Math.abs(x.getX(i)-quer)<Math.abs(x.getX(k)-quer))k=i;return V(0,0,0).fromBufferAttribute(x,k).applyMatrix4(matrixWorld).toArray()};
     return {tuecher:tuecher.length,dreiecke:g.index.count/3,bindungen:[saum(-1.66),saum(1.66)],saum:saum(0)}},
+  // Mimik eines Bewohners als Gewichte von 0 bis 1 (auf, laecheln, lid, rund, breit, presse, brauen, zorn).
+  mimik:i=>villagers[i]?Object.fromEntries(Object.entries(MIM).map(([name,k])=>[name,villagers[i].face.morphTargetInfluences[k]])):null,
   // Das aktuelle Gegenüber oder null.
   nah:()=>near?{i:near.i,name:near.name,aktion:near.action||null,erledigt:!!near.done}:null,
   // Zahl der offenen Stationen dieser Stufe.
