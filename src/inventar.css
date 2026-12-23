@@ -19,6 +19,7 @@
 .fach.neu:after{content:"";position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#ffcf6b}
 .dingBild{display:block;width:100%;aspect-ratio:1;background-repeat:no-repeat;filter:drop-shadow(0 3px 3px #000a)}
 #dingWahl{display:flex;align-items:center;gap:16px;min-height:132px;margin:14px 0;padding:10px 14px;text-align:left;background:#0c0e0a80;border-block:1px solid #a68e6055}
+#dingWahl{scroll-margin-bottom:64px}
 #dingWahl>.dingBild{width:108px;flex:none}
 #dingWahl h3{margin:0;font:600 19px Cinzel,serif;color:#f4d294}
 #dingWahl small{color:#c9b588;font-size:15px}
@@ -40,9 +41,13 @@
  #tasche{padding:10px 16px 0}
  #tasche h2{font-size:18px}
  #taschenraum{margin-top:8px}
- #amLeib{grid-template-columns:repeat(3,62px);gap:4px 6px}
+ #amLeib{grid-template-columns:repeat(5,56px);gap:4px 6px;padding-right:12px}
+ #taschenraum{gap:12px}
  #amLeib li[data-platz]{grid-column:auto;width:auto;justify-self:stretch;font-size:12px}
- #inTasche{grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:5px}
+ #inTasche{grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:5px}
  #dingWahl{min-height:84px;margin:8px 0;padding:6px 10px}
  #dingWahl>.dingBild{width:66px}
+ #dingWahl>div:last-child{flex:1;display:grid;grid-template-columns:1fr auto;column-gap:16px}
+ #dingWahl>div>:not(button){grid-column:1}
+ #dingTat{grid-area:1/2/4/3;align-self:center;margin:0}
 }

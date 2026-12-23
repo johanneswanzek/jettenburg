@@ -88,6 +88,8 @@ function maleTasche(fokus=null){
   wahl.append(p)
  }
  zeigeTaschenknopf();
+ // Bei voller Tasche läge die Beschreibung am Handy sonst unter dem Rand.
+ if(gewaehlt&&$('tasche').open)wahl.scrollIntoView({block:'nearest'});
  if(fokus)(fokus==='tat'&&$('dingTat')||$('tasche').querySelector('[data-ding="'+gewaehlt+'"]'))?.focus({preventScroll:true})
 }
 function wechsleDing(id){

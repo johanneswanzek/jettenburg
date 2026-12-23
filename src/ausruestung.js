@@ -24,7 +24,7 @@ const HALTUNG={
  bauernwehr:{ort:[.25,-.24,-.46],neigung:[-.62,.10,.16]},
  wirtsmesser:{ort:[.25,-.23,-.44],neigung:[-.66,.10,.16]},
  beil:{ort:[.26,-.27,-.48],neigung:[-.42,.12,.10]},
- laterne:{ort:[-.30,-.05,-.62],neigung:[0,0,0]}
+ laterne:{ort:[-.33,-.13,-.66],neigung:[0,0,0]}
 };
 let haende=null;
 function baueHand(seite){
@@ -108,14 +108,14 @@ function bewegeHaende(dt){
   // Im Hochformat rückt die Faust nach innen, sonst bliebe sie außerhalb des Bilds.
   const quer=s.seite*Math.min(Math.abs(x),weit*-z*.66);
   s.wurzel.position.set(quer-h.schwung,y+.011*gang*cos(takt*2)-tief,z+.018*gang*sin(takt));
-  if(s.seite<0)s.netz.rotation.set(-cam.rotation.x*.0+.05*gang*sin(takt),0,.04*gang*sin(takt+.8)+h.schwung*4);
+  if(s.seite<0)s.netz.rotation.set(.05*gang*sin(takt),0,.04*gang*sin(takt+.8)+h.schwung*4);
   s.griff.updateMatrixWorld(true);
   const w=s.wurzel.worldToLocal(s.gelenk.getWorldPosition(V()));
   s.arm.position.copy(w);
-  s.arm.quaternion.setFromUnitVectors(up,V(s.seite*.34,-.62,.72).normalize())
+  s.arm.quaternion.setFromUnitVectors(up,(s.seite>0?V(.34,-.62,.72):V(-.68,-.66,.34)).normalize())
  }
  if(kerze?.an){
-  kerze.licht.position.set(-.27,-.40,-.62).applyQuaternion(cam.quaternion).add(cam.position);
+  kerze.licht.position.set(-.33,-.46,-.66).applyQuaternion(cam.quaternion).add(cam.position);
   const flackern=ruhig?1:.93+.05*sin(t*11.3)+.04*sin(t*17.9+1);
   kerze.licht.intensity=2.6*flackern;hornStoff.emissiveIntensity=1.5*flackern
  }
