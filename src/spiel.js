@@ -472,7 +472,7 @@ function loop(now){
   for(let fn of animated)fn(sceneTime);
   if(playing){move(dt);dialogue();shoot();hud();miniKarte();volume();if(t>=merkenAb)sichern()}
   else if(!started){cam.rotation.y+=sin(sceneTime*.43)*dt*.004}
-  paint()
+  paint();zeigeMessung(raw)
  }
  if(loaded>=jobs.length&&$('start').disabled){himmelslicht();$('start').disabled=false;$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten';$('load').hidden=true}
  requestAnimationFrame(loop)

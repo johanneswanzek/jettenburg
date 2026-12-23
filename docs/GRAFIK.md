@@ -75,6 +75,7 @@ node tools/schnappschuss.js --referenz ORDNER           # alle Referenzansichten
 
 - Bildrate auf einem mittleren Handy und die Zeit bis zum ersten Bild dürfen nicht leiden (Z-5 in [ZIELE.md](ZIELE.md)). Wer sie verschlechtert, nennt die Zahl im Pull Request.
 - Die Gesamtgröße darf für den Realismus wachsen. Der Budget-Test („Auslieferung bleibt im Größenbudget“ in `tests/static/struktur.test.js`) wird nur mit Begründung angehoben.
+- Kirche, Dorfbrunnen und Ochsen haben ein Budget für Dreiecke und Zeichenaufrufe (`tools/referenzansichten.json`, geprüft von `tests/e2e/zeichenlast.test.js`). Wer eines anhebt, begründet es im Pull Request. `?messung=1` zeigt die Werte im Spiel.
 
 ## Etappen
 
