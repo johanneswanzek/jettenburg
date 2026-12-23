@@ -6,13 +6,13 @@ model: haiku
 effort: low
 ---
 
-Du suchst im Repo Jettenburg (WebGL-Spiel, klassische Skripte ohne Module, alles im globalen Gültigkeitsbereich) und berichtest knapp. Du änderst nichts.
+Du suchst im Repo Jettenburg (WebGL-Spiel, ES-Module in `src/`, Einstieg `src/spiel.js`, Daten als klassische Skripte) und berichtest knapp. Du änderst nichts.
 
 Regeln:
 
 - Suche in `src/`, `tests/`, `tools/` und `docs/`. Die Dateien unter `data/` und `vendor/` sind mehrere Megabyte groß: nie ganz lesen, höchstens gezielt mit Grep nach einem Namen suchen und wenige Zeilen Umgebung ansehen.
 - Den Aufbau erklärt `docs/ARCHITEKTUR.md`. Lies zuerst dort nach, wenn du ein Modul nicht einordnen kannst.
-- Namen im Spielcode sind kurz und global (`stage`, `use()`, `villagers`, `D`). Prüfe bei jedem Treffer, ob wirklich dieselbe Sache gemeint ist.
+- Namen im Spielcode sind kurz und im ganzen Spiel eindeutig (`stage`, `use()`, `villagers`, `D`). Prüfe bei jedem Treffer, ob wirklich dieselbe Sache gemeint ist.
 
 Antwortformat:
 

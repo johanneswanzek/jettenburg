@@ -1,5 +1,16 @@
 'use strict';
 // Gesprächskamera, Weiterschalten der Aufträge, Auftragsbuch, Schritt der Spielfigur. Wichtige Namen: startFilm, fulfill, journal, walkStep.
+import {zeigeLaib} from './brotstand.js';
+import {inDerWelt,schritt,trifft} from './kollision.js';
+import {$,H,T,V,cam,clamp,cos,dist,intersects,obstacles,sin,sky,up} from './welt.js';
+import {villagers} from './leben.js';
+import {mausPfad} from './ritzbild.js';
+import {passantImWeg} from './bewohner.js';
+import {ABSCHLUSS_KURZ,STUFEN,folgeErreicht} from './auftragsdaten.js';
+import {chapter,finale,questGoal} from './auftrag.js';
+import {activeLine,amZiel,clearInput,direction,mausfund,openDialog,player,setzeSpiel,sichern,stage,t,target} from './spiel.js';
+import {hausTest} from './siedlung.js';
+import {reihenBuch,reihenlauf} from './reihenspiel.js';
 let film=null,shots=0,afterLine=null,questAt=Infinity,displayStage=null;
 const still=matchMedia('(prefers-reduced-motion: reduce)');
 const flatFov=()=>cam.aspect<.88?84:65;
@@ -11,12 +22,13 @@ function nahbildGewicht(){
  return film&&film.last===film.close&&film.last.fov===33&&!still.matches&&cameraFocus.value>0?kameraAnteil:0
 }
 function startFilm(v){
- clearInput();sitz=null;
+ clearInput();setzeSpiel.sitz(null);
  $('questScroll')?.remove();
  document.body.classList.add('cinema');
  const p=v.root.position;
  let bearing=Math.atan2(player.x-p.x,player.z-p.z),side=(shots++%2?-1:1);
  let start=V(player.x,H(player.x,player.z)+1.653,player.z);
+ const hoch=obstacles.filter(o=>!o.niedrig);
  let frame=(detail)=>{
   let best=-Infinity,ans;
   for(let offset of (detail?[-side*.47,-side*.27,.17*side,0,.62*side]:[side*.35,side*.56,-side*.34,0,side*.71])){
@@ -26,7 +38,7 @@ function startFilm(v){
    let d=.18;
    for(;d<want;d+=.075){
     let x=p.x+sin(a)*d,z=p.z+cos(a)*d;
-    if(intersects(x,z,.13)||villagers.some(q=>q!==v&&dist(q.root.position.x-x,q.root.position.z-z)<.455)||passantImWeg(x,z))break
+    if(trifft(x,z,.13,hausTest,hoch)||villagers.some(q=>q!==v&&dist(q.root.position.x-x,q.root.position.z-z)<.455)||passantImWeg(x,z,v))break
    }
    d-=.116;
    let score=d/want-.18*Math.abs(offset-(detail?-.47:.35)*side);
@@ -69,17 +81,17 @@ function fulfill(){
  const completed=afterLine;afterLine=null;
  if(completed!==null){
   const warFest=folgeErreicht(stage,'webstuhl-fest');
-  stage=completed;displayStage=completed;questAt=t+.49;
+  setzeSpiel.stage(completed);displayStage=completed;questAt=t+.49;
   zeigeLaib(stage,STUFEN);
   // Lene hält kurz inne, bevor der erste Schlag ohne Nachklappern kommt.
   if(!warFest&&folgeErreicht(stage,'webstuhl-fest'))villagers[5].innehalten=t+2.6;
   const schlaege=STUFEN[stage]?.glocke;
-  if(schlaege){ringAt=t+.35;ringCount=schlaege;glockeNeu=true}
+  if(schlaege){setzeSpiel.ringAt(t+.35);setzeSpiel.ringCount(schlaege);setzeSpiel.glockeNeu(true)}
   sichern()
  }
  endFilm()
 }
-function journal(){
+function fuelleBuch(){
  const log=$('eintraege');log.replaceChildren();
  $('tagebuch').querySelector('h2').textContent=stage===finale?ABSCHLUSS_KURZ:chapter(stage)[1];
  for(let i=0;i<=Math.min(stage,finale-1);i++){
@@ -91,15 +103,19 @@ function journal(){
   const entry=document.createElement('li');entry.className=i===stage?'current':'done';
   entry.textContent=(i<stage?'✓  ':'◆  ')+questGoal(i);log.append(entry)
  }
+ reihenBuch(log);
  if(mausfund){
   const fund=document.createElement('li'),bild=document.createElement('canvas');fund.className='fund';
   bild.width=260;bild.height=240;bild.setAttribute('aria-hidden','true');
   const g=bild.getContext('2d');g.scale(2,2);g.translate(-121,-282);g.strokeStyle=g.fillStyle='#e8d3a4';mausPfad(g);
   fund.append(bild,'Am Rathaus: Zwei Ähren trägt das Schild. Mit der dritten läuft die Maus davon.');log.append(fund)
  }
- $('journalOrt').textContent=stage===finale?'Alle Aufträge erfüllt · Erkunde das Dorf':target().name+' · '+Math.round(direction().d)+' m';
+ $('journalOrt').textContent=amZiel()?'Alle Aufträge erfüllt · Erkunde das Dorf':target().name+' · '+Math.round(direction().d)+' m';
+}
+function journal(){
+ fuelleBuch();
  openDialog('tagebuch');
- $('tagebuch').scrollTop=stage===finale?0:$('tagebuch').scrollHeight
+ $('tagebuch').scrollTop=stage===finale||reihenlauf.verfolgt?0:$('tagebuch').scrollHeight
 }
 $('log').onclick=journal;
 // Hard geometry remains solid. A resident may sidestep or pass without turning the player into a captive.
@@ -108,3 +124,6 @@ function walkStep(dx,dz){
  const free=(x,z)=>open(x,z)&&!passantImWeg(x,z)&&!villagers.some(v=>dist(x-v.root.position.x,z-v.root.position.z)<.468);
  [player.x,player.z]=schritt(player.x,player.z,dx,dz,open,free)
 }
+// Andere Module ändern diese Werte nur hierüber, eine importierte Bindung lässt sich nicht beschreiben.
+const setzeRegie={afterLine:w=>afterLine=w,displayStage:w=>displayStage=w,questAt:w=>questAt=w};
+export {cameraFocus,displayStage,endFilm,film,flatFov,fuelleBuch,fulfill,journal,kameraAnteil,nahbildGewicht,questAt,setzeRegie,shoot,startFilm,still,walkStep};

@@ -124,25 +124,48 @@ async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = fals
     async beginneGespraech(index, { anhalten = false } = {}) {
       // Die Bewohner gehen umher. Deshalb wird bei jedem Bild neu ausgerichtet, bis das Spiel die Person als Gegenüber erkennt.
       // Der Standpunkt liegt auf der Seite, die am weitesten von den übrigen Bewohnern entfernt ist.
-      await page.waitForFunction(i => {
-        const z = jettenburg.zustand();
-        if (z.film || z.direct) return false;
-        if (jettenburg.gegenueber(i)) return true;
-        jettenburg.stelleVorPerson(i);
-        return false;
-      }, index, { timeout: 90000 });
-      return page.evaluate(halt => {
-        jettenburg.benutze();
-        const gelesen = { ...jettenburg.gespraech(), text: document.getElementById('sub').textContent, sprecher: document.getElementById('speaker').textContent, film: jettenburg.zustand().film };
-        if (halt) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
-        return { ...gelesen, spielt: jettenburg.zustand().playing };
-      }, anhalten);
+      // Finden, Ansprechen und Ablesen geschehen in einem einzigen Aufruf. Dazwischen vergeht kein Bild, in dem die Person weitergehen könnte,
+      // und danach nicht mehr als eines: nahbild.test.js liest gleich das erste Bild der Kamerafahrt.
+      return page.evaluate(([i, halt]) => new Promise((fertig, fehler) => {
+        const ende = performance.now() + 90000;
+        const versuche = () => {
+          const z = jettenburg.zustand();
+          if (z.film || z.direct || !jettenburg.gegenueber(i)) {
+            if (!z.film && !z.direct) jettenburg.stelleVorPerson(i);
+            return performance.now() > ende ? fehler(new Error('Person ' + i + ' lässt sich nicht ansprechen')) : requestAnimationFrame(versuche);
+          }
+          jettenburg.benutze();
+          const gelesen = { ...jettenburg.gespraech(), text: document.getElementById('sub').textContent, sprecher: document.getElementById('speaker').textContent, film: jettenburg.zustand().film };
+          if (halt) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+          fertig({ ...gelesen, spielt: jettenburg.zustand().playing });
+        };
+        versuche();
+      }), [index, anhalten]);
     },
     // Wie beginneGespraech, überspringt danach aber die vertonte Zeile.
     async sprichMit(index) {
       const gesprochen = await spiel.beginneGespraech(index);
       await page.evaluate(() => jettenburg.ueberspringe());
       return gesprochen;
+    },
+    // Führt ein Gespräch bis zum Ende. Stehen Antworten zur Wahl, gilt die mit der Nummer `antwort`. Liefert alle Texte der Reihe nach.
+    async fuehreGespraech(index, antwort = 0) {
+      const erste = await spiel.beginneGespraech(index);
+      return [erste.text, ...await page.evaluate(n => {
+        const texte = [];
+        for (let k = 0; k < 20 && jettenburg.zustand().direct; k++) {
+          if (jettenburg.antworten()) jettenburg.waehle(n); else jettenburg.blaettere();
+          if (jettenburg.zustand().direct && !jettenburg.antworten()) texte.push(document.getElementById('sub').textContent);
+        }
+        jettenburg.ueberspringe();
+        return texte;
+      }, antwort)];
+    },
+    // Geht zum Ort `k` eines Auftrags der Questreihen und tut, was dort zu tun ist.
+    async tueAmOrt(id, k) {
+      await page.evaluate(([i, n]) => jettenburg.stelleVorReihenort(i, n), [id, k]);
+      await page.waitForFunction(aktion => jettenburg.nah()?.aktion === aktion, await page.evaluate(([i, n]) => jettenburg.reihen().orte.find(o => o.id === i && o.k === n).aktion, [id, k]), { timeout: 90000 });
+      await page.evaluate(() => jettenburg.benutze());
     },
     // Erledigt die offenen Stationen des aktuellen Botengangs (Minze, Krug, Tische), auf Wunsch nur die ersten.
     async erledigeStationen(hoechstens = Infinity) {

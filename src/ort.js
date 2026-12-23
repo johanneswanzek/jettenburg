@@ -1,6 +1,12 @@
 'use strict';
 // Karte der Sehenswürdigkeiten, Fassaden-Baukasten, die fünf Einzelbauten. Wichtige Namen: landmarks, ortskern, streetscape.
 // Reconstructed street elevations. X east, Z south, metres. Each facade is authored facing local +Z.
+import {bluete,fenster} from './fenster.js';
+import {C,H,T,V,barrel,beam,block,boards,box,canvas,clamp,cos,cyl,dist,draw,frame,frameAt,gableGeo,here,houses,iron,laubstoff,metal,orb,pi,pick,plain,plane,pole,rand,range,scene,seed,setzeWelt,sin,tau,tex,up} from './welt.js';
+import {obj} from './details.js';
+import {FASSADE} from './fassade.js';
+import {mausPfad} from './ritzbild.js';
+import {kirchhecke} from './hecke.js';
 const landmarks=[
  ['St. Ulrich',-10.9,-2.36,-24,-20,-6,-5,9.3],
  ['Rathaus',-7.35,-24.64,-26.5,-25.5,-7,-24.64,5.15],
@@ -40,9 +46,9 @@ function scan(id,repeat,gain=1,n=.72,grain=false){
  let mat=new T.MeshStandardMaterial({color:C(0xffffff).multiplyScalar(gain),map:tex(key),normalMap:tex(key+'_n',true),roughnessMap:packed,normalScale:new T.Vector2(n,n),roughness:1});
  mat.customProgramCacheKey=()=>key+(putz?'_putz':'');
  mat.onBeforeCompile=s=>{
-  s.vertexShader='varying vec3 localPoint,wandNormale,kantePunkt,kanteMass;varying mat3 kanteAchsen;varying float kantig;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+  s.vertexShader='attribute float giebelform;varying float giebel;varying vec3 localPoint,wandNormale,kantePunkt,kanteMass;varying mat3 kanteAchsen;varying float kantig;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
   #ifdef USE_INSTANCING
-   localPoint=(instanceMatrix*vec4(position,1.)).xyz;
+   giebel=giebelform;localPoint=(instanceMatrix*vec4(position,1.)).xyz;
    vec3 sides=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
    wandNormale=mat3(instanceMatrix)*(normal/(sides*sides));
    // Lage im Balken in Metern und seine Achsen im Blickraum, für gebrochene Kanten. Rundhölzer (Radius 1) bleiben außen vor.
@@ -54,12 +60,14 @@ function scan(id,repeat,gain=1,n=.72,grain=false){
    vMapUv=realuv/${repeat.toFixed(3)}+instanceMatrix[3].xz*vec2(.397,.253);
    vNormalMapUv=vMapUv;vRoughnessMapUv=vMapUv;
   #endif`);
-  s.fragmentShader='varying vec3 localPoint,wandNormale,kantePunkt,kanteMass;varying mat3 kanteAchsen;varying float kantig;\n'+FASSADE+(['rough_wood','sandstone_blocks_04'].includes(id)?KANTEN:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  s.fragmentShader='varying float giebel;varying vec3 localPoint,wandNormale,kantePunkt,kanteMass;varying mat3 kanteAchsen;varying float kantig;\n'+FASSADE+(['rough_wood','sandstone_blocks_04'].includes(id)?KANTEN:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
    ${putz?PUTZ:''}
    diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);
    roughnessFactor=clamp(roughnessFactor,.41,1.);
    ${['sandstone_blocks_04','grey_plaster_02'].includes(id)?`
-    diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint,wandNormale);
+    // Oberkante des Bauteils, beim Giebel die Schräge. Teile unter 1,2 m Höhe (Quader, niedrige Sockel) tragen keine Laufspuren.
+    float oben=giebel>.5?2.*kanteMass.y*(1.-abs(kantePunkt.x)/kanteMass.x):kanteMass.y;
+    diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint,wandNormale,kanteMass.y>.6?oben-kantePunkt.y:99.);
    `:''}`)
  
   if(['rough_wood','sandstone_blocks_04'].includes(id))s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
@@ -542,7 +550,7 @@ function rathaus(){
  })
 }
 function ortskern(){
- const saved=seed;ulrich();rathaus();numberTwo();numberFour();numberSix();seed=saved
+ const saved=seed;ulrich();rathaus();numberTwo();numberFour();numberSix();setzeWelt.seed(saved)
 }
 
 // Late summer plantings and building furniture, placed in each local street elevation.
@@ -636,5 +644,6 @@ function streetscape(){
    block(0,0,l+.535,.535)
   })
  }
- seed=saved
+ setzeWelt.seed(saved)
 }
+export {PUTZ,ashlar,brace,clay,footprints,landmarks,lime,mossRoof,oak,ortskern,painting,pane,plank,quarry,rail,ritzTafel,rubble,simpleDoor,streetscape,stud,terra,walnut,windowGarden};

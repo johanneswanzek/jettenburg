@@ -2,7 +2,7 @@
 // Ein Blech, fünfzehn Sohlen: Agnes' Brote als Gitter, ohne Browser und ohne three.js. Dieselbe Datei lädt das Spiel.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { BROT_PLATTE, laibForm, laibGitter, laibLiegt } = require('../../src/brotstand.js');
+const { BROT_PLATTE, laibForm, laibGitter, laibLiegt } = require('../../tools/module.js').fuehreAus(require.resolve('../../src/brotstand.js'), ['BROT_PLATTE', 'laibForm', 'laibGitter', 'laibLiegt']);
 const { STUFEN } = require('../../src/auftragsdaten.js');
 
 const PLAETZE = [-2, -1, 0, 1, 2].flatMap(j => [-1, 0, 1].map(k => [j, k]));

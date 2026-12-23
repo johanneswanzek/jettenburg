@@ -8,7 +8,11 @@ Vorgabe des Eigentümers vom 21.12.2026 (E-013): „Denk dran das Ziel ist es AA
 
 AAA-Realismus heißt das Bild aktueller großer Produktionen. Gemessen wird am Zielbild, nicht am Vorstand.
 
-Es gibt Grenzen: Das Spiel läuft im Browser mit WebGL (three.js r160), als statische Seite, auch auf dem Handy. Wo eine Grenze den Realismus beschränkt, steht das im Paket und im Pull Request.
+Jede Referenzansicht bekommt ein Zielbild, das der Eigentümer freigibt (#340). Es zeigt denselben Standpunkt so, wie er am Ende aussehen soll. Bis dahin gilt das Vergleichsfoto des Pakets. Ohne freigegebenes Zielbild oder Foto erreicht kein Merkmal Stufe 3.
+
+Grafik ist einer von acht Bereichen. Die übrigen stehen in [AAA.md](AAA.md).
+
+Es gibt Grenzen: Das Spiel läuft im Browser mit WebGL (three.js r188), als statische Seite, auch auf dem Handy. Wo eine Grenze den Realismus beschränkt, steht das im Paket und im Pull Request.
 
 Regel 11 aus [AGENTS.md](../AGENTS.md) bleibt: Realismus heißt glaubwürdiges Dorf um 1520.
 
@@ -66,6 +70,8 @@ node tools/schnappschuss.js --referenz ORDNER           # alle Referenzansichten
 ```
 
 - Ein Grafik-Paket nennt Ansicht, Merkmal und Zielstufe.
+- **Wer baut, vergibt keine Stufe.** Eine unabhängige Bewertung fand die eigenen Stufen rund eine zu hoch. Der Subagent `bildrichter` bekommt nur die Bildpfade und das Zielbild und wertet streng. Sein Urteil steht mit Tabelle im Pull Request.
+- Wer eine Stufe eines ganzen Meilensteins behauptet (Musterszene, Figuren im Nahbild), legt die Bilder dem Eigentümer vor. Er nimmt ab.
 - Der Pull Request nennt die Befehle für Vorher und Nachher und die Stufen vorher und nachher.
 - `--qualitaet hoch` und `--referenz` zeigen die volle Fassung des Spiels, wie sie ein gewöhnlicher Rechner zeigt. `--sparsam` zeigt die Fassung für schwache Rechner, `--mobil` die für Handys. Vorher und Nachher entstehen immer in derselben Fassung.
 - Für einen Teil der Referenzansichten genügt `--nur`, zum Beispiel `--referenz ORDNER --nur kirche,hollbach`.
@@ -74,7 +80,8 @@ node tools/schnappschuss.js --referenz ORDNER           # alle Referenzansichten
 ## Budgets
 
 - Bildrate auf einem mittleren Handy und die Zeit bis zum ersten Bild dürfen nicht leiden (Z-5 in [ZIELE.md](ZIELE.md)). Wer sie verschlechtert, nennt die Zahl im Pull Request.
-- Die Gesamtgröße darf für den Realismus wachsen. Der Budget-Test („Auslieferung bleibt im Größenbudget“ in `tests/static/struktur.test.js`) wird nur mit Begründung angehoben.
+- Bis zum Startknopf lädt das Spiel höchstens 38 MB (`tests/e2e/ladebudget.test.js`, Stand 23.12.2026: 37,4 MB). Diese Grenze ist hart und sinkt nur, Ziel sind 15 MB. Neue Karten, Modelle und Klänge laden deshalb nach dem Start.
+- Die Gesamtgröße darf für den Realismus wachsen, bis 150 MB („Auslieferung bleibt im Größenbudget“ in `tests/static/struktur.test.js`). Angehoben wird sie nur mit Begründung.
 
 ## Etappen
 
@@ -85,7 +92,7 @@ node tools/schnappschuss.js --referenz ORDNER           # alle Referenzansichten
 5. **Licht und Atmosphäre.** Umgebungslicht aus dem Himmel, Kontaktschatten, Dunst, Wasser.
 6. **Figuren.**
 
-Die Reihenfolge ist ein Vorschlag. Die Leitung nimmt jeweils das Merkmal mit der niedrigsten Stufe.
+Die Reihenfolge ist ein Vorschlag. Welches Vorhaben zuerst kommt, bestimmt der Fahrplan in [ZIELE.md](ZIELE.md).
 
 ## Erster Befund
 

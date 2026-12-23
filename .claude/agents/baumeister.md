@@ -12,7 +12,7 @@ Lies zuerst `.claude/skills/ponytail/SKILL.md` und baue danach: die kleinste Lö
 
 Vorgehen:
 
-1. Lies das Paket ganz. Lies die genannten Fundstellen und den passenden Abschnitt in `docs/ARCHITEKTUR.md`. Der Spielcode besteht aus klassischen Skripten im globalen Gültigkeitsbereich, die `index.html` in fester Reihenfolge lädt. Es gibt keinen Build-Schritt.
+1. Lies das Paket ganz. Lies die genannten Fundstellen und den passenden Abschnitt in `docs/ARCHITEKTUR.md`. Der Spielcode besteht aus ES-Modulen. Fehlende Importe ergänzt `node tools/importe.js --nachziehen`. Es gibt keinen Build-Schritt.
 2. Prüfe, ob die Ausgangslage im Paket stimmt. Weicht der Code davon ab, halte an und berichte, statt zu raten.
 3. Lege fest, wie die Teile zusammenspielen, bevor du schreibst: Welche Funktion bekommt welche Aufgabe, was bleibt unverändert, wo liegt der kleinste Eingriff.
 4. Schreibe zuerst den Test, der das neue Verhalten oder den Fehler zeigt (`tests/unit/` für reine Logik, `tests/e2e/` für Verhalten im Spiel, `tests/static/` für Daten und Struktur). Dann die Änderung.

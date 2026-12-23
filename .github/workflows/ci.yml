@@ -1,6 +1,6 @@
 name: CI
 
-# Jeder Pull Request und jeder Stand von main wird geprüft. Die Namen „Tests“ und „Browser-Tests (n/5)“ stehen auch in
+# Jeder Pull Request wird geprüft, auf main der jeweils neueste Stand. Die Namen „Tests“ und „Browser-Tests (n/5)“ stehen auch in
 # tools/agent.config.json (ciPruefungen). Wer sie oder die Zahl der Teile ändert, ändert beide Stellen.
 on:
   pull_request:
@@ -11,10 +11,10 @@ on:
 permissions:
   contents: read
 
-# Je Pull Request zählt nur der neueste Stand. Auf main wird jeder Commit zu Ende geprüft:
-# Ein nachfolgender Logbuch-Eintrag darf die Prüfung eines Code-Merges nicht abbrechen.
+# Je Pull Request zählt nur der neueste Stand. Auf main läuft immer nur eine Prüfung, und die läuft zu Ende.
+# Von den wartenden Ständen prüft GitHub nur den neuesten, er enthält alle früheren. Sonst stauen sich nach einer Merge-Welle Stunden an Prüfungen.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -37,13 +37,13 @@ jobs:
       - name: Schnelle Prüfungen (statisch und Unit)
         run: npm test
 
-  # Die Browser-Tests laufen in fünf Teilen nebeneinander, Node verteilt ganze Testdateien reihum nach Namen.
+  # Die Browser-Tests laufen in fünf Teilen nebeneinander, tools/e2e-teil.js verteilt ganze Testdateien nach gemessener Dauer.
   # Bewusst ohne needs: GitHub legte die Prüfungen sonst erst später an, und das Werkzeug meldete bis dahin „keine“ statt „laeuft“.
   browser:
     name: Browser-Tests (${{ matrix.teil }}/5)
     if: ${{ !contains(github.head_ref, '/log-') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -77,12 +77,13 @@ jobs:
 
       - name: Chromium für Playwright
         if: steps.umfang.outputs.e2e == 'ja'
-        run: npx playwright install --with-deps chromium
+        # Bewusst ohne --with-deps: Die Bibliotheken bringt der Runner mit. Nachinstalliert würden nur Schriften, die das Spiel nicht nutzt,
+        # und eine langsame Paketquelle hat damit schon 17 der 25 Minuten verbraucht.
+        run: npx playwright install chromium
 
-      # Derselbe Befehl wie npm run test:e2e. Der Schalter muss vor dem Dateimuster stehen, dahinter liest Node ihn nicht mehr.
       - name: Browser-Tests dieses Teils
         if: steps.umfang.outputs.e2e == 'ja'
-        run: node --test --test-concurrency=1 --test-timeout=600000 --test-shard=${{ matrix.teil }}/5 "tests/e2e/*.test.js"
+        run: node tools/e2e-teil.js ${{ matrix.teil }}/5
         env:
           JETTENBURG_BILDER: test-bilder
 

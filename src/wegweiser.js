@@ -1,5 +1,8 @@
 'use strict';
 // Wegweiser an Kreuzungen. Wichtige Namen: wegweiser.
+import './blumen.js';
+import {H,T,block,box,canvas,clamp,cos,dist,draw,here,intersects,metal,onRoad,pi,plain,plane,region,rock,round,setzeWelt,sin,stone,wood} from './welt.js';
+import {landmarks} from './ort.js';
 function wegweiser(){
  // KAT road nodes, preferred verge relative to the junction, destination indices.
  const sites=[
@@ -12,7 +15,7 @@ function wegweiser(){
   [8,0,-4,-2.8,true,[8,7]]
  ];
  const old=region;
- region='trim';
+ setzeWelt.region('trim');
  const outline=new T.Shape();
  outline.moveTo(-.18,-.134);
  for(const [x,y] of [[1.31,-.134],[1.51,-.008],[1.51,.008],[1.31,.134],[-.18,.134]])outline.lineTo(x,y);
@@ -82,5 +85,6 @@ function wegweiser(){
    })
   })
  }
- region=old
+ setzeWelt.region(old)
 }
+export {wegweiser};

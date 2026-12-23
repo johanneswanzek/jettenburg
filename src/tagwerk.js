@@ -2,6 +2,12 @@
 // Werkzeuge und Werkstücke, Wegfindung der Bewohner, Konrads Laib in der Armbeuge des Spielers (nur Stufe 1). Wichtige Namen: bereiteWege, weg, beiseite, trageLaib.
 // A work shift starts at a bench, includes an errand with another worker and returns home.
 // The three pairs keep independent clocks so that a conversation pauses only its own pair.
+import './wegweiser.js';
+import {$,C,T,V,cam,clamp,cos,dist,intersects,mobile,orb,pi,scene,sin,small,tau,wood} from './welt.js';
+import {group,linen,piece,villagers,wool} from './leben.js';
+import {cleanView,direct,player,sanft,stage,stepClock,vel} from './spiel.js';
+import {FASSADE} from './fassade.js';
+import {film,still} from './regie.js';
 const wartezeit=[0,0,0],besuche=[
  [[-42.08,-19.35],[-39.5,-11.6],[-46,-19.65],[-29.2,-11.4]],
  [[-17.825,2],[-17.18,-10.51],[-10.46,8.36],[-23.94,-4.47]],
@@ -63,7 +69,7 @@ function arbeitsgeraet(i){
    turn([[-.09,0],[-.09,.018],[-.087,.0225],[-.083,.0225],[-.082,.021]],0xc3b9a7,true,.31);
    turn([[.164,.015],[.167,.018,.02],[.175,.018,.02],[.176,.015]],0x775541)
   }
-  finish({metalness:.48,roughness:.43,bumpMap:hide,bumpScale:.0004})
+  finish({metalness:.48,roughness:.43})
  }else if(i===2){
   turn([[-.495,0],[-.49,.018],[-.32,.017],[.04,.014],[.28,.016],[.392,.014],[.397,.011],[.397,0]],0xedba82);
   finish(timber);
@@ -83,7 +89,7 @@ function arbeitsgeraet(i){
    const h=z+.004*n,r=z<-.4?.047:.041;
    turn([[h-.0022,r-.004],[h-.001,r],[h+.001,r],[h+.0022,r-.004]],n===0?0xc99a58:0x805337)
   }
-  finish({bumpMap:hide,bumpScale:.0007})
+  finish()
  }else if(i===5){
   turn([[-.124,0],[-.124,.01],[-.121,.014],[-.085,.014],[-.085,.046],[-.082,.052],[-.075,.052],[-.072,.048],
    [-.072,.019],[.072,.019],[.072,.048],[.075,.052],[.082,.052],[.085,.046],[.085,.014],[.121,.014],[.124,.01],[.124,0]],0xf8bd80);
@@ -120,7 +126,7 @@ function handstueck(kind){
    c.multiplyScalar(1-.48*lip).lerp(crumb,split).multiplyScalar(.91+.17*grain+.22*Math.min(0,h));
    return [.01+x,y*(1+.022*blister),z,c]
   });
-  finish({bumpMap:hide,bumpScale:.0018})
+  finish()
  }else if(kind===1){
   // Opposite pairs on five cut sprigs, each blade cupped around its midrib.
   for(let k=0;k<5;k++){
@@ -178,7 +184,7 @@ function handstueck(kind){
     return [.017+s*.071+.018*(u-.5),r*cos(a),.032+r*sin(a),c]
    })
   }
-  finish({bumpMap:hide,bumpScale:.001});
+  finish();
   const brass=new T.MeshStandardMaterial({color:0xc79548,roughness:.39,metalness:.38});
   for(let s of [-1,1])piece(root,orb,brass,.017+s*.071,0,.091,.005,.005,.0028)
  }
@@ -430,3 +436,4 @@ function beiseite(o,x,z,dt){
  if(intersects(x+o.shift.x,z+o.shift.y,.232))o.shift.set(0,0);
  return [x+o.shift.x,z+o.shift.y]
 }
+export {arbeitsgeraet,beiseite,bereiteWege,trageLaib,tragelaib,wartezeit,weg};
