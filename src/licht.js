@@ -88,7 +88,7 @@ if(post){
 }
 let prevOrigin=V(800,0,800),prevFacing=V(0,0,0),lookVector=V(0,0,0),rangeObjects=[],qualityLevel=0;
 function cull(){
- let low=$('quality').value==='low'||$('quality').value==='auto'&&(small||factor<.67),stufe=low?($('quality').value==='auto'&&knapp?2:1):0;
+ let low=$('quality').value==='low'||$('quality').value==='auto'&&(small||knapp||factor<.67),stufe=low?($('quality').value==='auto'&&knapp?2:1):0;
  cam.getWorldDirection(lookVector);
  if(cam.position.distanceToSquared(prevOrigin)>3.2||stufe!==qualityLevel||low&&lookVector.dot(prevFacing)<.95){
   prevFacing.copy(lookVector);
@@ -97,7 +97,7 @@ function cull(){
   prevOrigin.copy(cam.position);qualityLevel=stufe;
   for(let m of rangeObjects){
    let count=0,b=m.userData;
-   const radius=b.r*[1,.643,.5][stufe];
+   const radius=b.r*(!low?1:stufe===2&&b.r<70?.5:.643);   // Bäume und Fachwerk springen auch knapp nicht auf.
    for(let block of b.blocks){
     if((block.x-cam.position.x)**2+(block.z-cam.position.z)**2>(radius+20)**2)continue;
     for(let [matrix,c] of block.items){

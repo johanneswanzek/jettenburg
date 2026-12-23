@@ -204,7 +204,7 @@ test('am Handy: bleibt es zu langsam, zeichnet das Spiel erst gröber, dann weni
   // In einem Zug, damit die echte Bildrate des Testrechners nicht dazwischenkommt.
   const m = await page.evaluate(() => {
     const miss = (rate, sekunden) => ({ ...jettenburg.bildrate(rate, sekunden), gras: jettenburg.wiese().bueschel });
-    return { frei: miss(60, 60), traege: miss(20, 4), langsam: miss(20, 10), erholt: miss(60, 15), schnell: miss(60, 30) };
+    return { frei: miss(60, 60), traege: miss(20, 4), langsam: miss(20, 10), erholt: miss(60, 12), schnell: miss(60, 30) };
   });
   assert.deepEqual([m.frei.faktor, m.frei.stufe], [1, 1]);
   assert.ok(m.traege.faktor < .8 && m.traege.stufe === 1, 'erst sinkt nur die Auflösung: ' + JSON.stringify(m.traege));
