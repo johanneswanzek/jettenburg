@@ -274,12 +274,12 @@ function tragekruste(vorlage){
   float r=pow(max(.0001,1.-o.x*o.x/.021316),.395),winkel=asin(clamp(o.y/(.094*r),-1.,1.));
   float welle=.42*sin(109.*o.x+90.*o.y)+.24*sin(196.*o.x-225.*o.y),d=9.;
   for(int i=-1;i<2;i++)d=min(d,length(vec2((o.x-.055*float(i)-.31*o.y-.002*welle)/.012,winkel/1.26)));
-  float schnitt=exp(-1.52*d*d*d*d),grat=exp(-20.*(d-1.04)*(d-1.04));
+  float schnitt=exp(-1.52*d*d*d*d),grat=exp(-14.*(d-1.08)*(d-1.08));
   float wolke=fn(o*34.+7.),fein=fn(o*170.),korn=fn(o*620.);
   float hoch=clamp((teig.z-.032)/.078,0.,1.);
   vec3 kruste=mix(vec3(.17,.045,.012),vec3(.60,.27,.066),clamp(.18+.55*wolke+.35*fein-.25*hoch+.12*welle,0.,1.));
   float mehl=smoothstep(.45,.95,fn(o*vec2(46.,30.)+3.)*.75+korn*.2+.08*hoch)*.6;
-  kruste=mix(kruste,vec3(.80,.66,.45),mehl)*(1.-.75*grat)*(.82+.3*korn);
+  kruste=mix(kruste,vec3(.80,.66,.45),mehl)*(1.-.94*grat)*(.82+.3*korn);
   float ring=length((o-vec2(.092,.034))*vec2(1.,1.3))+.005*(fn(o*230.)-.5),blase=1.-smoothstep(.0045,.0095,ring);
   kruste=mix(kruste*mix(.45,1.,smoothstep(.005,.018,ring)),vec3(.012,.007,.005),blase);
   vec3 krume=vec3(.98,.58,.19)*(.70+.30*fn(o*vec2(420.,150.)))*(.8+.25*wolke);
