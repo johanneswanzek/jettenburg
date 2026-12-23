@@ -1,9 +1,9 @@
 'use strict';
 // Der Ablauf der Questreihen als reine Funktionen ohne DOM: Bedingungen, offene Ziele, Gespräche, Folgen, Prüfen des Spielstands. Wichtige Namen: neuerLauf, stufeVon, zieleVon, laufende, gespraechFuer, antwortenVon, erledige, geplauder, liesLauf.
 // Läuft auch in Node (tests/unit/reihenlauf.test.js). Mehrere Aufträge laufen gleichzeitig, jeder merkt sich seinen eigenen Weg durch die Stufen.
-// auftraege {id: {weg: [Stufen], erledigt: [Nummern der Ziele der letzten Stufe], frueher: {Stufe: [ihre Nummern], nur wo Ziele offen blieben}}}, schalter [Namen], dinge {id: Anzahl}, verfolgt: id oder null (die alte Kette).
+// auftraege {id: {weg: [Stufen], erledigt: [Nummern der Ziele der letzten Stufe], frueher: {Stufe: [ihre Nummern], nur wo Ziele offen blieben}}}, schalter [Namen], verfolgt: id oder null (die alte Kette).
 import {GEPLAUDER,NEBEN} from './reihen.js';
-const neuerLauf=()=>({auftraege:{},schalter:[],dinge:{},verfolgt:null});
+const neuerLauf=()=>({auftraege:{},schalter:[],verfolgt:null});
 const stufeVon=(lauf,id)=>lauf.auftraege[id]?.weg.at(-1)??null;
 function gilt(lauf,wenn={}){
  return (wenn.fertig||[]).every(id=>stufeVon(lauf,id)==='fertig')&&(wenn.schalter||[]).every(s=>lauf.schalter.includes(s))&&!(wenn.ohne||[]).some(s=>lauf.schalter.includes(s))
@@ -42,15 +42,13 @@ function gespraechFuer(lauf,person,neues=true){
 const antwortenVon=(lauf,ziel)=>ziel.wahl?.map((w,nr)=>({...w,nr})).filter(w=>gilt(lauf,w.wenn));
 function geplauder(lauf,person){return GEPLAUDER.find(e=>e.person===person&&gilt(lauf,e.wenn))?.zeilen||null}
 // Schließt Ziel k ab, bei einem Gespräch mit Wahl samt der gewählten Antwort. Ändert lauf und liefert, was geschehen ist:
-// {id, angenommen, stufe (neu begonnen oder null), fertig, gibt, nimmt}.
+// {id, angenommen, stufe (neu begonnen oder null), fertig, gibt, nimmt}. gibt und nimmt überträgt der Aufrufer in die Tasche.
 function erledige(lauf,id,k,antwort=null){
  const angenommen=stufeVon(lauf,id)===null,a=lauf.auftraege[id]??={weg:['angebot'],erledigt:[]};
  const stufe=NEBEN[id].stufen[a.weg.at(-1)],ziel=stufe.ziele[k],wahl=ziel.wahl?.[antwort]||{};
  a.erledigt.push(k);
  for(const s of [...(ziel.setzt||[]),...(wahl.setzt||[])])if(!lauf.schalter.includes(s))lauf.schalter.push(s);
  const gibt={...ziel.gibt,...wahl.gibt},nimmt={...ziel.nimmt,...wahl.nimmt};
- for(const [d,n] of Object.entries(nimmt)){const rest=(lauf.dinge[d]||0)-n;if(rest>0)lauf.dinge[d]=rest;else delete lauf.dinge[d]}
- for(const [d,n] of Object.entries(gibt))lauf.dinge[d]=(lauf.dinge[d]||0)+n;
  const naechste=wahl.nach||ziel.nach||(noetig(stufe)>0&&geschafft(stufe,a.erledigt)>=noetig(stufe)?stufe.nach:null);
  if(naechste){
   if(a.erledigt.length<stufe.ziele.length)(a.frueher??={})[a.weg.at(-1)]=a.erledigt;
@@ -66,7 +64,6 @@ function liesLauf(roh){
  const lauf=neuerLauf(),ding=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
  if(!ding(roh))return lauf;
  if(Array.isArray(roh.schalter))lauf.schalter=[...new Set(roh.schalter.filter(s=>typeof s==='string'&&s.length<60))];
- if(ding(roh.dinge))for(const [d,n] of Object.entries(roh.dinge))if(Number.isInteger(n)&&n>0&&n<100)lauf.dinge[d]=n;
  if(ding(roh.auftraege))for(const [id,a] of Object.entries(roh.auftraege)){
   if(!Object.hasOwn(NEBEN,id)||!ding(a)||!Array.isArray(a.weg)||a.weg[0]!=='angebot'||a.weg.length<2||a.weg.length>40)continue;
   const stufen=NEBEN[id].stufen,letzte=a.weg.at(-1);

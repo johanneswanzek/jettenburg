@@ -24,6 +24,8 @@ import {STAND_SCHLUESSEL,leseStand,packeStand} from './spielstand.js';
 import {brichRedeAb,gegenueber,haendlerstand,pruefeSperren,redeVor,redeWeiter,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehleTaste,zeilenFuer} from './reihenspiel.js';
 import {NEBEN} from './reihen.js';
 import {aufgabeVon,laufende,liesLauf} from './reihenlauf.js';
+import {bewegeHaende,fundAnbieten,fundstellen,ladeAusruestung} from './ausruestung.js';
+import {oeffneTasche,setzeTasche,tasche,tempo} from './inventar.js';
 import {MUSIKSPUREN,dorfklang,klangAn,klangVorab,musikTakt,tracks} from './klang.js';
 import {KLAENGE,untergrund} from './klangplan.js';
 import {zeigeMessung} from './messung.js';
@@ -323,7 +325,7 @@ function hud(){
   const score=v=>v.distance*.46-3.1*Math.cos(Math.atan2(v.root.position.x-player.x,player.z-v.root.position.z)-player.yaw)-(v===o&&!amZiel()?.43:0);
   return score(a)-score(b)
  })[0];
- if(sitz)near={action:'Aufstehen',tue:aufstehen};else if(!near)near=platzAnbieten()||ritzungAnbieten();
+ if(sitz)near={action:'Aufstehen',tue:aufstehen};else if(!near)near=platzAnbieten()||ritzungAnbieten()||fundAnbieten();
  // Der Ball am Fuß geht vor, wenn niemand sonst gemeint ist: Das Auftragsziel weicht ihm nur am Rand des Blicks, Stationen und Sitzplatz nie.
  if(!near?.action&&(near!==o||cos(angle)<cos(25*pi/180)))near=ballAngebot()||near;
  if(near&&!near.action)ladeStimmenVor(zeilenFuer(near.i));
@@ -429,8 +431,8 @@ function move(dt){
  if(sitz){
   sitzen(dt)
  }else{
-  let speed=keys.ShiftLeft||keys.ShiftRight||pad.length()>.91?4.65:2.38;
-  const goal=new T.Vector2(c*ax+s*az,s*ax-c*az).clampLength(0,1).multiplyScalar(speed);
+  let speed=keys.ShiftLeft||keys.ShiftRight||pad.length()>.91?4.65:2.38,gang=speed*tempo();
+  const goal=new T.Vector2(c*ax+s*az,s*ax-c*az).clampLength(0,1).multiplyScalar(gang);
   vel.lerp(goal,1-Math.exp(-dt*12));let oldX=player.x,oldZ=player.z;
   if(film)vel.set(0,0);
   for(let i=0;i<3;i++){
@@ -455,7 +457,7 @@ function move(dt){
 }
 function play(){
  started=playing=true;$('hud').hidden=false;$('menu').hidden=true;
- unlock();suppressLock=false;
+ unlock();suppressLock=false;ladeAusruestung();
  if(!mobile&&renderer.domElement.requestPointerLock&&!document.pointerLockElement){
   lockRequested=true;
   try{const req=renderer.domElement.requestPointerLock();req?.catch(()=>{lockRequested=false})}catch{lockRequested=false}
@@ -477,10 +479,10 @@ function pause({klang}={}){
 }
 function openDialog(id){
  let d=$(id);if(d.open)return;
- if(id==='atlas'||id==='tagebuch'){if(direct)return;pause({klang:id==='atlas'?'Karte':'Blatt'});$('menu').hidden=true;if(id==='atlas')plot()}
+ if(id==='atlas'||id==='tagebuch'||id==='tasche'){if(direct)return;pause({klang:id==='atlas'?'Karte':'Blatt'});$('menu').hidden=true;if(id==='atlas')plot()}
  resize();d.showModal()
 }
-function closeDialog(d){d.close();if(d.id==='atlas'||d.id==='tagebuch'){play();klangAn('Blatt')}}
+function closeDialog(d){d.close();if(d.id==='atlas'||d.id==='tagebuch'||d.id==='tasche'){play();klangAn('Blatt')}}
 const tipps=()=>hint(mobile?'Links gehen · rechts umsehen':'W A S D  gehen   ·   Maus  umsehen   ·   M  Karte   ·   Esc  Pause',6);
 $('start').onclick=()=>{
  const first=!started;
@@ -511,7 +513,7 @@ setzeWelt.himmelGeladen(maleStandbild);
 $('settings').addEventListener('change',()=>sichern());
 window.addEventListener('keydown',e=>{
  if(e.repeat)return;
- if(document.querySelector('dialog[open]')){if(e.code==='KeyM'&&$('atlas').open)closeDialog($('atlas'));if(e.code==='KeyJ'&&$('tagebuch').open)closeDialog($('tagebuch'));return}
+ if(document.querySelector('dialog[open]')){if(e.code==='KeyM'&&$('atlas').open)closeDialog($('atlas'));if(e.code==='KeyJ'&&$('tagebuch').open)closeDialog($('tagebuch'));if(e.code==='KeyI'&&$('tasche').open)closeDialog($('tasche'));return}
  if(!playing){
   // Without preventDefault the same key press would also hit the button that a dialog opened by it has just focused.
   if(e.code==='Enter'&&document.activeElement===document.body){e.preventDefault();$('start').click()}
@@ -521,7 +523,7 @@ window.addEventListener('keydown',e=>{
  keys[e.code]=true;
  if(e.code==='KeyF')photograph(!cleanView);
  if(e.code==='KeyE')use();
- if(e.code==='KeyM')openDialog('atlas');if(e.code==='KeyJ'&&!direct)journal();
+ if(e.code==='KeyM')openDialog('atlas');if(e.code==='KeyJ'&&!direct)journal();if(e.code==='KeyI')oeffneTasche();
  if(e.code==='Escape'||e.code==='KeyP')pause();
  if(e.code==='KeyQ')$('mute').click()
 });
@@ -560,14 +562,14 @@ function loop(now){
   if(gegenueber()>=0&&gegenueber()<6)wartezeit[gegenueber()>>1]+=dt;
   articulation(dt);for(let o of villagers)duty(o,started?t:sceneTime,dt);belebeDorf(sceneTime,dt);
   for(let fn of animated)fn(sceneTime);
-  if(playing){move(dt);blendet(dt);dialogue();shoot();hud();miniKarte();volume();if(t>=merkenAb)sichern()}
+  if(playing){move(dt);blendet(dt);dialogue();shoot();bewegeHaende(dt);hud();miniKarte();volume();if(t>=merkenAb)sichern()}
   else if(!started){cam.rotation.y+=sin(sceneTime*.43)*dt*.004}
   paint();zeigeMessung(raw,{renderer,factor,knapp,small})
  }
  if(loaded>=jobs.length&&$('start').disabled){himmelslicht();$('start').disabled=false;$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten';$('load').hidden=true}
  requestAnimationFrame(loop)
 }
-objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();haendlerstand();finishing();atmosphere();flush();sperreReihenOrte();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();
+objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();haendlerstand();finishing();atmosphere();fundstellen();flush();sperreReihenOrte();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();
 // Saved game. Read once after the world stands, written on stage changes, on pause and at calm intervals.
 // Without localStorage (private window, policy) `speicher` stays empty and the game runs as before.
 const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:GRENZEN,wahl:{stueck:[...$('stueck').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value),licht:[...$('licht').options].map(o=>o.value)}};
@@ -587,7 +589,7 @@ function sichern(ersetzbar=null){
  for(const id in standWelt.wahl)einstellungen[id]=$(id).value;
  if(lichtAusAdresse)einstellungen.licht=lichtGespeichert;
  // Progress is only worth a record once the village was entered. Sound settings count from the title screen on.
- const text=packeStand({fortschritt:started||fortgesetzt?{stage,done:(errands[stage]||[]).map(o=>o.done),player,mausfund,abend:feierabend,reihen:reihenSatz()}:null,einstellungen});
+ const text=packeStand({fortschritt:started||fortgesetzt?{stage,done:(errands[stage]||[]).map(o=>o.done),player,mausfund,abend:feierabend,reihen:reihenSatz(),tasche}:null,einstellungen});
  if(text===gemerkt&&ersetzbar===null)return;
  // Another tab may have written at any time. Without a look at what is there now, nothing gets written.
  const vorhanden=liesStand();
@@ -616,7 +618,7 @@ function setzeStand(f){
  for(const [s,sites] of Object.entries(errands))sites.forEach((site,k)=>{
   site.done=+s<stage||+s===stage&&!!f?.done[k];zeigeStation(site,+s)
  });
- zeigeLaib(stage,STUFEN);setzeReihen(f?.reihen);
+ zeigeLaib(stage,STUFEN);setzeTasche(f);setzeReihen(f?.reihen);
  // A spot that has since been built over would hold the player captive.
  const p=f?.player;if(p)pruefeSperren(p,true);
  Object.assign(player,p&&!intersects(p.x,p.z,.285)?p:anfang);
@@ -665,4 +667,4 @@ ladeStand();
 resize();home();himmelslicht();requestAnimationFrame(loop);
 // Andere Module ändern diese Werte nur hierüber, eine importierte Bindung lässt sich nicht beschreiben.
 const setzeSpiel={glockeNeu:w=>glockeNeu=w,nextTalk:w=>nextTalk=w,ringAt:w=>ringAt=w,ringCount:w=>ringCount=w,sceneTime:w=>sceneTime=w,sitz:w=>sitz=w,stage:w=>stage=w,t:w=>t=w,tipEnd:w=>tipEnd=w};
-export {activeLine,adapt,amZiel,anfang,anglePan,bankToene,bus,cleanView,clearInput,context,direct,direction,effect,factor,faders,gruesse,hint,hole,hush,jaw,knapp,ladeStimmenVor,line,mausfund,near,nextTalk,notice,openDialog,photograph,player,playing,roundSound,ruf,sceneTime,schweig,setzeSpiel,sichern,silent,sitz,smooth,sprich,stage,standWelt,started,stimmziel,t,target,tipEnd,until,use,vel,visit,webklang};
+export {activeLine,adapt,amZiel,anfang,anglePan,bankToene,bus,cleanView,clearInput,closeDialog,context,direct,direction,effect,factor,faders,gruesse,hint,hole,hush,jaw,knapp,ladeStimmenVor,line,mausfund,near,nextTalk,notice,openDialog,photograph,player,playing,roundSound,ruf,sanft,sceneTime,schweig,setzeSpiel,sichern,silent,sitz,smooth,sprich,stage,standWelt,started,stepClock,stimmziel,t,target,tipEnd,until,use,vel,visit,webklang};

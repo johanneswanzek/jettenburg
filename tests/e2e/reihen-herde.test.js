@@ -68,6 +68,8 @@ test('Klauen und Stein laufen zugleich, gelbe Blüten und die Aussage gegen den 
   enthaelt(abschied, 'Ich bleib keinem was schuldig');
   enthaelt(await spiel.fuehreGespraech(CASPAR), 'damit keiner lügen kann');
   assert.deepEqual((await reihen()).laufende, []);
+  const { dinge } = await spiel.page.evaluate(() => jettenburg.tasche());
+  assert.deepEqual([dinge.heller, dinge.wolle, dinge.kraut, dinge.sud, dinge.grenzstein], [5, 1, undefined, undefined, undefined], 'Lohn in der Tasche, Mitgebrachtes abgegeben');
   enthaelt(await spiel.fuehreGespraech(UTZ), 'den ich nie angerührt hab');
   enthaelt(await spiel.fuehreGespraech(VEIT), 'Ich schlaf nicht mehr gut');
   assert.deepEqual(spiel.protokoll.fehler, []);

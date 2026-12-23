@@ -12,6 +12,7 @@ import {$,H,T,V,bark,beam,beamCol,block,boards,box,clamp,cos,dist,draw,here,iron
 import {gespraechsSchritt} from './auftragsdaten.js';
 import {chapter,finale,questGoal,questSite,zeigeRolle} from './auftrag.js';
 import {obj} from './details.js';
+import {stufeErfuellt} from './inventar.js';
 import {klangAn} from './klang.js';
 import {trifftRechteck} from './kollision.js';
 const REIHEN_AB=3;
@@ -101,7 +102,8 @@ let rollen=[],rolleAb=0;
 // Ist die alte Kette zu Ende, zeigt der Wegweiser auf einen laufenden Auftrag statt ins Leere.
 function folgeWeiter(){if(stage===finale)reihenlauf.verfolgt??=laufende(reihenlauf)[0]??null}
 function schliesseAb(id,k,antwort=null){
- const {laeutet}=NEBEN[id].stufen[stufeVon(reihenlauf,id)??'angebot'].ziele[k],verfolgt=reihenlauf.verfolgt===id,{angenommen,stufe,fertig}=erledige(reihenlauf,id,k,antwort),{titel,lohn,stufen}=NEBEN[id];
+ const {laeutet}=NEBEN[id].stufen[stufeVon(reihenlauf,id)??'angebot'].ziele[k],verfolgt=reihenlauf.verfolgt===id,{angenommen,stufe,fertig,gibt,nimmt}=erledige(reihenlauf,id,k,antwort),{titel,lohn,stufen}=NEBEN[id];
+ stufeErfuellt({gibt,nimmt});
  stelleReihenOrte();if(laeutet)laeute(laeutet);
  if(!laeutet&&(fertig||angenommen))klangAn(fertig?'Abschluss':'Auftrag'); // Die Glocke steht für sich.
  if(fertig){
