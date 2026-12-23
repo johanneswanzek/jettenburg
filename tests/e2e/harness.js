@@ -100,7 +100,8 @@ async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = fals
           page.evaluate(() => new Promise(fertig => { maleWieder(); dispatchEvent(new Event('resize')); requestAnimationFrame(() => requestAnimationFrame(fertig)); })).catch(() => {}),
           new Promise(fertig => setTimeout(fertig, 30000).unref())
         ]);
-        await page.screenshot({ path: ordner + '/' + Date.now() + '.png' });
+        // Die volle Fassung malt im CI sehr langsam. Ohne eigene Frist wartet die Aufnahme bis zum Zeitlimit der Seite und reißt das der Testdatei.
+        await page.screenshot({ path: ordner + '/' + Date.now() + '.png', timeout: 30000 });
       } catch { /* Bild ist nur Beigabe */ }
       try { await browser.close(); } finally { await web.stop(); }
     },
