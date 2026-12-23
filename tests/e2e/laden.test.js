@@ -328,33 +328,34 @@ test('Testschnittstelle liefert einfache Daten', async () => {
   assert.equal(await page.evaluate(() => jettenburg.saum(0)), null, 'Agnes trägt keinen Leinenrock');
   if (!d.z.playing) await page.click('#start');
   await page.waitForFunction(() => jettenburg.zustand().playing);
-  // Eine halbe Runde weiter hat Lene ein anderes Ziel und dreht sich dorthin. Die Spielfigur bleibt drei Meter neben ihr.
-  const wartetAufNachlauf = async () => {
-    await spiel.spule(46);
-    await page.waitForFunction(() => {
-      const { x, z, gewichte } = jettenburg.saum(5);
+  // In berechneter Spielzeit statt in Bildern, sonst hängt es am Tempo des Rechners, wann Lene sich dreht.
+  // Die Spielfigur bleibt drei Meter neben ihr. Liefert den ersten sichtbaren Nachlauf, sonst den größten samt Drehweg.
+  const rechneNebenLene = bis => page.evaluate(schwelle => {
+    let max = 0, drehweg = 0, vorher = jettenburg.saum(5).richtung;
+    for (let k = 0; k < 92 * 20; k++) {
+      const { x, z } = jettenburg.saum(5);
       jettenburg.versetze({ x: x + 3, z });
-      return Math.max(...gewichte) > .05;
-    }, null, { timeout: 90000 });
-  };
-  await wartetAufNachlauf();
-  const lene = await page.evaluate(() => jettenburg.saum(5));
+      jettenburg.rechne(.05);
+      const s = jettenburg.saum(5), d = s.richtung - vorher;
+      drehweg += Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); vorher = s.richtung;
+      max = Math.max(max, ...s.gewichte);
+      if (max > schwelle) return { ...s, max, drehweg };
+    }
+    return { max, drehweg };
+  }, bis);
+  const lene = await rechneNebenLene(.05);
+  assert.ok(lene.max > .05, 'Nachlauf beim Drehen: ' + lene.max);
   assert.equal(lene.gewichte.length, 2);
   assert.ok(lene.naht < .001, 'Rock vorn geschlossen: ' + lene.naht);
   assert.ok([...lene.gewichte, lene.richtung, lene.x, lene.y, lene.z, lene.abstand].every(Number.isFinite));
   assert.ok(lene.gewichte.every(g => g >= 0 && g <= 1) && Math.min(...lene.gewichte) === 0, 'nur eine Seite wirkt: ' + lene.gewichte);
   try {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    // Nach dem Spulen dreht sie sich wieder. Die Spielfigur bleibt in jedem Bild neben ihr.
-    await spiel.spule(46);
-    const groesstes = await page.evaluate(() => new Promise(fertig => {
-      let max = 0, bilder = 0;
-      const bild = () => { const { x, z, gewichte } = jettenburg.saum(5); jettenburg.versetze({ x: x + 3, z }); max = Math.max(max, ...gewichte); ++bilder < 40 ? requestAnimationFrame(bild) : fertig(max); };
-      requestAnimationFrame(bild);
-    }));
-    assert.equal(groesstes, 0, 'reduzierte Bewegung');
+    const still = await rechneNebenLene(1);
+    assert.ok(still.drehweg > 1, 'sie hat sich gedreht: ' + still.drehweg);
+    assert.equal(still.max, 0, 'reduzierte Bewegung');
   } finally { await page.emulateMedia({ reducedMotion: null }); }
-  await wartetAufNachlauf();
+  assert.ok((await rechneNebenLene(.05)).max > .05, 'danach schwingt der Saum wieder');
   assert.deepEqual(protokoll.fehler, []);
 });
 
