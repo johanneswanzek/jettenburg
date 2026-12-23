@@ -14,7 +14,7 @@ awk 'FNR==2 {print FILENAME ": " $0}' src/*.js
 
 ## Daten in `data/`
 
-Die [Werkstatt](../werkstatt/README.md) erzeugt alle acht Dateien aus dem Textbuch, dem Kartenausschnitt, den Modellvorlagen und den Blender-Skripten. Der Offline-Export folgt der Ladereihenfolge in `index.html`. **Nie vollständig lesen**: einzelne Dateien sind mehrere Megabyte groß. Für einen Blick genügt `head -c 600 data/dorf.js`. Der Nachbau lässt sich über Git-Objektkennungen vergleichen.
+Die [Werkstatt](../werkstatt/README.md) beschreibt für jede Datei den Erzeuger. Allein aus dem Repo entstehen `dorf.js`, `kataster.js` und `hand.js`, die übrigen brauchen Downloads oder Blender. Der Offline-Export folgt der Ladereihenfolge in `index.html`. **Nie vollständig lesen**: einzelne Dateien sind mehrere Megabyte groß. Für einen Blick genügt `head -c 600 data/dorf.js`. Der Nachbau lässt sich über Git-Objektkennungen vergleichen.
 
 | Datei | Name | Inhalt |
 |---|---|---|
