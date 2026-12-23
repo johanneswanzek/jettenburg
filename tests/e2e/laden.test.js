@@ -7,7 +7,7 @@ const path = require('node:path');
 const { oeffneSpiel } = require('./harness.js');
 
 const wurzel = path.resolve(__dirname, '../..');
-const STIMME = /assets\/audio\/v\d+\.mp3$/;
+const STIMME = /assets\/audio\/(v\d+|r-[\w-]+)\.mp3$/;
 const BEI_BEDARF = new RegExp('assets/audio/(K_\\w+|' + Object.keys(require('../../src/klangplan.js').MUSIK).join('|') + ')\\.mp3$');
 
 let spiel;
