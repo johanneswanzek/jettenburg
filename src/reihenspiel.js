@@ -26,7 +26,7 @@ function redeWeiter(){
   startFilm(sprecher(D.lines[rede.zeilen[rede.k]][0]));film.began-=.44;film.cut+=.44;
   return true
  }
- if(rede.wahl&&rede.antwort===undefined){schweig();zeigeWahl();return true}
+ if(rede.wahl&&rede.antwort===undefined){schweig();$('words').hidden=false;zeigeWahl();return true}
  const {ende,antwort}=rede;rede=null;ende(antwort??null);
  return false
 }
@@ -36,13 +36,16 @@ function redeVor(){
  if(!redeWeiter())hush();
  return true
 }
+// Am Handy blättert ein Tipp auf den Untertitel weiter.
+$('words').onclick=()=>redeVor();
 function brichRedeAb(){rede=null;$('wahl')?.remove()}
 function zeigeWahl(){
+ photograph(false);
  const feld=document.createElement('div');feld.id='wahl';feld.setAttribute('role','group');feld.setAttribute('aria-label','Antworten');
  rede.wahl.forEach(({text},n)=>{
   const b=document.createElement('button');b.textContent=(mobile?'':n+1+'   ·   ')+text;b.onclick=()=>waehle(n);feld.append(b)
  });
- $('hud').append(feld);feld.firstChild.focus()
+ $('hud').append(feld)
 }
 function waehle(n){
  const antwort=rede?.wahl?.[n];
@@ -51,13 +54,13 @@ function waehle(n){
  rede.antwort=n;rede.zeilen=redeVon(reihenlauf,antwort.rede).map(s=>REDE_NR[s]);rede.k=-1;
  if(!redeWeiter())hush()
 }
-// Mit gesperrtem Mauszeiger sind Knöpfe nicht zu treffen: Ziffern wählen, Pfeile wandern, E bestätigt.
+// Mit gesperrtem Mauszeiger sind Knöpfe nicht zu treffen: Ziffern wählen, Pfeile wandern, E bestätigt. Vorgewählt ist nichts, sonst entscheidet, wer mit E schnell weiterblättert.
 function waehleTaste(e){
  const feld=$('wahl');if(!feld)return false;
- const knoepfe=[...feld.children],da=Math.max(0,knoepfe.indexOf(document.activeElement)),ziffer=/^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+ const knoepfe=[...feld.children],da=knoepfe.indexOf(document.activeElement),ziffer=/^(?:Digit|Numpad)([1-9])$/.exec(e.code);
  if(ziffer)waehle(ziffer[1]-1);
- else if(e.code==='KeyE')waehle(da);
- else if(['ArrowDown','KeyS','ArrowUp','KeyW'].includes(e.code)){e.preventDefault();knoepfe[(da+(e.code==='ArrowDown'||e.code==='KeyS'?1:knoepfe.length-1))%knoepfe.length].focus()}
+ else if(e.code==='KeyE'){if(da>=0)waehle(da)}
+ else if(['ArrowDown','KeyS','ArrowUp','KeyW'].includes(e.code)){e.preventDefault();knoepfe[e.code==='ArrowDown'||e.code==='KeyS'?(da+1)%knoepfe.length:(da<1?knoepfe.length:da)-1].focus()}
  else return e.code!=='Escape'&&e.code!=='KeyP';
  return true
 }
@@ -81,13 +84,15 @@ function sprichReihe({i}){
 }
 // Rollen, die noch zu zeigen sind. Immer nur eine zur Zeit, nie über einem Gespräch.
 let rollen=[],rolleAb=0;
+// Ist die alte Kette zu Ende, zeigt der Wegweiser auf einen laufenden Auftrag statt ins Leere.
+function folgeWeiter(){if(stage===finale)reihenlauf.verfolgt??=laufende(reihenlauf)[0]??null}
 function schliesseAb(id,k,antwort=null){
- const {angenommen,stufe,fertig}=erledige(reihenlauf,id,k,antwort),{titel,lohn,stufen}=NEBEN[id];
+ const verfolgt=reihenlauf.verfolgt===id,{angenommen,stufe,fertig}=erledige(reihenlauf,id,k,antwort),{titel,lohn,stufen}=NEBEN[id];
  stelleReihenOrte();
  if(fertig){
-  const naechste=laufende(reihenlauf)[0];
-  rollen.push([titel+' · erfüllt',naechste?aufgabeVon(reihenlauf,naechste):'Hör dich weiter im Dorf um','Erhalten · '+lohn,true]);
-  if(naechste&&stage===finale)reihenlauf.verfolgt=naechste
+  if(verfolgt)reihenlauf.verfolgt=laufende(reihenlauf)[0]??null;
+  folgeWeiter();
+  rollen.push([titel+' · erfüllt',reihenlauf.verfolgt?aufgabeVon(reihenlauf,reihenlauf.verfolgt):stage===finale?'Hör dich weiter im Dorf um':questGoal(stage),'Erhalten · '+lohn,true]);
  }else if(stufe)rollen.push([angenommen?'Neuer Auftrag':titel,aufgabeVon(reihenlauf,id),stufen[stufe].hinweis||titel,false]);
  rolleAb=t+.49;nextTalk=t+5.1;
  sichern()
@@ -136,13 +141,14 @@ const reihenPlaetze=Object.entries(NEBEN).flatMap(([id,{stufen}])=>Object.entrie
  if(!ziel.ort)return [];
  const site=Object.assign(questSite(ziel.ort,ziel.x,ziel.z,ziel.hoehe,ziel.aktion),{id,stufe,k,ziel});
  REQUISITEN[ziel.ding]?.(site);
+ if(ziel.ding?.startsWith('weide'))obstacles.push({x:ziel.x,z:ziel.z,r:.16,t:.16,s:0,c:1,a:0});
  site.tue=()=>{schliesseAb(id,k);if(ziel.fund)hint(ziel.fund,5);if(ziel.klang&&typeof klangAn==='function')klangAn(ziel.klang,ziel)};
  return [site]
 })));
 function stelleReihenOrte(){
  for(const site of reihenPlaetze){
-  const {id,stufe,k,ziel}=site,weg=reihenlauf.auftraege[id]?.weg||[];
-  const vorbei=weg.includes(stufe)&&(weg.at(-1)!==stufe||reihenlauf.auftraege[id].erledigt.includes(k));
+  const {id,stufe,k,ziel}=site,{weg=[],erledigt,frueher}=reihenlauf.auftraege[id]||{};
+  const vorbei=weg.includes(stufe)&&(weg.at(-1)===stufe?erledigt.includes(k):!ziel.bleibt||!frueher?.[stufe]||frueher[stufe].includes(k));
   site.done=vorbei;site.offen=!vorbei&&weg.at(-1)===stufe&&gilt(reihenlauf,ziel.wenn);
   if(site.prop)site.prop.visible=ziel.danach==='da'?vorbei:!vorbei;
   if(!site.offen)site.marker.visible=false
@@ -223,7 +229,7 @@ function reihenSatz(){return Object.keys(reihenlauf.auftraege).length?structured
 function setzeReihen(roh){
  brichRedeAb();rollen=[];reihenlauf=liesLauf(roh);
  for(const o of [...villagers,...gaeste])o.plausch=0;
- stelleReihenOrte()
+ folgeWeiter();stelleReihenOrte()
 }
 // Veltins Stand am Friedrichsplatz: Bock und Brett, Waage, Säcke, Kisten und ein Sonnentuch. Feste Zahlen statt rand(), sonst sähe das ganze Dorf anders aus.
 function haendlerstand(){

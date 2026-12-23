@@ -201,7 +201,7 @@ function interactSite(site){
  zeigeStation(site,stage);
  $('questScroll')?.remove();
  if(errands[stage].every(o=>o.done)){
-  stage++;displayStage=stage;questAt=t+.15;tipEnd=0
+  stage++;folgeWeiter();displayStage=stage;questAt=t+.15;tipEnd=0
  }else hint(questGoal(stage),2);
  sichern()
 }

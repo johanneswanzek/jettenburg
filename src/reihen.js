@@ -64,7 +64,7 @@ const REIHEN=[{id:'pfund',titel:'Das leichte Pfund',auftraege:['reifen','sack','
 //
 // Ein Auftrag: titel, lohn, wenn, stufen. Die Stufe 'angebot' ist das erste Gespräch, vorher steht nichts im Buch.
 // Eine Stufe: aufgabe (Buchtext), hinweis (Zeile auf der Rolle), ziele, brauche (Zahl der nötigen Ziele, sonst alle ohne frei), nach (nächste Stufe).
-// Ein Ziel ist ein Gespräch {person, rede, wahl} oder ein Ort {ort, aktion, x, z, hoehe, ding, danach, fund, klang}. klang nennt einen Klang aus src/klangplan.js. Beide kennen:
+// Ein Ziel ist ein Gespräch {person, rede, wahl} oder ein Ort {ort, aktion, x, z, hoehe, ding, danach, bleibt, fund, klang}. bleibt: Was der Spieler nicht genommen hat, steht auch nach der Stufe noch da. klang nennt einen Klang für klangAn(), ohne dieses Modul bleibt die Aktion stumm. Beide kennen:
 //  wenn (sonst gibt es das Ziel nicht), frei (hilft, ist aber nicht nötig), setzt [Schalter], gibt/nimmt {Gegenstand: Anzahl}, nach (springt sofort weiter).
 // rede: Schlüssel aus REDE oder {wenn, zeile}. wahl: [{text, rede, setzt, gibt, nimmt, nach}]. fund: Text, der nach der Aktion erscheint.
 // nach:'fertig' beendet den Auftrag.
@@ -73,8 +73,8 @@ const NEBEN={
   angebot:{aufgabe:'Sprich mit Jakob Binder an der Werkstatt',nach:'ruten',ziele:[{person:1,rede:['reifen-1','reifen-2','reifen-3']}]},
   ruten:{aufgabe:'Schneide drei Bund Weidenruten am Hollbach',hinweis:'Elsbeth kennt die Weiden am Bach',brauche:3,nach:'bringen',ziele:[
    {person:3,rede:['reifen-4','reifen-5'],frei:true},
-   ...[[-116.6,90.9],[-109.5,90.7],[-101.6,95.6]].map(([x,z])=>({ort:'Weiden am Hollbach',aktion:'Glatte Ruten schneiden',x,z,hoehe:2.35,ding:'weideGlatt',danach:'weg',klang:'Rute',gibt:{weidenruten:1}})),
-   ...[[-113.6,99.4],[-98.6,103]].map(([x,z])=>({ort:'Weiden am Hollbach',aktion:'Graue Ruten schneiden',x,z,hoehe:2.35,ding:'weideGrau',danach:'weg',klang:'Rute',gibt:{weidenruten:1},setzt:['ruten-sproede'],fund:'Die Ruten knacken beim Schneiden'}))
+   ...[[-116.6,90.9],[-109.5,90.7],[-101.6,95.6]].map(([x,z])=>({ort:'Weiden am Hollbach',aktion:'Glatte Ruten schneiden',x,z,hoehe:2.35,ding:'weideGlatt',danach:'weg',bleibt:true,klang:'Rute',gibt:{weidenruten:1}})),
+   ...[[-113.6,99.4],[-98.6,103]].map(([x,z])=>({ort:'Weiden am Hollbach',aktion:'Graue Ruten schneiden',x,z,hoehe:2.35,ding:'weideGrau',danach:'weg',bleibt:true,klang:'Rute',gibt:{weidenruten:1},setzt:['ruten-sproede'],fund:'Die Ruten knacken beim Schneiden'}))
   ]},
   bringen:{aufgabe:'Bring Jakob Binder die Ruten zur Werkstatt',hinweis:'Geschnitten · Drei Bund Weidenruten',nach:'fertig',ziele:[
    {person:1,rede:[{wenn:{ohne:['ruten-sproede']},zeile:'reifen-6'},{wenn:{schalter:['ruten-sproede']},zeile:'reifen-6b'},'reifen-7',
@@ -93,14 +93,14 @@ const NEBEN={
  }},
  probe:{titel:'Die Wasserprobe',lohn:'Das Messer des Wirts',wenn:{fertig:['sack']},stufen:{
   angebot:{aufgabe:'Sprich mit Apollonia Renz am Ochsen',nach:'stein',ziele:[{person:6,rede:['probe-1','probe-2','probe-3'],nimmt:{mehlprobe:1}}]},
-  stein:{aufgabe:'Besorg den Gewichtsstein von Veltin',hinweis:'Frag ihn, oder sieh dich an seinem Stand um',ziele:[
+  stein:{aufgabe:'Besorg den Gewichtsstein von Veltin',hinweis:'Frag ihn, oder sieh dich an seinem Stand um',brauche:1,ziele:[
    {person:7,wenn:{ohne:['veltin-gewarnt']},rede:['probe-leihen'],gibt:{gewichtsstein:1},setzt:['stein-geliehen'],nach:'wasser'},
    {person:7,wenn:{schalter:['veltin-gewarnt']},rede:['probe-nein'],frei:true},
    {ort:'Veltins Stand',aktion:'Kleinen Stein prüfen',x:-35.45,z:67.1,hoehe:1.4,klang:'Stein',fund:'Eingeschlagene Marke, der Boden ist glatt. Der ist echt.',frei:true},
    {ort:'Veltins Stand',aktion:'Großen Stein prüfen',x:-35.45,z:65.95,hoehe:1.4,ding:'pfundstein',danach:'weg',klang:'Stein',fund:'Unten klebt Wachs. Du steckst den Stein ein.',gibt:{gewichtsstein:1},nach:'wasser'}]},
   wasser:{aufgabe:'Leg den Stein in den Brunnen der Brunnenstraße',hinweis:'Erhalten · Veltins Gewichtsstein',nach:'urteil',ziele:[
    {ort:'Brunnenstraße',aktion:'Stein ins Wasser legen',x:56.58,z:31.14,hoehe:1.96,klang:'Steinwasser',fund:'Blasen steigen aus dem Wachs. Der Stein ist hohl!'}]},
-  urteil:{aufgabe:'Entscheide: zu Veltin oder zu Apollonia?',hinweis:'Der Stein ist hohl',ziele:[
+  urteil:{aufgabe:'Entscheide: zu Veltin oder zu Apollonia?',hinweis:'Der Stein ist hohl',brauche:1,ziele:[
    {person:7,rede:['probe-ertappt'],nimmt:{gewichtsstein:1},wahl:[
     {text:'Zahl allen zurück, dann schweige ich.',rede:['probe-still'],setzt:['veltin-still'],nach:'bericht'},
     {text:'Das erfährt das ganze Dorf.',rede:['probe-laut'],setzt:['veltin-laut'],nach:'bericht'}]},

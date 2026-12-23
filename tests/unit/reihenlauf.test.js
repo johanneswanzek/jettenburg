@@ -34,6 +34,16 @@ test('freie Ziele zählen nicht mit und beenden keine Stufe', () => {
   assert.deepEqual(geplauder(lauf, WIRTIN), ['plausch-fass-schlecht', 'plausch-wirtin']);
 });
 
+test('ungeschnittene Weiden bleiben gemerkt, wo eines von mehreren Zielen genügt, zählt der Buchtext nicht', () => {
+  const lauf = neuerLauf();
+  rede(lauf, JAKOB);
+  for (const k of [1, 2, 4]) erledige(lauf, 'reifen', k);
+  assert.deepEqual(lauf.auftraege.reifen.frueher, { ruten: [1, 2, 4] });
+  assert.deepEqual(liesLauf(lauf), lauf);
+  for (const [stufe, text] of [['stein', 'Besorg den Gewichtsstein von Veltin'], ['urteil', 'Entscheide: zu Veltin oder zu Apollonia?']])
+    assert.equal(aufgabeVon({ ...neuerLauf(), auftraege: { probe: { weg: ['angebot', stufe], erledigt: [] } } }, 'probe'), text);
+});
+
 test('die Antwort bei Veltin entscheidet, ob er später seinen Stein verleiht', () => {
   for (const [antwort, zeile] of [[0, 'probe-leihen'], [1, 'probe-nein']]) {
     const lauf = neuerLauf();

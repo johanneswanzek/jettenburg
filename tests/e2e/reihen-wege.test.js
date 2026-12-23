@@ -14,7 +14,8 @@ after(async () => { await spiel?.schliessen(); });
 const reihen = () => spiel.page.evaluate(() => jettenburg.reihen());
 const enthaelt = (texte, teil) => assert.ok(texte.some(t => t.includes(teil)), '„' + teil + '“ fehlt in: ' + texte.join(' | '));
 async function beginneBei(stufe) {
-  await spiel.speichere(stand(stufe));
+  // Beim Verlassen sichert das Spiel noch einmal. Der gewünschte Stand muss deshalb als letzter geschrieben werden.
+  await spiel.page.evaluate(text => { const schluessel = jettenburg.standSchluessel(); addEventListener('pagehide', () => localStorage.setItem(schluessel, text)); }, stand(stufe));
   await spiel.neuLaden();
   await spiel.betreten();
 }
@@ -59,4 +60,44 @@ test('ein abgebrochenes Gespräch ändert nichts, das Buch wechselt das verfolgt
   assert.equal(lauf.verfolgt, 'reifen');
   assert.equal(ziel, 'Weiden am Hollbach');
   assert.deepEqual(spiel.protokoll.fehler, []);
+});
+
+test('Antworten wählt man mit Tasten oder Zeiger, nie aus Versehen und nie blind', async () => {
+  const { page } = spiel;
+  await beginneBei(3);
+  for (const wer of [AGNES, KONRAD, WIRTIN]) await spiel.fuehreGespraech(wer);
+  const frage = async () => {
+    await spiel.beginneGespraech(VELTIN);
+    await page.evaluate(() => jettenburg.blaettere());
+    assert.equal((await page.evaluate(() => jettenburg.antworten())).length, 2);
+  };
+  await frage();
+  assert.ok(await page.locator('#sub').isVisible(), 'die Frage bleibt neben den Antworten stehen');
+  await page.keyboard.press('e');
+  assert.equal((await page.evaluate(() => jettenburg.antworten())).length, 2, 'E allein wählt nichts');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !jettenburg.zustand().playing);
+  assert.equal((await reihen()).laufende.find(o => o.id === 'sack').stufe, 'haendler', 'Pause entscheidet nichts');
+  await page.evaluate(() => document.getElementById('start').click());
+  await page.waitForFunction(() => jettenburg.zustand().playing);
+  if (await page.evaluate(() => !jettenburg.antworten())) await frage();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('e');
+  assert.match(await page.locator('#sub').textContent(), /Pass auf, was du sagst/);
+  await page.evaluate(() => { jettenburg.blaettere(); jettenburg.ueberspringe(); });
+  assert.ok((await reihen()).lauf.schalter.includes('veltin-gewarnt'));
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});
+
+test('nach dem Ende der alten Kette führt der Wegweiser zu einem laufenden Auftrag', async () => {
+  const lauf = { auftraege: { reifen: { weg: ['angebot', 'ruten'], erledigt: [] } }, schalter: [], dinge: {}, verfolgt: null };
+  const roh = JSON.parse(stand(10));
+  roh.progress.reihen = lauf;
+  await spiel.page.evaluate(text => { const schluessel = jettenburg.standSchluessel(); addEventListener('pagehide', () => localStorage.setItem(schluessel, text)); }, JSON.stringify(roh));
+  await spiel.neuLaden();
+  await spiel.betreten();
+  const { lauf: { verfolgt }, ziel } = await reihen();
+  assert.equal(verfolgt, 'reifen');
+  assert.equal(ziel, 'Weiden am Hollbach');
 });

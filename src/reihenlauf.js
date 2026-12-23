@@ -2,7 +2,7 @@
 // Der Ablauf der Questreihen als reine Funktionen ohne DOM: Bedingungen, offene Ziele, Gespräche, Folgen, Prüfen des Spielstands. Wichtige Namen: neuerLauf, stufeVon, zieleVon, laufende, gespraechFuer, erledige, geplauder, liesLauf.
 // Läuft auch in Node (tests/unit/reihenlauf.test.js). Mehrere Aufträge laufen gleichzeitig, jeder merkt sich seinen eigenen Weg durch die Stufen.
 const laufModul=typeof require==='function'&&typeof module==='object'?require('./reihen.js'):{NEBEN,GEPLAUDER};
-// auftraege {id: {weg: [Stufen], erledigt: [Nummern der Ziele der letzten Stufe]}}, schalter [Namen], dinge {id: Anzahl}, verfolgt: id oder null (die alte Kette).
+// auftraege {id: {weg: [Stufen], erledigt: [Nummern der Ziele der letzten Stufe], frueher: {Stufe: [ihre Nummern], nur wo Ziele offen blieben}}}, schalter [Namen], dinge {id: Anzahl}, verfolgt: id oder null (die alte Kette).
 const neuerLauf=()=>({auftraege:{},schalter:[],dinge:{},verfolgt:null});
 const stufeVon=(lauf,id)=>lauf.auftraege[id]?.weg.at(-1)??null;
 function gilt(lauf,wenn={}){
@@ -50,7 +50,10 @@ function erledige(lauf,id,k,antwort=null){
  for(const [d,n] of Object.entries(nimmt)){const rest=(lauf.dinge[d]||0)-n;if(rest>0)lauf.dinge[d]=rest;else delete lauf.dinge[d]}
  for(const [d,n] of Object.entries(gibt))lauf.dinge[d]=(lauf.dinge[d]||0)+n;
  const naechste=wahl.nach||ziel.nach||(noetig(stufe)>0&&geschafft(stufe,a.erledigt)>=noetig(stufe)?stufe.nach:null);
- if(naechste){a.weg.push(naechste);a.erledigt=[]}
+ if(naechste){
+  if(a.erledigt.length<stufe.ziele.length)(a.frueher??={})[a.weg.at(-1)]=a.erledigt;
+  a.weg.push(naechste);a.erledigt=[]
+ }
  const fertig=naechste==='fertig';
  if(angenommen)lauf.verfolgt=id;
  if(fertig&&lauf.verfolgt===id)lauf.verfolgt=null;
@@ -66,8 +69,9 @@ function liesLauf(roh){
   if(!Object.hasOwn(laufModul.NEBEN,id)||!ding(a)||!Array.isArray(a.weg)||a.weg[0]!=='angebot'||a.weg.length<2||a.weg.length>40)continue;
   const stufen=laufModul.NEBEN[id].stufen,letzte=a.weg.at(-1);
   if(!a.weg.every((s,i)=>typeof s==='string'&&Object.hasOwn(stufen,s)||s==='fertig'&&i===a.weg.length-1))continue;
-  const erledigt=letzte!=='fertig'&&Array.isArray(a.erledigt)?[...new Set(a.erledigt)].filter(k=>Number.isInteger(k)&&k>=0&&k<stufen[letzte].ziele.length):[];
-  lauf.auftraege[id]={weg:a.weg.slice(),erledigt}
+  const nummern=(liste,stufe)=>Array.isArray(liste)?[...new Set(liste)].filter(k=>Number.isInteger(k)&&k>=0&&k<stufen[stufe].ziele.length):[];
+  const frueher=Object.fromEntries(Object.entries(ding(a.frueher)?a.frueher:{}).filter(([s])=>a.weg.includes(s)&&s!=='fertig').map(([s,l])=>[s,nummern(l,s)]));
+  lauf.auftraege[id]={weg:a.weg.slice(),erledigt:letzte==='fertig'?[]:nummern(a.erledigt,letzte),...(Object.keys(frueher).length?{frueher}:{})}
  }
  if(laufende(lauf).includes(roh.verfolgt))lauf.verfolgt=roh.verfolgt;
  return lauf

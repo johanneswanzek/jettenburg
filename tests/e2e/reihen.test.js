@@ -14,7 +14,8 @@ const reihen = () => spiel.page.evaluate(() => jettenburg.reihen());
 const aufgaben = async () => Object.fromEntries((await reihen()).laufende.map(o => [o.id, o.aufgabe]));
 const enthaelt = (texte, teil) => assert.ok(texte.some(t => t.includes(teil)), '„' + teil + '“ fehlt in: ' + texte.join(' | '));
 async function beginneBei(stufe) {
-  await spiel.speichere(stand(stufe));
+  // Beim Verlassen sichert das Spiel noch einmal. Der gewünschte Stand muss deshalb als letzter geschrieben werden.
+  await spiel.page.evaluate(text => { const schluessel = jettenburg.standSchluessel(); addEventListener('pagehide', () => localStorage.setItem(schluessel, text)); }, stand(stufe));
   await spiel.neuLaden();
   await spiel.betreten();
 }
