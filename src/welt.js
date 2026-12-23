@@ -120,7 +120,7 @@ function setzeStimmung(name){
 setzeStimmung(stimmungName);
 const up=V(0,1,0), right=V(1,0,0), Z=V(0,0,1);
 const cube=new T.BoxGeometry(),cyl=new T.CylinderGeometry(1,1,1,12),orb=new T.SphereGeometry(1,12,9),round=new T.SphereGeometry(1,small?6:7,small?4:5),plane=new T.PlaneGeometry(),rock=new T.IcosahedronGeometry(1,0);
-const plain=new T.MeshStandardMaterial({roughness:.9}),metal=new T.MeshStandardMaterial({roughness:.47,metalness:.43}),glass=new T.MeshStandardMaterial({roughness:.28,metalness:.29,emissive:0x160e03});
+const plain=new T.MeshStandardMaterial({roughness:.9}),metal=new T.MeshStandardMaterial({roughness:.47,metalness:.43});
 function surface(name,span,ns=.55){
  let m=new T.MeshStandardMaterial({map:tex(name),normalMap:tex(name+'_n',true),normalScale:new T.Vector2(ns,ns),roughness:.92});
  m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
@@ -160,9 +160,9 @@ function flush(){
  for(let {geo,mat,data,region} of batches.values()){
   let m=new T.InstancedMesh(geo,mat,data.length);
   for(let i=0;i<data.length;i++){m.setMatrixAt(i,data[i][0]);m.setColorAt(i,data[i][1])}
-  m.castShadow=region!=='far'&&region!=='meadow'&&region!=='horizon';m.receiveShadow=true;m.computeBoundingSphere();scene.add(m);
+  m.castShadow=region!=='far'&&region!=='fernkrone'&&region!=='meadow'&&region!=='horizon';m.receiveShadow=true;m.computeBoundingSphere();scene.add(m);
   if(mat.userData.laub)m.customDepthMaterial=laubSchatten;
-  let cutoff=geo.userData.range||({far:205,tree:185,trim:70,stud:112,detail:45}[region])||(region==='meadow'?56:(region==='leaf'?89:0));
+  let cutoff=geo.userData.range||({far:205,tree:185,fernkrone:185,trim:70,stud:112,detail:45}[region])||(region==='meadow'?56:(region==='leaf'?89:0));
   if(cutoff){
    const blocks=new Map();
    for(let entry of data){
@@ -170,7 +170,7 @@ function flush(){
     if(!blocks.has(k))blocks.set(k,{x:u*28+14,z:v*28+14,items:[]});
     blocks.get(k).items.push(entry)
    }
-   rangeObjects.push(m);m.userData.blocks=Array.from(blocks.values());m.userData.r=cutoff
+   rangeObjects.push(m);m.userData.blocks=Array.from(blocks.values());m.userData.r=cutoff;m.userData.ab=region==='fernkrone'?89:0
   }
   if(region==='leaf')leaves.push(m);
  }
@@ -348,7 +348,7 @@ function winds(m,amount){
 // Die Laubkarte zeigt vier Zweige (werkstatt/modelle/zweige.py). Welchen eine Karte trägt und ob er gespiegelt ist, folgt aus ihrem Ort.
 const LAUBWAHL='#include <uv_vertex>\n{float w=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*437.585)*8.;vBlatt=uv;vec2 k=w<4.?uv:vec2(1.-uv.x,uv.y);w=floor(mod(w,4.));vMapUv=(k+vec2(mod(w,2.),floor(w*.5)))*.5;}';
 // Ausschnitt der Laubkarte, für Bild und Schatten derselbe. In der Ferne mitteln die kleineren Stufen die Deckung weg, die Zahl gleicht das aus.
-const LAUBSCHNITT='{vec2 px=vMapUv*1024.,du=dFdx(px),dv=dFdy(px);diffuseColor.a*=1.+.3*.5*log2(max(1.,max(dot(du,du),dot(dv,dv))));diffuseColor.rgb*=mix(.62,1.15,smoothstep(.1,.9,vBlatt.y));}\n#include <alphatest_fragment>';
+const LAUBSCHNITT='{vec2 px=vMapUv*1024.,du=dFdx(px),dv=dFdy(px);diffuseColor.a*=1.+.15*.5*log2(max(1.,max(dot(du,du),dot(dv,dv))));diffuseColor.rgb*=mix(.62,1.15,smoothstep(.1,.9,vBlatt.y));}\n#include <alphatest_fragment>';
 function laubkarte(s){
  s.vertexShader='varying vec2 vBlatt;\n'+s.vertexShader.replace('#include <uv_vertex>',LAUBWAHL);
  s.fragmentShader='varying vec2 vBlatt;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',LAUBSCHNITT)

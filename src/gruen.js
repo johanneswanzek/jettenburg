@@ -6,7 +6,7 @@ function begruenen(){
  // Give each tree its own late summer tint. Preserve the existing branch lighting.
  const trunks=[];
  for(const batch of batches.values()){
-  if(batch.mat===leaf&&batch.region==='leaf'){
+  if(batch.mat===leaf&&(batch.region==='leaf'||batch.region==='fernkrone')){
    for(const [matrix,color] of batch.data){
     const e=matrix.elements;
     const sunlit=sin(e[12]*.48+e[14]*.24)*.5+.5;
@@ -35,13 +35,17 @@ function begruenen(){
    draw(branch,bush,C(tint).multiplyScalar(.56+.48*f/h),x+sin(a)*.24*h,H(x,z)+f*.39,z+cos(a)*.24*h,f*.93,f,1,range(.12,.79),a,range(-.55,.55))
   }
  }
+ // Jeder Stamm würfelt sein Gebüsch aus dem eigenen Ort, jede Wiesenstelle aus ihrer Nummer. Ein neuer Baum verschiebt so sonst nichts.
  for(const [x,z] of trunks){
+  seed=(Math.imul(Math.round(x*100),73856093)^Math.imul(Math.round(z*100),19349663))>>>0;
   for(let n=0;n<(small?2:4);n++){
    const a=rand()*tau,d=range(.69,2.1);
    thicket(x+sin(a)*d,z+cos(a)*d,range(.48,1.14))
   }
  }
  for(let j=0;j<(small?1250:2080);j++){
+  // Gut gemischt, denn aufeinanderfolgende Startwerte gäben bei rand() Muster.
+  let s=Math.imul(j+1,0x9E3779B1);s=Math.imul(s^s>>>16,0x85ebca6b);seed=(s^s>>>13)>>>0;
   const valley=j%4===0;
   let x=valley?range(-158,-79):range(-73,33),z=valley?range(64,124):range(-56,60);
   if(!open(x,z,.12))continue;

@@ -58,7 +58,10 @@ function wiese(){
    vec2 m=vec2(.5,.36666667)+ort/600.;
    float w=texture2D(weg,m).r,frei=(1.-smoothstep(.18,.62,w+(z3-.5)*.3))*step(texture2D(sperre,m).r,.45)*smoothstep(1.3,2.1,vorplatz(ort)+(z3-.5)*.5);
    float feld=wn(ort*.45);
-   float hoch=(.10+.20*feld*feld+.10*z3*feld)*frei*(1.-smoothstep(rand*.72,rand,d));
+   float hoch=(.10+.20*feld*feld+.10*z3*feld)*frei*(1.-smoothstep(rand*.45,rand,d+rand*.35*(z2-.5)*(1.-smoothstep(rand*.8,rand,d))));
+   ${small?'':`// Im flachen Blick decken auch kurze Halme voll. Zum Rand hin verschwindet deshalb Büschel um Büschel, jedes bei seinem eigenen Abstand.
+   // Die sparsame Fassung ist von sich aus licht genug.
+   hoch*=clamp((1.25*(1.-smoothstep(rand*.15,rand*.92,d))-fract(z1*7.31+z3*3.17))*4.,0.,1.);`}
    float phi=z2*6.283;mat2 dreh=mat2(cos(phi),sin(phi),-sin(phi),cos(phi));
    vec3 transformed=position;
    transformed.xz=dreh*transformed.xz*vec2(1.+d*.06);
@@ -71,6 +74,8 @@ function wiese(){
    vec3 ton=wiesenton(ort);
    // Der Fuß ist wärmer als der Boden, sonst kippt Gras im Schatten ins Blaugrüne.
    halm=mix(ton*vec3(.80,.70,.56),ton*mix(vec3(1.35,1.35,1.1),vec3(2.3,1.8,1.4),z1*z1*z1*z1),uv.y)*(.82+.36*z3);
+   // Zum Rand hin nimmt das Gras den Ton des Bodens an. Sonst endet das Feld als sichtbarer Bogen.
+   halm=mix(halm,ton,.9*smoothstep(rand*.3,rand*.9,d));
   `);
   s.fragmentShader='varying vec3 halm;\n'+s.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb=halm;').replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal*=faceDirection;\n#endif')
  };
