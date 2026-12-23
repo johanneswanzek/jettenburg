@@ -27,7 +27,7 @@ test('jeder Ort hat zu jeder Lichtstimmung Musik, jedes Stück hat eine Stelle',
     assert.ok(liste.length > 0, ort + ' ' + zeit);
     for (const n of liste) { assert.ok(n in K.MUSIK, n); benutzt.add(n); }
   }
-  assert.deepEqual([...benutzt].sort(), Object.keys(K.MUSIK).sort());
+  assert.deepEqual([...benutzt, K.MUSIKAUFTAKT, ...K.MUSIKWAHL].sort(), Object.keys(K.MUSIK).sort(), 'jedes Stück steht im Plan, ist der Auftakt oder nur zur Wahl');
   assert.deepEqual(K.musikliste('feld', 'abend'), ['Abend']);
   assert.deepEqual(K.musikliste('feld', 'gewitter'), ['Haerten', 'Morgen'], 'unbekannte Tageszeit gilt als Nachmittag');
 });
@@ -52,6 +52,28 @@ test('beim Wechsel sinkt die Lautstärke nie auf null und springt nie', () => {
     assert.ok(sprung < .03, n + ' springt um ' + sprung + ' bei ' + bilder[i].t);
   }
   assert.deepEqual(bilder.at(-1).anteile, { Kirche: 1 });
+});
+
+test('der Auftakt erklingt einmal vor allem anderen und bleibt bei jedem Ortswechsel, bis er verklungen ist', () => {
+  const m = K.neueMusik('Ruf');
+  const bilder = laufe(m, 0, 60, t => ({ ort: t < 20 ? 'markt' : 'kirche' }));
+  assert.ok(bilder.every(b => b.stueck === 'Ruf'), 'weder die Mindestdauer noch der neue Ort lösen ihn ab');
+  K.musikZuEnde(m, 'Ruf');
+  const danach = laufe(m, 60, 100, () => ({ ort: 'kirche' })).filter(b => b.stueck);
+  assert.equal(danach[0].stueck, 'Kirche', 'nach der Ruhe folgt das Stück des Orts');
+  K.musikZuEnde(m, 'Kirche');
+  assert.ok(laufe(m, 100, 160, () => ({ ort: 'feld' })).every(b => b.stueck !== 'Ruf'), 'er kehrt nicht wieder');
+  // Wer im Menü ein Stück wählt, bekommt es sofort, auch mitten im Auftakt.
+  const n = K.neueMusik('Ruf');
+  laufe(n, 0, 10, () => ({}));
+  assert.equal(laufe(n, 10, 12, () => ({ wahl: 'Laute' })).at(-1).stueck, 'Laute');
+  // Die Sonderstellung endet mit der Wahl: Wer danach den Ruf selbst wählt und auf „auto“ zurückstellt, hört wieder das Stück des Orts.
+  laufe(n, 12, 20, () => ({ wahl: 'Ruf' }));
+  assert.equal(laufe(n, 20, 40, () => ({ ort: 'kirche' })).at(-1).stueck, 'Kirche');
+  // Mit fester Wahl betreten: Der Auftakt entfällt und wird nicht nachgeholt.
+  const o = K.neueMusik('Ruf');
+  laufe(o, 0, 5, () => ({ wahl: 'Laute' }));
+  assert.ok(laufe(o, 5, 40, () => ({})).every(b => b.stueck !== 'Ruf'));
 });
 
 test('kein Wechsel mitten im Gespräch und nie mehr als zwei Stücke zugleich', () => {

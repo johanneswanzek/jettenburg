@@ -520,10 +520,10 @@ function pause({klang}={}){
 }
 function openDialog(id){
  let d=$(id);if(d.open)return;
- if(id==='atlas'||id==='tagebuch'||id==='tasche'){if(direct)return;pause({klang:id==='atlas'?'Karte':id==='tasche'?'Aufheben':'Blatt'});$('menu').hidden=true;if(id==='atlas')plot()}
+ if(id==='atlas'||id==='tagebuch'||id==='tasche'){if(direct)return;pause({klang:id==='atlas'?'Karte':'Blatt'});$('menu').hidden=true;if(id==='atlas')plot()}
  resize();d.showModal()
 }
-function closeDialog(d){d.close();if(d.id==='atlas'||d.id==='tagebuch'||d.id==='tasche'){play();klangAn(d.id==='tasche'?'Ablegen':'Blatt')}}
+function closeDialog(d){d.close();if(d.id==='atlas'||d.id==='tagebuch'||d.id==='tasche'){play();klangAn('Blatt')}}
 const tipps=()=>hint(mobile?'Links gehen · rechts umsehen':'W A S D  gehen   ·   Maus  umsehen   ·   M  Karte   ·   Esc  Pause',6);
 $('start').onclick=()=>{
  const first=!started;
