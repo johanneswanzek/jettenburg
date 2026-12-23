@@ -4,7 +4,7 @@
 import {T,cos,sin,small} from './welt.js';
 import {decode} from './details.js';
 import {hide,wool} from './leben.js';
-import {hautlicht} from './figurstoff.js';
+import {hautlichtTeil} from './figurstoff.js';
 import {SAUM_GRENZE} from './saum.js';
 // Reihenfolge der Farbfächer im Shader. `art`: 0 Wolle, 1 Leinen, 2 Leder, 3 Haut, 4 Metall.
 const FAECHER={hemd:1,aermel:0,mieder:0,rock:0,schuerze:1,guertel:2,beine:0,schuhe:2,wams:0,knoepfe:4,kittel:0,schaube:0,gugel:0,brusttuch:1,haende:3,kopftuch:1,talar:0};
@@ -150,7 +150,7 @@ function trachtstoff(art,teile,farben,haut){
   // Auf der Innenseite liegt kaum Sonne, dort wäre der Schatten nur körnig.
   if(!gl_FrontFacing){reflectedLight.directDiffuse*=.22;reflectedLight.indirectDiffuse*=.62;}
   reflectedLight.indirectDiffuse*=mix(.45,1.,dunkel)*(1.+.8*step(art,1.5)*pow(1.-saturate(dot(normal,geometryViewDir)),3.));`);
-  hautlicht(s,'(step(2.5,farbfach.w)*step(farbfach.w,3.5))')
+  hautlichtTeil(s,'(step(2.5,farbfach.w)*step(farbfach.w,3.5))')
  };
  return m
 }

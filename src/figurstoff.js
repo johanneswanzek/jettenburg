@@ -10,7 +10,10 @@ const STREULICHT=(teil=>{
  reflectedLight.directDiffuse+=directLight.color*max(vec3(0.),(dot(geometryNormal,directLight.direction)+weit)/((1.+weit)*(1.+weit)))*BRDF_Lambert(material.diffuseColor);`)
 })(T.ShaderChunk.lights_physical_pars_fragment);
 // `anteil` ist ein Ausdruck im Shader: wie viel Haut an dieser Stelle liegt.
-function hautlicht(s,anteil='1.'){s.fragmentShader=s.fragmentShader.replace('#include <lights_physical_pars_fragment>',STREULICHT.replace('HAUTTEIL',anteil))}
+// `anteil`: GLSL-Ausdruck, wie viel eines Bildpunkts Haut ist.
+function hautlichtTeil(s,anteil){s.fragmentShader=s.fragmentShader.replace('#include <lights_physical_pars_fragment>',STREULICHT.replace('HAUTTEIL',anteil))}
+// Eigene Funktion, weil three.js an `onBeforeCompile` als zweites Argument den Renderer übergibt.
+function hautlicht(s){hautlichtTeil(s,'1.')}
 // Cloth caps use a rolled lower edge and an asymmetric, creased crown.
 function kopfputz(profile,kind=1){
  const g=new T.LatheGeometry(new T.SplineCurve(profile.map(([r,y])=>new T.Vector2(r,y))).getPoints(profile.length*2),small?36:48);
@@ -55,4 +58,4 @@ const standflecken=(()=>{
   anzahl:()=>mesh?mesh.count:0
  }
 })();
-export {BARETT,KREMPE,hautlicht,kopfputz,standflecken};
+export {BARETT,KREMPE,hautlicht,hautlichtTeil,kopfputz,standflecken};
