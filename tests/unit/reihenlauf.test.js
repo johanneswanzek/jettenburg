@@ -68,6 +68,12 @@ test('Veits Wagen steht erst zur Wahl, wenn Veit davon erzählt hat, die Nummern
   assert.deepEqual(nummern(lauf), [0, 1, 2]);
 });
 
+test('Veit spricht von seiner Schuld nur, wenn er sie vorher gestanden hat', () => {
+  const nach = schalter => geplauder(liesLauf({ auftraege: { stein: { weg: ['angebot', 'fertig'], erledigt: [] } }, schalter, dinge: {}, verfolgt: null }), 4) || [];
+  assert.deepEqual(nach(['schuld-utz', 'veit-gestanden']), ['plausch-veit-schuld']);
+  assert.ok(!nach(['schuld-utz']).includes('plausch-veit-schuld'));
+});
+
 test('der verfolgte Auftrag geht im Gespräch vor', () => {
   const lauf = liesLauf({ auftraege: { sack: { weg: ['angebot', 'fragen'], erledigt: [] }, probe: { weg: ['angebot', 'bericht'], erledigt: [] } }, schalter: ['veltin-still'], dinge: {}, verfolgt: 'probe' });
   assert.equal(gespraechFuer(lauf, WIRTIN).id, 'probe');

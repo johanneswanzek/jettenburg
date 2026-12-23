@@ -71,6 +71,8 @@ test('Klauen und Stein laufen zugleich, gelbe Blüten und die Aussage gegen den 
   const { dinge } = await spiel.page.evaluate(() => jettenburg.tasche());
   assert.deepEqual([dinge.heller, dinge.wolle, dinge.kraut, dinge.sud, dinge.grenzstein], [5, 1, undefined, undefined, undefined], 'Lohn in der Tasche, Mitgebrachtes abgegeben');
   enthaelt(await spiel.fuehreGespraech(UTZ), 'den ich nie angerührt hab');
-  enthaelt(await spiel.fuehreGespraech(VEIT), 'Ich schlaf nicht mehr gut');
+  // Wer Veit nie gefragt hat, erfährt auch im Geplauder nichts von seiner Schuld.
+  const veit = await spiel.fuehreGespraech(VEIT);
+  assert.ok(veit.length && !veit.some(t => t.includes('zahlt der Schäfer für mich')), veit.join(' | '));
   assert.deepEqual(spiel.protokoll.fehler, []);
 });

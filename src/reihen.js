@@ -315,7 +315,7 @@ const NEBEN={
 };
 // Was jemand sagt, wenn er gerade nichts will. Der erste passende Eintrag gilt, bei mehreren Zeilen im Wechsel. Personen 0 bis 5 ohne Treffer plaudern wie bisher.
 const GEPLAUDER=[
- {person:4,wenn:{schalter:['schuld-utz'],fertig:['stein']},zeilen:['plausch-veit-schuld']},
+ {person:4,wenn:{schalter:['schuld-utz','veit-gestanden'],fertig:['stein']},zeilen:['plausch-veit-schuld']},
  {person:4,wenn:{schalter:['schuld-veit'],fertig:['stein']},zeilen:['plausch-veit-umtrunk']},
  {person:9,wenn:{schalter:['schuld-utz']},zeilen:['plausch-utz-schuld']},
  {person:9,wenn:{fertig:['klauen'],schalter:['riemen-verschwiegen'],ohne:['sud-scharf']},zeilen:['plausch-utz-gut','plausch-utz-riemen']},
