@@ -1,5 +1,5 @@
 'use strict';
-// Köpfe, Haare, Bärte, Gesichtsformen. Wichtige Namen: besetzeKopf.
+// Köpfe, Haare, Bärte, Gesichtsformen, für Agnes eine eigene Haube. Wichtige Namen: besetzeKopf.
 // MakeHuman hm08 head models. Preserve the texture seams and attach the eye and hair meshes separately.
 const portr=DatenPortrait();
 function DatenPortrait(){
@@ -234,62 +234,114 @@ function schlaefen(hair,i){
  const tuft=piece(hair,g,mat,0,0,0);
  tuft.castShadow=false;tuft.renderOrder=1
 }
+// Agnes trägt ein eigenes Kopftuch: vorn einmal umgeschlagen, an der Schläfe in eine Falte gelegt, das Volumen zur linken Seite.
+// Maße in Millimetern im Raum des Kopfes, `width` steckt schon darin. Winkel a läuft von der Stirn (0) Richtung +x.
+function baeckerhaube(head){
+ const per=small?2:3,rows=2+9*per,step=T.MathUtils.smoothstep;
+ // Monotone Kubik durch Stützwerte im Abstand 1. `flat` legt den Stoff am Scheitel waagrecht auf.
+ function curve(v,flat){
+  const d=v.slice(1).map((y,k)=>y-v[k]),n=d.length;
+  const m=v.map((y,k)=>!k?d[0]:k===n?(flat?0:d[n-1]):d[k-1]*d[k]>0?2*d[k-1]*d[k]/(d[k-1]+d[k]):0);
+  return p=>{
+   const k=Math.min(n-1,Math.floor(p)),u=p-k;
+   return v[k]+u*(m[k]+u*(3*d[k]-2*m[k]-m[k+1]+u*(m[k]+m[k+1]-2*d[k])))
+  }
+ }
+ const frontY=curve([56,62,74,84,91,99,118,145,162,170],true),frontR=curve([126,133,133,127,124,126,114,87,52,0]);
+ const sideY=curve([-41,-30,-12,14,24,34,78,119,152,170],true),sideR=curve([119,122,124,123,124,127,121,102,67,0]);
+ const napeR=curve([119,120,121,123,123,123,115,89,47,0]),shift=curve([0,0,0,0,0,0,5,15,10,0]);
+ // Spalten je Viertel von hinten links bis hinten rechts, auf der Faltenseite dichter. [Winkel ohne Falte, mit Falte, Abstand, Helligkeit]
+ // Die Quetschfalte bekommt acht eigene: vor, unter sich zurück und wieder vor. Je Zeile Weg, Abstand und Helligkeit.
+ const cols=[],pleat=-pi/4,lap=[[4,3.8,1],[9,4,1],[10.5,3.2,.9],[9.5,2.2,.35],[4,1.8,.3],[-1.5,1.3,.3],[-2.4,.5,.3],[0,0,.3]];
+ (small?[9,14,9,8]:[18,34,20,16]).forEach((n,q)=>{
+  for(let k=0;k<n;k++){
+   const a=(q-2+k/n)*pi/2,b=a-pleat;
+   cols.push([a,a,b>0?0:3.6*Math.exp(b*8),b>0?1-.8*Math.exp(-((b/.17)**2)):1]);
+   if(b===0)lap.forEach(([way,lift,tone],m)=>cols.push([a+(m+1)/9*pi/2/n,a+way*.008,lift,tone]))
+  }
+ });
+ cols.push([pi,pi,0,1]);
+ const pos=[],shades=[],uv=[],hem=[],around=[],idx=[],line=cols.length;
+ for(let j=0;j<=rows;j++){
+  const p=Math.max(0,j-2)/per,hold=1-step(p,4,7),apart=1-step(p,5.5,7),loose=1-step(p,3,6);
+  for(const [flat,laid,lift,tone] of cols){
+   const a=flat+(laid-flat)*hold,c=cos(a),front=smoothHat(c);
+   // Fünf flache Mulden vom Umschlag zum Scheitel.
+   let dent=0;
+   const t=clamp((p-4)/4,0,1);
+   [4,6.6,8,5.3,2.6].forEach((deep,k)=>{
+    const from=-1.25+.1*k,way=(a-from-(-1.5+.675*k-from)*t)*sideR(p);
+    dent+=deep*sin(pi*t)*Math.exp(-((way/9.6)**2))
+   });
+   // Von Hand gelegt: Der Rand liegt nicht überall gleich hoch und vorn nicht überall gleich dicht an. Seitlich und hinten
+   // bleibt er außen am Nackentuch.
+   const r=lift*apart-dent+front*loose*2.4*sin(4*a-.6)-(j<2?laid===flat?1+2*front:1:0);
+   const y=sideY(p)+(frontY(p)-sideY(p))*front+loose*(1.5+4*cos(3*a-.5)+2.5*cos(5*a-.4))+3*sin(4*a+.5)*Math.exp(-(((p-4)/1.3)**2))-.7*lift*apart+(j?0:8);
+   pos.push(((sideR(p)+r)*sin(a)+shift(p)*Math.max(0,sin(a)))*.001,y*.001,(((c<0?napeR:frontR)(p)+r)*c-15)*.001);
+   const s=(1+(tone-1)*hold)*(1-.06*dent)*(1-.3*Math.exp(-(((p-4)*1.7)**2)))*(j<2?.55:1);
+   shades.push(s,s*(.94+.06*s),s*(.86+.14*s))
+  }
+ }
+ // Stoffwege in Metern: `saum` ab der Unterkante nach oben, `laenge` um den Kopf, dort mit ganzer Zahl von Strichen.
+ const last=line-1,way=(a,b)=>V().fromArray(pos,a*3).distanceTo(V().fromArray(pos,b*3)),length=[0];
+ for(let k=1;k<line;k++)length.push(length[k-1]+way((2+per)*line+k,(2+per)*line+k-1));
+ const whole=Math.round(length[last]/.014)*.014;
+ for(let j=0;j<=rows;j++)for(let k=0;k<line;k++){
+  const at=j*line+k;
+  hem.push(j<2?[-.011,-.003][j]:j===2?0:hem[at-line]+way(at,at-line));
+  around.push(length[k]/length[last]*whole);
+  // Rundum genau drei Wiederholungen, sonst springt das Gewebe an der hinteren Naht.
+  uv.push(length[k]/length[last]*3,hem[at]*4);
+  if(j&&k)idx.push(at-line-1,at-line,at,at-line-1,at,at-1)
+ }
+ const geo=new T.BufferGeometry();
+ for(const [key,data,size] of [['position',pos,3],['uv',uv,2],['color',shades,3],['saum',hem,1],['laenge',around,1]])geo.setAttribute(key,new T.Float32BufferAttribute(data,size));
+ geo.setIndex(idx);geo.computeVertexNormals();
+ const normal=geo.attributes.normal;
+ for(let j=0;j<=rows;j++){
+  const a=j*line,b=a+last,m=V().fromBufferAttribute(normal,a).add(V().fromBufferAttribute(normal,b)).normalize();
+  if(j===rows)for(let k=0;k<line;k++)normal.setXYZ(a+k,0,1,0);
+  else for(const k of [a,b])normal.setXYZ(k,m.x,m.y,m.z)
+ }
+ // Leinwandbindung mit ungleich dicken Fäden, dicke Fäden sind heller und glatter.
+ let seed=262;
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const warp=Array.from({length:256},random),weft=Array.from({length:256},random),rough=new Uint8ClampedArray(512*512*4);
+ const paint=(g,fill)=>{const image=g.createImageData(512,512);fill(image.data);g.putImageData(image,0,0)};
+ const map=canvas(512,512,g=>paint(g,data=>{
+  for(let y=0;y<512;y++)for(let x=0;x<512;x++){
+   const u=x>>1,v=y>>1,over=(u+v)%2,at=(y*512+x)*4;
+   const thread=clamp(.5+.62*((over?warp[u]:weft[v])-.5)+(over?.09:-.09)+.12*(random()-.5)+.05*sin(x/512*tau*2+2*sin(y/512*tau)),0,1);
+   data.set([188+50*thread,177+50*thread,151+50*thread,255],at);
+   rough.fill(255*(.94-.2*thread),at,at+4);rough[at+3]=255
+  }
+ }));
+ const roughnessMap=canvas(512,512,g=>paint(g,data=>data.set(rough)));
+ map.colorSpace=T.SRGBColorSpace;
+ for(const m of [map,roughnessMap]){m.wrapS=m.wrapT=T.RepeatWrapping;m.anisotropy=small?2:6}
+ const mat=new T.MeshStandardMaterial({map,roughnessMap,normalMap:linen,normalScale:new T.Vector2(.41,.41),color:new T.Color(1,.95,.84),vertexColors:true,side:T.DoubleSide});
+ // Webstreifen 9 bis 16 mm über dem Saum, darüber eine Linie mit 8 mm Strich und 6 mm Lücke. In der Karte käme er am Scheitel wieder.
+ mat.customProgramCacheKey=()=>'baeckerhaube';
+ mat.onBeforeCompile=s=>{
+  s.uniforms.webfarbe={value:C(0x7a3b26)};
+  s.vertexShader='attribute float saum,laenge;varying vec2 stoffweg;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n stoffweg=vec2(laenge,saum)*1000.;');
+  s.fragmentShader='uniform vec3 webfarbe;varying vec2 stoffweg;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  vec2 weich=max(fwidth(stoffweg),.01)*.5;
+  vec3 mitte=vec3(abs(stoffweg.y-12.5),abs(stoffweg.y-20.),abs(mod(stoffweg.x,14.)-7.)),halb=vec3(3.5,1.,4.),rand=weich.yyx;
+  vec3 web=1.-smoothstep(halb-rand,halb+rand,mitte);
+  float strich=web.y*web.z*(1.-smoothstep(1.,1.5,weich.y));
+  // Der Fadenwechsel der Karte bleibt sichtbar, 1.7 gleicht ihre mittlere Helligkeit aus.
+  diffuseColor.rgb=mix(diffuseColor.rgb,webfarbe*vColor.rgb*sampledDiffuseColor.g*1.7,max(web.x,strich));`)
+ };
+ piece(head,geo,mat,0,0,0).name='baeckerhaube'
+}
 function besetzeKopf(head,i,man,width,eyes,brows){
  const {heads,shapes,maps}=portr;
  const albedo=maps['kopf'+i];
  const faceMat=new T.MeshStandardMaterial({map:albedo,roughness:.72,bumpMap:albedo,bumpScale:.000092,vertexColors:true,color:[0xffeadb,0xf5dfcc,0xffebdb,0xffe6d9,0xeccdb6,0xffe7db][i]});
  const height=[1,.98,1.017,.972,1.025,1.031][i];
- faceMat.customProgramCacheKey=()=>man?'faceBeard'+i:'faceSkin';faceMat.onBeforeCompile=shader=>{
-  shader.vertexShader='varying vec3 skinPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n skinPoint=position;');
-  shader.fragmentShader=`
-  varying vec3 skinPoint;
-  float skinHash(vec2 q){
-    vec3 v=fract(q.xyx*vec3(.1031,.1030,.0973));
-    v+=dot(v,v.yzx+33.33);
-    return fract((v.x+v.y)*v.z);
-  }
-  float skinNoise(vec2 q){
-    vec2 p=floor(q),f=fract(q);
-    f=f*f*(3.-2.*f);
-    return mix(mix(skinHash(p),skinHash(p+vec2(1.,0.)),f.x),
-               mix(skinHash(p+vec2(0.,1.)),skinHash(p+1.),f.x),f.y);
-  }
-  `+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-  // Rest coordinates keep freckles and whiskers anchored during speech.
-  vec3 xy=skinPoint*1000.;
-  float u=abs(xy.x),down=-xy.y;
-  vec2 skinUV=vec2(xy.x*(1.46-.005*xy.z),down-.16*xy.z);
-  float footprint=length(fwidth(skinUV));
-  float detail=1.-smoothstep(.65,2.4,footprint);
-  float pore=(skinNoise(skinUV*1.14)-.5)*detail;
-  float cloud=skinNoise(skinUV*.115)-.5;
-  float mottle=skinNoise(skinUV*.43)-.5;
-  float cheek=1.-smoothstep(3.,31.,length(vec2(u-39.,down-29.)));
-  float nose=1.-smoothstep(4.,20.,length(vec2(xy.x,down-37.)));
-  float flush=(.72*cheek+nose)*smoothstep(38.,80.,xy.z);
-  float underEye=1.-smoothstep(1.,14.,length(vec2(.73*(u-34.),down-12.)));
-  float freckle=smoothstep(.316,.478,mottle+.16*cloud)*flush;
-  diffuseColor.rgb*=vec3(1.+.069*flush+.064*cloud,1.-.048*flush,1.-.032*flush-.029*cloud)
-     *(1.+.073*pore+.054*mottle+.047*cloud-.115*freckle)
-     *(1.-.079*underEye*smoothstep(42.,71.,xy.z));
-  float socketLight=1.-smoothstep(3.,16.,length(vec2(.67*(u-32.),down+1.)));
-  totalEmissiveRadiance+=vec3(.012,.006,.004)*socketLight*smoothstep(56.,74.,xy.z);
-  ${man?`
-   float line=84.-.74*u+5.*sin(.149*u)+2.*sin(.215*xy.x)+cloud*6.;
-   float chin=smoothstep(line-4.,line+21.,down)*smoothstep(5.,40.,xy.z)
-       *max(smoothstep(68.,88.,down),smoothstep(16.,33.,u));
-   float lip=down-.31*u;
-   float whisker=smoothstep(46.,53.,lip)*(1.-smoothstep(55.,61.,lip))
-      *(1.-smoothstep(20.,32.,u))*smoothstep(59.,78.,xy.z)*(.71+.29*smoothstep(0.,4.,u));
-   float beard=max(chin,whisker);
-   float comb=skinNoise(vec2((u+down*(.18-whisker))*.78,down*.19))-.5;
-   vec3 tint=${i===2?'vec3(.095,.071,.052)':'vec3(.043,.024,.016)'};
-   tint*=1.+.56*comb+.29*cloud;
-   float coverage=${i===4?'.32+.19*mottle+.26*pore':'.86+.13*comb+.09*mottle'};
-   diffuseColor.rgb=mix(diffuseColor.rgb,tint,beard*coverage);
-  `:''}
-  `)
- };
+ faceMat.customProgramCacheKey=()=>man?'faceBeard'+i:'faceSkin';
+ faceMat.onBeforeCompile=s=>gesichtshaut(s,man?'1.':'',i===2?'vec3(.095,.071,.052)':undefined,i===4?'.32+.19*mottle+.26*pore':undefined);
  const face=piece(head,heads[i],faceMat,0,0,0,width,height,1);
  if(man&&i!==4)bart(face,i);
  // The central lip seam in the shared hm08 topology anchors a small upper dental arch.
@@ -311,11 +363,13 @@ function besetzeKopf(head,i,man,width,eyes,brows){
  joinTrim(teeth);teeth.visible=false;
  const gaze={value:new T.Vector2()},iris={value:C([0x718165,0x577486,0x744c32,0x704e38,0x77865a,0x668396][i])};
  const cornea=new T.MeshStandardMaterial({roughness:.38});
+ // Lichtsaum: x und y in mm ab der Augenmitte, z ist das Gewicht. Beide Augen teilen die Werte.
+ const reflex={value:new T.Vector3()},himmelFarbe={value:hemi.color};
  cornea.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{gaze,iris});
+  Object.assign(s.uniforms,{gaze,iris,reflex,himmelFarbe});
   s.vertexShader='varying vec2 eyeXY;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n eyeXY=position.xy*1000.;');
-  s.fragmentShader='varying vec2 eyeXY;uniform vec2 gaze;uniform vec3 iris;\n'+s.fragmentShader.replace('#include <map_fragment>',`
-    vec2 p=eyeXY-vec2(sign(eyeXY.x)*31.9,.45)-gaze;
+  s.fragmentShader='varying vec2 eyeXY;uniform vec2 gaze;uniform vec3 iris,reflex,himmelFarbe;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+    vec2 q=eyeXY-vec2(sign(eyeXY.x)*31.9,.45),p=q-gaze;
     float r=length(p),angle=atan(p.y,p.x+.0001);
     float aa=clamp(fwidth(r)*.72,.38,1.66);
     float ring=.54+(.081*sin(23.*angle+1.6*r)+.073*sin(39.*angle-r))*(1.-smoothstep(.35,1.,aa));
@@ -325,14 +379,31 @@ function besetzeKopf(head,i,man,width,eyes,brows){
     vec3 white=mix(vec3(.46,.416,.387),vec3(.27,.16,.135),corner);
     diffuseColor.rgb=mix(hue,white,smoothstep(6.23-aa,6.23+aa,r));
     diffuseColor.rgb*=1.-.52*smoothstep(-2.,4.5,eyeXY.y);
-    totalEmissiveRadiance+=vec3(.52,.49,.45)*(1.-smoothstep(.16,1.12+.32*aa,length(p-vec2(-1.9,1.55))));
-    totalEmissiveRadiance+=vec3(.038,.054,.072)*exp(-.26*dot(p+vec2(-1.,2.8),p+vec2(-1.,2.8)));
+    // Himmel in der feuchten Hornhaut: ortsfest zum Auge, oben vom Lid beschnitten, ab 2 Irispixeln abwärts aus.
+    float saum=length((q-reflex.xy)/vec2(1.3,.72)),weich=max(fwidth(saum),.25);
+    totalEmissiveRadiance+=himmelFarbe*.42*reflex.z*(1.-smoothstep(1.-weich,1.+weich,saum))
+      *(1.-smoothstep(3.1,4.6,q.y))*smoothstep(2.,4.,12.46/max(fwidth(eyeXY.x),.001));
   `)
  };
  const eyeballs=piece(head,shapes.auge,cornea,0,0,.001,width,height,1);eyes.push(eyeballs);
  eyeballs.userData.animated=true;eyeballs.castShadow=false;
- const look=V(0,0,0);
- eyeballs.onBeforeRender=()=>{
+ const look=V(0,0,0),blick=V(0,0,0),auge=V(0,0,0),drehung=new T.Quaternion();
+ const messung=eyeballs.userData.augenlicht={reflex:reflex.value,gaze:gaze.value,abstand:0};
+ shapes.auge.boundingBox||shapes.auge.computeBoundingBox();
+ const augeZ=.001+shapes.auge.boundingBox.max.z;
+ // Aus der aktuellen Pose, ohne Gedächtnis. Der Kopfraum ist ungestaucht, das blinzelnde Auge wird nie invertiert.
+ const spiegle=camera=>{
+  auge.set(0,.00045*height,augeZ).applyMatrix4(head.matrixWorld);
+  const abstand=messung.abstand=blick.setFromMatrixPosition(camera.matrixWorld).distanceTo(auge);
+  if(!(abstand<3)){reflex.value.set(0,0,0);return}
+  head.getWorldQuaternion(drehung);
+  head.worldToLocal(blick);blick.y-=.00045*height;blick.z-=augeZ;blick.normalize();
+  const himmel=himmelImAuge(auge.copy(blick).applyQuaternion(drehung).toArray(),sonneVersatz);
+  const r=augenReflex(blick.toArray(),himmel&&auge.fromArray(himmel).applyQuaternion(drehung.invert()).toArray(),eyeballs.scale.y/height,abstand);
+  reflex.value.set(r.x,r.y,r.gewicht)
+ };
+ eyeballs.onBeforeRender=(_renderer,_scene,camera)=>{
+  spiegle(camera);
   const focus=film?.v?.face===face;
   const partner=head.userData.partner;
   if(partner)partner.getWorldPosition(look);
@@ -403,7 +474,8 @@ function besetzeKopf(head,i,man,width,eyes,brows){
   const tie=garment(head,stitched(i),[[.056,.095],[.061,.099],[.076,.098],[.078,.092]],1.148,.001);
   tie.position.z=-.013;tie.rotation.x=.13
  }
- if(!man&&i!==5){
+ if(i===0)baeckerhaube(head);
+ else if(!man&&i!==5){
   const hood=new T.SphereGeometry(1,48,23,0,tau,0,pi/2),v=hood.attributes.position,hem=[];
   for(let k=0;k<v.count;k++){
    let x=v.getX(k),z=v.getZ(k),y=v.getY(k),a=Math.atan2(x,z);

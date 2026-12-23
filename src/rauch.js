@@ -1,5 +1,5 @@
 'use strict';
-// Rauchfahnen über den Dächern: Bahn eines Partikels als reine Funktion (auch im Unit-Test geladen), Darstellung aller Quellen in einem Stapel. atmosphere() baut sie, paint() richtet sie nach cull() aus. Die sparsame Fassung bleibt ohne Rauch. Wichtige Namen: rauchProbe, baueRauch, richteRauch.
+// Rauchfahnen über den Dächern: Bahn eines Partikels als reine Funktion (auch im Unit-Test geladen), Darstellung aller Quellen in einem Stapel. atmosphere() baut sie, paint() richtet sie nach cull() aus. Die sparsame Fassung zeigt höchstens sechs Fahnen. Wichtige Namen: rauchProbe, baueRauch, richteRauch.
 // Rauchfahnen über den Dächern. rauchProbe() ist reine Rechnung ohne DOM und three.js: tests/unit/rauch.test.js lädt dieselbe Datei in Node.
 // Ein Partikel lebt 8 s. Aus Quelle, Alter und Zeit folgt alles, nichts wird über Bilder hinweg aufsummiert.
 const RAUCH_DAUER=8,RAUCH_JE_QUELLE=16,RAUCH_TAKT=RAUCH_DAUER/RAUCH_JE_QUELLE;
@@ -79,15 +79,15 @@ function rauchStoff(){
   // Unten reicht er von Partikel zu Partikel durch, sonst zerfiele der Faden in Perlen.
   float kern=1.-smoothstep(.1,1.,length((fleck+.08*zurSonne)*vec2(1.,mix(.15,.8,smoothstep(1.,5.,rauchTeil.z)))));
   diffuseColor.rgb*=mix(1.08,.5,kern);
-  diffuseColor.a*=maske*rauchTeil.x*smoothstep(-.02,.1,ueberRohr);`)
+  diffuseColor.a*=1.5*maske*rauchTeil.x*smoothstep(-.02,.1,ueberRohr);`)
  };
  stoff.customProgramCacheKey=()=>'rauch';
  return stoff
 }
-// quellen: [{id,x,y,z}] mit der Mündung in Weltkoordinaten. Die sparsame Fassung merkt sich nur die Quellen.
+// quellen: [{id,x,y,z}] mit der Mündung in Weltkoordinaten.
 function baueRauch(quellen){
  rauch={quellen,netz:null,anzahl:0};
- if(small||!quellen.length)return;
+ if(!quellen.length)return;
  const n=quellen.length*RAUCH_JE_QUELLE,form=new T.PlaneGeometry();
  const wert=new T.InstancedBufferAttribute(new Float32Array(n*4),4).setUsage(T.DynamicDrawUsage);
  form.setAttribute('rauchWert',wert);
@@ -103,9 +103,11 @@ function richteRauch(){
  if(!rauch?.netz)return;
  const {quellen,netz,wert,teile,reihe,huelle,lage,weiter,blick,hoch,quer}=rauch,zeit=still.matches?0:sceneTime;
  reihe.length=0;huelle.makeEmpty();
- if(!qualityLevel){
+ // Handys rechnen nur die sechs nächsten Fahnen. Bei Qualität „niedrig“ bleibt der Himmel frei.
+ if($('quality').value!=='low'){
+  const grenze=small&&quellen.length>6?quellen.map(q=>cam.position.distanceTo(q)).sort((a,b)=>a-b)[6]:1e9;
   quellen.forEach((q,i)=>{
-   const sicht=1-rauchStufe(30,38,cam.position.distanceTo(q));
+   const weg=cam.position.distanceTo(q),sicht=(1-rauchStufe(70,95,weg))*(1-rauchStufe(grenze-6,grenze,weg));
    if(!sicht)return;
    const uhr=zeit+rauchPhase(q.id)*RAUCH_DAUER;
    for(let k=0;k<RAUCH_JE_QUELLE;k++){

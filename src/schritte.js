@@ -110,11 +110,11 @@ function schnitt(typ){
    v.setXYZ(i,v.getX(i)*(1-.18*k*k),v.getY(i)-.023*k,v.getZ(i)*(1-.26*k))
   }
   if(typ==='leinen'){
-   // Remove the hidden middle of the old trousers under the skirt.
+   // Unter dem Rock bis knapp unter den Bund weglassen, sonst sticht der Körper im Gang durch den Stoff.
    const faces=g.index.array,kept=[];
    for(let j=0;j<faces.length;j+=3){
     const y=v.getY(faces[j]);
-    if(y<.184||y>.81||Math.abs(v.getX(faces[j]))>.262)kept.push(faces[j],faces[j+1],faces[j+2])
+    if(y<.184||y>1.03||Math.abs(v.getX(faces[j]))>.262)kept.push(faces[j],faces[j+1],faces[j+2])
    }
    g.setIndex(kept)
   }
@@ -126,7 +126,7 @@ function schnitt(typ){
 function anziehen(o,id,man,extra){
  const typ=gewand(o,id,man,extra);o.gewand=typ;
  const {map,normalMap,roughnessMap,nah,fern,data}=schnitt(typ);
- const pigment=[0x934126,0x375469,0x77412c,0x486042,0x7d4833,0x404a73,0x86672f,0x72334a];
+ const pigment=[0x7c4030,0x3b5060,0x6e4433,0x4b5b43,0x71503c,0x43496a,0x80683f,0x683a47];
  const ink=C(pigment[extra?(id*3+2)%8:id]);
  const mat=new T.MeshStandardMaterial({map,normalMap,roughnessMap,roughness:.98,side:T.DoubleSide});
  mat.normalScale.set(.82,-.82);
@@ -140,12 +140,13 @@ function anziehen(o,id,man,extra){
   float mask=1.-smoothstep(.19,.27,abs(cut.x))*smoothstep(.67,.84,cut.y)*(1.-smoothstep(1.17,1.28,cut.y));
   float dye=smoothstep(.21,.50,max(c.r-c.g,max(c.b-c.g,c.g-c.r))/(lum+.014))*mask;
   dye*=${man?'smoothstep(.455,.56,cut.y)':'smoothstep(.26,.35,cut.y)'};
-  ${typ==='leinen'?'dye=.69*smoothstep(.94,1.18,cut.y)*(1.-smoothstep(.15,.20,abs(cut.x)));':typ==='kaufmann'?'dye=max(dye,.79*(1.-smoothstep(.88,.94,cut.y)));c*=vec3(.72,.67,.58);':typ==='wirt'?'dye=max(dye,.74*smoothstep(.46,.69,cut.y)*(1.-smoothstep(.18,.28,abs(cut.x))));c=mix(c,vec3(lum),.37);':''}
+  ${typ==='leinen'?'c*=mix(vec3(.50,.33,.21),vec3(1.),smoothstep(.20,.26,cut.y));dye=.69*smoothstep(.94,1.18,cut.y)*(1.-smoothstep(.15,.20,abs(cut.x)));':typ==='kaufmann'?'dye=max(dye,.79*(1.-smoothstep(.88,.94,cut.y)));c*=vec3(.72,.67,.58);':typ==='wirt'?'dye=max(dye,.74*smoothstep(.46,.69,cut.y)*(1.-smoothstep(.18,.28,abs(cut.x))));c=mix(c,vec3(lum),.37);':''}
   ${['wirt','leinen','kaufmann'].includes(typ)?'float hand=smoothstep(.31,.38,abs(cut.x))*(1.-smoothstep(.88,.96,cut.y));c=mix(c,vec3(.75,.38,.225)*(.53+lum),hand*.95);dye*=1.-hand;':''}
-  float weave=sin(cut.y*3800.)*sin((cut.x+cut.z)*2830.)*(1.-smoothstep(.00025,.0013,fwidth(cut.y)));
   vec3 panel=mix(vec3(lum),c,.86);
   ${man?'':'panel=mix(panel,vec3(.058,.041,.028)+lum*.31,.89*smoothstep(.22,.27,cut.y)*(1.-smoothstep(.065,.098,length(vec2(abs(cut.x)-.115,cut.z+.041))))*(1.-smoothstep(.33,.38,cut.y)));'}
-  diffuseColor.rgb=mix(panel,thread*lum*6.8,dye*.87)*(1.02+.054*weave);`)
+  // Helle Bahnen nehmen die Farbe nur begrenzt an, sonst leuchten sie.
+  diffuseColor.rgb=mix(panel,thread*6.8*lum/(1.+1.7*lum),dye*.87);`);
+  gewebe(s)
  };
  const puppet=new T.Group(),joints=data.pos.map(()=>new T.Bone()),by={};
  data.parents.forEach((p,j)=>{
@@ -332,7 +333,9 @@ function belebt(o,t,dt,d,walk,phase,run=false){
    b[k].quaternion.slerp(poseA,amount)
   }
   poseV.fromArray(a.off[i]);poseV.lerp(poseCVec.fromArray(a.off[i+1]),f);
-  h.position.addScaledVector(poseV,amt)
+  h.position.addScaledVector(poseV,amt);
+  // Die Gangspuren tragen die Sohlen je nach Schnitt 1 bis 3,5 cm über dem Boden.
+  if(!run)h.position.y-=(o.gewand==='leinen'?.027:.018)*amt
  }
  if(o.kick){
   const k=sin(pi*o.kick/.48);

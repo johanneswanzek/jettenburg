@@ -24,6 +24,11 @@ function objects(){
    return [geom,mat]
   })
  }
+ // Pflanzen von Poly Haven als echte Blätter statt gemalter Karten. Je Art mehrere Wuchsformen, Höhe 1. Die letzte ist die leichte für die sparsame Fassung.
+ for(const [key,formen] of Object.entries(PFLANZEN)){
+  const mat=new T.MeshLambertMaterial({map:tex('pfl_'+key),side:T.DoubleSide,alphaTest:.45});winds(mat,'0.03');
+  assets['pfl_'+key]=(small?formen.slice(-1):formen.slice(0,-1)).map(([hoehe,v,f])=>{const g=koerper(v,f);g.userData.range=small?28:30;return [g,mat,hoehe]})
+ }
  // Werkstücke aus Blender bringen eigene Karten mit. In _orm liegt die Verdeckung im roten und die Rauheit im grünen Kanal.
  for(let [key,{teile}] of Object.entries(WERKSTUECKE))assets[key]=teile.map(([name,v,f])=>{
   const orm=tex(name+'_orm',true);
@@ -33,10 +38,15 @@ function objects(){
 function obj(id,x,y,z,h,a=0,tint=0xffffff,rx=0,rz=0){
  for(let [g,m] of assets[id])draw(g,m,tint,x,y,z,h,h,h,rx,a,rz)
 }
+// Setzt eine Pflanze. mal vergrößert ihre natürliche Höhe.
+function pflanze(art,x,y,z,mal,a=0,tint=0xffffff,neig=0){
+ const l=assets['pfl_'+art],[g,m,hoehe]=l[Math.abs(Math.floor(x*37+z*91))%l.length],h=hoehe*mal;
+ draw(g,m,tint,x,y-.01,z,h,h,h,neig,a,neig*.6)
+}
 // Zeichnet ein Werkstück in seinen eigenen Metern. y ist die Höhe des Bodens, auf dem es steht.
 function werkstueck(id,x,y,z,a=0,tint=0xffffff){obj(id,x,y,z,WERKSTUECKE[id].hoehe,a,tint)}
 // Mitte jeder vollen Baumkrone in Weltkoordinaten. Die Testschnittstelle liest sie (jettenburg.baeume).
-const kronen=[];
+const kronen=[],KARTEN_JE_KRONE=270;
 function greenery(x,z,h){
  let save=region;region='tree';let a=range(0,tau),tint=pick([0xcedb95,0xffd49a,0xc0ad62,0xacc697]);
  here(x,H(x,z)-.06,z,a,()=>{
@@ -54,8 +64,15 @@ function greenery(x,z,h){
   let inc=far?(mobile?8:4):1;
   // Mitte jeder vollen Krone in Weltkoordinaten, für die Testschnittstelle.
   if(!far)kronen.push(V(.13,2.45,.73).multiplyScalar(h/4.364).applyMatrix4(frame));
+  // Eine volle Krone besteht aus Büscheln mit Lücken dazwischen: Eine Welle mit eigener Lage je Baum lichtet den Rest aus, innen zuerst.
+  const lage=[range(0,tau),range(0,tau),range(0,tau)],karten=[];
   for(let i=0;i<MODELS.laub.length;i+=inc){
-   let [u,b,v]=MODELS.laub[i],f=h/4.364,r=f*range(.46,.8)*(far?(mobile?2.5:1.85):1);
+   const [u,b,v]=MODELS.laub[i];
+   karten.push([i,sin(u*3.7+lage[0])*sin(b*3.9+lage[1])+sin(v*3.7+lage[2])*sin(b*2.9+lage[0])+.9*Math.min(1,Math.hypot(u-.13,b-2.45,v-.73)/1.2)])
+  }
+  if(!far)karten.sort((p,q)=>q[1]-p[1]).length=KARTEN_JE_KRONE;
+  for(const [i] of karten){
+   let [u,b,v]=MODELS.laub[i],f=h/4.364,r=f*range(.5,.86)*(far?(mobile?2.5:1.85):1);
    // Jede Karte ist ein Zweig: Der Stiel zeigt zur Mitte der Krone, das Laub nach außen. Innen ist es dunkler.
    const aus=V(u-.13,b-2.45,v-.73),tief=clamp(aus.length()/1.75,0,1);
    const p=C(tint).multiplyScalar((.3+.16*(b-1.52)+.5*tief)*range(.82,1.22));
@@ -122,8 +139,20 @@ function atmosphere(){
  let pts=[],buf=new T.BufferGeometry();
  for(let i=0;i<460;i++)pts.push(range(-64,16),range(.3,8),range(-33,21));
  buf.setAttribute('position',new T.Float32BufferAttribute(pts,3));
- let dust=new T.Points(buf,new T.PointsMaterial({color:0xffe6b2,map:png,opacity:.64,transparent:true,size:.048,depthWrite:false}));
- scene.add(dust);animated.push(t=>dust.position.set(sin(t*.4),.35*sin(t),cos(t*.65)))
+ // Schwebeteilchen: Ein Würfel von 22 m wandert mit der Kamera, jedes Teilchen kommt am anderen Rand wieder herein. Gegen die Sonne leuchten sie.
+ const staub=new T.PointsMaterial({color:0xffe6b2,map:png,opacity:1,transparent:true,size:.05,depthWrite:false});
+ staub.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,{seconds:tickUniform,sonneRichtung});
+  s.vertexShader='uniform float seconds;uniform vec3 sonneRichtung;varying float glimmen;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+  vec3 zug=vec3(.23*seconds+.5*sin(seconds*.4+position.y*3.),.3*sin(seconds*.31+position.x),.4*cos(seconds*.27+position.z));
+  vec3 transformed=mod(position*vec3(1.,2.7,1.)+zug-cameraPosition+11.,22.)-11.;
+  float nah=length(transformed);
+  glimmen=(.16+.84*pow(max(dot(transformed/max(nah,.01),sonneRichtung),0.),3.))*smoothstep(.7,2.,nah)*(1.-smoothstep(7.,11.,nah));
+  transformed+=cameraPosition;`);
+  s.fragmentShader='varying float glimmen;\n'+s.fragmentShader.replace('#include <map_particle_fragment>','#include <map_particle_fragment>\n diffuseColor.a*=glimmen;')
+ };
+ const dust=new T.Points(buf,staub);dust.frustumCulled=false;scene.add(dust);
+ baueStrahlen(kronen)
 }
 
 function finishing(){
@@ -148,7 +177,7 @@ function finishing(){
    b.mat=canvasMat
   }
  }
- const sprig=new T.MeshLambertMaterial({map:leaf.map,alphaTest:.36,side:T.DoubleSide});
+ const sprig=laubstoff('0.0');
  let cap=new T.CylinderGeometry(.076,.097,1,7,1,true,0,pi);
  for(let [x,z,a,w,d] of houses){
   if(dist(x+25,z+9)>64)continue;
