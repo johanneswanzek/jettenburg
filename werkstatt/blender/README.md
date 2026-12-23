@@ -40,7 +40,7 @@ Die Gegenstände der Tasche haben einen eigenen Erzeuger, `ausruestung.py`. Klei
 ../blender-venv/bin/python werkstatt/blender/ausruestung.py ../ausruestung
 ```
 
-`ausruestung.js` kommt nach `data/`, die vier Karten `ausruestung_*.webp` nach `assets/textures/`, immer gemeinsam aus einem Lauf. `ausruestung_tafel.webp` enthält je Gegenstand ein gerendertes Bild für das Fenster. Ein neuer Gegenstand braucht:
+`ausruestung.json` kommt nach `data/`, die vier Karten `ausruestung_*.webp` nach `assets/textures/`, immer gemeinsam aus einem Lauf. `ausruestung_tafel.webp` enthält je Gegenstand ein gerendertes Bild für das Fenster. Ein neuer Gegenstand braucht:
 
 1. einen Eintrag in `DINGE` (`src/gegenstaende.js`),
 2. eine Funktion mit seinem Namen in `ausruestung.py`, die Teile aus Stoff, Form und Fase liefert,

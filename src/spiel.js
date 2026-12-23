@@ -420,6 +420,7 @@ $('start').onclick=()=>{
  if(first&&standVeraltet()){ladeStand();resize()}
  if(first){liesStand();if(fremderStand)return frageNeustart()}
  if(first)tipps();
+ ladeAusruestung();
  // A resumed village announces nothing anew. The mission line already names the goal.
  play();if(first){if(!fortgesetzt)questNotice(0);nextTalk=t+4.5}
 };

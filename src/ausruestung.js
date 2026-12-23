@@ -1,9 +1,21 @@
 'use strict';
 // Ausrüstung in der Welt: Netze aus AUSRUESTUNG, die eigenen Hände mit Waffe, Stab und Laterne, die Hutkrempe im Blick, Fundstücke im Dorf. Wichtige Namen: ausruestungsNetz, zeigeAusruestung, haende, fundstellen, fundAnbieten.
-const ausruestungKarten=(()=>{const orm=tex('ausruestung_orm',true);return {map:tex('ausruestung_farbe'),normalMap:tex('ausruestung_normal',true),aoMap:orm,roughnessMap:orm}})();
-const ausruestungStoff=new T.MeshStandardMaterial({...ausruestungKarten,roughness:1,metalness:0});
+// Netze und Bildliste aus data/ausruestung.json. Sie laden mit ihren Karten erst nach dem Betreten, damit der Startknopf nicht auf sie wartet.
+let AUSRUESTUNG=null,ausruestungLaedt=null;
+function ladeAusruestung(){return ausruestungLaedt||=holeAusruestung().catch(fehler=>{ausruestungLaedt=null;console.warn('Ausrüstung fehlt noch',fehler)})}
+async function holeAusruestung(){
+ const karte=async(n,farbe)=>{const t=await loader.loadAsync(file('ausruestung_'+n+'.webp'));if(farbe)t.colorSpace=T.SRGBColorSpace;t.anisotropy=small?2:6;return t};
+ const [daten,map,normalMap,orm]=await Promise.all([fetch(file('ausruestung.json')).then(a=>{if(!a.ok)throw new Error('HTTP '+a.status);return a.json()}),karte('farbe',true),karte('normal'),karte('orm'),loader.loadAsync(file('ausruestung_tafel.webp'))]);
+ for(const m of [ausruestungStoff,hornStoff])Object.assign(m,{map,normalMap,aoMap:orm,roughnessMap:orm,metalnessMap:orm}).needsUpdate=true;
+ AUSRUESTUNG=daten;
+ const funde=legeFundeAus();
+ // Erst übersetzen, dann zeigen: So stockt das Bild nicht.
+ await renderer.compileAsync(funde,cam,scene);scene.add(funde);
+ zeigeFunde();zeigeAusruestung();if($('tasche').open)maleTasche()
+}
+const ausruestungStoff=new T.MeshStandardMaterial({roughness:1,metalness:1});
 // Das Horn der Laterne glimmt, sobald sie in der Hand brennt.
-const hornStoff=new T.MeshStandardMaterial({...ausruestungKarten,roughness:1,emissive:C(0xff9a3c),emissiveIntensity:0});
+const hornStoff=new T.MeshStandardMaterial({roughness:1,metalness:1,emissive:C(0xff9a3c),emissiveIntensity:0});
 const ausruestungFormen=new Map();
 // Netz eines Gegenstands in Metern. Der Ursprung liegt dort, wo die Faust greift.
 function ausruestungsNetz(id,horn=hornStoff){
@@ -74,7 +86,7 @@ function stelleKerze(an){
 // Überträgt die angelegten Dinge auf Hände, Ärmel, Hut und Licht.
 function zeigeAusruestung(){
  const {rechts,links,kopf,leib}=tasche.an;
- if(!haende&&!rechts&&!links&&kopf!=='strohhut')return;
+ if(!AUSRUESTUNG||!haende&&!rechts&&!links&&kopf!=='strohhut')return;
  haende||=baueHaende();
  for(const [h,id] of [[haende.rechts,rechts],[haende.links,links]]){
   h.stoff.color.set(DINGE[leib]?.aermel??0xcabfa4).multiplyScalar(1.7);
@@ -126,9 +138,9 @@ function bewegeHaende(dt){
 const fundNetze={};
 const UNTERLAGE={fass:.93,kiste:.50,klotz:.46,boden:0};
 function stelleFass(x,z,dreh){obj('fass',x,H(x,z)-.02,z,.95,dreh);block(x,z,.62,.62)}
-// Baut Unterlagen und Fundstücke. Zieht keine Zahl aus rand(), damit das Dorf bleibt, wie es ist.
+// Baut die Unterlagen der Fundstücke. Zieht keine Zahl aus rand(), damit das Dorf bleibt, wie es ist.
 function fundstellen(){
- for(const [k,{ding,x,z,auf='boden',neben=0,menge=1,hoehe=0,dreh=0,kipp=0,roll=0}] of Object.entries(FUNDORTE)){
+ for(const [k,{ding,x,z,auf='boden',neben=0,dreh=0}] of Object.entries(FUNDORTE)){
   const y=H(x,z);
   if(auf==='fass')stelleFass(x,z,dreh);
   if(neben)stelleFass(x+neben*sin(dreh),z+neben*cos(dreh),dreh);
@@ -136,18 +148,25 @@ function fundstellen(){
   if(auf==='klotz'){
    draw(cyl,bark,0xa08a70,x,y+.21,z,.25,.5,.25,0,dreh);draw(cyl,wood,0xe0c594,x,y+.455,z,.232,.012,.232,0,dreh);block(x,z,.46,.46)
   }
+ }
+}
+// Legt die Fundstücke auf ihre Unterlagen, sobald ihre Netze da sind.
+function legeFundeAus(){
+ const gruppe=new T.Group();
+ for(const [k,{ding,x,z,auf='boden',menge=1,hoehe=0,dreh=0,kipp=0,roll=0}] of Object.entries(FUNDORTE)){
   const m=fundNetze[k]=ausruestungsNetz(ding,ausruestungStoff);
   for(let i=1;i<menge;i++){const n=ausruestungsNetz(ding);n.position.set(.083*cos(i*2.4),0,.083*sin(i*2.4));n.rotation.y=i*2;m.add(n)}
-  m.position.set(x,y+UNTERLAGE[auf]+hoehe,z);m.rotation.set(kipp,dreh,roll,'YXZ');
-  m.traverse(o=>{o.castShadow=true});m.name='fund';scene.add(m)
+  m.position.set(x,H(x,z)+UNTERLAGE[auf]+hoehe,z);m.rotation.set(kipp,dreh,roll,'YXZ');
+  m.traverse(o=>{o.castShadow=true});m.name='fund';gruppe.add(m)
  }
+ return gruppe
 }
 function zeigeFunde(){
  for(const k in fundNetze)fundNetze[k].visible=!tasche.funde.includes(k);
  sun.shadow.needsUpdate=true
 }
 function fundAnbieten(){
- if(direct||film||cleanView||sitz)return null;
+ if(!AUSRUESTUNG||direct||film||cleanView||sitz)return null;
  let beste=null,naechste=1.9;
  for(const [k,{ding,x,z,menge=1}] of Object.entries(FUNDORTE)){
   const d=dist(x-player.x,z-player.z);

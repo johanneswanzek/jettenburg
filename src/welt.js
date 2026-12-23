@@ -21,7 +21,7 @@ const bounce=new T.DirectionalLight(stimmung0.aufhellerFarbe,stimmung0.aufheller
 scene.add(hemi,sun,sun.target,bounce);
 const loader=new T.TextureLoader(),jobs=[];
 // Assets liegen nach Typ sortiert unter assets/. Das Einzeldatei-Paket (window.bundle) schlägt weiter über den bloßen Dateinamen nach.
-const ordner={webp:'assets/textures/',mp3:'assets/audio/'},file=f=>window.bundle?.[f]||(ordner[f.slice(f.lastIndexOf('.')+1)]||'')+f;
+const ordner={webp:'assets/textures/',mp3:'assets/audio/',json:'data/'},file=f=>window.bundle?.[f]||(ordner[f.slice(f.lastIndexOf('.')+1)]||'')+f;
 // Jede Karte wird nur einmal geladen, auch wenn mehrere Stoffe sie benutzen.
 const karten=new Map();
 function tex(n,normal=false){

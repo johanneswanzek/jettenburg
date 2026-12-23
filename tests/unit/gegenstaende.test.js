@@ -5,7 +5,6 @@ const assert = require('node:assert/strict');
 const g = require('../../src/gegenstaende.js');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
 const { STUFEN } = require('../../src/auftragsdaten.js');
 
 const mit = (...ids) => { const t = g.leereTasche(); for (const id of ids) g.gib(t, id); return t; };
@@ -111,7 +110,7 @@ test('fehlt etwas, geht der Auftrag trotzdem weiter', () => {
 });
 
 test('jeder Gegenstand hat ein Bild, und was man in der Hand hält oder findet, ein Netz', () => {
-  const A = vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../data/ausruestung.js'), 'utf8') + ';AUSRUESTUNG');
+  const A = JSON.parse(fs.readFileSync(path.join(__dirname, '../../data/ausruestung.json'), 'utf8'));
   assert.deepEqual([...A.bilder].sort(), Object.keys(g.DINGE).sort(), 'Bildtafel und Katalog gehören zusammen');
   const gezeigt = [...Object.entries(g.DINGE).filter(([, d]) => ['rechts', 'links', 'kopf'].includes(d.platz)).map(([id]) => id), ...Object.values(g.FUNDORTE).map(f => f.ding)];
   for (const id of gezeigt) assert.ok(A.netze[id], id + ' hat kein Netz');
