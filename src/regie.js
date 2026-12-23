@@ -86,12 +86,13 @@ function fulfill(){
   // Lene hält kurz inne, bevor der erste Schlag ohne Nachklappern kommt.
   if(!warFest&&folgeErreicht(stage,'webstuhl-fest'))villagers[5].innehalten=t+2.6;
   const schlaege=STUFEN[stage]?.glocke;
-  if(schlaege){setzeSpiel.ringAt(t+.35);setzeSpiel.ringCount(schlaege);setzeSpiel.glockeNeu(true)}
+  if(schlaege)laeute(schlaege);
   else klangzeichen(vorher); // Die Glocke steht für sich.
   sichern()
  }
  endFilm()
 }
+function laeute(schlaege){setzeSpiel.ringAt(t+.35);setzeSpiel.ringCount(schlaege);setzeSpiel.glockeNeu(true)}
 function fuelleBuch(){
  const log=$('eintraege');log.replaceChildren();
  $('tagebuch').querySelector('h2').textContent=stage===finale?ABSCHLUSS_KURZ:chapter(stage)[1];
@@ -127,4 +128,4 @@ function walkStep(dx,dz){
 }
 // Andere Module ändern diese Werte nur hierüber, eine importierte Bindung lässt sich nicht beschreiben.
 const setzeRegie={afterLine:w=>afterLine=w,displayStage:w=>displayStage=w,questAt:w=>questAt=w};
-export {cameraFocus,displayStage,endFilm,film,flatFov,fuelleBuch,fulfill,journal,kameraAnteil,nahbildGewicht,questAt,setzeRegie,shoot,startFilm,still,walkStep};
+export {cameraFocus,displayStage,endFilm,film,flatFov,fuelleBuch,fulfill,journal,kameraAnteil,laeute,nahbildGewicht,questAt,setzeRegie,shoot,startFilm,still,walkStep};
