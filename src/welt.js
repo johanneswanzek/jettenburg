@@ -157,7 +157,7 @@ function flush(){
   let m=new T.InstancedMesh(geo,mat,data.length);
   for(let i=0;i<data.length;i++){m.setMatrixAt(i,data[i][0]);m.setColorAt(i,data[i][1])}
   m.castShadow=region!=='far'&&region!=='meadow'&&region!=='horizon';m.receiveShadow=true;m.computeBoundingSphere();scene.add(m);
-  if(mat===leaf)m.customDepthMaterial=laubSchatten;
+  if(mat.userData.laub)m.customDepthMaterial=laubSchatten;
   let cutoff=geo.userData.range||({far:205,tree:185,trim:70,stud:112,detail:45}[region])||(region==='meadow'?56:(region==='leaf'?89:0));
   if(cutoff){
    const blocks=new Map();
@@ -347,22 +347,8 @@ function market(){
   })
  }
 }
-function foliageTexture(){
- let t=canvas(512,512,g=>{
-  function limb(x,y,a,l,s,k){
-   let u=x+cos(a)*l,v=y+sin(a)*l;
-   g.strokeStyle=k>1?'#675c37':'#88944a';g.lineWidth=s*.59;if(k<3){g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke()}
-   if(k>0)for(let i=-1;i<=1;i++)limb(u,v,a+i*range(.44,.94)+range(-.2,.2),l*range(.56,.75),s*.61,k-1);
-   if(k<=1)for(let i=0;i<7;i++){
-    let b=a+range(-1.6,1.6),f=range(-.23,1.34);
-    g.save();g.translate(x+(u-x)*f+range(-9,9),y+(v-y)*f+range(-9,9));g.rotate(b);
-    g.fillStyle=pick(['#859e37','#647927','#b9b937','#99b645','#8b932f','#bad359','#cfb543']);
-    let m=range(14,32);g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(m*.39,-m*.54,m,0);g.quadraticCurveTo(m*.51,m*.54,0,0);g.fill();g.restore()
-   }
-  }
-  for(let i=-1;i<=1;i++)limb(253,505,-pi*.5+i*.36,range(121,155),6,4)
- });t.colorSpace=T.SRGBColorSpace;return t
-}
+// Die frühere, gemalte Laubkarte verbrauchte 14691 Zufallszahlen. Die Folge läuft gleich weit, sonst verschiebt sich das ganze Dorf.
+for(let i=0;i<14691;i++)rand();
 const tickUniform={value:0};
 function winds(m,amount){
  m.onBeforeCompile=s=>{s.uniforms.seconds=tickUniform;
@@ -370,22 +356,34 @@ function winds(m,amount){
  transformed.x+=sin(seconds*1.44+instanceMatrix[3].x*1.3+instanceMatrix[3].z*.6)*uv.y*${amount};`)};
  m.customProgramCacheKey=()=>String(amount)
 }
-const leaf=new T.MeshLambertMaterial({map:foliageTexture(),side:T.DoubleSide,alphaTest:.47});
-winds(leaf,'0.04');
-// Ausschnitt der Laubkarte, für Bild und Schatten derselbe.
-const LAUBSCHNITT='{float t=length(vMapUv-vec2(.5,.5));float lu=sin(vMapUv.x*23.+vMapUv.y*7.)*sin(vMapUv.y*19.-vMapUv.x*11.);diffuseColor.a*=1.-smoothstep(.36,.5,t+.05*lu);diffuseColor.rgb*=mix(.42,1.25,smoothstep(.12,.85,vMapUv.y))*(1.-.28*lu);}\n#include <alphatest_fragment>';
+// Die Laubkarte zeigt vier Zweige (werkstatt/modelle/zweige.py). Welchen eine Karte trägt und ob er gespiegelt ist, folgt aus ihrem Ort.
+const LAUBWAHL='#include <uv_vertex>\n{float w=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*437.585)*8.;vBlatt=uv;vec2 k=w<4.?uv:vec2(1.-uv.x,uv.y);w=floor(mod(w,4.));vMapUv=(k+vec2(mod(w,2.),floor(w*.5)))*.5;}';
+// Ausschnitt der Laubkarte, für Bild und Schatten derselbe. In der Ferne mitteln die kleineren Stufen die Deckung weg, die Zahl gleicht das aus.
+const LAUBSCHNITT='{vec2 px=vMapUv*1024.,du=dFdx(px),dv=dFdy(px);diffuseColor.a*=1.+.3*.5*log2(max(1.,max(dot(du,du),dot(dv,dv))));diffuseColor.rgb*=mix(.62,1.15,smoothstep(.1,.9,vBlatt.y));}\n#include <alphatest_fragment>';
+function laubkarte(s){
+ s.vertexShader='varying vec2 vBlatt;\n'+s.vertexShader.replace('#include <uv_vertex>',LAUBWAHL);
+ s.fragmentShader='varying vec2 vBlatt;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',LAUBSCHNITT)
+}
 // Laub wird nach der Richtung seines Zweigs beleuchtet (lokale Hochachse der Karte), nicht nach der Kartenfläche.
-// So hat die Krone eine Licht- und eine Schattenseite. Der runde Ausschnitt nimmt der Karte den geraden Rand.
-{const wind=leaf.onBeforeCompile;
-leaf.onBeforeCompile=s=>{wind(s);
- s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n objectNormal=normalize(vec3(0.,1.,0.)+objectNormal*.3);');
- s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal*=faceDirection;\n#endif').replace('#include <alphatest_fragment>',LAUBSCHNITT)};
-leaf.customProgramCacheKey=()=>'laub'}
+// So hat die Krone eine Licht- und eine Schattenseite. Karten, die man von der Kante sieht, lösen sich auf, sonst stehen sie als Spieße im Bild.
+const LAUBKANTE='{vec3 kante=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));diffuseColor.a*=smoothstep(.08,.38,abs(dot(kante,normalize(vViewPosition))));}\n';
+const laubzweige=tex('laub_zweige');laubzweige.wrapS=laubzweige.wrapT=T.ClampToEdgeWrapping;
+// Kronen, Sträucher und Ranken teilen sich die Zweigkarte. wind: Ausschlag in Metern.
+function laubstoff(wind){
+ const m=new T.MeshLambertMaterial({map:laubzweige,side:T.DoubleSide,alphaTest:.4});m.color.setRGB(1.55,1.62,1.75);m.userData.laub=true;
+ winds(m,wind);const weht=m.onBeforeCompile;
+ m.onBeforeCompile=s=>{weht(s);
+  s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n objectNormal=normalize(vec3(0.,1.,0.)+objectNormal*.3);');
+  s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal*=faceDirection;\n#endif');
+  laubkarte(s);s.fragmentShader=s.fragmentShader.replace(LAUBSCHNITT,LAUBKANTE+LAUBSCHNITT)};
+ m.customProgramCacheKey=()=>'laub'+wind;return m
+}
+const leaf=laubstoff('0.04');
 // Der Schatten braucht denselben Wind und denselben Ausschnitt, sonst wirft die ganze Karte Schatten.
 const laubSchatten=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
 winds(laubSchatten,'0.04');
 {const wind=laubSchatten.onBeforeCompile;
-laubSchatten.onBeforeCompile=s=>{wind(s);s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>',LAUBSCHNITT)};
+laubSchatten.onBeforeCompile=s=>{wind(s);laubkarte(s)};
 laubSchatten.customProgramCacheKey=()=>'laubSchatten'}
 function flora(){
  for(let [x,z,h] of [[-51,-6.8,11],[-49,-31,10],[-34,-17,8],[-36.9,19,10.6],[-31,36,9.4],[-20,52,10.3],[-.64,47.87,8.2],[1.68,22.26,9.4],[-1.4,8.86,7.89],[-24.99,-39.62,9.3],[-61,-20,9],[-36,24,12],[11,8,7],[30,22,10],[-29,-45,10],[4,-33,12]])if(!intersects(x,z,.33)&&!onRoad(x,z,-.75))greenery(x,z,h);

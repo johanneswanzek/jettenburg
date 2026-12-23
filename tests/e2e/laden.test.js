@@ -348,10 +348,10 @@ test('Baumkronen: Zweige zeigen nach außen, am Ochsen stehen volle Kronen', asy
   // Mit zufällig gedrehten Karten läge der Wert bei rund 0,28.
   assert.ok(b.auswaerts > 0.8, 'Zweige zeigen von der Kronenmitte nach außen: ' + b.auswaerts);
   assert.ok(b.kronen >= 3, 'volle Kronen: ' + b.kronen);
-  assert.equal(b.nah, b.kronen * 440, 'jede volle Krone hat alle Zweigkarten');
-  assert.ok(b.amOchsen >= 440, 'Zweigkarten am Ochsen: ' + b.amOchsen);
+  assert.equal(b.nah, b.kronen * 270, 'jede volle Krone hat 270 Zweigkarten, dazwischen bleiben Lücken');
+  assert.ok(b.amOchsen >= 270, 'Zweigkarten am Ochsen: ' + b.amOchsen);
   assert.ok(b.staemme >= 3, 'Stämme: ' + b.staemme);
-  assert.ok(b.nah >= 20000 && b.nah <= 31000, 'Nah-Laubkarten: ' + b.nah);
+  assert.ok(b.nah >= 15000 && b.nah <= 20000, 'Nah-Laubkarten: ' + b.nah);
   assert.ok(b.fern > 0, 'Fern-Laubkarten: ' + b.fern);
   assert.deepEqual(protokoll.fehler, []);
 });
@@ -363,7 +363,7 @@ test('Laub: Licht und Schatten passen zur sichtbaren Karte', async () => {
   assert.ok(b.kartenTiefe < 0.001, 'Karten in zweiter und dritter Achse gleich skaliert: ' + b.kartenTiefe);
   assert.equal(b.schattenPasst, true, 'der Schatten nutzt den Ausschnitt der Laubkarte');
   assert.ok(b.fern > 45000 && b.fern <= 55000, 'Fern-Laubkarten: ' + b.fern);
-  assert.equal(b.nah, 28160, 'Nah-Laubkarten');
+  assert.equal(b.nah, 17280, 'Nah-Laubkarten');
   assert.deepEqual(protokoll.fehler, []);
 });
 

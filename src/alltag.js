@@ -405,8 +405,7 @@ function brunnenwasser(x,oben,pegel){
 }
 function auen(){
  let saved=seed;seed=328;
- const bushes=new T.MeshLambertMaterial({map:leaf.map,alphaTest:.47,side:T.DoubleSide});
- winds(bushes,'0.048');
+ const bushes=laubstoff('0.048');
  region='trim';
  for(let i=0;i<450;i++){
   const x=range(-198,-93),z=range(83,122),r=waterAt(x,z)[2];

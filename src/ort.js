@@ -547,8 +547,8 @@ function ortskern(){
 // Late summer plantings and building furniture, placed in each local street elevation.
 function streetscape(){
  const saved=seed;
- const clusters=new T.MeshLambertMaterial({map:leaf.map,alphaTest:.47,side:T.DoubleSide});
- const twig=new T.PlaneGeometry();twig.name='strauch';twig.userData.range=36;winds(clusters,'0.027');
+ const clusters=laubstoff('0.027');
+ const twig=new T.PlaneGeometry();twig.name='strauch';twig.userData.range=36;
  function bush(x,z,r,h,wall=false,zeichnen=true){
   let base=V(x,0,z).applyMatrix4(frame),y0=H(base.x,base.z)-base.y;
   for(let i=0;i<42;i++){
