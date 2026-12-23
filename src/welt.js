@@ -6,7 +6,8 @@ let seed=72127;
 function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
 const range=(a,b)=>a+(b-a)*rand(),pick=l=>l[Math.floor(rand()*l.length)],sin=Math.sin,cos=Math.cos,dist=Math.hypot;
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(65,1,.045,620);
-const renderer=new T.WebGLRenderer({canvas:$('game'),powerPreference:'high-performance',antialias:!small,alpha:false});
+// Geräte mit Touch glätten die Kanten: Handy-Chips tun das günstig im Kachelspeicher. Schwache Rechner ohne Touch sparen es ein.
+const renderer=new T.WebGLRenderer({canvas:$('game'),powerPreference:'high-performance',antialias:mobile||!small,alpha:false});
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
 renderer.toneMapping=T.CustomToneMapping;
 // Alle Lichtwerte stehen in src/lichtstimmung.js. setzeStimmung() überträgt eine Stimmung auf Belichtung, Nebel und Lichter.
@@ -27,7 +28,7 @@ function tex(n,normal=false){
  const schluessel=n+normal;if(karten.has(schluessel))return karten.get(schluessel);
  const t=loader.load(file(n+'.webp'),()=>{
   const im=t.image;
-  if(small&&im&&Math.max(im.width,im.height)>1024&&n!=='himmel'){
+  if(small&&im&&Math.max(im.width,im.height)>1024&&!n.startsWith('himmel')){
    const k=1024/Math.max(im.width,im.height),proxy=document.createElement('canvas');
    proxy.width=Math.round(im.width*k);proxy.height=Math.round(im.height*k);
    proxy.getContext('2d').drawImage(im,0,0,proxy.width,proxy.height);t.image=proxy;t.needsUpdate=true
@@ -37,7 +38,11 @@ function tex(n,normal=false){
  if(!normal)t.colorSpace=T.SRGBColorSpace;
  t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;jobs.push(t);karten.set(schluessel,t);return t
 }
-const sky=new T.Mesh(new T.SphereGeometry(505,48,30),new T.MeshBasicMaterial({map:tex('himmel'),side:T.BackSide,fog:false,color:stimmung0.himmelToenung}));
+// Himmelsbild je Stimmung. Wasser, Glas und Himmelskugel lesen himmelKarte.
+const himmelBilder={[stimmungAus(location.search)]:tex(LUFTWERTE[stimmungAus(location.search)].himmelBild)},himmelKarte={value:Object.values(himmelBilder)[0]};
+// Drehung des Himmelsbilds als Anteil am Vollkreis für Spiegelungen. Das Wasser im Marktbrunnen trägt das Bild als Karte.
+const himmelVersatz={value:0};let marktwasser=null;
+const sky=new T.Mesh(new T.SphereGeometry(505,48,30),new T.MeshBasicMaterial({map:himmelKarte.value,side:T.BackSide,fog:false,color:stimmung0.himmelToenung}));
 sky.material.onBeforeCompile=s=>{
  s.vertexShader='varying vec3 blick;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n blick=mat3(modelMatrix)*position;');
  s.fragmentShader='varying vec3 blick;\n'+LUFTFARBE+`
@@ -45,7 +50,9 @@ sky.material.onBeforeCompile=s=>{
  `+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
   vec3 r=normalize(blick);float az=atan(r.x,-r.z),h=r.y/max(length(r.xz),.001);
   vec3 luft=luftfarbe(r);
-  diffuseColor.rgb=pow(diffuseColor.rgb,vec3(.86))*1.55;
+  diffuseColor.rgb=pow(diffuseColor.rgb,vec3(luftStufen.y))*luftStufen.z;
+  float schein=max(dot(r,luftSonne),0.);
+  diffuseColor.rgb+=luftGlut*(.5*pow(schein,40.)+.9*pow(schein,420.));
   diffuseColor.rgb=mix(diffuseColor.rgb,luft,1.-smoothstep(-.02,.26,h));
   float sued=smoothstep(-.35,.75,-cos(az));
   for(int i=0;i<3;i++){float f=float(i);
@@ -54,13 +61,29 @@ sky.material.onBeforeCompile=s=>{
    vec3 wald=vec3(.07,.11,.085)*(.8+.4*sin(az*260.+f*9.)*sin(az*91.));
    diffuseColor.rgb=mix(diffuseColor.rgb,mix(wald,luft,.80-.13*f),in1);}
  `)};
-sky.rotation.y=-2.44;sky.scale.y=.74;sky.scale.x=-1;sky.material.side=T.BackSide;scene.add(sky);
+sky.scale.x=-1;sky.material.side=T.BackSide;scene.add(sky);
 // Farbfaktor der Himmelsspiegelung in Wasser und Fensterglas (Shader lesen ihn) und Stoffe des Rauchs (details.js trägt sie ein).
 const spiegelToenung={value:new T.Color(stimmung0.spiegelToenung)},rauchStoffe=[];
 // Richtung zur Sonne für den Glanz im Wasser. setzeStimmung hält sie auf dem Versatz der Stimmung.
 const sonneRichtung={value:V(...stimmung0.sonneVersatz).normalize()};
 let stimmungName=stimmungAus(location.search),sonneVersatz=stimmung0.sonneVersatz.slice();
+// Deckkraft der Lichtstrahlen (strahlen.js).
+const strahlenKraft={value:0};
 let umgebung=null,umgebungMitHimmel=false;
+// Dreht die Himmelskugel so, dass die Sonne des Bildes dort steht, woher das Licht kommt. Das Bild einer anderen Stimmung lädt erst
+// beim Wechsel. Bis es da ist, bleibt das alte stehen.
+function stelleHimmel(name){
+ const w=LUFTWERTE[name],bild=himmelBilder[name];
+ if(!bild){
+  loader.load(file(w.himmelBild+'.webp'),t=>{
+   t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;himmelBilder[name]=t;
+   if(stimmungName===name){stelleHimmel(name);himmelslicht()}
+  });return
+ }
+ bild.offset.y=w.himmelNeigung;sky.material.map=himmelKarte.value=bild;
+ himmelVersatz.value=w.himmelDrehung/tau;if(marktwasser)marktwasser.map=bild;
+ sky.rotation.y=w.himmelDrehung;sky.scale.y=w.himmelHoehe
+}
 // Umgebungskarte aus der Himmelskugel für alle PBR-Stoffe. spiel.js ruft sie zweimal: vor dem ersten Bild als Platzhalter ohne
 // Himmelsbild und noch einmal nach dem Laden. Ohne den Platzhalter übersetzt der Browser jeden Shader doppelt (ohne und mit Umgebung).
 function himmelslicht(){
@@ -78,7 +101,7 @@ function stelleSonne(){
 function setzeStimmung(name){
  if(typeof name!=='string'||!Object.prototype.hasOwnProperty.call(STIMMUNGEN,name))return false;
  const st=STIMMUNGEN[name];
- stimmungName=name;if(umgebung)himmelslicht();sonneVersatz=st.sonneVersatz.slice();stelleSonne();
+ stimmungName=name;setzeLuft(name);strahlenKraft.value=LUFTWERTE[name].strahlen;stelleHimmel(name);if(umgebung)himmelslicht();sonneVersatz=st.sonneVersatz.slice();stelleSonne();
  sonneRichtung.value.set(...st.sonneVersatz).normalize();
  renderer.toneMappingExposure=st.belichtung;
  scene.fog.color.setHex(st.nebelFarbe);scene.fog.density=st.nebelDichte;
@@ -283,7 +306,7 @@ function market(){
  });
  here(-41,H(-41,-21),-21,0,()=>{
   block(0,0,2.65,2.65);werkstueck('dorfbrunnen',0,0,0);
-  let water=new T.Mesh(new T.CircleGeometry(1.208,64),new T.MeshStandardMaterial({map:sky.material.map,color:0x6a9185,roughness:.24,metalness:.18}));
+  let water=new T.Mesh(new T.CircleGeometry(1.208,64),marktwasser=new T.MeshStandardMaterial({map:sky.material.map,color:0x6a9185,roughness:.24,metalness:.18}));
   water.position.copy(V(0,.723,0).applyMatrix4(frame));water.rotation.x=-pi/2;water.receiveShadow=true;scene.add(water);
   for(let i=0;i<3;i++){
    let wave=new T.Mesh(new T.RingGeometry(.978,1,44),new T.MeshBasicMaterial({transparent:true,opacity:.2,color:0xfff5dc,depthWrite:false}));

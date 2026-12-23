@@ -2,7 +2,7 @@
 // Lichtstimmungen: dieselbe Datei läuft im Browser als klassisches Skript. Der Standard darf nicht unbemerkt wandern.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { STIMMUNGEN, STANDARD_STIMMUNG, stimmungAus } = require('../../src/lichtstimmung.js');
+const { STIMMUNGEN, LUFTWERTE, STANDARD_STIMMUNG, stimmungAus } = require('../../src/lichtstimmung.js');
 
 test('beide Stimmungen haben dieselben Felder', () => {
   assert.deepEqual(Object.keys(STIMMUNGEN).sort(), ['abend', 'nachmittag']);
@@ -34,6 +34,16 @@ test('der Standard ist der Nachmittag mit genau diesen Werten', () => {
   assert.equal(n.spiegelToenung, 0xffffff, 'Spiegelung unverändert');
   assert.equal(n.rauchFarbe, 0xdbd6c6);
   assert.equal(n.schattenWeite, 38);
+});
+
+test('jede Stimmung hat Luft und Himmel mit denselben Feldern', () => {
+  assert.deepEqual(Object.keys(LUFTWERTE).sort(), Object.keys(STIMMUNGEN).sort());
+  const felder = Object.keys(LUFTWERTE.nachmittag).sort();
+  for (const [name, w] of Object.entries(LUFTWERTE)) {
+    assert.deepEqual(Object.keys(w).sort(), felder, name);
+    for (const feld of ['kuehl', 'warm', 'glut']) assert.ok(w[feld].length === 3 && w[feld].every(n => Number.isFinite(n) && n >= 0), name + '.' + feld);
+    for (const feld of felder.filter(f => !['kuehl', 'warm', 'glut', 'himmelBild'].includes(f))) assert.ok(Number.isFinite(w[feld]), name + '.' + feld);
+  }
 });
 
 test('der Abend steht tiefer in der Sonne als der Nachmittag', () => {

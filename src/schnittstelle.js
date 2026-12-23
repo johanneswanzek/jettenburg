@@ -75,20 +75,31 @@ window.jettenburg={
     const figuren=[...personen,...dorfStatistik().map(([name,x,z])=>({name,x,z}))].map(({name,x,z})=>({name,x,z,fest:intersects(x,z,.19)}));
     return {erreicht,ziele,figuren};
   },
-  // Ob das Spiel die sparsame Fassung gebaut hat, und die Größe der Schattenkarte.
-  fassung:()=>({sparsam:small,schattenkarte:sun.shadow.mapSize.x}),
+  // Ob das Spiel die sparsame Fassung gebaut hat, ob die Zeichenfläche Kanten glättet, und die Größe der Schattenkarte.
+  fassung:()=>({sparsam:small,kantenglaettung:renderer.getContext().getContextAttributes().antialias,schattenkarte:sun.shadow.mapSize.x}),
   // Schaltet den Fotomodus.
   foto:an=>photograph(an),
   // Ob Person `i` das Gegenüber ist.
   gegenueber:i=>near===villagers[i],
   // Gesprächsstand.
   gespraech:()=>({direct,zeile:activeLine}),
+  // Zahl der Hauben namens `baeckerhaube` bei Agnes und Elsbeth. Maße der von Agnes in Metern im Raum des Kopfes,
+  // `schutz` ist ihr tiefster Punkt über den Brauen. Ohne Haube bleiben die Maße weg.
+  haube:()=>{
+    const [agnes,elsbeth]=[0,3].map(i=>villagers[i].head.getObjectsByProperty('name','baeckerhaube'));
+    const anzahl={agnes:agnes.length,elsbeth:elsbeth.length},g=agnes[0]?.geometry;if(!g)return anzahl;
+    const p=g.attributes.position,box=new T.Box3().setFromBufferAttribute(p);let schutz=Infinity;
+    for(let k=0;k<p.count;k++)if(Math.abs(p.getX(k))<=.048&&p.getZ(k)>.06)schutz=Math.min(schutz,p.getY(k));
+    return {...anzahl,dreiecke:g.index.count/3,breite:box.max.x-box.min.x,schutz};
+  },
   // Je Huhn Ort, Hof, ob es flattert und ob an seiner Stelle ein Mensch den Weg sperrt.
   huehner:()=>dorfStatistik().filter(o=>o[0]==='Huhn').map(([,x,z,,,hof,flattert])=>({x,z,hof:{x:hof[0],z:hof[1]},flattert,imWeg:passantImWeg(x,z)})),
   // Kamera und Bildweg des letzten Bildes. `schaerfe` und `gewicht` sind die Werte, mit denen die Nachbearbeitung lief, ohne sie 0.
   kamerabild:()=>({ort:cam.position.toArray(),blick:cam.quaternion.toArray(),winkel:cam.fov,fokus:cameraFocus.value,
     pfad:nachbearbeitet?'nachbearbeitung':'direkt',puffer:[renderer.domElement.width,renderer.domElement.height],
     schaerfe:nachbearbeitet?ao.uniforms.depthFocus.value:0,gewicht:nachbearbeitet?ao.uniforms.closeUp.value:0}),
+  // Die beiden Kinderspiele: Ort, Runden, Lage der Kinder und des Balls, Bodenhöhe unter dem Ball, `mit` (Abschnitt des Spiels mit dem Spieler) und `zusammen` (seine Pässe).
+  kinder:()=>kinderInfo(),
   // Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
   laufwasser:()=>{
     if(!laufwasser)return null;
@@ -97,6 +108,11 @@ window.jettenburg={
   },
   // Name und Werte der geltenden Lichtstimmung.
   licht:()=>({name:stimmungName,sonneFarbe:sun.color.getHex(),sonneStaerke:sun.intensity,sonne:sun.position.toArray().map((v,i)=>v-[sun.target.position.x,0,sun.target.position.z][i]),belichtung:renderer.toneMappingExposure,nebelDichte:scene.fog.density,umgebung:!!scene.environment&&umgebungMitHimmel,sonneRichtung:sonneRichtung.value.toArray()}),
+  // Luft und Himmel, wie der Himmel sie zuletzt gelesen hat, dazu die Lichtstrahlen.
+  luft:()=>{const p=renderer.properties.get(sky.material),netz=scene.children.find(o=>o.name==='strahlen');
+    return {sonne:{...p.uniforms.luftSonne.value},warm:{...p.uniforms.luftWarm.value},liest:'luftSonne' in p.currentProgram.getUniforms().map,
+      bild:sky.material.map.image?.src.split('/').pop(),strahlen:netz?netz.geometry.instanceCount:0,
+      staubGlimmt:'sonneRichtung' in renderer.properties.get(scene.children.find(o=>o.isPoints).material).currentProgram.getUniforms().map,kraft:strahlenKraft.value}},
   // Zahl der bewegten Tücher, Dreiecke, die zwei Bindepunkte und die Mitte des Saums.
   // Gelesen aus dem gezeichneten Netz: die beiden Bindepunkte am Saum und die Mitte des Saums in Weltmetern.
   markttuch:()=>{const tuecher=scene.children.filter(m=>m.geometry?.userData.markttuch);if(!tuecher.length)return null;
@@ -115,6 +131,8 @@ window.jettenburg={
   rauchbild:()=>{const {quellen,anzahl,reihe}=rauch;
     return {quellen:quellen.map(({id,x,y,z})=>({id,x,y,z})),partikel:anzahl,
       proben:anzahl?[reihe[0],reihe[anzahl-1]].map(({quelle,alter,x,y,z,radius,alpha,abstand})=>({id:quelle.id,alter,x,y,z,radius,alpha,abstand})):[]}},
+  // Wie `belebe`, samt Spieluhr und Bewohnern: `s` Sekunden ganze Spielzeit in Schritten von .05 s, ohne Bilder.
+  rechne:s=>{for(let k=0;k<s*20;k++){t+=.05;sceneTime+=.05;for(const o of villagers)duty(o,t,.05);belebeDorf(sceneTime,.05)}},
   // Zahl der Schrecken durch die Glocke und Beginn des letzten.
   schwalben:()=>({schrecks:schwalbenSchrecks,beginn:schwalbenBeginn}),
   // Stellt Huhn `i` ruhig an eine Stelle.
@@ -162,7 +180,7 @@ window.jettenburg={
   // Gezeichnete Grasbüschel und Büschel des ganzen Felds.
   wiese:()=>({bueschel:wiesenhalme.instanceCount,gesamt:wiesenhalme.attributes.zelle.count}),
   // Flacher Überblick: Stufe, Gespräch, Kamerafahrt, Kapitel, Ort und Blick, Spielzeit, stumm, Hinweis, Stationen, Schlusstext, Platz am Wirtstisch, Höhe der Kamera über dem Boden.
-  zustand:()=>({playing,started,stage,finale,direct,film:!!film,activeLine,silent,notice,
+  zustand:()=>({playing,started,stage,finale,direct,film:!!film,activeLine,silent,notice,mausfund,
     kapitel:chapter(Math.min(stage,finale-1))[1],x:player.x,z:player.z,yaw:player.yaw,pitch:player.pitch,sceneTime,t,
     sitzt:!!sitz&&sitz.weg===1,kameraHoehe:cam.position.y-H(player.x,player.z),
     stationen:(errands[stage]||[]).map(o=>o.done),aufgabenText:D.tasks[finale]}),

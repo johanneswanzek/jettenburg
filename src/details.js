@@ -139,8 +139,20 @@ function atmosphere(){
  let pts=[],buf=new T.BufferGeometry();
  for(let i=0;i<460;i++)pts.push(range(-64,16),range(.3,8),range(-33,21));
  buf.setAttribute('position',new T.Float32BufferAttribute(pts,3));
- let dust=new T.Points(buf,new T.PointsMaterial({color:0xffe6b2,map:png,opacity:.64,transparent:true,size:.048,depthWrite:false}));
- scene.add(dust);animated.push(t=>dust.position.set(sin(t*.4),.35*sin(t),cos(t*.65)))
+ // Schwebeteilchen: Ein Würfel von 22 m wandert mit der Kamera, jedes Teilchen kommt am anderen Rand wieder herein. Gegen die Sonne leuchten sie.
+ const staub=new T.PointsMaterial({color:0xffe6b2,map:png,opacity:1,transparent:true,size:.05,depthWrite:false});
+ staub.onBeforeCompile=s=>{
+  Object.assign(s.uniforms,{seconds:tickUniform,sonneRichtung});
+  s.vertexShader='uniform float seconds;uniform vec3 sonneRichtung;varying float glimmen;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+  vec3 zug=vec3(.23*seconds+.5*sin(seconds*.4+position.y*3.),.3*sin(seconds*.31+position.x),.4*cos(seconds*.27+position.z));
+  vec3 transformed=mod(position*vec3(1.,2.7,1.)+zug-cameraPosition+11.,22.)-11.;
+  float nah=length(transformed);
+  glimmen=(.16+.84*pow(max(dot(transformed/max(nah,.01),sonneRichtung),0.),3.))*smoothstep(.7,2.,nah)*(1.-smoothstep(7.,11.,nah));
+  transformed+=cameraPosition;`);
+  s.fragmentShader='varying float glimmen;\n'+s.fragmentShader.replace('#include <map_particle_fragment>','#include <map_particle_fragment>\n diffuseColor.a*=glimmen;')
+ };
+ const dust=new T.Points(buf,staub);dust.frustumCulled=false;scene.add(dust);
+ baueStrahlen(kronen)
 }
 
 function finishing(){
