@@ -46,6 +46,8 @@ Die [Werkstatt](../werkstatt/README.md) beschreibt für jede Datei den Erzeuger.
 
 ## Aufträge heute
 
+Dieser Abschnitt beschreibt die alte Kette. Aufträge, die gleichzeitig laufen und sich verzweigen, stehen in [questreihen.md](questreihen.md).
+
 Der Fortschritt ist eine Zahl: `stage` von 0 bis `finale`. Je Stufe gibt es entweder eine Person (`questPeople[stage]`) oder Stationen (`errands[stage]`).
 
 | Stufe | Kapitel | Ziel | Auslöser |

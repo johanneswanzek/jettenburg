@@ -2,6 +2,8 @@
 
 Hier stehen die fertigen Texte für Einbau und Vertonung. Jede Geschichte bekommt eine nummerierte Markdown-Datei wie [Reifen für das Fass](05-reifen-fuer-das-fass.md). Änderungen am Spiel und Tonaufnahmen folgen getrennt.
 
+Eingebaut werden sie als Daten in `src/reihen.js`, siehe [questreihen.md](../questreihen.md). Dort gilt der Text, der im Spiel zu hören ist. „Reifen für das Fass“ ist seit Dezember 2026 im Spiel, mit einer Wirtin statt eines Wirts und einem zweiten Ausgang.
+
 ## Aufbau
 
 1. **Kurzfassung** in drei bis fünf Sätzen.

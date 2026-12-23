@@ -284,7 +284,7 @@ function hud(){
  }
  const reihe=reihenlauf.verfolgt,kopf='✧  '+(reihe?NEBEN[reihe].titel:stage===finale?'Auftragsbuch':chapter(stage)[1])+' ';
  if($('log').firstChild.nodeValue!==kopf)$('log').firstChild.nodeValue=kopf;
- $('goal').textContent=reihe?aufgabeVon(reihenlauf,reihe):questGoal(stage);$('where').textContent=waypoint();$('pointer').textContent=amZiel()?'':r+'  '+o.name+'  ·  '+Math.round(d)+' m';
+ $('goal').textContent=reihe?aufgabeVon(reihenlauf,reihe).replace(/ · (?=\d)/,'\u00a0·\u00a0'):questGoal(stage);$('where').textContent=waypoint();$('pointer').textContent=amZiel()?'':r+'  '+o.name+'  ·  '+Math.round(d)+' m';
  const aimed=direct?'':passantenName();
  near=questObjects()||reihenStation()||[...villagers,...gaeste].filter(v=>v.distance<3.45&&Math.cos(Math.atan2(v.root.position.x-player.x,player.z-v.root.position.z)-player.yaw)>(aimed?.977:.26)).sort((a,b)=>{
   const score=v=>v.distance*.46-3.1*Math.cos(Math.atan2(v.root.position.x-player.x,player.z-v.root.position.z)-player.yaw)-(v===o&&!amZiel()?.43:0);

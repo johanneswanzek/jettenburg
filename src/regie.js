@@ -17,6 +17,7 @@ function startFilm(v){
  const p=v.root.position;
  let bearing=Math.atan2(player.x-p.x,player.z-p.z),side=(shots++%2?-1:1);
  let start=V(player.x,H(player.x,player.z)+1.653,player.z);
+ const hoch=obstacles.filter(o=>!o.niedrig);
  let frame=(detail)=>{
   let best=-Infinity,ans;
   for(let offset of (detail?[-side*.47,-side*.27,.17*side,0,.62*side]:[side*.35,side*.56,-side*.34,0,side*.71])){
@@ -26,7 +27,7 @@ function startFilm(v){
    let d=.18;
    for(;d<want;d+=.075){
     let x=p.x+sin(a)*d,z=p.z+cos(a)*d;
-    if(intersects(x,z,.13)||villagers.some(q=>q!==v&&dist(q.root.position.x-x,q.root.position.z-z)<.455)||passantImWeg(x,z,v))break
+    if(trifft(x,z,.13,hausTest,hoch)||villagers.some(q=>q!==v&&dist(q.root.position.x-x,q.root.position.z-z)<.455)||passantImWeg(x,z,v))break
    }
    d-=.116;
    let score=d/want-.18*Math.abs(offset-(detail?-.47:.35)*side);

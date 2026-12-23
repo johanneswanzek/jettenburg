@@ -1,0 +1,38 @@
+# Questreihen
+
+Neben der alten Kette (`stage`, siehe [ARCHITEKTUR.md](ARCHITEKTUR.md)) gibt es Aufträge, die gleichzeitig laufen, verschiedene Auftraggeber haben und sich verzweigen. Zusammengehörige Aufträge bilden eine Reihe. Ab Stufe 3 der alten Kette bieten die Leute sie an, ein grünes Zeichen schwebt dann über ihnen.
+
+## Wo was steht
+
+| Datei | Inhalt |
+|---|---|
+| `src/reihen.js` | Alles Inhaltliche: Auftraggeber (`GAESTE`), gesprochene Zeilen (`REDE`), Reihen, Aufträge (`NEBEN`), Geplauder. Die Felder sind dort erklärt. |
+| `src/reihenlauf.js` | Der Ablauf als reine Funktionen, auch in Node |
+| `src/reihenspiel.js` | Gespräche mit Antworten, Orte, Zeichen, Auftragsbuch, Veltins Stand |
+| `assets/audio/r-<schlüssel>.mp3` | Je Zeile eine Aufnahme, mono, 32 kHz, feste 96 kbit/s. Geladen erst, wenn jemand spricht |
+
+Der Spielstand liegt unter `progress.reihen`. Alte Stände ohne diesen Eintrag laufen weiter. Passt ein gespeicherter Auftrag nicht mehr zu den Daten, beginnt nur dieser neu.
+
+## Einen Auftrag hinzufügen
+
+1. Zeilen in `REDE` eintragen, höchstens 88 Zeichen, dazu Aufnahme und Dauer.
+2. Den Auftrag in `NEBEN` anlegen und in `REIHEN` einordnen. Die Stufe `angebot` ist das erste Gespräch.
+3. Braucht ein Ort einen sichtbaren Gegenstand, eine Funktion in `REQUISITEN` ergänzen und mit `ding` nennen.
+4. Folgen über Schalter erzählen: `setzt` merkt eine Entscheidung, `wenn` fragt sie ab, auch im Geplauder.
+5. `tests/static/reihen.test.js` geht jeden Weg durch und meldet Sackgassen, stumme Zeilen und fehlende Aufnahmen. Den Weg im Browser ergänzen (`tests/e2e/reihen.test.js`).
+
+Aufträge sollen mindestens eine freie Reihenfolge, eine Wahl oder einen zweiten Weg haben. Jede Wahl ändert später etwas, das man hört oder sieht.
+
+## Reihe 1: Das leichte Pfund
+
+Alle kaufen beim Händler Veltin Kremer, und allen fehlt etwas. Im Boden seines Pfundsteins steckt Wachs.
+
+| Auftrag | Auftraggeber | Freiheit | Folge |
+|---|---|---|---|
+| Reifen für das Fass | Jakob Binder | Glatte oder graue Weidenruten, fünf Weiden, Elsbeths Rat | Mit grauen Ruten tropft das Fass, Jakob und die Wirtin sagen es |
+| Zu wenig im Sack | Agnes Beck | Zwei von drei Leuten befragen, freundlich oder grob zu Veltin | Wer grob ist, bekommt später keinen Stein geliehen |
+| Die Wasserprobe | Apollonia Renz | Stein leihen oder am Stand nehmen, dann Veltin schonen oder das Dorf unterrichten | Veltin zahlt zurück und eicht neu, oder er zieht weiter. Agnes, Apollonia und er reden danach anders |
+
+Die ersten beiden laufen nebeneinander, der dritte öffnet sich nach „Zu wenig im Sack“.
+
+**Glaubwürdigkeit.** Herzog Ulrich ließ 1514 die Gewichte verkleinern, um eine Steuer einzutreiben. Bauern im Remstal warfen sie am 2. Mai zur Probe ins Wasser, daraus wurde der Aufstand des Armen Konrad. Darauf spielt Apollonia an. Veltin, sein hohler Stein und die Prüfung im Brunnen sind erfunden.

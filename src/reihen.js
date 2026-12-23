@@ -73,8 +73,8 @@ const NEBEN={
   angebot:{aufgabe:'Sprich mit Jakob Binder an der Werkstatt',nach:'ruten',ziele:[{person:1,rede:['reifen-1','reifen-2','reifen-3']}]},
   ruten:{aufgabe:'Schneide drei Bund Weidenruten am Hollbach',hinweis:'Elsbeth kennt die Weiden am Bach',brauche:3,nach:'bringen',ziele:[
    {person:3,rede:['reifen-4','reifen-5'],frei:true},
-   ...[[-116.6,90.9],[-109.5,90.7],[-101.6,95.6]].map(([x,z])=>({ort:'Weiden am Hollbach',aktion:'Glatte Ruten schneiden',x,z,hoehe:1.95,ding:'weideGlatt',danach:'weg',klang:'Rute',gibt:{weidenruten:1}})),
-   ...[[-113.6,99.4],[-98.6,103]].map(([x,z])=>({ort:'Weiden am Hollbach',aktion:'Graue Ruten schneiden',x,z,hoehe:1.75,ding:'weideGrau',danach:'weg',klang:'Rute',gibt:{weidenruten:1},setzt:['ruten-sproede'],fund:'Die Ruten knacken beim Schneiden'}))
+   ...[[-116.6,90.9],[-109.5,90.7],[-101.6,95.6]].map(([x,z])=>({ort:'Weiden am Hollbach',aktion:'Glatte Ruten schneiden',x,z,hoehe:2.35,ding:'weideGlatt',danach:'weg',klang:'Rute',gibt:{weidenruten:1}})),
+   ...[[-113.6,99.4],[-98.6,103]].map(([x,z])=>({ort:'Weiden am Hollbach',aktion:'Graue Ruten schneiden',x,z,hoehe:2.35,ding:'weideGrau',danach:'weg',klang:'Rute',gibt:{weidenruten:1},setzt:['ruten-sproede'],fund:'Die Ruten knacken beim Schneiden'}))
   ]},
   bringen:{aufgabe:'Bring Jakob Binder die Ruten zur Werkstatt',hinweis:'Geschnitten · Drei Bund Weidenruten',nach:'fertig',ziele:[
    {person:1,rede:[{wenn:{ohne:['ruten-sproede']},zeile:'reifen-6'},{wenn:{schalter:['ruten-sproede']},zeile:'reifen-6b'},'reifen-7',

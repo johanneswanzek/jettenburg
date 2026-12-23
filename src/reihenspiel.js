@@ -105,8 +105,15 @@ function gewicht(parent,x,y,z,r,farbe=0x5f594e){
 // Kopfweide: ein kurzer Stamm bleibt, die Ruten sind geschnitten, sobald der Spieler sie genommen hat.
 function weide(site,rinde,laub){
  const stamm=new T.Group(),ruten=site.prop=new T.Group();site.root.add(stamm,ruten);
- piece(stamm,new T.CylinderGeometry(.12,.19,.8,9),stoffFarbe(0x5e5140),0,.34,0).rotation.z=.07;
- piece(stamm,new T.SphereGeometry(.2,10,7),stoffFarbe(0x665844),-.03,.76,0,1.05,.7,1);
+ // Aus einem Stück: unten breiter Wurzelfuß, oben der knollige Kopf, aus dem jedes Jahr neue Ruten treiben.
+ const form=new T.CylinderGeometry(1,1,1,small?12:20,small?10:18).translate(0,.5,0),p=form.attributes.position;
+ for(let j=0;j<p.count;j++){
+  const y=p.getY(j),a=Math.atan2(p.getX(j),p.getZ(j)),mitte=Math.hypot(p.getX(j),p.getZ(j)),kopf=Math.exp(-(((y-.86)/.14)**2));
+  const r=mitte*(.13+.09*Math.exp(-y*9)+.09*kopf)*(1+.09*sin(a*5+y*4)+(.05+.13*kopf)*sin(a*3-y*21)*sin(a*2+y*13));
+  p.setXYZ(j,r*sin(a)+.05*sin(y*3),y*.88-.03+.03*kopf*sin(a*4),r*Math.cos(a))
+ }
+ form.computeVertexNormals();
+ piece(stamm,form,bark,0,0,0);
  const rute=new T.CylinderGeometry(.004,.011,1,5).translate(0,.5,0),blatt=new T.SphereGeometry(1,5,4),hoch=V(0,1,0),n=small?16:30;
  for(let j=0;j<n;j++){
   const a=j*2.4,weit=.12+.42*Math.sqrt(j/n),lang=1.05+.35*sin(j*5.1)**2,r=V(weit*sin(a),1,weit*cos(a)).normalize(),fuss=V(-.03+.11*sin(a),.8,.11*cos(a));
@@ -116,7 +123,7 @@ function weide(site,rinde,laub){
    b.rotation.set(.7*cos(k*2.4+j),k*2.4+j,-.7*sin(k*2.4+j))
   }
  }
- joinTrim(stamm);joinTrim(ruten)
+ joinTrim(ruten)
 }
 const REQUISITEN={
  weideGlatt:site=>weide(site,0x8f9440,0x6f8a3c),
@@ -230,7 +237,8 @@ function haendlerstand(){
  for(const [g,u,v] of [[tuch,14,10],[sack,9,5],[ballen,3,4]]){const a=g.attributes.uv;for(let i=0;i<a.count;i++)a.setXY(i,a.getX(i)*u,a.getY(i)*v)}
  const zweiseitig=new T.MeshStandardMaterial({normalMap:tex('rough_linen_n',true),normalScale:new T.Vector2(.8,.8),roughness:.97,side:T.DoubleSide});
  here(x-.15,H(x,z),z,pi/2,()=>{
-  block(0,1.17,2.7,.66);
+  // Über Tisch und Fass hinweg sieht die Kamera im Gespräch.
+  block(0,1.17,2.7,.66);obstacles.at(-1).niedrig=true;
   for(const j of [-1,0,1])box(boards,0xb08a5c,0,STAND_HOEHE-.035,1.17+.24*j,2.7,.07,.232,.006*j);
   for(const i of [-1,1])for(const j of [-1,1])beam([i*1.02+.13*j,0,1.17+.27*j],[i*1.02,STAND_HOEHE-.07,1.17+.05*j],.075);
   for(const i of [-1,1])for(const [d,h] of [[-.95,2.62],[1.5,2.22]])pole(wood,beamCol,i*1.55,h/2,d,.045,h);
@@ -258,6 +266,6 @@ function haendlerstand(){
   }
   obj('kiste',.66,0,-.72,.5,.12);block(.66,-.72,.95,.6);obj('korb',.62,.49,-.7,.24,.6);
   for(let k=0;k<11;k++)draw(round,plain,[0xa8682f,0xb9773a,0x8f5227][k%3],.62+.13*sin(k*2.4)*Math.sqrt(k/11)*1.1,.66+.02*(k%3),-.7+.13*cos(k*2.4)*Math.sqrt(k/11)*1.1,.055,.05,.055);
-  obj('fass',1.3,-.018,.42,.72,.4);block(1.3,.42,.52,.52)
+  obj('fass',1.3,-.018,.42,.72,.4);block(1.3,.42,.52,.52);obstacles.at(-1).niedrig=true
  })
 }
