@@ -102,7 +102,7 @@ test('Jede Datendatei hat einen dokumentierten Erzeuger in der Werkstatt', () =>
 });
 
 test('alle Skripte sind syntaktisch gültig', () => {
-  for (const ordner of ['src', 'data', 'tools', 'werkstatt', 'tests/static', 'tests/unit', 'tests/e2e', 'tests/e2e/fassung']) {
+  for (const ordner of ['src', 'data', 'tools', 'werkstatt', 'tests/static', 'tests/unit', 'tests/e2e', 'tests/e2e/fassung', 'tests/e2e/laden']) {
     if (!fs.existsSync(path.join(wurzel, ordner))) continue;
     for (const name of liste(ordner).filter(n => n.endsWith('.js'))) {
       const code = alsSkript(lies(ordner + '/' + name).replace(/^#!.*/, ''));
@@ -504,12 +504,20 @@ test('Die Testschnittstelle ist nach dem Alphabet sortiert und beschrieben', () 
   assert.deepEqual(eintraege.filter(e => !/^  \/\/ \S/.test(e.davor)).map(e => e.name), [], 'Über jedem Eintrag steht als Kommentar, was er liefert');
 });
 
+test('Tests ohne Bild werten kein Bild aus', () => {
+  // Bei leeren Zeichenaufrufen wäre die Zeichenfläche leer, und der Test prüfte nichts oder scheiterte rätselhaft.
+  const ohne = liste('tests/e2e').filter(n => n.endsWith('.test.js') && n !== 'aufraeumen.test.js' && /oeffneOhneBild|ohneBild:\s*true/.test(lies('tests/e2e/' + n)));
+  assert.ok(ohne.length >= 10, 'Tests ohne Bild gefunden');
+  const falsch = ohne.filter(n => /screenshot|\.bild\(|getImageData|toDataURL|toBlob|drawImage|readPixels|\.kamerabild\(|\.\/nahbild\.js/.test(lies('tests/e2e/' + n)));
+  assert.deepEqual(falsch, [], 'Diese Tests brauchen oeffneSpiel, also mit Bild');
+});
+
 test('Tests sprechen das Spiel nur über window.jettenburg an', () => {
   const globale = ['player', 'stage', 'finale', 'villagers', 'errands', 'questPeople', 'chapters', 'landmarks', 'near', 'playing', 'started', 'direct', 'activeLine', 'sceneTime', 'dorfStatistik', 'intersects', 'use', 'hush', 'endFilm', 'visit', 'photograph', 'chapter', 'STAND_SCHLUESSEL', 'standWelt', 'notice', 'tracks'];
   const muster = new RegExp('(?<![\\w$.])(' + globale.join('|') + ')(?![\\w$])(?!\\s*:)', 'g');
   // Kommentare und Zeichenketten werden durch Leerraum gleicher Länge ersetzt, damit die Zeilen stimmen.
   const leer = t => t.replace(/[^\n]/g, ' ');
-  const dateien = [...['tests/e2e', 'tests/e2e/fassung'].flatMap(ordner => liste(ordner).filter(n => n.endsWith('.js')).map(n => ordner + '/' + n)), 'tools/schnappschuss.js'];
+  const dateien = [...['tests/e2e', 'tests/e2e/fassung', 'tests/e2e/laden'].flatMap(ordner => liste(ordner).filter(n => n.endsWith('.js')).map(n => ordner + '/' + n)), 'tools/schnappschuss.js'];
   const funde = [];
   for (const datei of dateien) {
     const code = lies(datei).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\[\s\S])*`/g, leer);

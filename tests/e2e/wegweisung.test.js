@@ -1,10 +1,10 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { oeffneSpiel } = require('./harness.js');
+const { oeffneOhneBild } = require('./harness.js');
 
 test('Agnes weist bei der ersten Bitte mit der freien Hand zur Kirche', async () => {
-  const spiel = await oeffneSpiel({ breite: 320, hoehe: 180 });
+  const spiel = await oeffneOhneBild({ breite: 320, hoehe: 180 });
   const { page, protokoll } = spiel;
   try {
     await page.route(/\/v\d+\.mp3$/, weg => weg.fulfill({ status: 200, contentType: 'audio/mpeg', body: '' }));
