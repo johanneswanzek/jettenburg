@@ -209,8 +209,7 @@ function ground(){
   
   float path=smoothstep(.15,.83,texture2D(mask,vec2(.5,.36666667)+p/600.+(meadow.rg-.13)*.002).r+.55*(rock.r-.28));
   float plaza=1.-smoothstep(6.,10.,length(p-vec2(-41.,-21.))+meadow.g*3.);
-  vec2 street=p-vec2(-20.5,26.6);
-  float nearDoor=max(abs(dot(street,vec2(.858,-.514))-8.48),abs(dot(street,vec2(.514,.858)))*.21);
+  float nearDoor=vorplatz(p);
   float apron=1.-smoothstep(.8,2.45,nearDoor+meadow.g*.38);
   path=max(path,apron);plaza=max(plaza,apron*.93);
   float edge=min(length(p-vec2(-15.,-4.)),length(p-vec2(-15.,-20.)));
@@ -414,7 +413,7 @@ function flora(){
   const h=range(.19,.62)*(.93+sin(x*.48)*cos(z*.36)*.48),y=H(x,z);
   draw(plane,grass,pick([0xabb673,0xf6da85,0xc3ca84,0xa0bc74]),x,y+h*.34,z,h*2.1,h*.91,1,0,range(0,pi));
   if(i%3===0)draw(plane,grass,0xc0ba84,x+.061,y+h*.367,z+.042,h*1.73,h*.96,1,.08,range(0,pi));
-  if(i%11===0&&dist(x+27,z)<56)for(let j=0;j<5;j++)draw(rock,plain,pick([0xffdc5d,0xf7ebbf,0xe69687]),x+range(-.42,.42),y+h*.76+range(-.06,.086),z+range(-.38,.38),.052,.035,.048)
+  if(i%11===0&&dist(x+27,z)<56)for(let j=0;j<5;j++)wiesenblume(pick([0,1,2]),x+range(-.42,.42),h*.76+range(-.06,.086),z+range(-.38,.38))
  }
  for(let i=0;i<4200;i++){
   let x=range(-68,40),z=range(-54,50);
