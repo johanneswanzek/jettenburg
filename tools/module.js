@@ -16,7 +16,8 @@ function reihenfolge(wurzel, einstieg) {
     gesehen.add(datei);
     for (const [, ziel] of fs.readFileSync(path.join(wurzel, datei), 'utf8').matchAll(IMPORT)) besuche(path.posix.join(path.posix.dirname(datei), ziel));
     folge.push(datei);
-  })(einstieg);
+  // Unter Windows kommt der Einstieg mit umgekehrten Schrägstrichen an.
+  })(einstieg.replaceAll('\\', '/'));
   return folge;
 }
 

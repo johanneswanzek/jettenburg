@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { nachziehen, pruefe } = require('../../tools/importe.js');
+const { reihenfolge } = require('../../tools/module.js');
 
 function probe(t, src) {
   const wurzel = fs.mkdtempSync(path.join(os.tmpdir(), 'jettenburg-importe-'));
@@ -45,4 +46,9 @@ test('nennt bei einem Konflikt im Quelltext Datei und Zeile', t => {
 test('meldet einen Namen, den zwei Module vergeben', t => {
   const { wurzel } = probe(t, { 'a.js': 'const MASS=1;\nexport {MASS};\n', 'b.js': "import './a.js';\nconst MASS=2;\nexport {MASS};\n" });
   assert.deepEqual(pruefe(wurzel).funde, ['src/a.js: MASS gibt es schon in b.js, jeder Name darf nur einmal vorkommen']);
+});
+
+test('findet die Reihenfolge auch von einem Einstieg in Windows-Schreibweise', t => {
+  const { wurzel } = probe(t, { 'a.js': 'const eins=1;\n', 'b.js': "import './a.js';\n" });
+  assert.deepEqual(reihenfolge(wurzel, 'src\\b.js'), ['src/a.js', 'src/b.js']);
 });
