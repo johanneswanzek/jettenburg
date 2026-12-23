@@ -186,7 +186,8 @@ window.jettenburg={
   rechne:s=>{for(let k=0;k<s*20;k++){t+=.05;sceneTime+=.05;for(const o of villagers)duty(o,t,.05);belebeDorf(sceneTime,.05)}},
   // Stand der Questreihen: der gespeicherte Lauf, offene Angebote, laufende Aufträge mit Buchtext und die offenen Orte.
   reihen:()=>({lauf:structuredClone(reihenlauf),angebote:stage<REIHEN_AB?[]:angebote(reihenlauf),laufende:laufende(reihenlauf).map(id=>({id,stufe:stufeVon(reihenlauf,id),aufgabe:aufgabeVon(reihenlauf,id)})),
-    ziel:reihenZiel()?.name??null,orte:reihenOrte().map(({id,k,name,action,root:{position:p},prop})=>({id,k,name,aktion:action,x:p.x,z:p.z,sichtbar:prop?prop.visible:null}))}),
+    ziel:reihenZiel()?.name??null,orte:reihenOrte().map(({id,k,name,action,root:{position:p},prop})=>({id,k,name,aktion:action,x:p.x,z:p.z,sichtbar:prop?prop.visible:null})),
+    gegenstaende:reihenPlaetze.filter(o=>o.prop).map(({id,stufe,k,prop})=>({id,stufe,k,sichtbar:prop.visible}))}),
   // Zeichnet das obere Drittel des Grasmodells allein vor Magenta und zählt die Bildpunkte: `gras` alle des Modells, `schwarz` davon die fast schwarzen.
   rispen:()=>{
     const n=128,ziel=new T.WebGLRenderTarget(n,n),buehne=new T.Scene(),auge=new T.OrthographicCamera(-.25,.25,1.02,.62,0,4),bild=new Uint8Array(4*n*n);
@@ -259,8 +260,10 @@ window.jettenburg={
     player.x=bester.x;player.z=bester.z;player.pitch=0;player.yaw=Math.atan2(p.x-player.x,player.z-p.z);
   },
   // Stellt die Figur vor den offenen Ort `k` des Auftrags `id`, auf freien Boden und mit Blick darauf.
-  stelleVorReihenort:(id,k)=>{
+  // Stellt die Figur vor einen offenen Ort einer Questreihe, mit `drauf` genau auf ihn.
+  stelleVorReihenort:(id,k,drauf=false)=>{
     const p=reihenOrte().find(o=>o.id===id&&o.k===k).root.position;
+    if(drauf){player.x=p.x;player.z=p.z;return}
     for(const r of [1.3,1.8,2.4])for(let n=0;n<12;n++){
       const x=p.x+r*Math.cos(n*pi/6),z=p.z+r*Math.sin(n*pi/6);if(intersects(x,z,.285))continue;
       player.x=x;player.z=z;player.pitch=-.2;player.yaw=Math.atan2(p.x-x,z-p.z);return

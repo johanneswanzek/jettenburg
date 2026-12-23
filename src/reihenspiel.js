@@ -163,7 +163,7 @@ function balken(site,art){
  }
  joinTrim(g);
  const a=site.root.rotation.y+g.rotation.y;
- site.sperre={x:site.root.position.x,z:site.root.position.z,r:lang/2,breit:lang/2,t:dick/2,s:sin(a),c:cos(a),a,niedrig:true};obstacles.push(site.sperre)
+ site.sperre={x:site.root.position.x,z:site.root.position.z,r:lang/2,breit:lang/2,t:dick/2,s:sin(a),c:cos(a),a,niedrig:true}
 }
 const REQUISITEN={
  balkenGlatt:site=>balken(site,'glatt'),
@@ -203,20 +203,29 @@ const reihenPlaetze=Object.entries(NEBEN).flatMap(([id,{stufen}])=>Object.entrie
  site.tue=()=>{schliesseAb(id,k);if(ziel.fund)hint(ziel.fund,5);if(ziel.klang&&typeof klangAn==='function')klangAn(ziel.klang,ziel)};
  return [site]
 })));
+// Erst wenn Boden, Gras und Schatten fertig sind: Was auftaucht und verschwindet, darf dort keinen Abdruck hinterlassen.
+const sperreReihenOrte=()=>{for(const {sperre} of reihenPlaetze)if(sperre)obstacles.push(sperre)};
+// Was nicht zu sehen ist, steht nicht im Weg. Was gerade erst erscheint, sperrt erst, wenn der Spieler nicht mehr darin steht.
+function pruefeSperren(){
+ for(const {sperre,prop} of reihenPlaetze){
+  if(!sperre||(sperre.r>0)===prop.visible)continue;
+  sperre.r=prop.visible?sperre.breit:-9;
+  if(sperre.r>0&&trifftRechteck(sperre,player.x,player.z,.3))sperre.r=-9
+ }
+}
 function stelleReihenOrte(){
  for(const site of reihenPlaetze){
   const {id,stufe,k,ziel}=site,{weg=[],erledigt,frueher}=reihenlauf.auftraege[id]||{};
   const vorbei=weg.includes(stufe)&&(weg.at(-1)===stufe?erledigt.includes(k):!ziel.bleibt||!frueher?.[stufe]||frueher[stufe].includes(k));
   site.done=vorbei;site.offen=!vorbei&&weg.at(-1)===stufe&&gilt(reihenlauf,ziel.wenn);
-  if(site.prop){site.prop.visible=ziel.danach==='da'?vorbei:ziel.danach!=='weg'||!vorbei;
-  // Was nicht zu sehen ist, steht auch nicht im Weg.
-  if(site.sperre)site.sperre.r=site.prop.visible?site.sperre.breit:-9
-  }
+  if(site.prop)site.prop.visible=ziel.danach==='da'?vorbei:ziel.danach!=='weg'||!vorbei;
   if(!site.offen)site.marker.visible=false
  }
+ pruefeSperren()
 }
 const reihenOrte=()=>reihenPlaetze.filter(o=>o.offen);
 function reihenStation(){
+ pruefeSperren();
  let naechste=null;
  for(const site of reihenPlaetze){
   if(!site.offen)continue;

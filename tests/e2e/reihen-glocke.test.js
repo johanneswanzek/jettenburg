@@ -11,6 +11,7 @@ after(async () => { await spiel?.schliessen(); });
 
 const reihen = () => spiel.page.evaluate(() => jettenburg.reihen());
 const enthaelt = (texte, teil) => assert.ok(texte.some(t => t.includes(teil)), '„' + teil + '“ fehlt in: ' + texte.join(' | '));
+const sichtbar = async (id, stufe, k) => (await reihen()).gegenstaende.find(o => o.id === id && o.stufe === stufe && o.k === k).sichtbar;
 async function beginneMit(auftraege, schalter = []) {
   const fertig = Object.fromEntries(auftraege.map(id => [id, { weg: ['angebot', 'fertig'], erledigt: [] }]));
   const stand = { v: 1, settings: { silent: true }, progress: { 'stage': 3, done: [], player: { x: -36, z: -14, yaw: 0, pitch: 0 }, reihen: { auftraege: fertig, schalter, dinge: {}, verfolgt: null } } };
@@ -49,13 +50,21 @@ test('Besuch und Burg laufen zugleich, Talg und Balken mit Zeichen haben sichtba
   await spiel.fuehreGespraech(WIRTIN);
   await spiel.fuehreGespraech(ELSBETH);
   if ((await reihen()).laufende.find(o => o.id === 'besuch').stufe === 'sammeln') await spiel.fuehreGespraech(ELSBETH);
-  const schmuck = (await reihen()).orte.find(o => o.id === 'besuch');
-  assert.equal(schmuck.sichtbar, false);
+  assert.equal(await sichtbar('besuch', 'schmuecken', 0), false);
   await spiel.tueAmOrt('besuch', 0);
+  assert.equal(await sichtbar('besuch', 'schmuecken', 0), true, 'Strauß und Lichter hängen');
   await spiel.tueAmOrt('burg', 2);
   enthaelt(await spiel.fuehreGespraech(VEIT), 'Beil mit drei Kerben');
   await spiel.tueAmOrt('burg', 1);
-  await spiel.tueAmOrt('burg', 1);
+  // Mit dem Balken auf der Schulter neu laden, dann genau auf der Markierung stehend ablegen und weggehen.
+  await spiel.neuLaden();
+  await spiel.betreten();
+  assert.deepEqual([await sichtbar('burg', 'holen', 0), await sichtbar('burg', 'holen', 1), await sichtbar('burg', 'ablegen', 1)], [true, false, false]);
+  await spiel.page.evaluate(() => jettenburg.stelleVorReihenort('burg', 1, true));
+  await spiel.page.waitForFunction(() => jettenburg.nah()?.aktion === 'Balken ablegen', null, { timeout: 90000 });
+  await spiel.page.evaluate(() => jettenburg.benutze());
+  assert.deepEqual([await sichtbar('burg', 'ablegen', 0), await sichtbar('burg', 'ablegen', 1)], [false, true], 'nur der gewählte Balken liegt am Turm');
+  assert.equal(await spiel.page.evaluate(() => jettenburg.steheFest()), false, 'der Balken hält niemanden fest');
   enthaelt(await spiel.fuehreGespraech(VEIT), 'vom Großvater');
   const texte = await spiel.fuehreGespraech(JODOK, 2);
   enthaelt(texte, 'nach Hammel');

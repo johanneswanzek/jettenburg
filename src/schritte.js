@@ -8,7 +8,7 @@ const masse={
  kaufmann:[.915,.975,.963,1.517,1.17],wirt:[.94,1.05,.975,1.411,1.04],leinen:[.98,1.01,1,1.45,.96]
 };
 function gewand(o,id,man,extra){
- if(o.schnitt)return o.schnitt;
+ if(o.talar)return 'kittel';
  if(!extra)return ['tracht','kittel','wirt','tracht','wams','leinen'][id];
  if(o.child)return man?'kittel':'tracht';
  if(!man)return (id%6===0||id%10===4)?'leinen':'tracht';
@@ -78,6 +78,32 @@ function faltenrock(mesh,puppet,ink,id){
  dress.boundingSphere=mesh.boundingSphere;dress.castShadow=dress.receiveShadow=true;puppet.add(dress);
  return dress
 }
+// Der Talar eines Geistlichen: glatte Bahn bis zu den Knöcheln über dem Kittel, Strick um die Hüfte, Holzkreuz auf der Brust.
+let talarbahn;
+function talar(mesh,puppet,ink,brust){
+ if(!talarbahn){
+  const ringe=[[.05,.318,.262],[.056,.328,.272],[.075,.33,.274],[.2,.32,.264],[.4,.304,.247],[.6,.286,.23],[.75,.264,.214],[.88,.24,.2],[.96,.214,.186],[1.0,.194,.172],[1.02,.2,.178],[1.07,.206,.182],[1.1,.17,.14]],col=[],sk=[],sw=[];
+  talarbahn=new T.LatheGeometry(ringe.map(([y,x])=>new T.Vector2(x,y)),64);
+  const a=talarbahn.attributes.position,uv=talarbahn.attributes.uv;
+  for(let i=0;i<a.count;i++){
+   const [y,rx,rz]=ringe[i%ringe.length],r=uv.getX(i)*tau,p=sin(r),q=cos(r),fall=clamp((1-y)*1.6,0,1);
+   // Wenige tiefe Röhrenfalten, die erst unter dem Strick aufgehen.
+   const falte=sin(9*r+.6*sin(2*r))+.35*sin(17*r+y),weite=1+(.008+.03*fall)*falte,frei=clamp((.98-y)/.4,0,1)*.5,links=clamp(.5+p*1.7,0,1);
+   a.setXYZ(i,rx*p*weite,y+.006*fall*sin(3*r),rz*q*weite+.03);uv.setXY(i,uv.getX(i)*3,y*1.83);
+   sk.push(0,1,5,0);sw.push(1-frei,frei*links,frei*(1-links),0);
+   const hell=.8+.2*falte*fall;col.push(hell,hell,hell)
+  }
+  talarbahn.setAttribute('color',new T.Float32BufferAttribute(col,3));talarbahn.setAttribute('skinIndex',new T.Uint16BufferAttribute(sk,4));talarbahn.setAttribute('skinWeight',new T.Float32BufferAttribute(sw,4));
+  talarbahn.computeVertexNormals()
+ }
+ const bahn=new T.SkinnedMesh(talarbahn,new T.MeshStandardMaterial({map:wool,normalMap:woolN,color:ink.clone().multiplyScalar(3.4),roughness:.95,side:T.DoubleSide,vertexColors:true}));
+ bahn.bind(mesh.skeleton,mesh.bindMatrix);bahn.boundingSphere=mesh.boundingSphere;bahn.castShadow=bahn.receiveShadow=true;puppet.add(bahn);
+ const teil=(form,farbe,x,y,z)=>{const m=new T.Mesh(form,new T.MeshStandardMaterial({color:farbe,roughness:.85}));m.position.set(x,y,z);m.castShadow=true;brust.add(m);return m};
+ const strick=teil(new T.TorusGeometry(1,.045,8,48),0x9a8258,0,-.31,.02);strick.rotation.x=pi/2;strick.scale.set(.205,.184,.24);
+ for(const x of [.055,.085])teil(new T.CylinderGeometry(.007,.008,.34+x,8),0x9a8258,x,-.49,.2).rotation.x=-.07;
+ teil(new T.BoxGeometry(.016,.105,.012),0x7a5632,0,-.15,.186);teil(new T.BoxGeometry(.066,.016,.013),0x7a5632,0,-.128,.186);
+ for(const s of [-1,1]){const m=teil(new T.CylinderGeometry(.0025,.0025,.12,5),0x4a3826,s*.028,-.045,.18);m.rotation.z=-s*.48}
+}
 function schnitt(typ){
  if(schneiderei[typ])return schneiderei[typ];
  const data=KLEID[typ];
@@ -131,7 +157,7 @@ function anziehen(o,id,man,extra){
  const ink=C(o.stoff??pigment[extra?(id*3+2)%8:id]);
  const mat=new T.MeshStandardMaterial({map,normalMap,roughnessMap,roughness:.98,side:T.DoubleSide});
  mat.normalScale.set(.82,-.82);
- mat.customProgramCacheKey=()=> 'flachs'+typ+(o.stoff===undefined?'':'talar');
+ mat.customProgramCacheKey=()=> 'flachs'+typ+man+(o.stoff===undefined?'':'stoff');
  mat.onBeforeCompile=s=>{
   s.uniforms.thread={value:ink};
   s.vertexShader='varying vec3 cut;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncut=position;');
@@ -163,6 +189,7 @@ function anziehen(o,id,man,extra){
  puppet.add(mesh);puppet.updateMatrixWorld(true);mesh.bind(new T.Skeleton(joints));
  mesh.boundingSphere=new T.Sphere(V(0,.88,0),1.2);mesh.castShadow=mesh.receiveShadow=true;
  const rock=typ==='leinen'?faltenrock(mesh,puppet,ink,id):null;
+ if(o.talar)talar(mesh,puppet,ink,by.Spine);
  const [sx,y,sz]=masse[typ],build=extra?o.child?-.045:.093*sin(id*2.37):[.043,.075,-.079,-.04,.037,-.016][id];
  const x=sx*(1+build),z=sz*(1+build*.93);
  puppet.scale.set(x,y,z);
@@ -203,13 +230,13 @@ function anziehen(o,id,man,extra){
   wirt:    [155,143,131, 18, -25,3,0xc8b992,0x604334],
   kaufmann:[186,140,159,  6, -30,3,0x563947,0xdaba74]
  }[style];
- const tint=extra?[0xb3a081,0x806848,0x736759,0x9e785a,0xd4c59e,0x665549][id%6]:dye;
+ const tint=o.talar?o.stoff:extra?[0xb3a081,0x806848,0x736759,0x9e785a,0xd4c59e,0x665549][id%6]:dye;
  const scarf=new T.MeshStandardMaterial({map:wool,normalMap:linen,normalScale:new T.Vector2(.29,.29),
   vertexColors:true,side:T.DoubleSide,roughness:.98});
  // Work the coloured thread into the wool, without extra geometry or draws.
  scarf.customProgramCacheKey=()=>'saum';
  scarf.onBeforeCompile=s=>{
-  s.uniforms.trimDye={value:C(extra?0xb7a682:thread).multiplyScalar(3.55)};
+  s.uniforms.trimDye={value:C(o.talar?o.stoff:extra?0xb7a682:thread).multiplyScalar(3.55)};
   s.uniforms.braid={value:style==='leinen'||style==='kaufmann'||style==='round'?1:style==='wirt'||style==='kittel'?-1:0};
   s.fragmentShader='uniform vec3 trimDye;uniform float braid;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
   vec2 stitch=vec2(vMapUv.x*20.,(vMapUv.y-.29)*16.);

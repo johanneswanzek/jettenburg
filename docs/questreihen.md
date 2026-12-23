@@ -46,7 +46,7 @@ Der Riemen am Klöppel fehlt, die Mittagsglocke bleibt stumm. Lene hat ihn für 
 | Auftrag | Auftraggeber | Freiheit | Folge |
 |---|---|---|---|
 | Der fehlende Riemen | Konrad Sauter | Zwei von drei Spuren, Lene ermutigen oder decken, Leder von Veit oder Veltin | Die Glocke läutet wieder. Konrad und Lene reden je nach Wahl anders |
-| Besuch aus Mähringen | Pfarrer Jodok Haug | Vier Besorgungen in freier Folge, Wachs oder Talg, drei Antworten auf die Frage nach der Glocke | Strauß und Lichter an der Kirchentür. Lene, Konrad oder die Krähe müssen es ausbaden |
+| Besuch aus Mähringen | Pfarrer Jodok Haug | Drei Besorgungen in freier Folge, Wachs oder Talg, drei Antworten auf die Frage nach der Glocke | Strauß und Lichter an der Kirchentür. Lene, Konrad oder die Krähe müssen es ausbaden |
 | Unterm Burghügel | Veit Zimmermann | Balken am Klang erkennen, den glatten oder den mit dem Zeichen des Großvaters holen | Der gewählte Balken liegt am Turm, der andere bleibt auf der Burg |
 
 Nach dem ersten Auftrag laufen die beiden anderen nebeneinander. Hat Veltin aus Reihe 1 seinen Ruf verloren, verkauft er weder Leder noch Kerzen, der zweite Weg bleibt offen.

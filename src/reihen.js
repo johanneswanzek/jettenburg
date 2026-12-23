@@ -2,11 +2,11 @@
 // Die Questreihen als Daten: Personen, gesprochene Zeilen, Aufträge mit Stufen, Zielen, Antworten und Folgen. Wichtige Namen: GAESTE, REDE, REIHEN, NEBEN, GEPLAUDER, REDE_NR.
 // Kein DOM. Den Ablauf rechnet src/reihenlauf.js, ins Spiel bringt ihn src/reihenspiel.js. Bauanleitung: docs/questreihen.md.
 //
-// Personen: 0 bis 5 wie in D.people. Ab 6 stehen sie hier, an festem Ort, mit blick in Grad (0 nach Süden) und figur (Aussehen in bewohner.js: gerade Zahlen Frauen, ungerade Männer). schnitt und stoff ersetzen Schnitt und Farbe des Gewands, kreuz hängt ein Holzkreuz um.
+// Personen: 0 bis 5 wie in D.people. Ab 6 stehen sie hier, an festem Ort, mit blick in Grad (0 nach Süden) und figur (Aussehen in bewohner.js: gerade Zahlen Frauen, ungerade Männer). stoff ersetzt die Farbe des Gewands, talar kleidet einen Geistlichen samt Holzkreuz.
 const GAESTE=[
  {name:'Apollonia Renz',trade:'Ochsenwirtin',x:149.6,z:53.6,blick:20,figur:8},
  {name:'Veltin Kremer',trade:'Händler',x:-36.65,z:66.5,blick:90,figur:15},
- {name:'Jodok Haug',trade:'Pfarrer',x:-4.4,z:4.6,blick:-60,figur:21,schnitt:'tracht',stoff:0x232127,kreuz:true}
+ {name:'Jodok Haug',trade:'Pfarrer',x:-4.4,z:4.6,blick:-60,figur:21,stoff:0x232127,talar:true}
 ];
 // Jede Zeile: [Person, Text, Dauer der Aufnahme in Sekunden]. Der Schlüssel ist der Dateiname der Stimme: assets/audio/r-<schlüssel>.mp3.
 const REDE={
@@ -60,7 +60,7 @@ const REDE={
  'plausch-jakob':[1,'Wenn ich bei der Agnes anklopf, dann ruf ich gleich noch nach einem Wecken!',3.71],
  // Der fehlende Riemen
  'riemen-1':[2,'Hast du heut Mittag die Glocke gehört? Ich auch nicht. Der Klöppel liegt am Boden.',4.72],
- 'riemen-2':[2,'Der Riemen ist weg, an dem er hängt. Gutes Hirschleder! Gestern war er noch da.',4.9],
+ 'riemen-2':[2,'Der Riemen ist weg, an dem er hängt. Gutes Hirschleder! Heut früh war er noch da.',5.01],
  'riemen-3':[2,'Der Veit war im Turm, und der Jakob braucht Leder. Frag sie. Aber klag keinen an!',5.15],
  'riemen-veit':[4,'Ich hab bloß nach dem Balken gesehen. Da lag der Riemen unten auf der Stufe.',4.25],
  'riemen-veit-2':[4,'Frisch gefettet war er. Den hat einer hingelegt, nicht verloren.',4.21],
