@@ -56,9 +56,20 @@ function schritt(x,z,dx,dz,open,free){
  if(!dx&&!dz)return [x,z];
  let tx=x+dx,tz=z+dz;
  if(!open(tx,tz)){
-  if(open(tx,z))tz=z;
-  else if(open(x,tz))tx=x;
-  else return [x,z]
+  // Gesucht ist der Weg an der Wand entlang, der am weitesten in die gewünschte Richtung führt: eine der beiden Weltachsen
+  // oder die kleinste Drehung, die frei ist. Die Achsen allein reichen nur an Wänden, die genau nach ihnen stehen.
+  const quadrat=dx*dx+dz*dz;let gewinn=0,frei=null;
+  if(open(tx,z)){gewinn=dx*dx/quadrat;frei=[tx,z]}
+  if(dz*dz/quadrat>gewinn&&open(x,tz)){gewinn=dz*dz/quadrat;frei=[x,tz]}
+  for(let w=.1;w<1.45;w+=.1){
+   const c=Math.cos(w),q=Math.sin(w);
+   // Eine Achse führt genau an ihrer Wand entlang, eine Drehung nur ungefähr. Bei ähnlichem Gewinn gilt deshalb die Achse.
+   if(c*c<=gewinn*1.3)break;
+   const seite=[1,-1].map(a=>[x+c*(dx*c-dz*q*a),z+c*(dx*q*a+dz*c)]).find(([u,v])=>open(u,v));
+   if(seite){frei=seite;break}
+  }
+  if(!frei)return [x,z];
+  [tx,tz]=frei
  }
  if(free(tx,tz))return [tx,tz];
  // Prefer a tangential step. At a wall, in a crowd, or if already overlapping, allow escape.
