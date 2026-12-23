@@ -79,7 +79,7 @@ test('Kataster ist plausibel', () => {
 // Wo der Dateiname einer Textur vom Namen der Quelle abweicht: Grundname → Wort, das in Quellen.txt stehen muss.
 const HERKUNFT = [
   [/^(kaufmann|kittel|leinen|tracht|wams|wirt)$/, 'https://grab3d.com/models/characters/'],
-  [/^mh_/, 'makehuman_system_assets'], [/^werk_(laufbrunnen|brunnendach)$/, 'Laufbrunnen in der Brunnenstraße und Ziegeldach des Marktbrunnens'], [/^werk_dorfbrunnen$/, 'werk_dorfbrunnen_'],
+  [/^mh_/, 'makehuman_system_assets'], [/^werk_(laufbrunnen|brunnendach)$/, 'Laufbrunnen in der Brunnenstraße und Ziegeldach des Marktbrunnens'], [/^werk_dorfbrunnen$/, 'werk_dorfbrunnen_'], [/^werk_markttisch$/, 'werk_markttisch_'],
   [/^obj_eimer/, 'wooden_bucket_01'], [/^obj_fass/, 'wooden_barrels_01'], [/^obj_gras/, 'grass_medium_01'], [/^obj_kiste/, 'wooden_crate_01'], [/^obj_korb/, 'wicker_basket_01'],
   [/^obj_krug/, 'jug_01'], [/^obj_leiter/, 'wooden_ladder'], [/^obj_licht/, 'wooden_lantern_01'], [/^obj_strauch/, 'shrub_02'], [/^obj_topf/, 'ceramic_pot'],
   [/^pfl_ampfer$/, 'shrub_sorrel_01'], [/^pfl_farn$/, 'fern_02'], [/^pfl_immergruen$/, 'periwinkle_plant'], [/^pfl_klee$/, 'weed_plant_02'], [/^pfl_loewenzahn$/, 'dandelion_01'],

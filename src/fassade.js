@@ -31,6 +31,32 @@ const FASSADE=(small?'#define SPARSAM\n':'')+`
   float rand=.62+.75*fn(vec2(s*1.6,3.))+.16*fein;
   float nass=1.-smoothstep(rand*.25,rand,h);
   farbe*=mix(vec3(1.),mix(vec3(.60,.53,.42),vec3(.50,.52,.34),moos),nass*.9);
+  #ifndef SPARSAM
+  // Abgeplatzter Putz: unten häufiger, darunter Lehm und Bruchstein. Der Rand wirft oben einen schmalen Schatten.
+  float bruch=.60+.10*smoothstep(.3,2.4,h);
+  float lose=fn(w*1.25+40.)*.62+fn(w*5.3+3.)*.27+fn(w*17.)*.11,oben=fn((w+vec2(0.,.018))*1.25+40.)*.62+fn((w+vec2(0.,.018))*5.3+3.)*.27+fn((w+vec2(0.,.018))*17.)*.11;
+  float loch=smoothstep(bruch,bruch+.012,lose),schatten=loch*(1.-smoothstep(bruch,bruch+.012,oben));
+  vec3 lehm=vec3(.235,.165,.098)*(.65+.55*fn(w*21.)+.25*fn(w*vec2(4.,9.)));
+  farbe=mix(farbe*(1.+.10*smoothstep(bruch-.03,bruch,lose)),lehm*(1.-.55*schatten),loch);
+  // Haarrisse: Höhenlinien eines ruhigen Rauschens, nur stellenweise und nur aus der Nähe.
+  float netz=abs(fn(w*1.9+60.)+.18*fn(w*8.)-.59),breit=.006+fwidth(w.x+w.y)*.9;
+  farbe*=1.-.42*(1.-smoothstep(breit*.4,breit,netz))*smoothstep(.45,.62,fn(w*.7+80.))*(1.-smoothstep(.03,.09,breit))*(1.-loch);
+  #endif
+  return farbe;
+ }
+ // Scheunenwand: senkrechte Bretter von 16 bis 22 cm, grau verwittert, jedes in eigenem Ton.
+ vec3 verbrettert(vec3 farbe,vec3 p,vec3 n){
+  vec3 g=normalize(n);
+  if(abs(g.y)>.6)return farbe;
+  vec2 q=normalize(vec2(-g.z,g.x)+1e-5);
+  float s=dot(p.xz,q),h=wandhoehe(p),z=s/.19+.35*sin(s*2.1),nr=floor(z),f=fract(z),b=fwidth(z);
+  float fuge=(1.-smoothstep(.045,.075+b,min(f,1.-f)))*(1.-smoothstep(.3,.9,b));
+  float ton=fh(vec2(nr,3.)),faser=fn(vec2(s*62.,p.y*1.7+ton*40.)),ast=fn(vec2(s*9.+ton*7.,p.y*.8));
+  float grau=.55+.35*fn(vec2(nr*.7,p.y*.35))+.1*faser;
+  farbe=mix(farbe,vec3(dot(farbe,vec3(.35,.5,.15)))*vec3(1.20,1.02,.82)*2.3,clamp(grau,0.,.9));
+  farbe*=(.78+.5*ton)*(.80+.34*faser)*(.88+.2*ast);
+  farbe*=1.-.82*fuge;
+  farbe=mix(farbe,farbe*vec3(.62,.66,.46),(1.-smoothstep(.1,.75,h+.3*ast))*.8);
   return farbe;
  }
 `;

@@ -279,27 +279,17 @@ const gableGeo=(()=>{let shape=new T.Shape();shape.moveTo(-.5,0);shape.lineTo(.5
 function village(){ortskern()}
 function barrel(x,z,h=.98){here(x,0,z,0,()=>{obj('fass',0,-.018,0,h,.71);block(0,0,.72*h,.72*h)})}
 function bench(){
- box(boards,0xc79462,0,.84,0,2.52,.11,.93);block(0,0,2.52,.92);
- for(let i of [-1,1]){
-  for(let j of [-1,1])box(wood,beamCol,i*1.1,.38,j*.36,.095,.95,.1);
-  box(wood,beamCol,0,.73,i*.38,2.4,.15,.07)
- }
+ block(0,0,2.52,.92);werkstueck('markttisch',0,0,0)
 }
 function stall(x,z,a,type){
  here(x,H(x,z),z,a,()=>{
   bench();
   for(let i of [-1,1]){
-   for(let j of [-1,1])pole(wood,beamCol,i*1.66,1.22,j*1.17,.064,2.82-j*.35);
-   beam([-1.76,2.72-.33*i,1.17*i],[1.76,2.72-.33*i,1.17*i],.09);
-   beam([i*1.66,2.34,1.21],[i*1.66,3.04,-1.23],.1);
+   for(let j of [-1,1])box(oak,0x7a6450,i*1.66,1.22,j*1.17,.115,2.82-j*.35,.115);
+   beam([-1.76,2.72-.33*i,1.17*i],[1.76,2.72-.33*i,1.17*i],.09,oak,0x7a6450);
+   beam([i*1.66,2.34,1.21],[i*1.66,3.04,-1.23],.1,oak,0x7a6450);
   }
-  if(type===0)spanneMarkttuch(frame.clone());
-  else for(let j=-5;j<=5;j++){
-   let c=j%2===0?0xffe6b3:[0xa55138,0x557268,0x58728a][type];
-   box(plain,c,j*.34,2.74,0,.345,.034,2.77,.27);
-   box(plain,c,j*.34,2.24,1.33,.342,.26,.04);
-   pole(plain,c,j*.34,2.1,1.33,.17,.036,pi/2)
-  }
+  spanneMarkttuch(frame.clone(),[[.47,.40,.28],[.40,.35,.25],[.44,.36,.23]][type]);
   if(type===0){
    const farben=[];
    for(let j=-2;j<=2;j++)for(let k=-1;k<=1;k++)farben.push(pick([0xcc7432,0xe29d4b,0xb76931]));
@@ -331,13 +321,14 @@ function market(){
    wave.rotation.x=-pi/2;wave.position.copy(water.position);wave.position.y+=.004;scene.add(wave);
    animated.push(t=>{let f=(i/3+t*.34)%1;wave.scale.setScalar(.05+1.15*f);wave.material.opacity=.19*(1-f)})
   }
-  for(let i of [-1,1]){box(wood,beamCol,i*1.44,1.68,0,.18,3.42,.22);
-   beam([i*1.44,2.23,0],[i*.65,3.09,0],.115)}
-  box(wood,beamCol,0,3.14,0,3.74,.22,.21);
-  pole(wood,0xad8064,0,2.02,0,.139,3.47,0,0,pi/2);
+  const alt=0x857058;
+  for(let i of [-1,1]){box(oak,alt,i*1.44,1.68,0,.18,3.42,.22);
+   beam([i*1.44,2.23,0],[i*.65,3.09,0],.115,oak,alt)}
+  box(oak,alt,0,3.14,0,3.74,.22,.21);
+  pole(oak,0x9a8468,0,2.02,0,.139,3.47,0,0,pi/2);
   pole(plain,0x77583e,.46,1.62,0,.018,.87);
   obj('eimer',.46,.826,0,.435,.8);
-  for(let a of [0,pi])werkstueck('brunnendach',0,0,0,a)
+  for(let a of [0,pi])werkstueck('brunnendach',0,0,0,a,0xe2eadf)
  });
  for(let [x,z,a] of [[-37,-5,1.1],[-50,-24,0],[2,11,1.7]]){
   here(x,H(x,z),z,a,()=>{

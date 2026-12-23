@@ -30,6 +30,8 @@ git rev-parse HEAD:data/dorf.js
 
 `data/werkstuecke.js` und ihre Karten entstehen auf derselben Maschine wiederholbar. Die Zeit dafür stammt von einem Linux-Rechner mit vier Kernen ohne Grafikkarte. Die übrigen sieben Dateien stimmten beim Nachbau aus den Originaleingaben bytegenau mit dem Git-Stand überein. Für die externe Werkstatt gelten die Pfade in den beiden Bauanleitungen. Die großen GLBs, glTF-Pakete und das MakeHuman-Archiv bleiben außerhalb des Repos. Spätere Änderungen an den Downloadquellen können zu Abweichungen führen. Für das Grundmodell lässt sich `quellen/form.obj` auch als `QUELLE/form.obj` verwenden. Für die Hand genügt `python -m pip install numpy==2.2.5`.
 
+Zwei Skripte rechnen Texturen und brauchen nur `numpy` und `Pillow`: `python werkstatt/texturen/dachziegel.py ZIEL` erzeugt die Biberschwänze (`ziegel*.webp`) ohne Eingaben, `python werkstatt/texturen/pflaster.py QUELLE ZIEL` bereitet das Pflaster (`ph_dorfpflaster*.webp`) aus `cobblestone_large_01` auf.
+
 ## Quelldaten pflegen
 
 - [textbuch.json](quellen/textbuch.json) enthält Figuren, Dialoge, Aufgaben, Gespräche, Versätze und Dauern. Die Nummer einer Zeile entspricht dem Index in `lines`, dem Eintrag in `durations` in Sekunden und der Aufnahme `assets/audio/vN.mp3`. Die vier nachbearbeiteten Laufzeiten für v4, v10, v12 und v22 folgen der veröffentlichten Fassung. Weitere Auftragsstufen ergänzt das Spiel zur Laufzeit.

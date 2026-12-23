@@ -83,3 +83,4 @@ function firstziegel(mat,farbe,laenge,hoch){
   draw(cyl,mat,C(farbe).multiplyScalar(.82+.34*h),(h-.5)*.016,hoch(z)+.006*(i%2),z,.118+.008*(i%2),.39,.105,pi/2+.028,0,0)
  }
 }
+if(typeof module==='object')module.exports={REIHE,STUFE,KACHEL,dachSchnitt,ziegelflaeche};

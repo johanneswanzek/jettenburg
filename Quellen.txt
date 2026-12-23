@@ -57,8 +57,8 @@ Modelle, Material und Ton
 Powered by Poly Haven – CC0
 https://polyhaven.com/license
 Texturen und Himmel
-kloofendal_38d_partly_cloudy_puresky (im Spiel himmel), kloppenheim_06_puresky (Abendhimmel, im Spiel himmel_abend), medieval_wood, old_stone_wall_02, white_plaster_rough_01, clay_roof_tiles_02, reed_roof_04, bark_brown_02, grass_ground, cobblestone_floor_05, rough_linen, poly_wool_herringbone, brown_leather, brown_mud_dry, rough_wood, sandstone_blocks_04, old_stone_wall, roof_07, grey_plaster_02.
-Dazu clay_roof_tiles_03 (im Spiel ph_biber), grass_path_2 (ph_trampelpfad) und weathered_brown_planks.
+kloofendal_38d_partly_cloudy_puresky (im Spiel himmel), kloppenheim_06_puresky (Abendhimmel, im Spiel himmel_abend), medieval_wood, old_stone_wall_02, white_plaster_rough_01, clay_roof_tiles_02, reed_roof_04, bark_brown_02, grass_ground, cobblestone_large_01 (im Spiel ph_dorfpflaster), rough_linen, poly_wool_herringbone, brown_leather, brown_mud_dry, rough_wood, sandstone_blocks_04, old_stone_wall, grey_plaster_02.
+Dazu grass_path_2 (ph_trampelpfad) und weathered_brown_planks.
 Für das Spiel bearbeitete Modelle
 island_tree_01 (Blattpositionen der Kronen), tree_small_02 (Stamm, einzelne Blätter in laub_zweige.webp), shrub_02, grass_medium_01, wooden_barrels_01, wooden_lantern_01, wooden_bucket_01, wicker_basket_01, wooden_ladder, wooden_crate_01, jug_01, ceramic_pot.
 Pflanzen in data/pflanzen.js, vereinfacht mit werkstatt/modelle/pflanzen.py: weed_plant_02, nettle_plant, dandelion_01, periwinkle_plant, flower_ursinia, shrub_sorrel_01, fern_02.
@@ -96,6 +96,8 @@ Glocken, Handwerksgeräusche und musikalische Signale für den Auftrag wurden lo
 
 Laufbrunnen in der Brunnenstraße und Ziegeldach des Marktbrunnens, eigene Modelle mit eigenen Texturen für Jettenburg. Geometrie und Karten erzeugt werkstatt/blender mit Blender 5.3 (GPL, nur Werkzeug, kein Bestandteil des Spiels).
 Schachtring des Dorfbrunnens am Markt, eigener Entwurf ohne externe Vorlage und ohne Nachweis der historischen Ausführung. Geometrie und Karten (werk_dorfbrunnen_*.webp) erzeugt das Skript werkstatt/blender/modelle/dorfbrunnen.py mit derselben Werkstatt.
+Markttisch an Ständen und Bänken, eigener Entwurf ohne externe Vorlage. Geometrie und Karten (werk_markttisch_*.webp) erzeugt werkstatt/blender/modelle/markttisch.py mit derselben Werkstatt.
+Dachziegel (ziegel.webp, ziegel_n.webp, ziegel_arm.webp), eigene gerechnete Textur ohne externe Vorlage, erzeugt von werkstatt/texturen/dachziegel.py.
 https://www.blender.org/
 
 Three.js r160, MIT. Siehe vendor/THREE-LICENSE.txt.

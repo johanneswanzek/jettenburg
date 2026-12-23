@@ -46,11 +46,11 @@ function siedlung(){
    // Der First hängt durch, Traufe und Giebel bleiben auf der Wand.
    senke=(a,s)=>sack*Math.max(0,1-(2*a/length)**2)*Math.max(0,1-2*s/width),
    ry=q=>ridge-Math.abs(span(q))*lift*2/width-senke(along(q),Math.abs(span(q))),
-   plaster=pick([0xffedd5,0xe0c2a1,0xfffbdf,0xe9d5bd,0xefbc94,0xebe0cb,0xfaeeda]),
+   plaster=pick([0xffedd5,0xe6d2b4,0xfffbdf,0xe9d9c3,0xead0ab,0xebe0cb,0xfaeeda]),
    post=pick(inn?[0x784c35,0x643e34,0x74503a,0x824437,0x4c3b2e,0x69402d]:[0x7a6450,0x67533f,0x857058,0x6e4d3c,0x574839,0x725c46]),paint=pick([0x446353,0x6a362d,0x39504a,0x695030,0x763e36]),
    fach=!barn&&rand()>.18,
    baseMat=barn?boards:lime,col=C(barn?pick([0xa18d76,0xb3a28c,0x8b7a66]):plaster),
-   rm=pick([clay,clay,terra,mossRoof]),tint=C(pick([0xe9c5ae,0xe9ab90,0xfbdabe,0xb89c89,0xe2c3b7])),
+   rm=pick([clay,clay,terra,mossRoof]),tint=C(pick([0xd2bfae,0xcfa892,0xe2ccb6,0xaa9a8a,0xc6b2a6])),
    nah=!small&&dist(x+33,z+12)<78,sack=nah?Math.min(.11,length*.0075):0,scale=1+.48/Math.max(3,width);
   const hang=Math.hypot(1,2*lift/width),neig=2*lift/width;
   // Cut each triangle on the ridge, even on L-shaped and concave plans.
@@ -199,9 +199,11 @@ function siedlung(){
   if([clay,terra,mossRoof].includes(mat))materials.set(mat,dachStoff(mat));
   if(!materials.has(mat)){
    let m=mat.clone();m.vertexColors=true;m.side=T.DoubleSide;
-   m.onBeforeCompile=s=>{if(m.roughnessMap)s.fragmentShader=(mat===lime?'varying vec3 localPoint,wandNormale;\n'+FASSADE:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n '+(mat===lime?PUTZ:'')+'\n diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);'+(mat===lime?'\n diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint,wandNormale);':''));
-    if(mat===lime)s.vertexShader='varying vec3 localPoint,wandNormale;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n localPoint=position;wandNormale=normal;')};
-   m.customProgramCacheKey=()=>'siedlung_'+(mat===lime?'putz':'rest');
+   // Putz verwittert, Scheunen sind verbrettert. Beides braucht den Ort in der Welt.
+   const alter=mat===lime?'verwittert':mat===boards?'verbrettert':'';
+   m.onBeforeCompile=s=>{s.fragmentShader=(alter?'varying vec3 localPoint,wandNormale;\n'+FASSADE:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n '+(mat===lime?PUTZ:'')+'\n '+(m.roughnessMap?'diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);':'')+(alter?'\n diffuseColor.rgb='+alter+'(diffuseColor.rgb,localPoint,wandNormale);':''));
+    if(alter)s.vertexShader='varying vec3 localPoint,wandNormale;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n localPoint=position;wandNormale=normal;')};
+   m.customProgramCacheKey=()=>'siedlung_'+(alter||'rest')+(m.roughnessMap?'':'_glatt');
    materials.set(mat,m)
   }
   let m=new T.Mesh(g,materials.get(mat));m.receiveShadow=m.castShadow=true;scene.add(m);bauteile.push(m)

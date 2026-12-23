@@ -503,9 +503,9 @@ function hip(w,d,y,h,r){
   const ecke=(x,oben)=>[x,y+(oben?h:0),oben?dz:depth,x,oben?0:l],n=[0,(depth-dz)/l,h/l];
   ziegelnetz(terra,0xf2d8c8,[{poly:k?[ecke(-half,0),ecke(half,0),ecke(0,1)]:[ecke(-half,0),ecke(half,0),ecke(top,1),ecke(-top,1)],n}]);
   box(oak,0x806253,0,y-.061,depth-.086,half*2,.193,.196);
-  if(!k)for(let b of [-1,1])beam([b*r,y+h,0],[b*half,y,depth],.119,terra,0xe89567,.119,cyl)
+  if(!k)for(let b of [-1,1])beam([b*r,y+h,0],[b*half,y,depth],.1,terra,0xc99478,.1,cyl)
  });
- box(terra,0xefaf87,0,y+h,0,2*r+.132,.112,.156)
+ box(terra,0xc99478,0,y+h,0,2*r+.132,.112,.156)
 }
 function windowGarden(x,y){
  plank(0x875738,x,y,1.044,.2,.226,.312);

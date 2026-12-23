@@ -32,7 +32,21 @@ function objects(){
  // Werkstücke aus Blender bringen eigene Karten mit. In _orm liegt die Verdeckung im roten und die Rauheit im grünen Kanal.
  for(let [key,{teile}] of Object.entries(WERKSTUECKE))assets[key]=teile.map(([name,v,f])=>{
   const orm=tex(name+'_orm',true);
-  return [koerper(v,f),new T.MeshStandardMaterial({map:tex(name+'_farbe'),normalMap:tex(name+'_normal',true),aoMap:orm,roughnessMap:orm,roughness:1,metalness:0})]
+  const mat=new T.MeshStandardMaterial({map:tex(name+'_farbe'),normalMap:tex(name+'_normal',true),aoMap:orm,roughnessMap:orm,roughness:1,metalness:0});
+  // Am Marktbrunnen steht immer Wasser: Der Fuß ist dunkel und bemoost, vom Rand laufen feuchte Bahnen.
+  if(key==='dorfbrunnen'&&!small)mat.onBeforeCompile=s=>{
+   s.vertexShader='varying vec3 steinOrt;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n steinOrt=(instanceMatrix*vec4(position,1.)).xyz;');
+   s.fragmentShader='varying vec3 steinOrt;\n'+FASSADE+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    float steinHoehe=wandhoehe(steinOrt),steinWinkel=atan(steinOrt.z+21.,steinOrt.x+41.)*1.5;
+    vec2 steinP=vec2(steinWinkel,steinOrt.y);
+    float steinWolke=fn(steinP*2.6)*.55+fn(steinP*8.)*.3+fn(steinP*27.)*.15;
+    float steinNass=1.-smoothstep(.12,.62,steinHoehe-.35*steinWolke+.12);
+    steinNass=max(steinNass,.7*smoothstep(.62,.85,fn(vec2(steinWinkel*4.3,steinOrt.y*.5))));
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.58,.54,.46),steinNass);
+    float steinMoos=smoothstep(.56,.70,steinWolke+.20*steinNass-.16*smoothstep(.2,.8,steinHoehe));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.072,.074,.022)*(.6+.8*fn(steinP*61.)),steinMoos*.7);`)
+  };
+  return [koerper(v,f),mat]
  })
 }
 function obj(id,x,y,z,h,a=0,tint=0xffffff,rx=0,rz=0){
@@ -208,14 +222,9 @@ function finishing(){
   })
  }
  for(let [x,z,a] of [[-48.24,-17,pi/2],[-27.26,-2.5,pi/2],[-18.75,-31.6,-pi/2]])here(x,H(x,z),z,a,()=>{
-  for(let i=0;i<11;i++){
-   let q=-1.24+.245*i;
-   box(boards,0xb88a59,q,.56,.395,.234,.56,.09);
-   for(let j of [-1,1])pole(metal,0x6a5246,q,.56+.19*j,.453,.012,.02,pi/2)
-  }
   for(let j of [-1,1]){
-   beam([j*1.66,1.84,1.17],[j*.94,2.37,1.17],.068);
-   beam([j*1.66,1.96,-1.17],[j*1.66,2.62,-.48],.067)
+   beam([j*1.66,1.84,1.17],[j*.94,2.37,1.17],.068,oak,0x7a6450);
+   beam([j*1.66,1.96,-1.17],[j*1.66,2.62,-.48],.067,oak,0x7a6450)
   }
  });
  seed=saved
