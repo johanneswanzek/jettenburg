@@ -205,6 +205,22 @@ const vlies=(breit,hoehe,n)=>{
  }
  const b=new T.CanvasTexture(c);b.wrapS=b.wrapT=T.RepeatWrapping;b.repeat.set(2,1);b.anisotropy=4;return b
 })(),leibVlies=small?vlies(36,26,130):vlies(58,38,240),ballenVlies=small?vlies(14,10,18):vlies(24,16,34),wolle=new T.MeshStandardMaterial({color:0xd6c8aa,vertexColors:true,roughness:1,map:lockenBild,bumpMap:lockenBild,bumpScale:3}),reineWolle=new T.MeshStandardMaterial({color:0xf6eddb,vertexColors:true,roughness:1,map:lockenBild,bumpMap:lockenBild,bumpScale:3});
+// Fügt gleich aufgebaute Netze eines Stoffs zu einem zusammen: ein Zeichenaufruf statt vieler.
+function buendle(parent,stoff){
+ const teile=parent.children.filter(m=>m.isMesh&&m.material===stoff),g=new T.BufferGeometry(),lage=[],index=[],felder={position:3,normal:3,color:3,uv:2};
+ let basis=0;
+ for(const m of teile){
+  m.updateMatrix();const q=m.geometry.clone().applyMatrix4(m.matrix);lage.push(q);
+  for(const n of q.index.array)index.push(basis+n);
+  basis+=q.attributes.position.count;parent.remove(m)
+ }
+ for(const [name,breit] of Object.entries(felder)){
+  const alle=new Float32Array(basis*breit);let ab=0;
+  for(const q of lage){alle.set(q.attributes[name].array,ab);ab+=q.attributes[name].array.length}
+  g.setAttribute(name,new T.BufferAttribute(alle,breit))
+ }
+ g.setIndex(index);return piece(parent,g,stoff,0,0,0)
+}
 // Ein Schaf aus Vlies, Beinen und beweglichem Kopf. Blick nach +z, gross in Teilen eines ausgewachsenen Tiers.
 function schaf(parent,gross=1,ohr=0xb79c7c,fell=wolle){
  const leib=new T.Group(),kopf=new T.Group(),k=new T.SphereGeometry(1,small?8:12,small?6:8),haut=0x9b8468,horn=0x2c241c;
@@ -222,7 +238,7 @@ function schaf(parent,gross=1,ohr=0xb79c7c,fell=wolle){
  piece(leib,leibVlies,fell,0,.61,0,.255,.27,.47);locke(leib,0,.55,-.49,.045,.12,.045);
  for(const i of [-1,1]){locke(leib,i*.13,.52,-.27,.115,.19,.16);locke(leib,i*.13,.52,.26,.1,.17,.13)}
  kopf.position.set(0,.76,.36);
- locke(kopf,0,.01,.02,.125,.155,.19);locke(kopf,0,.2,.16,.07,.045,.075);kopf.add(gesicht);
+ locke(kopf,0,.01,.02,.125,.155,.19);locke(kopf,0,.2,.16,.07,.045,.075);kopf.add(gesicht);buendle(leib,fell);buendle(kopf,fell);
  const tier=new T.Group();tier.add(leib,kopf);tier.scale.setScalar(gross);parent.add(tier);
  return {tier,kopf}
 }
@@ -256,7 +272,7 @@ function belebeHerde(){
  // Aus der Ferne ist ein Tier nur wenige Bildpunkte groß und kostet sonst Zeichenlast samt Schatten.
  const fern=dist(player.x+87,player.z-74),da=fern<95;
  for(const {tier} of [...herde,heimlamm])tier.visible=da;
- verirrt.visible=dist(player.x-77,player.z-25.5)<95;
+ verirrt.visible=dist(player.x-77,player.z-25.5)<60;
  if(fern>70)return;
  const heil=reihenlauf.auftraege.klauen?.weg.includes('zurueck');
  for(const {kopf,k} of [...herde,heimlamm]){
@@ -401,8 +417,10 @@ function reihenStation(){
  pruefeSperren();
  let naechste=null;
  for(const site of reihenPlaetze){
-  if(!site.offen)continue;
   const p=site.root.position,d=dist(p.x-player.x,p.z-player.z);
+  // Kleine Dinge sieht aus der Ferne niemand, sie kosten aber je Teil einen Zeichenaufruf. Weiden sind groß und bleiben.
+  site.root.visible=d<70||!!site.ziel.ding?.startsWith('weide');
+  if(!site.offen)continue;
   site.marker.visible=!direct&&!cleanView&&d<36;
   if(!still.matches){site.marker.position.y=site.y+.06*sin(t*3);site.marker.rotation.y=t*1.7}
   if(!site.marker.visible||d>=3.1)continue;
