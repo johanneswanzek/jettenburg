@@ -49,7 +49,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Nahbild im Gespräch | `tests/e2e/nahbild.test.js`, `tests/e2e/nahbild-ersatz.test.js` | Hintergrundunschärfe: Schnitt, Ausklang, Abbruch, reduzierte Bewegung. Ohne Wirkung im freien Gang, im Ersatz mit 48° und in der sparsamen Fassung |
 | Bedienung am Handy | `tests/e2e/handy.test.js` | Mit echten Berührungen: betreten, Steuerkreis, Wischen, Ansprechen, Pass zu den Kindern. Im Hoch- und Querformat ragt keine Anzeige aus dem Bild oder überdeckt den Steuerkreis. Kantenglättung, Ton trotz Stummschalter, Schließen-Knopf im Querformat |
 | Aufträge | `tests/e2e/auftraege.test.js` | Stimmige Auftragstabellen. Kompletter Durchlauf aller Stufen bis zum Abschluss |
-| Figuren | `tests/e2e/figuren.test.js` | Sohlen berühren im Stand und im Gang den Boden, am Startplatz liegen Standflecken unter den Figuren, alle Shader übersetzen |
+| Figuren | `tests/e2e/figuren.test.js` | Sohlen berühren im Stand und im Gang den Boden, unter dem Rock sticht kein Körper durch den Stoff, am Startplatz liegen Standflecken unter den Figuren, alle Shader übersetzen |
 | Hühner | `tests/e2e/huehner.test.js` | Sieben Hühner bleiben an ihrem Hof, weichen dem Spieler flatternd aus, kommen auch von einer Hauswand frei und halten ihn nicht auf |
 | Platz am Wirtstisch | `tests/e2e/wirtstisch.test.js` | Erst nach dem letzten Ausschank, hinsetzen, umsehen, aufstehen, Abbruch, Kartensprung, Neuladen, reduzierte Bewegung |
 | Ballspiel am Dorfbrunnen | `tests/e2e/ballspiel.test.js` | Pass zu beiden Kindern, Doppeldruck, liegen lassen, weggehen, im Weg stehen, Vorrang des Auftragsziels, Kartensprung, kein Sprung und kein Schweben in jedem Bild |

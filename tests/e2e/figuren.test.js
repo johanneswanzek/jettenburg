@@ -19,6 +19,11 @@ test('Sohlen berühren im Stand und im Gang den Boden', async () => {
     for (const hoehe of [stand, ...gang]) assert.ok(Math.abs(hoehe) < .016, name + ': Sohle bei ' + (hoehe * 100).toFixed(1) + ' cm');
 });
 
+test('unter dem Rock sticht im Gang kein Körper durch den Stoff', async () => {
+  const tief = await spiel.page.evaluate(() => jettenburg.rockdurchstoss());
+  assert.ok(tief < .003, 'Körper steht ' + (tief * 1000).toFixed(0) + ' mm über dem Stoff');
+});
+
 test('unter den Figuren am Startplatz liegen Standflecken, und kein Shader scheitert', async () => {
   const flecken = await spiel.page.evaluate(() => { jettenburg.belebe(.1); return jettenburg.sohlen().flecken; });
   assert.ok(flecken >= 6 && flecken <= 64, flecken + ' Standflecken');
