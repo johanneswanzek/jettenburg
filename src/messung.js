@@ -10,7 +10,7 @@ function messwerte(zeiten){
 }
 
 // messStand ist der neueste Text. Im Feld bleibt ein markierter Text bis zu 15 Sekunden stehen, zum Kopieren von Hand.
-let messAn=null,messFeld=null,messStand='',messHalt=0,messSeit=0,messSumme=0,messDreiecke=0,messAufrufe=0;
+let messAn=null,messFeld=null,messStand='',messMarkiertSeit=null,messSeit=0,messSumme=0,messDreiecke=0,messAufrufe=0;
 const messZeiten=[];
 
 function messAnlegen(){
@@ -21,22 +21,35 @@ function messAnlegen(){
  text.style.cssText='user-select:text;-webkit-user-select:text';
  knopf.textContent='Kopieren';knopf.addEventListener('pointerdown',e=>e.stopPropagation());
  knopf.onclick=()=>{
-  const markiere=()=>{text.textContent=messStand;messHalt=0;getSelection().selectAllChildren(text)};
+  const markiere=()=>{text.textContent=messStand;messMarkiertSeit=null;getSelection().selectAllChildren(text)};
   if(!navigator.clipboard)return markiere();
   navigator.clipboard.writeText(messStand.replace(/\n/g,' · ')).catch(markiere)
  };
  kasten.append(text,knopf);document.body.append(kasten);return text
 }
 
+// Die Frist läuft nach der Uhr: Auf langsamen Rechnern zählt kein Bild in die Messung.
+function messZeigen(){
+ const auswahl=getSelection();
+ if(auswahl.isCollapsed||!messFeld.contains(auswahl.anchorNode)){messMarkiertSeit=null;if(messFeld.textContent!==messStand)messFeld.textContent=messStand;return}
+ messMarkiertSeit??=performance.now();
+ if(performance.now()-messMarkiertSeit>=15000)messFeld.textContent=messStand
+}
+
 // dt ist die ungekürzte Bildzeit. Über 1 Sekunde war der Tab im Hintergrund.
 function zeigeMessung(dt){
  if(messAn===null)messAn=messungAus(location.search);
- if(!messAn||dt>1)return;
+ if(!messAn)return;
  messFeld??=messAnlegen();
+ if(dt<=1)messSammeln(dt);
+ messZeigen()
+}
+
+function messSammeln(dt){
  messZeiten.push(dt);messSumme+=dt;
  while(messSumme>10)messSumme-=messZeiten.shift();
  messDreiecke=Math.max(messDreiecke,renderer.info.render.triangles);messAufrufe=Math.max(messAufrufe,renderer.info.render.calls);
- messHalt+=dt;messSeit+=dt;if(messSeit<1&&messStand)return;
+ messSeit+=dt;if(messSeit<1&&messStand)return;
  const w=messwerte(messZeiten),zahl=(x,stellen=0)=>x.toLocaleString('de-DE',{minimumFractionDigits:stellen,maximumFractionDigits:stellen});
  messStand=[
   `Bilder/s ${zahl(w.mittel)} · schlecht ${zahl(w.schlecht)}`,
@@ -46,10 +59,7 @@ function zeigeMessung(dt){
   `Auflösung ${zahl(factor,2)} · knapp ${knapp?'ja':'nein'} · Fassung ${small?'sparsam':'voll'}`,
   `Bild ${innerWidth} × ${innerHeight} · DPR ${zahl(devicePixelRatio,Number.isInteger(devicePixelRatio)?0:2)}`
  ].join('\n');
- messSeit=0;messDreiecke=0;messAufrufe=0;
- const auswahl=getSelection(),markiert=!auswahl.isCollapsed&&messFeld.contains(auswahl.anchorNode);
- if(!markiert)messHalt=0;
- if(!markiert||messHalt>=15)messFeld.textContent=messStand
+ messSeit=0;messDreiecke=0;messAufrufe=0
 }
 
-if(typeof module==='object')module.exports={messungAus,messwerte};
+if(typeof module==='object')module.exports={messungAus,messwerte,zeigeMessung};
