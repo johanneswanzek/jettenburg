@@ -4,7 +4,7 @@
 // wandhoehe() wiederholt den nahen Teil von H(x,z) aus welt.js. Beide Stellen zusammen ändern.
 // Beide Bausteine enden mit einem Zeilenumbruch: three.js setzt #define-Zeilen direkt dahinter.
 // Handys und schwache Rechner (small) lassen das feinste Rauschen weg.
-// PUTZBRUCH: Schwelle für abgeplatzten Putz, höher heißt seltener. ort.js setzt sie für Rathaus und St. Ulrich herauf.
+// PUTZBRUCH: Schwelle für abgeplatzten Putz, höher heißt seltener, über 1 ist es Stein ohne Putz und Risse. ort.js setzt sie für Rathaus und St. Ulrich herauf.
 const FASSADE=(small?'#define SPARSAM\n':'')+`#ifndef PUTZBRUCH
  #define PUTZBRUCH .60
  #endif
@@ -47,7 +47,7 @@ const FASSADE=(small?'#define SPARSAM\n':'')+`#ifndef PUTZBRUCH
   farbe=mix(farbe*(1.+.10*smoothstep(bruch-.03,bruch,lose)),lehm*(1.-.55*schatten),loch);
   // Haarrisse: Höhenlinien eines ruhigen Rauschens, nur stellenweise und nur aus der Nähe.
   float netz=abs(fn(w*1.9+60.)+.18*fn(w*8.)-.59),breit=.006+fwidth(w.x+w.y)*.9;
-  farbe*=1.-.42*(1.-smoothstep(breit*.4,breit,netz))*smoothstep(.45,.62,fn(w*.7+80.))*(1.-smoothstep(.03,.09,breit))*(1.-loch);
+  farbe*=1.-.42*(1.-smoothstep(breit*.4,breit,netz))*smoothstep(.45,.62,fn(w*.7+80.))*(1.-smoothstep(.03,.09,breit))*(1.-loch)*step(PUTZBRUCH,1.);
   #endif
   return farbe;
  }

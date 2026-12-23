@@ -75,12 +75,16 @@ function ziegelnetz(mat,farbe,flaechen,senke){
  g.computeVertexNormals();
  const netz=new T.Mesh(g,dachStoff(mat));netz.castShadow=netz.receiveShadow=true;scene.add(netz);return netz
 }
-// Hohlziegel längs der z-Achse des laufenden Rahmens, je 36 cm, jeder etwas anders gelegt. hoch(z): Firsthöhe an der Stelle.
+// Hohlziegel längs der z-Achse des laufenden Rahmens, je 36 cm, jeder etwas anders gelegt. hoch(z): Firsthöhe an der Stelle, null lässt sie frei.
+const firste={gelegt:0,frei:0};
 function firstziegel(mat,farbe,laenge,hoch){
  const n=Math.max(1,Math.round(laenge/.36));
  for(let i=0;i<n;i++){
-  const z=laenge*((i+.5)/n-.5),w=Math.sin(i*12.9898+laenge*7.1)*43758.5453,h=w-Math.floor(w);
-  draw(cyl,mat,C(farbe).multiplyScalar(.82+.34*h),(h-.5)*.016,hoch(z)+.006*(i%2),z,.118+.008*(i%2),.39,.105,pi/2+.028,0,0)
+  const z=laenge*((i+.5)/n-.5),y=hoch(z);
+  if(y===null){firste.frei++;continue}
+  firste.gelegt++;
+  const w=Math.sin(i*12.9898+laenge*7.1)*43758.5453,h=w-Math.floor(w);
+  draw(cyl,mat,C(farbe).multiplyScalar(.82+.34*h),(h-.5)*.016,y+.006*(i%2),z,.118+.008*(i%2),.39,.105,pi/2+.028,0,0)
  }
 }
 if(typeof module==='object')module.exports={REIHE,STUFE,KACHEL,dachSchnitt,ziegelflaeche};

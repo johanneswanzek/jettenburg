@@ -47,11 +47,12 @@ function objects(){
   if(key==='dorfbrunnen'&&!small)mat.onBeforeCompile=s=>{
    s.vertexShader='varying vec3 steinOrt;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n steinOrt=(instanceMatrix*vec4(position,1.)).xyz;');
    s.fragmentShader='varying vec3 steinOrt;\n'+FASSADE+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-    float steinHoehe=wandhoehe(steinOrt),steinWinkel=atan(steinOrt.z+21.,steinOrt.x+41.)*1.5;
-    vec2 steinP=vec2(steinWinkel,steinOrt.y);
+    // Aus der Lage im Kreis statt aus dem Winkel: Der spränge im Westen und gäbe eine harte Mooskante.
+    float steinHoehe=wandhoehe(steinOrt);
+    vec2 steinRund=steinOrt.xz+vec2(41.,21.),steinP=steinRund+steinOrt.y*vec2(.83,-.61);
     float steinWolke=fn(steinP*2.6)*.55+fn(steinP*8.)*.3+fn(steinP*27.)*.15;
     float steinNass=1.-smoothstep(.12,.62,steinHoehe-.35*steinWolke+.12);
-    steinNass=max(steinNass,.7*smoothstep(.62,.85,fn(vec2(steinWinkel*4.3,steinOrt.y*.5))));
+    steinNass=max(steinNass,.7*smoothstep(.62,.85,fn(normalize(steinRund)*6.4+steinOrt.y*.35)));
     diffuseColor.rgb*=mix(vec3(1.),vec3(.58,.54,.46),steinNass);
     float steinMoos=smoothstep(.56,.70,steinWolke+.20*steinNass-.16*smoothstep(.2,.8,steinHoehe));
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.072,.074,.022)*(.6+.8*fn(steinP*61.)),steinMoos*.7);`)

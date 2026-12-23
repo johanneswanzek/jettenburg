@@ -39,7 +39,7 @@ const KANTEN=`
 // Das braucht Zwischenpunkte: box() mit balkenLang oder balkenHoch statt des Würfels, siehe holz().
 const KRUMM=`#include <begin_vertex>
  #ifdef USE_INSTANCING
- if(kantig>.5){
+ if(krumm>.5){
   bool quer=sides.x>sides.y;float lang=max(sides.x,sides.y),dick=min(sides.x,sides.y),t=quer?position.x:position.y;
   if(lang>.8){
    vec2 wurf=fract(sin(vec2(dot(instanceMatrix[3].xyz,vec3(12.99,78.23,37.72)),dot(instanceMatrix[3].xyz,vec3(39.35,11.14,83.16))))*43758.5453);
@@ -50,6 +50,8 @@ const KRUMM=`#include <begin_vertex>
  }
  #endif`;
 const balkenLang=small?cube:new T.BoxGeometry(1,1,1,8,1,1),balkenHoch=small?cube:new T.BoxGeometry(1,1,1,1,8,1);
+// Nur diese Formen tragen das Attribut. Andere Hölzer aus demselben Stoff lesen 0 und bleiben gerade.
+if(!small)for(const g of [balkenLang,balkenHoch])g.setAttribute('krumm',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(1),1));
 function holz(c,x,y,z,w,h,t,rx=0,ry=0,rz=0){draw(Math.max(w,h)<.8?cube:w>h?balkenLang:balkenHoch,oak,c,x,y,z,w,h,t,rx,ry,rz)}
 function scan(id,repeat,gain=1,n=.72,grain=false){
  let key=id==='ziegel'?id:'ph_'+id,putz=grain==='putz',packed=tex(key+'_arm',true);
@@ -70,8 +72,8 @@ function scan(id,repeat,gain=1,n=.72,grain=false){
    vMapUv=realuv/${repeat.toFixed(3)}+instanceMatrix[3].xz*vec2(.397,.253);
    vNormalMapUv=vMapUv;vRoughnessMapUv=vMapUv;
   #endif`);
-  if(id==='rough_wood'&&!small)s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',KRUMM);
-  s.fragmentShader='varying float giebel;varying vec3 localPoint,wandNormale,kantePunkt,kanteMass;varying mat3 kanteAchsen;varying float kantig;\n#define PUTZBRUCH .67\n'+FASSADE+(['rough_wood','sandstone_blocks_04'].includes(id)?KANTEN:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  if(id==='rough_wood'&&!small)s.vertexShader='attribute float krumm;\n'+s.vertexShader.replace('#include <begin_vertex>',KRUMM);
+  s.fragmentShader='varying float giebel;varying vec3 localPoint,wandNormale,kantePunkt,kanteMass;varying mat3 kanteAchsen;varying float kantig;\n#define PUTZBRUCH '+(id==='sandstone_blocks_04'?'2.':'.67')+'\n'+FASSADE+(['rough_wood','sandstone_blocks_04'].includes(id)?KANTEN:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
    ${putz?PUTZ:''}
    diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);
    roughnessFactor=clamp(roughnessFactor,.41,1.);
@@ -94,9 +96,10 @@ function place(i,a,w,d,fn){
  const [name,x,z]=landmarks[i];footprints.push([x,z,a,w,d,name]);
  here(x,H(x,z)-.04,z,a,()=>{block(0,0,w+.18,d+.18);fn()})
 }
-function plank(col,x,y,w,h,t=.14,z=.044){holz(col,x,y,z,w,h,t)}
-function stud(col,x,y1,y2,w=.15){plank(col,x,(y1+y2)*.5,w,y2-y1)}
-function rail(col,y,w,h=.14){plank(col,0,y,w,h,.15,.059)}
+// Tischlerware wie Türbretter und Läden bleibt gerade, nur das Fachwerk ist krumm.
+function plank(col,x,y,w,h,t=.14,z=.044){box(oak,col,x,y,z,w,h,t)}
+function stud(col,x,y1,y2,w=.15){holz(col,x,(y1+y2)*.5,.044,w,y2-y1,.14)}
+function rail(col,y,w,h=.14){holz(col,0,y,.059,w,h,.15)}
 function brace(col,x,y,u,v,r=.12,z=.05){
  let a=Math.atan2(x-u,v-y);
  holz(col,(x+u)/2,(y+v)/2,z,r,dist(u-x,v-y)+.045,.113,0,0,a)
@@ -168,7 +171,9 @@ function eave(w,d,y,h,mat,color,plaster=whitewash,o=.32){
  for(let j of [-1,1]){
   here(0,0,0,j*pi/2,()=>{
    const my=y+h*.5-o*Math.tan(a)*.5+.08,mz=w*.25+o*.5,ca=cos(a),sa=sin(a),D=(d+.76)/2;
-   box(mat,color,0,my,mz,d+.76,.174,len,a);
+   // Unter den Ziegelreihen liegt der Dachkasten 2 cm tiefer, sonst flimmern beide aus der Ferne ineinander.
+   const tiefer=small?0:.02;
+   box(mat,color,0,my-ca*tiefer,mz-sa*tiefer,d+.76,.174,len,a);
    if(!small){
     const punkt=(x,s)=>[x,my+ca*.09-sa*(s-len/2),mz+sa*.09+ca*(s-len/2),x,s];
     ziegelnetz(mat,color,[{poly:[punkt(-D,0),punkt(-D,len),punkt(D,len),punkt(D,0)],n:[0,ca,sa]}])
@@ -552,7 +557,7 @@ function rathaus(){
     for(let y of [5.964,6.811,8.576])rail(c,y,6.298)
    }
   });
-  for(let j of [-1,1])facade(j*(w/2+.0615),0,j*front,()=>{
+  for(let j of [-1,1])facade(j*(w/2-.0065),0,j*front,()=>{
    framework(d,3.241,2.599,c,[-5.624,-3.489,-1.14,1.14,3.489,5.624]);
    for(let x of [-4.54,-2.284,0,2.284,4.54]){pane(x,4.62,.832,1.305);pane(x,1.86,.765,1.146)}
   });
