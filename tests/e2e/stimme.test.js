@@ -2,10 +2,10 @@
 // Stimmen hinter Hauswänden: Ein fremdes Zwiegespräch klingt um die Ecke leiser und dumpfer, ein eigenes Gespräch nie.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { oeffneSpiel } = require('./harness.js');
+const { oeffneOhneBild } = require('./harness.js');
 
 test('Kirchenecke dämpft das Zwiegespräch von Konrad und Elsbeth', async () => {
-  const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne: 4 });
+  const spiel = await oeffneOhneBild({ breite: 320, hoehe: 180, kerne: 4 });
   try {
     // Ohne Ton endet eine Zeile nur nach Spielzeit. Mit Ton endet sie in Echtzeit, bei langsamen Bildern vor der letzten Lesung.
     await spiel.page.route('**/v13.mp3', r => r.fulfill({ status: 200, contentType: 'audio/mpeg', body: '' }));

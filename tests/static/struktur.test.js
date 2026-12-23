@@ -100,6 +100,7 @@ test('Laufspuren am Rathaus liegen auf dem Putz, nicht dahinter oder davor', () 
     const welt=(x,y,z)=>({x:ort.x+x*cos(ort.a)+z*sin(ort.a),y:ort.y+y,z:ort.z-x*sin(ort.a)+z*cos(ort.a),a:ort.a});
     const here=(x,y,z,a,fn)=>{const alt=ort;ort={...welt(x,y,z),a:alt.a+a};fn();ort=alt},place=(i,a,w,d,fn)=>fn(),facade=(x,z,a,fn)=>here(x,0,z,a,fn);
     const box=(stoff,farbe,x,y,z,w,h,d)=>{if(stoff===lime)putz.push({...welt(x,y,z),w,h,d})};
+    // sohlspur() selbst setzt noch 4 mm davor.
     const sohlspur=(x,y,w,h,ebene)=>spuren.push({...welt(x,y-h/2-.2,ebene),oben:ort.y});
     const fenster=()=>{},draw=fenster,hip=fenster,arch=fenster,framework=fenster,rail=fenster,brace=fenster,stud=fenster,plank=fenster,windowGarden=fenster,eave=fenster,frameAt=fenster,ritzTafel={multiplyMatrices(){}};
     ${teil('pane')}
@@ -115,7 +116,7 @@ test('Laufspuren am Rathaus liegen auf dem Putz, nicht dahinter oder davor', () 
       const w = s.a - p.a, quer = Math.abs(Math.sin(w)) > .5, tief = quer ? lx * Math.sin(w) : lz * Math.cos(w), seite = quer ? lz : lx;
       if (Math.abs(s.y - p.y) < p.h / 2 && Math.abs(seite) < (quer ? p.d : p.w) / 2 && Math.abs(tief) < (quer ? p.w : p.d) / 2 + .2) vorn = Math.max(vorn, (quer ? p.w : p.d) / 2 - tief);
     }
-    assert.ok(-vorn > .002 && -vorn < .008, `Fenster in ${s.oben.toFixed(2)} m Höhe: Spur liegt ${(-vorn * 1000).toFixed(1)} mm vor dem Putz`);
+    assert.ok(Math.abs(vorn) < .001, `Fenster in ${s.oben.toFixed(2)} m Höhe: Spur liegt ${(-vorn * 1000).toFixed(1)} mm vor dem Putz`);
   }
   assert.match(lies('src/fenster.js'), /polygonOffsetFactor:0,/, 'ein Versatz nach Blickwinkel lässt die Spur aus der Ferne durch Balken scheinen');
 });
@@ -131,7 +132,7 @@ test('Jede Datendatei hat einen dokumentierten Erzeuger in der Werkstatt', () =>
 });
 
 test('alle Skripte sind syntaktisch gültig', () => {
-  for (const ordner of ['src', 'data', 'tools', 'werkstatt', 'tests/static', 'tests/unit', 'tests/e2e', 'tests/e2e/fassung']) {
+  for (const ordner of ['src', 'data', 'tools', 'werkstatt', 'tests/static', 'tests/unit', 'tests/e2e', 'tests/e2e/fassung', 'tests/e2e/laden']) {
     if (!fs.existsSync(path.join(wurzel, ordner))) continue;
     for (const name of liste(ordner).filter(n => n.endsWith('.js'))) {
       const code = alsSkript(lies(ordner + '/' + name).replace(/^#!.*/, ''));
@@ -533,12 +534,20 @@ test('Die Testschnittstelle ist nach dem Alphabet sortiert und beschrieben', () 
   assert.deepEqual(eintraege.filter(e => !/^  \/\/ \S/.test(e.davor)).map(e => e.name), [], 'Über jedem Eintrag steht als Kommentar, was er liefert');
 });
 
+test('Tests ohne Bild werten kein Bild aus', () => {
+  // Bei leeren Zeichenaufrufen wäre die Zeichenfläche leer, und der Test prüfte nichts oder scheiterte rätselhaft.
+  const ohne = liste('tests/e2e').filter(n => n.endsWith('.test.js') && n !== 'aufraeumen.test.js' && /oeffneOhneBild|ohneBild:\s*true/.test(lies('tests/e2e/' + n)));
+  assert.ok(ohne.length >= 10, 'Tests ohne Bild gefunden');
+  const falsch = ohne.filter(n => /screenshot|\.bild\(|getImageData|toDataURL|toBlob|drawImage|readPixels|\.kamerabild\(|\.\/nahbild\.js/.test(lies('tests/e2e/' + n)));
+  assert.deepEqual(falsch, [], 'Diese Tests brauchen oeffneSpiel, also mit Bild');
+});
+
 test('Tests sprechen das Spiel nur über window.jettenburg an', () => {
   const globale = ['player', 'stage', 'finale', 'villagers', 'errands', 'questPeople', 'chapters', 'landmarks', 'near', 'playing', 'started', 'direct', 'activeLine', 'sceneTime', 'dorfStatistik', 'intersects', 'use', 'hush', 'endFilm', 'visit', 'photograph', 'chapter', 'STAND_SCHLUESSEL', 'standWelt', 'notice', 'tracks'];
   const muster = new RegExp('(?<![\\w$.])(' + globale.join('|') + ')(?![\\w$])(?!\\s*:)', 'g');
   // Kommentare und Zeichenketten werden durch Leerraum gleicher Länge ersetzt, damit die Zeilen stimmen.
   const leer = t => t.replace(/[^\n]/g, ' ');
-  const dateien = [...['tests/e2e', 'tests/e2e/fassung'].flatMap(ordner => liste(ordner).filter(n => n.endsWith('.js')).map(n => ordner + '/' + n)), 'tools/schnappschuss.js'];
+  const dateien = [...['tests/e2e', 'tests/e2e/fassung', 'tests/e2e/laden'].flatMap(ordner => liste(ordner).filter(n => n.endsWith('.js')).map(n => ordner + '/' + n)), 'tools/schnappschuss.js'];
   const funde = [];
   for (const datei of dateien) {
     const code = lies(datei).replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\[\s\S])*`/g, leer);

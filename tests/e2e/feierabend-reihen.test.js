@@ -2,12 +2,12 @@
 // Abend und Questreihen: Ein laufender Auftrag hält den Abend auf, ein erreichter Abend bleibt auch mit neuem Auftrag.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { oeffneSpiel } = require('./harness.js');
+const { oeffneOhneBild } = require('./harness.js');
 
 const JAKOB = 1;
 const ZUGANG = { x: 146.01, z: 51.15, yaw: 2.58, pitch: -.12 };
 let spiel;
-before(async () => { spiel = await oeffneSpiel({ breite: 640, hoehe: 360 }); });
+before(async () => { spiel = await oeffneOhneBild({ breite: 640, hoehe: 360 }); });
 after(async () => { await spiel?.schliessen(); });
 
 const licht = () => spiel.page.evaluate(() => jettenburg.licht().name);
