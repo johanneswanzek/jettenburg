@@ -22,6 +22,8 @@ const ARGUMENTE = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe
 // Ohne die Option sperrt deshalb nichts, und nach betreten() steht die Figur so, wie das Spiel sie hingestellt hat.
 // `zeitlimit` gilt in Millisekunden für jede Handlung ohne eigene Grenze. Ohne die Option gelten die 30 Sekunden von Playwright,
 // damit ein hängender Test schnell scheitert.
+// `ohneBild`: Das Spiel läuft vollständig, nur die Zeichenaufrufe an die Grafik tun nichts. Ohne Grafikkarte kostet das Malen die meiste Zeit.
+// Nur für Tests, die Zustände prüfen. Was vom Bild abhängt (Farben, Nachbearbeitung), braucht die Vorgabe mit Bild. Das Auslesen des Bildes wirft deshalb.
 // `starteServer` und `browserTyp` speist nur tests/e2e/aufraeumen.test.js ein. Scheitert ein Schritt des Starts, bleibt nichts offen:
 // Ohne das Aufräumen hinge der Testprozess an Browser und Server, und der eigentliche Fehler ginge unter.
 async function oeffneSpiel({ starteServer = starte, browserTyp = ladePlaywright().chromium, ...optionen } = {}) {
@@ -41,7 +43,7 @@ async function oeffneSpiel({ starteServer = starte, browserTyp = ladePlaywright(
   }
 }
 
-async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = false, dpr = 1, vorab = null, kerne = null, abfrage = '', zeigersperre = false, zeitlimit = null }) {
+async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = false, dpr = 1, vorab = null, kerne = null, abfrage = '', zeigersperre = false, zeitlimit = null, ohneBild = false }) {
   const context = await browser.newContext({
     viewport: { width: breite, height: hoehe }, deviceScaleFactor: dpr,
     ...(mobil ? { hasTouch: true, isMobile: true } : {})
@@ -50,6 +52,13 @@ async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = fals
   if (vorab) await context.addInitScript(vorab);
   if (kerne !== null) await context.addInitScript(n => { Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: () => n, configurable: true }); }, kerne);
   if (!zeigersperre) await context.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.resolve(); });
+  if (ohneBild) await context.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype, arten = ['drawArrays', 'drawElements', 'drawRangeElements', 'drawArraysInstanced', 'drawElementsInstanced'];
+    const echt = Object.fromEntries([...arten, 'readPixels'].map(art => [art, gl[art]]));
+    for (const art of arten) gl[art] = () => {};
+    gl.readPixels = () => { throw new Error('ohneBild: Dieser Test liest das Bild und muss mit Bild laufen.'); };
+    window.maleWieder = () => Object.assign(gl, echt);
+  });
   const page = await context.newPage();
   const ladestand = verfolgeDateien(page);
   let verbindung;
@@ -83,7 +92,12 @@ async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = fals
     // Mit JETTENBURG_BILDER=<Ordner> bleibt vom Ende jedes Tests ein Bild zurück. Das CI lädt es bei Fehlschlägen hoch.
     async schliessen() {
       const ordner = process.env.JETTENBURG_BILDER;
-      if (ordner) try { fs.mkdirSync(ordner, { recursive: true }); await page.screenshot({ path: ordner + '/' + Date.now() + '.png' }); } catch { /* Bild ist nur Beigabe */ }
+      if (ordner) try {
+        fs.mkdirSync(ordner, { recursive: true });
+        // Das erste Bild kann noch vor der Schleife des Spiels liegen, nach dem zweiten ist sicher gemalt.
+        if (ohneBild) await page.evaluate(() => new Promise(fertig => { maleWieder(); requestAnimationFrame(() => requestAnimationFrame(fertig)); }));
+        await page.screenshot({ path: ordner + '/' + Date.now() + '.png' });
+      } catch { /* Bild ist nur Beigabe */ }
       try { await browser.close(); } finally { await web.stop(); }
     },
     // Betritt das Dorf wie ein Klick auf „Dorf betreten“.
@@ -188,4 +202,6 @@ async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = fals
   return spiel;
 }
 
-module.exports = { oeffneSpiel };
+const oeffneOhneBild = optionen => oeffneSpiel({ ...optionen, ohneBild: true });
+
+module.exports = { oeffneSpiel, oeffneOhneBild };

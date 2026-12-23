@@ -2,10 +2,10 @@
 // Das Tuch über dem Brotstand. Eigene Datei, weil es im CI über drei Minuten dauert und das Zeitlimit je Datei gilt.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { oeffneSpiel } = require('./harness.js');
+const { oeffneOhneBild } = require('./harness.js');
 
 test('Ein Tuch über dem Brot: der Saum weht, die Bindungen halten, reduzierte Bewegung und Pause beruhigen ihn', async () => {
-  const spiel = await oeffneSpiel();
+  const spiel = await oeffneOhneBild();
   try {
     await spiel.betreten();
     const { page } = spiel;
@@ -20,7 +20,8 @@ test('Ein Tuch über dem Brot: der Saum weht, die Bindungen halten, reduzierte B
       };
       requestAnimationFrame(schau);
     }), [sekunden, genug]);
-    const weite = punkte => Math.max(...punkte.flatMap(a => punkte.map(b => Math.hypot(...a.map((w, i) => w - b[i])))));
+    // Größter Abstand zweier Punkte der Reihe. Ohne Bild sind es mehrere hundert Einträge, zu viele Paare für einen Aufruf von Math.max.
+    const weite = punkte => punkte.reduce((bisher, a) => punkte.reduce((m, b) => Math.max(m, Math.hypot(...a.map((w, i) => w - b[i]))), bisher), 0);
     // Erst zwei Bilder am neuen Ort, damit die Böe nach der Entfernung wirkt.
     await schreibeMit(.2);
     const reihe = await schreibeMit(7);

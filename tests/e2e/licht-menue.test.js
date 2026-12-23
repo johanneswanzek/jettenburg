@@ -2,7 +2,7 @@
 // Lichtwahl im Menü „Steuerung & Klang“. Eigene Datei, weil licht.test.js sonst über das Zeitlimit von 10 Minuten je Datei läuft.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { oeffneSpiel } = require('./harness.js');
+const { oeffneOhneBild } = require('./harness.js');
 const { STIMMUNGEN } = require('../../src/lichtstimmung.js');
 
 const nah = (a, b, toleranz = 1e-3) => Math.abs(a - b) <= toleranz;
@@ -23,7 +23,7 @@ async function pruefeWahl(spiel, name) {
 }
 
 test('Licht im Menü: Wahl, Dunst, Spielstand und Vorrang der Adresse', async () => {
-  const spiel = await oeffneSpiel({ breite: 640, hoehe: 360 });
+  const spiel = await oeffneOhneBild({ breite: 640, hoehe: 360 });
   const gespeichert = async () => (await spiel.gespeichert()).settings.licht;
   try {
     await spiel.betreten();

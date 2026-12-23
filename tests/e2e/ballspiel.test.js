@@ -4,12 +4,12 @@
 // ohne zu zeichnen: Im CI dauert ein Bild bis zu einer Sekunde. Nur was die Anzeige braucht, wartet mit warteBild() auf echte Bilder.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { oeffneSpiel } = require('./harness.js');
+const { oeffneOhneBild } = require('./harness.js');
 
 const ZEIT = { timeout: 180000 }, TRINE = 0, HAENSCHEN = 1;
 let spiel, plaetze;
 before(async () => {
-  spiel = await oeffneSpiel({ breite: 480, hoehe: 270 });
+  spiel = await oeffneOhneBild({ breite: 480, hoehe: 270 });
   await spiel.stelle('quality', 'low');
   plaetze = (await ballspiel()).kinder.map(({ x, z }) => ({ x, z }));
   await spiel.page.evaluate(orte => {

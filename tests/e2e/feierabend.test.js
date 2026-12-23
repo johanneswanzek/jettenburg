@@ -3,14 +3,14 @@
 // nicht gegen die eigene Wahl im Menü. Ein Browser, zwei Neuladungen.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { oeffneSpiel } = require('./harness.js');
+const { oeffneOhneBild } = require('./harness.js');
 
 const ZUGANG = { x: 146.01, z: 51.15, yaw: 2.58, pitch: -.12 };
 const stand = licht => JSON.stringify({ v: 1, settings: licht ? { licht } : {}, progress: { stage: 9, done: [true, false, true], player: ZUGANG } });
 const UNTERSCHIEBEN = `try{if(!localStorage.getItem('jettenburg.test')){localStorage.setItem('jettenburg.test','1');localStorage.setItem('jettenburg.v1',${JSON.stringify(stand())})}}catch{}`;
 
 test('Feierabend: Platz nehmen bringt den Abend, Laden behält ihn, Neubeginn und eigene Wahl gehen vor', async () => {
-  const spiel = await oeffneSpiel({ breite: 640, hoehe: 360, vorab: UNTERSCHIEBEN }), { page } = spiel;
+  const spiel = await oeffneOhneBild({ breite: 640, hoehe: 360, vorab: UNTERSCHIEBEN }), { page } = spiel;
   const licht = () => page.evaluate(() => jettenburg.licht().name);
   const dunkel = () => page.evaluate(() => +getComputedStyle(document.getElementById('abenddunkel')).opacity);
   const setzDich = async () => {

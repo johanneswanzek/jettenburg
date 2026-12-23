@@ -488,6 +488,14 @@ test('Die Testschnittstelle ist nach dem Alphabet sortiert und beschrieben', () 
   assert.deepEqual(eintraege.filter(e => !/^  \/\/ \S/.test(e.davor)).map(e => e.name), [], 'Über jedem Eintrag steht als Kommentar, was er liefert');
 });
 
+test('Tests ohne Bild werten kein Bild aus', () => {
+  // Bei leeren Zeichenaufrufen wäre die Zeichenfläche leer, und der Test prüfte nichts oder scheiterte rätselhaft.
+  const ohne = liste('tests/e2e').filter(n => n.endsWith('.test.js') && lies('tests/e2e/' + n).includes('oeffneOhneBild'));
+  assert.ok(ohne.length >= 10, 'Tests ohne Bild gefunden');
+  const falsch = ohne.filter(n => /screenshot|\.bild\(|getImageData|toDataURL|drawImage|readPixels|\.kamerabild\(|\.\/nahbild\.js/.test(lies('tests/e2e/' + n)));
+  assert.deepEqual(falsch, [], 'Diese Tests brauchen oeffneSpiel, also mit Bild');
+});
+
 test('Tests sprechen das Spiel nur über window.jettenburg an', () => {
   const globale = ['player', 'stage', 'finale', 'villagers', 'errands', 'questPeople', 'chapters', 'landmarks', 'near', 'playing', 'started', 'direct', 'activeLine', 'sceneTime', 'dorfStatistik', 'intersects', 'use', 'hush', 'endFilm', 'visit', 'photograph', 'chapter', 'STAND_SCHLUESSEL', 'standWelt', 'notice', 'tracks'];
   const muster = new RegExp('(?<![\\w$.])(' + globale.join('|') + ')(?![\\w$])(?!\\s*:)', 'g');
