@@ -1,0 +1,21 @@
+# Kleidung um 1520
+
+`bauen.py` schneidert die Kleidung der Figuren in Blender und schreibt `data/gewand.js`: Einzelteile für Mann und Frau in zwei Detailstufen, dazu Hände, ein gemeinsames Skelett und die Gangspuren.
+
+```sh
+python -m pip install bpy==5.3.1 numpy scipy pillow
+python werkstatt/gewand/bauen.py MAKEHUMAN/makehuman/data ../gewand
+```
+
+`--art frau` oder `--art mann` baut nur eine Hälfte (4 bis 7 Minuten), die andere übernimmt der Lauf aus dem Ausgabeordner. Danach `gewand.js` nach `data/` kopieren.
+
+| Datei | Aufgabe |
+| --- | --- |
+| `leib.py` | Körper aus hm08 und Targets, 24 Gelenke und ihre Gewichte |
+| `naehen.py` | Handgriffe in Blender: Netze aus dem Körper lösen, Stoff fallen lassen, Säume, Glätten |
+| `schnitte.py` | Die Kleidungsstücke, je eines pro Methode von `Schneider` |
+| `gang.json` | Gehen und Laufen als Drehungen der Gelenke, von Grab3D (CC0) |
+
+**Neues Teil:** Methode in `schnitte.py`, Eintrag in `FRAU` oder `MANN`, Zahl der Dreiecke in `FEIN` (`bauen.py`), im Spiel Stoffart in `FAECHER` und Verwendung in `TRACHTEN` oder `trachtFuer` (`src/gewand.js`). Farben vergibt nur das Spiel.
+
+Jedes Teil fällt über die Teile darunter. Grobe Netze mit Selbstkollision und danach feiner teilen geht schneller und reißt seltener als fein simulieren.

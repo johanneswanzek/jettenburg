@@ -69,14 +69,10 @@ MakeHuman Community, CC0. Aus dem Grundmodell hm08 und den Formparametern (targe
 https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data/targets
 https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md
 
-Körper, Stoff- und Ledertexturen, Skelette und Bewegungsdaten von Grab3D (CC0). Für das Spiel wurden die Modelle neu kombiniert, umgeformt, eingefärbt und in zwei Detailstufen aufbereitet. Kopfbedeckungen und Schals sind Ergänzungen für Jettenburg.
+Kleidung (data/gewand.js) für Jettenburg geschneidert mit werkstatt/gewand: Schnitte und Stofffall sind eigene Programme mit Blender, die Körper darunter stammen aus MakeHuman (hm08 und targets, CC0, siehe oben). Gewebe im Spiel aus poly_wool_herringbone, rough_linen und brown_leather von Poly Haven. Es handelt sich um freie Kostümentwürfe nach der Tracht um 1520.
+Bewegungsdaten für Gehen und Laufen (werkstatt/gewand/gang.json) von Grab3D (CC0), auf das gemeinsame Skelett übertragen.
 https://grab3d.com/models/characters/medieval-villager/
 https://grab3d.com/models/characters/witch/
-https://grab3d.com/models/characters/leather-armor-warrior/
-https://grab3d.com/models/characters/king/
-https://grab3d.com/models/characters/pirate/
-https://grab3d.com/models/characters/queen/
-Die zusätzlichen Vorlagen wurden für die Rollen umgearbeitet. Faltenrock, Kopfbedeckungen und Stirnbänder sind für Jettenburg gestaltet. Es handelt sich um freie Kostümentwürfe.
 
 32 deutsche Dialoge mit ElevenLabs v4, anhand des für das Spiel geschriebenen Textbuchs erstellt. Stimmen in der Reihenfolge Agnes, Jakob, Konrad, Elsbeth, Veit, Lene
 Hannah, Jones, Hobbs, Sabine, Marek, Lotte.

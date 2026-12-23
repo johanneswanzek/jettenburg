@@ -148,4 +148,4 @@ function trachtstoff(farben,haut){
  };
  return m
 }
-export {saumziele,trachtFuer,trachtnetz,trachtstoff};
+export {FACH,saumziele,trachtFuer,trachtnetz,trachtstoff};

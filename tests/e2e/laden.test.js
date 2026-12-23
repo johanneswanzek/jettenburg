@@ -310,7 +310,7 @@ test('Testschnittstelle liefert einfache Daten', async () => {
 
   // Der Saum von Lenes Rock läuft ihrer Drehung nach. Mit reduzierter Bewegung hängt er still.
   const { page, protokoll } = spiel;
-  assert.equal(await page.evaluate(() => jettenburg.saum(0)), null, 'Agnes trägt keinen Leinenrock');
+  assert.equal(await page.evaluate(() => jettenburg.saum(1)), null, 'Jakob trägt keinen Rock');
   if (!d.z.playing) await page.click('#start');
   await page.waitForFunction(() => jettenburg.zustand().playing);
   // In berechneter Spielzeit statt in Bildern, sonst hängt es am Tempo des Rechners, wann Lene sich dreht.
@@ -344,15 +344,12 @@ test('Testschnittstelle liefert einfache Daten', async () => {
   assert.deepEqual(protokoll.fehler, []);
 });
 
-test('Agnes trägt genau eine gefaltete Haube', async () => {
+test('Agnes und Elsbeth tragen ein Kopftuch, das die Brauen frei lässt', async () => {
   const { page, protokoll } = spiel;
   const pruefe = async wann => {
     const h = await page.evaluate(() => jettenburg.haube());
-    assert.equal(h.agnes, 1, 'Hauben bei Agnes ' + wann);
-    assert.equal(h.elsbeth, 0, 'Hauben bei Elsbeth ' + wann);
-    assert.ok(Math.abs(h.breite - .254) <= .002, 'Breite: ' + h.breite);
-    assert.ok(h.schutz >= .053, 'die Brauen bleiben frei: ' + h.schutz);
-    assert.ok(h.dreiecke < 6800, 'Dreiecke: ' + h.dreiecke);
+    assert.deepEqual(h.dreiecke.map(n => n > 0), [true, false, false, true, false, false], 'Kopftücher ' + wann + ': ' + h.dreiecke);
+    pruefeHaube(h);
   };
   await pruefe('zu Beginn');
   // Die gemeinsame Seite ruht seit einem früheren Test. Sprechen geht nur im laufenden Spiel.

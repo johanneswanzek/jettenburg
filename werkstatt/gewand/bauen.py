@@ -1,4 +1,4 @@
-"""Schneidert die Kleidung um 1520 und schreibt data/gewand.js. Aufruf: python werkstatt/gewand/bauen.py DATEN AUSGABE [--art frau] [--teile rock,mieder]"""
+"""Schneidert die Kleidung um 1520 und schreibt data/gewand.js. Aufruf: python werkstatt/gewand/bauen.py DATEN AUSGABE [--art frau]"""
 
 import argparse
 import base64

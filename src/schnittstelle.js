@@ -25,6 +25,7 @@ import {bauteile} from './siedlung.js';
 import {REIHEN_AB,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
 import {angebote,aufgabeVon,laufende,stufeVon} from './reihenlauf.js';
 import {MIM} from './mimik.js';
+import {FACH} from './gewand.js';
 import {zeigeMessung} from './messung.js';
 window.jettenburg={
   // Die Antworten, die gerade zur Wahl stehen, oder null.
@@ -125,14 +126,13 @@ window.jettenburg={
   gespraech:()=>({direct,zeile:activeLine}),
   // Zahl der bisherigen Zeichenaufrufe (`render`). Steigt sie, wurde neu gezeichnet.
   gezeichnet:()=>renderer.info.render.frame,
-  // Zahl der Hauben namens `baeckerhaube` bei Agnes und Elsbeth. Maße der von Agnes in Metern im Raum des Kopfes,
-  // `schutz` ist ihr tiefster Punkt über den Brauen. Ohne Haube bleiben die Maße weg.
+  // Dreiecke des Kopftuchs je Hauptfigur, 0 ohne Tuch. Maße des Tuchs von Agnes in Metern: Breite und `schutz`, der tiefste Punkt über der Stirn, von der Augenhöhe gemessen.
   haube:()=>{
-    const [agnes,elsbeth]=[0,3].map(i=>villagers[i].head.getObjectsByProperty('name','baeckerhaube'));
-    const anzahl={agnes:agnes.length,elsbeth:elsbeth.length},g=agnes[0]?.geometry;if(!g)return anzahl;
-    const p=g.attributes.position,box=new T.Box3().setFromBufferAttribute(p);let schutz=Infinity;
-    for(let k=0;k<p.count;k++)if(Math.abs(p.getX(k))<=.048&&p.getZ(k)>.06)schutz=Math.min(schutz,p.getY(k));
-    return {...anzahl,dreiecke:g.index.count/3,breite:box.max.x-box.min.x,schutz};
+    const tuch=i=>{const g=villagers[i].puppe.nah,s=g.attributes.stoff,fach=FACH.indexOf('kopftuch');return [...new Set(g.index.array)].filter(k=>s.getX(k)===fach)};
+    const dreiecke=villagers.map((v,i)=>{const drin=new Set(tuch(i)),e=v.puppe.nah.index.array;let n=0;for(let k=0;k<e.length;k+=3)if(drin.has(e[k]))n++;return n});
+    const {nah,data}=villagers[0].puppe,p=nah.attributes.position,punkte=tuch(0),x=punkte.map(k=>p.getX(k));
+    const stirn=punkte.filter(k=>Math.abs(p.getX(k))<=.048&&p.getZ(k)>data.auge[2]-.02).map(k=>p.getY(k)-data.auge[1]);
+    return {dreiecke,breite:Math.max(...x)-Math.min(...x),schutz:Math.min(...stirn)};
   },
   // Je Huhn Ort, Hof, ob es flattert und ob an seiner Stelle ein Mensch den Weg sperrt.
   huehner:()=>dorfStatistik().filter(o=>o[0]==='Huhn').map(([,x,z,,,hof,flattert])=>({x,z,hof:{x:hof[0],z:hof[1]},flattert,imWeg:passantImWeg(x,z)})),
@@ -203,10 +203,10 @@ window.jettenburg={
     const {geometry:g,matrixWorld}=tuecher[0],{spalten,zeilen}=g.userData.markttuch,x=g.attributes.position;
     const saum=quer=>{let k=(zeilen-1)*spalten;for(let i=k;i<x.count;i++)if(Math.abs(x.getX(i)-quer)<Math.abs(x.getX(k)-quer))k=i;return V(0,0,0).fromBufferAttribute(x,k).applyMatrix4(matrixWorld).toArray()};
     return {tuecher:tuecher.length,dreiecke:g.index.count/3,bindungen:[saum(-1.66),saum(1.66)],saum:saum(0)}},
-  // Mimik eines Bewohners als Gewichte von 0 bis 1 (auf, laecheln, lid, rund, breit, presse, brauen, zorn).
-  mimik:i=>villagers[i]?Object.fromEntries(Object.entries(MIM).map(([name,k])=>[name,villagers[i].face.morphTargetInfluences[k]])):null,
   // Meldet der Messanzeige Bilder mit vorgegebener Bildzeit, damit Tests nicht am Tempo des Rechners hängen.
   messbilder:(dt,anzahl)=>{for(let i=0;i<anzahl;i++)zeigeMessung(dt,{renderer,factor,knapp,small})},
+  // Mimik eines Bewohners als Gewichte von 0 bis 1 (auf, laecheln, lid, rund, breit, presse, brauen, zorn).
+  mimik:i=>villagers[i]?Object.fromEntries(Object.entries(MIM).map(([name,k])=>[name,villagers[i].face.morphTargetInfluences[k]])):null,
   // Das aktuelle Gegenüber oder null.
   nah:()=>near?{i:near.i,name:near.name,aktion:near.action||null,erledigt:!!near.done}:null,
   // Zahl der offenen Stationen dieser Stufe.
@@ -237,28 +237,28 @@ window.jettenburg={
     for(let i=0;i<bild.length;i+=4){if(bild[i]>200&&bild[i+1]<40&&bild[i+2]>200)continue;gras++;if(Math.max(bild[i],bild[i+1],bild[i+2])<6)schwarz++}
     return {gras,schwarz};
   },
-  // Wie weit der Körper unter dem Rock (Schnitt „leinen“) im Gang höchstens durch den Stoff sticht, in Metern, über acht Phasen und beide Netze.
-  rockdurchstoss:()=>{const o=villagers.find(v=>v.gewand==='leinen'),{mesh,puppet}=o.puppe,v=V(),strahl=new T.Raycaster();
-    const rock=puppet.children.find(c=>c.isSkinnedMesh&&c!==mesh),lage=(m,i)=>m.getVertexPosition(i,V());let tief=0;
-    for(const abstand of [1,40])for(let k=0;k<8;k++){
-      belebt(o,1,.016,abstand,1,k/8);o.root.updateMatrixWorld(true);mesh.skeleton.update();
-      const {position:p}=mesh.geometry.attributes,achse=mesh.skeleton.bones[0].position;
+  // Wie weit die Strümpfe von Agnes, Elsbeth und Lene im Gang höchstens durch den Rock stechen, in Metern, über acht Phasen und beide Netze. `proben` zählt die geprüften Punkte.
+  rockdurchstoss:()=>{const v=V(),strahl=new T.Raycaster(),lage=(m,i)=>m.getVertexPosition(i,V()),fach=FACH.indexOf('beine');let tief=0,proben=0;
+    for(const o of villagers.filter(o=>o.puppe.rock))for(const abstand of [1,40])for(let k=0;k<8;k++){
+      const {mesh,rock}=o.puppe;belebt(o,1,.016,abstand,1,k/8);o.root.updateMatrixWorld(true);mesh.skeleton.update();
+      const {position:p,stoff}=mesh.geometry.attributes,achse=mesh.skeleton.bones[0].position;
       const huelle=new T.Mesh(new T.BufferGeometry().setFromPoints(Array.from({length:rock.geometry.attributes.position.count},(_,i)=>lage(rock,i))).setIndex(rock.geometry.index),new T.MeshBasicMaterial({side:T.DoubleSide}));
       for(const i of new Set(mesh.geometry.index.array)){
-        const y=p.getY(i);if(y<.5||y>1||Math.abs(p.getX(i))>.262)continue;
+        if(stoff.getX(i)!==fach||p.getY(i)<.16)continue;
         const q=lage(mesh,i),weit=q.distanceTo(v.set(achse.x,q.y,achse.z));
-        strahl.set(v,q.sub(v).normalize());const stoff=strahl.intersectObject(huelle).at(-1);
-        if(stoff)tief=Math.max(tief,weit-stoff.distance)
+        strahl.set(v,q.sub(v).normalize());const stoffe=strahl.intersectObject(huelle).at(-1);
+        if(stoffe){proben++;tief=Math.max(tief,weit-stoffe.distance)}
       }
     }
-    return tief},
+    return {tief,proben}},
   // Nachlauf des Rocksaums von Person i: Gewichte der beiden Formziele, Offenheit der Naht, Richtung, Ort und Abstand. Ohne eigenen Rock null.
   saum:i=>{
     const o=villagers[i],rock=o?.puppe.rock;if(!rock)return null;
     const {x,y,z}=o.root.position;
-    // Größter Abstand zwischen erstem und letztem Meridian, so wie gezeichnet: offen sieht man durch den Rock.
-    let naht=0;const a=new T.Vector3(),b=new T.Vector3();
-    for(let i=0,n=rock.geometry.attributes.position.count;i<17;i++)naht=Math.max(naht,rock.getVertexPosition(i,a).distanceTo(rock.getVertexPosition(n-17+i,b)));
+    // Länge der offenen Kanten zwischen Bund und Saum: Dort sähe man durch den Rock.
+    const g=rock.geometry,p=g.attributes.position,kanten=new Map(),wort=i=>[p.getX(i),p.getY(i),p.getZ(i)].map(q=>Math.round(q*12000)).join();
+    for(let k=0;k<g.index.count;k++){const a=g.index.getX(k),b=g.index.getX(k%3<2?k+1:k-2),w=[wort(a),wort(b)].sort().join('|');kanten.set(w,kanten.has(w)?0:V().fromBufferAttribute(p,a).distanceTo(V().fromBufferAttribute(p,b))*Number(p.getY(a)>.2&&p.getY(a)<.9))}
+    const naht=[...kanten.values()].reduce((s,l)=>s+l,0);
     return {naht,gewichte:[...rock.morphTargetInfluences],richtung:o.root.rotation.y,x,y,z,abstand:dist(player.x-x,player.z-z)};
   },
   // Anteil der Blicke von oben auf den Oberkopf einer Person, die auf geschlossenes Haar treffen. Lücken zwischen Strähnen zählen nicht als Haar.

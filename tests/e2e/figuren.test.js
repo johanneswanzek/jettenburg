@@ -20,7 +20,8 @@ test('Sohlen berühren im Stand und im Gang den Boden', async () => {
 });
 
 test('unter dem Rock sticht im Gang kein Körper durch den Stoff', async () => {
-  const tief = await spiel.page.evaluate(() => jettenburg.rockdurchstoss());
+  const { tief, proben } = await spiel.page.evaluate(() => jettenburg.rockdurchstoss());
+  assert.ok(proben > 1000, 'geprüfte Punkte: ' + proben);
   assert.ok(tief < .003, 'Körper steht ' + (tief * 1000).toFixed(0) + ' mm über dem Stoff');
 });
 
