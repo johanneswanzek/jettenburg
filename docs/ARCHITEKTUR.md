@@ -23,7 +23,7 @@ Die [Werkstatt](../werkstatt/README.md) beschreibt für jede Datei den Erzeuger.
 | `formen.js` | `MODELS` | Gegenstände und Laub von Poly Haven |
 | `pflanzen.js` | `PFLANZEN` | Wiesen- und Beetpflanzen von Poly Haven, je Art mehrere Formen, die letzte ist die leichte fürs Handy |
 | `werkstuecke.js` | `WERKSTUECKE` | Werkstücke aus Blender mit eigenen PBR-Karten `werk_<key>_farbe`, `_normal` und `_orm` ([Bauanleitung](../werkstatt/blender/README.md)) |
-| `dinge.js` | `DINGE` | Maße, Sichtweite und Kollision der 88 Dorfdinge aus Blender. Ihre Formen liegen in `assets/modelle/dinge.bin`, ihre Karten in `dinge_*.webp`, beides lädt erst nach dem Start |
+| `dinge.js` | `DINGE` | Maße, Sichtweite und Kollision der 87 Dorfdinge aus Blender. Ihre Formen liegen in `assets/modelle/dinge.bin`, ihre Karten in `dinge_*.webp`, beides lädt erst nach dem Start |
 | `schneider.js` · `kleider6.js` | `KLEID` | Körper, Kleidung, Skelette, Bewegungsdaten |
 | `koepfe.js` · `hand.js` | `MH` · `HAND` | Kopf- und Handgeometrie nach MakeHuman |
 

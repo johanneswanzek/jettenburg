@@ -76,7 +76,7 @@ Die Ecken sind Int16 in Base64, acht Werte je Ecke wie in `MODELS`: Ort, Normale
 
 ## Dorfdinge
 
-`dinge.py` baut die 88 Dinge, die das Dorf füllen, vom Apfel bis zum Leiterwagen. Anders als ein Werkstück bekommt nicht jedes Ding eigene Karten: Alle teilen sich eine Tafel aus drei Karten und einen Stoff. Ton, Schatten in den Winkeln und Erde vom Boden stecken in den Farben der Ecken. So kosten 88 Dinge weniger als zwei Werkstücke.
+`dinge.py` baut die 87 Dinge, die das Dorf füllen, vom Apfel bis zum Leiterwagen. Anders als ein Werkstück bekommt nicht jedes Ding eigene Karten: Alle teilen sich eine Tafel aus drei Karten und einen Stoff. Ton, Schatten in den Winkeln und Erde vom Boden stecken in den Farben der Ecken. So kosten 88 Dinge weniger als zwei Werkstücke.
 
 ```sh
 ../blender-venv/bin/python werkstatt/blender/dinge.py QUELLE ../dinge

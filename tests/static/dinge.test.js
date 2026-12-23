@@ -89,7 +89,7 @@ test('Dinge einer Szene stecken nicht ineinander, auch gespiegelt nicht', () => 
   for (const [x, z, , waren] of STAENDE) funde.push(...verkeilt('Stand ' + x + ' ' + z, waren, .03));
   // Die Platte eines Standes misst 2,52 mal 0,93 m.
   for (const [x, z, , waren] of STAENDE) for (const w of waren) if (vieleck(w).some(([u, v]) => Math.abs(u) > 1.28 || Math.abs(v) > .485)) funde.push('Stand ' + x + ' ' + z + ': ' + w[0] + ' ragt über die Platte');
-  // Die Krüge und der Topf aus wirtschaft() (src/alltag.js) stehen schon auf dem Tisch.
+  // Die Krüge aus wirtschaft() (src/alltag.js) stehen schon auf dem Tisch.
   const krug = [-1, 1].flatMap(i => [-1, 1].map(j => ['steinkrug', .623 * j, .244 * i]));
   funde.push(...verkeilt('Wirtstisch', [...WIRTSMAHL, ...krug], .03));
   assert.deepEqual(funde, []);

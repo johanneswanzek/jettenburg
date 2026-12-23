@@ -74,7 +74,7 @@ const STAENDE=[
 const HUEHNERHOEFE=[[-18.55,-6.4,2.8],[-41.58,-5.24,2.8],[-12.7,-6.8,1.3],[-43.1,.25,1.3]];
 // Auf den drei Wirtshaustischen beim Ochsen stehen schon Krüge und ein Topf (wirtschaft()), hier kommt das Essen dazu.
 const WIRTSTISCHE=[[146.09,53.01],[151.64,49.12],[141.95,54.32]];
-const WIRTSMAHL=[['teller',-.85,.1],['loeffel',-.68,.12,.3],['brotlaib',-.35,-.1,.6],['bierkrug',-.95,-.2,1],['teller',.86,-.08],['bierkrug',.98,.2,2.6],['kaese',.42,-.01,.4],['holzbecher',.8,.29]];
+const WIRTSMAHL=[['teller',-.85,.1],['loeffel',-.7,.04,-.2],['brotlaib',-.35,-.1,.6],['bierkrug',-.95,-.2,1],['teller',.86,-.08],['bierkrug',.98,.2,2.6],['kaese',.42,-.01,.4],['holzbecher',.8,.29]];
 
 // Stellen vor den Haustüren, simpleDoor() und arch() tragen sie ein. Dort bleibt der Weg frei.
 const tueren=[],wagenplaetze=[],dinge=[],dingHindernisse=[],dingeAusgelassen=[],WANDABSTAND=.13;
@@ -260,7 +260,7 @@ function ersetzeAlte(formen){
  }
 }
 let dingeStand='wartet';
-// Holt Formen und Karten kurz nachdem das Dorf betreten werden kann, und stellt alles auf einmal auf. Bricht das Netz weg, folgen drei weitere Versuche.
+// Holt Formen und Karten beim Betreten des Dorfs, und stellt alles auf einmal auf. Bricht das Netz weg, folgen drei weitere Versuche.
 async function ladeDinge(){
  if(dingeStand!=='wartet')return;
  dingeStand='lädt';
