@@ -213,7 +213,7 @@ function frisur(kopf,stil){
  };
  const zahl=Math.round({kolbe:stil.hut?430:620,kranz:300,zurück:420,krone:760,zoepfe:760,knoten:760}[art]*(small?.55:1)),weit=small?1.45:1;
  for(const {p,n,q} of wurzeln(kopf,zahl,dichte,wurf)){
-  const lage=wurf(),fein=gescheitelt?weichstufe(20,5,haaransatz(q.x,q.y,q.z,stil.ansatz)):0,luft=(verdeckt?.7+1.3*lage:gescheitelt?1+3*lage:(stil.hut&&q.y>34?1.2:2)+(stil.hut?4:6.5)*lage)*mm;
+  const lage=wurf(),fein=(gescheitelt?1:.6*weichstufe(0,20,q.z))*weichstufe(20,5,haaransatz(q.x,q.y,q.z,stil.ansatz)),luft=(verdeckt?.7+1.3*lage:gescheitelt?1+3*lage:(stil.hut&&q.y>34?1.2:2)+(stil.hut?4:6.5)*lage)*mm;
   const weg=[],aus=[],d=V(),fluss=V(),aussen=V(),a=p.clone(),phase=wurf()*tau,eigen=.86+.28*wurf(),seite=Math.sign(p.x+(wurf()-.5)*.002)||1;
   const schritt=(small?11:8)*mm,laenge=gescheitelt?.22*k:.26*k;
   form.schiebe(a,-.0008);
@@ -312,13 +312,15 @@ function gesichtshaar(kopf,stil,mimik){
  if(stil.bart){
   const lang=stil.bart==='lang',spitz=stil.bart==='spitz',n=Math.round((lang?900:spitz?520:1500)*(small?.55:1));
   for(const w of wurzeln(kopf,n,bartfeld(stil.bart),wurf)){
-   const u=Math.abs(w.q.x),s=Math.sign(w.q.x),lippe=w.q.y>-66&&u<36&&w.q.z>40&&w.q.y>-64-.2*u,wange=weichstufe(34,66,u);
+   const u=Math.abs(w.q.x),s=Math.sign(w.q.x),lippe=u<36&&w.q.z>40&&w.q.y>-68-.35*u,wange=weichstufe(34,66,u);
    const l=(lippe?(lang?26:11)*(.75+.5*wurf()):lang?(54+58*wurf())*(1-.62*wange):spitz?17+27*wurf()*weichstufe(20,2,u):(13+9*wurf())*(1-.35*wange))*mm;
    const weg=[],aus=[],a=w.p.clone().addScaledVector(w.n,-.6*mm),d=w.n.clone().multiplyScalar(lippe?.12:.5).add(V(s*(lippe?.95:.06),lippe?-.3-.2*wurf():-.85,.1)).normalize(),teile=lang?7:4,phase=wurf()*tau;
    for(let j=0;j<=teile;j++){
     weg.push(a.clone());aus.push(V(w.n.x,w.n.y*.4+.1,Math.max(.25,w.n.z)).normalize());
     d.y-=lippe?.22:.2;if(!lippe)d.x-=a.x/k*(lang?3.2:spitz?6:1.4);d.x+=(lang?.16:.05)*sin(j*1.5+phase);if(lang)d.z-=.05;
-    d.normalize();a.addScaledVector(d,l/teile)
+    d.normalize();a.addScaledVector(d,l/teile);
+    // Der Schnurrbart endet an der Oberlippe.
+    if(lippe&&!lang&&u<27)a.y=Math.max(a.y,w.p.y-Math.max(.4,w.q.y+63.5-.12*u)*mm)
    }
    const ton=faerbe(stil.bartfarbe,(stil.grau||0)*.6),tief=.88+.22*wurf(),breit=(lippe?2.6:lang?4.6:2.7)*mm*(small?1.4:1)*(.75+.5*wurf());
    netz.band(weg,aus,t=>breit*(.3+.7*weichstufe(0,.4,t))*(1-.85*weichstufe(.25,1,t)),t=>ton.map(c=>1.5*c*tief*(.92+.12*t)),Math.floor(wurf()*3),w,.4)

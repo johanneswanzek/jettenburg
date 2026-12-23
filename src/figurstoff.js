@@ -36,7 +36,9 @@ function kopfputz(profile,kind=1){
  for(let i=0;i<a.count;i++){
   const x=a.getX(i),y=a.getY(i),z=a.getZ(i),w=Math.atan2(x,z);
   const v=clamp((y-.062)/.071,0,1),k=1+(.011+.031*v)*sin(w*12+v);
-  a.setXYZ(i,x*k-.026*v*v,y+.005*sin(4*w+.5)+.003*cos(9*w+v),z*k*1.08-.014)
+  // Zur Mitte hin läuft die Welle aus, sonst klafft dort eine Kerbe.
+  const welle=clamp(Math.hypot(x,z)/.07,0,1)**2;
+  a.setXYZ(i,x*k-.026*v*v,y+welle*(.005*sin(4*w+.5)+.003*cos(9*w+v)),z*k*1.08-.014)
  }
  g.computeVertexNormals();g.userData.fabric=kind;
  return g
