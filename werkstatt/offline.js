@@ -59,7 +59,8 @@ function baueOffline(wurzel) {
   const bundle = Object.create(null);
   for (const [ordner, endung, mime] of [
     ['assets/textures', '.webp', 'image/webp'],
-    ['assets/audio', '.mp3', 'audio/mpeg']
+    ['assets/audio', '.mp3', 'audio/mpeg'],
+    ['assets/modelle', '.bin', 'application/octet-stream']
   ]) {
     const dateien = fs.readdirSync(path.join(wurzel, ordner)).filter(name => path.extname(name).toLowerCase() === endung);
     for (const name of dateien.sort()) {

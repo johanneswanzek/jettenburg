@@ -3,8 +3,8 @@
 import './schnittstelle.js';
 import {GRENZEN,verdeckt} from './kollision.js';
 import {STANDARD_STIMMUNG,stimmungGenannt} from './lichtstimmung.js';
-import {$,H,T,V,animated,cam,clamp,cos,dist,file,flora,flush,frameAt,ground,himmelBilder,himmelslicht,intersects,jobs,loaded,market,mobile,pi,rand,range,renderer,roads,setzeStimmung,setzeWelt,sin,sky,small,stelleHimmel,stelleSonne,stimmungName,sun,tau,tickUniform,village} from './welt.js';
-import {atmosphere,decode,details,finishing,objects} from './details.js';
+import {$,H,T,V,animated,cam,clamp,cos,dist,file,flora,flush,frameAt,ground,himmelBilder,himmelslicht,intersects,jobs,loaded,market,mobile,pi,rand,range,renderer,roads,scene,setzeKartenNaehe,setzeStimmung,setzeWelt,sin,sky,small,stelleHimmel,stelleSonne,stimmungName,sun,tau,tickUniform,village} from './welt.js';
+import {atmosphere,details,finishing,holeDaten,objects} from './details.js';
 import {duty,resident,villagers} from './leben.js';
 import {paint} from './licht.js';
 import {ritzFund} from './ritzbild.js';
@@ -21,6 +21,7 @@ import {bereiteWege,wartezeit} from './tagwerk.js';
 import {zeigeLaib} from './brotstand.js';
 import {displayStage,endFilm,film,flatFov,fulfill,journal,questAt,setzeRegie,shoot,startFilm,still,walkStep} from './regie.js';
 import {STAND_SCHLUESSEL,leseStand,packeStand} from './spielstand.js';
+import {naehe,spaeter,starteNachladen} from './nachladen.js';
 import {brichRedeAb,gegenueber,haendlerstand,redeVor,redeWeiter,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sprecher,sprichReihe,stimmdatei,waehleTaste,zeilenFuer} from './reihenspiel.js';
 import {NEBEN} from './reihen.js';
 import {aufgabeVon,laufende,liesLauf} from './reihenlauf.js';
@@ -34,7 +35,9 @@ let factor=1,knapp=false,fps=60,measure=0,frames=0,good=0,lastShadow=[999,999],s
 if(mobile)document.body.classList.add('finger');
 const audio={},tracks={};
 function sound(n,loop=false){
- const el=new Audio(file(n+'.mp3'));el.preload='auto';el.loop=loop;audio[n]=el;return el
+ const el=new Audio(file(n+'.mp3'));el.preload='none';el.loop=loop;audio[n]=el;
+ // Die langen Spuren stehen in der Schlange ganz hinten. Wer vorher startet, hört sie trotzdem: play() lädt von selbst.
+ spaeter(()=>1e6,async()=>()=>{el.preload='auto'});return el
 }
 for(let n of ['Haerten','Laute','Wiese','Wasser'])tracks[n]=sound(n,true);
 let context,bus,samples={},cue=0,voiceNode=null,spatial=null,actorPan,voiceFilter,room,meter,jaw=0;
@@ -113,7 +116,7 @@ function hole(n){
  if(!context)return null;
  if(!samples[n]){
   const src=file(n+'.mp3');
-  samples[n]=(src.startsWith('data:')?Promise.resolve(decode(src.split(',')[1],Uint8Array).buffer):fetch(src).then(res=>res.arrayBuffer())).then(arr=>context.decodeAudioData(arr)).catch(()=>null)
+  samples[n]=holeDaten(src).then(arr=>context.decodeAudioData(arr)).catch(()=>null)
  }
  return samples[n]
 }
@@ -551,7 +554,7 @@ function loop(now){
   else if(!started){cam.rotation.y+=sin(sceneTime*.43)*dt*.004}
   paint()
  }
- if(loaded>=jobs.length&&$('start').disabled){himmelslicht();$('start').disabled=false;$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten';$('load').hidden=true}
+ if(loaded>=jobs.length&&$('start').disabled){himmelslicht();setzeKartenNaehe(naehe(scene,player.x,player.z));$('start').disabled=false;performance.mark('startknopf');starteNachladen();$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten';$('load').hidden=true}
  requestAnimationFrame(loop)
 }
 objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();haendlerstand();finishing();atmosphere();flush();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();

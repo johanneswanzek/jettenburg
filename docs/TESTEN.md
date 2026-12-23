@@ -49,6 +49,8 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Laden und Bedienung | `tests/e2e/laden.test.js` | Fehlerfreier Start, jede Datei wird geladen und keine liegt ungenutzt herum, Pause, Karte, Auftragsbuch, Fotomodus, Ton, Baumkronen, Wiesenblumen |
 | Importe | `tests/unit/importe.test.js` | `tools/importe.js` zieht fehlende Importe nach und meldet Tippfehler, Überflüssiges und Zuweisungen an fremde Namen |
 | Shader | `tests/e2e/shader.test.js` | Jeder Eingriff in einen Shader von three.js trifft, alle Shader übersetzen, in voller und sparsamer Fassung |
+| Komprimierte Karten | `tests/unit/ktx.test.js`, `tests/e2e/ktx.test.js`, `tests/static/kleine-karten.test.js` | Wahl des Formats, Grenze für den Grafikspeicher, Ersatz durch WebP, jede Karte liegt aktuell und mit allen Stufen vor |
+| Nachladen | `tests/unit/nachladen.test.js`, `tests/e2e/nachladen.test.js`, `tests/static/kleine-karten.test.js` | Reihenfolge nach Entfernung, neuer Versuch nach Netzausfall, jede Karte hat eine aktuelle kleine Fassung |
 | Menge vor dem Start | `tests/e2e/ladebudget.test.js` | Harte Grenze für alle Dateien, die bis zum Startknopf laden, in voller und sparsamer Fassung |
 | Erreichbarkeit | `tests/e2e/erreichbar.test.js` | Jedes Ziel und jede Figur ist zu Fuß erreichbar, niemand steht in einem Hindernis |
 | Zeigersperre | `tests/e2e/zeigersperre.test.js` | Mit echter Zeigersperre: Ihr Verlust pausiert, „Weitergehen“ sperrt neu, selbst pausieren gibt sie frei |

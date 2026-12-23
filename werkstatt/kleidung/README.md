@@ -1,6 +1,6 @@
 # Kleidung bauen
 
-Der Generator schreibt aus sechs Grab3D-Figuren `schneider.js` und `kleider6.js`. Die Dateien enthalten Skelett, Bewegungen und je zwei Detailstufen pro Kleidungsstück. Das Spiel lädt zuerst `schneider.js` und ergänzt die Daten anschließend aus `kleider6.js`.
+Der Generator schreibt aus sechs Grab3D-Figuren `schneider.js` und `kleider6.js`. Die Dateien enthalten Skelett, Bewegungen und das grobe Netz jedes Kleidungsstücks. Das feine Netz schreibt er nach `kleid_*.bin`, diese Dateien gehören nach `assets/modelle/`. Das Spiel lädt sie erst nach dem Startknopf. Davor lädt es `schneider.js` und ergänzt die Daten anschließend aus `kleider6.js`.
 
 ## Eingaben
 
@@ -27,6 +27,6 @@ npm install --prefix werkstatt/kleidung --no-package-lock
 python werkstatt/kleidung/bauen.py "PFAD/ZU/Jettenburg/Werkstatt" "../kleidung-ausgabe"
 ```
 
-Wähle einen neuen Ausgabeordner. Der Generator legt die beiden JavaScript-Dateien dort ab und räumt seine temporären Dateien automatisch auf.
+Wähle einen neuen Ausgabeordner. Der Generator legt die beiden JavaScript-Dateien und die sechs Netze dort ab und räumt seine temporären Dateien automatisch auf.
 
-Ein Durchlauf mit den sechs Originalen dauerte unter Windows rund 5,4 Sekunden (Python 3.13, NumPy 2.2.5, SciPy 1.17, Node.js 24). Beide Ausgaben hatten dieselben Git-Blob-Hashes wie die eingecheckten Dateien in `data/`.
+Ein Durchlauf mit den sechs Originalen dauerte unter Windows rund 5,4 Sekunden (Python 3.13, NumPy 2.2.5, SciPy 1.17, Node.js 24). Beide Ausgaben hatten dieselben Git-Blob-Hashes wie die eingecheckten Dateien in `data/`. Seit dem 23.12.2026 liegen die feinen Netze getrennt. Die Aufteilung ist aus den eingecheckten Dateien entstanden, ein Durchlauf mit den Originalen steht dafür noch aus.

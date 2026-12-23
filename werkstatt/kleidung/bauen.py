@@ -171,7 +171,12 @@ def encode_lod(indices, positions, normals, uv, joints, weights):
         np.rint(weights[vertices] * 255).astype("u1"),
         remapped.astype("<u2"),
     )
-    return [base64.b64encode(array.tobytes()).decode("ascii") for array in arrays]
+    return [array.tobytes() for array in arrays]
+
+
+def pack_lod(parts):
+    """Sechs Längen in Byte, dann jedes Teil auf vier Byte aufgefüllt. Gelesen von schnitt() in src/schritte.js."""
+    return struct.pack("<6I", *map(len, parts)) + b"".join(part + bytes(-len(part) % 4) for part in parts)
 
 
 def build_outfit(path, collection, outfit, scratch):
@@ -211,7 +216,7 @@ def build(source, output):
         if not path.is_file():
             raise FileNotFoundError(f"GLB fehlt: {path}")
 
-    scripts = {}
+    scripts, meshes = {}, {}
     with TemporaryDirectory(prefix="jettenburg-kleidung-") as directory:
         scratch = Path(directory)
         for collection in COLLECTIONS:
@@ -220,12 +225,18 @@ def build(source, output):
                                          outfit, scratch)
                 for outfit in collection.outfits
             }
+            # Das feine Netz lädt das Spiel erst nach dem Startknopf, deshalb liegt es in eigenen Dateien.
+            for key, rig in outfits.items():
+                meshes[f"kleid_{key}.bin"] = pack_lod(rig.pop("nah"))
+                rig["fern"] = [base64.b64encode(part).decode("ascii") for part in rig["fern"]]
             data = json.dumps(outfits, separators=(",", ":"), allow_nan=False)
             scripts[collection.script] = collection.prefix + data + collection.suffix
 
     output.mkdir(parents=True)
     for name, script in scripts.items():
         (output / name).write_text(script, encoding="utf-8")
+    for name, mesh in meshes.items():
+        (output / name).write_bytes(mesh)
 
 
 def main():

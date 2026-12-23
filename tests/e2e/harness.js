@@ -22,6 +22,7 @@ const ARGUMENTE = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe
 // Ohne die Option sperrt deshalb nichts, und nach betreten() steht die Figur so, wie das Spiel sie hingestellt hat.
 // `zeitlimit` gilt in Millisekunden für jede Handlung ohne eigene Grenze. Ohne die Option gelten die 30 Sekunden von Playwright,
 // damit ein hängender Test schnell scheitert.
+// Gewartet wird, bis auch alles nachgeladen ist, was nach dem Startknopf kommt. `nurStart` wartet nur auf den Startknopf.
 // `starteServer` und `browserTyp` speist nur tests/e2e/aufraeumen.test.js ein. Scheitert ein Schritt des Starts, bleibt nichts offen:
 // Ohne das Aufräumen hinge der Testprozess an Browser und Server, und der eigentliche Fehler ginge unter.
 async function oeffneSpiel({ starteServer = starte, browserTyp = ladePlaywright().chromium, ...optionen } = {}) {
@@ -41,7 +42,7 @@ async function oeffneSpiel({ starteServer = starte, browserTyp = ladePlaywright(
   }
 }
 
-async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = false, dpr = 1, vorab = null, kerne = null, abfrage = '', zeigersperre = false, zeitlimit = null }) {
+async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = false, dpr = 1, vorab = null, kerne = null, abfrage = '', zeigersperre = false, zeitlimit = null, nurStart = false }) {
   const context = await browser.newContext({
     viewport: { width: breite, height: hoehe }, deviceScaleFactor: dpr,
     ...(mobil ? { hasTouch: true, isMobile: true } : {})
@@ -50,15 +51,29 @@ async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = fals
   if (vorab) await context.addInitScript(vorab);
   if (kerne !== null) await context.addInitScript(n => { Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: () => n, configurable: true }); }, kerne);
   if (!zeigersperre) await context.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.resolve(); });
+  // Während des Nachladens steht die Spieluhr: Jedes Bild bekommt dieselbe Zeit. Sonst hinge vom Rechner ab, wo die Leute beim Betreten sind.
+  if (!nurStart) await context.addInitScript(() => {
+    const echt = window.requestAnimationFrame.bind(window);
+    let steht = null;
+    window.requestAnimationFrame = bild => echt(zeit => {
+      if (document.getElementById('start')?.disabled === false && window.jettenburg?.nachladen().offen) steht ??= zeit;
+      else steht = null;
+      bild(steht ?? zeit);
+    });
+  });
   const page = await context.newPage();
   const ladestand = verfolgeDateien(page);
   let verbindung;
   const protokoll = { fehler: [], antworten: [], fehlgeschlagen: [] };
   page.on('pageerror', e => protokoll.fehler.push('pageerror: ' + e.message));
-  page.on('console', m => { if (m.type() === 'error') protokoll.fehler.push('console.error: ' + m.text()); });
+  // Abgelehnte Aufrufe an die Grafikkarte meldet Chromium nur als Warnung, im Bild fehlt dann etwas.
+  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning' && /INVALID_|GL_INVALID/.test(m.text())) protokoll.fehler.push('console.error: ' + m.text()); });
   page.on('response', r => protokoll.antworten.push({ status: r.status(), pfad: decodeURIComponent(new URL(r.url()).pathname) }));
   page.on('requestfailed', r => protokoll.fehlgeschlagen.push({ pfad: decodeURIComponent(new URL(r.url()).pathname), grund: r.failure()?.errorText || '' }));
-  const bereit = () => page.waitForFunction(() => !document.getElementById('start').disabled, null, { timeout: 180000 });
+  const bereit = async () => {
+    await page.waitForFunction(() => !document.getElementById('start').disabled, null, { timeout: 180000 });
+    if (!nurStart) await page.waitForFunction(() => !jettenburg.nachladen().offen, null, { timeout: 180000 });
+  };
   // Im CI braucht der Aufbau des Dorfs mitunter länger als die 30 Sekunden, die Playwright einer Navigation sonst gibt.
   await page.goto(web.url + abfrage, { waitUntil: 'load', timeout: 180000 });
   await bereit();

@@ -5,7 +5,7 @@
 import './reihenspiel.js';
 import {cameraFocus,endFilm,film} from './regie.js';
 import {GRENZEN,inDerWelt} from './kollision.js';
-import {$,H,T,V,cam,cos,dist,gableGeo,intersects,laubSchatten,leaf,leaves,obstacles,pi,renderer,scene,setzeStimmung,sin,sky,small,sonneRichtung,stimmungName,strahlenKraft,sun,umgebungMitHimmel} from './welt.js';
+import {$,H,T,V,cam,cos,dist,gableGeo,intersects,karten,kartenFormat,laubSchatten,leaf,leaves,obstacles,pi,renderer,scene,setzeStimmung,sin,sky,small,sonneRichtung,stimmungName,strahlenKraft,sun,umgebungMitHimmel} from './welt.js';
 import {rauch} from './rauch.js';
 import {assets,kronen} from './details.js';
 import {standflecken} from './figurstoff.js';
@@ -13,7 +13,7 @@ import {anschlaege,duty,nachschlaege,villagers} from './leben.js';
 import {ao,cull,framebuffer,nachbearbeitet,post,qualityLevel,rangeObjects,screenCam,screenScene} from './licht.js';
 import {landmarks} from './ort.js';
 import {bachsteine,kiesel,laufwasser,schwalbenBeginn,schwalbenSchrecks,wasserGlanz} from './alltag.js';
-import {belebt} from './schritte.js';
+import {belebt,schneiderei} from './schritte.js';
 import {belebeDorf,dorfStatistik,gaeste,kinderInfo,passantImWeg,stelleHuhn} from './bewohner.js';
 import {STUFEN,folgeErreicht} from './auftragsdaten.js';
 import {chapter,chapters,errands,finale,questPeople} from './auftrag.js';
@@ -22,6 +22,7 @@ import {brotLage} from './brotstand.js';
 import {STAND_SCHLUESSEL} from './spielstand.js';
 import {activeLine,adapt,anfang,bankToene,direct,factor,hush,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,tracks,use,visit} from './spiel.js';
 import {bauteile} from './siedlung.js';
+import {nachladen} from './nachladen.js';
 import {REIHEN_AB,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
 import {angebote,aufgabeVon,laufende,stufeVon} from './reihenlauf.js';
 window.jettenburg={
@@ -138,6 +139,9 @@ window.jettenburg={
   kamerabild:()=>({ort:cam.position.toArray(),blick:cam.quaternion.toArray(),winkel:cam.fov,fokus:cameraFocus.value,
     pfad:nachbearbeitet?'nachbearbeitung':'direkt',puffer:[renderer.domElement.width,renderer.domElement.height],
     schaerfe:nachbearbeitet?ao.uniforms.depthFocus.value:0,gewicht:nachbearbeitet?ao.uniforms.closeUp.value:0}),
+  // Grafikspeicher aller Karten aus tex() in Bytes, je Bildpunkt gerechnet samt Verkleinerungsstufen, und wie viele davon komprimiert sind.
+  kartenspeicher:()=>{const alle=[...karten.values()];return {format:kartenFormat,karten:alle.length,komprimiert:alle.filter(k=>k.isCompressedTexture).length,
+    bytes:alle.reduce((s,k)=>s+(k.isCompressedTexture?k.mipmaps.reduce((b,m)=>b+m.data.byteLength,0):k.image?k.image.width*k.image.height*16/3:0),0)}},
   // Die beiden Kinderspiele: Ort, Runden, Lage der Kinder und des Balls, Bodenhöhe unter dem Ball, `mit` (Abschnitt des Spiels mit dem Spieler) und `zusammen` (seine Pässe).
   kinder:()=>kinderInfo(),
   // Hecke an St. Ulrich: Gruppen, Netze, Dreiecke, Abstand zum Sockel, Überstand, Füße, Nachbarstrauch und Hindernisse an ihren Standorten.
@@ -153,6 +157,8 @@ window.jettenburg={
     return {gruppen:gruppen.length,netze:netze.length,schatten:netze.every(m=>m.castShadow&&m.receiveShadow),
       dreiecke:Object.fromEntries(netze.map(m=>[m.name,m.geometry.index.count/3])),naechstesV,imSockel,ueberstand,
       fuesse:fuesse.map(i=>holz.getY(i)-H(holz.getX(i),holz.getZ(i))),nachbar,hindernisse:obstacles.filter(o=>stoecke.some(([a,b,r])=>dist(o.x-a,o.z-b)<r)).length}},
+  // Je Kleid die Punkte des feinen und des groben Netzes, dazu wie viele Bewohner es tragen und wie viele davon schon das feine haben.
+  kleidernetze:()=>Object.values(schneiderei).map(s=>({nah:s.nah.attributes.position.count,fern:s.fern.attributes.position.count,puppen:s.puppen.length,passend:s.puppen.filter(p=>p.nah.attributes.position===s.nah.attributes.position).length})),
   // Rechnet den Kontaktschatten auf einer Probe: zwei weiße Wände hintereinander, die vordere endet an einer schrägen Kante.
   // Liefert die Helligkeit aller Bildpunkte, die ganz auf der vorderen Wand liegen. Ohne Nachbearbeitung null.
   kontaktprobe:()=>{
@@ -200,6 +206,8 @@ window.jettenburg={
     const {geometry:g,matrixWorld}=tuecher[0],{spalten,zeilen}=g.userData.markttuch,x=g.attributes.position;
     const saum=quer=>{let k=(zeilen-1)*spalten;for(let i=k;i<x.count;i++)if(Math.abs(x.getX(i)-quer)<Math.abs(x.getX(k)-quer))k=i;return V(0,0,0).fromBufferAttribute(x,k).applyMatrix4(matrixWorld).toArray()};
     return {tuecher:tuecher.length,dreiecke:g.index.count/3,bindungen:[saum(-1.66),saum(1.66)],saum:saum(0)}},
+  // Wie viele Dateien nach dem Startknopf noch fehlen (src/nachladen.js), und wie oft eine neu geholt werden musste.
+  nachladen:()=>({...nachladen}),
   // Das aktuelle Gegenüber oder null.
   nah:()=>near?{i:near.i,name:near.name,aktion:near.action||null,erledigt:!!near.done}:null,
   // Zahl der offenen Stationen dieser Stufe.
