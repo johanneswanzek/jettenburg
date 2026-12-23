@@ -1,7 +1,7 @@
 'use strict';
 // Welche Musik und welche Klänge wo und wann zu hören sind, als Daten und reine Rechnung ohne DOM (auch im Unit-Test geladen). Wichtige Namen: MUSIK, MUSIKPLAN, musikort, fuehreMusik, KLAENGE, KLANGQUELLEN, quellenPegel.
 // Die Klänge erzeugt werkstatt/klang. Ein neues Stück braucht drei Dinge: die Datei in assets/audio, einen Eintrag in MUSIK
-// (daraus entsteht auch die Auswahl in „Steuerung & Klang“) und mindestens eine Stelle in MUSIKPLAN.
+// (daraus entsteht auch die Auswahl in „Steuerung & Klang“) und eine Stelle: in MUSIKPLAN, als MUSIKAUFTAKT oder in MUSIKWAHL.
 // Bis auf die beiden letzten tragen alle Stücke dasselbe Thema, den „Ruf von den Härten“ (werkstatt/klang/musik.py).
 const MUSIK={Ruf:'Ruf von den Härten',Markt:'Markttag',Feld:'Über die Felder',Kirche:'Sankt Ulrich',Ochsen:'Im Ochsen',Bach:'Am Hollbach',Burg:'Auf der Burgstelle',
  Morgen:'Morgen auf den Härten',Abend:'Feierabend',Nacht:'Unter Sternen',Haerten:'Auf den Härten',Laute:'Am Brunnen'};
@@ -50,6 +50,7 @@ function fuehreMusik(m,{t,ort,zeit,wahl='auto',spricht=false,stumm=false}){
  // Höchstens zwei Stücke klingen zugleich. Ein dritter Wechsel wartet, bis das alte ganz verklungen ist.
  const frei=Object.keys(m.anteile).every(n=>n===m.stueck);
  // Der Auftakt gehört an jeden Ort, bis er verklungen ist oder im Menü etwas anderes gewählt wird.
+ if(wahl!=='auto')m.gast=null;
  const passt=liste.includes(m.stueck)||wahl==='auto'&&m.stueck!==null&&m.stueck===m.gast;
  let naechstes=false;
  if(frei&&!stumm&&!passt)naechstes=gewaehlt||m.wechselt||!spricht&&(m.stueck===null?t>=m.pauseBis||schluessel!==m.liste:t-m.seit>=MUSIKZEITEN.mindest);

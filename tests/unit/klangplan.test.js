@@ -67,6 +67,9 @@ test('der Auftakt erklingt einmal vor allem anderen und bleibt bei jedem Ortswec
   const n = K.neueMusik('Ruf');
   laufe(n, 0, 10, () => ({}));
   assert.equal(laufe(n, 10, 12, () => ({ wahl: 'Laute' })).at(-1).stueck, 'Laute');
+  // Die Sonderstellung endet mit der Wahl: Wer danach den Ruf selbst wählt und auf „auto“ zurückstellt, hört wieder das Stück des Orts.
+  laufe(n, 12, 20, () => ({ wahl: 'Ruf' }));
+  assert.equal(laufe(n, 20, 40, () => ({ ort: 'kirche' })).at(-1).stueck, 'Kirche');
   // Mit fester Wahl betreten: Der Auftakt entfällt und wird nicht nachgeholt.
   const o = K.neueMusik('Ruf');
   laufe(o, 0, 5, () => ({ wahl: 'Laute' }));

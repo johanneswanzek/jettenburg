@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from instrumente import HALBTON, RATE, SAMMLUNG, Laute, Sampler, falte, hall, lies, schreibe
+from instrumente import HALBTON, RATE, Laute, Sampler, falte, hall, lies, schreibe
 
 ZIEL_LUFS = -19.
 
