@@ -52,8 +52,8 @@ let setzeLuft,LUFTWERT,LUFTFARBE;
  // Eine Tonwertkurve für beide Wege (mit und ohne Nachbearbeitung), also auch auf dem Handy.
  c.tonemapping_pars_fragment=c.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping(vec3 color){
   vec3 k=AgXToneMapping(color); // kann bei sattem, dunklem Grün leicht negativ werden, pow() wäre dann undefiniert
-  k=pow(max(k,vec3(0.)),vec3(1.22));float l=dot(k,vec3(.2126,.7152,.0722));
-  return clamp(mix(vec3(l),k,1.12)*1.07,0.,1.);}`);
+  k=pow(max(k,vec3(0.)),vec3(1.36));float l=dot(k,vec3(.2126,.7152,.0722));
+  return clamp(mix(vec3(l),k,1.34)*1.07,0.,1.);}`);
  const lambert=THREE.ShaderLib.lambert;
  lambert.fragmentShader=lambert.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
   {float gruenheit=smoothstep(.0,.12,diffuseColor.g-max(diffuseColor.b,diffuseColor.r*.86));
