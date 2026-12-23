@@ -35,8 +35,24 @@ const KANTEN=`
   return normalize(n+k*.95);
  }
 `;
+// Handbehauene Hölzer sind krumm und ungleich breit. Lange Balken biegen sich in der Wandebene, an den Enden bleibt der Anschluss.
+// Das braucht Zwischenpunkte: box() mit balkenLang oder balkenHoch statt des Würfels, siehe holz().
+const KRUMM=`#include <begin_vertex>
+ #ifdef USE_INSTANCING
+ if(kantig>.5){
+  bool quer=sides.x>sides.y;float lang=max(sides.x,sides.y),dick=min(sides.x,sides.y),t=quer?position.x:position.y;
+  if(lang>.8){
+   vec2 wurf=fract(sin(vec2(dot(instanceMatrix[3].xyz,vec3(12.99,78.23,37.72)),dot(instanceMatrix[3].xyz,vec3(39.35,11.14,83.16))))*43758.5453);
+   float bogen=(1.-4.*t*t)*(wurf.x-.5)*min(.085,lang*.024)+sin(t*12.+wurf.y*6.)*(1.-4.*t*t)*min(.013,lang*.006);
+   float breit=1.+.10*sin(t*7.+wurf.x*20.)+.07*(wurf.y-.5);
+   if(quer)transformed.y=transformed.y*breit+bogen/dick;else transformed.x=transformed.x*breit+bogen/dick;
+  }
+ }
+ #endif`;
+const balkenLang=small?cube:new T.BoxGeometry(1,1,1,8,1,1),balkenHoch=small?cube:new T.BoxGeometry(1,1,1,1,8,1);
+function holz(c,x,y,z,w,h,t,rx=0,ry=0,rz=0){draw(Math.max(w,h)<.8?cube:w>h?balkenLang:balkenHoch,oak,c,x,y,z,w,h,t,rx,ry,rz)}
 function scan(id,repeat,gain=1,n=.72,grain=false){
- let key='ph_'+id,putz=grain==='putz',packed=tex(key+'_arm',true);
+ let key=id==='ziegel'?id:'ph_'+id,putz=grain==='putz',packed=tex(key+'_arm',true);
  let mat=new T.MeshStandardMaterial({color:C(0xffffff).multiplyScalar(gain),map:tex(key),normalMap:tex(key+'_n',true),roughnessMap:packed,normalScale:new T.Vector2(n,n),roughness:1});
  mat.customProgramCacheKey=()=>key+(putz?'_putz':'');
  mat.onBeforeCompile=s=>{
@@ -54,6 +70,7 @@ function scan(id,repeat,gain=1,n=.72,grain=false){
    vMapUv=realuv/${repeat.toFixed(3)}+instanceMatrix[3].xz*vec2(.397,.253);
    vNormalMapUv=vMapUv;vRoughnessMapUv=vMapUv;
   #endif`);
+  if(id==='rough_wood'&&!small)s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',KRUMM);
   s.fragmentShader='varying vec3 localPoint,wandNormale,kantePunkt,kanteMass;varying mat3 kanteAchsen;varying float kantig;\n'+FASSADE+(['rough_wood','sandstone_blocks_04'].includes(id)?KANTEN:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
    ${putz?PUTZ:''}
    diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);
@@ -66,21 +83,21 @@ function scan(id,repeat,gain=1,n=.72,grain=false){
    if(kantig>.99)normal=gebrochen(normal,normalize(vNormal),diffuseColor.rgb);`)
  };return mat
 }
-const oak=scan('rough_wood',1.18,2.1,.65,true),lime=scan('grey_plaster_02',2.45,2.16,1.5,'putz'),quarry=scan('sandstone_blocks_04',1.65,1.13),rubble=scan('old_stone_wall',2.25,1.38),grey=scan('grey_plaster_02',2.66,1.36),clay=scan('biber',2.6,.62,1.1),mossRoof=scan('roof_07',2.06,1.04,.83),terra=scan('biber',2.6,.5,1.1);
-// Gebrannter Ton ist selten rein rot: beide Dächer etwas ins Braune.
-clay.color.multiply(C(0xdcf2f2));terra.color.multiply(C(0xf0ecec));
+const oak=scan('rough_wood',1.18,2.1,.65,true),lime=scan('grey_plaster_02',2.45,2.16,1.5,'putz'),quarry=scan('sandstone_blocks_04',1.65,1.13),rubble=scan('old_stone_wall',2.25,1.38),grey=scan('grey_plaster_02',2.66,1.36),clay=scan('ziegel',2.56,1.35,1.15),mossRoof=scan('ziegel',2.56,1.1,1.15),terra=scan('ziegel',2.56,1.3,1.15);
+// Ein Ziegel, drei Brände: braun, vermoost und rötlich.
+mossRoof.color.multiply(C(0xe6f2dc));terra.color.multiply(C(0xfff0e6));
 const whitewash=0xfff9eb,ashlar=0xe6d6c3,oxblood=0xda6e64,walnut=0x886354,bottle=0x38504a;
 function facade(x,z,a,fn){here(x,0,z,a,fn)}
 function place(i,a,w,d,fn){
  const [name,x,z]=landmarks[i];footprints.push([x,z,a,w,d,name]);
  here(x,H(x,z)-.04,z,a,()=>{block(0,0,w+.18,d+.18);fn()})
 }
-function plank(col,x,y,w,h,t=.14,z=.044){box(oak,col,x,y,z,w,h,t)}
+function plank(col,x,y,w,h,t=.14,z=.044){holz(col,x,y,z,w,h,t)}
 function stud(col,x,y1,y2,w=.15){plank(col,x,(y1+y2)*.5,w,y2-y1)}
 function rail(col,y,w,h=.14){plank(col,0,y,w,h,.15,.059)}
 function brace(col,x,y,u,v,r=.12,z=.05){
  let a=Math.atan2(x-u,v-y);
- box(oak,col,(x+u)/2,(y+v)/2,z,r,dist(u-x,v-y)+.045,.113,0,0,a)
+ holz(col,(x+u)/2,(y+v)/2,z,r,dist(u-x,v-y)+.045,.113,0,0,a)
 }
 function pane(x,y,w,h,shut=0,mode=0,frameColor=0x926548,bars=2){
  here(x,y,0,0,()=>{
@@ -148,7 +165,12 @@ function eave(w,d,y,h,mat,color,plaster=whitewash,o=.32){
  draw(gableGeo,lime,plaster,0,y,-d/2,w,h,d);
  for(let j of [-1,1]){
   here(0,0,0,j*pi/2,()=>{
-   box(mat,color,0,y+h*.5-o*Math.tan(a)*.5+.08,w*.25+o*.5,d+.76,.174,len,a);
+   const my=y+h*.5-o*Math.tan(a)*.5+.08,mz=w*.25+o*.5,ca=cos(a),sa=sin(a),D=(d+.76)/2;
+   box(mat,color,0,my,mz,d+.76,.174,len,a);
+   if(!small){
+    const punkt=(x,s)=>[x,my+ca*.09-sa*(s-len/2),mz+sa*.09+ca*(s-len/2),x,s];
+    ziegelnetz(mat,color,[{poly:[punkt(-D,0),punkt(-D,len),punkt(D,len),punkt(D,0)],n:[0,ca,sa]}])
+   }
    box(oak,0x786054,0,y-o*Math.tan(a)-.038,w/2+o,d+.85,.19,.123);
    for(let i=-d*.5;i<d*.5+.04;i+=.57)box(oak,0xae8b6a,i,y-.14,w/2+.122,.09,.13,.485,a)
   });
@@ -473,19 +495,13 @@ wheat.onBeforeCompile=s=>{
   outgoingLight+=vec3(.62,.72,.85)*.30*max(rand,0.)*zeigt;
   #include <opaque_fragment>`)
 };
-// Four planes meet on a shortened ridge. UVs follow the roof courses.
+// Vier Flächen treffen sich an einem verkürzten First.
 function hip(w,d,y,h,r){
  const side=dist(d/2,h),end=dist(w/2-r,h);
  for(let j of [-1,1])for(let k of [0,1])facade(0,0,(j<0?pi:0)+k*front,()=>{
   const half=(k?d:w)*.5,depth=(k?w:d)*.5,top=k?0:r,dz=k?r:0,l=k?end:side;
-  let geom=new T.BufferGeometry();
-  geom.setAttribute('position',new T.Float32BufferAttribute([-half,0,depth,half,0,depth,top,h,dz,-top,h,dz],3));
-  geom.setAttribute('uv',new T.Float32BufferAttribute([-.5,0,.5,0,top/(2*half),.5,-top/(2*half),.5],2));
-  geom.setIndex(k?[0,1,2]:[0,1,2,0,2,3]);geom.computeVertexNormals();
-  // Plane geometry has real dimensions, bypass the instancing scale calculation.
-  let m=new T.MeshStandardMaterial({map:terra.map,normalMap:terra.normalMap,roughness:.92,color:0xdfa98a});
-  let uv=geom.attributes.uv;for(let i=0;i<4;i++)uv.setXY(i,uv.getX(i)*2*half/3.3,uv.getY(i)*2*l/3.3);
-  const mesh=new T.Mesh(geom,m);mesh.applyMatrix4(frame.clone().multiply(frameAt(0,y,0)));mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);
+  const ecke=(x,oben)=>[x,y+(oben?h:0),oben?dz:depth,x,oben?0:l],n=[0,(depth-dz)/l,h/l];
+  ziegelnetz(terra,0xf2d8c8,[{poly:k?[ecke(-half,0),ecke(half,0),ecke(0,1)]:[ecke(-half,0),ecke(half,0),ecke(top,1),ecke(-top,1)],n}]);
   box(oak,0x806253,0,y-.061,depth-.086,half*2,.193,.196);
   if(!k)for(let b of [-1,1])beam([b*r,y+h,0],[b*half,y,depth],.119,terra,0xe89567,.119,cyl)
  });

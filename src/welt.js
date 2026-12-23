@@ -195,11 +195,12 @@ function ground(){
   }
  });mask.flipY=false;
  let earth=tex('brown_mud_dry'),en=tex('brown_mud_dry_n',true);
- let dirt=tex('ph_trampelpfad'),grass=tex('grass_ground'),dn=tex('ph_trampelpfad_n',true),gn=tex('grass_ground_n',true),cob=tex('cobblestone_floor_05'),cn=tex('cobblestone_floor_05_n',true);
+ let dirt=tex('ph_trampelpfad'),grass=tex('grass_ground'),dn=tex('ph_trampelpfad_n',true),gn=tex('grass_ground_n',true),cob=tex('ph_dorfpflaster'),cn=tex('ph_dorfpflaster_n',true),pflasterKarte=tex('ph_dorfpflaster_arm',true);
  const mat=new T.MeshStandardMaterial({map:grass,normalMap:gn,roughness:.95,normalScale:new T.Vector2(1.,1.)});
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{earth:{value:earth},en:{value:en},contact:{value:contact},dirt:{value:dirt},mask:{value:mask},dn:{value:dn},cob:{value:cob},cn:{value:cn}});
-  s.fragmentShader=wiesenton+'uniform sampler2D dirt,mask,dn,cob,cn,contact,earth,en;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+  Object.assign(s.uniforms,{earth:{value:earth},en:{value:en},contact:{value:contact},dirt:{value:dirt},mask:{value:mask},dn:{value:dn},cob:{value:cob},cn:{value:cn},pflasterKarte:{value:pflasterKarte},pflasterSonne:sonneRichtung});
+  s.vertexShader='varying vec3 bodenOrt;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n bodenOrt=position;');
+  s.fragmentShader=wiesenton+'uniform sampler2D dirt,mask,dn,cob,cn,contact,earth,en;\n'+PFLASTER+s.fragmentShader.replace('#include <map_fragment>',`
   vec2 p=vMapUv;
   vec3 meadow=texture2D(map,p/4.).rgb;
   float noise=texture2D(map,p/21.).r;
@@ -210,13 +211,28 @@ function ground(){
   rock=mix(rock,vec3(dot(rock,vec3(.3,.55,.15))),.22);
   
   float path=smoothstep(.15,.83,texture2D(mask,vec2(.5,.36666667)+p/600.+(meadow.rg-.13)*.002).r+.55*(rock.r-.28));
-  float plaza=1.-smoothstep(6.,10.,length(p-vec2(-41.,-21.))+meadow.g*3.);
+  float brunnen=length(p-vec2(-41.,-21.)),plaza=1.-smoothstep(7.,12.5,brunnen+meadow.g*3.+noise*3.);
   float nearDoor=vorplatz(p);
   float apron=1.-smoothstep(.8,2.45,nearDoor+meadow.g*.38);
   path=max(path,apron);plaza=max(plaza,apron*.93);
   float edge=min(length(p-vec2(-15.,-4.)),length(p-vec2(-15.,-20.)));
   plaza=max(plaza,1.-smoothstep(4.5,10.,edge+meadow.g*4.));
-  vec3 soil=mix(rock*vec3(.80,.78,.80),texture2D(cob,p/4.).rgb,plaza*.74);
+  // Am Rand sinken die Steine in die Erde: zuerst verschwinden die Fugen, zuletzt die höchsten Köpfe.
+  float fern=length(cameraPosition-bodenOrt);
+  vec3 blick=pflasterBlick(p,smoothstep(.02,.3,plaza)*(1.-smoothstep(11.,19.,fern)));
+  vec2 pq=blick.xy/${PFLASTER_MASS.toFixed(2)};
+  // Ableitungen des unverschobenen Orts: An den Steinkanten springt der verschobene, dort entstünden helle Punkte.
+  vec2 pgx=dFdx(p)/${PFLASTER_MASS.toFixed(2)},pgy=dFdy(p)/${PFLASTER_MASS.toFixed(2)};
+  vec3 parm=textureGrad(pflasterKarte,pq,pgx,pgy).rgb,stein=textureGrad(cob,pq,pgx,pgy).rgb;
+  float lauf=rinne(blick.xy),rille=(1.-smoothstep(.10,.24,lauf))*plaza,wasser=(1.-smoothstep(.035,.075,lauf))*plaza;
+  float pflaster=clamp((parm.b-(1.-plaza)*1.2+.22)*4.5,0.,1.);
+  stein=mix(vec3(dot(stein,vec3(.3,.55,.15))),stein,.82)*mix(.42,1.12,parm.r)*mix(.42,1.,blick.z)*(.72+.75*smoothstep(.1,.8,parm.b));
+  // Feucht und bemoost um den Brunnenfuß und in der Rinne.
+  float feucht=max(rille,(1.-smoothstep(1.7,2.9,brunnen+meadow.g*1.6))*.75);
+  stein=mix(stein,stein*vec3(.50,.52,.40),feucht);
+  stein=mix(stein,vec3(.055,.066,.022),(1.-smoothstep(.15,.5,parm.b))*feucht*.7);
+  vec3 soil=mix(rock*vec3(.80,.78,.80),stein,pflaster);
+  soil=mix(soil,vec3(.030,.032,.026),wasser*.85);
   vec2 texel=vec2(1./600.,0.);
   vec2 mp=vec2(.5,.36666667)+p/600.;
   vec2 side=vec2(texture2D(mask,mp+texel).r-texture2D(mask,mp-texel).r,texture2D(mask,mp+texel.yx).r-texture2D(mask,mp-texel.yx).r);
@@ -230,8 +246,11 @@ function ground(){
   vec3 gras=wiesenton(p)*korn;
   diffuseColor.rgb*=mix(gras,soil*(.675+noise*1.72)*.92,path)*texture2D(contact,vec2(.5,.36666667)+p/600.).r;
   `).replace('#include <normal_fragment_maps>',`
-  vec3 mapN=mix(texture2D(normalMap,p/4.).xyz,mix(mix(texture2D(dn,p/1.9+jitter*.06).xyz,texture2D(en,p/4.5).xyz,.25),texture2D(cn,p/4.).xyz,plaza*.74),path)*2.-1.;
-  mapN.xy*=normalScale;normal=normalize(tbn*mapN);
+  vec3 mapN=mix(texture2D(normalMap,p/4.).xyz,mix(mix(texture2D(dn,p/1.9+jitter*.06).xyz,texture2D(en,p/4.5).xyz,.25),mix(textureGrad(cn,pq,pgx,pgy).xyz,vec3(.5,.5,1.),wasser),pflaster),path)*2.-1.;
+  mapN.xy*=normalScale*(1.+.5*pflaster);normal=normalize(tbn*mapN);
+  `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  roughnessFactor=mix(roughnessFactor,mix(mix(.62,.95,parm.g),.42,feucht),pflaster*path);
+  roughnessFactor=mix(roughnessFactor,.07,wasser*path);
   `)
  };
  // Tiles outside the camera can be discarded before sending terrain to the GPU.

@@ -43,16 +43,19 @@ function siedlung(){
    e=barn?range(2.42,3.8):tall?range(5.15,6.12):range(3.13,3.91),
    lift=Math.min(width*range(.34,.567),6.39),ridge=e+lift,
    span=([a,b])=>(b-z)*ux-(a-x)*uz,along=([a,b])=>(a-x)*ux+(b-z)*uz,
-   ry=q=>ridge-Math.abs(span(q))*lift*2/width,
+   // Der First hängt durch, Traufe und Giebel bleiben auf der Wand.
+   senke=(a,s)=>sack*Math.max(0,1-(2*a/length)**2)*Math.max(0,1-2*s/width),
+   ry=q=>ridge-Math.abs(span(q))*lift*2/width-senke(along(q),Math.abs(span(q))),
    plaster=pick([0xffedd5,0xe0c2a1,0xfffbdf,0xe9d5bd,0xefbc94,0xebe0cb,0xfaeeda]),
-   post=pick([0x784c35,0x643e34,0x74503a,0x824437,0x4c3b2e,0x69402d]),paint=pick([0x446353,0x6a362d,0x39504a,0x695030,0x763e36]),
+   post=pick(inn?[0x784c35,0x643e34,0x74503a,0x824437,0x4c3b2e,0x69402d]:[0x7a6450,0x67533f,0x857058,0x6e4d3c,0x574839,0x725c46]),paint=pick([0x446353,0x6a362d,0x39504a,0x695030,0x763e36]),
    fach=!barn&&rand()>.18,
-   baseMat=barn?boards:lime,col=C(barn?pick([0x9c7658,0xb39373,0x7d6146]):plaster),
+   baseMat=barn?boards:lime,col=C(barn?pick([0xa18d76,0xb3a28c,0x8b7a66]):plaster),
    rm=pick([clay,clay,terra,mossRoof]),tint=C(pick([0xe9c5ae,0xe9ab90,0xfbdabe,0xb89c89,0xe2c3b7])),
-   unit=rm===mossRoof?2.06:2.6,scale=1+.48/Math.max(3,width);
+   nah=!small&&dist(x+33,z+12)<78,sack=nah?Math.min(.11,length*.0075):0,scale=1+.48/Math.max(3,width);
+  const hang=Math.hypot(1,2*lift/width),neig=2*lift/width;
   // Cut each triangle on the ridge, even on L-shaped and concave plans.
   function roofPt(q){
-   return [x+(q[0]-x)*scale,y+ry(q)+.025,z+(q[1]-z)*scale,along(q)/unit,-Math.abs(span(q))*Math.hypot(1,2*lift/width)/unit]
+   return [x+(q[0]-x)*scale,y+ry(q)+.025,z+(q[1]-z)*scale,along(q),Math.abs(span(q))*hang]
   }
   for(const tri of T.ShapeUtils.triangulateShape(p.map(([a,b])=>new T.Vector2(a,b)),[])){
    for(let side of [-1,1]){
@@ -62,9 +65,18 @@ function siedlung(){
      if(sa>=0)poly.push(roofPt(a));
      if((sa>0&&sb<0)||(sa<0&&sb>0))poly.push(roofPt(crossing(a,b,sa,sb)))
     }
-    for(let j=2;j<poly.length;j++)put(rm,tint,poly[0],poly[j],poly[j-1])
+    // roofPt() trägt die Senke der Ecken schon in sich. ziegelflaeche() zieht sie dazwischen ab, dort also ohne Ecken rechnen.
+    if(poly.length>2){
+     for(const q of poly)q[1]+=senke(q[3],q[4]/hang);
+     ziegelflaeche(poly,[-uz*side*neig/hang,1/hang,ux*side*neig/hang],(...e)=>put(rm,tint,...e),(a,s)=>senke(a,s/hang),nah)
+    }
    }
   }
+  if(nah)here(x,y+.03,z,Math.atan2(ux,uz),()=>{
+   region='stud';
+   // Bei winkligen Grundrissen liegt nur dort First, wo auch Haus darunter ist.
+   firstziegel(rm,tint,length,s=>hausTest(x+ux*s,z+uz*s,.01,p)?ridge-senke(s,0):-3)
+  });
   let frontSide=-1,best=Infinity,walls=[];
   for(let i=0;i<p.length;i++){
    let a=p[i],b=p[(i+1)%p.length],dx=b[0]-a[0],dz=b[1]-a[1],l=dist(dx,dz);if(l<.012)continue;
@@ -102,6 +114,11 @@ function siedlung(){
    here(X,y,Z,angle,()=>{
     region='stud';rail(post,e-.078,l,.18);
     if(tall)rail(post,2.77,l,.192);
+    if(nah&&Math.abs(az*ux-ax*uz)>.9){
+     // Sparrenköpfe unter der Traufe.
+     const traufe=ry([X,Z]),k=Math.max(2,Math.round(l/.82));
+     for(let j=0;j<k;j++)box(oak,post,l*((j+.5)/k-.5),traufe-.10-.1*neig,.1,.105,.135,.42,Math.atan(neig))
+    }
     if(fach||barn){
      for(let j=0;j<=count;j++)stud(post,-l/2+step*j,.32,e,.156);
      if(!barn)rail(post,.49,l,.122);
@@ -179,6 +196,7 @@ function siedlung(){
   let g=new T.BufferGeometry();
   for(let [n,a,s] of [['position',pos,3],['uv',uv,2],['color',rgb,3]])g.setAttribute(n,new T.Float32BufferAttribute(a,s));
   g.computeVertexNormals();g.computeBoundingSphere();
+  if([clay,terra,mossRoof].includes(mat))materials.set(mat,dachStoff(mat));
   if(!materials.has(mat)){
    let m=mat.clone();m.vertexColors=true;m.side=T.DoubleSide;
    m.onBeforeCompile=s=>{if(m.roughnessMap)s.fragmentShader=(mat===lime?'varying vec3 localPoint,wandNormale;\n'+FASSADE:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n '+(mat===lime?PUTZ:'')+'\n diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);'+(mat===lime?'\n diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint,wandNormale);':''));
