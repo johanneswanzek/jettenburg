@@ -12,15 +12,15 @@ const SZENEN={
  waschen:[['waschbank',0,.25,.08],['zuber',1.05,.2,.4],['waeschekorb',-1.05,.25,-.2],['wassereimer',.62,1.0,.9]],
  geraete:[['geraete_acker',0,0],['schubkarre',1.6,.3,.15],['kiepe',-.95,.06,.3]],
  ernte:[['geraete_ernte',0,0],['garbe',1.05,.04,.4],['garbe',1.5,.1,1.9],['garbe',1.27,.5,3.3],['sack_offen',-1.0,.08,.2],['getreidesack',-1.55,.06,-.1],['sack_liegend',-1.3,.62,.3]],
- vorrat:[['weinfass',0,0,.7],['weinfass',.74,.03,2.1],['getreidesack',1.45,.05],['getreidesack',1.95,.1,.5],['holzeimer',.42,.8,1]],
+ vorrat:[['weinfass',0,0,.7],['weinfass',.74,.03,2.1],['getreidesack',1.45,.05],['getreidesack',2.08,.1,.5],['holzeimer',.42,.8,1]],
  keller:[['fass_liegend',0,.05],['fass_liegend',1.05,.05,0],['weinfass',-.95,.06,1.4,[['bierkrug',.08,.02,.4],['holzbecher',-.12,.08]]],['melkschemel',-.8,.95,.4]],
  kueche:[['vorratsbank',0,0,0,[['wasserkrug',-.36,0,.6],['milchsatte',-.02,0],['steinkrug',.34,0,2]]],['kohlkiste',1.1,.06,.05],['zwiebelkorb',1.08,.75],['butterfass',-.9,.1],['melkschemel',-.95,.6,.7]],
  obst:[['obstkiste',0,.02],['obstkiste',.68,.05,.08],['birnenkorb',1.3,.06,.4],['weidenkorb',-.62,.08,.9],['apfel',-.25,.62,1],['birne',.12,.71,2],['apfel',.5,.6]],
- gemuese:[['kohlkiste',0,.02],['lattenkiste',.82,.04,-.06],['kohl',-.6,.12,.5],['kohl',-.72,.5,2],['kiepe',1.5,.05,.2],['rueben',-.2,.75,.4],['rueben',.1,.85,1.2]],
+ gemuese:[['kohlkiste',0,.02],['lattenkiste',.82,.04,-.06],['kohl',-.6,.12,.5],['kohl',-.72,.5,2],['kiepe',1.5,.05,.2],['rueben',-.2,.75,.4],['rueben',.32,.9,1.2]],
  sitz:[['sitzbank',0,.04,0,[['bierkrug',.55,0,.5],['schale',.28,.02]]],['weidenkorb',1.2,.06,.3],['besen',-1.15,.02]],
  stamm:[['stammbank',0,.06],['holzeimer',1.15,.08,.3],['flechtkorb',-1.45,.08,.1],['streu',.2,.5,1]],
  wolle:[['truhe',0,0],['wollkorb',.92,.05],['wollkorb',1.38,.12,1],['melkschemel',1.1,.62,.2]],
- brett:[['brettstapel',0,.05],['saegebock',.3,1.35,.1],['scheite',-1.1,1.5,1]],
+ brett:[['brettstapel',0,.05],['saegebock',.3,1.35,.1],['scheite',-1.42,1.5,1]],
  zimmer:[['arbeitstisch',0,.3,0],['balken',.4,1.65,.04],['holzeimer',1.15,.35],['streu',-.1,1,.6]],
  karren:[['karren',0,.15],['wagenrad',1.75,0],['seilrolle',1.75,.5,.6]],
  heukarren:[['heukarren',0,.2],['heuhaufen',2.45,.05,.4],['streu',1.6,1.6,.3]],
@@ -30,17 +30,17 @@ const SZENEN={
  traenke:[['steintrog',0,.06],['wassereimer',.92,.1],['streu',-.3,.7,2]],
  huehner:[['huehnerstiege',0,.05],['huehnerkorb',1.35,.12,.5],['streu',.6,.9,1.4],['eierkorb',-.95,.1]],
  schleifen:[['schleifstein',0,.35,.3],['geraete_ernte',1.35,0],['holzeimer',-.6,.3]],
- schmied:[['amboss',0,.65,.3],['schleifstein',1.15,.4,-.2],['regenfass',-1.05,.05],['wagenrad',2.1,0],['seilrolle',-.55,.95]],
+ schmied:[['amboss',0,.65,.3],['schleifstein',1.15,.4,-.2],['regenfass',-1.05,.05],['wagenrad',2.1,0],['seilrolle',-.82,.98]],
  steine:[['steinhaufen',0,.12,.4],['feldstein',1.05,.3,.6],['muehlstein',-1.35,.02],['geraete_acker',1.75,0]],
  trocknen:[['trockengestell',0,.1,0,Array.from({length:7},(_,i)=>[[2,5].includes(i)?'zwiebelzopf':'kraeuterbund',-.75+i*.25,0,i*1.1])],['weidenkorb',.45,.35,.3],['flechtkorb',-.5,.35,.1]],
  imker:[['bienenstand',0,.2,0,[0,1,2,3].map(i=>['bienenkorb',-.83+i*.55,0])],['wasserkrug',1.7,.5,.4]],
  feuer:[['kessel',0,.4],['stammbank',-.1,2.2,pi],['stammbank',1.75,.6,-pi/2],['holzstapel_klein',-1.9,.7,.5],['wassereimer',.9,1.55]],
- heuwiese:[['heuschober',0,0],['heuhaufen',2.3,.4,.7],['streu',1.7,2.3]],
- leiterwagen:[['leiterwagen',0,0,.05],['garbe',2.35,-.1,.6],['garbe',2.6,.5,2],['sack_liegend',-2.6,1.75,.3],['joch',2.2,1.35,.8]],
+ heuwiese:[['heuschober',0,0],['heuhaufen',2.6,.4,.7],['streu',1.7,2.3]],
+ leiterwagen:[['leiterwagen',0,0,.05],['garbe',2.35,-.1,.6],['garbe',2.6,.5,2],['sack_liegend',-2.6,1.86,.3],['joch',2.2,1.35,.8]],
  ackerwagen:[['karren',0,0,.1,[['getreidesack',.35,-.25,.2],['getreidesack',.3,.3,1.3],['getreidesack',-.35,.05,2.5]]],['getreidesack',1.4,.5,.3]],
  garbenfeld:[[0,0],[1.5,.4],[3,-.1],[.7,1.7],[2.3,1.9],[3.8,1.5]].flatMap(([u,v],i)=>[['garbe',u-.17,v,i],['garbe',u+.2,v+.04,i*2+1],['garbe',u,v+.36,i*3+2]]),
  weide:[['flechtzaun',0,0],['flechtzaun',1.92,0],['gatter',4.16,0],['flechtzaun',6.4,0],['futtertrog',1.2,1,.1],['heuhaufen',4.7,1.2]],
- fischer:[['reuse',0,.1,.3],['reuse',.85,.3,-.6],['weidenkorb',1.55,.2],['seilrolle',.3,.85,1]],
+ fischer:[['reuse',0,.1,.3],['reuse',.93,.3,-.6],['weidenkorb',1.55,.2],['seilrolle',.3,.85,1]],
  tafel:[['holztisch',0,.55,0,MAHLZEIT],['sitzbank',0,.02],['sitzbank',0,1.5,pi]]
 };
 // Was an welche Wand passt. Scheunen und Ställe bekommen anderes als Wohnhäuser.
@@ -67,11 +67,12 @@ const PLAETZE=[
 ];
 // Ware auf Obst- und Tuchstand des Markts, Maße der Platte wie in stall(): Oberkante .895. Der Brotstand trägt einen Auftrag und behält seine Auslage.
 const STAENDE=[
- [-27.26,-2.5,pi/2,[['obstkiste',-.9,-.18,.05],['obstkiste',-.24,-.18,-.04],['birnenkorb',.33,-.2,.7],['zwiebelkorb',.82,-.2],['kohl',-1,.28,.4],['kohl',-.6,.29,2],['kohl',-.8,.02,1,.17],['rueben',-.15,.22,.2],['rueben',.17,.24,.5],['eierkorb',.55,.27],['kaese',.98,.27,.8]]],
- [-18.75,-31.6,-pi/2,[['tuchballen',-.9,0,.05],['tuchballen',-.32,.02,-.05],['wollkorb',.25,-.15],['wollkorb',.72,-.17,1],['tuchballen',.98,.12,1.5],['kerze',.3,.3],['kerze',.45,.32],['kerze',.6,.29]]]
+ [-27.26,-2.5,pi/2,[['obstkiste',-.9,-.18,.05],['obstkiste',-.24,-.18,-.04],['birnenkorb',.33,-.2,.7],['zwiebelkorb',.82,-.2],['kohl',-1,.28,.4],['kohl',-.6,.29,2],['kohl',-.8,.02,1,.17],['rueben',-.15,.22,.2],['rueben',.21,.24,.5],['eierkorb',.55,.27],['kaese',.98,.27,.8]]],
+ [-18.75,-31.6,-pi/2,[['tuchballen',-.9,0,.05],['tuchballen',-.32,.02,-.05],['wollkorb',.17,-.24],['wollkorb',.62,-.25,1],['tuchballen',.84,.2,1.5],['kerze',.08,.28],['kerze',.2,.36],['kerze',.31,.27]]]
 ];
 // Auf den drei Wirtshaustischen beim Ochsen stehen schon Krüge und ein Topf (wirtschaft()), hier kommt das Essen dazu.
 const WIRTSTISCHE=[[146.09,53.01],[151.64,49.12],[141.95,54.32]];
+const WIRTSMAHL=[['teller',-.85,.1],['loeffel',-.68,.12,.3],['brotlaib',-.35,-.1,.6],['bierkrug',-.95,-.2,1],['teller',.86,-.08],['bierkrug',.98,.2,2.6],['kaese',.42,-.01,.4],['holzbecher',.8,.29]];
 
 // Stellen vor den Haustüren, simpleDoor() und arch() tragen sie ein. Dort bleibt der Weg frei.
 const tueren=[],wagenplaetze=[],dinge=[],dingHindernisse=[],dingeAusgelassen=[],WANDABSTAND=.13;
@@ -81,6 +82,11 @@ function dingUmriss(name,a){
  const [x0,x1,z0,z1]=DINGE[name].m,c=cos(a),s=sin(a),X=[],Z=[];
  for(const x of [x0,x1])for(const z of [z0,z1]){X.push(x*c+z*s);Z.push(-x*s+z*c)}
  return [Math.min(...X),Math.max(...X),Math.min(...Z),Math.max(...Z)]
+}
+// Mitte eines Dings in der gespiegelten Szene. Seine Form bleibt, wie sie ist, sein Umriss aber liegt genau auf der anderen Seite: Sonst ragt eine Deichsel ins Heu.
+function spiegelLage(name,u,dreh){
+ const vorher=dingUmriss(name,dreh),danach=dingUmriss(name,-dreh);
+ return -u-(vorher[0]+vorher[1]+danach[0]+danach[1])/2
 }
 // Fläche eines Dings am Boden als Rechteck wie aus block().
 function dingFlaeche(name,x,z,a){
@@ -136,7 +142,7 @@ function stelleDinge(){
  function szene(name,x,z,a,spiegel=1,streng=false){
   const plan=[],c=cos(a),s=sin(a);
   for(const [ding,u,v,dreh=0,inhalt] of SZENEN[name]){
-   const d=dreh*spiegel,uu=u*spiegel,vv=v+WANDABSTAND-dingUmriss(ding,d)[2],X=x+uu*c+vv*s,Z=z-uu*s+vv*c;
+   const d=dreh*spiegel,uu=spiegel<0?spiegelLage(ding,u,dreh):u,vv=v+WANDABSTAND-dingUmriss(ding,d)[2],X=x+uu*c+vv*s,Z=z-uu*s+vv*c;
    const f=dingFlaeche(ding,X,Z,a+d);
    if(frei(f,DINGE[ding].fest?.03:-.05))plan.push([ding,X,Z,a+d,inhalt,f]);
    else if(streng||!plan.length)return false
@@ -162,7 +168,7 @@ function stelleDinge(){
  for(const [x,z] of WIRTSTISCHE){
   const lage=frameAt(x,H(x,z),z,.56);
   for(let i=0;i<5;i++)dinge.push({ding:'apfel',lage:lage.clone().multiply(frameAt(.113+.09*sin(i*1.26),1.03,.067+.065*cos(i*1.26),i*2)),szene:'wirtstisch',auf:'wirtstisch'});
-  for(const [was,u,v,d=0] of [['teller',-.85,.1],['loeffel',-.68,.12,.3],['brotlaib',-.45,-.12,.6],['bierkrug',-.95,-.2,1],['teller',.86,-.08],['bierkrug',.98,.2,2.6],['kaese',.45,.2,.4],['holzbecher',.7,.24]])dinge.push({ding:was,lage:lage.clone().multiply(frameAt(u,.858,v,d)),szene:'wirtstisch',auf:'wirtstisch'})
+  for(const [was,u,v,d=0] of WIRTSMAHL)dinge.push({ding:was,lage:lage.clone().multiply(frameAt(u,.858,v,d)),szene:'wirtstisch',auf:'wirtstisch'})
  }
  for(const [name,x,z,a] of PLAETZE){
   let steht=false;
@@ -262,7 +268,8 @@ async function ladeDinge(){
  };
  for(let versuch=0;versuch<4;versuch++){
   try{
-   const [puffer,...karten]=await hole(),formen=dingFormen(puffer);
+   // Hängt die Verbindung, gilt der Versuch nach einer Minute als gescheitert.
+   const [puffer,...karten]=await Promise.race([hole(),new Promise((_,nein)=>setTimeout(nein,6e4,new Error('nach 60 Sekunden noch nicht geladen')))]),formen=dingFormen(puffer);
    for(const t of karten){verkleinere(t);t.anisotropy=small?2:6}
    karten[0].colorSpace=T.SRGBColorSpace;
    [dingStoff.map,dingStoff.normalMap]=karten;dingStoff.roughnessMap=dingStoff.metalnessMap=karten[2];

@@ -45,3 +45,12 @@ test('Ohne Formen bleiben keine unsichtbaren Hindernisse, das Spiel läuft weite
     assert.equal((await spiel.zustand()).playing, true);
   } finally { await spiel.schliessen(); }
 });
+
+test('Wer im Menü bleibt, bekommt die Dorfdinge nach 300 Bildern', async () => {
+  const spiel = await oeffneSpiel({ breite: 160, hoehe: 90, kerne: 4 });
+  try {
+    assert.equal((await spiel.page.evaluate(() => jettenburg.dinge())).stand, 'wartet', 'nichts lädt vor dem Startknopf');
+    await warte(spiel.page, 'da');
+    assert.equal((await spiel.zustand()).playing, false);
+  } finally { await spiel.schliessen(); }
+});
