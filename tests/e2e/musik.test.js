@@ -3,7 +3,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { oeffneOhneBild } = require('./harness.js');
-const { MUSIK, MUSIKPLAN, KLANGQUELLEN } = require('../../src/klangplan.js');
+const { MUSIK, MUSIKAUFTAKT, MUSIKPLAN, KLANGQUELLEN } = require('../../src/klangplan.js');
 
 const STUECK = new RegExp('/assets/audio/(' + Object.keys(MUSIK).join('|') + ')\\.mp3$');
 const musik = spiel => spiel.page.evaluate(() => jettenburg.musik());
@@ -31,9 +31,14 @@ test('ein Rundgang durch fünf Orte folgt dem Plan und wechselt die Musik von se
     spiel.page.on('request', r => { const n = STUECK.exec(decodeURIComponent(new URL(r.url()).pathname)); if (n) geladen.push(n[1]); });
     assert.deepEqual(spiel.protokoll.antworten.filter(a => STUECK.test(a.pfad)), [], 'vor dem Betreten lädt keine Musik');
     await spiel.betreten();
+    await warteAufStueck(spiel, MUSIKAUFTAKT);
+    assert.deepEqual([...new Set(geladen)], [MUSIKAUFTAKT], 'nur der Auftakt');
+    // Der Auftakt bliebe bis zu seinem Ende. Die Wahl im Menü löst ihn ab, danach führt wieder der Plan.
     const erstes = MUSIKPLAN.markt.nachmittag[0];
+    await spiel.pausieren(); await spiel.stelle('stueck', erstes); await spiel.page.click('#start');
     await warteAufStueck(spiel, erstes);
-    assert.deepEqual([...new Set(geladen)], [erstes], 'nur das Stück des Orts');
+    await spiel.pausieren(); await spiel.stelle('stueck', 'auto'); await spiel.page.click('#start');
+    await spiel.page.waitForFunction(() => Object.keys(jettenburg.musik().anteile).length === 1);
     await verweile(spiel, {}, 2, 3);
     for (const [x, z, ort] of [[-14, 9, 'kirche'], [-112, 97, 'bach'], [20, 33, 'burg'], [150, 57, 'ochsen']]) {
       const vorher = (await musik(spiel)).stueck, passt = MUSIKPLAN[ort].nachmittag.includes(vorher), stueck = passt ? vorher : MUSIKPLAN[ort].nachmittag[0];

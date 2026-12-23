@@ -264,6 +264,84 @@ def ochsen(q):
     return s.fertig()
 
 
+def ruf(q):
+    """Der Ruf von den Härten. D dorisch: Quintruf D–A im Horn, zweimal höher gesetzt, Gipfel auf F, dorische Sexte H."""
+    s = Satz(q, 88, 4, 26, 211, 3.2, .7, 6.)
+    T = takte(THEMA, 4)
+    trommel = [f'BDrumNewhit_v5_rr{i}_Sum.wav' for i in (1, 2)]
+
+    def treiben(name, ab, akkorde, staerke, unten, pan):
+        """Kurze Striche in Achteln: Grundton, Grundton, Quinte, Grundton."""
+        for a, l, k in s.harmonie(ab, akkorde):
+            g = unten + (k[0] - unten) % 12
+            for i in range(int(l * 2)):
+                n = g + (7 if i % 4 == 2 else 12 if i % 8 == 7 else 0)
+                s.ton(name, a + i / 2, .4, n, staerke * (1.25 if i % 4 == 0 else .8), pan, .7, .006)
+
+    def pauke(schlag, n, staerke):
+        s.ton('pauke', schlag, 2, n, staerke, .15, 1., .004)
+
+    # Vorspiel: tiefes D, ferner Ruf
+    s.schlagwerk(['gongHit_mf.wav'], 0, .5, 0, 1.2)
+    s.grund('bass', 0, 'D5|D5|D5|D5', .5, 38)
+    s.grund('celli', 0, 'D5|D5|D5|D5', .3, 38)
+    treiben('celli_kurz', 8, 'D5|D5', .3, 38, -.2)
+    s.melodie('horn', 8, takte('d4:1.5 a4:.5 a4:2 | a4:4', 4), .5, .25)
+    # Erstes Mal: Horn allein über treibenden Celli
+    s.melodie('horn', 16, T, .8, .2)
+    treiben('celli_kurz', 16, HARMONIE, .36, 38, -.2)
+    s.grund('bass', 16, HARMONIE, .5, 38)
+    s.flaeche('bratschen', 16, HARMONIE, .2, 53, 69)
+    s.flaeche('geigen', 32, 'Dm|F|G A|D5', .2, 62, 78)
+    treiben('bratschen_kurz', 32, 'Dm|F|G A|D5', .26, 50, .2)
+    for t in range(4, 12):
+        pauke(4 * t, 38, .3 if t < 8 else .45)
+        s.schlagwerk(trommel, 4 * t, .25 if t < 8 else .4, 0, .8)
+    # Anlauf
+    s.melodie('geigen', 48, takte('d5:2 g5:2 | a5:4', 4), .7, -.2)
+    s.melodie('horn', 48, takte('b3:2 d4:2 | e4:2 c#4:2', 4), .7, .2)
+    s.flaeche('posaune', 48, 'G|A', .4, 45, 62)
+    s.grund('tuba', 48, 'G|A', .5, 38)
+    s.grund('bass', 48, 'G|A', .6, 38)
+    treiben('celli_kurz', 48, 'G|A', .45, 38, -.2)
+    treiben('bratschen_kurz', 48, 'G|A', .35, 50, .2)
+    for i in range(16):
+        pauke(52 + i / 4, 45, .12 + .05 * i)
+    # Zweites Mal: alle
+    s.schlagwerk(['cymbal-crash1_ff_rr1.wav'], 56, .5, 0, 1.)
+    s.schlagwerk(['cymbal-crash1_mf_rr1.wav'], 72, .45, 0, 1.)
+    s.melodie('geigen', 56, T, 1.1, -.25, 12)
+    s.melodie('geigen', 56, T, .7, -.15)
+    s.melodie('trompete', 56, T, .55, .1)
+    s.melodie('horn', 56, takte('a3:4 | a3:2 c4:2 | g3:2 c4:2 | b3:4 | a3:2 d4:2 | c4:2 f4:2 | d4:2 e4:2 | d4:4', 4), .8, .3)
+    s.flaeche('posaune', 56, HARMONIE, .42, 45, 62)
+    s.flaeche('orgel', 56, HARMONIE, .16, 50, 66)
+    s.grund('tuba', 56, HARMONIE, .55, 38)
+    s.grund('bass', 56, HARMONIE, .65, 38)
+    treiben('celli_kurz', 56, HARMONIE, .5, 38, -.2)
+    treiben('bratschen_kurz', 56, HARMONIE, .4, 50, .2)
+    for a, l, k in s.harmonie(56, HARMONIE):
+        g = 38 + (k[0] - 38) % 12
+        pauke(a, g, .9)
+        s.schlagwerk(trommel, a, .7, 0, .8)
+        if l == 4:
+            pauke(a + 2.5, g, .4)
+            pauke(a + 3, g, .55)
+            pauke(a + 3.5, g, .7)
+    # Schluss: der Klang steht, dann bleibt der Ruf allein in der Fidel
+    s.schlagwerk(['gongHit_f.wav'], 88, .5, 0, 1.2)
+    for z, n in ((0, 38), (1.5, 45), (2, 38)):
+        pauke(88 + z, n, .9)
+    s.schlagwerk(trommel, 88, .8, 0, .8)
+    s.flaeche('posaune', 88, 'D5|D5', .4, 45, 62)
+    s.flaeche('geigen', 88, 'D5|D5|D5|D5', .5, 62, 81)
+    s.melodie('horn', 88, takte('d4:4|a3:4', 4), .7, .3)
+    s.grund('tuba', 88, 'D5|D5', .5, 38)
+    s.grund('bass', 88, 'D5|D5|D5|D5', .6, 38)
+    s.melodie('fidel', 96, takte('d4:1.5 a4:.5 a4:2 | d5:4', 4), .6, -.1)
+    return s.fertig()
+
+
 STUECKE = {
     'Markt': lambda q: weit(q, 72, 227, 2.8, .7, ('horn', 0), [('celli', .9, -.15, -12)], [('geigen', .9, -.2, 0), ('celli', .6, .1, -12)],
                             ('harfe', VIERTEL, .4), gegen='horn', pauke=True, blech=True),
@@ -282,6 +360,7 @@ STUECKE = {
     'Nacht': lambda q: weit(q, 56, 281, 3.6, .9, ('harfe', 12), [('harfe', .9, .1, 12)], [('floete', .55, .2, 12), ('harfe', .6, -.1, 0)],
                             ('harfe', [0, None, 3, None], .3), bass=.8, schluss=('harfe', 12)),
     'Ochsen': ochsen,
+    'Ruf': ruf,
 }
 
 

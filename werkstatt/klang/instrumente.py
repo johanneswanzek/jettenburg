@@ -30,6 +30,10 @@ SAMMLUNG = {
     'horn': ('Brass/F Horn/sus', r'.*(_v2|[DF]4_v1)_1\.wav', dict(an=.06, aus=.25)),
     'posaune': ('Brass/Tenor Trombone/sus', r'.*_v2_1\.wav', dict(an=.05, aus=.25)),
     'geigen': ('Strings/Violin Section/susVib', r'.*_v2\.wav', dict(an=.12, aus=.4)),
+    'trompete': ('Brass/Trumpet/sus', r'.*_v3_rr1\.wav', dict(an=.03, aus=.18)),
+    'tuba': ('Brass/Tuba/sus', r'.*_v2_rr1_Mid\.wav', dict(an=.06, aus=.3)),
+    'celli_kurz': ('Strings/Cello Section/spic', r'.*_v2_RR1\.wav', dict(an=.002, aus=.25, gezupft=True)),
+    'bratschen_kurz': ('Strings/Viola Section/spic', r'.*_v2_rr1\.wav', dict(an=.002, aus=.25, gezupft=True)),
     'pauke': ('Percussion/Timpani', r'Timpani\d+_Hit_v3_rr1_Sum\.wav', dict(an=.002, aus=1.2, gezupft=True)),
 }
 

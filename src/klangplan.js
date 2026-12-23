@@ -3,14 +3,16 @@
 // Die Klänge erzeugt werkstatt/klang. Ein neues Stück braucht drei Dinge: die Datei in assets/audio, einen Eintrag in MUSIK
 // (daraus entsteht auch die Auswahl in „Steuerung & Klang“) und mindestens eine Stelle in MUSIKPLAN.
 // Bis auf die beiden letzten tragen alle Stücke dasselbe Thema, den „Ruf von den Härten“ (werkstatt/klang/musik.py).
-const MUSIK={Markt:'Markttag',Feld:'Über die Felder',Kirche:'Sankt Ulrich',Ochsen:'Im Ochsen',Bach:'Am Hollbach',Burg:'Auf der Burgstelle',
+const MUSIK={Ruf:'Ruf von den Härten',Markt:'Markttag',Feld:'Über die Felder',Kirche:'Sankt Ulrich',Ochsen:'Im Ochsen',Bach:'Am Hollbach',Burg:'Auf der Burgstelle',
  Morgen:'Morgen auf den Härten',Abend:'Feierabend',Nacht:'Unter Sternen',Haerten:'Auf den Härten',Laute:'Am Brunnen'};
+// Der Auftakt erklingt einmal beim Betreten des Dorfs, ganz gleich wo. MUSIKWAHL steht nur in der Auswahl, nicht im Plan.
+const MUSIKAUFTAKT='Ruf',MUSIKWAHL=['Haerten','Laute'];
 // Je Ort und Tageszeit die Stücke, die dort reihum spielen. Die Tageszeiten heißen wie die Lichtstimmungen in lichtstimmung.js.
 // Fehlt eine Tageszeit, gilt der Nachmittag. So stört eine neue Lichtstimmung die Musik nie.
 const MUSIKPLAN={
- feld:{morgen:['Morgen'],nachmittag:['Feld','Haerten'],abend:['Abend'],nacht:['Nacht']},
+ feld:{morgen:['Morgen'],nachmittag:['Feld'],abend:['Abend'],nacht:['Nacht']},
  markt:{nachmittag:['Markt'],abend:['Abend']},kirche:{nachmittag:['Kirche']},
- ochsen:{nachmittag:['Ochsen','Laute']},bach:{nachmittag:['Bach']},burg:{nachmittag:['Burg']}
+ ochsen:{nachmittag:['Ochsen']},bach:{nachmittag:['Bach']},burg:{nachmittag:['Burg']}
 };
 // Kreise auf der Karte. Wer drin ist, verlässt den Ort erst hinter dem weiteren Rand, damit an der Grenze nichts hin und her springt.
 const MUSIKORTE=[
@@ -31,7 +33,8 @@ const musikliste=(ort,zeit)=>MUSIKPLAN[ort][zeit]||MUSIKPLAN[ort].nachmittag;
 
 // Die Musikregie. Ein Stück gibt an das nächste ab, indem beide gleichzeitig laufen: Der Anteil des neuen steigt genau so, wie der des alten fällt.
 const MUSIKZEITEN={blende:5,mindest:14,bleiben:2.5,ruhe:[9,20]};
-const neueMusik=()=>({t:null,ort:null,kandidat:null,kandidatSeit:0,wahl:null,stueck:null,seit:-Infinity,pauseBis:0,liste:'',sprachBis:-Infinity,anteile:{},zaehler:{},pausen:0});
+// auftakt: Stück, das vor allen anderen einmal ganz erklingt.
+const neueMusik=(auftakt=null)=>({auftakt,gast:null,t:null,ort:null,kandidat:null,kandidatSeit:0,wahl:null,stueck:null,seit:-Infinity,pauseBis:0,liste:'',sprachBis:-Infinity,anteile:{},zaehler:{},pausen:0});
 // Lautstärke eines Stücks zu seinem Anteil. Die Viertelwelle hält die Summe der Leistungen beim Wechsel gleich.
 const musikpegel=anteil=>Math.sin(Math.min(1,Math.max(0,anteil))*Math.PI/2);
 // Rückt die Regie m auf die Spielzeit t vor. lage: {t, ort, zeit, wahl, spricht, stumm}. wahl ist 'auto' oder ein festes Stück aus MUSIK.
@@ -46,13 +49,16 @@ function fuehreMusik(m,{t,ort,zeit,wahl='auto',spricht=false,stumm=false}){
  const gewaehlt=wahl!==m.wahl&&m.wahl!==null;m.wahl=wahl;
  // Höchstens zwei Stücke klingen zugleich. Ein dritter Wechsel wartet, bis das alte ganz verklungen ist.
  const frei=Object.keys(m.anteile).every(n=>n===m.stueck);
+ // Der Auftakt gehört an jeden Ort, bis er verklungen ist oder im Menü etwas anderes gewählt wird.
+ const passt=liste.includes(m.stueck)||wahl==='auto'&&m.stueck!==null&&m.stueck===m.gast;
  let naechstes=false;
- if(frei&&!stumm&&!liste.includes(m.stueck))naechstes=gewaehlt||m.wechselt||!spricht&&(m.stueck===null?t>=m.pauseBis||schluessel!==m.liste:t-m.seit>=MUSIKZEITEN.mindest);
+ if(frei&&!stumm&&!passt)naechstes=gewaehlt||m.wechselt||!spricht&&(m.stueck===null?t>=m.pauseBis||schluessel!==m.liste:t-m.seit>=MUSIKZEITEN.mindest);
  // Die Wahl im Menü gilt auch dann sofort, wenn gerade noch eine Blende läuft.
- m.wechselt=(gewaehlt||m.wechselt)&&!naechstes&&!liste.includes(m.stueck);
+ m.wechselt=(gewaehlt||m.wechselt)&&!naechstes&&!passt;
  if(naechstes){
-  const n=m.zaehler[schluessel]=(m.zaehler[schluessel]??-1)+1;
-  m.stueck=liste[n%liste.length];m.seit=t;m.anteile[m.stueck]??=0
+  if(m.auftakt&&wahl==='auto')m.stueck=m.gast=m.auftakt;
+  else{const n=m.zaehler[schluessel]=(m.zaehler[schluessel]??-1)+1;m.stueck=liste[n%liste.length]}
+  m.auftakt=null;m.seit=t;m.anteile[m.stueck]??=0
  }
  m.liste=schluessel;
  for(const n in m.anteile){
@@ -120,4 +126,4 @@ function quellenPegel(q,x,z,bach,zeit){
 // Klang eines Schritts: Stein auf den gepflasterten Plätzen, Erde auf den Wegen, sonst Gras.
 const PFLASTER=[[-41,-21,8.6],[-11,-3,8],[-20,26,10]];
 const untergrund=(x,z,weg)=>PFLASTER.some(([a,b,r])=>Math.hypot(x-a,z-b)<r)?'stein':weg?'erde':'gras';
-export {KLAENGE,KLANGQUELLEN,MUSIK,MUSIKORTE,MUSIKPLAN,MUSIKZEITEN,fuehreMusik,musikZuEnde,musikliste,musikort,musikpegel,neueMusik,quellenPegel,untergrund};
+export {KLAENGE,KLANGQUELLEN,MUSIK,MUSIKAUFTAKT,MUSIKORTE,MUSIKPLAN,MUSIKWAHL,MUSIKZEITEN,fuehreMusik,musikZuEnde,musikliste,musikort,musikpegel,neueMusik,quellenPegel,untergrund};
