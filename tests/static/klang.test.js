@@ -25,9 +25,10 @@ test('mindestens 15 neue Klänge, jedes Stück und jeder Klang steht in Quellen.
   assert.deepEqual(Object.keys(KLAENGE).filter(n => !new RegExp('\\b' + n + '\\b').test(quellen)), [], 'Klänge ohne Herkunft');
 });
 
-test('Klänge der Auftragsstationen gibt es', () => {
+test('jede Handlung der Questreihen klingt, und alle Klänge der Auftragsstationen gibt es', () => {
   for (const s of STUFEN) if (s.klang !== undefined) assert.ok(s.klang in KLAENGE, s.aufgabe + ': ' + s.klang);
-  for (const [id, a] of Object.entries(NEBEN)) for (const stufe of Object.values(a.stufen)) for (const z of stufe.ziele || []) if (z.klang) {
+  for (const [id, a] of Object.entries(NEBEN)) for (const stufe of Object.values(a.stufen)) for (const z of stufe.ziele || []) if (z.ort) {
+    assert.ok(z.klang, id + ' ist stumm: ' + z.aktion);
     assert.ok(z.klang in KLAENGE, id + ': ' + z.klang);
     assert.ok((z.fassung ?? 0) < KLAENGE[z.klang].fassungen, id + ': ' + z.klang + ' ' + z.fassung);
   }
