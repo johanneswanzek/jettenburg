@@ -2,7 +2,7 @@
 // Ausrüstung in der Welt: Netze aus AUSRUESTUNG, die eigenen Hände mit Waffe, Stab und Laterne, die Hutkrempe im Blick, Fundstücke im Dorf. Wichtige Namen: ausruestungsNetz, zeigeAusruestung, haende, fundstellen, fundAnbieten.
 // Netze und Bildliste aus data/ausruestung.json. Sie laden mit ihren Karten erst nach dem Betreten, damit der Startknopf nicht auf sie wartet.
 import './bewohner.js';
-import {$,C,H,T,V,bark,block,cam,clamp,cos,cyl,dist,draw,file,loader,pi,renderer,scene,sin,small,sun,up,wood} from './welt.js';
+import {$,C,H,T,V,animated,bark,block,cam,clamp,cos,cyl,dist,draw,file,loader,pi,renderer,scene,sin,small,sun,up,wood} from './welt.js';
 import {framebuffer,nachbearbeitet} from './licht.js';
 import {hebeAuf,maleTasche,tasche} from './inventar.js';
 import {koerper,obj} from './details.js';
@@ -177,7 +177,11 @@ function legeFundeAus(){
   const m=fundNetze[k]=ausruestungsNetz(ding,ausruestungStoff);
   for(let i=1;i<menge;i++){const n=ausruestungsNetz(ding);n.position.set(.083*cos(i*2.4),0,.083*sin(i*2.4));n.rotation.y=i*2;m.add(n)}
   m.position.set(x,H(x,z)+UNTERLAGE[auf]+hoehe,z);m.rotation.set(kipp,dreh,roll,'YXZ');
-  m.traverse(o=>{o.castShadow=true});m.name='fund';gruppe.add(m)
+  m.traverse(o=>{o.castShadow=true});m.name='fund';
+  // Jedes Stück kostet Aufrufe für Bild und Schatten. Wo es nur noch wenige Pixel misst, fällt es weg: ein Beil früher als ein Spieß.
+  const platz=new T.Group(),weite=new T.Box3().setFromObject(m).getBoundingSphere(new T.Sphere()).radius*(small?60:220);
+  platz.add(m);gruppe.add(platz);
+  animated.push(()=>{platz.visible=dist(x-cam.position.x,z-cam.position.z)<weite})
  }
  return gruppe
 }

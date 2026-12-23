@@ -120,7 +120,7 @@ window.jettenburg={
   // Schaltet den Fotomodus.
   foto:an=>photograph(an),
   // Fundstücke im Dorf: Schlüssel, Gegenstand, Ort, ob ihr Netz zu sehen ist (`null`: noch nicht geladen), und der Abstand des tiefsten Punkts zur Unterlage.
-  funde:()=>Object.entries(FUNDORTE).map(([schluessel,{ding,x,z,auf='boden',menge=1}])=>{const m=fundNetze[schluessel];if(!m?.parent?.parent)return {schluessel,ding,menge,x,z,sichtbar:null};m.updateMatrixWorld(true);
+  funde:()=>Object.entries(FUNDORTE).map(([schluessel,{ding,x,z,auf='boden',menge=1}])=>{const m=fundNetze[schluessel];if(!m?.parent?.parent?.parent)return {schluessel,ding,menge,x,z,sichtbar:null};m.updateMatrixWorld(true);
     return {schluessel,ding,menge,x,z,sichtbar:m.visible,tiefe:new T.Box3().setFromObject(m,true).min.y-H(x,z)-UNTERLAGE[auf]}}),
   // Name, Nummer und Ort der Auftraggeber aus den Questreihen.
   gaeste:()=>gaeste.map(({i,name,x,z})=>({i,name,x,z})),
