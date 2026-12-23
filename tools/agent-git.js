@@ -44,4 +44,26 @@ function loescheZweig({ wurzel, quelle = 'origin', zweig }) {
   try { git(wurzel, ['push', '--quiet', quelle, '--delete', zweig]); return true; } catch { return false; }
 }
 
-module.exports = { eintragAlsZweig, loescheZweig };
+// Ist kopf nur der Stand von, in den danach main ohne Konflikt eingemischt wurde? Jeder Commit dazwischen muss ein Merge aus genau dem
+// vorigen Stand und einem Commit von main sein, und sein Inhalt muss dem automatischen Ergebnis von git gleichen. Jede Handarbeit im Merge
+// fällt so auf. Im Zweifel (alter git, fehlende Historie, kein Netz) false: Dann wird neu geprüft.
+function nurEingemischt({ wurzel, quelle = 'origin', hauptzweig, von, kopf }) {
+  try {
+    // Cloud-Sitzungen klonen flach. Ohne gemeinsamen Vorfahren ließe sich das Einmischen nicht nachrechnen.
+    const tiefe = git(wurzel, ['rev-parse', '--is-shallow-repository']).trim() === 'true' ? ['--deepen=500'] : [];
+    git(wurzel, ['fetch', '--quiet', ...tiefe, quelle, kopf]);
+    git(wurzel, ['fetch', '--quiet', ...tiefe, quelle, hauptzweig]);
+    const main = git(wurzel, ['rev-parse', 'FETCH_HEAD']).trim();
+    for (let stand = kopf, schritt = 0; schritt < 30; schritt++) {
+      if (stand.startsWith(von)) return true;
+      const [, ...eltern] = git(wurzel, ['rev-list', '--parents', '-n', '1', stand]).trim().split(' ');
+      if (eltern.length !== 2) return false;
+      git(wurzel, ['merge-base', '--is-ancestor', eltern[1], main]);
+      if (git(wurzel, ['merge-tree', '--write-tree', ...eltern]).trim() !== git(wurzel, ['rev-parse', stand + '^{tree}']).trim()) return false;
+      stand = eltern[0];
+    }
+  } catch { /* nicht nachweisbar */ }
+  return false;
+}
+
+module.exports = { eintragAlsZweig, loescheZweig, nurEingemischt };
