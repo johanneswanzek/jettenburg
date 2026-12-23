@@ -40,7 +40,7 @@ function anziehen(o,id,man,extra){
   scene.add(o.root);o.body.remove(head);o.root.remove(o.body);
   for(const l of o.limbs)o.root.remove(l.leg)
  }else{
-  o.root.remove(o.body,o.waist);for(const l of o.legs)o.root.remove(l.leg);
+  o.root.remove(o.body);
   const palm=feineHaende(o,by,HAUTTON[id],man);
   const pivot=group(palm,.044,-.075,.008);pivot.scale.set(1/x,1/y,1/z);
   pivot.add(o.gift);o.gift.position.set(0,0,.025);

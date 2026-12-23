@@ -1,9 +1,8 @@
 'use strict';
-// Haut, Gewebe, Leder und Kopfbedeckungen der Figuren, dazu der Schatten unter ihren Füßen. Ohne eigene Karten. Wichtige Namen: hautlicht, gewebe, kopfputz, standflecken.
+// Haut und Kopfbedeckungen der Figuren, dazu der Schatten unter ihren Füßen. Ohne eigene Karten. Wichtige Namen: hautlicht, kopfputz, standflecken.
 // Licht dringt in die Haut ein: Rot läuft an der Schattengrenze am weitesten herum, Blau am wenigsten.
 import './details.js';
 import {H,T,V,clamp,cos,pi,scene,sin,small} from './welt.js';
-import {hide,wool} from './leben.js';
 const STREULICHT=(teil=>{
  const alt='reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );';
  if(!teil.includes(alt))throw new Error('three.js: Zeile für das Streulicht der Haut fehlt');
@@ -11,27 +10,6 @@ const STREULICHT=(teil=>{
  reflectedLight.directDiffuse+=directLight.color*max(vec3(0.),(dot(geometryNormal,directLight.direction)+weit)/((1.+weit)*(1.+weit)))*BRDF_Lambert(material.diffuseColor);`)
 })(T.ShaderChunk.lights_physical_pars_fragment);
 function hautlicht(s){s.fragmentShader=s.fragmentShader.replace('#include <lights_physical_pars_fragment>',STREULICHT)}
-// Gewebe und Leder der eingelesenen Kleidung: zwei vorhandene Kacheln über die feste Schnittform gelegt.
-// Was in der Karte glatt und dunkel ist, gilt als Leder. Unten sammelt sich der Staub der Straße.
-function gewebe(s){
- Object.assign(s.uniforms,{wollkarte:{value:wool},lederkarte:{value:hide}});
- s.vertexShader='varying vec3 wuchs;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwuchs=normal;');
- s.fragmentShader='varying vec3 wuchs;uniform sampler2D wollkarte,lederkarte;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-  float hell=dot(diffuseColor.rgb,vec3(.3,.55,.15));
-  float leder=(1.-smoothstep(.70,.90,roughnessFactor))*(1.-smoothstep(.16,.34,hell));
-  float haut=(1.-smoothstep(.70,.90,roughnessFactor))*smoothstep(.2,.36,hell);
-  float quer=smoothstep(.3,.7,wuchs.x*wuchs.x/(dot(wuchs.xz,wuchs.xz)+.001));
-  vec3 faden=mix(texture2D(wollkarte,cut.xy*4.6).rgb,texture2D(wollkarte,cut.zy*4.6).rgb,quer);
-  vec3 narbe=mix(texture2D(lederkarte,cut.xy*5.3).rgb,texture2D(lederkarte,cut.zy*5.3).rgb,quer);
-  // Mittelwerte der beiden Karten in linearen Werten, damit die Helligkeit der Kleidung bleibt.
-  float korn=mix(clamp(faden.g/.178,.4,1.7),clamp(narbe.g/.027,.4,1.8),leder);
-  diffuseColor.rgb*=1.+1.15*(korn-1.)*(1.-haut);
-  float staub=(1.-smoothstep(.01,.21,cut.y))*clamp(.55+1.3*(korn-1.)+.3*sin(cut.x*31.+4.*sin(cut.z*23.)),0.,1.);
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.158,.130,.092)*(.8+.2*korn),.5*staub);
-  roughnessFactor=mix(clamp(roughnessFactor-.12*leder*korn,.45,1.),1.,max(staub,.6*(1.-leder)*(1.-haut)));`).replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
-  // Feine Fasern fangen am Umriss Himmelslicht.
-  reflectedLight.indirectDiffuse*=1.+1.1*(1.-leder)*(1.-haut)*pow(1.-saturate(dot(normal,geometryViewDir)),3.);`)
-}
 // Cloth caps use a rolled lower edge and an asymmetric, creased crown.
 function kopfputz(profile,kind=1){
  const g=new T.LatheGeometry(new T.SplineCurve(profile.map(([r,y])=>new T.Vector2(r,y))).getPoints(profile.length*2),small?36:48);
@@ -76,4 +54,4 @@ const standflecken=(()=>{
   anzahl:()=>mesh?mesh.count:0
  }
 })();
-export {BARETT,KREMPE,gewebe,hautlicht,kopfputz,standflecken};
+export {BARETT,KREMPE,hautlicht,kopfputz,standflecken};
