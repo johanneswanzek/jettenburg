@@ -120,9 +120,10 @@ function stelleDinge(){
  const freiKreise=[...tueren,...scene.getObjectByName('kirchhecke').userData.stoecke,...HUEHNERHOEFE];
  const flaechen=[],hindernisse=new Map(),strassen=new Map(),raster=new Map();
  for(const o of obstacles)lege(hindernisse,o.x,o.z,Math.hypot(o.r,o.t),o);
+ // Neben dem Weg bleibt so viel frei, wie routes() (bewohner.js) für die Spuren der Passanten verlangt. Sonst liefen sie andere Strecken.
  for(const [,breit,pts] of roads)for(let i=1;i<pts.length;i++){
   const [a,b]=pts[i-1],[u,v]=pts[i],n=Math.ceil(dist(u-a,v-b)/12)||1;
-  for(let k=0;k<n;k++){const teil=[a+(u-a)*k/n,b+(v-b)*k/n,a+(u-a)*(k+1)/n,b+(v-b)*(k+1)/n,breit*.5-.1];lege(strassen,(teil[0]+teil[2])/2,(teil[1]+teil[3])/2,6+breit/2,teil)}
+  for(let k=0;k<n;k++){const teil=[a+(u-a)*k/n,b+(v-b)*k/n,a+(u-a)*(k+1)/n,b+(v-b)*(k+1)/n,Math.max(breit*.5-.1,breit*.235+.82)];lege(strassen,(teil[0]+teil[2])/2,(teil[1]+teil[3])/2,6+breit/2,teil)}
  }
  const aufWeg=(teile,x,z)=>teile.some(([a,b,u,v,w])=>{
   const dx=u-a,dz=v-b,q=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1);return (x-a-q*dx)**2+(z-b-q*dz)**2<w*w
@@ -188,7 +189,7 @@ function stelleDinge(){
   for(let i=0;i<p.length;i++){const [a,b]=p[i],[c,d]=p[(i+1)%p.length];X+=a/p.length;Z+=b/p.length;flaeche+=(a*d-b*c)/2}
   if(einzelbau.has(id))continue;
   saat=id>>>0;for(let i=0;i<4;i++)zufall();
-  const stall=!address&&!['house','residential'].includes(type)||Math.abs(flaeche)<26,weit=dist(X+13,Z),anzahl=weit<95?4:weit<170?2:1,waende=[];
+  const stall=!address&&!['house','residential'].includes(type)||Math.abs(flaeche)<26,weit=dist(X+13,Z),anzahl=weit<170?4:3,waende=[];
   for(let i=0;i<p.length;i++){
    const [a,b]=p[i],[c,d]=p[(i+1)%p.length],l=dist(c-a,d-b);if(l<2.6)continue;
    const ax=(d-b)/l,az=-(c-a)/l,sinn=flaeche>0?1:-1;
