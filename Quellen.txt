@@ -65,8 +65,7 @@ Pflanzen in data/pflanzen.js, vereinfacht mit werkstatt/modelle/pflanzen.py: wee
 Blätter und Blüten der Fensterkästen (kastenblumen.webp), ausgeschnitten und umgefärbt mit werkstatt/modelle/kastenblumen.py aus periwinkle_plant und flower_ursinia (Poly Haven, CC0).
 Jedes Asset ist über https://polyhaven.com/a/ und den jeweiligen Namen zu finden.
 
-MakeHuman Community, CC0. Aus dem Grundmodell hm08 wurden Köpfe und die Handgeometrie für Nahaufnahmen abgeleitet. Die sechs Gesprächsfiguren verwenden unterschiedliche Mischungen aus Formparametern. Aus dem Systempaket stammen Hauttexturen, Augen, Augenbrauen und Haare. Mimik, Gesten, Fingerbewegungen und Handwerksgegenstände wurden für das Spiel gestaltet.
-https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+MakeHuman Community, CC0. Aus dem Grundmodell hm08 und den Formparametern (targets) sind die Köpfe aller Bewohner und die Handgeometrie abgeleitet. Hautkarten (kopf_<name>_farbe, _normal, _orm), Hautschnitt, Augen, Haare, Bärte und Lippenbewegung sind für Jettenburg geschriebene Programme in werkstatt/figuren, src/haare.js und src/mimik.js, ohne fremde Bilder. Gesten, Fingerbewegungen und Handwerksgegenstände wurden für das Spiel gestaltet.
 https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data/targets
 https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md
 

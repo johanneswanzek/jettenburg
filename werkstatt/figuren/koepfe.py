@@ -17,6 +17,7 @@ import karte  # noqa: E402
 
 WURZEL = Path(__file__).resolve().parents[2]
 RECHNEN, GROESSE = 2048, 1024
+LIDKANTE = 3
 RELIEF = 2.2  # Falten stärker als in Wirklichkeit, weil die Karte sie weichzeichnet. Poren legt das Spiel selbst darüber.
 
 
@@ -151,10 +152,10 @@ def main():
         d = d[netz.ids]
         i = np.flatnonzero(np.abs(d).max(1) > 5e-5)
         mimik[name] = [b64(i, "<u2"), b64(np.rint(d[i] * 1e5), "<i2")]
-    # Lidränder als geordnete Schleifen: von innen über das Oberlid nach außen und unten zurück, linkes Auge zuerst.
-    raender = []
+    # Sichtbare Lidkante (dritter Ring ab der Augenhöhle) als geordnete Schleife: von innen über das Oberlid nach außen und unten zurück, linkes Auge zuerst.
+    raender, hoehle = [], np.unique(netz.punkt[netz.dreiecke[netz.dreieck_art == netzbau.AUGENHOEHLE]])
     for s in (1, -1):
-        r = np.array([i for i in netz.lidrand if mittel[netz.ids[i]][0] * s > 0])
+        r = np.array([i for i in np.flatnonzero(netz.lidring[:netz.kopfpunkte] == LIDKANTE) if mittel[netz.ids[i]][0] * s > 0 and i not in hoehle])
         o = (mittel[netz.ids[r]] - form.MITTE) * [s, 1, 1]
         w = np.arctan2(o[:, 1] - o[:, 1].mean(), -(o[:, 0] - o[:, 0].mean()))
         raender.append([int(i) for i in r[np.argsort(-w)]])

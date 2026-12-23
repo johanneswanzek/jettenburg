@@ -37,15 +37,15 @@ HELL, MITTEL, DUNKEL = (.60, .355, .245), (.53, .30, .20), (.44, .235, .15)
 BLOND, BRAUN, DUNKELBRAUN, GRAU, ROT = (.24, .145, .07), (.10, .058, .03), (.042, .025, .016), (.30, .28, .25), (.20, .075, .028)
 
 HAUT = {
-    "agnes": Haut(HELL, rot=1.35, sonne=.25, falten=.32, sommersprossen=.15, adern=.35, brauen=(.13, .075, .04), haar=BRAUN, spuren={"mehl": .4}),
+    "agnes": Haut(HELL, rot=1.35, sonne=.25, falten=.32, sommersprossen=.15, adern=.35, brauen=(.13, .075, .04), haar=BRAUN, spuren={"mehl": .4}, ansatz=52),
     "jakob": Haut(MITTEL, rot=1.15, sonne=.7, falten=.45, adern=.3, brauen=BRAUN, brauen_dichte=1.25, haar=BRAUN, bart="voll", bartfarbe=BRAUN, grau=.08, spuren={"russ": .45}),
     "konrad": Haut((.56, .33, .235), rot=1.1, sonne=.3, falten=1., adern=.8, flecken=.8, brauen=(.27, .25, .22), brauen_dichte=1.2, haar=GRAU, bart="stoppeln", bartfarbe=(.34, .32, .29), grau=.7, lippe=(.36, .16, .13), ansatz=70),
-    "elsbeth": Haut(MITTEL, rot=1.05, sonne=.85, falten=.85, adern=.55, flecken=.65, sommersprossen=.2, brauen=(.17, .14, .11), haar=(.2, .17, .14), grau=.5, lippe=(.38, .16, .125)),
+    "elsbeth": Haut(MITTEL, rot=1.05, sonne=.85, falten=.85, adern=.55, flecken=.65, sommersprossen=.2, brauen=(.17, .14, .11), haar=(.2, .17, .14), grau=.5, lippe=(.38, .16, .125), ansatz=52),
     "veit": Haut(MITTEL, rot=.95, sonne=.8, falten=.16, sommersprossen=.3, brauen=(.13, .075, .035), brauen_dichte=1.1, haar=(.14, .08, .038), bart="stoppeln", bartfarbe=(.13, .075, .035)),
-    "lene": Haut((.63, .375, .265), rot=1., sonne=.2, sommersprossen=.8, brauen=(.12, .06, .03), haar=(.12, .055, .026), lippe=(.47, .17, .14), spuren={"blau": .5}),
-    "maedchen": Haut((.64, .385, .275), rot=1.4, sonne=.25, sommersprossen=.35, brauen=(.2, .12, .06), brauen_dichte=.7, haar=BLOND, lippe=(.48, .19, .16)),
+    "lene": Haut((.63, .375, .265), rot=1., sonne=.2, sommersprossen=.8, brauen=(.12, .06, .03), haar=(.12, .055, .026), lippe=(.47, .17, .14), spuren={"blau": .5}, ansatz=52),
+    "maedchen": Haut((.64, .385, .275), rot=1.4, sonne=.25, sommersprossen=.35, brauen=(.2, .12, .06), brauen_dichte=.7, haar=BLOND, lippe=(.48, .19, .16), ansatz=52),
     "bub": Haut((.60, .35, .245), rot=1.35, sonne=.5, sommersprossen=.75, brauen=(.16, .09, .045), brauen_dichte=.75, haar=(.17, .095, .045), lippe=(.45, .18, .15), spuren={"russ": .3}),
-    "apollonia": Haut(HELL, rot=1.75, sonne=.2, falten=.5, adern=.9, brauen=(.14, .10, .07), haar=(.17, .15, .13), grau=.4, lippe=(.44, .15, .125)),
+    "apollonia": Haut(HELL, rot=1.75, sonne=.2, falten=.5, adern=.9, brauen=(.14, .10, .07), haar=(.17, .15, .13), grau=.4, lippe=(.44, .15, .125), ansatz=52),
     "veltin": Haut(HELL, rot=.75, sonne=.15, falten=.22, brauen=DUNKELBRAUN, brauen_dichte=.95, haar=DUNKELBRAUN, bart="spitz", bartfarbe=DUNKELBRAUN),
     "jodok": Haut((.59, .35, .25), rot=1.4, sonne=.1, falten=.6, adern=.9, flecken=.5, brauen=(.33, .31, .28), haar=(.45, .43, .4), grau=.9, ansatz=100, glatze=1),
     "utz": Haut(DUNKEL, rot=1.25, sonne=1.2, falten=1.15, adern=.7, flecken=.7, brauen=(.30, .28, .25), brauen_dichte=1.35, haar=GRAU, bart="lang", bartfarbe=(.33, .31, .28), grau=.75, lippe=(.33, .14, .11), ansatz=72),
@@ -292,7 +292,7 @@ def _haare(h, flaeche, ort, farbe, hoehe, rauheit, wurf, m):
     # Haaransatz: eine Grenze rund um Stirn, Schläfe und Ohr, innen im Haar positiv (mm)
     uneben = 2.2 * m["mittel"] + 1.2 * m["fein"]
     stirnlinie = y - (h.ansatz - .0060 * u ** 2)
-    schlaefe = (u - (60 + .10 * np.clip(y - 5, -30, 40))) * .9
+    schlaefe = (u - (60 - .6 * np.clip(58 - h.ansatz, -10, 10) + .10 * np.clip(y - 5, -30, 40))) * .9
     weich = 5.
     grenze = weich * np.logaddexp(stirnlinie / weich, np.minimum(schlaefe, (y + 14) * .8) / weich) + uneben
     hinten = stufe(12, -6, z)

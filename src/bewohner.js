@@ -27,7 +27,8 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
    haut.userData.stoff=()=>sprechend(hautstoff(name));augen.userData.stoff=()=>augenstoff({});
    fein.setAttribute('mundweg',fein.morphAttributes.position[MIM.auf]);fein.setAttribute('lidweg',fein.morphAttributes.position[MIM.lid]);
    fein.morphAttributes={};fein.userData.stoff=()=>sprechend(haarstoff(true));
-   satz={grund,haut,augen,fein,iris:IRIS[name],ton:C().setRGB(...stil.farbe).multiplyScalar(1.25).getHex()}
+   const band=stirnband(form,.056,.066,.012);band.userData.fabric=2;
+   satz={grund,band,haut,augen,fein,iris:IRIS[name],ton:C().setRGB(...stil.farbe).multiplyScalar(1.25).getHex()}
   }
   const haar=frisur(form,stil);haar.userData.stoff=()=>haarstoff();
   saetze.set(schluessel,satz={...satz,haar});return satz
@@ -66,7 +67,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
   piece(h,ball,skin,0,-.01,0,.086,.117,.086,2);
   piece(h,tube,skin,0,-.115,-.024,.049,.112,.046);
   piece(h,ball,k.ton,0,.029,-.021,.091,.102,.093,2);
-  if(dress&&!hooded)piece(h,band,hood,0,.001,0,wide,.96,1.02,1).rotation.x=.071;
+  if(dress&&!hooded)piece(h,k.band,hood,0,0,0,1,1,1,1);
   if(hooded){
    const c=[0xffe6be,0xbdab8b,0xf4ebd0,0xc0ad8e][(i>>1)%4];
    piece(h,veil,c,0,0,0,wide*1.03,1,1.02)

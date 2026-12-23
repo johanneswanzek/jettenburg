@@ -8,6 +8,10 @@ const koepfe=(()=>{
  const punkt=decode(MH.punkt,Uint16Array),dreieck=decode(MH.dreieck,Uint16Array),uv=new T.BufferAttribute(Float32Array.from(decode(MH.uv,Uint16Array),w=>w/65535),2);
  const index=new T.BufferAttribute(new Uint16Array(dreieck),1),haut=dreieck.slice(0,MH.hautdreiecke*3).map(e=>punkt[e]),anzahl=Math.max(...punkt)+1;
  const orte=Object.fromEntries(MH.koepfe.map(k=>[k.name,{...k,ort:Float32Array.from(decode(k.ort,Int16Array),w=>w*1e-5)}]));
+ // Der Halsansatz verschwindet unter jedem Kragen.
+ for(const {ort} of Object.values(orte))for(let i=0;i<ort.length;i+=3){
+  const eng=1-.36*clamp((-.120-ort[i+1])/.03,0,1);ort[i]*=eng;ort[i+2]=(ort[i+2]+.03)*eng-.03
+ }
  const erwachsen=MH.koepfe.filter(k=>k.mass===1).map(k=>orte[k.name].ort),grund=new Float32Array(anzahl*3);
  for(const ort of erwachsen)for(let i=0;i<grund.length;i++)grund[i]+=ort[i]*1000/erwachsen.length;
  // Normalen je Punkt, nicht je Ecke: So bleibt die Naht des Hautschnitts unsichtbar.
@@ -101,7 +105,7 @@ function hautkorn(s){
   roughnessFactor=clamp(roughnessFactor+.35*(1.-texture2D(poren,vMapUv*26.).z),.3,1.);`)
 }
 // Augapfel: Iris mit Strahlen, dunklem Rand und Tiefe, feuchtes Weiß mit Adern, Schatten des Oberlids. `farbe` ist die Iris.
-const IRIS={agnes:0x7d8a5e,jakob:0x5d7d92,konrad:0x7a5133,elsbeth:0x6f4a30,veit:0x7d8c5b,lene:0x5f8ba0,apollonia:0x6d5a3a,veltin:0x5a6b62,jodok:0x6b7f8c,utz:0x7fa0ad,caspar:0x4e3220,maedchen:0x6a8799,bub:0x6e5230};
+const IRIS={agnes:0x7d8a5e,jakob:0x54707f,konrad:0x7a5133,elsbeth:0x6f4a30,veit:0x7d8c5b,lene:0x56798a,apollonia:0x6d5a3a,veltin:0x5a6b62,jodok:0x6b7f8c,utz:0x7fa0ad,caspar:0x4e3220,maedchen:0x6a8799,bub:0x6e5230};
 function augenstoff(uniforms){
  const m=new T.MeshStandardMaterial({roughness:.3});
  m.customProgramCacheKey=()=>'augapfel'+!!uniforms.gaze;
@@ -278,7 +282,7 @@ function besetzeKopf(head,i,man,width,eyes){
  }
  if(i===0)baeckerhaube(head);
  else if(i===3){
-  const tuch=cloth.clone();tuch.color=C(0xffe6c0).multiplyScalar(4.4);tuch.side=T.DoubleSide;tuch.normalMap=linen;tuch.normalScale.set(.4,.4);
+  const tuch=cloth.clone();tuch.color=C(0xffe6c0).multiplyScalar(3.4);tuch.side=T.DoubleSide;tuch.normalMap=linen;tuch.normalScale.set(.4,.4);
   piece(head,kopftuch(),tuch,0,0,0,1.04,1,1.03)
  }
  return face

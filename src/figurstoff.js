@@ -1,5 +1,5 @@
 'use strict';
-// Haut, Gewebe, Leder und Kopfbedeckungen der Figuren, dazu der Schatten unter ihren Füßen. Ohne eigene Karten. Wichtige Namen: gesichtshaut, hautlicht, gewebe, kopfputz, kopftuch, standflecken.
+// Haut, Gewebe, Leder und Kopfbedeckungen der Figuren, dazu der Schatten unter ihren Füßen. Ohne eigene Karten. Wichtige Namen: hautlicht, gewebe, kopfputz, kopftuch, standflecken.
 // Licht dringt in die Haut ein: Rot läuft an der Schattengrenze am weitesten herum, Blau am wenigsten.
 const STREULICHT=(teil=>{
  const alt='reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );';
@@ -8,63 +8,6 @@ const STREULICHT=(teil=>{
  reflectedLight.directDiffuse+=directLight.color*max(vec3(0.),(dot(geometryNormal,directLight.direction)+weit)/((1.+weit)*(1.+weit)))*BRDF_Lambert(material.diffuseColor);`)
 })(T.ShaderChunk.lights_physical_pars_fragment);
 function hautlicht(s){s.fragmentShader=s.fragmentShader.replace('#include <lights_physical_pars_fragment>',STREULICHT)}
-// Gesichtshaut in Ruhekoordinaten: Poren, Flecken, Röte, Glanz und ein gemalter Bart.
-// `bart` ist ein GLSL-Ausdruck für seine Stärke, leer heißt ohne Bart. `farbe` und `deckung` gelten nur mit Bart.
-function gesichtshaut(s,bart='',farbe='vec3(.043,.024,.016)',deckung='.86+.13*comb+.09*mottle'){
- hautlicht(s);
- s.vertexShader='varying vec3 skinPoint;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n skinPoint=position;');
- s.fragmentShader=`
-  varying vec3 skinPoint;
-  float skinHash(vec2 q){
-    vec3 v=fract(q.xyx*vec3(.1031,.1030,.0973));
-    v+=dot(v,v.yzx+33.33);
-    return fract((v.x+v.y)*v.z);
-  }
-  float skinNoise(vec2 q){
-    vec2 p=floor(q),f=fract(q);
-    f=f*f*(3.-2.*f);
-    return mix(mix(skinHash(p),skinHash(p+vec2(1.,0.)),f.x),
-               mix(skinHash(p+vec2(0.,1.)),skinHash(p+1.),f.x),f.y);
-  }
-  `+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-  // Rest coordinates keep freckles and whiskers anchored during speech.
-  vec3 xy=skinPoint*1000.;
-  float u=abs(xy.x),down=-xy.y;
-  vec2 skinUV=vec2(xy.x*(1.46-.005*xy.z),down-.16*xy.z);
-  float footprint=length(fwidth(skinUV));
-  float detail=1.-smoothstep(.65,2.4,footprint);
-  float pore=(skinNoise(skinUV*1.14)-.5)*detail;
-  float cloud=skinNoise(skinUV*.115)-.5;
-  float mottle=skinNoise(skinUV*.43)-.5;
-  float cheek=1.-smoothstep(3.,31.,length(vec2(u-39.,down-29.)));
-  float nose=1.-smoothstep(4.,20.,length(vec2(xy.x,down-37.)));
-  float flush=(.72*cheek+nose)*smoothstep(38.,80.,xy.z);
-  float underEye=1.-smoothstep(1.,14.,length(vec2(.73*(u-34.),down-12.)));
-  float freckle=smoothstep(.316,.478,mottle+.16*cloud)*flush;
-  diffuseColor.rgb*=vec3(1.+.069*flush+.064*cloud,1.-.085*flush,1.-.075*flush-.029*cloud)
-     *(1.+.12*pore+.075*mottle+.06*cloud-.115*freckle)
-     *(1.-.079*underEye*smoothstep(42.,71.,xy.z));
-  float socketLight=1.-smoothstep(3.,16.,length(vec2(.67*(u-32.),down+1.)));
-  totalEmissiveRadiance+=vec3(.012,.006,.004)*socketLight*smoothstep(56.,74.,xy.z);
-  // Stirn, Nase und Lippen glänzen, Wangen und Bart sind matt.
-  float lippe=(1.-smoothstep(14.,25.,u))*(1.-smoothstep(5.,9.,abs(down-65.)))*smoothstep(66.,76.,xy.z);
-  float glanz=max(max(nose,.8*lippe),.75*(1.-smoothstep(12.,44.,length(vec2(u*.7,down+42.)))));
-  float beard=0.;
-  ${bart?`
-   float line=84.-.74*u+5.*sin(.149*u)+2.*sin(.215*xy.x)+cloud*6.;
-   float chin=smoothstep(line-4.,line+21.,down)*smoothstep(5.,40.,xy.z)
-       *max(smoothstep(68.,88.,down),smoothstep(16.,33.,u));
-   float lip=down-.31*u;
-   float whisker=smoothstep(46.,53.,lip)*(1.-smoothstep(55.,61.,lip))
-      *(1.-smoothstep(20.,32.,u))*smoothstep(59.,78.,xy.z)*(.71+.29*smoothstep(0.,4.,u));
-   beard=max(chin,whisker)*(${bart});
-   float comb=skinNoise(vec2((u+down*(.18-whisker))*.78,down*.19))-.5;
-   vec3 tint=${farbe}*(1.+.56*comb+.29*cloud);
-   diffuseColor.rgb=mix(diffuseColor.rgb,tint,beard*(${deckung}));
-  `:''}
-  `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-  roughnessFactor=mix(clamp(.70-.24*glanz-.3*pore+.12*mottle,.36,.9),.9,beard);`)
-}
 // Gewebe und Leder der eingelesenen Kleidung: zwei vorhandene Kacheln über die feste Schnittform gelegt.
 // Was in der Karte glatt und dunkel ist, gilt als Leder. Unten sammelt sich der Staub der Straße.
 function gewebe(s){

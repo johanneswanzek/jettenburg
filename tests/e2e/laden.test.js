@@ -433,6 +433,17 @@ test('Wiese: ein Feld, volle Dichte, bei niedriger Qualität ausgedünnt', async
   assert.deepEqual(protokoll.fehler, []);
 });
 
+test('Agnes bewegt beim Sprechen die Lippen und schließt danach den Mund', async () => {
+  const { page, protokoll } = spiel;
+  if (!(await spiel.zustand()).playing) await spiel.betreten();
+  await spiel.beginneGespraech(0);
+  await page.waitForFunction(() => jettenburg.mimik(0).auf > .12, null, { timeout: 90000 });
+  await page.evaluate(() => jettenburg.ueberspringe());
+  await page.waitForFunction(() => { const m = jettenburg.mimik(0); return m.auf < .02 && m.rund < .02 && m.presse < .02; }, null, { timeout: 90000 });
+  assert.equal(await page.evaluate(() => jettenburg.mimik(99)), null);
+  assert.deepEqual(protokoll.fehler, []);
+});
+
 test('Agnes verliert den Reflex beim Weggehen', async () => {
   const { page, protokoll } = spiel;
   // Ein früherer Test lässt die gemeinsame Seite pausiert zurück.

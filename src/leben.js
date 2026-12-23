@@ -216,7 +216,7 @@ const saetze=D.lines.map(([,text],id)=>{
  return parts.map((part,n)=>{
   const start=at;
   at+=(part.length+4)*D.durations[id]/total;
-  return {start,end:at,question:part.includes('?'),strong:part.includes('!'),
+  return {start,end:at,text:part,question:part.includes('?'),strong:part.includes('!'),
    open:/\?|hände|drei ellen|zeig|nimm|gib her/i.test(part),side:(id+n)%2}
  })
 });
@@ -254,7 +254,7 @@ function duty(o,t,dt){
  const ease=1-Math.exp(-dt*8),breath=sin(t*(1.71+.082*i)+i+.22*sin(.62*t));
  const follow=(key,target,rate=8)=>o[key]=T.MathUtils.lerp(o[key]??0,target,1-Math.exp(-rate*dt));
  const pulse=(time,peak,rise,release)=>smooth(clamp(1-Math.abs(time-peak)/(time<peak?rise:release),0,1));
- let stroke=0,spread=0,side=0,ask=0,accent=0,answer=0;
+ let stroke=0,spread=0,side=0,ask=0,accent=0,answer=0,laut=null;
  if(talking||listening){
   const elapsed=D.durations[activeLine]+.24+t-until;
   for(const part of saetze[activeLine]){
@@ -263,6 +263,7 @@ function duty(o,t,dt){
     answer=Math.max(answer,pulse(elapsed,part.end+.07,.19,.28)*(part.question?.65:1));
     continue
    }
+   if(elapsed>=part.start&&elapsed<part.end)laut=lautform(part.text,(elapsed-part.start)/span);
    const shape=pulse(elapsed,peak,Math.min(.66,span*.55),Math.min(1.37,span*.86));
    const echo=span>2.16?.65*pulse(elapsed,part.end-.38,.69,.65):0;
    const weight=Math.max(shape,echo)*(part.strong?1:part.open?.94:.8);
@@ -329,10 +330,14 @@ function duty(o,t,dt){
   follow('roll',.019*settle+(giver?1:-1)*.091*tilt+.016*breath));
  const shut=Math.pow(Math.max(0,cos(t*(1.36+i*.077)+i*1.67+.55*sin(.93*t+i)+.47*sin(.41*t))),407);
  const m=o.face.morphTargetInfluences,nahe=(k,ziel,rate)=>m[k]+=(1-Math.exp(-dt*rate))*(ziel-m[k]);
- m[MIM.lid]=shut+(1-shut)*(.05+.035*sin(t*2.82+i)+.06*stress);
+ m[MIM.lid]=shut+(1-shut)*(.035*sin(t*2.82+i)+.06*stress-.13);
  nahe(MIM.laecheln,engage?.2+.17*g+.06*breath-.1*tilt:.05,8);
- nahe(MIM.auf,talking?jaw:0,29);
- nahe(MIM.rund,talking?roundSound:0,17);
+ // Die Lautstärke öffnet den Mund, der Text formt ihn. Bei Stille bleibt er zu.
+ const spricht=talking?Math.min(1,jaw*3):0;
+ nahe(MIM.auf,talking?jaw*(laut?.45+.95*laut.auf-.4*laut.presse:1):0,26);
+ nahe(MIM.rund,talking?clamp(.5*roundSound+(laut?laut.rund*.6*spricht:0),0,1):0,17);
+ nahe(MIM.breit,laut?laut.breit*.45*spricht:0,17);
+ nahe(MIM.presse,laut?laut.presse*.7*spricht:0,24);
  nahe(MIM.brauen,clamp(.45*stress+.7*tilt+.12*g,0,1),9);
  
  tool.visible=w>.45;

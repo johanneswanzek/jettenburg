@@ -24,7 +24,7 @@ Die [Werkstatt](../werkstatt/README.md) beschreibt für jede Datei den Erzeuger.
 | `pflanzen.js` | `PFLANZEN` | Wiesen- und Beetpflanzen von Poly Haven, je Art mehrere Formen, die letzte ist die leichte fürs Handy |
 | `werkstuecke.js` | `WERKSTUECKE` | Werkstücke aus Blender mit eigenen PBR-Karten `werk_<key>_farbe`, `_normal` und `_orm` ([Bauanleitung](../werkstatt/blender/README.md)) |
 | `schneider.js` · `kleider6.js` | `KLEID` | Körper, Kleidung, Skelette, Bewegungsdaten |
-| `koepfe.js` · `hand.js` | `MH` · `HAND` | Kopf- und Handgeometrie nach MakeHuman |
+| `koepfe.js` · `hand.js` | `MH` · `HAND` | 13 Köpfe mit gemeinsamem Netz und acht Mimikwegen (`werkstatt/figuren`), Handgeometrie nach MakeHuman. `mimik.js` baut daraus Gesichter und Augen, `haare.js` Frisuren, Brauen und Bärte, `lautform.js` die Lippen zum Text. Ein neues Gesicht: `form.py`, `haut.py`, dann `KOPFFOLGE`, `IRIS` und `FRISUREN` |
 
 ## Regeln des Codes
 

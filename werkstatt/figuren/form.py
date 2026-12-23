@@ -143,6 +143,9 @@ def mimik(grund, targets):
     return aus
 
 
+ZUG = 1.5
+
+
 def forme(grund, targets, name):
     """Punkte des ganzen Grundmodells für eine Figur, in Metern: Ursprung zwischen den Augen, Augenabstand wie im Spiel."""
     geschlecht, alter, eigen = KOEPFE[name]
@@ -150,8 +153,9 @@ def forme(grund, targets, name):
         d = targets(f"caucasian-{geschlecht}-child").copy()
     else:
         d = targets(f"caucasian-{geschlecht}-young") * (1 - alter) + targets(f"caucasian-{geschlecht}-old") * alter
+    # Die Züge sind überzeichnet: Aus drei Metern Abstand gehen feine Unterschiede unter.
     for target, wert in eigen.items():
-        d = d + wert * targets(target)
+        d = d + wert * (1 if alter == "child" else ZUG) * targets(target)
     p = grund.punkte + d
     a0, _ = augen(grund, grund.punkte)
     a, _ = augen(grund, p)
