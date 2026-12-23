@@ -263,7 +263,7 @@ function baeckerhaube(head){
  piece(head,geo,mat,0,0,0).name='baeckerhaube'
 }
 // Setzt Gesicht, Augen und Haare auf den Kopfknoten. Das Gesicht trägt die Mimik in der Reihenfolge von MIM.
-function besetzeKopf(head,i,man,width,eyes){
+function besetzeKopf(head,i,eyes){
  const name=KOPFFOLGE[i],form=koepfe.form(name),stil=FRISUREN[name];
  const face=piece(head,koepfe.gesicht(form),hautstoff(name),0,0,0);
  face.userData.animated=true;
@@ -296,7 +296,7 @@ function besetzeKopf(head,i,man,width,eyes){
     weight*clamp(look.y/Math.max(.4,look.z)*10,-2.25,2.25)+.24*sin(2*t+i))
  };
  const hair=piece(head,frisur(form,stil),haarstoff(),0,0,0);hair.userData.animated=true;hair.castShadow=!small;
- const fein=piece(head,gesichtshaar(form,stil,form.mimik),haarstoff(true),0,0,0);
+ const fein=piece(head,gesichtshaar(form,stil,form.mimik),haarstoff(),0,0,0);
  fein.userData.animated=true;fein.castShadow=false;fein.morphTargetInfluences=face.morphTargetInfluences;face.userData.haar=fein;
  if(i===5){
   piece(head,stirnband(form,.056,.071,.012),stitched(i),0,0,0)

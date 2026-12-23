@@ -5,3 +5,4 @@ test-bilder/
 Thumbs.db
 .claude/settings.local.json
 .claude/worktrees/
+__pycache__/

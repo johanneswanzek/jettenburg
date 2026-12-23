@@ -30,3 +30,11 @@ test('unter den Figuren am Startplatz liegen Standflecken, und kein Shader schei
   await spiel.page.evaluate(() => new Promise(fertig => { let n = 3; const bild = () => n-- ? requestAnimationFrame(bild) : fertig(); bild(); }));
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
+
+test('unter dem Kopftuch liegt das Haar eng an, kein Knoten und kein Zopfkranz', async () => {
+  const leute = await spiel.page.evaluate(() => jettenburg.passanten());
+  const mitTuch = leute.filter(o => o.tuch);
+  assert.ok(mitTuch.length > 8, 'Frauen mit Kopftuch: ' + mitTuch.length);
+  assert.deepEqual(mitTuch.filter(o => o.frisur !== 'zurück'), []);
+  assert.ok(leute.some(o => !o.tuch && o.frisur === 'krone') && leute.some(o => o.frisur === 'zoepfe'), 'unbedeckte Frisuren sind verschieden');
+});

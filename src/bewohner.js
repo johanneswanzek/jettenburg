@@ -1,7 +1,7 @@
 'use strict';
 // Passanten, Kinder und Hühner ohne Sprechrolle, Ballspiel mit dem Spieler. Wichtige Namen: mehrLeben, belebeDorf, passantImWeg, ballAngebot, ballspielAus.
 // Separate Statisten. Die Gelenke bleiben außerhalb der Szene.
-const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,kinderInfo,ballAngebot,ballspielAus}=(()=>{
+const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,kinderInfo,ballAngebot,ballspielAus,passanten}=(()=>{
  const names=['Ursula Schmid','Jörg Karrer','Greta Haug','Lienhart Renz','Anna Sauter','Michel Beck','Barbara Küfer','Hans Binder','Ottilie Reiff','Ulrich Schütz','Margreth Kurz','Balthasar Maier','Katharina Bühler','Klaus Gerber','Verena Braun','Endres Dietrich','Dorothea Schlayer','Martin Weiß','Agatha Lutz','Dietrich Schmid','Klara Bader','Heinz Seiler','Ursula Bühler','Hans Vischer','Elsa Kraus','Wendel Braun','Regina Wolf','Caspar Koch','Lisbeth Lutz','Peter Haug','Gertrud Roth','Heinrich Wagner','Walpurga Ott','Matthias Kern'];
  const folk=[],palette=[0x693936,0x405450,0x865126,0x414868,0x657040,0x653f2d,0x315965];
  const linen=0xe0d3b5,hide=0x42291e,straw=0xb4894c;
@@ -27,7 +27,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
    haut.userData.stoff=()=>sprechend(hautstoff(name));augen.userData.stoff=()=>augenstoff({});
    fein.setAttribute('mundweg',fein.morphAttributes.position[MIM.auf]);fein.setAttribute('lidweg',fein.morphAttributes.position[MIM.lid]);
    const ferne=koepfe.fern(haut);ferne.userData.stoff=()=>new T.MeshStandardMaterial({map:tex('kopf_'+name+'_farbe'),roughness:.7});
-   fein.morphAttributes={};fein.userData.stoff=()=>sprechend(haarstoff(true));
+   fein.morphAttributes={};fein.userData.stoff=()=>sprechend(haarstoff());
    const band=stirnband(form,.056,.066,.012);band.userData.fabric=2;
    satz={grund,band,ferne,haut,augen,fein,iris:IRIS[name],ton:C().setRGB(...stil.farbe).multiplyScalar(1.25).getHex()}
   }
@@ -60,7 +60,8 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
   const b=o.body=joint(o.root,0,.88),h=o.head=joint(b,0,.739,.018);
   const piece=(...args)=>shape(o,...args);
   const hooded=dress&&!o.child&&i%8!==2,hat=!dress&&!o.child&&i%8!==5||o.child&&!dress&&i===3;
-  const reihe=GESICHTER[o.child?dress?'maedchen':'bub':dress?'frau':'mann'],k=kopfsatz([...reihe[o.child?Number(i>3):(i>>1)%reihe.length],...(hooded?['zurück']:[])],hat);
+  const reihe=GESICHTER[o.child?dress?'maedchen':'bub':dress?'frau':'mann'],[name,zweiter,teil,frei]=reihe[o.child?Number(i>3):(i>>1)%reihe.length],k=kopfsatz([name,zweiter,teil,hooded?'zurück':frei],hat);
+  o.tuch=hooded;o.frisur=hooded?'zurück':frei||FRISUREN[name].art;
   piece(h,k.haut,[0xffffff,0xfff6ee,0xf3e2d6,0xfff0e6,0xf8ece0][i%5],0,0,0,1,1,1,1);
   o.eye=piece(h,k.augen,[k.iris,0x6f4a30,0x6f8a98,k.iris][i%4],0,0,0,1,1,1,1);
   const haarton=[0xffffff,0xe6d2c4,0xfff1da,0xd8ccc4][(i>>2)%4];
@@ -666,6 +667,6 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
   }
   return result
  }
- return {ballAngebot,ballspielAus,kinderInfo,dorfStatistik:()=>folk.filter(o=>!o.child).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner,o.hof?[o.hof.x,o.hof.z]:null,o.flattern>.5]),stelleHuhn,mehrLeben:init,belebeDorf:animate,passantenName:name,passantImWeg:(x,z)=>folk.some(o=>!o.bird&&dist(o.x-x,o.z-z)<o.r+.23)}
+ return {ballAngebot,ballspielAus,kinderInfo,passanten:()=>folk.filter(o=>!o.bird).map(({name,frisur,tuch})=>({name,frisur,tuch})),dorfStatistik:()=>folk.filter(o=>!o.child).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner,o.hof?[o.hof.x,o.hof.z]:null,o.flattern>.5]),stelleHuhn,mehrLeben:init,belebeDorf:animate,passantenName:name,passantImWeg:(x,z)=>folk.some(o=>!o.bird&&dist(o.x-x,o.z-z)<o.r+.23)}
 })();
 

@@ -172,6 +172,8 @@ window.jettenburg={
   offeneStationen:()=>(errands[stage]||[]).filter(o=>!o.done).length,
   // Sehenswürdigkeiten mit Ort und Hindernis-Prüfung.
   orte:()=>landmarks.map(([name,,,x,z])=>({name,x,z,fest:intersects(x,z,.285)})),
+  // Passanten und Kinder mit Frisur und der Angabe, ob ein Kopftuch darüber liegt.
+  passanten:()=>passanten(),
   // Name und Ort der Bewohner.
   personen:()=>villagers.map(v=>({i:v.i,name:v.name,x:v.root.position.x,z:v.root.position.z})),
   // Mündungen, Zahl der gezeichneten Partikel und Werte des hintersten und vordersten, so wie das letzte Bild sie zeigt.

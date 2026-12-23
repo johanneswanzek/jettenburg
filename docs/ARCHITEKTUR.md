@@ -18,7 +18,7 @@ Die [Werkstatt](../werkstatt/README.md) beschreibt für jede Datei den Erzeuger.
 
 | Datei | Name | Inhalt |
 |---|---|---|
-| `dorf.js` | `D` | `people` (Bewohner mit Standorten), `lines` (Dialogzeilen als `[Sprecher, Text]`), `durations`, `talks` (Zwiegespräche), `tasks` (Auftragstexte), Kopfgeometrie |
+| `dorf.js` | `D` | `people` (Bewohner mit Standorten), `lines` (Dialogzeilen als `[Sprecher, Text]`), `durations`, `talks` (Zwiegespräche), `tasks` (Auftragstexte) |
 | `kataster.js` | `KAT` | Gebäudeumrisse, Wege, Bäume, Bachläufe aus OpenStreetMap (ODbL) |
 | `formen.js` | `MODELS` | Gegenstände und Laub von Poly Haven |
 | `pflanzen.js` | `PFLANZEN` | Wiesen- und Beetpflanzen von Poly Haven, je Art mehrere Formen, die letzte ist die leichte fürs Handy |

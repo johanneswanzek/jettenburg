@@ -43,8 +43,15 @@ const haarkarte=(()=>{
  const t=new T.DataTexture(daten,n,n);t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;
  t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;t.needsUpdate=true;return t
 })();
-// Glanzstreifen quer zum Haar: Der Halbvektor steht senkrecht auf der Strähne, wo sie leuchtet.
-function haarstoff(fein){
+// Glanzstreifen quer zum Haar: Der Halbvektor steht senkrecht auf der Strähne, wo sie leuchtet. Je Licht gerechnet, damit Schatten gelten.
+const HAARGLANZ=(teil=>{
+ const alt='reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );';
+ if(!teil.includes(alt))throw new Error('three.js: Zeile für den Glanz der Haare fehlt');
+ return 'vec3 faser;\n'+teil.replace(alt,alt+`
+ float quer=dot(faser,normalize(directLight.direction+geometryViewDir));
+ reflectedLight.directSpecular+=directLight.color*pow(max(0.,1.-quer*quer),42.)*saturate(dot(geometryNormal,directLight.direction)*1.3+.25)*(material.diffuseColor*.22+.004);`)
+})(T.ShaderChunk.lights_physical_pars_fragment);
+function haarstoff(){
  const m=new T.MeshStandardMaterial({map:haarkarte,vertexColors:true,side:T.DoubleSide,roughness:.62,alphaTest:.05,alphaToCoverage:true});
  m.customProgramCacheKey=()=>'haarstoff';
  m.onBeforeCompile=s=>{
@@ -55,15 +62,12 @@ function haarstoff(fein){
   #endif
   vStrich=normalMatrix*strichWelt;`);
   // Haar ist von beiden Seiten gleich hell, deshalb zählt die Seite der Karte nicht.
-  s.fragmentShader='varying vec3 vStrich;\n'+s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n normal=normalize(vNormal);').replace('#include <alphatest_fragment>',`
+  s.fragmentShader='varying vec3 vStrich;\n'+s.fragmentShader.replace('#include <lights_physical_pars_fragment>',HAARGLANZ).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+  normal=normalize(vNormal);faser=normalize(vStrich+normal*(sampledDiffuseColor.g-.4)*.5);`).replace('#include <alphatest_fragment>',`
   diffuseColor.a=clamp((diffuseColor.a-.42)/max(fwidth(diffuseColor.a),.02)+.5,0.,1.);
-  #include <alphatest_fragment>`).replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
-  #if NUM_DIR_LIGHTS > 0
-   vec3 faser=normalize(vStrich+normal*(sampledDiffuseColor.g-.4)*.5);
-   float quer=dot(faser,normalize(directionalLights[0].direction+geometryViewDir));
-   float glanz=pow(max(0.,1.-quer*quer),42.)*saturate(dot(normal,directionalLights[0].direction)*1.3+.25);
-   reflectedLight.directSpecular+=directLight.color*glanz*(diffuseColor.rgb*.75+.012);
-  #endif`)
+  #include <alphatest_fragment>`)
+   // three.js setzt die Deckung undurchsichtiger Stoffe sonst auf 1, und die Kante bliebe hart.
+   .replace('#include <opaque_fragment>',T.ShaderChunk.opaque_fragment.replace('diffuseColor.a = 1.0;',''))
  };
  return m
 }

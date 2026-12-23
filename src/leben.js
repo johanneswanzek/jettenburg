@@ -122,8 +122,8 @@ function resident(person,i){
  const [name,trade,color]=person,man=[1,2,4].includes(i),tunic=parseInt(color,16),skin=0xc2815b,sleeve=man?0xb5a284:0xe6d6b1,leather=0x472e20;
  const root=group(scene),body=group(root,0,.9),head=group(body,0,.735,.026),arms=[],legs=[];
  root.scale.setScalar([.975,1.03,1,.953,1.06,.96][i]);
- const width=[.99,1.05,1.01,1.02,1.03,1][i],eyes=[];
- const face=besetzeKopf(head,i,man,width,eyes);
+ const eyes=[];
+ const face=besetzeKopf(head,i,eyes);
  if(man){
   const filz=cloth.clone();filz.side=T.DoubleSide;filz.normalScale.set(.9,.9);filz.color=C(i===2?0x6b5138:i===4?0x7a5a35:tunic).multiplyScalar(i===1?2.2:3.6);
   const hut=piece(head,kopfputz(i===4?KREMPE:BARETT),filz,0,0,.002,i===1?1.09:1.03,1.03,1.05);hut.rotation.z=i===1?.07:-.04;
@@ -339,6 +339,7 @@ function duty(o,t,dt){
  nahe(MIM.breit,laut?laut.breit*.45*spricht:0,17);
  nahe(MIM.presse,laut?laut.presse*.7*spricht:0,24);
  nahe(MIM.brauen,clamp(.45*stress+.7*tilt+.12*g,0,1),9);
+ nahe(MIM.zorn,talking&&stroke>.9?.4*stroke:0,6);
  
  tool.visible=w>.45;
  tool.rotation.x=hammer?.16*beat:i===2?.29+.22*beat:.07*beat;
