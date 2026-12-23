@@ -10,7 +10,7 @@ const wurzel = path.resolve(__dirname, '../..'), lies = datei => fs.readFileSync
 const DINGE = vm.runInNewContext(lies('data/dinge.js') + ';DINGE');
 const quelle = lies('src/dinge.js');
 const { SZENEN, PLATTE, STAENDE, WIRTSMAHL, listen, PLAETZE, dingUmriss, spiegelLage } = vm.runInNewContext(
-  quelle.slice(quelle.indexOf('const PLATTE'), quelle.indexOf('// Stellen vor den Haustüren')) + quelle.slice(quelle.indexOf('// Umriss eines gedrehten'), quelle.indexOf('// Fläche eines Dings am Boden')) + ';({SZENEN,PLATTE,STAENDE,WIRTSMAHL,PLAETZE,dingUmriss,spiegelLage,listen:[AM_HAUS,AM_STALL,AN_DER_KIRCHE]})', { pi: Math.PI, cos: Math.cos, sin: Math.sin, DINGE });
+  quelle.slice(quelle.indexOf('const PLATTE'), quelle.indexOf('// Stellen vor den Haustüren und')) + quelle.slice(quelle.indexOf('// Umriss eines gedrehten'), quelle.indexOf('// Fläche eines Dings am Boden')) + ';({SZENEN,PLATTE,STAENDE,WIRTSMAHL,PLAETZE,dingUmriss,spiegelLage,listen:[AM_HAUS,AM_STALL,AN_DER_KIRCHE]})', { pi: Math.PI, cos: Math.cos, sin: Math.sin, DINGE });
 const bin = fs.readFileSync(path.join(wurzel, 'assets/modelle/dinge.bin'));
 const kopf = JSON.parse(bin.toString('utf8', 8, 8 + bin.readUInt32LE(4))), ab = 8 + bin.readUInt32LE(4);
 

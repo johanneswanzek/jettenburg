@@ -44,7 +44,7 @@ git rev-parse HEAD:data/dorf.js
 node werkstatt/offline.js ../Jettenburg.html
 ```
 
-Der Export folgt den Verweisen in `index.html`. Er bettet klassische Skripte, CSS und Schriften ein. `window.bundle` enthält Texturen und Audio unter ihren Dateinamen. Das entspricht dem Zugriff durch `file()` in `src/welt.js`. Die Quellen- und Lizenztexte stehen im HTML-Element `offline-lizenzen`. Die Datei lässt sich ohne lokalen Server öffnen. Der Export dauert wenige Sekunden. Die HTML-Datei bleibt außerhalb des Repos.
+Der Export folgt den Verweisen in `index.html` und den Importen in `src/`. Er bettet Skripte, CSS und Schriften ein, die Module als gewöhnliche Skripte in ihrer Reihenfolge. `window.bundle` enthält Texturen und Audio unter ihren Dateinamen. Das entspricht dem Zugriff durch `file()` in `src/welt.js`. Die Quellen- und Lizenztexte stehen im HTML-Element `offline-lizenzen`. Die Datei lässt sich ohne lokalen Server öffnen. Der Export dauert wenige Sekunden. Die HTML-Datei bleibt außerhalb des Repos.
 
 ## Prüfen
 

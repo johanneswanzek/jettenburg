@@ -13,10 +13,10 @@ npm run test:all     # beides
 Die Dauer der Browser-Tests ist am 22.12.2026 im CI gemessen (Stand #298: 34 bis 37 Minuten Testzeit), je nach Rechner schwankt sie bis zum Doppelten. Wie im CI lassen sie sich auch lokal aufteilen, etwa wenn ein Aufruf höchstens 10 Minuten dauern darf:
 
 ```bash
-node --test --test-concurrency=1 --test-timeout=600000 --test-shard=1/5 "tests/e2e/*.test.js"   # danach 2/5 bis 5/5
+node tools/e2e-teil.js 1/5   # danach 2/5 bis 5/5
 ```
 
-Der Schalter steht vor dem Dateimuster. Dahinter liest Node ihn nicht mehr, `npm run test:e2e -- --test-shard=1/5` lässt deshalb alles laufen.
+Das Skript verteilt ganze Dateien so, dass alle Teile ähnlich lange dauern. Grundlage ist die Tabelle `DAUER` darin.
 
 Die schnellen Tests brauchen nur Node 22. Git-Tests laufen mit einer leeren Konfigurationsdatei aus `tests/unit/git-umgebung.js`, das CI führt `npm test` zusätzlich unter Windows aus, mit Node 22 und mit Node 24. Ob `tools/agent.js` dort geordnet abbricht (richtiger Exitcode, eine Meldung, kein Absturz), zeigt der kurze Aufruf:
 
@@ -48,12 +48,15 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Entscheidungen über git | `tests/unit/agent-git.test.js` | Eintrag als Commit auf neuem Zweig gegen ein lokales Repo, Arbeitsbaum und Index bleiben unberührt |
 | Werkzeug gegen nachgestelltes GitHub | `tests/unit/agent.test.js` | `tools/agent.js` als Kindprozess: Lauf-Sperre (gleichzeitige Läufe, verwaist, Pause), mehrere Prüfer (je PR einer, Planung nur einmal), mehrere Umsetzer (gleichzeitiger Start, Obergrenze, Nacharbeit, Übernahme), Merge-Regeln in allen Zweigen (auch Änderungen zwischen Prüfung und Merge), Berichte als Kommentare, Entscheidungen mit Wiederholung, `paket neu`, Lagebild, geordneter Abbruch (Exitcode, eine Meldung, danach keine Anfrage mehr), Schutz der Umleitung `JETTENBURG_API` |
 | Laden und Bedienung | `tests/e2e/laden.test.js` | Fehlerfreier Start, jede Datei wird geladen und keine liegt ungenutzt herum, Pause, Karte, Auftragsbuch, Fotomodus, Ton, Baumkronen, Wiesenblumen |
+| Importe | `tests/unit/importe.test.js` | `tools/importe.js` zieht fehlende Importe nach und meldet Tippfehler, Überflüssiges und Zuweisungen an fremde Namen |
+| Shader | `tests/e2e/shader.test.js` | Jeder Eingriff in einen Shader von three.js trifft, alle Shader übersetzen, in voller und sparsamer Fassung |
 | Menge vor dem Start | `tests/e2e/ladebudget.test.js` | Harte Grenze für alle Dateien, die bis zum Startknopf laden, in voller und sparsamer Fassung |
 | Erreichbarkeit | `tests/e2e/erreichbar.test.js` | Jedes Ziel und jede Figur ist zu Fuß erreichbar, niemand steht in einem Hindernis |
 | Zeigersperre | `tests/e2e/zeigersperre.test.js` | Mit echter Zeigersperre: Ihr Verlust pausiert, „Weitergehen“ sperrt neu, selbst pausieren gibt sie frei |
 | Stimmen hinter Wänden | `tests/e2e/stimme.test.js` | Fremdes Zwiegespräch klingt hinter der Kirchenecke leise und dumpf, eigenes Gespräch bleibt klar |
 | Volle und sparsame Fassung | `tests/e2e/fassung.test.js` | Mit acht gemeldeten Kernen baut das Spiel die volle Fassung, mit vier die sparsame. `kerne` und `vorab` wirken zusammen. Was ein Teil des Dorfs je Fassung zeigt, prüft seine Datei in `tests/e2e/fassung/` |
 | Nahbild im Gespräch | `tests/e2e/nahbild.test.js`, `tests/e2e/nahbild-ersatz.test.js` | Hintergrundunschärfe: Schnitt, Ausklang, Abbruch, reduzierte Bewegung. Ohne Wirkung im freien Gang, im Ersatz mit 48° und in der sparsamen Fassung |
+| Ansprechen im Unterbau | `tests/e2e/ansprechen.test.js` | Finden und Ansprechen einer Person geschehen im selben Aufruf, dazwischen vergeht kein Bild |
 | Bedienung am Handy | `tests/e2e/handy.test.js` | Mit echten Berührungen: betreten, Steuerkreis, Wischen, Ansprechen, Pass zu den Kindern. Im Hoch- und Querformat ragt keine Anzeige aus dem Bild oder überdeckt den Steuerkreis. Kantenglättung, Ton trotz Stummschalter, Schließen-Knopf im Querformat |
 | Aufträge | `tests/e2e/auftraege.test.js` | Stimmige Auftragstabellen. Kompletter Durchlauf aller Stufen bis zum Abschluss |
 | Hollbach am Abend | `tests/e2e/bach.test.js` | Das Wasser bleibt im Abendlicht kühl, das Moos auf den Steinen zeigt kein Raster aus Zweierpaaren von Bildpunkten |
@@ -69,7 +72,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 
 ## Neue Tests schreiben
 
-- **Reine Logik** kommt als Unit-Test nach `tests/unit/`. Dafür Logik so schneiden, dass sie ohne Renderer und DOM läuft. Vorbild: `tools/agent-logik.js`. Im Spiel zeigt `src/spielstand.js`, wie ein klassisches Skript zugleich als Modul für den Test dient (letzte Zeile).
+- **Reine Logik** kommt als Unit-Test nach `tests/unit/`. Dafür Logik so schneiden, dass sie ohne Renderer und DOM läuft. Vorbild: `tools/agent-logik.js`. Reine Rechenmodule wie `src/spielstand.js` lädt der Test mit `require`. Importiert das Modul andere, führt `fuehreAus()` aus `tools/module.js` es allein aus (Beispiel `tests/unit/rauch.test.js`).
 - **Spielverhalten** kommt als Browser-Test nach `tests/e2e/`. Zugriff auf das Spiel nur über die Hilfen in `tests/e2e/harness.js` und über `window.jettenburg`:
 
 ```js
@@ -131,7 +134,7 @@ Bei sichtbaren Änderungen gehört ein Vorher-Nachher-Paar in den PR. Bilder wer
 
 ## CI
 
-`.github/workflows/ci.yml` startet bei jedem Pull Request und bei jedem Push auf `main` nebeneinander den Job **Tests** mit den schnellen Prüfungen und fünf Jobs **Browser-Tests (1/5)** bis **(5/5)**. `--test-shard` verteilt ganze Testdateien reihum nach Namen, eine neue Datei verschiebt also die Aufteilung. Braucht ein Teil über 15 Minuten, wird neu aufgeteilt: Matrix, Jobname und Schalter in `ci.yml`, dazu `ciPruefungen` in `tools/agent.config.json`. Ein statischer Test vergleicht beide.
+`.github/workflows/ci.yml` startet bei jedem Pull Request und bei jedem Push auf `main` nebeneinander den Job **Tests** mit den schnellen Prüfungen und fünf Jobs **Browser-Tests (1/5)** bis **(5/5)**. `tools/e2e-teil.js` verteilt ganze Testdateien nach gemessener Dauer. Eine neue Datei gilt als mittel lang, bis ihr Wert in `DAUER` steht. Brauchen die Teile über 20 Minuten, kommt ein Teil dazu: Matrix, Jobname und Aufruf in `ci.yml`, dazu `ciPruefungen` in `tools/agent.config.json`. Ein statischer Test vergleicht beide.
 
 Die schnellen Prüfungen laufen immer. Die Browser-Tests entfallen nur in einem Pull Request, der ausschließlich Markdown ändert. Auf `main` läuft immer nur ein CI-Lauf, und er läuft zu Ende. Kommen inzwischen mehrere Merges dazu, prüft GitHub danach nur den neuesten Stand, die übersprungenen Commits bleiben ohne Prüfung. Der Stand des neuesten geprüften Commits steht für den ganzen Zweig. Wird er rot, kommen alle Commits seit dem letzten grünen Stand in Frage. Einträge in den Entscheidungen (Zweige `…/log-…`) werden erst auf `main` geprüft.
 

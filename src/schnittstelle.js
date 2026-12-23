@@ -2,6 +2,29 @@
 // Testschnittstelle: der einzige Weg, auf dem Browser-Tests und tools/schnappschuss.js ins Spiel greifen.
 // Jede Funktion ist ein dünner Durchgriff. Die Namen des Spiels werden erst beim Aufruf gelesen, nie beim Laden.
 // Rückgaben sind einfache Daten. Das Spiel selbst ruft nichts hiervon auf.
+import './reihenspiel.js';
+import {cameraFocus,endFilm,film} from './regie.js';
+import {GRENZEN,inDerWelt,trifftRechteck} from './kollision.js';
+import {$,H,T,V,cam,cos,dist,gableGeo,intersects,laubSchatten,leaf,leaves,obstacles,onRoad,pi,renderer,scene,setzeStimmung,sin,sky,small,sonneRichtung,stimmungName,strahlenKraft,sun,tueren,umgebungMitHimmel} from './welt.js';
+import {rauch} from './rauch.js';
+import {assets,kronen} from './details.js';
+import {standflecken} from './figurstoff.js';
+import {anschlaege,duty,nachschlaege,villagers} from './leben.js';
+import {ao,cull,framebuffer,nachbearbeitet,post,qualityLevel,rangeObjects,screenCam,screenScene} from './licht.js';
+import {landmarks} from './ort.js';
+import {bachsteine,kiesel,laufwasser,schwalbenBeginn,schwalbenSchrecks,wasserGlanz} from './alltag.js';
+import {belebt} from './schritte.js';
+import {belebeDorf,dorfStatistik,gaeste,kinderInfo,passantImWeg,stelleHuhn} from './bewohner.js';
+import {STUFEN,folgeErreicht} from './auftragsdaten.js';
+import {chapter,chapters,errands,finale,questPeople} from './auftrag.js';
+import {wiesenhalme} from './wiese.js';
+import {brotLage} from './brotstand.js';
+import {STAND_SCHLUESSEL} from './spielstand.js';
+import {activeLine,adapt,anfang,bankToene,direct,factor,hush,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,tracks,use,visit} from './spiel.js';
+import {bauteile,inHauswand} from './siedlung.js';
+import {REIHEN_AB,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
+import {angebote,aufgabeVon,laufende,stufeVon} from './reihenlauf.js';
+import {GEGENSTUECK,dingHindernisse,dinge,dingeAusgelassen,dingeStand} from './dinge.js';
 window.jettenburg={
   // Die Antworten, die gerade zur Wahl stehen, oder null.
   antworten:()=>$('wahl')?[...$('wahl').children].map(b=>b.textContent.replace(/^\d+\s+·\s+/,'')):null,
@@ -45,7 +68,7 @@ window.jettenburg={
   // Wie oft die Bank geknarrt hat.
   bankTon:()=>bankToene,
   // Rechnet das Treiben der Statisten um `s` Sekunden weiter, in kleinen Schritten, ohne Bilder und ohne Warten.
-  belebe:s=>{for(let k=0;k<s*20;k++){sceneTime+=.05;belebeDorf(sceneTime,.05)}},
+  belebe:s=>{for(let k=0;k<s*20;k++){setzeSpiel.sceneTime(sceneTime+(.05));belebeDorf(sceneTime,.05)}},
   // Wie die Aktionstaste.
   benutze:()=>use(),
   // Springt zur Sehenswürdigkeit `i`.
@@ -161,6 +184,13 @@ window.jettenburg={
     for(const o of [ziel,weiss,vorn.geometry,hinten.geometry])o.dispose();
     return werte;
   },
+  // Ecken aller verputzten Wände, davon solche mit einer Oberkante unter der Wand oder mehr als 15 m darüber. `giebel`: Die Giebelform ist als schräge Oberkante gekennzeichnet.
+  laufspuren:()=>{let waende=0,tiefer=0;
+    for(const m of bauteile)if(m.material.customProgramCacheKey()==='siedlung_putz'){
+      const p=m.geometry.attributes.position,o=m.geometry.attributes.oben;
+      for(let i=0;i<p.count;i++){waende++;if(o.getX(i)<p.getY(i)-.001||o.getX(i)>p.getY(i)+15)tiefer++}
+    }
+    return {waende,tiefer,giebel:[...gableGeo.attributes.giebelform.array].every(w=>w===1)}},
   // Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
   laufwasser:()=>{
     if(!laufwasser)return null;
@@ -193,7 +223,7 @@ window.jettenburg={
     return {quellen:quellen.map(({id,x,y,z})=>({id,x,y,z})),partikel:anzahl,
       proben:anzahl?[reihe[0],reihe[anzahl-1]].map(({quelle,alter,x,y,z,radius,alpha,abstand})=>({id:quelle.id,alter,x,y,z,radius,alpha,abstand})):[]}},
   // Wie `belebe`, samt Spieluhr und Bewohnern: `s` Sekunden ganze Spielzeit in Schritten von .05 s, ohne Bilder.
-  rechne:s=>{for(let k=0;k<s*20;k++){t+=.05;sceneTime+=.05;for(const o of villagers)duty(o,t,.05);belebeDorf(sceneTime,.05)}},
+  rechne:s=>{for(let k=0;k<s*20;k++){setzeSpiel.t(t+(.05));setzeSpiel.sceneTime(sceneTime+(.05));for(const o of villagers)duty(o,t,.05);belebeDorf(sceneTime,.05)}},
   // Stand der Questreihen: der gespeicherte Lauf, offene Angebote, laufende Aufträge mit Buchtext und die offenen Orte.
   reihen:()=>({lauf:structuredClone(reihenlauf),angebote:stage<REIHEN_AB?[]:angebote(reihenlauf),laufende:laufende(reihenlauf).map(id=>({id,stufe:stufeVon(reihenlauf,id),aufgabe:aufgabeVon(reihenlauf,id)})),
     ziel:reihenZiel()?.name??null,orte:reihenOrte().map(({id,k,name,action,root:{position:p},prop})=>({id,k,name,aktion:action,x:p.x,z:p.z,sichtbar:prop?prop.visible:null}))}),
@@ -244,7 +274,7 @@ window.jettenburg={
         let tief=Infinity;for(const i of new Set(mesh.geometry.index.array))if(mesh.geometry.attributes.position.getY(i)<.3)tief=Math.min(tief,mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld).y-H(x,z));return tief};
       return {name:o.name,stand:hoehe(0,0),gang:Array.from({length:8},(_,k)=>hoehe(1,k/8))}})}},
   // Lässt `s` Sekunden Spielzeit verstreichen.
-  spule:s=>{t+=s},
+  spule:s=>{setzeSpiel.t(t+(s))},
   // Schlüssel des Spielstands im Speicher.
   standSchluessel:()=>STAND_SCHLUESSEL,
   // Weltangaben zum Prüfen des Spielstands. Ein Verweis für Aufrufe in der Seite, keine einfachen Daten.
@@ -295,6 +325,17 @@ window.jettenburg={
   versetze:o=>{for(const k of ['x','z','yaw','pitch'])if(o[k]!==undefined)player[k]=o[k]},
   // Wählt im Gespräch die Antwort mit der Nummer `n`, ab 0.
   waehle:n=>waehle(n),
+  // Lage aller Wasserstücke mit Sonnenglanz. `liest`: Der übersetzte Shader benutzt die Richtung der Sonne.
+  // Eine Uniform, die er nicht benutzt, wirft der Übersetzer weg.
+  wasserglanz:()=>{
+    const orte=[],m4=new T.Matrix4();
+    scene.traverse(m=>{
+      if(!m.isInstancedMesh||m.material!==wasserGlanz)return;
+      for(let i=0;i<m.count;i++){m.getMatrixAt(i,m4);orte.push([m4.elements[12],m4.elements[14]])}
+    });
+    renderer.compile(scene,cam);
+    return {orte,liest:'sonneRichtung' in renderer.properties.get(wasserGlanz).currentProgram.getUniforms().map};
+  },
   // Ob der Keil sitzt, dazu die gezählten Anschläge und Nachschläge an Lenes Webstuhl.
   webstuhl:()=>({fest:folgeErreicht(stage,'webstuhl-fest'),anschlaege,nachschlaege}),
   // Lässt die laufende Einstellung bis `sek` weiterlaufen und liest die freie Hand der ersten Person am gezeichneten Skelett:

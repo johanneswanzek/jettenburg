@@ -1,5 +1,18 @@
 'use strict';
 // Dorfplan, Wasser, Wirtshaus, Waschtag, Handwerk, Schwalben. Wichtige Namen: plot, waterAt, wirtschaft.
+import {einzelbau} from './siedlung.js';
+import {$,C,H,T,V,animated,bark,beam,block,boards,box,cam,clamp,cos,dist,draw,frame,here,himmelKarte,himmelVersatz,intersects,iron,laubstoff,metal,onRoad,pi,pick,plain,plane,pole,rand,range,roads,scene,seed,setzeWelt,sin,small,sonneRichtung,spiegelToenung,stone,tau,tickUniform,wood} from './welt.js';
+import {greenery,obj,pflanze,werkstueck} from './details.js';
+import {linen,villagers} from './leben.js';
+import {ashlar,clay,oak,painting,quarry,walnut,windowGarden} from './ort.js';
+import {flugpose,schwarmGroesse,turmNummer} from './schwalbenflug.js';
+import {TUCH,leinenhoehe,tuchanlage,tuchform} from './waeschetuch.js';
+import {ABSCHLUSS} from './auftragsdaten.js';
+import {errands} from './auftrag.js';
+import {still} from './regie.js';
+import {amZiel,direction,player,sceneTime,stage,target} from './spiel.js';
+import {gaeste} from './bewohner.js';
+import {angebotOrte,reihenOrte} from './reihenspiel.js';
 let ganzeKarte=false;
 $('zoomPlan').onclick=()=>{ganzeKarte=!ganzeKarte;plot()};
 function plot(){
@@ -182,7 +195,7 @@ function waschtag(){
 }
 // Low, woven hurdles, staked plants, wood piles and apple crates on the courtyard edges.
 function handwerk(){
- region='detail';
+ setzeWelt.region('detail');
  for(let [x,z,a,len] of [[-53.91,-15.86,.19,4.81],[-46.87,-28.48,-.17,5.3],[-37.62,-29.89,-.29,4.61],[-57.52,-.527,.31,5.6],[-36.8,13.22,1.28,5.12],[-43.62,29.52,-.32,6.17],[-26.3,59.86,1.61,4.34],[9.81,31.12,1,5.86],[33.74,35.04,-.23,4.18],[-13.52,-43.27,.39,4.18],[135.31,66.65,.55,4.51],[-103.7,87.6,-.61,4.18]]){
   if(intersects(x,z,1.3)||onRoad(x,z,1.2))continue;
   here(x,H(x,z),z,a,()=>{
@@ -197,13 +210,13 @@ function handwerk(){
    }
    // Die gemeinsame Zufallsfolge läuft so weit wie mit den früheren Karten, sonst verschiebt sich das ganze Dorf.
    for(let i=-len*.44;i<len*.46;i+=.3)for(let k=0;k<2;k++){for(let j=0;j<10;j++)rand();if(rand()<.4)for(let j=0;j<11;j++)rand()}
-   const alt=seed;seed=Math.round(x*971+z*577)>>>0;
+   const alt=seed;setzeWelt.seed(Math.round(x*971+z*577)>>>0);
    for(let i=-len*.46;i<len*.47;i+=small?.22:.155)for(let k of small?[-.29,0,.29]:[-.4,-.14,.13,.4]){
     // Am Handy tragen die Beete mehr Blüten, Pflanzen mit großen Blättern stehen dort nur in der Mitte, damit sie weniger durch das Geflecht stoßen.
     const art=!small?pick(['ringelblume','ringelblume','ringelblume','ampfer','immergruen','nessel','klee','farn']):k?pick(['ringelblume','ringelblume','ringelblume','klee','nessel']):pick(['ringelblume','nessel','ampfer','farn']);
     pflanze(art,i+range(-.06,.06),.13,k+range(-.05,.05),{ringelblume:4.3,ampfer:6,immergruen:2.6,nessel:4.4,klee:9,farn:1.7}[art]*range(.8,1.2)*(small?1.15:1),rand()*tau,0xffffff,range(-.14,.14))
    }
-   seed=alt
+   setzeWelt.seed(alt)
   })
  }
  for(let [x,z,a] of [[-49,-13.75,.181],[-46.66,-25.72,.473],[-52,-19.53,.39],[-31.1,-23.67,-.23],[-36.8,-1.99,.64],[-15.17,-32.62,.29],[-25.51,55.55,.116],[51.57,32.16,.64],[143.95,51.58,.53],[156.31,48.69,.2]]){
@@ -217,7 +230,7 @@ function handwerk(){
    }
   })
  }
- region='core'
+ setzeWelt.region('core')
 }
 const earthBed=new T.MeshStandardMaterial({map:stone.map,roughness:.97});
 // Beginn des letzten Schrecks in `sceneTime`. Gezählt wird nur für die Tests.
@@ -411,9 +424,9 @@ function brunnenwasser(x,oben,pegel){
  fliesse(0);animated.push(fliesse);laufwasser={strahl,spiegel,mitte,wellen}
 }
 function auen(){
- let saved=seed;seed=328;
+ let saved=seed;setzeWelt.seed(328);
  const bushes=laubstoff('0.048');
- region='trim';
+ setzeWelt.region('trim');
  for(let i=0;i<450;i++){
   const x=range(-198,-93),z=range(83,122),r=waterAt(x,z)[2];
   if(r<1.27||r>5&&rand()<.81||onRoad(x,z,.35))continue;
@@ -433,5 +446,8 @@ function auen(){
   if(waterAt(x,z)[2]<3||onRoad(x,z,2.4)||intersects(x,z,2.9))continue;
   greenery(x,z,range(5,12))
  }
- region='core';seed=saved
+ setzeWelt.region('core');setzeWelt.seed(saved)
 }
+// Andere Module ändern diese Werte nur hierüber, eine importierte Bindung lässt sich nicht beschreiben.
+const setzeAlltag={schwalbenBeginn:w=>schwalbenBeginn=w};
+export {alltag,auen,bachsteine,gaststube,handwerk,kiesel,laufwasser,plot,schwalben,schwalbenBeginn,schwalbenSchreck,schwalbenSchrecks,setzeAlltag,waschtag,wasserGlanz,waterAt,wirtschaft};

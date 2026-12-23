@@ -1,5 +1,5 @@
 'use strict';
-// Lichtstimmungen: dieselbe Datei läuft im Browser als klassisches Skript. Der Standard darf nicht unbemerkt wandern.
+// Lichtstimmungen: dasselbe Modul läuft im Browser. Der Standard darf nicht unbemerkt wandern.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { STIMMUNGEN, LUFTWERTE, STANDARD_STIMMUNG, stimmungAus, stimmungGenannt } = require('../../src/lichtstimmung.js');

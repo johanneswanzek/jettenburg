@@ -64,4 +64,4 @@ function flugpose(i,zeit,beginn,{klein=false,ruhig=false}={}){
  const tempo=Math.hypot(b.x-a.x,b.z-a.z)/(2*h),neigung=FLUG_KURVENLAGE*Math.atan(tempo*(kurs/h)/9.81);
  return {x:p.x,y:p.y,z:p.z,richtung,neigung:Math.max(-Math.PI/3,Math.min(Math.PI/3,neigung)),schlag}
 }
-if(typeof module==='object')module.exports={FLUG_TURM,schwarmGroesse,turmNummer,flugpose};
+export {FLUG_TURM,flugpose,schwarmGroesse,turmNummer};

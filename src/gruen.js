@@ -1,8 +1,13 @@
 'use strict';
 // Baumkronen. Wichtige Namen: begruenen.
+import './wiese.js';
+import {C,H,T,batches,cos,draw,intersects,laubstoff,leaf,maskCtx,onRoad,pick,rand,range,region,seed,setzeWelt,sin,small,tau} from './welt.js';
+import {assets,pflanze} from './details.js';
+import {hausTest} from './siedlung.js';
+import {waterAt} from './alltag.js';
 function begruenen(){
  const saved=seed,oldRegion=region;
- seed=335171;
+ setzeWelt.seed(335171);
  // Give each tree its own late summer tint. Preserve the existing branch lighting.
  const trunks=[];
  for(const batch of batches.values()){
@@ -17,7 +22,7 @@ function begruenen(){
    const e=matrix.elements;trunks.push([e[12],e[14]])
   }
  }
- region='meadow';
+ setzeWelt.region('meadow');
  const pixels=maskCtx.getImageData(0,0,2048,2048).data;
  function road(x,z){
   return pixels[4*(Math.floor((z+220)*2048/600)*2048+Math.floor((x+300)*2048/600))]
@@ -37,7 +42,7 @@ function begruenen(){
  }
  // Jeder Stamm würfelt sein Gebüsch aus dem eigenen Ort, jede Wiesenstelle aus ihrer Nummer. Ein neuer Baum verschiebt so sonst nichts.
  for(const [x,z] of trunks){
-  seed=(Math.imul(Math.round(x*100),73856093)^Math.imul(Math.round(z*100),19349663))>>>0;
+  setzeWelt.seed((Math.imul(Math.round(x*100),73856093)^Math.imul(Math.round(z*100),19349663))>>>0);
   for(let n=0;n<(small?2:4);n++){
    const a=rand()*tau,d=range(.69,2.1);
    thicket(x+sin(a)*d,z+cos(a)*d,range(.48,1.14))
@@ -45,7 +50,7 @@ function begruenen(){
  }
  for(let j=0;j<(small?1250:2080);j++){
   // Gut gemischt, denn aufeinanderfolgende Startwerte gäben bei rand() Muster.
-  let s=Math.imul(j+1,0x9E3779B1);s=Math.imul(s^s>>>16,0x85ebca6b);seed=(s^s>>>13)>>>0;
+  let s=Math.imul(j+1,0x9E3779B1);s=Math.imul(s^s>>>16,0x85ebca6b);setzeWelt.seed((s^s>>>13)>>>0);
   const valley=j%4===0;
   let x=valley?range(-158,-79):range(-73,33),z=valley?range(64,124):range(-56,60);
   if(!open(x,z,.12))continue;
@@ -59,5 +64,6 @@ function begruenen(){
    pflanze(type,u,H(u,v),v,mal*range(.75,1.25),rand()*tau,pick([0xfff6df,0xf0edd0,0xffffff,0xe6f3df]),range(-.12,.12))
   }
  }
- region=oldRegion;seed=saved
+ setzeWelt.region(oldRegion);setzeWelt.seed(saved)
 }
+export {begruenen};

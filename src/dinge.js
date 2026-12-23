@@ -3,6 +3,17 @@
 // Der Platz jedes Dings steht vor dem Start fest (Kollision, Bodenschatten, Wiese). Formen und Karten kommen erst mit dem Betreten des Dorfs, wer länger im Menü bleibt, bekommt sie nach 300 Bildern.
 // Eine Zeile einer Szene: [Ding, u, v, Drehung, Inhalt]. u läuft an der Wand entlang, v ist der Abstand der Rückseite von der Wand.
 // Der Inhalt steht in den Maßen des Dings auf seiner Platte: [Ding, x, z, Drehung, Höhe über der Platte].
+import {H,T,V,batches,clamp,cos,dist,draw,file,flush,frame,frameAt,loader,obstacles,pi,region,roads,scene,setzeWelt,sin,small,sun,tueren,up,verkleinere,wagenplaetze} from './welt.js';
+import {assets,dunkleBoden} from './details.js';
+import {errands} from './auftrag.js';
+import {footprints,landmarks} from './ort.js';
+import {besuche} from './tagwerk.js';
+import {anfang,maleStandbild,playing,started} from './spiel.js';
+import {inDerWelt,trifft,trifftRechteck} from './kollision.js';
+import {einzelbau,hausTest} from './siedlung.js';
+import {waterAt} from './alltag.js';
+import {sperreWiese} from './wiese.js';
+import {prevOrigin} from './licht.js';
 const PLATTE={holztisch:.757,vorratsbank:.513,sitzbank:.457,stammbank:.434,bienenstand:.498,trockengestell:1.71,truhe:.462,weinfass:.85,arbeitstisch:.795,melkschemel:.278,karren:.68,brettstapel:.425};
 const MAHLZEIT=[['teller',-.45,.16],['loeffel',-.27,.17,.3],['brotlaib',-.5,-.14,.4],['bierkrug',-.12,.2,2.2],['steinkrug',.08,-.12,.8],['schale',.4,.12],['holzbecher',.62,.16],['apfel',.31,-.17,1],['apfel',.38,-.11,3],['kaese',.62,-.16,.5]];
 const SZENEN={
@@ -76,9 +87,8 @@ const HUEHNERHOEFE=[[-18.55,-6.4,2.8],[-41.58,-5.24,2.8],[-12.7,-6.8,1.3],[-43.1
 const WIRTSTISCHE=[[146.09,53.01],[151.64,49.12],[141.95,54.32]];
 const WIRTSMAHL=[['teller',-.85,.1],['loeffel',-.7,.04,-.2],['brotlaib',-.35,-.1,.6],['bierkrug',-.95,-.2,1],['teller',.86,-.08],['bierkrug',.98,.2,2.6],['kaese',.42,-.01,.4],['holzbecher',.8,.29]];
 
-// Stellen vor den Haustüren, simpleDoor() und arch() tragen sie ein. Dort bleibt der Weg frei.
-const tueren=[],wagenplaetze=[],dinge=[],dingHindernisse=[],dingeAusgelassen=[],WANDABSTAND=.13;
-function merkeTuer(x,w){const p=V(x,0,.9).applyMatrix4(frame);tueren.push([p.x,p.z,w/2+.3])}
+// Stellen vor den Haustüren und Wagenplätze stehen in welt.js: Sonst zöge der Import dieses Modul vor welt.js.
+const dinge=[],dingHindernisse=[],dingeAusgelassen=[],WANDABSTAND=.13;
 // Umriss eines gedrehten Dings im Rahmen der Szene.
 function dingUmriss(name,a){
  const [x0,x1,z0,z1]=DINGE[name].m,c=cos(a),s=sin(a),X=[],Z=[];
@@ -260,7 +270,7 @@ function ersetzeAlte(formen){
  }
 }
 let dingeStand='wartet';
-// Holt Formen und Karten beim Betreten des Dorfs, und stellt alles auf einmal auf. Bricht das Netz weg, folgen drei weitere Versuche.
+// Holt Formen und Karten beim Betreten des Dorfs oder nach 300 Bildern im Menü und stellt alles auf einmal auf. Bricht das Netz weg, folgen drei weitere Versuche.
 async function ladeDinge(){
  if(dingeStand!=='wartet')return;
  dingeStand='lädt';
@@ -279,10 +289,10 @@ async function ladeDinge(){
    const alt=region,rahmen=frame;
    for(const {ding,lage} of dinge){
     // Kleinkram wirft am Handy keinen eigenen Schatten.
-    region=small&&DINGE[ding].sicht<36?'meadow':'dinge';frame=lage;
+    setzeWelt.region(small&&DINGE[ding].sicht<36?'meadow':'dinge');setzeWelt.frame(lage);
     draw(formen[ding],dingStoff,0xffffff,0,0,0,1,1,1)
    }
-   region=alt;frame=rahmen;flush();ersetzeAlte(formen);
+   setzeWelt.region(alt);setzeWelt.frame(rahmen);flush();ersetzeAlte(formen);
    prevOrigin.set(1e6,0,0);sun.shadow.needsUpdate=true;dingeStand='da';if(started&&!playing)maleStandbild();return
   }catch(fehler){console.warn('Dorfdinge: '+fehler.message);if(versuch<3)await new Promise(r=>setTimeout(r,2000*2**versuch))}
  }
@@ -290,3 +300,4 @@ async function ladeDinge(){
  for(const f of [...dingHindernisse,...wagenplaetze]){const i=obstacles.indexOf(f);if(i>=0)obstacles.splice(i,1)}
  dingeStand='fehlt'
 }
+export {GEGENSTUECK,dingHindernisse,dinge,dingeAusgelassen,dingeStand,ladeDinge,stelleDinge};

@@ -55,4 +55,4 @@ function leseStand(text,welt,umzuege=STAND_UMZUEGE){
  const player=standDing(o)&&standZahl(o.x,x0,x1)&&standZahl(o.z,z0,z1)&&standZahl(o.yaw,-1e6,1e6)&&standZahl(o.pitch,-1.5,1.5)?{x:o.x,z:o.z,yaw:o.yaw,pitch:o.pitch}:null;
  return {fortschritt:{stage:p.stage,done,player,...(p.mausfund===true?{mausfund:true}:{}),...(p.abend===true?{abend:true}:{}),...(standDing(p.reihen)?{reihen:p.reihen}:{})},einstellungen,fremd:false}
 }
-if(typeof module==='object')module.exports={STAND_SCHLUESSEL,STAND_UMZUEGE,packeStand,migriereStand,leseStand};
+export {STAND_SCHLUESSEL,STAND_UMZUEGE,leseStand,migriereStand,packeStand};

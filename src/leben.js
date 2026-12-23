@@ -1,5 +1,18 @@
 'use strict';
 // Die sechs sprechenden Bewohner und ihr Tagesablauf. Wichtige Namen: resident, duty, villagers.
+import {besetzeKopf} from './mimik.js';
+import './reihen.js';
+import {$,C,H,T,V,canvas,clamp,cos,cube,dist,orb,pi,scene,sin,tau,tex} from './welt.js';
+import {BARETT,KREMPE,hautlicht,kopfputz} from './figurstoff.js';
+import {webtakt} from './webtakt.js';
+import {belebt} from './schritte.js';
+import {folgeErreicht} from './auftragsdaten.js';
+import {arbeitsgeraet,beiseite,wartezeit,weg} from './tagwerk.js';
+import {activeLine,anglePan,direct,effect,jaw,player,playing,roundSound,stage,until,webklang} from './spiel.js';
+import {gegenueber} from './reihenspiel.js';
+import {film,still} from './regie.js';
+import {wegweisung} from './wegweisung.js';
+import {landmarks} from './ort.js';
 const villagers=[],headShape=new T.BufferGeometry();
 const facePos=D.heads.map(x=>x*.000103);
 headShape.setAttribute('position',new T.Float32BufferAttribute(facePos,3));headShape.setIndex(D.faces);headShape.computeVertexNormals();
@@ -453,3 +466,4 @@ function duty(o,t,dt){
  }
  o.phase=phase;o.round=Math.floor(clock/92);o.walking=walking;o.meeting=meeting;o.distance=dist(player.x-x,player.z-z)
 }
+export {anschlaege,cloth,duty,garment,group,handShape,hide,joinTrim,leatherMat,linen,nachschlaege,piece,resident,stitched,villagers,wool,woolN};

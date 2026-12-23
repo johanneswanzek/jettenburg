@@ -9,4 +9,4 @@ function webtakt(vorher,jetzt){
  const ueber=p=>weite>0&&weite<periode&&Math.floor((jetzt-p)/periode)>Math.floor((vorher-p)/periode);
  return {streichen:ueber(oben-.99),anschlag:ueber(oben)}
 }
-if(typeof module==='object')module.exports={webtakt};
+export {webtakt};

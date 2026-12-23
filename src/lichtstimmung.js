@@ -69,4 +69,4 @@ function stimmungGenannt(suche) {
   return typeof wert === 'string' && Object.prototype.hasOwnProperty.call(STIMMUNGEN, wert) ? wert : null;
 }
 
-if (typeof module === 'object') module.exports = { STIMMUNGEN, LUFTWERTE, STANDARD_STIMMUNG, stimmungAus, stimmungGenannt };
+export {LUFTWERTE,STANDARD_STIMMUNG,STIMMUNGEN,stimmungAus,stimmungGenannt};
