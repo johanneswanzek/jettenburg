@@ -114,6 +114,7 @@ Ein Auftrag mit bekannten Gegenständen ist ein neuer Eintrag in `AUFTRAEGE` (`t
 
 - **Aufträge** benutzen `erhalte(id,n)`, `gibAb(id,n)` und `besitzt(id,n)` aus `inventar.js`. Nehmen geht ganz oder gar nicht und liefert, ob es gelang. Keine der drei sichert oder meldet, das macht der Auftrag einmal am Ende seines Schritts. In `AUFTRAEGE` genügen `gibt`, `nimmt` und `jeStation`.
 - **Hände:** `bewegeHaende()` läuft in der Schleife nach der Gesprächskamera. Die Faust ist die feine Hand aus `griffe.js`, `HALTUNG` nennt Lage und Neigung je Gegenstand. Im Gespräch und im Fotomodus sind die Hände verborgen, am Wirtstisch sinken sie ab.
+- **Laden:** Netze (`data/ausruestung.json`), Karten und Bildtafel holt `ladeAusruestung()` erst beim Betreten, nichts davon hält den Startknopf auf. Bis dahin ist `AUSRUESTUNG` `null`, die Tasche zeigt leere Fächer und Fundstücke sind noch nicht da. Scheitert das Laden, versucht es der nächste Klick auf „Weitergehen“ erneut.
 - **Laterne:** Ein weiteres Licht ändert alle Shader. `stelleKerze()` lässt sie zuerst übersetzen (`compileAsync`) und schaltet das Licht erst danach ein.
 - **Fundstücke** liegen auf Fass, Kiste oder Hackklotz. `fundstellen()` ruft kein `rand()` auf. Der Schlüssel in `FUNDORTE` steht im Spielstand und darf sich nicht ändern.
 - **Neuer Gegenstand:** Anleitung in `werkstatt/blender/README.md`, Abschnitt „Ausrüstung und Habe“.

@@ -9,6 +9,8 @@ let spiel;
 before(async () => { spiel = await oeffneSpiel({ breite: 640, hoehe: 480 }); });
 after(async () => { await spiel?.schliessen(); });
 
+// Netze und Bilder der Gegenstände laden erst nach dem Betreten.
+const geladen = () => spiel.page.waitForFunction(() => jettenburg.funde().every(f => f.sichtbar !== null), null, { timeout: 90000 });
 const tasche = () => spiel.page.evaluate(() => jettenburg.tasche());
 const haende = () => spiel.page.evaluate(() => jettenburg.haende());
 const inFach = id => `#tasche [data-ding="${id}"]`;
@@ -27,7 +29,10 @@ async function hebeAuf(schluessel, seite = spiel.page) {
 }
 
 test('ein neuer Rundgang beginnt mit Kittel und Schuhen, alle Fundstücke liegen auf', async () => {
-  await spiel.betreten();
+  const dateien = () => spiel.page.evaluate(() => performance.getEntriesByType('resource').filter(r => /\/ausruestung(_|\.json)/.test(r.name)).length);
+  assert.equal(await dateien(), 0, 'nichts davon lädt vor dem Startknopf');
+  await spiel.betreten(); await geladen();
+  assert.equal(await dateien(), 5);
   const { dinge, an, funde, tempo } = await tasche();
   assert.deepEqual({ dinge, an, funde, tempo }, { dinge: { kittel: 1, bundschuhe: 1 }, an: { leib: 'kittel', fuss: 'bundschuhe' }, funde: [], tempo: 1 });
   assert.equal(await haende(), null, 'ohne Ausrüstung keine Hände im Bild');
@@ -114,7 +119,7 @@ test('Gespräch und Fotomodus zeigen keine Hände', async () => {
 test('nach dem Neuladen ist alles noch da, und der Auftrag nimmt seinen Gegenstand', async () => {
   const vorher = await tasche();
   await spiel.neuLaden();
-  await spiel.betreten();
+  await spiel.betreten(); await geladen();
   assert.deepEqual({ ...await tasche(), tempo: 1 }, { ...vorher, tempo: 1 });
   await spiel.page.waitForFunction(() => jettenburg.haende()?.rechts === 'spiess');
   await spiel.spieleBis(3);
@@ -140,7 +145,7 @@ test('ein Spielstand ohne Tasche bekommt, was seine Aufträge gegeben haben', as
   const alt = JSON.stringify({ v: 1, settings: {}, progress: { stage: 9, done: [false, false, false], player: { x: -36, z: -14, yaw: 0, pitch: 0 } } });
   await page.evaluate(text => window.addEventListener('pagehide', () => localStorage.setItem(jettenburg.standSchluessel(), text)), alt);
   await spiel.neuLaden();
-  await spiel.betreten();
+  await spiel.betreten(); await geladen();
   assert.deepEqual((await tasche()).dinge, { kittel: 1, bundschuhe: 1, fladen: 1, leinen: 1, minzkrug: 1 });
   assert.ok((await page.evaluate(() => jettenburg.funde())).every(f => f.sichtbar), 'die Fundstücke liegen wieder im Dorf');
   assert.deepEqual(spiel.protokoll.fehler, []);
@@ -161,7 +166,7 @@ test('am Handy per Tipp: öffnen, anlegen, schließen, und die Faust bleibt im H
   spiel = await oeffneSpiel({ mobil: true, breite: 390, hoehe: 844 });
   const { page } = spiel;
   await page.tap('#start');
-  await page.waitForFunction(() => jettenburg.zustand().playing);
+  await page.waitForFunction(() => jettenburg.zustand().playing); await geladen();
   await hebeAuf('beil');
   await page.waitForFunction(() => jettenburg.haende()?.rechts === 'beil');
   await page.tap('#beutel');

@@ -50,7 +50,7 @@ const FUNDORTE={
  beil:{ding:'beil',x:2,z:13,auf:'klotz',dreh:.9,kipp:1.92,hoehe:.135},
  umhang:{ding:'umhang',x:-3,z:-13,auf:'kiste',dreh:.5},
  spiess:{ding:'spiess',x:20.5,z:25,dreh:.4,kipp:.07,hoehe:1.02},
- hut:{ding:'strohhut',x:-37.5,z:55.5,auf:'fass',dreh:.3,hoehe:.02},
+ hut:{ding:'strohhut',x:-37.5,z:55.5,auf:'fass',dreh:.3,hoehe:.03},
  messer:{ding:'bauernwehr',x:-104,z:89,auf:'kiste',dreh:-.4,roll:Math.PI/2,hoehe:.012},
  laterne:{ding:'laterne',x:149,z:67,auf:'kiste',dreh:.7,hoehe:.307},
  aepfelWest:{ding:'apfel',menge:3,x:-70,z:16.5,auf:'kiste'},

@@ -411,6 +411,8 @@ async function anstossHinweis(ki, gelesen) {
   return wahl.length ? '„Jettenburg · Claude-Umsetzung“ einmal anstoßen (frei: ' + wahl.map(w => '#' + w.vorgang).join(', ') + ').' : '„Jettenburg · Claude-Umsetzung“ nicht anstoßen (kein Platz oder keine passende Arbeit).';
 }
 
+// Rolle für lauf puls und lauf ende ohne --rolle: Gehört die Marke zu diesem Lauf, gilt ihre Rolle auch nach langer Stille.
+const rolleDerMarke = () => { const marke = liesMarke(); return marke && marke.lauf === meinLauf(true) && marke.rolle || 'leitung'; };
 async function laufPuls() {
   const marke = liesMarke();
   if (opt.auto) {
@@ -428,7 +430,7 @@ async function laufPuls() {
     try { await puls(marke.ki, marke.lauf, marke.rolle || 'leitung'); } catch (fehler) { if (fehler instanceof Abbruch) throw fehler; if (fehler.verloren) warne(fehler.message); }
     return;
   }
-  const ki = ich(), r = rolle() || 'leitung', pause = await pauseIssue();
+  const ki = ich(), r = rolle() || rolleDerMarke(), pause = await pauseIssue();
   if (pause) ende(4, 'PAUSE: Issue #' + pause + ' trägt das Label pause. Arbeit sichern (commit, push), nichts mergen, Lauf beenden (lauf ende).');
   await puls(ki, meinLauf(true), r).catch(fehler => { if (fehler instanceof Abbruch) throw fehler; ende(fehler.verloren ? 3 : 1, fehler.message); });
   starteWache();
@@ -483,7 +485,7 @@ async function leitungsPuls(ki, lauf, r, gilt) {
 }
 
 async function laufEnde() {
-  const ki = ich(), r = rolle() || 'leitung', { pruefung: geprueft_, geurteilt } = r === 'leitung' ? liesMarke() || {} : {};
+  const ki = ich(), r = rolle() || rolleDerMarke(), { pruefung: geprueft_, geurteilt } = r === 'leitung' ? liesMarke() || {} : {};
   await nacheinander(meinLauf(true), () => laufEndeJetzt(ki, r));
   if (r !== 'leitung' || ki !== konfig.pruefer) return;
   const lage = await still(sammleLage);
@@ -540,8 +542,11 @@ async function wartetSeit(pr, laeufe) {
   return Math.max(0, Date.now() - Math.max(Date.parse(angemeldet), L.sichtbarSeit(laeufe, konfig.ciPruefungen, commit.commit.committer.date))) / 3600000;
 }
 const fremderPr = pr => pr.user.login !== konfig.eigentuemer || pr.head.repo?.full_name !== konfig.repo;
-// Das alte Logbuch auf main (bis 22.12.2026, seither schreibt notiz Kommentare). null: nicht lesbar.
-const liesLogbuch = () => still(async () => Buffer.from((await api('GET', R + '/contents/KOMMUNIKATION.md?ref=' + konfig.hauptzweig)).content, 'base64').toString('utf8'));
+// Das alte Logbuch auf main (bis 22.12.2026, seither schreibt notiz Kommentare). null: nicht lesbar, '': es gibt keines.
+const liesLogbuch = () => still(async () => {
+  try { return Buffer.from((await api('GET', R + '/contents/KOMMUNIKATION.md?ref=' + konfig.hauptzweig)).content, 'base64').toString('utf8'); }
+  catch (fehler) { if (fehler.status === 404) return ''; throw fehler; }
+});
 
 // Alles, was jemand geschrieben hat: Kommentare an Issues und PRs, Zeilenkommentare und Reviews an den offenen und den zuletzt geänderten
 // geschlossenen PRs. Was sich nicht lesen lässt oder an der Seitengrenze endet, bevor es einen Tag zurückreicht, steht in luecken.
@@ -583,13 +588,17 @@ async function sammleLage() {
   let ausfall = null;
   try { await alle(R + '/issues?state=open', 10, offene); } catch (fehler) { ausfall = fehler.status ? 'HTTP ' + fehler.status : fehler.message.split('\n')[0].slice(0, 200); }
   const { beitraege, luecken: beitragsLuecken, offeneLuecke } = await sammleBeitraege(offene, ausfall);
-  const gespraech = L.gespraeche(beitraege, eigner), ohne = { kiHatGeantwortet: false, eigentuemerWartet: false, fremd: null };
+  const gespraech = L.gespraeche(beitraege, eigner, konfig.automaten), ohne = { kiHatGeantwortet: false, eigentuemerWartet: false, fremd: null, automat: 0 };
 
   const lage = { jetzt, pause: [], status: {}, main: { ci: 'keine' }, prs: [], issues: [], nachfragen: [], extern: [], zieleAlterTage: null, standort: {}, logbuch: [], beitragsLuecken, offeneLuecke };
   // Was je PR nötig ist, wird gleichzeitig geladen.
   const zuPr = new Map(await Promise.all(offene.filter(e => e.pull_request).map(async e => {
-    const pr = await api('GET', R + '/pulls/' + e.number), laeufe = await checkRuns(pr.head.sha);
-    return [e.number, { pr, laeufe, wartet: await wartetSeit(pr, laeufe), dateien: fremderPr(pr) ? [] : await still(() => alle(R + '/pulls/' + e.number + '/files')) || [] }];
+    // Fällt ein einzelner PR aus, fehlt nur er. Die Lücke steht in der Zeile „Unvollständig“, und bis er wieder lesbar ist, wird
+    // nichts vergeben: Ohne ihn sähe sein Paket verwaist aus und bekäme einen zweiten PR.
+    return [e.number, await still(async () => {
+      const pr = await api('GET', R + '/pulls/' + e.number), laeufe = await checkRuns(pr.head.sha);
+      return { pr, laeufe, wartet: await wartetSeit(pr, laeufe), dateien: fremderPr(pr) ? [] : await still(() => alle(R + '/pulls/' + e.number + '/files')) || [] };
+    })];
   })));
   for (const e of offene) {
     const labels = e.labels.map(l => l.name), g = gespraech.get(e.number) || ohne;
@@ -597,6 +606,15 @@ async function sammleLage() {
     if (labels.includes('ki-status')) continue;
     const basis = { nummer: e.number, titel: e.title, labels, extern: e.user.login !== eigner, alterStunden: seit(e.created_at), bewegtStunden: seit(e.updated_at) };
     if (g.fremd) basis.fremdKommentar = g.fremd;
+    if (g.automat) basis.automat = g.automat;
+    if (e.pull_request && !zuPr.get(e.number)) {
+      beitragsLuecken.push('PR #' + e.number + ' nicht lesbar');
+      (lage.prLuecken ||= []).push(e.number);
+      lage.umsetzerLuecke = true;
+      // Was der Eigentümer dort schrieb, ist gelesen und darf nicht mit dem PR verschwinden.
+      if (g.eigentuemerWartet) lage.nachfragen.push({ nummer: e.number, titel: e.title, labels, extern: basis.extern, geschlossen: false, wartetAufAntwort: true });
+      continue;
+    }
     if (e.pull_request) {
       const { pr, laeufe, wartet, dateien } = zuPr.get(e.number), rot = laeufe.filter(c => konfig.ciPruefungen.includes(c.name) && c.completed_at).map(c => c.completed_at).sort().pop();
       basis.extern = fremderPr(pr);
@@ -638,6 +656,9 @@ async function sammleLage() {
   for (const [nummer, g] of [...gespraech].filter(([n, g]) => !offen.has(n) && g.eigentuemerWartet && jetzt - g.eigentuemer < 30 * 86400000).slice(0, 5)) {
     const e = await still(() => api('GET', R + '/issues/' + nummer));
     if (!e || e.labels.some(l => l.name === 'ki-status')) continue;
+    // Eine Antwort kann älter sein als das gelesene Fenster der jüngsten Kommentare. Deshalb zählt hier der ganze Vorgang.
+    const ganz = await still(() => alle(R + '/issues/' + nummer + '/comments', 10));
+    if (ganz && ganz.some(k => k.user.login === eigner && L.istAntwort(k.body) && Date.parse(k.created_at) > g.eigentuemer)) continue;
     const labels = e.labels.map(l => l.name), geschlossen = e.state !== 'open';
     if (!geschlossen && labels.includes('pause')) lage.pause.push({ nummer, titel: e.title });
     lage.nachfragen.push({ nummer, titel: e.title, labels, extern: !geschlossen && e.user.login !== eigner, geschlossen, wartetAufAntwort: true });
@@ -674,12 +695,16 @@ async function sammleLage() {
   const stand = ziele?.[0] ? Date.parse(ziele[0].commit.committer.date) / 1000 : Number(git('log', '-1', '--format=%ct', '--', 'docs/ZIELE.md'));
   if (stand) lage.zieleAlterTage = (jetzt / 1000 - stand) / 86400;
   // Berichte stehen als Kommentare an Issues und PRs. Ältere Einträge kommen aus dem alten Logbuch auf main.
-  const logbuch = [...L.berichte(beitraege, eigner), await liesLogbuch() || ''].join('\n');
+  const alt = await liesLogbuch();
+  const logbuch = [...L.berichte(beitraege, eigner), alt || ''].join('\n');
   lage.logbuch = logbuch.split('\n').filter(z => z.startsWith('### ')).slice(0, 5).map(z => z.slice(4));
   // Für die Leitung: Standortbestimmung und Betriebsbild. Scheitert ein Aufruf, fehlt das Feld.
+  // Lässt sich die Kommentarliste nicht lesen, ist die letzte Standortbestimmung unbekannt und nicht überfällig.
+  const blind = alt === null || beitragsLuecken.some(l => /^(Kommentare|Logbuch) nicht lesbar/.test(l));
+  if (blind) lage.standort = null;
   lage.laeufe24h = {};
   for (const [ki, { name }] of Object.entries(konfig.kis)) {
-    lage.standort[ki] = L.standortAlter(logbuch, name, jetzt);
+    if (!blind) lage.standort[ki] = L.standortAlter(logbuch, name, jetzt);
     lage.laeufe24h[ki] = L.eintraegeSeit(logbuch, name, jetzt, 24);
   }
   // Gemergte PRs der letzten sieben Tage über die Suche: Die Liste geschlossener PRs füllen die Logbuch-PRs schon nach einem Tag.
@@ -709,8 +734,8 @@ async function lagebild(ki, r) {
   if (ki === konfig.pruefer) { const wahl = L.startbar(lage, ki, konfig); zeile('Startbar', wahl.length ? [wahl.length + ' weitere Umsetzer: ' + wahl.map(w => '#' + w.vorgang).join(', ')] : []); }
   if (lage.beitragsLuecken.length) zeile('Unvollständig', [lage.beitragsLuecken.join(', ') + '. ' + (lage.offeneLuecke ? 'Vorgänge und ' : '') + 'Nachrichten können fehlen']);
   zeile('main', ['CI ' + lage.main.ci]);
-  zeile('Eigentümer', [...lage.issues, ...lage.prs, ...lage.nachfragen].filter(e => e.wartetAufAntwort).map(e => kurz(e) + (e.geschlossen ? '  ← Nachfrage in geschlossenem Vorgang' : e.extern ? '  ← Kommentar des Eigentümers in fremdem Vorgang' : '  ← wartet auf Antwort')));
-  zeile('Meine PRs', lage.prs.filter(p => p.ki === ki).map(p => kurz(p) + '  CI ' + p.ci + ', seit ' + L.stunden(p.reviewSeitStunden) + (p.mergebar === 'dirty' ? ', KONFLIKT mit main' : '')));
+  zeile('Eigentümer', [...(lage.beitragsLuecken.length ? ['UNVOLLSTÄNDIG, Nachrichten können fehlen. Vor jedem Merge das Lagebild neu holen'] : []), ...[...lage.issues, ...lage.prs, ...lage.nachfragen].filter(e => e.wartetAufAntwort).map(e => kurz(e) + (e.geschlossen ? '  ← Nachfrage in geschlossenem Vorgang' : e.extern ? '  ← Kommentar des Eigentümers in fremdem Vorgang' : '  ← wartet auf Antwort'))]);
+  zeile('Meine PRs', lage.prs.filter(p => p.ki === ki).map(p => kurz(p) + '  CI ' + p.ci + ', seit ' + L.stunden(p.reviewSeitStunden) + (p.mergebar === 'dirty' ? ', KONFLIKT mit main' : '') + (p.automat ? ', automatische Durchsicht: ' + p.automat + ' Beiträge lesen' : '')));
   zeile('PRs ' + name(du), lage.prs.filter(p => p.ki === du).map(p => kurz(p) + '  CI ' + p.ci + ', seit ' + L.stunden(p.reviewSeitStunden)));
   zeile('In Arbeit', lage.issues.filter(i => i.labels.includes('in-arbeit')).map(kurz));
   zeile('Bereit', lage.issues.filter(i => i.labels.includes('bereit') && !i.labels.includes('in-arbeit')).sort((a, b) => L.prio(a.labels) - L.prio(b.labels) || a.nummer - b.nummer).map(i => kurz(i) + (i.luecken?.length ? '  ← unvollständig' : '')));

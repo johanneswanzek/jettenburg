@@ -26,7 +26,7 @@ test('Wurzelverzeichnis enthält nur vorgesehene Einträge', () => {
 });
 
 test('Ordner enthalten nur ihre Dateitypen', () => {
-  const regeln = { src: /\.(js|css)$/, data: /\.js$/, 'assets/textures': /\.webp$/, 'assets/audio': /\.mp3$/, 'assets/fonts': /\.(woff2|txt)$/, 'assets/vorschau': /\.jpg$/, vendor: /\.(js|txt)$/ };
+  const regeln = { src: /\.(js|css)$/, data: /\.js(on)?$/, 'assets/textures': /\.webp$/, 'assets/audio': /\.mp3$/, 'assets/fonts': /\.(woff2|txt)$/, 'assets/vorschau': /\.jpg$/, vendor: /\.(js|txt)$/ };
   for (const [ordner, muster] of Object.entries(regeln)) {
     const fremd = liste(ordner).filter(name => !muster.test(name));
     assert.deepEqual(fremd, [], ordner + ' enthält unerwartete Dateien');
@@ -48,6 +48,7 @@ test('index.html lädt nur vorhandene Dateien in tragfähiger Reihenfolge', () =
   for (const daten of ['data/dorf.js', 'data/kataster.js']) assert.ok(platz(daten) < platz('src/welt.js'), daten + ' vor welt.js');
   assert.ok(platz('src/lichtstimmung.js') < platz('src/welt.js'), 'lichtstimmung.js vor welt.js');
   assert.ok(platz('src/welt.js') < platz('src/details.js'), 'welt.js vor den übrigen Modulen');
+  assert.ok(platz('src/kollision.js') >= 0 && platz('src/kollision.js') < platz('src/siedlung.js'), 'kollision.js vor siedlung.js');
   assert.ok(platz('src/rauch.js') >= 0 && platz('src/rauch.js') < platz('src/details.js'), 'rauch.js vor details.js');
   assert.ok(platz('data/werkstuecke.js') >= 0 && platz('data/werkstuecke.js') < platz('src/details.js'), 'werkstuecke.js vor details.js');
   // Jede Datei aus src/ und data/ muss eingebunden sein, sonst ist sie toter Code oder wurde vergessen.
@@ -86,7 +87,7 @@ test('Fensterbau: Baustein vor den Nutzern, alte Zufallsfolge, Karte der Kastenb
 
 test('Jede Datendatei hat einen dokumentierten Erzeuger in der Werkstatt', () => {
   const zeilen = lies('werkstatt/README.md').split('\n');
-  for (const datei of liste('data').filter(name => name.endsWith('.js'))) {
+  for (const datei of liste('data').filter(name => /\.js(on)?$/.test(name))) {
     const zeile = zeilen.find(z => z.startsWith('| `data/' + datei + '` |'));
     assert.ok(zeile, 'Bauanleitung fehlt für ' + datei);
     const skript = /python (werkstatt\/[\w/]+\.py) /.exec(zeile)?.[1];

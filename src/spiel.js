@@ -269,7 +269,6 @@ function hud(){
  const o=target(),{angle,d}=direction(),r=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/pi)%8+8)%8];
  if($('mission').dataset.stage!==String(stage)){
   $('mission').dataset.stage=stage;ladeAuftragsstimme();
-  $('mission').classList.toggle('followup',stage>=3);
   $('log').firstChild.nodeValue='✧  '+(stage===finale?'Auftragsbuch':chapter(stage)[1])+' ';
  }
  $('goal').textContent=questGoal(stage);$('where').textContent=waypoint();$('pointer').textContent=stage===finale?'':r+'  '+o.name+'  ·  '+Math.round(d)+' m';
@@ -364,8 +363,26 @@ function hinsetzen(){clearInput();handle('abstuetzen');sitz={weg:0,auf:false,geh
 function aufstehen(){if(sitz&&!sitz.auf){sitz.auf=true;handle('abstuetzen')}}
 function sitzen(dt){
  sitz.weg=clamp(sitz.weg+(still.matches?1:dt/(sitz.auf?.3:.45))*(sitz.auf?-1:1),0,1);
- if(sitz.weg===1&&!sitz.gehoert){sitz.gehoert=true;bankToene++;stosseKopf(-.12,-.05);vibriere(14);effect('Holz',$('ambient').value*.003)}
+ if(sitz.weg===1&&!sitz.gehoert){sitz.gehoert=true;bankToene++;stosseKopf(-.12,-.05);vibriere(14);effect('Holz',$('ambient').value*.003);wirdAbend()}
  if(sitz.auf&&sitz.weg===0)sitz=null
+}
+// Nach dem letzten Auftrag wird es Abend, sobald der Platz am Wirtstisch eingenommen ist: kurz dunkel, dann steht die Sonne tief.
+// Gilt nur, wenn das Licht der Geschichte folgt. q ist die Dunkelheit des Bildes, geduld die Wartezeit auf das Himmelsbild.
+function wirdAbend(){
+ if(stage!==finale||feierabend)return;
+ feierabend=true;
+ if(lichtZiel()===stimmungName)return;
+ if(!himmelBilder[lichtZiel()])stelleHimmel(lichtZiel());
+ blende={q:0,auf:false,geduld:4}
+}
+function blendet(dt){
+ if(!blende)return;
+ if(!blende.auf){
+  blende.q=Math.min(1,blende.q+dt/1.3);
+  if(blende.q===1){stelleLicht();sun.shadow.needsUpdate=true;blende.auf=true;hint('Es wird Abend im Dorf',5)}
+ }else if(himmelBilder[stimmungName]||(blende.geduld-=dt)<0)blende.q=Math.max(0,blende.q-dt/2.4);
+ $('abenddunkel').style.opacity=blende.q;
+ if(blende.auf&&blende.q===0)blende=null
 }
 // Kamera beim Gehen: geglättete Bodenhöhe, Federn für Stöße und Neigung. gestossen sperrt den nächsten Anstoß für einen Augenblick.
 const gangbild={boden:null,hoch:neueFeder(),nicken:neueFeder(),rollen:neueFeder(),gestossen:0,schwung:0};
@@ -456,6 +473,7 @@ $('start').onclick=()=>{
  if(first&&standVeraltet()){ladeStand();resize()}
  if(first){liesStand();if(fremderStand)return frageNeustart()}
  if(first)tipps();
+ ladeAusruestung();
  // A resumed village announces nothing anew. The mission line already names the goal.
  play();if(first){if(!fortgesetzt)questNotice(0);nextTalk=t+4.5}
 };
@@ -493,7 +511,9 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>keys[e.code]=false);
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)lockRequested=false;else if(!suppressLock&&!lockRequested)pause()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+// Zurück im Tab oder nach dem Speichern in einem anderen: Das schon offene Pausenmenü erfährt sofort von einem neueren Stand.
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else if(!playing)liesStand()});
+window.addEventListener('storage',()=>{if(!playing)liesStand()});
 window.addEventListener('blur',clearInput);
 function turn(x,y,k){if(direct||film)return;k*=blicktempo();player.yaw+=x*k;player.pitch=clamp(player.pitch-y*k,-1.34,1.33)}
 document.addEventListener('mousemove',e=>{if(playing&&document.pointerLockElement)turn(e.movementX,e.movementY,.00225)});
@@ -509,7 +529,8 @@ function release(e){
  if(e.pointerId===drag)drag=null
 }
 for(let evt of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(evt,release);
-window.addEventListener('resize',()=>{resize();if(!started)home()});
+// In der Pause ruht die Schleife. Ohne ein eigenes Bild bliebe die Zeichenfläche nach dem Drehen des Handys schwarz.
+window.addEventListener('resize',()=>{resize();if(!started)home();else if(!playing)paint()});
 function loop(now){
  const raw=last?(now-last)*.001:.016,dt=Math.min(.072,raw);last=now;
  liesGamepad(dt);
@@ -519,7 +540,7 @@ function loop(now){
   if(direct&&activeLine>=0)wartezeit[D.lines[activeLine][0]>>1]+=dt;
   articulation(dt);for(let o of villagers)duty(o,started?t:sceneTime,dt);belebeDorf(sceneTime,dt);
   for(let fn of animated)fn(sceneTime);
-  if(playing){move(dt);dialogue();shoot();bewegeHaende(dt);bewegeHandlung(dt);hud();pruefeVorgemerkt();miniKarte();volume();if(t>=merkenAb)sichern()}
+  if(playing){move(dt);blendet(dt);dialogue();shoot();bewegeHaende(dt);bewegeHandlung(dt);hud();pruefeVorgemerkt();miniKarte();volume();if(t>=merkenAb)sichern()}
   else if(!started){waermeHandlungenVor();cam.rotation.y+=sin(sceneTime*.43)*dt*.004}
   paint()
  }
@@ -533,7 +554,8 @@ const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map
 // `gemerkt` is the record as this tab last read or wrote it. `fremderStand`: it belongs to a newer version of the game
 // and stays untouched until the player deliberately starts over. `gewarnt`: the very text the open question warned about.
 // Nennt die Adresse eine Stimmung, gilt sie, bis der Spieler selbst wählt. Gespeichert bleibt bis dahin seine eigene Wahl.
-let lichtAusAdresse=stimmungGenannt(location.search),lichtGespeichert;
+// feierabend: Die Geschichte ist am Abend angekommen. blende: der laufende Übergang dorthin.
+let feierabend=false,blende=null,lichtAusAdresse=stimmungGenannt(location.search),lichtGespeichert;
 let speicher=null,gemerkt=null,merkenAb=0,fortgesetzt=false,fremderStand=false,gewarnt=null;
 try{speicher=window.localStorage}catch{}
 // `ersetzbar` is the one text of a newer version that the player has just agreed to give up. Only neuBeginnen passes it.
@@ -570,7 +592,7 @@ function meldeFremd(fremd){fremderStand=fremd;$('fremdHinweis').hidden=!fremd;$(
 // Puts the game into a saved progress, or back to the very beginning without one.
 function setzeStand(f){
  brichHandlungAb();sitz=null;ballspielAus(true);schwalbenBeginn=null;glockeNeu=false;
- stage=f?f.stage:0;mausfund=f?.mausfund===true;
+ stage=f?f.stage:0;feierabend=stage===finale;blende=null;$('abenddunkel').style.opacity=0;stelleLicht();mausfund=f?.mausfund===true;
  for(const [s,sites] of Object.entries(errands))sites.forEach((site,k)=>{
   site.done=+s<stage||+s===stage&&!!f?.done[k];zeigeStation(site,+s)
  });
@@ -587,7 +609,7 @@ function neuBeginnen(){
  const first=!started,vorhanden=liesStand();
  // Agreed was to give up the record named in the question. If a newer one turned up or changed since, ask again before anything is reset.
  if(vorhanden!==undefined&&vorhanden!==gewarnt&&(fremderStand||gewarnt!==null)){
-  gewarnt=fremderStand?vorhanden:null;$('neustart').querySelector('.close').focus();return
+  gewarnt=fremderStand?vorhanden:null;$('nochmals').hidden=false;$('neustart').querySelector('.close').focus();return
  }
  afterLine=null;stopRuf();hush();endFilm(true);
  displayStage=null;ringCount=0;near=null;tipEnd=0;fortgesetzt=false;
@@ -598,14 +620,16 @@ function neuBeginnen(){
 function frageNeustart(){
  // Another tab may have saved since. The question has to name what is really at stake.
  if(!started&&standVeraltet()){ladeStand();resize()}
- const vorhanden=liesStand();gewarnt=fremderStand&&vorhanden||null;
+ const vorhanden=liesStand();gewarnt=fremderStand&&vorhanden||null;$('nochmals').hidden=true;
  openDialog('neustart')
 }
 $('fresh').onclick=frageNeustart;
-$('reset').onclick=neuBeginnen;
+// Der zweite Klick eines Doppelklicks bestätigt nichts, was noch niemand gelesen haben kann.
+$('reset').onclick=e=>{if(e.detail<2)neuBeginnen()};
 window.addEventListener('pagehide',()=>sichern());
 function standVeraltet(){try{return !!speicher&&speicher.getItem(STAND_SCHLUESSEL)!==gemerkt}catch{return false}}
-function stelleLicht(){if($('licht').value!==stimmungName)setzeStimmung($('licht').value)}
+function lichtZiel(){const wahl=$('licht').value;return wahl!=='geschichte'?wahl:feierabend?'abend':STANDARD_STIMMUNG}
+function stelleLicht(){if(lichtZiel()!==stimmungName)setzeStimmung(lichtZiel())}
 function ladeStand(){
  try{gemerkt=speicher?.getItem(STAND_SCHLUESSEL)??null}catch{}
  const {fortschritt,einstellungen,fremd}=leseStand(gemerkt,standWelt);
@@ -614,7 +638,6 @@ function ladeStand(){
  for(const id of ['music','voice','ambient','umsehen','score','quality','licht','bewegung','vibration'])if(id in einstellungen)$(id).value=einstellungen[id];
  lichtGespeichert=einstellungen.licht;
  if(lichtAusAdresse)$('licht').value=lichtAusAdresse;
- stelleLicht();
  fortgesetzt=!!fortschritt;setzeStand(fortschritt);$('fresh').hidden=!fortgesetzt&&!fremd;
  if(!$('start').disabled)$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten'
 }

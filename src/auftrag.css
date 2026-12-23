@@ -93,7 +93,6 @@
 #questScroll small{justify-content:center}
 #questScroll .reward,.questTitle{text-align:center}
 #hud #mission{max-width:70%;padding-bottom:32px}
-#hud #mission #goal{display:none}
 #mission #log{color:#f8dfaf;font:600 16px Alegreya,serif;pointer-events:auto;background:transparent;text-align:left;padding:4px 0}
 #pointer{font-size:15px}
 #tagebuch ol{text-align:left;list-style:none;padding:0 10px}
@@ -107,9 +106,10 @@
 @media(max-height:500px){.cinema #words,.cinema.finger #words{padding:4px 12px;font-size:15px;bottom:4.7dvh}.cinema #filmrand{border-block-width:3dvh}}
 @media(max-width:550px){#mission #log{font-size:15px}#hud #mission{padding:16px 10px 24px 12px;max-width:63%}#hud #pointer{font-size:13px}}
 @media(prefers-reduced-motion:reduce){#filmrand{transition:none}}
-#hud #mission.followup #goal{display:block;font-size:16px;text-shadow:0 1px 3px #000;max-width:320px}
+#hud #mission #goal{display:block;font-size:16px;text-shadow:0 1px 3px #000;max-width:320px}
 #tagebuch li.chapterEntry{font-weight:bold;color:#efd195;padding-bottom:4px;border:0}
 #tagebuch li.chapterEntry+li{border:0}
 #tagebuch li{padding:7px 0}
 #visits button.goalVisit{color:#ffe49e;text-decoration:underline;text-underline-offset:4px}
 #tagebuch li.fund{display:flex;align-items:center;gap:14px;border-top:1px solid #d5b1705c;margin-top:8px}#tagebuch .fund canvas{width:98px;height:90px;flex:none}
+#abenddunkel{position:fixed;inset:0;pointer-events:none;background:#090908;opacity:0}

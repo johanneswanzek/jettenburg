@@ -1,8 +1,8 @@
-"""Baut Ausrüstung und Habe der Tasche mit Blender: ausruestung.js, einen gemeinsamen Kartensatz und die Bildtafel.
+"""Baut Ausrüstung und Habe der Tasche mit Blender: ausruestung.json, einen gemeinsamen Kartensatz und die Bildtafel.
 
 Maße in Metern, z nach oben. Was in die Hand kommt, hat seinen Ursprung dort, wo die Faust greift.
 Schneiden zeigen nach -y (im Spiel +z). Alle Netze teilen sich drei Karten, damit die Ladegröße klein bleibt.
-Die Reihenfolge in TAFEL ist die Reihenfolge der Bilder und steht in ausruestung.js.
+Die Reihenfolge in TAFEL ist die Reihenfolge der Bilder und steht in ausruestung.json.
 """
 
 import argparse
@@ -156,7 +156,7 @@ STOFFE = {
     "eiche": ("9a7448", "54381f", 60, (1, 1, .07), .35, .72, .6),
     "hasel": ("7c6244", "3d2c1c", 70, (1, 1, .35), .3, .75, .5),
     "weide": ("b3843f", "6d5a24", 60, (1, 1, .1), .2, .55, .5),
-    "eisen": ("6d6c69", "35322f", 45, (1, 1, .5), .18, .42, .5),
+    "eisen": ("8e8d8a", "4b4845", 45, (1, 1, .5), .18, .42, .5),
     "schneide": ("aeb0ae", "7b7a76", 160, (1, 1, .05), .05, .28, .4),
     "rost": ("7d4a2a", "33241b", 90, (1, 1, 1), .8, .9, .7),
     "messing": ("b48a43", "6f4f22", 60, (1, 1, 1), .12, .36, .4),
@@ -181,6 +181,9 @@ STOFFE = {
     "wurzel": ("4b382b", "1f1712", 60, (1, 1, .3), .8, .95, .6),
     "mark": ("efe6cf", "cdbf9d", 60, (1, 1, 1), .2, .7, .5),
 }
+
+# Anteil Metall im blauen Kanal der ORM-Karte. Was fehlt, ist keins.
+METALL = {"eisen": .8, "schneide": .95, "messing": .9}
 
 
 def linear(hexfarbe):
@@ -650,7 +653,7 @@ def lege_aus(bpy, objekte):
 def backe(bpy, objekte, groesse, ziel):
     szene = bpy.context.scene
     bilder = {}
-    for art, (typ, proben, grund) in {"farbe": ("DIFFUSE", 8, (.4, .3, .2)), "normal": ("NORMAL", 8, (.5, .5, 1)), "ao": ("AO", 48, (1, 1, 1)), "rauheit": ("ROUGHNESS", 1, (.8, .8, .8))}.items():
+    for art, (typ, proben, grund) in {"farbe": ("DIFFUSE", 8, (.4, .3, .2)), "normal": ("NORMAL", 8, (.5, .5, 1)), "ao": ("AO", 48, (1, 1, 1)), "rauheit": ("ROUGHNESS", 1, (.8, .8, .8)), "metall": ("ROUGHNESS", 1, (0, 0, 0))}.items():
         bild = bilder[art] = bpy.data.images.new(art, groesse, groesse, alpha=False)
         if art != "farbe":
             bild.colorspace_settings.name = "Non-Color"
@@ -660,12 +663,14 @@ def backe(bpy, objekte, groesse, ziel):
                 k = m.node_tree.nodes.get("ziel") or m.node_tree.nodes.new("ShaderNodeTexImage")
                 k.name, k.image = "ziel", bild
                 m.node_tree.nodes.active = k
+                # Metall hat keinen eigenen Durchgang und geht deshalb über den der Rauheit.
+                m.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = METALL.get(m.name, 0) if art == "metall" else STOFFE[m.name][5]
         szene.cycles.samples = proben
         for o in objekte:
             nur(bpy, o)
             bpy.ops.object.bake(type=typ, margin=4, margin_type="EXTEND", use_clear=False, **({"pass_filter": {"COLOR"}} if art == "farbe" else {}))
     orm = np.zeros((groesse * groesse, 4), np.float32)
-    for kanal, art in enumerate(("ao", "rauheit")):
+    for kanal, art in enumerate(("ao", "rauheit", "metall")):
         roh = np.empty(groesse * groesse * 4, np.float32)
         bilder[art].pixels.foreach_get(roh)
         orm[:, kanal] = roh[::4]
@@ -673,6 +678,9 @@ def backe(bpy, objekte, groesse, ziel):
     bild = bpy.data.images.new("orm", groesse, groesse, alpha=False)
     bild.colorspace_settings.name = "Non-Color"
     bild.pixels.foreach_set(orm.ravel())
+    for name, werte in STOFFE.items():
+        if name in bpy.data.materials:
+            bpy.data.materials[name].node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = werte[5]
     for art, quelle, guete in (("farbe", bilder["farbe"], 88), ("normal", bilder["normal"], 74), ("orm", bild, 80)):
         quelle.filepath_raw, quelle.file_format = str(ziel / f"ausruestung_{art}.webp"), "WEBP"
         quelle.save(quality=guete)
@@ -784,9 +792,9 @@ def main():
     daten = {name: packe(objekte[name]) for name in NETZE}
     backe(bpy, netze, args.groesse, ziel)
     male_tafel(bpy, objekte, ziel)
-    with (ziel / "ausruestung.js").open("x", encoding="utf-8", newline="\n") as datei:
-        datei.write("const AUSRUESTUNG=" + json.dumps({"spalten": SPALTEN, "bilder": list(TAFEL), "netze": daten}, separators=(",", ":")) + ";\n")
-    print(ziel / "ausruestung.js")
+    with (ziel / "ausruestung.json").open("x", encoding="utf-8", newline="\n") as datei:
+        datei.write(json.dumps({"spalten": SPALTEN, "bilder": list(TAFEL), "netze": daten}, separators=(",", ":")) + "\n")
+    print(ziel / "ausruestung.json")
 
 
 if __name__ == "__main__":

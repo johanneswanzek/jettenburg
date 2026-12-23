@@ -39,11 +39,10 @@ function setzeTasche(fortschritt){
 
 // --- Fenster ---------------------------------------------------------------------------------
 const tafelBild='url("'+file('ausruestung_tafel.webp')+'")';
-// Das Bild lädt mit dem Dorf, damit die Tasche beim ersten Öffnen nicht leer aussieht.
-{const vorab=new Image();jobs.push(vorab);vorab.onload=vorab.onerror=()=>{loaded++;progress()};vorab.src=file('ausruestung_tafel.webp')}
 function dingBild(id){
- const b=document.createElement('i'),n=AUSRUESTUNG.bilder.indexOf(id),s=AUSRUESTUNG.spalten,z=Math.ceil(AUSRUESTUNG.bilder.length/s);
- b.className='dingBild';b.setAttribute('aria-hidden','true');
+ const b=document.createElement('i');b.className='dingBild';b.setAttribute('aria-hidden','true');
+ if(!AUSRUESTUNG)return b;
+ const n=AUSRUESTUNG.bilder.indexOf(id),s=AUSRUESTUNG.spalten,z=Math.ceil(AUSRUESTUNG.bilder.length/s);
  b.style.backgroundImage=tafelBild;b.style.backgroundSize=s*100+'% '+z*100+'%';
  b.style.backgroundPosition=(n%s)/(s-1)*100+'% '+Math.floor(n/s)/(z-1)*100+'%';
  return b
@@ -87,6 +86,8 @@ function maleTasche(fokus=null){
   wahl.append(p)
  }
  zeigeTaschenknopf();
+ // Bei voller Tasche läge die Beschreibung am Handy sonst unter dem Rand.
+ if(gewaehlt&&$('tasche').open)wahl.scrollIntoView({block:'nearest'});
  if(fokus)(fokus==='tat'&&$('dingTat')||$('tasche').querySelector('[data-ding="'+gewaehlt+'"]'))?.focus({preventScroll:true})
 }
 function wechsleDing(id){
