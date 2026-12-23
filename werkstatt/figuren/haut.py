@@ -183,7 +183,7 @@ def male(name, flaeche, ort, ring, lidring, kopfhaut):
     # Ebenso der weiche Schatten unter Hut, Haube und Tuch.
     if name not in ("lene", "maedchen", "bub", "jodok"):
         krempe = np.clip(stufe(20, 52, y) * stufe(0, 30, z) + .5 * stufe(46, 66, u) * stufe(-10, 25, y), 0, 1)
-        farbe *= np.exp(-krempe[..., None] * np.array([.55, .70, .76], np.float32))
+        farbe *= np.exp(-krempe[..., None] * np.array([.80, 1.0, 1.08], np.float32))
 
     # Lippen
     # Grundton nach dem Alter, dazu senkrechte Risse
@@ -316,7 +316,7 @@ def _haare(h, flaeche, ort, farbe, hoehe, rauheit, wurf, m):
     # Bart
     if h.bart:
         linie = -np.interp(u, [0, 22, 36, 58, 72], [80, 78, 57, 28, 6]) + 2.5 * m["mittel"]
-        voll = stufe(3, -5, y - linie) * stufe(-126, -112, y) * stufe(-12, 6, z) * stufe(80, 72, u)
+        voll = stufe(11, -10, y - linie) * stufe(-126, -112, y) * stufe(-12, 6, z) * stufe(80, 72, u)
         fleck = glocke(np.hypot(x / 1.1, y + 82), 5.5)
         schnurr = stufe(-65, -61, y + .30 * u) * stufe(-46, -50.5, y + .24 * u) * stufe(35, 29, u) * (1 - .55 * glocke(u, 2.2)) * vorn
         frei = stufe(4.6, 6.0, m["ring"])
@@ -330,7 +330,7 @@ def _haare(h, flaeche, ort, farbe, hoehe, rauheit, wurf, m):
             hoehe += .05 * s
         else:
             # Deckender Grund, sonst scheint zwischen den Strähnen rote Haut durch.
-            grund = np.clip(1.25 * feld, 0, .92)[..., None]
+            grund = np.clip(1.3 * feld ** 1.6, 0, .92)[..., None]
             farbe = farbe * (1 - grund) + np.array(h.bartfarbe, np.float32) * .85 * grund
             s = setze(feld, 21000, wuchs, 6.5, .15, feder(h.bartfarbe, h.grau), .85)
             hoehe += .10 * s

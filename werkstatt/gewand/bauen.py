@@ -133,7 +133,8 @@ def main():
                 fremd = g.sum(1) < .3
                 if teil in WEIT:
                     fremd[:] = True
-                hang = fremd & (p[:, 1] < s.taille - .02) & (teil in WEIT | {"wams", "kittel", "schaube"})
+                # Die Bündchen hängen auf Höhe der Hüfte, gehören aber zum Arm.
+                hang = fremd & (p[:, 1] < s.taille - .02) & (np.hypot(p[:, 0], p[:, 2]) < .37 - .1 * (p[:, 1] > .85)) & (teil in WEIT | {"wams", "kittel", "schaube"})
                 g[fremd] = leibgewichte(baum, leib.g[punktwahl], p[fremd]) if fremd.any() else g[fremd]
                 if teil in WEIT | {"guertel"}:
                     g[~hang] = np.eye(24)[0] if teil == "guertel" else g[~hang]

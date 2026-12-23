@@ -359,7 +359,7 @@ class Schneider:
                 r = np.array([rx * np.sin(w), 0, rz * np.cos(w)]) + aussen * (weg * (.93 - .50 * max(0, np.cos(w)) ** 1.5 - .12 * max(0, -np.cos(w))))
                 e = mitte + r
                 # Vorn liegt der Kragen tiefer als im Nacken, die Bahn beginnt knapp über der Schulter.
-                e[1] += -.030 * (.5 + .5 * np.cos(w)) - weg * (.10 + .76 * max(0, np.cos(w)) ** 1.5 + .2 * max(0, -np.cos(w))) + tiefe * welle * stufe(0, .3, t) + wulst * np.sin(np.pi * min(1, t / .3))
+                e[1] += -(.030 + 2 * max(0, wulst - .02)) * (.5 + .5 * np.cos(w)) - weg * (.10 + .76 * max(0, np.cos(w)) ** 1.5 + .2 * max(0, -np.cos(w))) + tiefe * welle * stufe(0, .3, t) + wulst * np.sin(np.pi * min(1, t / .3))
                 q.append(e)
         for i in range(n):
             k = (i + 1) % n

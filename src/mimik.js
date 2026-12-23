@@ -134,7 +134,7 @@ function hautkorn(s){
   reflectedLight.indirectDiffuse*=vec3(1.2,.97,.86);`)
 }
 // Augapfel: Iris mit Strahlen, dunklem Rand und Tiefe, feuchtes Weiß mit Adern, Schatten des Oberlids. `farbe` ist die Iris.
-const IRIS={agnes:0x7d8a5e,jakob:0x54707f,konrad:0x7a5133,elsbeth:0x6f4a30,veit:0x7d8c5b,lene:0x56798a,apollonia:0x6d5a3a,veltin:0x5a6b62,jodok:0x6b7f8c,utz:0x7fa0ad,caspar:0x4e3220,maedchen:0x6a8799,bub:0x6e5230};
+const IRIS={agnes:0x6b5a36,jakob:0x5c6260,konrad:0x7a5133,elsbeth:0x6f4a30,veit:0x7d8c5b,lene:0x56798a,apollonia:0x6d5a3a,veltin:0x5a6b62,jodok:0x6b7f8c,utz:0x7fa0ad,caspar:0x4e3220,maedchen:0x6a8799,bub:0x6e5230};
 function augenstoff(uniforms){
  const m=new T.MeshStandardMaterial({roughness:.3});
  m.customProgramCacheKey=()=>'augapfel'+!!uniforms.gaze;
@@ -153,11 +153,11 @@ function augenstoff(uniforms){
    float strahl=glatt(vec2(winkel*17.,r*.55))*.6+glatt(vec2(winkel*41.+3.,r*.9))*.4;
    vec3 hue=iris*(.42+.86*strahl)*(1.18-.055*p.y);
    hue=mix(hue,iris*vec3(1.55,1.15,.62)*(.5+.7*strahl),.55*(1.-smoothstep(2.4,3.9,r)));
-   hue=mix(hue,vec3(dot(hue,vec3(.3,.6,.1))),.35)*.62;hue*=1.-.78*smoothstep(4.6,5.9,r);
+   hue=mix(hue,vec3(dot(hue,vec3(.3,.6,.1))),.35)*.5;hue*=1.-.78*smoothstep(4.6,5.9,r);
    hue=mix(vec3(.004),hue,smoothstep(2.1-aa,2.1+aa,r));
    float aussen=q.x*augseite,winkelrot=max(smoothstep(6.,10.5,-aussen),.6*smoothstep(7.5,11.,aussen));
    float ader=smoothstep(.80,.97,1.-abs(glatt(vec2(q.x*.55,q.y*2.1)+7.)-.5)*2.)*smoothstep(5.8,9.,r);
-   vec3 weiss=mix(vec3(.60,.545,.50),vec3(.50,.27,.225),.75*winkelrot)*mix(vec3(1.),vec3(1.,.72,.68),.5*ader);
+   vec3 weiss=mix(vec3(.47,.42,.38),vec3(.40,.21,.17),.75*winkelrot)*mix(vec3(1.),vec3(1.,.72,.68),.5*ader);
    diffuseColor.rgb=mix(hue,weiss,smoothstep(5.75-aa,5.95+aa,r));
    // Oberlid und Wimpern werfen Schatten, zu den Winkeln hin liegt das Auge tiefer.
    diffuseColor.rgb*=(1.-.78*smoothstep(-1.2,4.4,q.y+.012*q.x*q.x))*(1.-.45*smoothstep(7.,11.5,abs(q.x)))*(1.-.22*smoothstep(-3.6,-6.,q.y));

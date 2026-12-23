@@ -38,21 +38,24 @@ if(post){
  void main(){
   vec3 rgb=textureLod(picture,v,0.).rgb,raw=rgb;float contact=1.,soft=0.;
   vec3 p=pointAt(v);
-  vec3 norm=normalize(cross(flanke(p,vec2(1./size.x,0.)),flanke(p,vec2(0.,1./size.y))));
+  // Ganz nah sind Haare und Bart eine raue Fläche: Aus einem Bildpunkt Abstand kämen zufällige Normalen und schwarze Sprenkel. Dort zählt die grobe Form.
+  float ganznah=1.-smoothstep(1.2,3.,-p.z),schritt=1.+6.*ganznah;
+  vec3 norm=normalize(cross(flanke(p,vec2(schritt/size.x,0.)),flanke(p,vec2(0.,schritt/size.y))));
+  p*=1.+.007*ganznah/p.z;
   if(p.z> -55.){
    float radius=clamp(-p.z*.074,.16,.9);
    float pix=clamp(radius*size.y/(-2.*lens.y*p.z),3.,55.);
    float sum=0.;front=-p.z;
    // Ganz nah zeigten feste Probenrichtungen Stufen je Probe, etwa am Hals über dem Kragen. Dort dreht jeder Bildpunkt den Stern etwas weiter.
-   float dreh=6.2832*fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))))*(1.-smoothstep(1.2,3.,-p.z));
+   float dreh=6.2832*fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))))*ganznah;
    vec2 spin=vec2(cos(dreh+.7854),sin(dreh+.7854));
    for(int i=0;i<10;i++){
     float q=(float(i)+1.)*.095;
-    vec2 delta=spin*(1.+pix*q*q)/size;
+    vec2 delta=spin*(1.+5.*ganznah+pix*q*q)/size;
     sum+=horizon(p,norm,delta,radius)+horizon(p,norm,-delta,radius);
     spin=mat2(-.737,.676,-.676,-.737)*spin;
    }
-   contact=exp(-.30*sum*mix(.6,1.,smoothstep(1.2,3.,-p.z))*(1.-smoothstep(28.,55.,-p.z)));rgb*=contact;
+   contact=exp(-.30*sum*mix(1.,.7,ganznah)*(1.-smoothstep(28.,55.,-p.z)));rgb*=contact;
   }
   if(closeUp>0.){
    // Nahbild: zwölf feste Proben. Die scharfe Ebene gibt keine Farbe ab: An der Figur kommen Tiefe und Farbe vom selben Texel.
