@@ -13,9 +13,9 @@ function siedlung(){
  const saved=seed,tiles=new Map(),materials=new Map();
  function put(mat,tint,a,b,c){
   const key=mat.id+'_'+Math.floor((a[0]+b[0]+c[0])/345)+'_'+Math.floor((a[2]+b[2]+c[2])/345);
-  if(!tiles.has(key))tiles.set(key,{mat,pos:[],uv:[],rgb:[]});
+  if(!tiles.has(key))tiles.set(key,{mat,pos:[],uv:[],rgb:[],oben:[]});
   let t=tiles.get(key);
-  for(let [x,y,z,u,v,f=1] of [a,b,c]){t.pos.push(x,y,z);t.uv.push(u,v);t.rgb.push(tint.r*f,tint.g*f,tint.b*f)}
+  for(let [x,y,z,u,v,f=1,oben=y+99] of [a,b,c]){t.oben.push(oben);t.pos.push(x,y,z);t.uv.push(u,v);t.rgb.push(tint.r*f,tint.g*f,tint.b*f)}
  }
  function crossing(a,b,sa,sb){
   const f=sa/(sa-sb);
@@ -72,7 +72,7 @@ function siedlung(){
    let s=span(a),t=span(b),parts=[a,b];if(s*t<-.00001)parts.splice(1,0,crossing(a,b,s,t));
    for(let j=1;j<parts.length;j++){
     let A=parts[j-1],B=parts[j],u=dist(a[0]-A[0],a[1]-A[1]),v=dist(a[0]-B[0],a[1]-B[1]);
-    let pt=(q,k,h,f)=>[q[0],y+h,q[1],k/2.45,h/2.45,f];
+    let pt=(q,k,h,f)=>[q[0],y+h,q[1],k/2.45,h/2.45,f,y+ry(q)];
     let row=(h1,h2,h3,h4,m,c,f1,f2)=>{
      let a=pt(A,u,h1,f1),b=pt(A,u,h2,f2),c1=pt(B,v,h3,f2),d=pt(B,v,h4,f1);
      put(m,c,a,b,c1);put(m,c,a,c1,d)
@@ -175,14 +175,14 @@ function siedlung(){
    })
   }
  }
- for(let {mat,pos,uv,rgb} of tiles.values()){
+ for(let {mat,pos,uv,rgb,oben} of tiles.values()){
   let g=new T.BufferGeometry();
-  for(let [n,a,s] of [['position',pos,3],['uv',uv,2],['color',rgb,3]])g.setAttribute(n,new T.Float32BufferAttribute(a,s));
+  for(let [n,a,s] of [['position',pos,3],['uv',uv,2],['color',rgb,3],['oben',oben,1]])g.setAttribute(n,new T.Float32BufferAttribute(a,s));
   g.computeVertexNormals();g.computeBoundingSphere();
   if(!materials.has(mat)){
    let m=mat.clone();m.vertexColors=true;m.side=T.DoubleSide;
-   m.onBeforeCompile=s=>{if(m.roughnessMap)s.fragmentShader=(mat===lime?'varying vec3 localPoint,wandNormale;\n'+FASSADE:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n '+(mat===lime?PUTZ:'')+'\n diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);'+(mat===lime?'\n diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint,wandNormale);':''));
-    if(mat===lime)s.vertexShader='varying vec3 localPoint,wandNormale;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n localPoint=position;wandNormale=normal;')};
+   m.onBeforeCompile=s=>{if(m.roughnessMap)s.fragmentShader=(mat===lime?'varying float traufe;varying vec3 localPoint,wandNormale;\n'+FASSADE:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n '+(mat===lime?PUTZ:'')+'\n diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);'+(mat===lime?'\n diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint,wandNormale,traufe-localPoint.y);':''));
+    if(mat===lime)s.vertexShader='attribute float oben;varying float traufe;varying vec3 localPoint,wandNormale;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n localPoint=position;wandNormale=normal;traufe=oben;')};
    m.customProgramCacheKey=()=>'siedlung_'+(mat===lime?'putz':'rest');
    materials.set(mat,m)
   }

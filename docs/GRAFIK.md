@@ -74,7 +74,8 @@ node tools/schnappschuss.js --referenz ORDNER           # alle Referenzansichten
 ## Budgets
 
 - Bildrate auf einem mittleren Handy und die Zeit bis zum ersten Bild dürfen nicht leiden (Z-5 in [ZIELE.md](ZIELE.md)). Wer sie verschlechtert, nennt die Zahl im Pull Request.
-- Die Gesamtgröße darf für den Realismus wachsen. Der Budget-Test („Auslieferung bleibt im Größenbudget“ in `tests/static/struktur.test.js`) wird nur mit Begründung angehoben.
+- Bis zum Startknopf lädt das Spiel höchstens 38 MB (`tests/e2e/ladebudget.test.js`, Stand 23.12.2026: 37,4 MB). Diese Grenze ist hart und sinkt nur, Ziel sind 15 MB. Neue Karten, Modelle und Klänge laden deshalb nach dem Start.
+- Die Gesamtgröße darf für den Realismus wachsen, bis 150 MB („Auslieferung bleibt im Größenbudget“ in `tests/static/struktur.test.js`). Angehoben wird sie nur mit Begründung.
 - Kirche, Dorfbrunnen und Ochsen haben ein Budget für Dreiecke und Zeichenaufrufe (`tools/referenzansichten.json`, geprüft von `tests/e2e/zeichenlast.test.js`). Wer eines anhebt, begründet es im Pull Request. `?messung=1` zeigt die Werte im Spiel.
 
 ## Etappen
