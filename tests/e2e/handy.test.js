@@ -42,6 +42,31 @@ async function betrittPerTipp() {
   await spiel.page.waitForFunction(() => jettenburg.zustand().playing);
 }
 
+// Steht vor allen anderen Tests, weil das Titelbild nur vor dem Betreten zu sehen ist.
+test('auf schmalen Bildern bleibt die Kapitelzeile einzeilig und im Bild', async () => {
+  const { page } = spiel, { ABSCHLUSS } = require('../../src/auftragsdaten.js');
+  const urtext = await page.evaluate(() => document.querySelector('.chapter').childNodes[1].nodeValue);
+  for (const [width, height] of [[320, 568], [344, 882], [568, 320], [600, 700], [390, 844], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction(([b, h]) => innerWidth === b && innerHeight === h, [width, height]);
+    const lage = await page.evaluate(async text => {
+      await document.fonts.ready;
+      const zeile = document.querySelector('.chapter'), wort = zeile.childNodes[1], bereich = document.createRange();
+      wort.nodeValue = text;
+      bereich.selectNodeContents(wort);
+      const { left, right } = zeile.getBoundingClientRect(), striche = [...zeile.querySelectorAll('i')].map(i => i.getBoundingClientRect().width);
+      return { zeilen: bereich.getClientRects().length, links: left, rechts: right, strich: Math.min(...striche) };
+    }, ABSCHLUSS);
+    const stelle = width + ' × ' + height + ' ' + JSON.stringify(lage);
+    assert.equal(lage.zeilen, 1, stelle + ' bricht um');
+    assert.ok(lage.links >= 0 && lage.rechts <= width, stelle + ' ragt aus dem Bild');
+    assert.ok(lage.strich >= 5, stelle + ' verliert die Zierlinien');
+  }
+  await page.evaluate(text => { document.querySelector('.chapter').childNodes[1].nodeValue = text; }, urtext);
+  await page.setViewportSize(HOCH);
+  await page.waitForFunction(f => innerWidth === f.width && innerHeight === f.height, HOCH);
+});
+
 test('am Handy: betreten, laufen, umsehen, ansprechen', async () => {
   const { page } = spiel;
   assert.equal(await page.evaluate(() => document.body.classList.contains('finger')), true, 'das Spiel erkennt das Handy');
