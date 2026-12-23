@@ -9,7 +9,8 @@ function messwerte(zeiten){
  return {mittel:n/summe,schlecht:lang.length/lang.reduce((a,b)=>a+b,0),zeit:summe/n*1000}
 }
 
-let messAn=null,messFeld=null,messSeit=0,messSumme=0,messDreiecke=0,messAufrufe=0;
+// messStand ist der neueste Text. Im Feld bleibt ein markierter Text bis zu 15 Sekunden stehen, zum Kopieren von Hand.
+let messAn=null,messFeld=null,messStand='',messHalt=0,messSeit=0,messSumme=0,messDreiecke=0,messAufrufe=0;
 const messZeiten=[];
 
 function messAnlegen(){
@@ -20,9 +21,9 @@ function messAnlegen(){
  text.style.cssText='user-select:text;-webkit-user-select:text';
  knopf.textContent='Kopieren';knopf.addEventListener('pointerdown',e=>e.stopPropagation());
  knopf.onclick=()=>{
-  const markiere=()=>getSelection().selectAllChildren(text);
+  const markiere=()=>{text.textContent=messStand;messHalt=0;getSelection().selectAllChildren(text)};
   if(!navigator.clipboard)return markiere();
-  navigator.clipboard.writeText(text.textContent.replace(/\n/g,' · ')).catch(markiere)
+  navigator.clipboard.writeText(messStand.replace(/\n/g,' · ')).catch(markiere)
  };
  kasten.append(text,knopf);document.body.append(kasten);return text
 }
@@ -35,11 +36,9 @@ function zeigeMessung(dt){
  messZeiten.push(dt);messSumme+=dt;
  while(messSumme>10)messSumme-=messZeiten.shift();
  messDreiecke=Math.max(messDreiecke,renderer.info.render.triangles);messAufrufe=Math.max(messAufrufe,renderer.info.render.calls);
- messSeit+=dt;if(messSeit<1&&messFeld.textContent)return;
- // Eine Markierung im Feld bleibt stehen, sonst ließe sich der Text nicht von Hand kopieren.
- const auswahl=getSelection();if(!auswahl.isCollapsed&&messFeld.contains(auswahl.anchorNode))return;
+ messHalt+=dt;messSeit+=dt;if(messSeit<1&&messStand)return;
  const w=messwerte(messZeiten),zahl=(x,stellen=0)=>x.toLocaleString('de-DE',{minimumFractionDigits:stellen,maximumFractionDigits:stellen});
- messFeld.textContent=[
+ messStand=[
   `Bilder/s ${zahl(w.mittel)} · schlecht ${zahl(w.schlecht)}`,
   `Bildzeit ${zahl(w.zeit)} ms`,
   `Dreiecke ${zahl(messDreiecke)} · Aufrufe ${zahl(messAufrufe)}`,
@@ -47,7 +46,10 @@ function zeigeMessung(dt){
   `Auflösung ${zahl(factor,2)} · knapp ${knapp?'ja':'nein'} · Fassung ${small?'sparsam':'voll'}`,
   `Bild ${innerWidth} × ${innerHeight} · DPR ${zahl(devicePixelRatio,Number.isInteger(devicePixelRatio)?0:2)}`
  ].join('\n');
- messSeit=0;messDreiecke=0;messAufrufe=0
+ messSeit=0;messDreiecke=0;messAufrufe=0;
+ const auswahl=getSelection(),markiert=!auswahl.isCollapsed&&messFeld.contains(auswahl.anchorNode);
+ if(!markiert)messHalt=0;
+ if(!markiert||messHalt>=15)messFeld.textContent=messStand
 }
 
 if(typeof module==='object')module.exports={messungAus,messwerte};

@@ -43,7 +43,13 @@ test('sparsam: Anzeige nur mit ?messung=1, Ansichten im Budget, Schatten in jede
   await spiel.spule(1);
   await bilder(spiel, 4);
   assert.match(await page.evaluate(() => getSelection().toString()), /Bilder\/s[^]*DPR 1/);
-  await page.evaluate(() => getSelection().removeAllRanges());
+  // Am Handy hebt kein Tipp die Markierung auf. „Kopieren“ markiert trotzdem den neuesten Stand, und nach 15 Sekunden läuft die Anzeige weiter.
+  const markiert = await page.evaluate(() => getSelection().toString());
+  await stelle(spiel, ansichten.find(e => e.name === 'kirche'));
+  await bilder(spiel, 4);
+  await page.tap('#messung button');
+  await page.waitForFunction(alt => getSelection().toString().includes('Bilder/s') && getSelection().toString() !== alt, markiert);
+  await page.waitForFunction(() => getSelection().isCollapsed);
 
   for (const name of ['kirche', 'dorfbrunnen-nah', 'ochsen']) {
     const a = ansichten.find(e => e.name === name);
