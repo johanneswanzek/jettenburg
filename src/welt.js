@@ -248,7 +248,7 @@ function ground(){
   float wasser=(1.-smoothstep(.12,.15,lauf))*(1.-smoothstep(.15,.20,rinnenHoehe))*plaza,einfassung=bord.x*step(.05,plaza)*smoothstep(0.,.35,lage.y);
   float pflaster=clamp((parm.b-(1.-plaza)*1.2+.22)*4.5,0.,1.);
   stein=mix(vec3(dot(stein,vec3(.3,.55,.15))),stein,.82)*mix(.42,1.12,parm.r)*mix(.42,1.,blick.z)*(.72+.75*smoothstep(.1,.8,parm.b));
-  stein=mix(stein,textureLod(cob,pq,5.).rgb*(.75+.85*pfRausch(p*19.)+.45*pfRausch(p*71.))*(.8+.45*pfHash(floor(vec2(lage.y*2.8,3.))))*mix(.25,1.05,bord.y)*mix(.5,1.,blick.z),einfassung);
+  if(einfassung>.01)stein=mix(stein,textureLod(cob,pq,5.).rgb*(.75+.85*pfRausch(p*19.)+.45*pfRausch(p*71.))*(.8+.45*pfHash(floor(vec2(lage.y*2.8,3.))))*mix(.25,1.05,bord.y)*mix(.5,1.,blick.z),einfassung);
   // Feucht und bemoost um den Brunnenfuß und in der Rinne.
   float feucht=max(rille,(1.-smoothstep(1.7,2.9,brunnen+meadow.g*1.6))*.75);
   feucht*=1.-.65*einfassung*smoothstep(.3,.9,bord.y);
@@ -259,7 +259,8 @@ function ground(){
   #ifndef SPARSAM
   // Am Rand des Platzes liegt Stroh, das Wagen und Vieh vertragen haben.
   float saum=smoothstep(.02,.22,plaza)*(1.-smoothstep(.45,.95,plaza))*(1.-apron)*smoothstep(.30,.62,pfRausch(p*.55)+.25*pfRausch(p*2.3));
-  float halme=mix(stroh(p),.34,smoothstep(.02,.06,fwidth(p.x)+fwidth(p.y)))*saum;
+  float strohFern=smoothstep(.02,.06,fwidth(p.x)+fwidth(p.y)),halme=0.;
+  if(saum>.01)halme=mix(stroh(p),.34,strohFern)*saum;
   soil=mix(soil,vec3(.34,.25,.115)*(.7+.6*pfRausch(p*13.)),halme*.9);
   #endif
   vec2 texel=vec2(1./600.,0.);

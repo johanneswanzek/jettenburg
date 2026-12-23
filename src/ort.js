@@ -199,7 +199,7 @@ function brace3(p,q,w,c){beam(p,q,w,oak,c,w)}
 function dormer(x,y,z,w,h,mat,col,pointed=false){
  here(x,y,z,0,()=>{
   box(lime,whitewash,0,h*.5,-.793,w,h,1.65);
-  pane(0,h*.51,w*.68,h*.67,0,0,0x89563b);
+  pane(0,h*.51,w*.68,h*.67,0,0,0x89563b,2,.032);
   for(let j of [-1,1])plank(0x7d5037,j*(w/2-.04),h/2,.094,h,.14,.08);
   if(pointed)here(0,0,-.76,0,()=>eave(w,1.55,h,w*.39,mat,col,whitewash,.11));
   else box(mat,col,0,h+.25,-.822,w+.3,.118,2.06,.245)
@@ -538,6 +538,8 @@ function rathaus(){
   box(lime,0xffe5bf,0,1.172,0,w,4.082,d);box(lime,0xfff0d7,0,4.542,0,w+.123,2.724,d+.124);
   box(quarry,ashlar,0,-.091,0,w+.073,.828,d+.074);
   hip(20.392,12.493,5.968,4.978,6.04);
+  // Mauerlatte: schließt den Spalt zwischen Wand und Traufe, durch den der helle Dachraum schien.
+  box(oak,0x6b4a34,0,5.96,0,w+.12,.2,d+.12);
   facade(0,d/2,0,()=>{
    for(let x of [-8.671,-6.855,-4.705,-1.112,5.18,8.29])pane(x,1.986,.836,1.276,0,2,0xd7b787);
    arch(2.366,.102,1.451,2.529,0xb5845f);
@@ -550,7 +552,7 @@ function rathaus(){
    framework(w+.096,3.274,2.497,c,grid);rail(c,4.314,w+.1,.098);rail(c,5.061,w+.1,.098);
    for(let i=1;i<grid.length;i++){
     let x=(grid[i]+grid[i-1])/2;
-    pane(x,5.011,.776,1.232,0,0,0xffdbab);
+    pane(x,5.011,.776,1.232,0,0,0xffdbab,2,.068);
     for(let b of [-1,1])brace(c,x,3.338,x+.514*b,4.276,.098);
     if(i>2&&i<10&&j>0)windowGarden(x,4.172)
    }
@@ -561,14 +563,14 @@ function rathaus(){
     for(let b of [-1,1]){
      brace(c,b*3.721,5.897,b*3.048,8.751,.192);
      for(let x of [.43,1.719,2.946])stud(c,b*x,5.91,8.768);
-     for(let x of [.99,2.248])pane(b*x,7.644,.791,1.349,0,0,0xffdbbb)
+     for(let x of [.99,2.248])pane(b*x,7.644,.791,1.349,0,0,0xffdbbb,2,.001)
     }
     for(let y of [5.964,6.811,8.576])rail(c,y,6.298)
    }
   });
   for(let j of [-1,1])facade(j*(w/2-.0065),0,j*front,()=>{
    framework(d,3.241,2.599,c,[-5.624,-3.489,-1.14,1.14,3.489,5.624]);
-   for(let x of [-4.54,-2.284,0,2.284,4.54]){pane(x,4.62,.832,1.305);pane(x,1.86,.765,1.146)}
+   for(let x of [-4.54,-2.284,0,2.284,4.54]){pane(x,4.62,.832,1.305,0,0,0x926548,2,.068);pane(x,1.86,.765,1.146,0,0,0x926548,2,.0065)}
   });
   for(let x of [-3.6,4.05])box(quarry,0xffeadd,x,10.597,-.75,.612,1.743,.711)
  })

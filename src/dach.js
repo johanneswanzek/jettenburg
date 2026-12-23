@@ -64,7 +64,7 @@ function dachStoff(mat){
  m.onBeforeCompile=s=>{
   s.vertexShader='varying vec3 dachOrt;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n dachOrt=position;');
   s.fragmentShader='varying vec3 dachOrt;\n'+FASSADE+s.fragmentShader.replace('#include <map_fragment>',`
-   // Ab zwei Reihen auf drei Bildpunkte verschwimmen Karte und Relief zur Fläche, sonst schwebt ein Streifenmuster über fernen Dächern.
+   // Sobald eine Reihe nur noch gut drei Bildpunkte hoch ist, verschwimmen Karte und Relief zur Fläche, sonst schwebt ein Streifenmuster über fernen Dächern.
    vec2 dachWeite=fwidth(vMapUv)*${(KACHEL/REIHE).toFixed(1)};
    float dachFern=smoothstep(.10,.30,max(dachWeite.x,dachWeite.y));
    diffuseColor*=texture2D(map,vMapUv,dachFern*3.);`)

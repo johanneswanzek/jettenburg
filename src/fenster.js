@@ -135,12 +135,13 @@ function fenster(x,y,w,h,mode,farbe,fluegel){
  setzeWelt.region(alt)
 }
 // Wetterspuren unter der Fensterbank: Laufstreifen, an den Ecken abgefallener Putz. Eine durchsichtige Fläche knapp vor der Wand.
+// ebene ist die Lage des Putzes. Der Tiefenversatz wächst nicht mit dem Blickwinkel (Factor 0), sonst schlägt die Spur aus der Ferne durch Balken.
 // Handys lassen sie weg. Die Fläche ist so breit wie die Bank und gibt ihre Maße in Metern an den Shader.
 let spurStoff=null;
 function sohlspur(x,y,w,h,ebene){
  if(small)return;
  if(!spurStoff){
-  spurStoff=new T.MeshStandardMaterial({transparent:true,depthWrite:false,roughness:.97,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  spurStoff=new T.MeshStandardMaterial({transparent:true,depthWrite:false,roughness:.97,polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:-2});
   spurStoff.customProgramCacheKey=()=>'sohlspur';
   spurStoff.onBeforeCompile=s=>{
    s.vertexShader='varying vec2 spurOrt,spurMass;varying float spurArt;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
