@@ -1,13 +1,13 @@
 'use strict';
 // Spielt, was klangplan.js vorsieht: Musik nach Ort und Tageszeit auf zwei Spuren, Klänge an ihren Quellen, Klänge auf Zuruf. Wichtige Namen: klangAn, musikTakt, dorfklang, musikAusblick.
 import './schnittstelle.js';
-import {KLAENGE,KLANGQUELLEN,MUSIK,fuehreMusik,musikZuEnde,musikort,musikpegel,neueMusik,quellenPegel} from './klangplan.js';
+import {KLAENGE,KLANGQUELLEN,MUSIK,MUSIKAUFTAKT,fuehreMusik,musikZuEnde,musikort,musikpegel,neueMusik,quellenPegel} from './klangplan.js';
 import {$,clamp,dist,file,stimmungName} from './welt.js';
 import {anglePan,bus,context,effect,faders,hole,player,playing,silent,smooth,t} from './spiel.js';
 // Zwei Audioelemente genügen für jede Blende. Sie werden wiederverwendet, denn am iPhone darf nur ein Element spielen, das der Finger einmal gestartet hat.
 const MUSIKSPUREN=['Musik0','Musik1'],tracks={};
 for(const [n,titel] of Object.entries(MUSIK))$('stueck').add(new window.Option(titel,n));
-const musik=neueMusik(),schleifen={},klangruhe=KLANGQUELLEN.map(()=>null);
+const musik=neueMusik(MUSIKAUFTAKT),schleifen={},klangruhe=KLANGQUELLEN.map(()=>null);
 let klangsaat=1521,ruecksicht=1;
 // Eigener Zufall wie beim Webstuhl, damit die Folge von rand() unberührt bleibt.
 const klangzufall=()=>((klangsaat=Math.imul(klangsaat,1664525)+1013904223>>>0)/4294967296);
