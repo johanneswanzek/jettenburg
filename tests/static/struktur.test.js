@@ -490,7 +490,7 @@ test('Die Testschnittstelle ist nach dem Alphabet sortiert und beschrieben', () 
 
 test('Tests ohne Bild werten kein Bild aus', () => {
   // Bei leeren Zeichenaufrufen wäre die Zeichenfläche leer, und der Test prüfte nichts oder scheiterte rätselhaft.
-  const ohne = liste('tests/e2e').filter(n => n.endsWith('.test.js') && lies('tests/e2e/' + n).includes('oeffneOhneBild'));
+  const ohne = liste('tests/e2e').filter(n => n.endsWith('.test.js') && n !== 'aufraeumen.test.js' && /oeffneOhneBild|ohneBild: true/.test(lies('tests/e2e/' + n)));
   assert.ok(ohne.length >= 10, 'Tests ohne Bild gefunden');
   const falsch = ohne.filter(n => /screenshot|\.bild\(|getImageData|toDataURL|drawImage|readPixels|\.kamerabild\(|\.\/nahbild\.js/.test(lies('tests/e2e/' + n)));
   assert.deepEqual(falsch, [], 'Diese Tests brauchen oeffneSpiel, also mit Bild');

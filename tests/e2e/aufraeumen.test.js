@@ -3,16 +3,16 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { oeffneSpiel } = require('./harness.js');
+const { oeffneSpiel, oeffneOhneBild } = require('./harness.js');
 
 function attrappen() {
-  const aufrufe = [], zeitlimits = [];
+  const aufrufe = [], zeitlimits = [], skripte = [];
   let seiteOffen = false;
   const page = { on() {}, async goto() {}, async waitForFunction() {}, async screenshot() {} };
   const browser = {
     async newContext() {
       return {
-        addInitScript: async () => {},
+        addInitScript: async skript => { skripte.push(skript); },
         setDefaultTimeout(ms) { zeitlimits.push({ ms, vorDerSeite: !seiteOffen }); },
         async newPage() { seiteOffen = true; return page; }
       };
@@ -24,8 +24,8 @@ function attrappen() {
     async stop() { aufrufe.push('stop'); }
   };
   const browserTyp = { launch: async () => browser };
-  const oeffnen = optionen => oeffneSpiel({ starteServer: async () => web, browserTyp, ...optionen });
-  return { aufrufe, zeitlimits, page, browser, web, browserTyp, oeffnen };
+  const oeffnen = (optionen, wie = oeffneSpiel) => wie({ starteServer: async () => web, browserTyp, ...optionen });
+  return { aufrufe, zeitlimits, skripte, page, browser, web, browserTyp, oeffnen };
 }
 
 for (const vorhanden of [false, true]) {
@@ -83,4 +83,28 @@ test('zeitlimit gilt für den ganzen Kontext, ohne Angabe bleibt die Vorgabe', a
   const ohne = attrappen();
   await ohne.oeffnen();
   assert.deepEqual(ohne.zeitlimits, []);
+});
+
+test('ohne Bild kommt kein Zeichenaufruf an, das Auslesen wirft, maleWieder stellt beides her', async t => {
+  const arten = ['drawArrays', 'drawElements', 'drawRangeElements', 'drawArraysInstanced', 'drawElementsInstanced', 'readPixels'];
+  const vorher = [globalThis.WebGL2RenderingContext, globalThis.Element, globalThis.window];
+  t.after(() => { [globalThis.WebGL2RenderingContext, globalThis.Element, globalThis.window] = vorher; });
+  // Führt die Startskripte an Attrappen der Browserklassen aus. Der Rückgabewert ruft alle Arten auf und nennt die, die ankommen.
+  const starte = async wie => {
+    const rufe = [];
+    globalThis.WebGL2RenderingContext = class {};
+    globalThis.Element = class {};
+    globalThis.window = {};
+    for (const art of arten) WebGL2RenderingContext.prototype[art] = () => { rufe.push(art); };
+    const { oeffnen, skripte } = attrappen();
+    await oeffnen({}, wie);
+    for (const skript of skripte) skript();
+    return liste => { rufe.length = 0; for (const art of liste) new WebGL2RenderingContext()[art](); return [...rufe]; };
+  };
+  assert.deepEqual((await starte(oeffneSpiel))(arten), arten, 'Vorgabe mit Bild');
+  const rufe = await starte(oeffneOhneBild);
+  assert.deepEqual(rufe(arten.slice(0, 5)), []);
+  assert.throws(() => rufe(['readPixels']), /ohneBild/);
+  window.maleWieder();
+  assert.deepEqual(rufe(arten), arten, 'nach maleWieder');
 });
