@@ -31,8 +31,9 @@ test('ein Rundgang durch fünf Orte folgt dem Plan und wechselt die Musik von se
     spiel.page.on('request', r => { const n = STUECK.exec(decodeURIComponent(new URL(r.url()).pathname)); if (n) geladen.push(n[1]); });
     assert.deepEqual(spiel.protokoll.antworten.filter(a => STUECK.test(a.pfad)), [], 'vor dem Betreten lädt keine Musik');
     await spiel.betreten();
-    await warteAufStueck(spiel, 'Laute');
-    assert.deepEqual([...new Set(geladen)], ['Laute'], 'nur das Stück des Orts');
+    const erstes = MUSIKPLAN.markt.nachmittag[0];
+    await warteAufStueck(spiel, erstes);
+    assert.deepEqual([...new Set(geladen)], [erstes], 'nur das Stück des Orts');
     await verweile(spiel, {}, 2, 3);
     for (const [x, z, ort] of [[-14, 9, 'kirche'], [-112, 97, 'bach'], [20, 33, 'burg'], [150, 57, 'ochsen']]) {
       const vorher = (await musik(spiel)).stueck, passt = MUSIKPLAN[ort].nachmittag.includes(vorher), stueck = passt ? vorher : MUSIKPLAN[ort].nachmittag[0];

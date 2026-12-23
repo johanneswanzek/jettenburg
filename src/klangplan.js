@@ -2,12 +2,15 @@
 // Welche Musik und welche Klänge wo und wann zu hören sind, als Daten und reine Rechnung ohne DOM (auch im Unit-Test geladen). Wichtige Namen: MUSIK, MUSIKPLAN, musikort, fuehreMusik, KLAENGE, KLANGQUELLEN, quellenPegel.
 // Die Klänge erzeugt werkstatt/klang. Ein neues Stück braucht drei Dinge: die Datei in assets/audio, einen Eintrag in MUSIK
 // (daraus entsteht auch die Auswahl in „Steuerung & Klang“) und mindestens eine Stelle in MUSIKPLAN.
-const MUSIK={Haerten:'Auf den Härten',Laute:'Am Brunnen'};
+// Bis auf die beiden letzten tragen alle Stücke dasselbe Thema, den „Ruf von den Härten“ (werkstatt/klang/musik.py).
+const MUSIK={Markt:'Markttag',Feld:'Über die Felder',Kirche:'Sankt Ulrich',Ochsen:'Im Ochsen',Bach:'Am Hollbach',Burg:'Auf der Burgstelle',
+ Morgen:'Morgen auf den Härten',Abend:'Feierabend',Nacht:'Unter Sternen',Haerten:'Auf den Härten',Laute:'Am Brunnen'};
 // Je Ort und Tageszeit die Stücke, die dort reihum spielen. Die Tageszeiten heißen wie die Lichtstimmungen in lichtstimmung.js.
 // Fehlt eine Tageszeit, gilt der Nachmittag. So stört eine neue Lichtstimmung die Musik nie.
 const MUSIKPLAN={
- feld:{nachmittag:['Haerten']},markt:{nachmittag:['Laute']},kirche:{nachmittag:['Haerten']},
- ochsen:{nachmittag:['Laute']},bach:{nachmittag:['Laute']},burg:{nachmittag:['Haerten']}
+ feld:{morgen:['Morgen'],nachmittag:['Feld','Haerten'],abend:['Abend'],nacht:['Nacht']},
+ markt:{nachmittag:['Markt'],abend:['Abend']},kirche:{nachmittag:['Kirche']},
+ ochsen:{nachmittag:['Ochsen','Laute']},bach:{nachmittag:['Bach']},burg:{nachmittag:['Burg']}
 };
 // Kreise auf der Karte. Wer drin ist, verlässt den Ort erst hinter dem weiteren Rand, damit an der Grenze nichts hin und her springt.
 const MUSIKORTE=[
