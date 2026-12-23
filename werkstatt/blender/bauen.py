@@ -313,7 +313,7 @@ def main():
         parser.exit(1, f"bauen.py: {args.ziel} liegt im Arbeitsbaum, nimm einen Ordner außerhalb\n")
     # Auch ein abgebrochener Lauf hinterlässt Karten und Bilder. Nichts davon wird überschrieben.
     if ziel.exists() and (not ziel.is_dir() or any(ziel.iterdir())):
-        parser.exit(1, f"bauen.py: {args.ziel} ist nicht leer, nimm einen neuen Ordner\n")
+        parser.exit(1, f"bauen.py: {args.ziel} ist kein leerer Ordner (nicht leer oder eine Datei), nimm einen neuen Ordner\n")
     skripte = sorted((HIER / "modelle").glob("*.py"), key=lambda pfad: pfad.stem)
     if args.nur:
         skripte = [pfad for pfad in skripte if pfad.stem == args.nur]
