@@ -70,6 +70,8 @@ let stimmungName=stimmungAus(location.search),sonneVersatz=stimmung0.sonneVersat
 // Deckkraft der Lichtstrahlen (strahlen.js).
 const strahlenKraft={value:0};
 let umgebung=null,umgebungMitHimmel=false;
+// spiel.js hängt hier das Neumalen des stehenden Bildes ein.
+let himmelGeladen=()=>{};
 // Dreht die Himmelskugel so, dass die Sonne des Bildes dort steht, woher das Licht kommt. Das Bild einer anderen Stimmung lädt erst
 // beim Wechsel. Bis es da ist, bleibt das alte stehen.
 function stelleHimmel(name){
@@ -77,7 +79,7 @@ function stelleHimmel(name){
  if(!bild){
   loader.load(file(w.himmelBild+'.webp'),t=>{
    t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;himmelBilder[name]=t;
-   if(stimmungName===name){stelleHimmel(name);himmelslicht()}
+   if(stimmungName===name){stelleHimmel(name);himmelslicht();himmelGeladen()}
   });return
  }
  bild.offset.y=w.himmelNeigung;sky.material.map=himmelKarte.value=bild;

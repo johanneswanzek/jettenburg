@@ -422,6 +422,14 @@ $('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();e
 if(!document.fullscreenEnabled)$('full').hidden=true;
 for(let id of ['music','voice','ambient'])$(id).oninput=volume;
 $('quality').onchange=resize;$('score').onchange=volume;
+$('licht').onchange=()=>{
+ lichtAusAdresse=null;stelleLicht();
+ maleStandbild()
+};
+// In der Pause steht das letzte Bild: einmal neu malen, samt Schatten in der sparsamen Fassung.
+// Das Himmelsbild der anderen Stimmung lädt erst beim Wechsel und kommt deshalb später.
+function maleStandbild(){if(started&&!playing){sun.shadow.needsUpdate=true;paint()}}
+himmelGeladen=maleStandbild;
 $('settings').addEventListener('change',()=>sichern());
 window.addEventListener('keydown',e=>{
  if(e.repeat)return;
@@ -480,9 +488,11 @@ function loop(now){
 objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();finishing();atmosphere();flush();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();
 // Saved game. Read once after the world stands, written on stage changes, on pause and at calm intervals.
 // Without localStorage (private window, policy) `speicher` stays empty and the game runs as before.
-const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:GRENZEN,wahl:{score:[...$('score').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value)}};
+const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:GRENZEN,wahl:{score:[...$('score').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value),licht:[...$('licht').options].map(o=>o.value)}};
 // `gemerkt` is the record as this tab last read or wrote it. `fremderStand`: it belongs to a newer version of the game
 // and stays untouched until the player deliberately starts over. `gewarnt`: the very text the open question warned about.
+// Nennt die Adresse eine Stimmung, gilt sie, bis der Spieler selbst wählt. Gespeichert bleibt bis dahin seine eigene Wahl.
+let lichtAusAdresse=stimmungGenannt(location.search),lichtGespeichert;
 let speicher=null,gemerkt=null,merkenAb=0,fortgesetzt=false,fremderStand=false,gewarnt=null;
 try{speicher=window.localStorage}catch{}
 // `ersetzbar` is the one text of a newer version that the player has just agreed to give up. Only neuBeginnen passes it.
@@ -492,6 +502,7 @@ function sichern(ersetzbar=null){
  const einstellungen={silent};
  for(const id of ['music','voice','ambient'])einstellungen[id]=+$(id).value;
  for(const id in standWelt.wahl)einstellungen[id]=$(id).value;
+ if(lichtAusAdresse)einstellungen.licht=lichtGespeichert;
  // Progress is only worth a record once the village was entered. Sound settings count from the title screen on.
  const text=packeStand({fortschritt:started||fortgesetzt?{stage,done:(errands[stage]||[]).map(o=>o.done),player,mausfund}:null,einstellungen});
  if(text===gemerkt&&ersetzbar===null)return;
@@ -552,12 +563,16 @@ $('fresh').onclick=frageNeustart;
 $('reset').onclick=neuBeginnen;
 window.addEventListener('pagehide',()=>sichern());
 function standVeraltet(){try{return !!speicher&&speicher.getItem(STAND_SCHLUESSEL)!==gemerkt}catch{return false}}
+function stelleLicht(){if($('licht').value!==stimmungName)setzeStimmung($('licht').value)}
 function ladeStand(){
  try{gemerkt=speicher?.getItem(STAND_SCHLUESSEL)??null}catch{}
  const {fortschritt,einstellungen,fremd}=leseStand(gemerkt,standWelt);
  meldeFremd(fremd);
  if('silent' in einstellungen){silent=einstellungen.silent;$('mute').classList.toggle('silent',silent)}
- for(const id of ['music','voice','ambient','score','quality'])if(id in einstellungen)$(id).value=einstellungen[id];
+ for(const id of ['music','voice','ambient','score','quality','licht'])if(id in einstellungen)$(id).value=einstellungen[id];
+ lichtGespeichert=einstellungen.licht;
+ if(lichtAusAdresse)$('licht').value=lichtAusAdresse;
+ stelleLicht();
  fortgesetzt=!!fortschritt;setzeStand(fortschritt);$('fresh').hidden=!fortgesetzt&&!fremd;
  if(!$('start').disabled)$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten'
 }
