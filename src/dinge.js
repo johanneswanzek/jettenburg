@@ -15,7 +15,7 @@ const SZENEN={
  vorrat:[['weinfass',0,0,.7],['weinfass',.74,.03,2.1],['getreidesack',1.45,.05],['getreidesack',1.95,.1,.5],['holzeimer',.42,.8,1]],
  keller:[['fass_liegend',0,.05],['fass_liegend',1.05,.05,0],['weinfass',-.95,.06,1.4,[['bierkrug',.08,.02,.4],['holzbecher',-.12,.08]]],['melkschemel',-.8,.95,.4]],
  kueche:[['vorratsbank',0,0,0,[['wasserkrug',-.36,0,.6],['milchsatte',-.02,0],['steinkrug',.34,0,2]]],['kohlkiste',1.1,.06,.05],['zwiebelkorb',1.08,.75],['butterfass',-.9,.1],['melkschemel',-.95,.6,.7]],
- obst:[['obstkiste',0,.02],['obstkiste',.68,.05,.08],['birnenkorb',1.3,.06,.4],['weidenkorb',-.62,.08,.9],['apfel',-.25,.62,1],['apfel',.12,.71,2],['apfel',.5,.6]],
+ obst:[['obstkiste',0,.02],['obstkiste',.68,.05,.08],['birnenkorb',1.3,.06,.4],['weidenkorb',-.62,.08,.9],['apfel',-.25,.62,1],['birne',.12,.71,2],['apfel',.5,.6]],
  gemuese:[['kohlkiste',0,.02],['lattenkiste',.82,.04,-.06],['kohl',-.6,.12,.5],['kohl',-.72,.5,2],['kiepe',1.5,.05,.2],['rueben',-.2,.75,.4],['rueben',.1,.85,1.2]],
  sitz:[['sitzbank',0,.04,0,[['bierkrug',.55,0,.5],['schale',.28,.02]]],['weidenkorb',1.2,.06,.3],['besen',-1.15,.02]],
  stamm:[['stammbank',0,.06],['holzeimer',1.15,.08,.3],['flechtkorb',-1.45,.08,.1],['streu',.2,.5,1]],
@@ -104,18 +104,30 @@ function stelleDinge(){
   }
  }
  const ziele=[...Object.values(errands).flat().map(o=>[o.root.position.x,o.root.position.z]),...landmarks.map(l=>[l[3],l[4]]),...D.people.flatMap(p=>[p[3],p[5],p[7]]),...besuche.flat(),[anfang.x,anfang.z]];
+ // Hindernisse und Straßenstücke in Feldern von 8 m: Jede Probe fragt nur ihre Nachbarn.
+ const felder=(x,z,w)=>{const l=[];for(let i=Math.floor((x-w)/8);i<=(x+w)/8;i++)for(let j=Math.floor((z-w)/8);j<=(z+w)/8;j++)l.push(i*4096+j);return l};
+ const lege=(raster,x,z,w,was)=>{for(const k of felder(x,z,w)){if(!raster.has(k))raster.set(k,[]);raster.get(k).push(was)}};
+ const suche=(raster,x,z,w)=>[...new Set(felder(x,z,w).flatMap(k=>raster.get(k)||[]))];
+ const flaechen=[],hindernisse=new Map(),strassen=new Map(),raster=new Map();
+ for(const o of obstacles)lege(hindernisse,o.x,o.z,Math.hypot(o.r,o.t),o);
+ for(const [,breit,pts] of roads)for(let i=1;i<pts.length;i++){
+  const [a,b]=pts[i-1],[u,v]=pts[i],n=Math.ceil(dist(u-a,v-b)/12)||1;
+  for(let k=0;k<n;k++){const teil=[a+(u-a)*k/n,b+(v-b)*k/n,a+(u-a)*(k+1)/n,b+(v-b)*(k+1)/n,breit*.5-.1];lege(strassen,(teil[0]+teil[2])/2,(teil[1]+teil[3])/2,6+breit/2,teil)}
+ }
+ const aufWeg=(teile,x,z)=>teile.some(([a,b,u,v,w])=>{
+  const dx=u-a,dz=v-b,q=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1);return (x-a-q*dx)**2+(z-b-q*dz)**2<w*w
+ });
  function frei(f,rand){
-  const R=f.r+rand,S=f.t+rand,nu=Math.max(1,Math.ceil(2*R/.28)),nv=Math.max(1,Math.ceil(2*S/.28));
-  for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){
-   const u=-R+2*R*i/nu,v=-S+2*S*j/nv,x=f.x+u*f.c+v*f.s,z=f.z-u*f.s+v*f.c;
-   if(!inDerWelt(x,z)||intersects(x,z,.03)||onRoad(x,z,-.1)||waterAt(x,z)[2]<1.5)return false;
-   for(const o of dingHindernisse)if(trifftRechteck(o,x,z,.04))return false
-  }
+  const R=f.r+rand,S=f.t+rand,w=Math.hypot(R,S),nu=Math.max(1,Math.ceil(2*R/.28)),nv=Math.max(1,Math.ceil(2*S/.28));
   for(const [x,z] of ziele)if(trifftRechteck(f,x,z,1.15))return false;
   for(const [x,z,r] of tueren)if(trifftRechteck(f,x,z,r))return false;
-  const w=Math.hypot(R,S);
   for(let x=Math.floor(f.x-w);x<=f.x+w;x++)for(let z=Math.floor(f.z-w);z<=f.z+w;z++)
    for(const [a,b] of belegt.get(x*4096+z)||[])if(trifftRechteck(f,a,b,.12))return false;
+  const steht=suche(hindernisse,f.x,f.z,w),wege=suche(strassen,f.x,f.z,w),bach=f.x<-90&&f.z>70;
+  for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){
+   const u=-R+2*R*i/nu,v=-S+2*S*j/nv,x=f.x+u*f.c+v*f.s,z=f.z-u*f.s+v*f.c;
+   if(!inDerWelt(x,z)||trifft(x,z,.04,hausTest,steht)||aufWeg(wege,x,z)||bach&&waterAt(x,z)[2]<1.5)return false
+  }
   return true
  }
  // Setzt eine Szene mit der Mitte ihrer Rückseite auf x, z. Fehlt der Platz für das erste Ding, fällt sie aus, sonst nur, was nicht passt.
@@ -134,10 +146,9 @@ function stelleDinge(){
   // Lange Dinge folgen der Neigung des Bodens.
   const n=V(H(x-.5,z)-H(x+.5,z),1,H(x,z-.5)-H(x,z+.5)).normalize(),lage=new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(up,n)).multiply(new T.Matrix4().makeRotationY(a)).setPosition(x,H(x,z)-.008,z);
   dinge.push({ding,lage,szene:name});flaechen.push(f);
-  if(DINGE[ding].fest)dingHindernisse.push(f);
+  if(DINGE[ding].fest){dingHindernisse.push(f);lege(hindernisse,f.x,f.z,Math.hypot(f.r,f.t),f)}
   for(const [was,u,v,d=0,hoch=0] of inhalt||[])dinge.push({ding:was,lage:lage.clone().multiply(frameAt(u,PLATTE[ding]+hoch,v,d)),szene:name,auf:ding})
  }
- const flaechen=[];
  for(const [x,z,a,oben] of STAENDE){
   const lage=frameAt(x,H(x,z),z,a);
   for(const [was,u,v,d=0,hoch=0] of oben)dinge.push({ding:was,lage:lage.clone().multiply(frameAt(u,.895+hoch,v,d)),szene:'stand',auf:'stand'});
@@ -197,11 +208,7 @@ function stelleDinge(){
   }
  }
  // Gras, Kiesel und Wiesenblumen unter den Dingen verschwinden, Wiese und Bodenschatten kennen sie.
- const raster=new Map();
- for(const f of flaechen){
-  const w=Math.hypot(f.r,f.t)+.1;
-  for(let x=Math.floor((f.x-w)/8);x<=(f.x+w)/8;x++)for(let z=Math.floor((f.z-w)/8);z<=(f.z+w)/8;z++){const k=x*4096+z;if(!raster.has(k))raster.set(k,[]);raster.get(k).push(f)}
- }
+ for(const f of flaechen)lege(raster,f.x,f.z,Math.hypot(f.r,f.t)+.1,f);
  for(const b of batches.values())if(b.region==='meadow'||halme.has(b.geo))
   b.data=b.data.filter(([m])=>{const e=m.elements;return !raster.get(Math.floor(e[12]/8)*4096+Math.floor(e[14]/8))?.some(f=>trifftRechteck(f,e[12],e[14],.03))});
  for(const [k,b] of batches)if(!b.data.length)batches.delete(k);
@@ -242,7 +249,7 @@ function ersetzeAlte(formen){
  }
 }
 let dingeStand='wartet';
-// Holt Formen und Karten, sobald das Dorf betreten werden kann, und stellt alles auf einmal auf. Bricht das Netz weg, folgen drei weitere Versuche.
+// Holt Formen und Karten kurz nachdem das Dorf betreten werden kann, und stellt alles auf einmal auf. Bricht das Netz weg, folgen drei weitere Versuche.
 async function ladeDinge(){
  if(dingeStand!=='wartet')return;
  dingeStand='lädt';
@@ -265,7 +272,7 @@ async function ladeDinge(){
    }
    region=alt;frame=rahmen;flush();ersetzeAlte(formen);
    prevOrigin.set(1e6,0,0);sun.shadow.needsUpdate=true;dingeStand='da';if(started&&!playing)maleStandbild();return
-  }catch(fehler){console.warn('Dorfdinge: '+fehler.message);await new Promise(r=>setTimeout(r,2000*2**versuch))}
+  }catch(fehler){console.warn('Dorfdinge: '+fehler.message);if(versuch<3)await new Promise(r=>setTimeout(r,2000*2**versuch))}
  }
  // Ohne Formen dürfen auch keine unsichtbaren Hindernisse bleiben.
  for(const f of [...dingHindernisse,...wagenplaetze]){const i=obstacles.indexOf(f);if(i>=0)obstacles.splice(i,1)}

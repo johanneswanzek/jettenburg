@@ -98,6 +98,8 @@ const kerne = voll ? 8 : opt.sparsam ? 4 : null;
       return;
     }
     if (!opt.menue) await spiel.betreten();
+    // Die Dorfdinge laden erst nach dem Start und fehlten sonst im Bild.
+    if (!opt.menue) await page.waitForFunction(() => ['da', 'fehlt'].includes(jettenburg.dinge().stand));
     const { sparsam } = await page.evaluate(() => jettenburg.fassung());
     if (voll && sparsam) throw new Error('Das Spiel zeigt die sparsame Fassung, verlangt war die volle. Es entsteht kein Bild.');
     console.error('Fassung: ' + (sparsam ? 'sparsam' : 'voll'));

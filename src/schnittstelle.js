@@ -39,11 +39,13 @@ window.jettenburg={
         let mitte=kronen[0];for(const k of kronen)if(k.distanceToSquared(ort)<mitte.distanceToSquared(ort))mitte=k;
         summe+=hoch.dot(ort.sub(mitte).normalize())}});
     return {nah,fern,amOchsen,staemme,kronen:kronen.length,auswaerts:nah?summe/nah:0,schattenPasst,kartenTiefe}},
-  // Dorfdinge: Ladestand (wartet, lädt, da, fehlt), Zahl der Dinge und Hindernisse, je Art Anzahl, sichtbare und gezeichnete Dreiecke, was keinen Platz fand.
+  // Dorfdinge: Ladestand (wartet, lädt, da, fehlt), Zahl der Dinge und Hindernisse, je Art die Zahl, Lage jedes Dings, was eine Tür versperrt, Stapel mit alter Form, was keinen Platz fand, Zeichenaufrufe und Dreiecke im Blick.
   dinge:()=>{
     const arten={},netze=scene.children.filter(m=>m.isInstancedMesh&&m.geometry.name.startsWith('ding_'));
     for(const {ding} of dinge)arten[ding]=(arten[ding]||0)+1;
-    return {stand:dingeStand,anzahl:dinge.length,hindernisse:dingHindernisse.length,feste:obstacles.filter(o=>dingHindernisse.includes(o)).length,arten,szenen:dinge.map(({ding,szene,auf,lage})=>({ding,szene,auf,x:lage.elements[12],y:lage.elements[13],z:lage.elements[14]})),
+    return {stand:dingeStand,anzahl:dinge.length,hindernisse:dingHindernisse.length,feste:obstacles.filter(o=>dingHindernisse.includes(o)).length,arten,szenen:dinge.map(({ding,szene,auf,lage})=>{const [x,y,z]=lage.elements.slice(12,15);return {ding,szene,auf,x,y,z,boden:H(x,z),imHaus:inHauswand(x,z),aufWeg:onRoad(x,z,-.2)}}),
+      vorTuer:dingHindernisse.filter(f=>tueren.some(([x,z])=>trifftRechteck(f,x,z,.3))).map(f=>f.x.toFixed(1)+' '+f.z.toFixed(1)),
+      alte:scene.children.filter(m=>m.isInstancedMesh&&Object.keys(GEGENSTUECK).some(k=>assets[k].some(([g])=>g===m.geometry))).length,
       ausgelassen:dingeAusgelassen.slice(),aufrufe:netze.filter(m=>m.visible).length,dreiecke:netze.reduce((s,m)=>s+(m.visible?m.count*m.geometry.index.count/3:0),0)}
   },
   // Wie oft die Bank geknarrt hat.

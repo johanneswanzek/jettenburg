@@ -493,7 +493,7 @@ function loop(now){
   else if(!started){cam.rotation.y+=sin(sceneTime*.43)*dt*.004}
   paint()
  }
- if(loaded>=jobs.length&&$('start').disabled){himmelslicht();$('start').disabled=false;$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten';$('load').hidden=true;ladeDinge()}
+ if(loaded>=jobs.length&&$('start').disabled){himmelslicht();$('start').disabled=false;$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten';$('load').hidden=true;setTimeout(ladeDinge,1500)}
  requestAnimationFrame(loop)
 }
 objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();finishing();atmosphere();stelleDinge();flush();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();

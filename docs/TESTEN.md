@@ -37,6 +37,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 |---|---|---|
 | Struktur | `tests/static/struktur.test.js` | Erlaubte Dateien im Wurzelverzeichnis, Dateitypen je Ordner, Ladereihenfolge, Syntax aller Skripte, Funktionsnamen nur einmal vergeben, Größenbudget, Pflichtdokumente, tote Verweise in der Doku, Paketvorlage, Modelle der Subagenten, WIP-Grenze in der Doku, Status-Issues und Prompts je KI und Rolle |
 | Werkstücke | `tests/static/werkstuecke.test.js` | Geometrie aus `data/werkstuecke.js`, drei Karten je Teil, wirkliche Höhe, ein Modellskript je Schlüssel |
+| Dorfdinge | `tests/static/dinge.test.js`, `tests/e2e/dinge.test.js` | `dinge.bin` passt zu Maßen und Szenen, Dreiecke und Dateigröße im Budget. Im Spiel: laden nach dem Start, jeder Ort ist belebt, nichts steht in Haus, Tür oder Weg. Ohne Netz bleiben keine unsichtbaren Hindernisse |
 | Daten | `tests/static/daten.test.js` | Jede Dialogzeile hat Sprecher, Dauer und Tondatei. Zwiegespräche, Bewohner, Kataster, Lizenzdateien, Herkunft jeder Textur in `Quellen.txt` |
 | Nachbau | `tests/unit/nachbau.test.js` | `werkstatt/dorf.py` erzeugt `data/dorf.js` und `data/kataster.js` Byte für Byte neu. Braucht Python ab 3.10, ohne Python lokal übersprungen, im CI Pflicht |
 | Spielstand | `tests/unit/spielstand.test.js` | Speicherform: Hin und zurück, beschädigte Einträge, unbekannte Version, Grenzen von Stufe, Ort und Einstellungen, Umzug älterer Formate |

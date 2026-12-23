@@ -26,7 +26,7 @@ test('Wurzelverzeichnis enthält nur vorgesehene Einträge', () => {
 });
 
 test('Ordner enthalten nur ihre Dateitypen', () => {
-  const regeln = { src: /\.(js|css)$/, data: /\.js$/, 'assets/textures': /\.webp$/, 'assets/audio': /\.mp3$/, 'assets/fonts': /\.(woff2|txt)$/, 'assets/vorschau': /\.jpg$/, vendor: /\.(js|txt)$/ };
+  const regeln = { src: /\.(js|css)$/, data: /\.js$/, 'assets/textures': /\.webp$/, 'assets/audio': /\.mp3$/, 'assets/fonts': /\.(woff2|txt)$/, 'assets/modelle': /\.bin$/, 'assets/vorschau': /\.jpg$/, vendor: /\.(js|txt)$/ };
   for (const [ordner, muster] of Object.entries(regeln)) {
     const fremd = liste(ordner).filter(name => !muster.test(name));
     assert.deepEqual(fremd, [], ordner + ' enthält unerwartete Dateien');
