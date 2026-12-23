@@ -10,6 +10,15 @@ function koerper(v,f){
  for(let [k,d,size] of [['position',p,3],['normal',n,3],['uv',uv,2]])geom.setAttribute(k,new T.Float32BufferAttribute(d,size));
  geom.setIndex(new T.BufferAttribute(decode(f,Uint16Array),1));return geom
 }
+// Die Karte der Gräser hat keinen Alphakanal, ihr Grund ist schwarz. Ohne diesen Schnitt stehen die Rispen als schwarze Dreiecke im Bild.
+// In der Ferne mischt sich der Grund in die feinen Rispen. Was dunkler als .1 ist, wird deshalb auf .1 aufgehellt.
+function rispenfrei(m){
+ m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  {vec3 halm=texture2D(map,vMapUv).rgb;float hell=max(halm.r,max(halm.g,halm.b));
+   if(hell<.022)discard;
+   diffuseColor.rgb*=max(1.,.1/hell);}`)};
+ m.customProgramCacheKey=()=>'rispenfrei'
+}
 function objects(){
  for(let [key,parts] of Object.entries(MODELS)){
   if(key==='laub')continue;
@@ -20,6 +29,7 @@ function objects(){
    if(key==='licht'&&part===1){mat.emissive=C(0xff9a38);mat.emissiveIntensity=2}
    geom.userData.range=({fass:40,strauch:28,licht:28,korb:18,krug:19,eimer:19,topf:19,kiste:24,leiter:34,gras:22})[key];
    if(small&&key==='baum')geom.userData.range=84;
+   if(key==='gras')rispenfrei(mat);
    if(key==='krug')mat.color=C(0x875a3f);
    return [geom,mat]
   })

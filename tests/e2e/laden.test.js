@@ -356,6 +356,13 @@ test('Baumkronen: Zweige zeigen nach außen, am Ochsen stehen volle Kronen', asy
   assert.deepEqual(protokoll.fehler, []);
 });
 
+test('Gräser: Rispen sind ausgeschnitten, kein schwarzer Kartengrund', async () => {
+  const b = await spiel.page.evaluate(() => jettenburg.rispen());
+  assert.ok(b.gras > 60, 'nur ' + b.gras + ' Bildpunkte Gras');
+  assert.ok(b.schwarz <= b.gras * .02, b.schwarz + ' von ' + b.gras + ' Bildpunkten sind schwarz');
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});
+
 test('Laub: Licht und Schatten passen zur sichtbaren Karte', async () => {
   const { page, protokoll } = spiel;
   const b = await page.evaluate(() => jettenburg.baeume());
