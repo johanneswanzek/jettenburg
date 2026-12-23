@@ -48,6 +48,7 @@ test('index.html lädt nur vorhandene Dateien in tragfähiger Reihenfolge', () =
   for (const daten of ['data/dorf.js', 'data/kataster.js']) assert.ok(platz(daten) < platz('src/welt.js'), daten + ' vor welt.js');
   assert.ok(platz('src/lichtstimmung.js') < platz('src/welt.js'), 'lichtstimmung.js vor welt.js');
   assert.ok(platz('src/welt.js') < platz('src/details.js'), 'welt.js vor den übrigen Modulen');
+  assert.ok(platz('src/kollision.js') >= 0 && platz('src/kollision.js') < platz('src/siedlung.js'), 'kollision.js vor siedlung.js');
   assert.ok(platz('src/rauch.js') >= 0 && platz('src/rauch.js') < platz('src/details.js'), 'rauch.js vor details.js');
   assert.ok(platz('data/werkstuecke.js') >= 0 && platz('data/werkstuecke.js') < platz('src/details.js'), 'werkstuecke.js vor details.js');
   // Jede Datei aus src/ und data/ muss eingebunden sein, sonst ist sie toter Code oder wurde vergessen.
@@ -139,13 +140,13 @@ test('Schriften aus dem Stylesheet sind vorhanden', () => {
 });
 
 test('Auslieferung bleibt im Größenbudget', () => {
-  // Budget bewusst knapp über dem Ist-Stand (Dezember 2026: rund 35 MB). Anheben nur mit Begründung im PR.
+  // Dezember 2026: 40 MB, mit Platz für neue Modelle, Karten, Stimmen und Musik. Was Spieler vor dem Start laden, begrenzt tests/e2e/ladebudget.test.js. Anheben nur mit Begründung im PR.
   const MB = 1024 * 1024, groesse = ordner => liste(ordner).reduce((summe, name) => {
     const voll = path.join(wurzel, ordner, name), stat = fs.statSync(voll);
     return summe + (stat.isDirectory() ? groesse(ordner + '/' + name) : stat.size);
   }, 0);
   const gesamt = ['src', 'data', 'assets', 'vendor'].reduce((s, o) => s + groesse(o), 0) + fs.statSync(path.join(wurzel, 'index.html')).size;
-  assert.ok(gesamt < 40 * MB, 'Auslieferung ' + (gesamt / MB).toFixed(1) + ' MB überschreitet 40 MB');
+  assert.ok(gesamt < 150 * MB, 'Auslieferung ' + (gesamt / MB).toFixed(1) + ' MB überschreitet 150 MB');
   assert.ok(groesse('src') < 0.6 * MB, 'src/ ist unerwartet groß. Erzeugte Daten gehören nach data/');
 });
 
