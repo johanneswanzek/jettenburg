@@ -76,6 +76,28 @@ test('Kataster ist plausibel', () => {
   assert.match(fs.readFileSync(path.join(wurzel, 'data/kataster.js'), 'utf8').slice(0, 200), /OpenStreetMap/, 'ODbL-Hinweis bleibt am Dateianfang');
 });
 
+// Wo der Dateiname einer Textur vom Namen der Quelle abweicht: Grundname → Wort, das in Quellen.txt stehen muss.
+const HERKUNFT = [
+  [/^(kaufmann|kittel|leinen|tracht|wams|wirt)$/, 'https://grab3d.com/models/characters/'],
+  [/^mh_/, 'makehuman_system_assets'], [/^werk_(laufbrunnen|brunnendach)$/, 'Laufbrunnen in der Brunnenstraße und Ziegeldach des Marktbrunnens'], [/^werk_dorfbrunnen$/, 'werk_dorfbrunnen_'],
+  [/^obj_eimer/, 'wooden_bucket_01'], [/^obj_fass/, 'wooden_barrels_01'], [/^obj_gras/, 'grass_medium_01'], [/^obj_kiste/, 'wooden_crate_01'], [/^obj_korb/, 'wicker_basket_01'],
+  [/^obj_krug/, 'jug_01'], [/^obj_leiter/, 'wooden_ladder'], [/^obj_licht/, 'wooden_lantern_01'], [/^obj_strauch/, 'shrub_02'], [/^obj_topf/, 'ceramic_pot'],
+  [/^pfl_ampfer$/, 'shrub_sorrel_01'], [/^pfl_farn$/, 'fern_02'], [/^pfl_immergruen$/, 'periwinkle_plant'], [/^pfl_klee$/, 'weed_plant_02'], [/^pfl_loewenzahn$/, 'dandelion_01'],
+  [/^pfl_nessel$/, 'nettle_plant'], [/^pfl_ringelblume$/, 'flower_ursinia']
+];
+function ohneHerkunft(dateien, quellen) {
+  return dateien.filter(datei => {
+    const name = datei.replace(/\.webp$/, '').replace(/_(n|arm|farbe|relief|stoff|normal|orm)$/, '').replace(/^ph_/, '');
+    const wort = HERKUNFT.find(([muster]) => muster.test(name))?.[1] ?? name;
+    return !new RegExp('(^|[^\\w]|ph_)' + wort.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + (/\w$/.test(wort) && !wort.endsWith('_') ? '(?=[^\\w]|$)' : '')).test(quellen);
+  });
+}
+test('jede Textur hat eine Herkunft in Quellen.txt', () => {
+  const quellen = fs.readFileSync(path.join(wurzel, 'Quellen.txt'), 'utf8');
+  assert.deepEqual(ohneHerkunft(['unbekannt_01_n.webp', 'pfl_distel.webp'], quellen), ['unbekannt_01_n.webp', 'pfl_distel.webp'], 'die Prüfung erkennt Fehlendes');
+  assert.deepEqual(ohneHerkunft(fs.readdirSync(path.join(wurzel, 'assets/textures')), quellen), [], 'Quelle in Quellen.txt eintragen, bei abweichendem Namen dazu HERKUNFT ergänzen');
+});
+
 test('Quellenverzeichnis nennt die Lizenzdateien an ihrem Ort', () => {
   const quellen = fs.readFileSync(path.join(wurzel, 'Quellen.txt'), 'utf8');
   for (const datei of ['vendor/THREE-LICENSE.txt', 'assets/fonts/cinzel-OFL.txt', 'assets/fonts/alegreya-OFL.txt']) {

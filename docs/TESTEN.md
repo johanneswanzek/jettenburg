@@ -35,18 +35,20 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 
 | Ebene | Ort | Inhalt |
 |---|---|---|
-| Struktur | `tests/static/struktur.test.js` | Erlaubte Dateien im Wurzelverzeichnis, Dateitypen je Ordner, Ladereihenfolge, Syntax aller Skripte, Größenbudget, Pflichtdokumente, tote Verweise in der Doku, Paketvorlage, Modelle der Subagenten, WIP-Grenze in der Doku, Status-Issues und Prompts je KI und Rolle |
-| Werkstücke | `tests/static/werkstuecke.test.js` | Geometrie aus `data/werkstuecke.js`, drei Karten je Teil, ein Modellskript je Schlüssel |
-| Daten | `tests/static/daten.test.js` | Jede Dialogzeile hat Sprecher, Dauer und Tondatei. Zwiegespräche, Bewohner, Kataster, Lizenzdateien |
+| Struktur | `tests/static/struktur.test.js` | Erlaubte Dateien im Wurzelverzeichnis, Dateitypen je Ordner, Ladereihenfolge, Syntax aller Skripte, Funktionsnamen nur einmal vergeben, Größenbudget, Pflichtdokumente, tote Verweise in der Doku, Paketvorlage, Modelle der Subagenten, WIP-Grenze in der Doku, Status-Issues und Prompts je KI und Rolle |
+| Werkstücke | `tests/static/werkstuecke.test.js` | Geometrie aus `data/werkstuecke.js`, drei Karten je Teil, wirkliche Höhe, ein Modellskript je Schlüssel |
+| Daten | `tests/static/daten.test.js` | Jede Dialogzeile hat Sprecher, Dauer und Tondatei. Zwiegespräche, Bewohner, Kataster, Lizenzdateien, Herkunft jeder Textur in `Quellen.txt` |
+| Nachbau | `tests/unit/nachbau.test.js` | `werkstatt/dorf.py` erzeugt `data/dorf.js` und `data/kataster.js` Byte für Byte neu. Braucht Python ab 3.10, ohne Python lokal übersprungen, im CI Pflicht |
 | Spielstand | `tests/unit/spielstand.test.js` | Speicherform: Hin und zurück, beschädigte Einträge, unbekannte Version, Grenzen von Stufe, Ort und Einstellungen, Umzug älterer Formate |
 | Ballspiel | `tests/unit/ballspiel.test.js` | Bahn des Balls gegen feste Werte der alten Formel, Wahl des Kindes samt Gleichstand, Hindernis auf der Strecke, Platz neben der Schussbahn |
+| Kollision | `tests/unit/kollision.test.js` | Gebäude gegen eine unabhängige Prüfung, gedrehte Rechtecke, Weltgrenzen, Schritt der Spielfigur (gleiten, ausweichen, nie ins Haus), freier Startpunkt |
 | Regeln | `tests/unit/agent-logik.test.js` | Lauf-Sperre, Ansprüche mehrerer Umsetzer und gemeinsame Dateien, Rollen und erlaubte Befehle je Rolle, Signaturen, Erkennen von Eigentümer-Feedback, Auswertung des CI, Merge-Regeln, Rangfolge im Lagebild je Rolle, Standortbestimmung, Betriebsbild, Paket-Standard, Berichte |
 | Leitstand | `tests/unit/dashboard.test.js` | Phase je Paket, Zuordnung der Agenten samt Prüfern, Meldung und Wache je Sitzung, Ausfall von GitHub, stört nie |
 | Entscheidungen über git | `tests/unit/agent-git.test.js` | Eintrag als Commit auf neuem Zweig gegen ein lokales Repo, Arbeitsbaum und Index bleiben unberührt |
 | Werkzeug gegen nachgestelltes GitHub | `tests/unit/agent.test.js` | `tools/agent.js` als Kindprozess: Lauf-Sperre (gleichzeitige Läufe, verwaist, Pause), mehrere Prüfer (je PR einer, Planung nur einmal), mehrere Umsetzer (gleichzeitiger Start, Obergrenze, Nacharbeit, Übernahme), Merge-Regeln in allen Zweigen (auch Änderungen zwischen Prüfung und Merge), Berichte als Kommentare, Entscheidungen mit Wiederholung, `paket neu`, Lagebild, geordneter Abbruch (Exitcode, eine Meldung, danach keine Anfrage mehr), Schutz der Umleitung `JETTENBURG_API` |
 | Laden und Bedienung | `tests/e2e/laden.test.js` | Fehlerfreier Start, jede Datei wird geladen und keine liegt ungenutzt herum, Pause, Karte, Auftragsbuch, Fotomodus, Ton, Baumkronen, Wiesenblumen |
 | Kollision | `tests/unit/kollision.test.js` | Weltgrenze, Hauswände, Rechtecke und Gleiten an Hindernissen |
-| Erreichbarkeit | `tests/e2e/erreichbar.test.js` | Jede Station, Person und jeder Ort ist zu Fuß erreichbar, keine Figur steht in einem Hindernis |
+| Erreichbarkeit | `tests/e2e/erreichbar.test.js` | Jedes Ziel und jede Figur ist zu Fuß erreichbar, niemand steht in einem Hindernis |
 | Zeigersperre | `tests/e2e/zeigersperre.test.js` | Mit echter Zeigersperre: Ihr Verlust pausiert, „Weitergehen“ sperrt neu, selbst pausieren gibt sie frei |
 | Stimmen hinter Wänden | `tests/e2e/stimme.test.js` | Fremdes Zwiegespräch klingt hinter der Kirchenecke leise und dumpf, eigenes Gespräch bleibt klar |
 | Volle und sparsame Fassung | `tests/e2e/fassung.test.js` | Mit acht gemeldeten Kernen baut das Spiel die volle Fassung, mit vier die sparsame. `kerne` und `vorab` wirken zusammen. Was ein Teil des Dorfs je Fassung zeigt, prüft seine Datei in `tests/e2e/fassung/` |

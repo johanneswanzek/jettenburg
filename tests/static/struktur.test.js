@@ -105,6 +105,28 @@ test('alle Skripte sind syntaktisch gültig', () => {
   }
 });
 
+// Alle Module teilen sich einen globalen Gültigkeitsbereich. Zwei gleichnamige Funktionen überschreiben sich ohne Meldung.
+// JavaScript legt die Namen der obersten Ebene an, bevor die erste Anweisung läuft. Das throw davor verhindert, dass ein Modul etwas tut.
+function globaleFunktionen(code, datei) {
+  const welt = vm.createContext({});
+  try { new vm.Script('throw 0;' + code, { filename: datei }).runInContext(welt); } catch (fehler) { if (fehler !== 0) throw fehler; }
+  return Object.getOwnPropertyNames(welt);
+}
+function doppelteNamen(dateien) {
+  const woher = new Map(), doppelt = [];
+  for (const [datei, code] of dateien) for (const name of globaleFunktionen(code, datei)) {
+    if (woher.has(name)) doppelt.push(name + ': ' + woher.get(name) + ' und ' + datei);
+    else woher.set(name, datei);
+  }
+  return doppelt;
+}
+test('kein Modul überschreibt eine Funktion eines anderen', () => {
+  assert.deepEqual(doppelteNamen([['a.js', 'function eins(){} const x=1;'], ['b.js', 'const y=2; function eins(){}']]), ['eins: a.js und b.js'], 'die Prüfung erkennt Doppelte');
+  const module = liste('src').filter(n => n.endsWith('.js')).map(n => ['src/' + n, lies('src/' + n)]);
+  assert.ok(globaleFunktionen(lies('src/details.js'), 'src/details.js').includes('werkstueck'), 'die Prüfung liest echte Module');
+  assert.deepEqual(doppelteNamen(module), []);
+});
+
 test('handgeschriebene Module laufen im Strict Mode', () => {
   for (const name of liste('src').filter(n => n.endsWith('.js')))
     assert.match(lies('src/' + name), /^'use strict';/, 'src/' + name + ' beginnt mit \'use strict\'');

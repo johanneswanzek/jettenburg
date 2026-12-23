@@ -180,6 +180,12 @@ test('Brunnendach trägt und lässt den Giebel offen', () => {
   }
 });
 
+test('Werkstücke haben ihre wirkliche Größe', () => {
+  // hoehe streckt das ganze Stück. Ein falscher Wert fällt sonst erst im Bild auf. Ein neues Werkstück trägt hier seine Höhe in Metern ein.
+  const SOLL = { brunnendach: 1.6172, dorfbrunnen: .993, laufbrunnen: 2.38 };
+  assert.deepEqual(Object.fromEntries(schluessel.map(key => [key, WERKSTUECKE[key].hoehe])), SOLL);
+});
+
 test('jedes Teil hat seine drei Karten', () => {
   for (const key of schluessel) for (const [name] of WERKSTUECKE[key].teile) for (const art of ['farbe', 'normal', 'orm']) {
     const datei = 'assets/textures/' + name + '_' + art + '.webp', voll = path.join(wurzel, datei);

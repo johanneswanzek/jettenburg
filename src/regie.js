@@ -70,6 +70,7 @@ function fulfill(){
  if(completed!==null){
   const warFest=folgeErreicht(stage,'webstuhl-fest');
   stage=completed;displayStage=completed;questAt=t+.49;
+  zeigeLaib(stage,STUFEN);
   // Lene hält kurz inne, bevor der erste Schlag ohne Nachklappern kommt.
   if(!warFest&&folgeErreicht(stage,'webstuhl-fest'))villagers[5].innehalten=t+2.6;
   const schlaege=STUFEN[stage]?.glocke;
