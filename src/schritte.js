@@ -3,7 +3,7 @@
 import {feineHaende,mitHaenden} from './griffe.js';
 import {T,V,clamp,pi,scene,sin,small} from './welt.js';
 import {group} from './leben.js';
-import {saumziele,trachtFuer,trachtnetz,trachtstoff} from './gewand.js';
+import {saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff} from './gewand.js';
 import {SAUM_GRENZE,saumSchritt} from './saum.js';
 import {still} from './regie.js';
 // Wuchs und Lage des Kopfes: Augenhöhe der Figuren wie bei Hüten, Kamera und Stationen erwartet.
@@ -63,6 +63,23 @@ function kreuz(brust,data){
  for(const s of [-1,1])teil(new T.CylinderGeometry(.002,.002,.2,5),0x4a3826,s*.04,1.36,KREUZ_VOR-.022).rotation.set(-.2,0,-s*.38);
  for(const x of [.05,.075])teil(new T.CylinderGeometry(.006,.007,.32+x,8),0x9a8258,x,data.taille-.17,.2).rotation.x=-.12
 }
+// Höhe der tiefsten Stelle beider Schuhe über dem Boden, je Bild der Gangspur. Die Spuren stammen von anderen Körpern und trügen die Sohlen mal zu hoch, mal zu tief.
+// Beim Laufen hebt sich der Körper zwischen den Schritten, dort gilt für alle Bilder der tiefste Wert.
+const STAND_TIEF=.013,sohlen=new Map();
+function sohlentiefe(data,art,run){
+ const wort=art+run;if(sohlen.has(wort))return sohlen.get(wort);
+ const {p,j}=teilnetz(art,'schuhe',0),spur=data.gang[run?'run':'walk'],welt=data.pos.map(()=>new T.Matrix4()),lage=new T.Matrix4(),eins=V(1,1,1),q=new T.Quaternion(),v=V();
+ const punkte=[];for(let i=0;i<p.length;i+=3)if(p[i+1]<360)punkte.push([j[i/3*4],V(p[i],p[i+1],p[i+2]).divideScalar(12000).sub(V(...data.pos[j[i/3*4]]))]);
+ let tief=spur.r.map((r,n)=>{
+  data.parents.forEach((eltern,k)=>{
+   v.fromArray(data.pos[k]);if(eltern>=0)v.sub(V(...data.pos[eltern]));else v.add(V(...spur.off[n]));
+   lage.compose(v,q.fromArray(r[k]),eins);if(eltern>=0)welt[k].multiplyMatrices(welt[eltern],lage);else welt[k].copy(lage)
+  });
+  return Math.min(...punkte.map(([k,o])=>v.copy(o).applyMatrix4(welt[k]).y))
+ });
+ if(run)tief=tief.fill(Math.min(...tief));
+ sohlen.set(wort,tief);return tief
+}
 const poseA=new T.Quaternion(),poseB=new T.Quaternion(),poseV=new T.Vector3(),poseE=new T.Euler();
 function belebt(o,t,dt,d,walk,phase,run=false){
  const {mesh,nah,fern,joints:b,by,rest,puppet,data,extra,man,id}=o.puppe;
@@ -121,9 +138,10 @@ function belebt(o,t,dt,d,walk,phase,run=false){
   }
   poseV.fromArray(a.off[i]);poseV.lerp(poseCVec.fromArray(a.off[i+1]),f);
   h.position.addScaledVector(poseV,amt);
-  // Die Gangspuren tragen die Sohlen je nach Schnitt 1 bis 3,5 cm über dem Boden.
-  if(!run)h.position.y-=.018*amt
+  const tief=sohlentiefe(data,man?'mann':'frau',run);
+  h.position.y-=amt*(tief[i]+(tief[i+1]-tief[i])*f)
  }
+ h.position.y+=STAND_TIEF*(1-amt);
  if(o.kick){
   const k=sin(pi*o.kick/.48);
   by.LeftUpLeg.rotation.x-=.95*k;by.LeftLeg.rotation.x+=.38*k*k;by.LeftFoot.rotation.x-=.09*k

@@ -33,9 +33,9 @@ def stufe(a, b, x):
 def rockgewichte(p, taille):
     """Der Rock hängt an der Hüfte und folgt weich den Beinen, unten den Unterschenkeln."""
     g = np.zeros((len(p), 24))
-    frei = np.clip((taille - .03 - p[:, 1]) / .33, 0, 1) * .84
-    unten = np.clip((.55 - p[:, 1]) * 3.1, 0, 1) * .75
-    links = np.clip(.5 + p[:, 0] * 1.7 / .3, 0, 1)
+    frei = np.clip((taille - .03 - p[:, 1]) / .33, 0, 1)
+    unten = np.clip((.56 - p[:, 1]) * 4.2, 0, 1)
+    links = np.clip(.5 + p[:, 0] / .30, 0, 1)
     g[:, 0] = 1 - frei
     for s, a, b in ((links, 1, 2), (1 - links, 5, 6)):
         g[:, a], g[:, b] = frei * (1 - unten) * s, frei * unten * s

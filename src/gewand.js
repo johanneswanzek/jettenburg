@@ -64,8 +64,8 @@ function trachtnetz(art,teile,stufe){
   const kragen=teile.includes('gugel')?FACH.indexOf('gugel'):0;
   const hals=['kittel','wams','talar'].includes(teile[i])?GEWAND[art].auge[1]-KRAGEN:9;
   for(let q=0;q<n;q++){stoff[(von+q)*2]=k.p[q*3+1]/12000>hals&&Math.abs(k.p[q*3])<1100?kragen:fach;stoff[(von+q)*2+1]=k.ao[q]}
-  // Unter Kittel und Schoß bleibt die Hose weg, sonst sticht sie im Gang durch.
-  const bis=teile[i]==='beine'?teile.includes('kittel')?.62:teile.includes('wams')?.93:9:9;
+  // Unter Kittel, Schoß und Rock bleibt die Hose weg, sonst sticht sie im Gang durch.
+  const bis=teile[i]==='beine'?teile.includes('kittel')?.62:teile.includes('wams')?.93:teile.includes('mieder')?.24:9:9;
   for(let q=0;q<k.f.length;q+=3)if(k.p[k.f[q]*3+1]/12000<bis)idx.push(von+k.f[q],von+k.f[q+1],von+k.f[q+2]);
   von+=n
  });
@@ -148,4 +148,4 @@ function trachtstoff(farben,haut){
  };
  return m
 }
-export {FACH,saumziele,trachtFuer,trachtnetz,trachtstoff};
+export {FACH,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff};

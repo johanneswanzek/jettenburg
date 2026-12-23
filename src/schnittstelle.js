@@ -244,7 +244,7 @@ window.jettenburg={
       const {position:p,stoff}=mesh.geometry.attributes,achse=mesh.skeleton.bones[0].position;
       const huelle=new T.Mesh(new T.BufferGeometry().setFromPoints(Array.from({length:rock.geometry.attributes.position.count},(_,i)=>lage(rock,i))).setIndex(rock.geometry.index),new T.MeshBasicMaterial({side:T.DoubleSide}));
       for(const i of new Set(mesh.geometry.index.array)){
-        if(stoff.getX(i)!==fach||p.getY(i)<.16)continue;
+        if(stoff.getX(i)!==fach||p.getY(i)<.2)continue;   // Tiefer schaut der Strumpf im Schritt unter dem Saum hervor.
         const q=lage(mesh,i),weit=q.distanceTo(v.set(achse.x,q.y,achse.z));
         strahl.set(v,q.sub(v).normalize());const stoffe=strahl.intersectObject(huelle).at(-1);
         if(stoffe){proben++;tief=Math.max(tief,weit-stoffe.distance)}
