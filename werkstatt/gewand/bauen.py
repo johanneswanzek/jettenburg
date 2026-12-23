@@ -20,9 +20,9 @@ from form import augen  # noqa: E402
 from naehen import aus_leib, normalen, punkte, wende_an  # noqa: E402
 
 # Dreiecke je Teil, nah und fern.
-FEIN = {"hemd": (3600, 700), "aermel": (3400, 600), "mieder": (1900, 350), "rock": (7600, 1100), "schuerze": (2600, 320), "guertel": (720, 140),
+FEIN = {"hemd": (5600, 700), "aermel": (3400, 600), "mieder": (1900, 350), "rock": (7600, 1100), "schuerze": (2600, 320), "guertel": (720, 140),
         "beine": (1900, 420), "schuhe": (1500, 260), "wams": (5600, 1000), "knoepfe": (450, 50), "kittel": (6800, 1100), "schaube": (6200, 1000),
-        "haende": (2600, 260), "gugel": (4200, 420), "brusttuch": (4200, 420), "kopftuch": (4600, 460), "talar": (5600, 700)}
+        "haende": (2600, 260), "gugel": (6000, 420), "brusttuch": (5200, 420), "kopftuch": (6400, 460), "talar": (5600, 700)}
 WEIT = {"rock", "schuerze"}
 
 

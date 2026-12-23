@@ -414,15 +414,15 @@ class Schneider:
                 hoch = scheitel - radius + radius * np.cos(w) - unten
                 hoch -= (scheitel - auge[1] - .060) * np.exp(-t * lang / .035) * np.cos(w)
                 p.append([radius * np.sin(w), hoch, z])
-                fest.append(1. if j == 0 and abs(w) < 1.15 else .25 if j < 9 and abs(w) < .9 else 0.)
+                fest.append((1. if j == 0 else .25 if j < 9 else 0.) * stufe(1.5, .7, abs(w)))
         for i in range(n - 1):
             f += [[i * m + j, (i + 1) * m + j, (i + 1) * m + j + 1, i * m + j + 1] for j in range(m - 1)]
         o = netz("kopftuch", p, f)
         feste(o, fest)
-        simuliere([o], 80, bending_stiffness=.35, shear_stiffness=2.5, distance_min=.004, mass=.35, collision_quality=5, use_self_collision=True, self_distance_min=.0035)
+        simuliere([o], 80, bending_stiffness=2.2, shear_stiffness=4., distance_min=.005, mass=.35, collision_quality=5, use_self_collision=True, self_distance_min=.0035)
         for h in (kopf, self.teile["brusttuch"]):
             h.modifiers.clear()
-        self.teile["kopftuch"] = saum(ruhig(feiner(o, 1), 2), .003)
+        self.teile["kopftuch"] = saum(ruhig(feiner(o, 1), 6), .003)
 
     def _vorn(self, o, y):
         p = punkte(o)

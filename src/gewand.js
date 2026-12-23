@@ -60,9 +60,10 @@ function trachtnetz(art,teile,stufe){
   const fach=FACH.indexOf(teile[i]),n=k.ao.length;
   for(let q=0;q<n*3;q++)pos[von*3+q]=k.p[q]/12000;
   nor.set(k.n,von*3);gelenk.set(teile[i]==='kopftuch'?k.j.map(j=>j===KOPF?HAUPT:j):k.j,von*4);last.set(k.w,von*4);
-  // Über dem Halsloch schaut der Kragen des Hemdes heraus.
+  // Über dem Halsloch schaut der Kragen des Hemdes heraus, unter der Gugel ihr eigenes Futter.
+  const kragen=teile.includes('gugel')?FACH.indexOf('gugel'):0;
   const hals=['kittel','wams','talar'].includes(teile[i])?GEWAND[art].auge[1]-KRAGEN:9;
-  for(let q=0;q<n;q++){stoff[(von+q)*2]=k.p[q*3+1]/12000>hals&&Math.abs(k.p[q*3])<1100?0:fach;stoff[(von+q)*2+1]=k.ao[q]}
+  for(let q=0;q<n;q++){stoff[(von+q)*2]=k.p[q*3+1]/12000>hals&&Math.abs(k.p[q*3])<1100?kragen:fach;stoff[(von+q)*2+1]=k.ao[q]}
   // Unter Kittel und Schoß bleibt die Hose weg, sonst sticht sie im Gang durch.
   const bis=teile[i]==='beine'?teile.includes('kittel')?.62:teile.includes('wams')?.93:9:9;
   for(let q=0;q<k.f.length;q+=3)if(k.p[k.f[q]*3+1]/12000<bis)idx.push(von+k.f[q],von+k.f[q+1],von+k.f[q+2]);
@@ -117,7 +118,7 @@ function trachtstoff(farben,haut){
    vec3 w=texture2D(wollkarte,bahn*5.2).rgb,mittel=textureLod(wollkarte,vec2(.5),9.).rgb;
    korn=clamp(dot(w,vec3(1.))/dot(mittel,vec3(1.)),.45,1.7);
    // Pflanzenfarben ziehen ungleich auf, einzelne Fasern bleiben heller.
-   ton*=mix(1.,korn,.8)*(.84+.32*alt);ton=mix(ton,vec3(dot(ton,vec3(.3,.6,.1))),.12+.2*(1.-alt));stoffrauheit=.96;
+   ton*=mix(1.,korn,.5)*(.84+.32*alt);ton=mix(ton,vec3(dot(ton,vec3(.3,.6,.1))),.12+.2*(1.-alt));stoffrauheit=.96;
   }else if(art<1.5){
    korn=mix(.82,leinwand(bahn*760.),nah);
    ton*=(.74+.32*korn)*(.90+.16*alt);ton*=mix(vec3(1.),vec3(.93,.88,.78),smoothstep(.55,.9,alt)*.6);stoffrauheit=.93;
@@ -134,7 +135,7 @@ function trachtstoff(farben,haut){
 `)
   .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(stoffrauheit,1.,staub);')
   .replace('#include <normal_fragment_maps>',`
-  {float h=stoffhoehe*(art<.5?.0011:art<1.5?.00022*nah:.0007)*step(art,2.5);
+  {float h=stoffhoehe*(art<.5?.0006:art<1.5?.00022*nah:.0007)*step(art,2.5);
    vec3 qx=dFdx(-vViewPosition),qy=dFdy(-vViewPosition),r1=cross(qy,normal),r2=cross(normal,qx);float det=dot(qx,r1);
    normal=normalize(abs(det)*normal-sign(det)*(dFdx(h)*r1+dFdy(h)*r2));}`)
   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>

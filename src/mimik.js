@@ -118,18 +118,24 @@ const poren=(()=>{
  }
  const t=new T.DataTexture(d,n,n);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t
 })();
-function hautstoff(name){
+// `krempe`: Unterkante von Hut oder Tuch über den Augen in Metern, Stärke ihres Schattens, Stärke des Schattens an den Schläfen.
+function hautstoff(name,krempe=new T.Vector3(.05,0,0)){
  const karte=(art,daten)=>{const t=tex('kopf_'+name+'_'+art,daten);t.wrapS=t.wrapT=T.ClampToEdgeWrapping;return t};
  const orm=karte('orm',true);
  const m=new T.MeshStandardMaterial({map:karte('farbe'),normalMap:karte('normal',true),roughnessMap:orm,aoMap:orm,roughness:1});
  m.customProgramCacheKey=()=>'kopfhaut';
- m.onBeforeCompile=hautkorn;return m
+ m.onBeforeCompile=s=>hautkorn(s,krempe);return m
 }
-function hautkorn(s){
- hautlicht(s);s.uniforms.poren={value:poren};
- s.fragmentShader='uniform sampler2D poren;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;',`mapN.xy*=normalScale;
-  vec3 pore=texture2D(poren,vNormalMapUv*26.).xyz;mapN.xy+=(pore.xy*2.-1.)*.30;`)).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+function hautkorn(s,krempe){
+ hautlicht(s);s.uniforms.poren={value:poren};s.uniforms.krempe={value:krempe};
+ s.vertexShader='varying vec3 kopfort;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n kopfort=position;');
+ s.fragmentShader='uniform sampler2D poren;uniform vec3 krempe;varying vec3 kopfort;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;',`mapN.xy*=normalScale;
+  vec3 pore=texture2D(poren,vNormalMapUv*26.).xyz;mapN.xy+=(pore.xy*2.-1.)*.55;`)).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
   roughnessFactor=clamp(roughnessFactor+.35*(1.-texture2D(poren,vMapUv*26.).z),.3,1.);`).replace('#include <aomap_fragment>',`#include <aomap_fragment>
+  // Hut und Kopftuch beschatten Stirn und Schläfen. Die Schattenkarte ist dafür zu grob.
+  float unter=mix(1.,mix(.34,1.,smoothstep(0.,.034,krempe.x-kopfort.y)),krempe.y);
+  unter*=mix(1.,mix(.4,1.,smoothstep(.074,.052,abs(kopfort.x))),krempe.z*smoothstep(-.10,-.02,kopfort.y));
+  reflectedLight.directDiffuse*=unter;reflectedLight.indirectDiffuse*=mix(unter,1.,.25);reflectedLight.directSpecular*=unter;reflectedLight.indirectSpecular*=unter*unter;
   // Im Schatten leuchtet das Blut durch, sonst wirkt Haut unter blauem Himmel grau.
   reflectedLight.indirectDiffuse*=vec3(1.2,.97,.86);`)
 }
@@ -171,7 +177,7 @@ function augenstoff(uniforms){
 // Setzt Gesicht, Augen und Haare auf den Kopfknoten. Das Gesicht trägt die Mimik in der Reihenfolge von MIM.
 function besetzeKopf(head,i,eyes){
  const name=KOPFFOLGE[i],form=koepfe.form(name),stil=FRISUREN[name];
- const face=piece(head,koepfe.gesicht(form),hautstoff(name),0,0,0);
+ const face=piece(head,koepfe.gesicht(form),hautstoff(name,V(stil.art==='zurück'?.055:.05,+(stil.hut||stil.art==='zurück'?1:0),stil.art==='zurück'?1:0)),0,0,0);
  face.userData.animated=true;
  const [,augeY,mitteZ,radius]=form.auge,augeZ=mitteZ+radius;
  const gaze={value:new T.Vector2()},reflex={value:new T.Vector3()};

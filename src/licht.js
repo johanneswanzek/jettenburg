@@ -97,6 +97,18 @@ if(post){
    }
    rgb=mix(rgb,acc/12.,blur*.96);
   }
+  if(closeUp>0.&&front<depthFocus+.65){
+   // Umriss der Figur: Die Unschärfe ersetzt jeden Bildpunkt dahinter ganz, die Kantenglättung ginge verloren. Der Anteil der Figur in 3 mal 3 Punkten stellt sie wieder her.
+   vec2 here=floor(gl_FragCoord.xy),raus=vec2(0.);vec3 figur=vec3(0.);float anteil=0.,eigen=1.-smoothstep(.35,.65,-p.z-depthFocus);
+   for(int i=0;i<9;i++){
+    vec2 o=vec2(float(i%3)-1.,float(i/3)-1.);float w=(2.-abs(o.x))*(2.-abs(o.y))/16.,da=1.-smoothstep(.35,.65,zAt(texel(here+o))-depthFocus);
+    anteil+=w*da;figur+=w*da*textureLod(picture,texel(here+o),0.).rgb;raus+=o*(1.-da);
+   }
+   if(anteil>.01&&anteil<.99){
+    vec3 hinten=eigen<.5?rgb:textureLod(picture,v+normalize(raus+.001)*3.5/size,1.2).rgb;
+    rgb=mix(rgb,mix(hinten,eigen<.5?figur/anteil:rgb,anteil),closeUp);
+   }
+  }
   float l=dot(rgb,vec3(.2126,.7152,.0722));
   rgb=mix(vec3(l),rgb,.97);
   rgb*=mix(vec3(.96,.985,1.05),vec3(1.04,1.01,.95),smoothstep(.02,.8,l));

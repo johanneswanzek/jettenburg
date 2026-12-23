@@ -319,7 +319,7 @@ function gesichtshaar(kopf,stil,mimik){
   for(const w of wurzeln(kopf,n,feld,wurf)){
    // Zum Rand hin kürzer, dazu Büschel, die gemeinsam wachsen und in eine Richtung fallen.
    const dicht=clamp(feld(w.q.x,w.q.y,w.q.z),0,1),busch=sin(w.q.x*.31+w.q.y*.17)*cos(w.q.y*.23-w.q.x*.11)+.6*sin(w.q.x*.13-w.q.y*.37);
-   if(dicht<.24)continue;
+   if(dicht<.13)continue;
    const kurz=(.3+.7*dicht*dicht)*(1+.22*busch);
    const u=Math.abs(w.q.x),s=Math.sign(w.q.x),lippe=u<36&&w.q.z>40&&w.q.y>-68-.35*u,wange=weichstufe(34,66,u);
    const l=(lippe?(lang?26:11)*(.75+.5*wurf()):lang?(54+58*wurf())*(1-.62*wange):spitz?17+27*wurf()*weichstufe(20,2,u):(14+12*wurf())*(1-.35*wange)*kurz)*mm;
@@ -331,7 +331,7 @@ function gesichtshaar(kopf,stil,mimik){
     // Der Schnurrbart endet an der Oberlippe.
     if(lippe&&!lang&&u<27)a.y=Math.max(a.y,w.p.y-Math.max(.4,w.q.y+63.5-.12*u)*mm)
    }
-   const ton=faerbe(stil.bartfarbe,(stil.grau||0)*.6),tief=.58+.5*wurf(),breit=(lippe?2.6:lang?4.6:2)*mm*(small?1.6:1)*(.75+.5*wurf())*(.45+.55*dicht);
+   const ton=faerbe(stil.bartfarbe,(stil.grau||0)*.6),tief=.5+.75*wurf()**1.5,breit=(lippe?2.6:lang?4.6:2)*mm*(small?1.6:1)*(.75+.5*wurf())*(.3+.7*dicht);
    netz.band(weg,aus,t=>breit*(.3+.7*weichstufe(0,.4,t))*(1-.85*weichstufe(.25,1,t)),t=>ton.map(c=>1.5*c*tief*(.92+.12*t)),Math.floor(wurf()*3),w,.4)
   }
  }
