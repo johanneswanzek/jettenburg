@@ -173,6 +173,16 @@ window.jettenburg={
       proben:anzahl?[reihe[0],reihe[anzahl-1]].map(({quelle,alter,x,y,z,radius,alpha,abstand})=>({id:quelle.id,alter,x,y,z,radius,alpha,abstand})):[]}},
   // Wie `belebe`, samt Spieluhr und Bewohnern: `s` Sekunden ganze Spielzeit in Schritten von .05 s, ohne Bilder.
   rechne:s=>{for(let k=0;k<s*20;k++){t+=.05;sceneTime+=.05;for(const o of villagers)duty(o,t,.05);belebeDorf(sceneTime,.05)}},
+  // Zeichnet das obere Drittel des Grasmodells allein vor Magenta und zählt die Bildpunkte: `gras` alle des Modells, `schwarz` davon die fast schwarzen.
+  rispen:()=>{
+    const n=128,ziel=new T.WebGLRenderTarget(n,n),buehne=new T.Scene(),auge=new T.OrthographicCamera(-.25,.25,1.02,.62,0,4),bild=new Uint8Array(4*n*n);
+    buehne.background=new T.Color(0xff00ff);buehne.add(new T.AmbientLight(0xffffff,3));auge.position.z=2;
+    for(const [g,m] of assets.gras){const o=new T.InstancedMesh(g,m,1);o.setMatrixAt(0,new T.Matrix4());o.setColorAt(0,new T.Color(1,1,1));buehne.add(o)}
+    renderer.setRenderTarget(ziel);renderer.render(buehne,auge);renderer.readRenderTargetPixels(ziel,0,0,n,n,bild);renderer.setRenderTarget(null);ziel.dispose();
+    let gras=0,schwarz=0;
+    for(let i=0;i<bild.length;i+=4){if(bild[i]>200&&bild[i+1]<40&&bild[i+2]>200)continue;gras++;if(Math.max(bild[i],bild[i+1],bild[i+2])<6)schwarz++}
+    return {gras,schwarz};
+  },
   // Wie weit der Körper unter dem Rock (Schnitt „leinen“) im Gang höchstens durch den Stoff sticht, in Metern, über acht Phasen und beide Netze.
   rockdurchstoss:()=>{const o=villagers.find(v=>v.gewand==='leinen'),{mesh,puppet}=o.puppe,v=V(),strahl=new T.Raycaster();
     const rock=puppet.children.find(c=>c.isSkinnedMesh&&c!==mesh),lage=(m,i)=>m.getVertexPosition(i,V());let tief=0;
