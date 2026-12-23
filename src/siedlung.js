@@ -205,7 +205,7 @@ function siedlung(){
    const alter=mat===lime?'verwittert':mat===boards?'verbrettert':'';
    m.onBeforeCompile=s=>{s.fragmentShader=(alter?'varying float traufe;varying vec3 localPoint,wandNormale;\n'+FASSADE:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n '+(mat===lime?PUTZ:'')+'\n '+(m.roughnessMap?'diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);':'')+(alter?'\n diffuseColor.rgb='+alter+'(diffuseColor.rgb,localPoint,wandNormale'+(mat===lime?',traufe-localPoint.y':'')+');':''));
     if(alter)s.vertexShader='attribute float oben;varying float traufe;varying vec3 localPoint,wandNormale;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n localPoint=position;wandNormale=normal;traufe=oben;')};
-   m.customProgramCacheKey=()=>'siedlung_'+(alter||'rest')+(m.roughnessMap?'':'_glatt');
+   m.customProgramCacheKey=()=>'siedlung_'+(mat===lime?'putz':mat===boards?'bretter':m.roughnessMap?'rest':'glatt');
    materials.set(mat,m)
   }
   let m=new T.Mesh(g,materials.get(mat));m.receiveShadow=m.castShadow=true;scene.add(m);bauteile.push(m)
