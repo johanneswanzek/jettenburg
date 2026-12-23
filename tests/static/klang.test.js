@@ -27,5 +27,14 @@ test('mindestens 15 neue Klänge, jedes Stück und jeder Klang steht in Quellen.
 
 test('Klänge der Auftragsstationen gibt es', () => {
   for (const s of STUFEN) if (s.klang !== undefined) assert.ok(s.klang in KLAENGE, s.aufgabe + ': ' + s.klang);
-  for (const [id, a] of Object.entries(NEBEN)) for (const stufe of Object.values(a.stufen)) for (const z of stufe.ziele || []) if (z.klang) assert.ok(z.klang in KLAENGE, id + ': ' + z.klang);
+  for (const [id, a] of Object.entries(NEBEN)) for (const stufe of Object.values(a.stufen)) for (const z of stufe.ziele || []) if (z.klang) {
+    assert.ok(z.klang in KLAENGE, id + ': ' + z.klang);
+    assert.ok((z.fassung ?? 0) < KLAENGE[z.klang].fassungen, id + ': ' + z.klang + ' ' + z.fassung);
+  }
+});
+
+test('beim Klopfen klingt nur der morsche Balken hohl', () => {
+  // Fassung 2 von „Balken“ ist hohl. Ohne feste Fassung fiele das Los, und ein gesunder Balken klänge morsch.
+  const balken = NEBEN.burg.stufen.suche.ziele.filter(z => z.klang === 'Balken');
+  assert.deepEqual(balken.map(z => [z.ding === 'balkenMorsch', z.fassung === 2, z.fassung >= 0]), [[true, true, true], [false, false, true], [false, false, true]]);
 });
