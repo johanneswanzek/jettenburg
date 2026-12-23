@@ -335,8 +335,8 @@ function hud(){
  // Klopfen, grüßen und werfen gehen immer, deshalb stehen sie hinter allem anderen zurück.
  near||=klopfAngebot()||grussAngebot()||wurfAngebot();
  if(near&&!near.action)ladeStimmenVor(zeilenFuer(near.i));
- // Solange die Hand arbeitet, verdeckt der nächste Hinweis sie nicht. Taste und Gamepad gehen trotzdem.
- $('use').hidden=!near||direct||handlungLaeuft();$('nameTag').textContent=near&&!near.gruss||direct?'':aimed;
+ // Solange die Hand arbeitet, verdeckt der nächste Hinweis sie nicht. Taste und Gamepad gehen trotzdem. Am Handy ist der Hinweis der einzige Weg und kommt gleich nach dem Griff.
+ $('use').hidden=!near||direct||handlungLaeuft(mobile);$('nameTag').textContent=near&&!near.gruss||direct?'':aimed;
  if(near){
   const taste=gamepad.aktiv?'A':mobile?'':'E',tat=near.action||near.name+(mobile?'':' ansprechen');
   if(hinweisText!==taste+tat){
@@ -413,7 +413,8 @@ function zeichneFund(){
  if(!vorDerRitzung())return;
  mausfund=true;handle('zeichnen',{ding:'kohle'});sichern();hint('Eine Zeichnung im Auftragsbuch',3)
 }
-function hinsetzen(){clearInput();handle('abstuetzen');sitz={weg:0,auf:false,gehoert:false}}
+// Wer im Gehen Platz nimmt, steht nicht gleich wieder auf: Der Stick des Gamepads zählt erst nach dem Loslassen.
+function hinsetzen(){clearInput();impulsVerbraucht=true;handle('abstuetzen');sitz={weg:0,auf:false,gehoert:false}}
 function aufstehen(){if(sitz&&!sitz.auf){sitz.auf=true;handle('abstuetzen')}}
 function sitzen(dt){
  sitz.weg=clamp(sitz.weg+(still.matches?1:dt/(sitz.auf?.3:.45))*(sitz.auf?-1:1),0,1);
@@ -445,7 +446,7 @@ function move(dt){
  const s=sin(player.yaw),c=cos(player.yaw),g=gangbild;
  let {quer,vor,lauf}=gehwunsch();
  const impuls=Math.hypot(quer,vor)>.3;
- if(!impuls)impulsVerbraucht=false;else if(sitz){impulsVerbraucht=true;aufstehen()}
+ if(!impuls)impulsVerbraucht=false;else if(sitz&&!impulsVerbraucht){impulsVerbraucht=true;aufstehen()}
  if(impulsVerbraucht)quer=vor=0;
  if(sitz){
   sitzen(dt)

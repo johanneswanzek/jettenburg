@@ -217,7 +217,7 @@ function interactSite(site){
  const stufe=stage,{handlung:art='aufnehmen',jeStation,gibt,nimmt,klang}=STUFEN[stufe];
  stationErfuellt(STUFEN[stufe]);
  // Der Stand gilt sofort. Zu sehen ist die Änderung, wenn die Hand ankommt.
- handle(art,{ding:Object.keys(jeStation||gibt||nimmt||{})[0],ort:site.root.position,klang,beiKontakt:()=>zeigeStation(site,stufe)});
+ handle(art,{ding:Object.keys(jeStation||gibt||nimmt||{})[0],ort:site.root.position,klang,ziel:site.prop,beiKontakt:()=>zeigeStation(site,stufe)});
  $('questScroll')?.remove();
  if(errands[stage].every(o=>o.done)){
   stufeErfuellt(STUFEN[stage]);setzeSpiel.stage(stage+1);folgeWeiter();setzeRegie.displayStage(stage);klangzeichen(stage-1);setzeRegie.questAt(t+.15);setzeSpiel.tipEnd(0)

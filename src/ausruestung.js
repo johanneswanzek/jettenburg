@@ -201,4 +201,4 @@ function fundAnbieten(){
  }
  return beste
 }
-export {AUSRUESTUNG,UNTERLAGE,ausruestungsNetz,baueHand,bewegeHaende,fundAnbieten,fundNetze,fundstellen,haende,kerze,ladeAusruestung,zeigeAusruestung,zeigeFunde};
+export {ARMLAENGE,AUSRUESTUNG,UNTERLAGE,ausruestungsNetz,baueHand,bewegeHaende,fundAnbieten,fundNetze,fundstellen,haende,kerze,ladeAusruestung,zeigeAusruestung,zeigeFunde};

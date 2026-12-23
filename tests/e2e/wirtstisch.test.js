@@ -12,7 +12,7 @@ const stand = done => JSON.stringify({ v: 1, settings: {}, progress: { stage: 9,
 const UNTERSCHIEBEN = `try{if(!localStorage.getItem('jettenburg.test')){localStorage.setItem('jettenburg.test','1');localStorage.setItem('jettenburg.v1',${JSON.stringify(stand([true, false, true]))})}}catch{}`;
 
 let spiel;
-before(async () => { spiel = await oeffneOhneBild({ breite: 640, hoehe: 360, vorab: UNTERSCHIEBEN }); });
+before(async () => { spiel = await oeffneOhneBild({ breite: 640, hoehe: 360, vorab: UNTERSCHIEBEN + ';window.pad=null;navigator.getGamepads=()=>[window.pad];' }); });
 after(async () => { await spiel?.schliessen(); });
 
 // Bewohner und Passanten gehen umher und haben Vorrang vor dem Sitzplatz. Deshalb wird gewartet, bis der Platz frei ist.
@@ -46,7 +46,13 @@ test('vor dem letzten Ausschank fehlt der Platz, danach gibt es ihn', async () =
     requestAnimationFrame(f);
   }));
   assert.ok(!gesehen.includes('Platz nehmen'), 'noch kein Platz: ' + gesehen);
-  assert.equal(await spiel.erledigeStationen(), 1, 'der mittlere Tisch wird zuletzt bedient');
+  assert.equal(await page.evaluate(() => jettenburg.offeneStationen()), 1, 'der mittlere Tisch wird zuletzt bedient');
+  // Der Spieler steht davor und sieht hin: Dann trifft das Wasser den Becher, nicht den Boden davor.
+  await page.evaluate(() => jettenburg.versetze({ x: 152.6, z: 50.6, yaw: Math.atan2(151.64 - 152.6, 50.6 - 49.12), pitch: -.35 }));
+  await page.waitForFunction(() => jettenburg.stationBereit(), null, { timeout: 90000 });
+  await page.evaluate(() => jettenburg.benutze());
+  const daneben = await (await page.waitForFunction(() => { const h = jettenburg.handlung(); return h.kontakt && h.daneben !== null && { d: h.daneben }; }, null, { timeout: 90000, polling: 'raf' })).jsonValue();
+  assert.ok(daneben.d < .03, 'der Strahl verfehlt den Becher um ' + daneben.d);
   const z = await spiel.zustand();
   assert.equal(z.stage, z.finale);
   await zumZugang();
@@ -126,6 +132,27 @@ test('abgebrochenes Hinsetzen bleibt still, Pause lässt sitzen, Kartensprung be
   const z = await spiel.zustand();
   assert.deepEqual({ sitzt: z.sitzt, x: z.x, z: z.z, fest: ziel.fest }, { sitzt: false, x: ziel.x, z: ziel.z, fest: false }, 'die Figur steht frei am gewählten Ort');
   assert.ok(z.kameraHoehe > 1.6, 'auf Augenhöhe: ' + z.kameraHoehe);
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});
+
+test('mit dem Gamepad aus dem Gehen heraus: der noch gedrückte Stick steht nicht gleich wieder auf', async () => {
+  const { page } = spiel;
+  const setze = (vor, a = false) => page.evaluate(([y, g]) => {
+    window.pad = { connected: true, mapping: 'standard', axes: [0, y, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: g && i === 0, value: +(g && i === 0) })) };
+  }, [vor, a]);
+  await zumZugang();
+  await warteAufAktion('Platz nehmen');
+  await setze(-.6, true);
+  await page.waitForFunction(() => { const z = jettenburg.zustand(); return z.sitzt && z.kameraHoehe < 1.25; }, null, { timeout: 60000 });
+  await setze(-.6);
+  await bilder(5);
+  assert.equal((await spiel.zustand()).sitzt, true, 'die Figur bleibt sitzen, solange der Stick gehalten wird');
+  await setze(0);
+  await bilder(3);
+  await setze(-.6);
+  await steht();
+  await page.evaluate(() => { window.pad = null; });
+  await bilder(2);
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
 

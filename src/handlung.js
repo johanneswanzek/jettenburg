@@ -9,7 +9,7 @@ import {hide,wool,woolN} from './leben.js';
 import {gewicht} from './reihenspiel.js';
 import {kiesel,waterAt} from './alltag.js';
 import {cleanView,direct,hint,player,playing,sitz,stosseKopf} from './spiel.js';
-import {AUSRUESTUNG,ausruestungsNetz,baueHand} from './ausruestung.js';
+import {ARMLAENGE,AUSRUESTUNG,ausruestungsNetz,baueHand} from './ausruestung.js';
 import {HANDLUNGEN,handpose} from './handpose.js';
 import {film,still} from './regie.js';
 import {vibriere} from './eingabe.js';
@@ -161,15 +161,15 @@ function baueHandlungen(){
  buehne={gruppe,hand,schuh,dinge,strahl,splitter,ringe,ringzeit:9,stein,vorlauf:3}
 }
 // Beginnt eine Handlung. ding ist eine Kennung aus DINGFORM oder AUSRUESTUNG. beiKontakt ändert die sichtbare Welt, wenn die Hand ankommt:
-// Was der Spielstand braucht, muss vorher geschehen sein. ort ist die Stelle in der Welt, von der der Klang kommt, klang ersetzt den üblichen.
-function handle(art,{ding=null,ort=null,klang=HANDLUNGEN[art].klang,beiKontakt=null}={}){
+// Was der Spielstand braucht, muss vorher geschehen sein. ort ist die Stelle in der Welt, von der der Klang kommt, klang ersetzt den üblichen, ziel ist das Gefäß, in das der Krug gießt.
+function handle(art,{ding=null,ort=null,klang=HANDLUNGEN[art].klang,beiKontakt=null,ziel=null}={}){
  brichHandlungAb();
  if(!buehne){beiKontakt?.();return}
  if(ding&&!buehne.dinge[ding]&&AUSRUESTUNG?.netze[ding]){
   const netz=buehne.dinge[ding]=ausruestungsNetz(ding);
   netz.rotation.set(-.5,pi,.4);netz.traverse(o=>{o.frustumCulled=false});buehne.hand.griff.add(netz)
  }
- handlung={art,zeit:0,ding,ort,klang,beiKontakt,schlag:0}
+ handlung={art,zeit:0,ding,ort,klang,beiKontakt,ziel,schlag:0}
 }
 // Für Gesprächsenden: Die Hand kommt erst ins Bild, wenn die Gesprächskamera zurück ist.
 function reiheHandlung(art,was){handlungsReihe.push([art,was])}
@@ -181,7 +181,8 @@ function brichHandlungAb(){
  if(steinflug){steinflug=null;buehne.stein.visible=false}
  if(buehne)buehne.gruppe.visible=false
 }
-const handlungLaeuft=()=>!!handlung&&!film&&!cleanView;
+// bisKontakt: Nach dem Griff gilt die Handlung schon als vorbei.
+const handlungLaeuft=bisKontakt=>!!handlung&&!film&&!cleanView&&!(bisKontakt&&handlung.schlag);
 const STREU={blatt:{farben:[0x6f8f45,0x86a657,0x56752f],mass:[.012,.028],zahl:9,tempo:.55,fall:1.6},tropfen:{farben:[0xcfe3e0,0xb2d0cf,0xe9f4f0],mass:[.005,.011],zahl:14,tempo:1.25,fall:8},staub:{farben:[0xb3a184,0x9b8a6e],mass:[.006,.016],zahl:10,tempo:.5,fall:.9}};
 function streue(was,{x,y,z},mal=1){
  const s=STREU[was],r=()=>Math.random();
@@ -203,7 +204,7 @@ function trifftHand(h){
  }
 }
 function legeHand(){
- const {art,zeit,ding,schlag}=handlung,d=HANDLUNGEN[art],b=buehne,hoehe=Math.tan(cam.fov*pi/360),mal=hoehe/.637;
+ const {art,zeit,ding,schlag,ziel}=handlung,d=HANDLUNGEN[art],b=buehne,hoehe=Math.tan(cam.fov*pi/360),mal=hoehe/.637;
  // Bei verringerter Bewegung steht die Hand in ihrer Haltung, statt zu fliegen.
  const {ort:[x,y,z],dreh,griff}=handpose(art,still.matches?d.kontakt+.02:zeit);
  const teil=d.fuss?b.schuh:b.hand.wurzel;
@@ -221,11 +222,21 @@ function legeHand(){
  h.arm.position.copy(h.wurzel.worldToLocal(h.gelenk.getWorldPosition(V())));
  // Der Unterarm folgt der Hand halb: Er kommt immer von unten rechts, knickt am Handgelenk aber nie scharf ab.
  const hand=V(0,0,1).applyEuler(h.griff.rotation);
- h.arm.quaternion.setFromUnitVectors(up,hand.multiplyScalar(.5).add(V(.3,-.72,.42)).normalize());
- if(art==='ausschenken'&&zeit>.5&&zeit<1.02&&!still.matches){
-  const muendung=b.dinge.minzkrug.localToWorld(V(-.02,.235,.045));
-  b.strahl.visible=true;b.strahl.position.copy(b.gruppe.worldToLocal(muendung));b.strahl.quaternion.copy(cam.quaternion).invert();
-  b.strahl.scale.set(1,.34*clamp((zeit-.5)*8,0,1),1)
+ h.arm.quaternion.setFromUnitVectors(up,hand.multiplyScalar(.5).add(V(.3,-.72,.42)).normalize());h.arm.scale.y=1;
+ if(art==='ausschenken'){
+  const muendung=b.gruppe.worldToLocal(b.dinge.minzkrug.localToWorld(V(-.02,.235,.045)));let laenge=.19;
+  if(ziel){
+   // Der Krug rückt über den Becher: Dessen Rand, auf die Tiefe der Hand gerechnet, ist das Ende des Strahls.
+   const rand=b.gruppe.worldToLocal(ziel.localToWorld(V(0,.1,0))),anteil=clamp(zeit/.45,0,1)*clamp((1.45-zeit)/.4,0,1),nah=anteil*anteil*(3-2*anteil);
+   rand.multiplyScalar(muendung.z/rand.z);
+   const rueck=V(clamp(rand.x-muendung.x,-.3,.15)*nah,clamp(rand.y+.11-muendung.y,-.15,.2)*nah,0);
+   h.wurzel.position.add(rueck);muendung.add(rueck);laenge=clamp(muendung.y-rand.y,.05,.25);
+   // Der gestreckte Arm bleibt am Ellbogen unter dem Bildrand, so hoch die Hand auch kommt.
+   const arm=V(.46,-.62*mal,-.34).sub(h.wurzel.position).sub(h.arm.position),lang=arm.length();
+   h.arm.quaternion.slerp(new T.Quaternion().setFromUnitVectors(up,arm.normalize()),nah);h.arm.scale.y=1+(Math.max(1,lang/ARMLAENGE)-1)*nah
+  }
+  b.strahl.visible=zeit>.5&&zeit<1.02&&!still.matches;b.strahl.position.copy(muendung);b.strahl.quaternion.copy(cam.quaternion).invert();
+  b.strahl.scale.set(1,laenge*clamp((zeit-.5)*8,0,1),1)
  }
 }
 // Je Bild nach der Kamera.

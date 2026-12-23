@@ -243,6 +243,7 @@ test('am Handy: am Wirtstisch per Tipp hinsetzen und aufstehen', async () => {
   await page.tap('#use');
   await page.waitForFunction(() => jettenburg.zustand().sitzt);
   await knopf('Aufstehen');
+  assert.ok(await page.evaluate(() => { jettenburg.spieleHandlung('schoepfen', 'minzkrug', .7); return new Promise(f => requestAnimationFrame(() => requestAnimationFrame(() => f(!!jettenburg.handlung().art && !document.getElementById('use').hidden)))); }), 'nach dem Griff ist der Knopf wieder da, auch wenn die Hand noch arbeitet');
   await page.tap('#use');
   await page.waitForFunction(() => { const z = jettenburg.zustand(); return !z.sitzt && z.kameraHoehe > 1.6; });
   assert.deepEqual(spiel.protokoll.fehler, []);

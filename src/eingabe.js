@@ -5,6 +5,7 @@ import {film,journal,still} from './regie.js';
 import {$,clamp,mobile} from './welt.js';
 import {aufstehen,cleanView,direct,keys,near,openDialog,pad,pause,playing,sitz,t,turn,use} from './spiel.js';
 import {stickGang,stickKurve,stickLauf} from './gang.js';
+import {handlungLaeuft} from './handlung.js';
 import {klangAn} from './klang.js';
 import {oeffneTasche} from './inventar.js';
 import {redeVor,waehleTaste} from './reihenspiel.js';
@@ -67,7 +68,11 @@ function pruefeVorgemerkt(){
  if(vorgemerkt===null)return;
  if(direct||film){vorgemerkt=null;return}
  if(near)druecke();
- else if(t>=vorgemerkt){vorgemerkt=null;belebeKnopf('nichts',$('reticle'));klangAn('Nein')}
+ else if(t>=vorgemerkt){
+  vorgemerkt=null;
+  // Ein zweiter Druck, während die Hand noch arbeitet, ist kein Fehlgriff.
+  if(!handlungLaeuft()){belebeKnopf('nichts',$('reticle'));klangAn('Nein')}
+ }
 }
 // Startet eine kurze CSS-Bewegung neu, auch wenn die letzte noch läuft. Danach geht die Klasse wieder weg: Sonst liefe die Bewegung bei jedem Einblenden.
 const knopfuhr={};
@@ -94,7 +99,6 @@ function liesGamepad(dt){
  const an=g.buttons.map(b=>b.pressed),neu=i=>an[i]&&!gamepad.tasten[i],blick=stickKurve(g.axes[2]||0,g.axes[3]||0);
  const gehen=stickKurve(g.axes[0]||0,g.axes[1]||0),dialog=document.querySelector('dialog[open]');
  if(an.some(Boolean)||gehen.x||gehen.y||blick.x||blick.y)gamepad.aktiv=true;
- gamepad.gehen=playing?gehen:{x:0,y:0};
  // Einmal gedrückt läuft die Figur, bis der Stick losgelassen wird. Die Schultertaste gilt, solange sie gehalten ist.
  if(neu(10))gamepad.dauerlauf=true;
  if(!gehen.x&&!gehen.y)gamepad.dauerlauf=false;
@@ -107,6 +111,7 @@ function liesGamepad(dt){
   for(const i in GAMEPADTASTE)if(neu(i))GAMEPADTASTE[i]()
  }else if(dialog){if(neu(1)||neu(9))dialog.querySelector('.close')?.click()}
  else if((neu(0)||neu(9))&&!$('start').disabled)$('start').click();
- gamepad.tasten=an
+ // Erst nach den Tasten: Hinsetzen leert die Eingabe, der Stick ist aber noch gedrückt.
+ gamepad.gehen=playing?gehen:{x:0,y:0};gamepad.tasten=an
 }
 export {blicktempo,druecke,gamepad,gehwunsch,greifeSteuerkreis,imGehfeld,joy,joystick,kameraRuhig,liesGamepad,loseSteuerkreis,pruefeVorgemerkt,vergissDruck,vibriere};

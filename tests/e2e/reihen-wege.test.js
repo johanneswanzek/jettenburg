@@ -24,7 +24,20 @@ test('grobe Antwort, falsche Ruten und der Weg über den Stand ändern Rede und 
   await beginneBei(3);
   await spiel.fuehreGespraech(JAKOB);
   enthaelt(await spiel.fuehreGespraech(ELSBETH), 'Knackt sie, lass sie stehen');
-  for (const k of [4, 5, 1]) {
+  // Pause mitten im Griff: Die Rute ist in der Tasche, der Trieb weg und die Hand leer.
+  await spiel.page.evaluate(() => jettenburg.stelleVorReihenort('reifen', 4));
+  await spiel.page.waitForFunction(a => jettenburg.nah()?.aktion === a, (await reihen()).orte.find(o => o.id === 'reifen' && o.k === 4).aktion, { timeout: 90000 });
+  const bruch = await spiel.page.evaluate(() => {
+    const { stufe } = jettenburg.reihen().laufende.find(o => o.id === 'reifen'), trieb = () => jettenburg.reihen().gegenstaende.find(o => o.id === 'reifen' && o.stufe === stufe && o.k === 4).sichtbar;
+    jettenburg.benutze();
+    const imGriff = trieb();
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+    return { imGriff, danach: trieb(), hand: jettenburg.handlung().sichtbar, ruten: jettenburg.tasche().dinge.weidenruten };
+  });
+  assert.deepEqual(bruch, { imGriff: true, danach: false, hand: false, ruten: 1 });
+  await spiel.page.click('#start');
+  await spiel.page.waitForFunction(() => jettenburg.zustand().playing);
+  for (const k of [5, 1]) {
     await spiel.tueAmOrt('reifen', k);
     await spiel.page.waitForFunction(() => jettenburg.handlung().ding === 'weidenruten', null, { timeout: 60000, polling: 'raf' });
   }
