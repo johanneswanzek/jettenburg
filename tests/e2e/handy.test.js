@@ -97,6 +97,16 @@ test('am Handy: betreten, laufen, umsehen, ansprechen', async () => {
     }
   });
   assert.equal((await ort()).yaw, steht.yaw, 'der Blick dreht sich dabei nicht');
+  // Rasch neu aufsetzen, während der Kreis noch zurückgleitet: Er steht wieder unter dem Daumen.
+  const zweites = await page.evaluate(({ x, y }) => {
+    const feld = document.getElementById('game'), zeiger = art => feld.dispatchEvent(new PointerEvent(art, { pointerId: 1, pointerType: 'touch', clientX: x, clientY: y, bubbles: true }));
+    feld.setPointerCapture = () => {};
+    for (const art of ['pointerdown', 'pointerup', 'pointerdown']) zeiger(art);
+    const k = document.getElementById('pad').getBoundingClientRect();
+    zeiger('pointerup'); delete feld.setPointerCapture;
+    return [k.x + k.width / 2, k.y + k.height / 2];
+  }, daneben);
+  assert.ok(Math.hypot(zweites[0] - daneben.x, zweites[1] - daneben.y) < 3, 'der Steuerkreis springt nicht weg: ' + zweites);
   await spielzeit(1);
 
   await ziehe({ x: 330, y: 450 }, { x: 210, y: 450 });

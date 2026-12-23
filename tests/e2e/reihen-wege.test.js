@@ -96,6 +96,46 @@ test('Antworten wählt man mit Tasten oder Zeiger, nie aus Versehen und nie blin
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
 
+test('Taste E blättert in einem mehrzeiligen Gespräch weiter', async () => {
+  const { page } = spiel;
+  await beginneBei(3);
+  await spiel.beginneGespraech(JAKOB);
+  const erste = await page.locator('#sub').textContent();
+  // Kurz nach Beginn einer Zeile zählt der Druck noch nicht.
+  const t = await page.evaluate(() => jettenburg.zustand().t);
+  await page.waitForFunction(ab => jettenburg.zustand().t - ab > .5, t, { timeout: 90000 });
+  await page.keyboard.press('KeyE');
+  assert.notEqual(await page.locator('#sub').textContent(), erste);
+  assert.equal((await spiel.zustand()).direct, true, 'das Gespräch geht weiter');
+  await page.evaluate(() => jettenburg.ueberspringe());
+});
+
+test('Antworten lassen sich mit dem Gamepad wählen, A allein wählt nichts', async () => {
+  const { page } = spiel;
+  await beginneBei(3);
+  for (const wer of [AGNES, KONRAD, WIRTIN]) await spiel.fuehreGespraech(wer);
+  await spiel.beginneGespraech(VELTIN);
+  await page.evaluate(() => {
+    window.pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    navigator.getGamepads = () => [window.pad];
+    jettenburg.blaettere();
+  });
+  // Drückt und lässt wieder los, dazwischen vergehen Bilder.
+  const druecke = knopf => page.evaluate(async i => {
+    const bilder = async n => { for (let k = 0; k < n; k++) await new Promise(requestAnimationFrame); };
+    window.pad.buttons[i].pressed = true; await bilder(2);
+    window.pad.buttons[i].pressed = false; await bilder(2);
+  }, knopf);
+  await druecke(0);
+  assert.equal((await page.evaluate(() => jettenburg.antworten())).length, 2, 'A allein wählt nichts');
+  await druecke(13);
+  await druecke(13);
+  await druecke(0);
+  assert.match(await page.locator('#sub').textContent(), /Pass auf, was du sagst/);
+  await page.evaluate(() => { navigator.getGamepads = () => []; jettenburg.blaettere(); jettenburg.ueberspringe(); });
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});
+
 test('nach dem Ende der alten Kette führt der Wegweiser zu einem laufenden Auftrag', async () => {
   const lauf = { auftraege: { reifen: { weg: ['angebot', 'ruten'], erledigt: [] } }, schalter: [], dinge: {}, verfolgt: null };
   const roh = JSON.parse(stand(10));

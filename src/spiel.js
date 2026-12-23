@@ -326,7 +326,7 @@ function hud(){
  // Klopfen, grüßen und werfen gehen immer, deshalb stehen sie hinter allem anderen zurück.
  near||=klopfAngebot()||grussAngebot()||wurfAngebot();
  if(near&&!near.action)ladeStimmenVor(zeilenFuer(near.i));
- // Solange die Hand arbeitet, verdeckt der nächste Hinweis sie nicht. Drücken geht trotzdem.
+ // Solange die Hand arbeitet, verdeckt der nächste Hinweis sie nicht. Taste und Gamepad gehen trotzdem.
  $('use').hidden=!near||direct||handlungLaeuft();$('nameTag').textContent=near&&!near.gruss||direct?'':aimed;
  if(near){
   const taste=gamepad.aktiv?'A':mobile?'':'E',tat=near.action||near.name+(mobile?'':' ansprechen');

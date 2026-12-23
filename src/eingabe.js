@@ -7,6 +7,7 @@ import {aufstehen,cleanView,direct,keys,near,openDialog,pad,pause,playing,sitz,t
 import {stickGang,stickKurve,stickLauf} from './gang.js';
 import {klinge} from './handlung.js';
 import {oeffneTasche} from './inventar.js';
+import {redeVor,waehleTaste} from './reihenspiel.js';
 const kameraRuhig=()=>still.matches||$('bewegung').value==='aus';
 // Empfindlichkeit beim Umsehen: Mitte 1, die Enden gut halb und gut doppelt so rasch.
 const blicktempo=()=>2**((+$('umsehen').value-50)/50*1.2);
@@ -30,11 +31,15 @@ function gehwunsch(){
 let joystick=null,kreisMitte=null;
 function imGehfeld(e){return mobile&&playing&&joystick===null&&!cleanView&&!direct&&!film&&e.clientX<innerWidth*.45&&e.clientY>innerHeight*.45}
 function greifeSteuerkreis(e,ziel,frei){
- const kreis=$('pad').getBoundingClientRect(),r=kreis.width/2;
+ // Nach dem Loslassen gleitet der Kreis zurück. Gemessen wird seine Ruhelage, nicht der Ort unterwegs.
+ const el=$('pad'),unterwegs=el.getBoundingClientRect();
+ el.style.transition='none';el.style.transform='';
+ const kreis=el.getBoundingClientRect(),r=kreis.width/2;
  kreisMitte={x:kreis.x+r,y:kreis.y+r};
- if(frei){
+ // Wer ihn unterwegs fasst, bekommt ihn unter den Daumen wie beim freien Aufsetzen.
+ if(frei||Math.hypot(unterwegs.x-kreis.x,unterwegs.y-kreis.y)>1){
   const x=clamp(e.clientX,r+6,innerWidth-r-6),y=clamp(e.clientY,r+6,innerHeight-r-6);
-  $('pad').style.transform='translate('+(x-kreisMitte.x)+'px,'+(y-kreisMitte.y)+'px)';kreisMitte={x,y}
+  el.style.transform='translate('+(x-kreisMitte.x)+'px,'+(y-kreisMitte.y)+'px)';kreisMitte={x,y}
  }
  joystick=e.pointerId;ziel.setPointerCapture(joystick);$('pad').classList.add('gefasst');joy(e)
 }
@@ -44,7 +49,7 @@ function joy(e){
  $('pad').classList.toggle('rennt',pad.length()>.93)
 }
 function loseSteuerkreis(){
- joystick=null;pad.set(0,0);$('stick').style.transform='none';$('pad').style.transform='';$('pad').classList.remove('gefasst','rennt')
+ joystick=null;pad.set(0,0);$('stick').style.transform='none';$('pad').style.transition=$('pad').style.transform='';$('pad').classList.remove('gefasst','rennt')
 }
 
 // --- Aktionstaste ------------------------------------------------------------------------------
@@ -52,7 +57,8 @@ function loseSteuerkreis(){
 const VORMERKEN=.25;
 let vorgemerkt=null;
 function druecke(){
- if(!playing||direct||film)return;
+ // Im Gespräch blättert die Taste weiter.
+ if(playing&&redeVor()||!playing||direct||film)return;
  if(!near){vorgemerkt=t+VORMERKEN;return}
  vorgemerkt=null;belebeKnopf('gedrueckt');use()
 }
@@ -63,12 +69,24 @@ function pruefeVorgemerkt(){
  if(near)druecke();
  else if(t>=vorgemerkt){vorgemerkt=null;belebeKnopf('nichts',$('reticle'));klinge('Nein')}
 }
-// Startet eine kurze CSS-Bewegung neu, auch wenn die letzte noch läuft.
-function belebeKnopf(klasse,el=$('use')){el.classList.remove(klasse);void el.offsetWidth;el.classList.add(klasse)}
+// Startet eine kurze CSS-Bewegung neu, auch wenn die letzte noch läuft. Danach geht die Klasse wieder weg: Sonst liefe die Bewegung bei jedem Einblenden.
+const knopfuhr={};
+function belebeKnopf(klasse,el=$('use')){
+ clearTimeout(knopfuhr[klasse]);el.classList.remove(klasse);void el.offsetWidth;el.classList.add(klasse);
+ knopfuhr[klasse]=setTimeout(()=>el.classList.remove(klasse),280)
+}
 
 // --- Gamepad -----------------------------------------------------------------------------------
 const gamepad={aktiv:false,geraet:null,gehen:{x:0,y:0},rennt:false,tasten:[]};
 const GAMEPADTASTE={0:druecke,3:()=>{if(!direct)journal()},2:()=>oeffneTasche(),8:()=>openDialog('atlas'),9:()=>pause(),1:()=>{if(sitz)aufstehen()}};
+// Stehen Antworten zur Wahl, wandern Steuerkreuz und linker Stick, A bestätigt. Vorgewählt ist nichts, wie bei den Tasten.
+function waehleMitGamepad(neu,hoch){
+ const schritt=neu(12)?-1:neu(13)?1:Math.abs(hoch)>.5&&!gamepad.gewandert?Math.sign(hoch):0;
+ gamepad.gewandert=Math.abs(hoch)>.3;
+ const code=schritt?schritt<0?'ArrowUp':'ArrowDown':neu(0)?'KeyE':null;
+ if(code)waehleTaste({code,preventDefault(){}});
+ if(neu(9))pause()
+}
 function liesGamepad(dt){
  const g=[...navigator.getGamepads?.()||[]].find(p=>p?.connected&&p.mapping==='standard');
  gamepad.geraet=g||null;
@@ -81,7 +99,8 @@ function liesGamepad(dt){
  if(neu(10))gamepad.dauerlauf=true;
  if(!gehen.x&&!gehen.y)gamepad.dauerlauf=false;
  gamepad.rennt=!!(an[4]||gamepad.dauerlauf);
- if(playing){
+ if(playing&&$('wahl'))waehleMitGamepad(neu,gehen.y);
+ else if(playing){
   const l=Math.hypot(blick.x,blick.y);
   // Kleine Ausschläge zielen genau, volle drehen rasch.
   if(l)turn(blick.x*(.35+.65*l)*dt,blick.y*(.35+.65*l)*dt*.72,2.9);

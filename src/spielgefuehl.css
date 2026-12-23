@@ -5,7 +5,7 @@
 #use i{font-size:0}#use kbd:empty,#use i:empty{display:none}#use:has(kbd:empty){padding-left:20px}
 #hud #use:hover{filter:brightness(1.15)}
 #hud #use:active kbd,#use.gedrueckt kbd{transform:translateY(2px);box-shadow:0 0 0 #7a5a2e,0 1px 2px #0008}
-#hud #use.gedrueckt{animation:druck .2s ease-out}
+#hud #use.gedrueckt{animation:auftauchen .16s ease-out,druck .2s ease-out}
 @keyframes auftauchen{from{opacity:0;translate:0 5px}}
 @keyframes druck{30%{scale:.94;filter:brightness(1.5)}}
 #reticle{transform:translate(-50%,-50%);transition:width .14s,height .14s,background .14s,border-color .14s;box-sizing:border-box;border:1px solid transparent}

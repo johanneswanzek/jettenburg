@@ -93,6 +93,7 @@ test('ein etwas zu früher Druck gilt, sobald die Person in Reichweite ist', asy
     requestAnimationFrame(schau);
   }));
   assert.equal(gesprochen, true);
+  await page.waitForFunction(() => !document.querySelector('.gedrueckt, .nichts'), null, { timeout: 60000 });
   await page.evaluate(() => jettenburg.ueberspringe());
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
