@@ -1,8 +1,14 @@
 'use strict';
-// Übrige Häuser aus Kataster-Umrissen samt Kollision. Wichtige Namen: siedlung, hausTest, einzelbau.
+// Übrige Häuser aus Kataster-Umrissen samt Kollision. Wichtige Namen: siedlung, hausTest, inHauswand, einzelbau.
 // X nach Osten, Z nach Süden, Y Höhe. Die fünf fotografisch modellierten Häuser haben eigene Kollisionen.
 const einzelbau=new Set([35404726,35404730,35404731,35538707,76765563]);
 const bauteile=[],hausTest=baueHausTest(KAT.buildings,einzelbau);
+// Nur Hauswände, für den Schall: Kataster und die fünf Einzelbauten. Bänke und Zäune in `obstacles` schlucken keine Stimme.
+let hauswaende=null;
+function inHauswand(x,z){
+ hauswaende??=footprints.map(([x,z,a,w,d])=>({x,z,r:w/2,t:d/2,s:sin(a),c:cos(a)}));
+ return trifft(x,z,.04,hausTest,hauswaende)
+}
 function siedlung(){
  const saved=seed,tiles=new Map(),materials=new Map();
  function put(mat,tint,a,b,c){

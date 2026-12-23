@@ -1,5 +1,5 @@
 'use strict';
-// Lichtstimmungen als reine Daten, ohne DOM und three.js (auch im Unit-Test geladen). Wichtige Namen: STIMMUNGEN, stimmungAus.
+// Lichtstimmungen als reine Daten, ohne DOM und three.js (auch im Unit-Test geladen). Wichtige Namen: STIMMUNGEN, LUFTWERTE, stimmungAus, stimmungGenannt.
 // Lichtstimmungen als reine Daten. Kein DOM, kein three.js: tests/unit/lichtstimmung.test.js lädt dieselbe Datei wie der Browser.
 // Farben sind Zahlen (0xrrggbb), Versätze sind [x, y, z] der Sonne relativ zum Spieler.
 // Jede Stimmung hat dieselben Felder. Eine neue Stimmung ergänzt einen Eintrag in STIMMUNGEN, mehr nicht.
@@ -62,9 +62,11 @@ const LUFTWERTE = {
 
 // Liest `licht=<name>` aus dem Abfrageteil einer Adresse (etwa `location.search`).
 // Unbekanntes, Leeres und alles, was kein Name einer vorhandenen Stimmung ist, ergibt den Standard.
-function stimmungAus(suche) {
+function stimmungAus(suche) { return stimmungGenannt(suche) || STANDARD_STIMMUNG; }
+// Wie stimmungAus, ergibt aber null, wenn die Adresse keine vorhandene Stimmung nennt.
+function stimmungGenannt(suche) {
   const wert = new URLSearchParams(typeof suche === 'string' ? suche : '').get('licht');
-  return typeof wert === 'string' && Object.prototype.hasOwnProperty.call(STIMMUNGEN, wert) ? wert : STANDARD_STIMMUNG;
+  return typeof wert === 'string' && Object.prototype.hasOwnProperty.call(STIMMUNGEN, wert) ? wert : null;
 }
 
-if (typeof module === 'object') module.exports = { STIMMUNGEN, LUFTWERTE, STANDARD_STIMMUNG, stimmungAus };
+if (typeof module === 'object') module.exports = { STIMMUNGEN, LUFTWERTE, STANDARD_STIMMUNG, stimmungAus, stimmungGenannt };
