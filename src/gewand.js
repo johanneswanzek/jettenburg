@@ -10,7 +10,7 @@ import {SAUM_GRENZE} from './saum.js';
 const FAECHER={hemd:1,aermel:0,mieder:0,rock:0,schuerze:1,guertel:2,beine:0,schuhe:2,wams:0,knoepfe:4,kittel:0,schaube:0,gugel:0,brusttuch:1,haende:3,kopftuch:1,talar:0};
 const FACH=Object.keys(FAECHER);
 // Farben, die Pflanzen und Schafe hergeben: Krapp, Waid, Wau, Walnuss, Erle und ungefärbte Wolle.
-const KRAPP=0x7a3226,WAID=0x3d5268,WAU=0x9a8248,GRUEN=0x4b5038,NUSS=0x5e4430,ERLE=0x3b342e,GRAU=0x837b6e,SCHAF=0xa39678,LEINEN=0xb5a98f,WEISS=0xc9bfa9,ROST=0x8f4f2c,LEDER=0x4b3020,DUNKEL=0x2f221a;
+const KRAPP=0x7a3226,WAID=0x3d5268,WAU=0x9a8248,GRUEN=0x4b5038,NUSS=0x5e4430,ERLE=0x3b342e,GRAU=0x837b6e,SCHAF=0xa39678,LEINEN=0xb5a98f,WEISS=0xc9bfa9,ROST=0x8f4f2c,LEDER=0x4b3020,RIEMEN=0x2f221a;
 const FRAU=['mieder','rock','schuerze','beine','schuhe','brusttuch'];
 // Die sechs Sprechenden: Agnes, Jakob, Konrad, Elsbeth, Veit, Lene.
 const TRACHTEN=[
@@ -94,7 +94,7 @@ function saumziele(geo){
 // Ein Material je Person. Das Gewebe liegt über der Ruhelage, dadurch wandert es beim Gehen nicht und braucht keine UV-Karte.
 function trachtstoff(art,teile,farben,haut){
  const m=new T.MeshStandardMaterial({roughness:1,side:T.DoubleSide});
- const topf=FACH.map(t=>{const c=new T.Color(t==='haende'?haut:farben[t]??(t==='guertel'?DUNKEL:t==='schuhe'?LEDER:t==='hemd'?LEINEN:t==='knoepfe'?0x9b7f4c:GRAU));return new T.Vector4(c.r,c.g,c.b,FAECHER[t])});
+ const topf=FACH.map(t=>{const c=new T.Color(t==='haende'?haut:farben[t]??(t==='guertel'?RIEMEN:t==='schuhe'?LEDER:t==='hemd'?LEINEN:t==='knoepfe'?0x9b7f4c:GRAU));return new T.Vector4(c.r,c.g,c.b,FAECHER[t])});
  m.customProgramCacheKey=()=>'tracht';
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,{topf:{value:topf},

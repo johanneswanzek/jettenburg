@@ -9,6 +9,7 @@ const { pruefeHaube } = require('./fassung/haube.js');
 
 const wurzel = path.resolve(__dirname, '../..');
 const STIMME = /assets\/audio\/(v\d+|r-[\w-]+)\.mp3$/;
+const BEI_BEDARF = new RegExp('assets/audio/(K_\\w+|' + Object.keys(require('../../src/klangplan.js').MUSIK).join('|') + ')\\.mp3$');
 
 let spiel;
 const angefragt = new Set();
@@ -85,7 +86,8 @@ test('alle Texturen und Klänge werden geladen, nichts liegt ungenutzt herum', a
   const erwartet = ['assets/textures', 'assets/audio'].flatMap(ordner =>
     fs.readdirSync(path.join(wurzel, ordner)).map(name => ordner + '/' + name)
   // Stimmen lädt das Spiel erst bei Bedarf. Dass keine verwaist ist, prüft „jede Stimmdatei gehört zu einer Dialogzeile“ in tests/static/daten.test.js.
-  ).filter(pfad => !STIMME.test(pfad));
+  // Musikstücke und die Klänge K_… ebenso. Ihre Dateien prüft tests/static/klang.test.js gegen src/klangplan.js.
+  ).filter(pfad => !STIMME.test(pfad) && !BEI_BEDARF.test(pfad));
   // Das Bild des Abendhimmels lädt erst mit dem Abend.
   await spiel.page.evaluate(() => { jettenburg.setzeLicht('abend'); jettenburg.setzeLicht('nachmittag'); });
   await warteAufDateien(erwartet);
