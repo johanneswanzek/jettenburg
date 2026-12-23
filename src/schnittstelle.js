@@ -49,6 +49,8 @@ window.jettenburg={
   besuche:i=>visit(i),
   // Spielt der Automatik sekundenlang eine Bildrate vor. faktor: Auflösung, stufe: 0 volle Sichtweite, 1 sparsam, 2 knapp.
   bildrate:(rate,sekunden)=>{for(let i=0;i<rate*sekunden;i++)adapt(1/rate);cull();return {faktor:factor,stufe:qualityLevel}},
+  // Brotstand: ob der besondere Laib oder sein Abdruck im Mehl zu sehen ist, die belegten Plätze, der tiefste Punkt der Brote über der Tischplatte und die Zahl der Dreiecke.
+  brotstand:()=>brotLage(),
   // Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.
   // Flutfüllung über ein Raster von 0,75 m vom Startpunkt aus, vier Nachbarn je Zelle. `abstand` ist der Weg in Luftlinie
   // von einem Ziel zur nächsten erreichten Zelle, ohne jede erreichte Zelle Infinity.
@@ -115,6 +117,27 @@ window.jettenburg={
     return {gruppen:gruppen.length,netze:netze.length,schatten:netze.every(m=>m.castShadow&&m.receiveShadow),
       dreiecke:Object.fromEntries(netze.map(m=>[m.name,m.geometry.index.count/3])),naechstesV,imSockel,ueberstand,
       fuesse:fuesse.map(i=>holz.getY(i)-H(holz.getX(i),holz.getZ(i))),nachbar,hindernisse:obstacles.filter(o=>stoecke.some(([a,b,r])=>dist(o.x-a,o.z-b)<r)).length}},
+  // Rechnet den Kontaktschatten auf einer Probe: zwei weiße Wände hintereinander, die vordere endet an einer schrägen Kante.
+  // Liefert die Helligkeit aller Bildpunkte, die ganz auf der vorderen Wand liegen. Ohne Nachbearbeitung null.
+  kontaktprobe:()=>{
+    if(!post)return null;
+    const n=64,probe=new T.Scene(),auge=new T.PerspectiveCamera(50,1,cam.near,cam.far),ziel=new T.WebGLRenderTarget(n,n);
+    const weiss=new T.MeshBasicMaterial({color:0xffffff}),halb=2*Math.tan(25*pi/180),form=new T.Shape();
+    // Kante in Bildpunkten von links: 20 am unteren, 44 am oberen Rand.
+    const x=k=>(k/n*2-1)*halb;
+    form.moveTo(-9*halb,-halb);form.lineTo(x(20),-halb);form.lineTo(x(44),halb);form.lineTo(-9*halb,halb);
+    const vorn=new T.Mesh(new T.ShapeGeometry(form),weiss),hinten=new T.Mesh(new T.PlaneGeometry(20,20),weiss);
+    vorn.position.z=-2;hinten.position.z=-2.1;probe.add(vorn,hinten);
+    const u=ao.uniforms;u.closeUp.value=0;u.depthFocus.value=0;u.size.value.set(n,n);
+    u.lens.value.set(1/auge.projectionMatrix.elements[0],1/auge.projectionMatrix.elements[5]);
+    // Wie in paint(): Beim Anlegen braucht die Textur alle Stufen, sonst bleibt das Bild schwarz.
+    framebuffer.setSize(n,n);framebuffer.texture.generateMipmaps=true;renderer.setRenderTarget(framebuffer);framebuffer.texture.generateMipmaps=false;renderer.render(probe,auge);
+    renderer.setRenderTarget(ziel);renderer.render(screenScene,screenCam);
+    const roh=new Uint8Array(n*n*4),werte=[];renderer.readRenderTargetPixels(ziel,0,0,n,n,roh);renderer.setRenderTarget(null);
+    for(let j=2;j < n-2;j++)for(let i=2;i+1 <= 20+24*j/n;i++)werte.push(roh[4*(j*n+i)+1]);
+    for(const o of [ziel,weiss,vorn.geometry,hinten.geometry])o.dispose();
+    return werte;
+  },
   // Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
   laufwasser:()=>{
     if(!laufwasser)return null;
@@ -163,6 +186,15 @@ window.jettenburg={
       }
     }
     return tief},
+  // Nachlauf des Rocksaums von Person i: Gewichte der beiden Formziele, Offenheit der Naht, Richtung, Ort und Abstand. Ohne eigenen Rock null.
+  saum:i=>{
+    const o=villagers[i],rock=o?.puppe.rock;if(!rock)return null;
+    const {x,y,z}=o.root.position;
+    // Größter Abstand zwischen erstem und letztem Meridian, so wie gezeichnet: offen sieht man durch den Rock.
+    let naht=0;const a=new T.Vector3(),b=new T.Vector3();
+    for(let i=0,n=rock.geometry.attributes.position.count;i<17;i++)naht=Math.max(naht,rock.getVertexPosition(i,a).distanceTo(rock.getVertexPosition(n-17+i,b)));
+    return {naht,gewichte:[...rock.morphTargetInfluences],richtung:o.root.rotation.y,x,y,z,abstand:dist(player.x-x,player.z-z)};
+  },
   // Zahl der Schrecken durch die Glocke und Beginn des letzten.
   schwalben:()=>({schrecks:schwalbenSchrecks,beginn:schwalbenBeginn}),
   // Stellt Huhn `i` ruhig an eine Stelle.
@@ -202,6 +234,8 @@ window.jettenburg={
   },
   // Stellt die Figur vor die nächste offene Station.
   stelleVorStation:()=>{const ziel=errands[stage].find(o=>!o.done).root.position;player.x=ziel.x+.6;player.z=ziel.z+.6},
+  // Zielwerte der laufenden Gesprächszeile, ohne laufende Zeile null.
+  stimme:()=>activeLine < 0?null:{zeile:activeLine,...stimmziel()},
   // Die Audioelemente. Verweise für Aufrufe in der Seite, keine einfachen Daten.
   tonspuren:()=>Object.values(tracks),
   // Der Laib in der Armbeuge, wie er zuletzt gezeichnet wurde: Lage nach der Hebebewegung (`.9` ist gehoben), je Teil die Grenzen in CSS-Pixeln,
@@ -232,6 +266,17 @@ window.jettenburg={
     karten:(assets[name]||[]).reduce((n,[,m])=>n+[m.map,m.normalMap,m.aoMap,m.roughnessMap].filter(Boolean).length,0)})),
   // Gezeichnete Grasbüschel und Büschel des ganzen Felds.
   wiese:()=>({bueschel:wiesenhalme.instanceCount,gesamt:wiesenhalme.attributes.zelle.count}),
+  // Liest die gebaute Szene: Zahl der Wiesenblumen je Art, Dreiecke je Blume, größter Abstand eines Stielfußes vom Boden, Höhen der Köpfe, tiefster Punkt je Art.
+  wiesenblumen:()=>{
+    const arten=[];let fuss=0,tief=Infinity,hoch=0;
+    scene.traverse(m=>{
+      if(!m.isInstancedMesh||!m.geometry.userData.blume)return;
+      const items=m.userData.blocks.flatMap(b=>b.items);
+      for(const [matrix] of items){const e=matrix.elements,h=Math.hypot(e[4],e[5],e[6]);fuss=Math.max(fuss,Math.abs(e[13]-H(e[12],e[14])));tief=Math.min(tief,h);hoch=Math.max(hoch,h)}
+      arten.push({name:m.geometry.userData.blume,zahl:items.length,dreiecke:m.geometry.attributes.position.count/3,unten:Math.min(...Array.from({length:m.geometry.attributes.position.count},(_,i)=>m.geometry.attributes.position.getY(i)))});
+    });
+    return {arten:arten.sort((a,b)=>a.name<b.name?-1:1),fuss,tief,hoch};
+  },
   // Flacher Überblick: Stufe, Gespräch, Kamerafahrt, Kapitel, Ort und Blick, Spielzeit, stumm, Hinweis, Stationen, Schlusstext, Platz am Wirtstisch, Höhe der Kamera über dem Boden.
   zustand:()=>({playing,started,stage,finale,direct,film:!!film,activeLine,silent,notice,mausfund,
     kapitel:chapter(Math.min(stage,finale-1))[1],x:player.x,z:player.z,yaw:player.yaw,pitch:player.pitch,sceneTime,t,

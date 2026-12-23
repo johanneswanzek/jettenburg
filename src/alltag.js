@@ -88,6 +88,9 @@ bachgestein.onBeforeCompile=s=>{
  float korn(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z*7.);}
  float koernung(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(mix(korn(i),korn(i+vec3(1,0,0)),f.x),mix(korn(i+vec3(0,1,0)),korn(i+vec3(1,1,0)),f.x),f.y),mix(mix(korn(i+vec3(0,0,1)),korn(i+vec3(1,0,1)),f.x),mix(korn(i+vec3(0,1,1)),korn(i+vec3(1,1,1)),f.x),f.y),f.z);}
+ // Höhe der Steinoberfläche in Metern. Der Unterschied zum Nachbarpunkt wird je Bildpunkt gerechnet: dFdx der Höhe selbst
+ // gilt für je 2 x 2 Bildpunkte und zeichnet im Streiflicht Klötze. Das feinste Korn entfällt, sobald es kleiner als ein Bildpunkt wird.
+ float steinHoehe(vec3 p,float nahkorn){return koernung(p*31.)*.006+koernung(p*120.)*.0022*nahkorn;}
 `+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  float grob=koernung(steinOrt*9.),mittel=koernung(steinOrt*31.),feinkorn=koernung(steinOrt*120.);
  float nass=1.-smoothstep(.015,.05,ueberWasser+(grob-.5)*.03);
@@ -97,9 +100,10 @@ bachgestein.onBeforeCompile=s=>{
  diffuseColor.rgb*=mix(1.,.2,nass);`)
  .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.45,nass);')
  .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
- {float hoch=(mittel*.006+feinkorn*.0022)*(1.+moos);
+ {float nahkorn=1.-smoothstep(.35,1.1,length(fwidth(steinOrt))*120.),hoch=steinHoehe(steinOrt,nahkorn);
+ vec2 stufe=(vec2(steinHoehe(steinOrt+dFdx(steinOrt),nahkorn),steinHoehe(steinOrt+dFdy(steinOrt),nahkorn))-hoch)*(1.+moos);
  vec3 px=dFdx(-vViewPosition),pz=dFdy(-vViewPosition),r1=cross(pz,normal),r2=cross(normal,px);float det=dot(px,r1);
- normal=normalize(abs(det)*normal-sign(det)*(dFdx(hoch)*r1+dFdy(hoch)*r2));}`)
+ normal=normalize(abs(det)*normal-sign(det)*(stufe.x*r1+stufe.y*r2));}`)
 };
 bachgestein.customProgramCacheKey=()=>'bachgestein';
 const bachsteine=[0,1,2].map(i=>bachstein(i,small?1:2,120)),kiesel=[0,1,2].map(i=>bachstein(i,small?0:1,45));
@@ -219,7 +223,7 @@ const earthBed=new T.MeshStandardMaterial({map:stone.map,roughness:.97});
 let schwalbenBeginn=null,schwalbenSchrecks=0;
 function schwalbenSchreck(){schwalbenBeginn=sceneTime;schwalbenSchrecks++}
 function schwalben(){
- const pos=[],geometry=new T.BufferGeometry(),birds=small?7:15;
+ const pos=[],geometry=new T.BufferGeometry(),birds=schwarmGroesse(small);
  for(let i=0;i<birds;i++)for(let j of [-1,1]){
   const a=[0,.03,.175],b=[j*.155,0,.068],c=[j*.324,.01,-.149],d=[j*.115,0,-.038],e=[0,0,-.127],f=[j*.076,0,-.259];
   for(let q of [a,b,d,d,b,c,d,e,a,e,f,d])pos.push(...q)
@@ -314,7 +318,9 @@ wasserGlanz.onBeforeCompile=s=>{
   float f=.04+.7*pow(1.-clamp(-dot(v,n),0.,1.),4.);
   float ufer=smoothstep(.55,1.,rand),laub=1.-smoothstep(.2,.62,r.y);
   s=mix(s*vec3(.62,.7,.72),vec3(.045,.06,.03)*spiegelToenung,laub*.72);
-  outgoingLight=mix(totalDiffuse,s,f*(1.-.4*ufer));
+  // Das Wasser behält seinen kühlen Ton auch in der warmen Abendsonne. Helligkeit und Schatten kommen weiter vom Licht.
+  vec3 wasser=mix(totalDiffuse,dot(totalDiffuse,vec3(.2126,.7152,.0722))*vec3(.82,1.07,.93),.75);
+  outgoingLight=mix(wasser,s,f*(1.-.4*ufer));
   outgoingLight+=vec3(.85,.76,.53)*.6*pow(max(0.,dot(r,sonneRichtung)),160.);
   float schaum=smoothstep(.72,.98,rand+.32*(welle.x/1.85-.5));
   outgoingLight=mix(outgoingLight,vec3(.42,.45,.42)*spiegelToenung,schaum*.22);

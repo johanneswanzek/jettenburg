@@ -322,6 +322,41 @@ test('Testschnittstelle liefert einfache Daten', async () => {
   assert.equal(d.a.aufgaben.length, 11, 'elf Aufgabentexte');
   assert.ok(d.o.length >= 5);
   assert.ok(d.b.every(s => Object.values(s).every(Number.isFinite)));
+
+  // Der Saum von Lenes Rock läuft ihrer Drehung nach. Mit reduzierter Bewegung hängt er still.
+  const { page, protokoll } = spiel;
+  assert.equal(await page.evaluate(() => jettenburg.saum(0)), null, 'Agnes trägt keinen Leinenrock');
+  if (!d.z.playing) await page.click('#start');
+  await page.waitForFunction(() => jettenburg.zustand().playing);
+  // In berechneter Spielzeit statt in Bildern, sonst hängt es am Tempo des Rechners, wann Lene sich dreht.
+  // Die Spielfigur bleibt drei Meter neben ihr. Liefert den ersten sichtbaren Nachlauf, sonst den größten samt Drehweg.
+  const rechneNebenLene = bis => page.evaluate(schwelle => {
+    let max = 0, drehweg = 0, vorher = jettenburg.saum(5).richtung;
+    for (let k = 0; k < 92 * 20; k++) {
+      const { x, z } = jettenburg.saum(5);
+      jettenburg.versetze({ x: x + 3, z });
+      jettenburg.rechne(.05);
+      const s = jettenburg.saum(5), d = s.richtung - vorher;
+      drehweg += Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); vorher = s.richtung;
+      max = Math.max(max, ...s.gewichte);
+      if (max > schwelle) return { ...s, max, drehweg };
+    }
+    return { max, drehweg };
+  }, bis);
+  const lene = await rechneNebenLene(.05);
+  assert.ok(lene.max > .05, 'Nachlauf beim Drehen: ' + lene.max);
+  assert.equal(lene.gewichte.length, 2);
+  assert.ok(lene.naht < .001, 'Rock vorn geschlossen: ' + lene.naht);
+  assert.ok([...lene.gewichte, lene.richtung, lene.x, lene.y, lene.z, lene.abstand].every(Number.isFinite));
+  assert.ok(lene.gewichte.every(g => g >= 0 && g <= 1) && Math.min(...lene.gewichte) === 0, 'nur eine Seite wirkt: ' + lene.gewichte);
+  try {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const still = await rechneNebenLene(1);
+    assert.ok(still.drehweg > 1, 'sie hat sich gedreht: ' + still.drehweg);
+    assert.equal(still.max, 0, 'reduzierte Bewegung');
+  } finally { await page.emulateMedia({ reducedMotion: null }); }
+  assert.ok((await rechneNebenLene(.05)).max > .05, 'danach schwingt der Saum wieder');
+  assert.deepEqual(protokoll.fehler, []);
 });
 
 test('Agnes trägt genau eine gefaltete Haube', async () => {
@@ -354,6 +389,19 @@ test('Baumkronen: Zweige zeigen nach außen, am Ochsen stehen volle Kronen', asy
   assert.ok(b.nah >= 15000 && b.nah <= 20000, 'Nah-Laubkarten: ' + b.nah);
   assert.ok(b.fern > 0, 'Fern-Laubkarten: ' + b.fern);
   assert.deepEqual(protokoll.fehler, []);
+});
+
+test('Wiesenblumen: drei Arten, jede mit Stiel bis zum Boden', async () => {
+  const b = await spiel.page.evaluate(() => jettenburg.wiesenblumen());
+  assert.deepEqual(b.arten.map(a => a.name), ['Hahnenfuß', 'Margerite', 'Rotklee']);
+  for (const a of b.arten) {
+    assert.ok(a.zahl > 200, a.name + ' nur ' + a.zahl + '-mal');
+    assert.ok(a.dreiecke >= 25 && a.dreiecke <= 60, a.name + ': ' + a.dreiecke + ' Dreiecke');
+    assert.equal(a.unten, 0, a.name + ': der Stiel beginnt nicht am Fuß');
+  }
+  assert.ok(b.fuss < .001, 'ein Stiel endet ' + b.fuss.toFixed(3) + ' m neben dem Boden');
+  assert.ok(b.tief >= .089 && b.hoch <= .85, 'Höhen von ' + b.tief + ' bis ' + b.hoch + ' m');
+  assert.deepEqual(spiel.protokoll.fehler, []);
 });
 
 test('Laub: Licht und Schatten passen zur sichtbaren Karte', async () => {

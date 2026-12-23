@@ -160,7 +160,18 @@ const pauseIssue = async () => (await api('GET', R + '/issues?state=open&labels=
 let markenPfad = null;
 const markenDatei = () => markenPfad ??= path.join(git('rev-parse', '--absolute-git-dir') || os.tmpdir(), 'jettenburg-lauf.json');
 const liesMarke = () => { try { return JSON.parse(fs.readFileSync(markenDatei(), 'utf8')); } catch { return null; } };
-const schreibeMarke = marke => fs.writeFileSync(markenDatei(), JSON.stringify(marke));
+// Erst daneben schreiben, dann umbenennen: Wache und Befehle lesen gleichzeitig. Eine halb geschriebene Marke gälte als „kein Lauf“.
+function schreibeMarke(marke) {
+  const datei = markenDatei(), neben = datei + '.' + process.pid + '.neu';
+  fs.writeFileSync(neben, JSON.stringify(marke));
+  // Windows verweigert das Umbenennen, solange ein anderer Prozess die Marke offen hält. Das dauert nur Millisekunden.
+  for (let versuch = 1; ; versuch++) {
+    try { return fs.renameSync(neben, datei); } catch (fehler) {
+      if (versuch === 20 || ['EPERM', 'EACCES', 'EBUSY'].includes(fehler.code) === false) { fs.rmSync(neben, { force: true }); throw fehler; }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+    }
+  }
+}
 const iso = () => new Date().toISOString().slice(0, 19) + 'Z';
 function sitzungsKennung() {
   if (process.env.JETTENBURG_LAUF) return L.sauber(process.env.JETTENBURG_LAUF);
