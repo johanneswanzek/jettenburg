@@ -164,6 +164,13 @@ window.jettenburg={
     for(const o of [ziel,weiss,vorn.geometry,hinten.geometry])o.dispose();
     return werte;
   },
+  // Ecken aller verputzten Wände, davon solche mit einer Oberkante unter der Wand oder mehr als 15 m darüber. `giebel`: Die Giebelform ist als schräge Oberkante gekennzeichnet.
+  laufspuren:()=>{let waende=0,tiefer=0;
+    for(const m of bauteile)if(m.material.customProgramCacheKey()==='siedlung_putz'){
+      const p=m.geometry.attributes.position,o=m.geometry.attributes.oben;
+      for(let i=0;i<p.count;i++){waende++;if(o.getX(i)<p.getY(i)-.001||o.getX(i)>p.getY(i)+15)tiefer++}
+    }
+    return {waende,tiefer,giebel:[...gableGeo.attributes.giebelform.array].every(w=>w===1)}},
   // Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
   laufwasser:()=>{
     if(!laufwasser)return null;
@@ -285,13 +292,6 @@ window.jettenburg={
   ueberspringe:()=>{hush();endFilm(true)},
   // Setzt die übergebenen Felder der Spielfigur.
   versetze:o=>{for(const k of ['x','z','yaw','pitch'])if(o[k]!==undefined)player[k]=o[k]},
-  // Ecken aller verputzten Wände, davon solche mit einer Oberkante unter der Wand oder mehr als 15 m darüber. `giebel`: Die Giebelform ist als schräge Oberkante gekennzeichnet.
-  laufspuren:()=>{let waende=0,tiefer=0;
-    for(const m of bauteile)if(m.material.customProgramCacheKey()==='siedlung_putz'){
-      const p=m.geometry.attributes.position,o=m.geometry.attributes.oben;
-      for(let i=0;i<p.count;i++){waende++;if(o.getX(i)<p.getY(i)-.001||o.getX(i)>p.getY(i)+15)tiefer++}
-    }
-    return {waende,tiefer,giebel:[...gableGeo.attributes.giebelform.array].every(w=>w===1)}},
   // Lage aller Wasserstücke mit Sonnenglanz. `liest`: Der übersetzte Shader benutzt die Richtung der Sonne.
   // Eine Uniform, die er nicht benutzt, wirft der Übersetzer weg.
   wasserglanz:()=>{
