@@ -153,7 +153,7 @@ function bewegeHaende(dt){
  if(kerze?.an){
   kerze.licht.position.set(-.33,-.46,-.66).applyQuaternion(cam.quaternion).add(cam.position);
   const flackern=ruhig?1:.93+.05*sin(t*11.3)+.04*sin(t*17.9+1);
-  kerze.licht.intensity=2.6*flackern;hornStoff.emissiveIntensity=1.5*flackern
+  kerze.licht.intensity=2.6*flackern*(1-h.gesenkt);hornStoff.emissiveIntensity=1.5*flackern
  }
 }
 

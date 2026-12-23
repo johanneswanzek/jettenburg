@@ -132,6 +132,18 @@ test('nach dem Neuladen ist alles noch da, und der Auftrag nimmt seinen Gegensta
   // Konrads Laib braucht beide Arme: Der angelegte Spieß bleibt weg, bis der Laib übergeben ist.
   await spiel.page.waitForFunction(() => jettenburg.tragelaib()?.sichtbar && jettenburg.haende()?.sichtbar && jettenburg.haende().rechts === null);
   assert.equal((await tasche()).an.rechts, 'spiess', 'angelegt bleibt er trotzdem');
+  // Ebenso die Laterne samt ihrem Licht.
+  const lege = async id => {
+    await spiel.page.keyboard.press('i');
+    await spiel.page.click(inFach(id)); await spiel.page.click('#dingTat');
+    await spiel.page.keyboard.press('i');
+  };
+  await lege('laterne');
+  assert.equal((await tasche()).an.links, 'laterne');
+  await spiel.spule(1);
+  const dunkel = await haende();
+  assert.deepEqual([dunkel.links, dunkel.licht], [null, false], 'mit dem Laib im Arm leuchtet keine Laterne');
+  await lege('spiess');
   await spiel.spieleBis(3);
   await spiel.page.waitForFunction(() => jettenburg.haende().rechts === 'spiess' && !jettenburg.tragelaib().sichtbar);
   const { dinge } = await tasche();

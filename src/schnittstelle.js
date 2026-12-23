@@ -136,7 +136,7 @@ window.jettenburg={
   gibDing:(id,n)=>erhalte(id,n),
   // Die eigenen Hände, wie sie zuletzt gezeichnet wurden: was sie halten, ob sie zu sehen sind, die Lage der rechten Faust im Bild (-1 bis 1) und wie weit das Ding darin höchstens vor das Auge ragt (Meter).
   haende:()=>haende?{sichtbar:haende.gruppe.visible,rechts:haende.rechts.wurzel.visible?haende.rechts.ding:null,links:haende.links.wurzel.visible?haende.links.ding:null,hut:haende.hut.visible,gehoben:haende.rechts.hoch===1,
-    faust:haende.rechts.wurzel.getWorldPosition(V()).project(cam).toArray().slice(0,2),licht:!!kerze?.licht.visible,
+    faust:haende.rechts.wurzel.getWorldPosition(V()).project(cam).toArray().slice(0,2),licht:!!kerze?.licht.visible&&kerze.licht.intensity>.05,
     vor:haende.rechts.netz?-new T.Box3().setFromObject(haende.rechts.netz,true).applyMatrix4(cam.matrixWorldInverse).min.z:0}:null,
   // Zahl der Hauben namens `baeckerhaube` bei Agnes und Elsbeth. Maße der von Agnes in Metern im Raum des Kopfes,
   // `schutz` ist ihr tiefster Punkt über den Brauen. Ohne Haube bleiben die Maße weg.
