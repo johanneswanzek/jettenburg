@@ -7,7 +7,7 @@ const MUSIK={Haerten:'Auf den Härten',Laute:'Am Brunnen'};
 // Fehlt eine Tageszeit, gilt der Nachmittag. So stört eine neue Lichtstimmung die Musik nie.
 const MUSIKPLAN={
  feld:{nachmittag:['Haerten']},markt:{nachmittag:['Laute']},kirche:{nachmittag:['Haerten']},
- ochsen:{nachmittag:['Laute']},bach:{nachmittag:['Haerten']},burg:{nachmittag:['Haerten']}
+ ochsen:{nachmittag:['Laute']},bach:{nachmittag:['Laute']},burg:{nachmittag:['Haerten']}
 };
 // Kreise auf der Karte. Wer drin ist, verlässt den Ort erst hinter dem weiteren Rand, damit an der Grenze nichts hin und her springt.
 const MUSIKORTE=[

@@ -8,7 +8,7 @@ const { STIMMUNGEN } = require('../../src/lichtstimmung.js');
 // Die Regie wird an einem eigenen Plan geprüft. So bleiben diese Tests gültig, wenn im Spiel Stücke dazukommen oder wechseln.
 const imSpiel = { ...K.MUSIKPLAN };
 Object.assign(K.MUSIKPLAN, {
-  feld: { nachmittag: ['Haerten', 'Morgen'] }, markt: { nachmittag: ['Laute'] }, kirche: { nachmittag: ['Kirche'] },
+  feld: { nachmittag: ['Haerten', 'Morgen'], abend: ['Abend'] }, markt: { nachmittag: ['Laute'] }, kirche: { nachmittag: ['Kirche'] },
   ochsen: { nachmittag: ['Ochsen'] }, bach: { nachmittag: ['Bach'] }, burg: { nachmittag: ['Burg'] }
 });
 
@@ -28,6 +28,7 @@ test('jeder Ort hat zu jeder Lichtstimmung Musik, jedes Stück hat eine Stelle',
     for (const n of liste) { assert.ok(n in K.MUSIK, n); benutzt.add(n); }
   }
   assert.deepEqual([...benutzt].sort(), Object.keys(K.MUSIK).sort());
+  assert.deepEqual(K.musikliste('feld', 'abend'), ['Abend']);
   assert.deepEqual(K.musikliste('feld', 'gewitter'), ['Haerten', 'Morgen'], 'unbekannte Tageszeit gilt als Nachmittag');
 });
 
@@ -147,4 +148,10 @@ test('eine Wahl im Menü während der Stille gilt, sobald Musik wieder darf', ()
   laufe(m, 30, 32, () => ({ wahl: 'Nacht', stumm: true }));
   laufe(m, 32, 32.2, () => ({ wahl: 'Nacht' }));
   assert.equal(m.stueck, 'Nacht');
+});
+
+test('wird es Abend, wechselt das Stück am selben Ort', () => {
+  const m = K.neueMusik();
+  laufe(m, 0, 40, t => ({ zeit: t < 30 ? 'nachmittag' : 'abend' }));
+  assert.deepEqual([m.stueck, m.anteile], ['Abend', { Abend: 1 }]);
 });

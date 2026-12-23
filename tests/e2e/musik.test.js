@@ -34,7 +34,7 @@ test('ein Rundgang durch fünf Orte folgt dem Plan und wechselt die Musik von se
     await warteAufStueck(spiel, 'Laute');
     assert.deepEqual([...new Set(geladen)], ['Laute'], 'nur das Stück des Orts');
     await verweile(spiel, {}, 2, 3);
-    for (const [x, z, ort] of [[-14, 9, 'kirche'], [20, 33, 'burg'], [-112, 97, 'bach'], [150, 57, 'ochsen']]) {
+    for (const [x, z, ort] of [[-14, 9, 'kirche'], [-112, 97, 'bach'], [20, 33, 'burg'], [150, 57, 'ochsen']]) {
       const vorher = (await musik(spiel)).stueck, passt = MUSIKPLAN[ort].nachmittag.includes(vorher), stueck = passt ? vorher : MUSIKPLAN[ort].nachmittag[0];
       // Schritt für Schritt durch die ganze Blende: Die Summe der Leistungen bleibt, zwei Stücke klingen zugleich.
       const verlauf = (await verweile(spiel, { x, z }, 32, .5)).map(m => Object.values(m.anteile));
