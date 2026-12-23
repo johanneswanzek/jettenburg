@@ -62,6 +62,7 @@ Dazu clay_roof_tiles_03 (im Spiel ph_biber), grass_path_2 (ph_trampelpfad) und w
 Für das Spiel bearbeitete Modelle
 island_tree_01 (Laub), tree_small_02, shrub_02, grass_medium_01, wooden_barrels_01, wooden_lantern_01, wooden_bucket_01, wicker_basket_01, wooden_ladder, wooden_crate_01, jug_01, ceramic_pot.
 Pflanzen in data/pflanzen.js, vereinfacht mit werkstatt/modelle/pflanzen.py: weed_plant_02, nettle_plant, dandelion_01, periwinkle_plant, flower_ursinia, shrub_sorrel_01, fern_02.
+Blätter und Blüten der Fensterkästen (kastenblumen.webp), ausgeschnitten und umgefärbt mit werkstatt/modelle/kastenblumen.py aus periwinkle_plant und flower_ursinia (Poly Haven, CC0).
 Jedes Asset ist über https://polyhaven.com/a/ und den jeweiligen Namen zu finden.
 
 MakeHuman Community, CC0. Aus dem Grundmodell hm08 wurden Köpfe und die Handgeometrie für Nahaufnahmen abgeleitet. Die sechs Gesprächsfiguren verwenden unterschiedliche Mischungen aus Formparametern. Aus dem Systempaket stammen Hauttexturen, Augen, Augenbrauen und Haare. Mimik, Gesten, Fingerbewegungen und Handwerksgegenstände wurden für das Spiel gestaltet.
