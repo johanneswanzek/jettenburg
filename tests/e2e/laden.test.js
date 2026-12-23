@@ -45,7 +45,9 @@ test('Dorf lässt sich betreten und die Schleife läuft', async () => {
   assert.equal(z.stage, 0);
   assert.match(z.aufgabe, /Agnes/, 'erstes Ziel nennt Agnes');
   assert.equal(await page.evaluate(() => jettenburg.personen().length), 6);
-  assert.ok(await page.evaluate(() => jettenburg.statistik()), 'Statisten sind angelegt');
+  const { huehner, passanten, kinder } = await page.evaluate(() => jettenburg.statistik());
+  assert.deepEqual({ huehner, kinder }, { huehner: 7, kinder: 4 });
+  assert.ok(passanten >= 20, 'nur ' + passanten + ' Passanten');
 });
 
 test('Stimmen laden erst bei Bedarf', async () => {
@@ -312,6 +314,12 @@ test('Kirchhecke steht frei vor dem Sockel, das übrige Dorf bleibt gleich', asy
   assert.deepEqual(protokoll.fehler, []);
 });
 
+test('Sträucher: Zweige wachsen vom Fuß nach außen', async () => {
+  const s = await spiel.page.evaluate(() => jettenburg.strauch());
+  assert.equal(s.zweige, 42, 'Zweige am Strauch hinter der Kirche');
+  assert.ok(s.auswaerts > .7, 'Zweige zeigen nach außen: ' + s.auswaerts);
+});
+
 test('Testschnittstelle liefert einfache Daten', async () => {
   const d = await spiel.page.evaluate(() => JSON.parse(JSON.stringify({ z: jettenburg.zustand(), p: jettenburg.personen(), a: jettenburg.auftraege(), o: jettenburg.orte(), b: jettenburg.bachsteine() })));
   assert.equal(typeof d.z.stage, 'number');
@@ -401,6 +409,13 @@ test('Wiesenblumen: drei Arten, jede mit Stiel bis zum Boden', async () => {
   }
   assert.ok(b.fuss < .001, 'ein Stiel endet ' + b.fuss.toFixed(3) + ' m neben dem Boden');
   assert.ok(b.tief >= .089 && b.hoch <= .85, 'Höhen von ' + b.tief + ' bis ' + b.hoch + ' m');
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});
+
+test('Gräser: Rispen sind ausgeschnitten, kein schwarzer Kartengrund', async () => {
+  const b = await spiel.page.evaluate(() => jettenburg.rispen());
+  assert.ok(b.gras > 60, 'nur ' + b.gras + ' Bildpunkte Gras');
+  assert.ok(b.schwarz <= b.gras * .02, b.schwarz + ' von ' + b.gras + ' Bildpunkten sind schwarz');
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
 
