@@ -202,6 +202,8 @@ window.jettenburg={
   },
   // Stellt die Figur vor die nächste offene Station.
   stelleVorStation:()=>{const ziel=errands[stage].find(o=>!o.done).root.position;player.x=ziel.x+.6;player.z=ziel.z+.6},
+  // Zielwerte der laufenden Gesprächszeile, ohne laufende Zeile null.
+  stimme:()=>activeLine < 0?null:{zeile:activeLine,...stimmziel()},
   // Die Audioelemente. Verweise für Aufrufe in der Seite, keine einfachen Daten.
   tonspuren:()=>Object.values(tracks),
   // Beendet Vertonung und Kamerafahrt.

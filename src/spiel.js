@@ -1,5 +1,5 @@
 'use strict';
-// Spielzustand, Klang, Dialoge, Anzeige, Eingabe, Schleife, Aufbau der Welt, Sichern und Fortsetzen. Wichtige Namen: player, stage, use, line, hud, loop, sichern, setzeStand.
+// Spielzustand, Klang, Dialoge, Anzeige, Eingabe, Schleife, Aufbau der Welt, Sichern und Fortsetzen. Wichtige Namen: player, stage, use, line, stimmziel, hud, loop, sichern, setzeStand.
 const anfang={x:-36,z:-14,yaw:-.88,pitch:0},player={...anfang},keys={},vel=new T.Vector2(),pad=new T.Vector2();
 let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,glockeNeu=false,nextTalk=0,tipEnd=0,silent=false;
 // Solange der Spieler am Wirtstisch sitzt: weg von 0 (steht) bis 1 (sitzt), auf (steht gerade auf), gehoert (Bank hat geknarrt).
@@ -53,6 +53,13 @@ async function gruesse(o){
  if(v.pan){v.gain.connect(v.pan);v.pan.connect(bus)}else v.gain.connect(bus);
  v.node.onended=()=>{o.mund=0;if(ruf===v)ruf=null};v.node.start()
 }
+// Klang der laufenden Gesprächszeile: Pegel, Richtung und Grenzfrequenz. Hinter einer Hauswand klingt ein fremdes Zwiegespräch leise und dumpf.
+function stimmziel(){
+ const vol=$('voice').value/100;
+ if(direct)return {pegel:vol,pan:0,frequenz:14700,gedaempft:false};
+ const who=villagers[D.lines[activeLine][0]],p=who.root.position,d=who.distance||0,gedaempft=verdeckt(player,p,inHauswand);
+ return {pegel:vol*clamp(1.19-d/12,0,1)*(gedaempft?.45:1),pan:anglePan(p.x,p.z)*.84,frequenz:Math.min(gedaempft?1800:14900,clamp(14900-d*1060,2950,14900)),gedaempft}
+}
 function volume(){
  if(!context)return;
  const amb=$('ambient').value/100,vol=$('voice').value/100,mel=$('music').value/100;
@@ -71,10 +78,10 @@ function volume(){
  smooth(faders.Wasser.gain,amb*.43*clamp(1-well/13,0,1)**1.72,.126);
  smooth(scenes.Wasser?.pan,anglePan(source[0],source[1])*.77);
  if(spatial&&speaking){
-  const who=villagers[D.lines[activeLine][0]],p=who.root.position,d=who.distance||0;
-  smooth(spatial.gain,vol*(direct?1:clamp(1.19-d/12,0,1)));
-  smooth(actorPan?.pan,direct?0:anglePan(p.x,p.z)*.84);
-  smooth(voiceFilter.frequency,direct?14700:clamp(14900-d*1060,2950,14900))
+  const {pegel,pan,frequenz}=stimmziel(),s=direct?.055:.12;
+  smooth(spatial.gain,pegel,s);
+  smooth(actorPan?.pan,pan);
+  smooth(voiceFilter.frequency,frequenz,s)
  }
 }
 // Liefert einen Klang als Promise und lädt ihn beim ersten Aufruf. Ohne context bleibt der Zwischenspeicher leer, sonst stünde dort für immer null.
@@ -127,7 +134,9 @@ async function effect(n,g=.5,voice=false,pan=0){
  if(!voice&&(n==='Glocke'||n==='Holz'))(p||gain).connect(room);
  if(voice){
   voiceNode=node;spatial=gain;actorPan=p;
-  voiceFilter=context.createBiquadFilter();voiceFilter.frequency.value=14400;voiceFilter.Q.value=-.8;
+  voiceFilter=context.createBiquadFilter();voiceFilter.Q.value=-.8;
+  // Eine neue Zeile beginnt gleich mit ihrem Klang, sonst wäre ihr Anfang hinter der Wand laut und klar.
+  const z=stimmziel();gain.gain.value=z.pegel;voiceFilter.frequency.value=z.frequenz;if(p)p.pan.value=z.pan;
   node.connect(meter);node.connect(voiceFilter);voiceFilter.connect(gain);volume();
   until=t+buffer.duration+.127;
   node.onended=()=>{if(id===cue)until=Math.min(until,t+.116)};
