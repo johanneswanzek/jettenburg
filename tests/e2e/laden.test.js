@@ -312,6 +312,20 @@ test('Kirchhecke steht frei vor dem Sockel, das übrige Dorf bleibt gleich', asy
   assert.deepEqual(protokoll.fehler, []);
 });
 
+test('Laufspuren: Jede verputzte Wand kennt ihre Oberkante', async () => {
+  const { waende, tiefer, giebel } = await spiel.page.evaluate(() => {
+    let waende = 0, tiefer = 0;
+    for (const m of bauteile) if (m.material.customProgramCacheKey() === 'siedlung_putz') {
+      const p = m.geometry.attributes.position, o = m.geometry.attributes.oben;
+      for (let i = 0; i < p.count; i++) { waende++; if (o.getX(i) < p.getY(i) - .001) tiefer++; }
+    }
+    return { waende, tiefer, giebel: [...gableGeo.attributes.giebelform.array].every(w => w === 1) };
+  });
+  assert.ok(waende > 1000, 'Ecken verputzter Wände: ' + waende);
+  assert.equal(tiefer, 0, 'keine Wand reicht über ihre Oberkante');
+  assert.ok(giebel, 'der Giebel ist als schräge Oberkante gekennzeichnet');
+});
+
 test('Testschnittstelle liefert einfache Daten', async () => {
   const d = await spiel.page.evaluate(() => JSON.parse(JSON.stringify({ z: jettenburg.zustand(), p: jettenburg.personen(), a: jettenburg.auftraege(), o: jettenburg.orte(), b: jettenburg.bachsteine() })));
   assert.equal(typeof d.z.stage, 'number');
