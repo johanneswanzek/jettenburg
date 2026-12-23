@@ -73,13 +73,13 @@ test('Kleidung bekommt durch die Kompression keine Farbflecken', async () => {
           const neu = faerbung(width, 0);
           neueKarte(); g.texImage2D(g.TEXTURE_2D, 0, g.SRGB8_ALPHA8, g.RGBA, g.UNSIGNED_BYTE, bild); g.generateMipmap(g.TEXTURE_2D);
           const alt = faerbung(width, Math.log2(bild.width / width));
-          // Gezählt werden helle, bisher ungefärbte Punkte (Färbung unter .1), und davon die, die um mehr als .2 zulegen.
-          let hell = 0, flecken = 0, gefaerbt = 0;
+          // Gezählt werden helle, bisher ungefärbte Punkte (Färbung unter .1), und davon die, die um mehr als .2 zulegen. Ebenso gefärbte Punkte, die so viel verlieren.
+          let hell = 0, flecken = 0, gefaerbt = 0, blass = 0;
           for (let i = 0; i < alt.length; i += 4) {
-            if (alt[i] > 200) gefaerbt++;
+            if (alt[i] > 200) { gefaerbt++; if (alt[i] - neu[i] > 51) blass++; }
             if (alt[i] < 26 && alt[i + 1] > 8) { hell++; if (neu[i] - alt[i] > 51) flecken++; }
           }
-          aus.push({ kleid, format, hell, flecken, gefaerbt, fehler: g.getError() });
+          aus.push({ kleid, format, hell, flecken, gefaerbt, blass, fehler: g.getError() });
         }
       }
       return aus;
@@ -87,6 +87,7 @@ test('Kleidung bekommt durch die Kompression keine Farbflecken', async () => {
     for (const w of werte) {
       assert.ok(!w.fehler && w.hell > 1000 && w.gefaerbt > 1000, 'nichts gemessen: ' + JSON.stringify(w));
       assert.ok(w.flecken < Math.max(300, w.hell * .02), 'Farbflecken: ' + JSON.stringify(w));
+      assert.ok(w.blass < w.gefaerbt * .05, 'Färbung verloren: ' + JSON.stringify(w));
     }
   } finally { await spiel.schliessen(); }
 });
