@@ -418,6 +418,11 @@ test('Die Umsetzung meldet erst nach der Gegenlesung an', () => {
   }
 });
 
+test('Die Gegenlesung nutzt vorhandene Ergebnisse, statt sie zu wiederholen', () => {
+  assert.match(lies('docs/rollen/umsetzung.md'), /`gegenleser`[^\n]*Testergebnisse[^\n]*Bildpfade[^\n]*nichts wiederholt/);
+  assert.match(lies('.claude/agents/gegenleser.md'), /Wiederhole nicht[^\n]*genau diesen Commit[^\n]*check-runs[^\n]*gezielte Gegenproben[^\n]*nicht belegt oder rot/);
+});
+
 test('Wer Pakete baut, lädt Ponytail, und das Paket hat dabei Vorrang', () => {
   const pfad = '.claude/skills/ponytail/SKILL.md', skill = lies(pfad);
   // Der Skill lädt sich erfahrungsgemäß nicht von selbst. Deshalb nennen ihn die Anweisungen der Umsetzung selbst. Prompt B und der Skill lauf führen über `lauf start` dorthin.

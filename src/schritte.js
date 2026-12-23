@@ -15,6 +15,38 @@ function gewand(o,id,man,extra){
  if(id===7||id===19||id===27)return 'wams';
  return id%4===1?'wirt':'kittel'
 }
+// Zwei relative Formziele für den Nachlauf des Saums: 0 bei negativer, 1 bei positiver `lage` (saum.js).
+// Alle Figuren in Leinen teilen sie sich, eigen sind ihnen nur die beiden Einflusswerte.
+function saumziele(geo,ringe){
+ const ruhe=geo.attributes.position,achse=.025;
+ // Der erste und der letzte Meridian liegen aufeinander und bekommen dieselbe Normale, sonst zeigt sich dort eine Naht.
+ const normalen=g=>{
+  g.computeVertexNormals();
+  const n=g.attributes.normal;
+  for(let i=0,j=n.count-ringe;i<ringe;i++,j++){
+   const m=V().fromBufferAttribute(n,i).add(V().fromBufferAttribute(n,j)).normalize();
+   n.setXYZ(i,m.x,m.y,m.z);n.setXYZ(j,m.x,m.y,m.z)
+  }
+  return n
+ };
+ const grund=normalen(geo),orte=[],richtungen=[];
+ for(const seite of [-1,1]){
+  const hilfe=geo.clone(),a=hilfe.attributes.position;
+  for(let i=0;i<a.count;i++){
+   const x=ruhe.getX(i),y=ruhe.getY(i),z=ruhe.getZ(i)-achse,r=dist(x,z);
+   const stark=1-T.MathUtils.smoothstep(y,.20,.82),w=seite*SAUM_GRENZE*stark;
+   // Auf der nachziehenden Seite wirft der Stoff eine einzelne Falte, so breit wie eine der vorhandenen.
+   const falte=stark*Math.max(0,seite*x/r)**24,weit=1+.011*falte/r;
+   a.setXYZ(i,weit*(x*cos(w)+z*sin(w)),y+.006*falte,weit*(z*cos(w)-x*sin(w))+achse)
+  }
+  const n=normalen(hilfe);
+  for(const [ziel,von,liste] of [[a,ruhe,orte],[n,grund,richtungen]]){
+   liste.push(new T.Float32BufferAttribute(ziel.array.map((q,i)=>q-von.array[i]),3))
+  }
+  hilfe.dispose()
+ }
+ geo.morphAttributes={position:orte,normal:richtungen};geo.morphTargetsRelative=true
+}
 // A flared kirtle. Pleats are attached to hips, thighs and calves with soft weights.
 function faltenrock(mesh,puppet,ink,id){
  const {data}=schneiderei.leinen;
@@ -31,18 +63,19 @@ function faltenrock(mesh,puppet,ink,id){
    a.setXYZ(i,rx*p*volume,y+swing*(.009*sin(3*r+y*3)+.005*cos(11*r)),rz*q*volume+.025);
    uv.setXY(i,u*3,y*1.83);
    const free=clamp((1.02-y)/.33,0,1)*.84,lower=clamp((.55-y)*3.1,0,1)*.75;
-   sk.push(0,1,5,p>=0?2:6);
+   sk.push(0,1,5,p>-1e-9?2:6);
    sw.push(1-free,free*(1-lower)*bias,free*(1-lower)*(1-bias),free*lower);
    const trim=k===2||k===4||k===14;
    let c=trim?V(2.4,1.65,.87):k>=13?V(.34,.18,.12):V(1,.97,.99).multiplyScalar((.81+.12*fold)*(.64+.36*swing));
    col.push(c.x,c.y,c.z)
   }
   geo.setAttribute('color',new T.Float32BufferAttribute(col,3));geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(sk,4));geo.setAttribute('skinWeight',new T.Float32BufferAttribute(sw,4));
-  geo.computeVertexNormals();data.skirt=geo
+  saumziele(geo,sections.length);data.skirt=geo
  }
  const mat=new T.MeshStandardMaterial({map:wool,normalMap:woolN,color:ink.clone().multiplyScalar(5.4),roughness:.92,side:T.DoubleSide,vertexColors:true});
  const dress=new T.SkinnedMesh(data.skirt,mat);dress.bind(mesh.skeleton,mesh.bindMatrix);
- dress.boundingSphere=mesh.boundingSphere;dress.castShadow=dress.receiveShadow=true;puppet.add(dress)
+ dress.boundingSphere=mesh.boundingSphere;dress.castShadow=dress.receiveShadow=true;puppet.add(dress);
+ return dress
 }
 function schnitt(typ){
  if(schneiderei[typ])return schneiderei[typ];
@@ -126,7 +159,7 @@ function anziehen(o,id,man,extra){
  }
  puppet.add(mesh);puppet.updateMatrixWorld(true);mesh.bind(new T.Skeleton(joints));
  mesh.boundingSphere=new T.Sphere(V(0,.88,0),1.2);mesh.castShadow=mesh.receiveShadow=true;
- if(typ==='leinen')faltenrock(mesh,puppet,ink,id);
+ const rock=typ==='leinen'?faltenrock(mesh,puppet,ink,id):null;
  const [sx,y,sz]=masse[typ],build=extra?o.child?-.045:.093*sin(id*2.37):[.043,.075,-.079,-.04,.037,-.016][id];
  const x=sx*(1+build),z=sz*(1+build*.93);
  puppet.scale.set(x,y,z);
@@ -241,7 +274,7 @@ function anziehen(o,id,man,extra){
  }
  if(extra&&o.child)head.scale.set(1.19,1.14,1.2);
  o.root.add(puppet);
- o.puppe={mesh,nah:extra?nah:nahOhneHaende(nah,data),fern,joints,by,rest,puppet,data,extra,man,id,age:0};
+ o.puppe={mesh,rock,nah:extra?nah:nahOhneHaende(nah,data),fern,joints,by,rest,puppet,data,extra,man,id,age:0};
 }
 const poseA=new T.Quaternion(),poseB=new T.Quaternion(),poseV=new T.Vector3(),poseE=new T.Euler();
 function belebt(o,t,dt,d,walk,phase,run=false){
@@ -308,6 +341,17 @@ function belebt(o,t,dt,d,walk,phase,run=false){
   const k=sin(pi*o.kick/.48);
   by.LeftUpLeg.rotation.x-=.95*k;by.LeftLeg.rotation.x+=.38*k*k;by.LeftFoot.rotation.x-=.09*k
  }
+ // Vorerst nur Lene.
+ if(!extra&&id===5&&o.puppe.rock)saumFolgt(o,dt,d)
+}
+function saumFolgt(o,dt,d){
+ const p=o.puppe,ort=o.root.position,[voll,aus]=small?[3.5,5.5]:[5,8];
+ // Außer Sicht, bei reduzierter Bewegung und nach einem Sprung beginnt der Verlauf neu, ohne Impuls.
+ if(d>=aus||still.matches||p.ort?.distanceTo(ort)>1)p.saum=null;
+ p.ort=ort.clone();
+ p.saum=saumSchritt(p.saum,o.root.rotation.y,dt);
+ const stark=p.saum.lage/SAUM_GRENZE*(1-T.MathUtils.smoothstep(d,voll,aus)),w=p.rock.morphTargetInfluences;
+ w[0]=Math.max(0,-stark);w[1]=Math.max(0,stark)
 }
 const poseCVec=new T.Vector3();
 
