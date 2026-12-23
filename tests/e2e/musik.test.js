@@ -2,7 +2,7 @@
 // Musik nach Ort und Tageszeit im echten Spiel: Rundgang ohne Zutun, Wahl im Menü, stumm bleibt stumm, nichts lädt vor dem ersten Schritt.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { oeffneSpiel } = require('./harness.js');
+const { oeffneOhneBild } = require('./harness.js');
 const { MUSIK, MUSIKPLAN, KLANGQUELLEN } = require('../../src/klangplan.js');
 
 const STUECK = new RegExp('/assets/audio/(' + Object.keys(MUSIK).join('|') + ')\\.mp3$');
@@ -25,7 +25,7 @@ const warteAufStueck = (spiel, stueck) => spiel.page.waitForFunction(s => {
 }, stueck, { timeout: 90000 });
 
 test('ein Rundgang durch fünf Orte folgt dem Plan und wechselt die Musik von selbst', async () => {
-  const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne: 4 });
+  const spiel = await oeffneOhneBild({ breite: 320, hoehe: 180, kerne: 4 });
   try {
     const geladen = [];
     spiel.page.on('request', r => { const n = STUECK.exec(decodeURIComponent(new URL(r.url()).pathname)); if (n) geladen.push(n[1]); });
@@ -53,7 +53,7 @@ test('ein Rundgang durch fünf Orte folgt dem Plan und wechselt die Musik von se
 });
 
 test('Brunnen sind kein Bach: Brunnenstraße und Markt behalten ihre Musik, am Dorfbrunnen quakt kein Frosch', async () => {
-  const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne: 4 });
+  const spiel = await oeffneOhneBild({ breite: 320, hoehe: 180, kerne: 4 });
   try {
     const froesche = [];
     spiel.page.on('request', r => { if (r.url().includes('K_Frosch')) froesche.push(r.url()); });
@@ -71,7 +71,7 @@ test('Brunnen sind kein Bach: Brunnenstraße und Markt behalten ihre Musik, am D
 });
 
 test('auf null gestellte Musik bleibt nach Ortswechsel und Neuladen stumm, die Wahl im Menü gilt', async () => {
-  const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne: 4 });
+  const spiel = await oeffneOhneBild({ breite: 320, hoehe: 180, kerne: 4 });
   try {
     await spiel.stelle('music', 0);
     const stumm = async () => {
@@ -98,7 +98,7 @@ test('auf null gestellte Musik bleibt nach Ortswechsel und Neuladen stumm, die W
 });
 
 test('jeder Klang des Dorfs lässt sich abspielen, Karte und Stationen klingen', async () => {
-  const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne: 4 });
+  const spiel = await oeffneOhneBild({ breite: 320, hoehe: 180, kerne: 4 });
   try {
     const da = new Set();
     spiel.page.on('response', r => { const n = /\/(K_\w+)\.mp3$/.exec(new URL(r.url()).pathname); if (n && r.ok()) da.add(n[1]); });
@@ -117,7 +117,7 @@ test('jeder Klang des Dorfs lässt sich abspielen, Karte und Stationen klingen',
 });
 
 test('die Laute meldet Annahme und Abschluss eines Auftrags', async () => {
-  const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne: 4 });
+  const spiel = await oeffneOhneBild({ breite: 320, hoehe: 180, kerne: 4 });
   try {
     await spiel.betreten();
     // Merkt sich jeden gestarteten Puffer. Welcher davon die Laute ist, zeigt ein Aufruf mit Namen.

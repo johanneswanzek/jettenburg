@@ -3,10 +3,10 @@
 // und spielstand.test.js sonst im CI das Zeitlimit je Datei reißt.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { oeffneSpiel } = require('./harness.js');
+const { oeffneOhneBild } = require('./harness.js');
 
 let spiel;
-before(async () => { spiel = await oeffneSpiel({ breite: 640, hoehe: 360 }); });
+before(async () => { spiel = await oeffneOhneBild({ breite: 640, hoehe: 360 }); });
 after(async () => { await spiel?.schliessen(); });
 
 test('Lenes Webstuhl klappert bis zur Reparatur nach, danach auch nach dem Neuladen nicht mehr', async () => {

@@ -2,11 +2,11 @@
 // Hühner: Sie bleiben an ihrem Hof, weichen dem Spieler flatternd aus und halten ihn nie auf.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { oeffneSpiel } = require('./harness.js');
+const { oeffneOhneBild } = require('./harness.js');
 
 let spiel;
 before(async () => {
-  spiel = await oeffneSpiel({ breite: 640, hoehe: 360 });
+  spiel = await oeffneOhneBild({ breite: 640, hoehe: 360 });
   await spiel.betreten();
 });
 after(async () => { await spiel?.schliessen(); });
