@@ -5,7 +5,8 @@ let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1
 // Solange der Spieler am Wirtstisch sitzt: weg von 0 (steht) bis 1 (sitzt), auf (steht gerade auf), gehoert (Bank hat geknarrt).
 // impulsVerbraucht: Der Gehimpuls zum Aufstehen bewegt die Figur nicht. Erst nach dem Loslassen zählt der nächste.
 let mausfund=false,sitz=null,bankToene=0,impulsVerbraucht=false;
-let factor=1,fps=60,measure=0,frames=0,good=0,lastShadow=[999,999],suppressLock=false,lockRequested=false;
+// knapp: Die niedrigste Auflösung reicht nicht, cull() zeichnet dann auch weniger. Endet erst mit deutlichem Spielraum, damit nichts flackert.
+let factor=1,knapp=false,fps=60,measure=0,frames=0,good=0,lastShadow=[999,999],suppressLock=false,lockRequested=false;
 if(mobile)document.body.classList.add('finger');
 const audio={},tracks={};
 function sound(n,loop=false){
@@ -308,9 +309,10 @@ function adapt(dt){
  if(dt>1)return;measure+=Math.min(.3,dt);frames++;
  if(measure<1.25)return;
  fps=frames/measure;let before=factor;
- if(fps<(small?28:41)){factor=Math.max(.46,factor*.85);good=0}
+ if(fps<(small?28:41)){if(factor<=.46)knapp=true;factor=Math.max(.46,factor*.85);good=0}
  else if(fps>(small?45:56)){if(++good>=2){factor=Math.min(1,factor+.055);good=0}}
  else good=0;
+ if(factor>.75)knapp=false;
  if($('quality').value==='auto'&&Math.abs(factor-before)>.001)resize();
  frames=0;measure=0
 }

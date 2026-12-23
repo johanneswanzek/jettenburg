@@ -198,3 +198,19 @@ test('am Handy: am Wirtstisch per Tipp hinsetzen und aufstehen', async () => {
   await page.waitForFunction(() => { const z = jettenburg.zustand(); return !z.sitzt && z.kameraHoehe > 1.6; });
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
+
+test('am Handy: bleibt es zu langsam, zeichnet das Spiel erst gröber, dann weniger', async () => {
+  const { page } = spiel;
+  // In einem Zug, damit die echte Bildrate des Testrechners nicht dazwischenkommt.
+  const m = await page.evaluate(() => {
+    const miss = (rate, sekunden) => ({ ...jettenburg.bildrate(rate, sekunden), gras: jettenburg.wiese().bueschel });
+    return { frei: miss(60, 60), traege: miss(20, 4), langsam: miss(20, 10), erholt: miss(60, 12), schnell: miss(60, 30) };
+  });
+  assert.deepEqual([m.frei.faktor, m.frei.stufe], [1, 1]);
+  assert.ok(m.traege.faktor < .8 && m.traege.stufe === 1, 'erst sinkt nur die Auflösung: ' + JSON.stringify(m.traege));
+  assert.deepEqual([m.langsam.faktor, m.langsam.stufe], [.46, 2]);
+  assert.ok(m.langsam.gras < m.frei.gras / 2, 'weniger Gras: ' + JSON.stringify(m));
+  assert.ok(m.erholt.faktor > .5 && m.erholt.stufe === 2, 'kein Hin und Her: ' + JSON.stringify(m.erholt));
+  assert.deepEqual(m.schnell, m.frei);
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});
