@@ -124,7 +124,7 @@ Regeln:
 
 ## 5. Review und Merge
 
-**Zwei Prüfungen.** Jeder PR bekommt ein Review der Leitung. Wie streng es ist, folgt aus dem Risiko im Paket (Vorgabe des Eigentümers, 23.12.2026). `pr anmelden` legt es fest und sagt es an.
+**Zwei Prüfungen.** Jeder PR bekommt ein Review der Leitung. Wie streng es ist, folgt aus dem Risiko im Paket (Vorgabe des Eigentümers, 23.12.2026). Die Anmeldung legt es fest und sagt es an.
 
 | | Kurz (`pruefung:kurz`) | Voll |
 |---|---|---|
