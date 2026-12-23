@@ -4,7 +4,7 @@
 // deshalb teilen sich mehrere Fragen einen Ladevorgang. Das kleine Fenster hält die Bildzeit unter SwiftShader niedrig.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { oeffneSpiel } = require('./harness.js');
+const { oeffneOhneBild } = require('./harness.js');
 
 // Abgeschnitten mitten im Eintrag. Die Einstellung davor wäre für sich lesbar und darf trotzdem nicht gelten.
 const BESCHAEDIGT = '{"v":1,"settings":{"silent":true},"progress":{"stage":7,"done":[],"pl';
@@ -12,7 +12,7 @@ const BESCHAEDIGT = '{"v":1,"settings":{"silent":true},"progress":{"stage":7,"do
 const UNTERSCHIEBEN = `try{if(!localStorage.getItem('jettenburg.test')){localStorage.setItem('jettenburg.test','1');localStorage.setItem('jettenburg.v1',${JSON.stringify(BESCHAEDIGT)})}}catch{}`;
 
 let spiel;
-before(async () => { spiel = await oeffneSpiel({ breite: 640, hoehe: 360, vorab: UNTERSCHIEBEN }); });
+before(async () => { spiel = await oeffneOhneBild({ breite: 640, hoehe: 360, vorab: UNTERSCHIEBEN }); });
 after(async () => { await spiel?.schliessen(); });
 
 const nah = (a, b, toleranz) => Math.abs(a - b) <= toleranz;
@@ -67,7 +67,7 @@ test('ein beschädigter Eintrag führt zu einem sauberen Neustart', async () => 
   assert.equal(await knopf('error'), false);
   assert.equal(await kapitel(), 'Der erste Laib', 'das Titelbild nennt das erste Kapitel');
   // Was das Spiel über seine Welt weiß, muss zu dem passen, womit tests/unit/spielstand.test.js rechnet.
-  assert.deepEqual(await page.evaluate(() => jettenburg.standWelt()), { finale: 10, stationen: { 4: 3, 8: 1, 9: 3 }, grenzen: [-224, 228, -184, 347], wahl: { score: ['Haerten', 'Laute'], quality: ['auto', 'high', 'low'], licht: ['geschichte', 'nachmittag', 'abend'] } });
+  assert.deepEqual(await page.evaluate(() => jettenburg.standWelt()), { finale: 10, stationen: { 4: 3, 8: 1, 9: 3 }, grenzen: [-224, 228, -184, 347], wahl: { stueck: ['auto', 'Ruf', 'Markt', 'Feld', 'Kirche', 'Ochsen', 'Bach', 'Burg', 'Morgen', 'Abend', 'Nacht', 'Haerten', 'Laute'], quality: ['auto', 'high', 'low'], licht: ['geschichte', 'nachmittag', 'abend'] } });
   await zaehleSchreiben();
   await beobachteRolle();
   await spiel.betreten();
@@ -143,7 +143,7 @@ test('Neuladen setzt Stufe, Stationen, Ort, Blick, Auftragsbuch und Einstellunge
   const { page } = spiel;
   await page.keyboard.press('KeyQ');
   await spiel.stelle('music', 12);
-  await spiel.stelle('score', 'Laute');
+  await spiel.stelle('stueck', 'Laute');
   await spiel.stelle('quality', 'low');
   await page.evaluate(() => { jettenburg.versetze({ yaw: 2.345, pitch: -.21 }); });
   await spiel.pausieren();
@@ -186,7 +186,7 @@ test('Neuladen setzt Stufe, Stationen, Ort, Blick, Auftragsbuch und Einstellunge
   assert.equal(nachher.stumm, true, 'der Ton bleibt aus');
   assert.equal(await page.evaluate(() => document.getElementById('mute').classList.contains('silent')), true, 'der Tonknopf zeigt es an');
   assert.deepEqual(nachher.regler, { ...vorher.regler, music: '21' });
-  assert.deepEqual({ score: nachher.regler.score, quality: nachher.regler.quality }, { score: 'Laute', quality: 'low' });
+  assert.deepEqual({ stueck: nachher.regler.stueck, quality: nachher.regler.quality }, { stueck: 'Laute', quality: 'low' });
   assert.equal(await rolle(), null, 'ein fortgesetztes Spiel kündigt keinen neuen Auftrag an');
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   assert.equal(JSON.parse(await roh()).progress.done.filter(Boolean).length, 2, 'der übernommene Stand wird fortgeschrieben, nicht der alte');
@@ -244,7 +244,7 @@ test('der Abschluss übersteht das Neuladen, „Neu beginnen“ fragt nach und b
     assert.equal(await page.evaluate(() => Object.values(jettenburg.auftraege().stationen).flat().filter(o => o.done).length), 0, 'alle Stationen sind wieder offen');
     const eintrag = await spiel.gespeichert();
     assert.equal(eintrag.progress.stage, 0, 'der Neubeginn steht sofort im Speicher');
-    assert.deepEqual({ silent: eintrag.settings.silent, music: eintrag.settings.music, score: eintrag.settings.score }, { silent: true, music: 21, score: 'Laute' }, 'die Einstellungen bleiben');
+    assert.deepEqual({ silent: eintrag.settings.silent, music: eintrag.settings.music, stueck: eintrag.settings.stueck }, { silent: true, music: 21, stueck: 'Laute' }, 'die Einstellungen bleiben');
   };
 
   await spiel.pausieren();

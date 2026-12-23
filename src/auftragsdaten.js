@@ -3,6 +3,7 @@
 // Die Aufträge als Daten. Der Index in STUFEN ist der Wert von stage. Kein DOM und keine anderen Globalen: läuft auch in Node.
 // Stationen: ort heißt die Station im Wegweiser, hoehe ist die Höhe der Markierung über dem Boden, orte sind [x,z].
 // danach sagt, was mit dem gegenstand an einer erledigten Station geschieht: 'weg' (geerntet) oder 'da' (abgestellt).
+// klang heißt der Klang aus KLAENGE (klangplan.js), der beim Erledigen einer Station zu hören ist.
 // hinweis steht an der Stufe, die beginnt. glocke: Zahl der Schläge, wenn ein Gespräch zu dieser Stufe führt.
 // person ist der Index in D.people (0 Agnes, 2 Konrad, 3 Elsbeth, 4 Veit, 5 Lene), zeile der Index in D.lines.
 const AUFTRAEGE=[
@@ -14,7 +15,7 @@ const AUFTRAEGE=[
  {titel:'Minze am Hollbach',lohn:'Drei Zweige Bachminze',stufen:[
   {aufgabe:'Frag Elsbeth nach der Minze',art:'gespraech',person:3,zeile:6},
   {aufgabe:'Pflücke drei Zweige am Hollbach',art:'stationen',hinweis:'Karte · Hollbach',
-   ort:'Hollbach',aktion:'Minze pflücken',hoehe:.98,gegenstand:'minze',danach:'weg',orte:[[-119,96.2],[-112,94.6],[-105,98.5]]}
+   ort:'Hollbach',aktion:'Minze pflücken',klang:'Rute',hoehe:.98,gegenstand:'minze',danach:'weg',orte:[[-119,96.2],[-112,94.6],[-105,98.5]]}
  ]},
  {titel:'Der lose Keil',lohn:'Ein Stück blaues Leinen',stufen:[
   {aufgabe:'Frag Lene, was am Webstuhl klappert',art:'gespraech',person:5,zeile:28},
@@ -23,9 +24,9 @@ const AUFTRAEGE=[
  ]},
  {titel:'Durst im Ochsen',lohn:'Ein Platz am Wirtstisch',stufen:[
   {aufgabe:'Fülle den Krug am Brunnen in der Brunnenstraße',art:'stationen',
-   ort:'Brunnenstraße',aktion:'Krug füllen',hoehe:1.96,orte:[[56.58,31.14]]},
+   ort:'Brunnenstraße',aktion:'Krug füllen',klang:'Eimer',hoehe:1.96,orte:[[56.58,31.14]]},
   {aufgabe:'Schenke an drei Tischen beim Ochsen Minzwasser aus',art:'stationen',folge:'wirtstisch',hinweis:'Gefüllt · Ein Krug mit frischer Minze',
-   ort:'Zum Ochsen',aktion:'Minzwasser ausschenken',hoehe:1.63,gegenstand:'becher',danach:'da',orte:[[146.09,53.01],[151.64,49.12],[141.95,54.32]]}
+   ort:'Zum Ochsen',aktion:'Minzwasser ausschenken',klang:'Ablegen',hoehe:1.63,gegenstand:'becher',danach:'da',orte:[[146.09,53.01],[151.64,49.12],[141.95,54.32]]}
  ]}
 ];
 // Was Agnes und Konrad sagen, wenn sie gerade nicht dran sind. Der erste passende Eintrag gilt.
