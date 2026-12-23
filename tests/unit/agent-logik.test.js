@@ -277,7 +277,12 @@ test('Anspruch: Wer baut, braucht einen Puls. Wer wartet, verliert den Vorgang n
   assert.equal(z(alt, [p(['review:claude'], { ci: 'rot', bewegtStunden: 3, rotSeitStunden: 1.1 })]), 'verwaist');
   assert.equal(z(alt, [p(['review:claude'], { ci: 'rot', bewegtStunden: 3, rotSeitStunden: 0.1 })]), 'wartet', 'eben erst rot geworden');
   // Was keine Leitung sieht, darf nicht ewig bei einem Wartenden liegen.
-  assert.equal(z(alt, [p(['review:claude'], { entwurf: true, bewegtStunden: 48 })]), 'verwaist', 'Entwurf');
+  assert.equal(z({ ...alt, puls: vor(25 * 60) }, [p(['review:claude'], { entwurf: true, bewegtStunden: 48 })]), 'verwaist', 'Entwurf');
+  // Große Pakete über mehrere Tage: Ein Entwurf hält den Vorgang ohne Puls, belegt aber keinen Platz zum Bauen.
+  const entwurf = bewegtStunden => [p([], { entwurf: true, ci: 'rot', bewegtStunden })], baut = puls => ({ zustand: 'aktiv', puls: vor(puls) });
+  assert.deepEqual([z(baut(5), entwurf(0.1)), z(baut(600), entwurf(48)), z(baut(48 * 60), entwurf(23)), z(baut(25 * 60), entwurf(25))], ['aktiv', 'wartet', 'wartet', 'verwaist']);
+  assert.equal(z({ zustand: 'frei', puls: vor(5) }, entwurf(0.1)), 'frei', 'lauf ende gibt auch einen Entwurf frei');
+  assert.equal(z(baut(600), [p([], { entwurf: false })]), 'verwaist', 'ohne Entwurf bleibt es bei 45 Minuten');
   assert.equal(z(alt, [p([], { bewegtStunden: 48 })]), 'verwaist', 'ohne Anmeldung');
   // Der angemeldete PR zählt auch, wenn der Zweig nicht stimmt und er kein Paket schließt.
   assert.equal(z({ ...alt, zweig: 'main', pr: 30 }, [p(['review:claude'], { bewegtStunden: 9 })]), 'wartet');
@@ -350,7 +355,8 @@ test('Leere Plätze: Passt zu wenig neben die laufende Arbeit, arbeitet die Leit
   assert.match(planen({}), /^2 Plätze bleiben leer: .*schon belegt: alltag\.js.*Höchstens 2, einmal je Lauf/);
   assert.match(planen({ umsetzer: [anspruch(50, 'aktiv')] }), /^1 Platz bleibt leer/);
   assert.match(planen({ issues: [bereitesPaket(13, [])] }, { ...k, vorratJeKi: { claude: 1 } }), /^2 Plätze bleiben leer: Es sind zu wenige Pakete bereit\. Aus den Ideen weitere ausarbeiten\. Höchstens 2/);
-  assert.match(planen({}, { ...k, parallel: { ...k.parallel, umsetzer: 20 } }), /^19 .*Höchstens 5,/);
+  assert.match(planen({}, { ...k, parallel: { ...k.parallel, umsetzer: 20, straenge: 20 } }), /^19 .*Höchstens 5,/);
+  assert.match(planen({}, { ...k, parallel: { ...k.parallel, umsetzer: 20 } }), /^4 /, 'mehr als der Richtwert für große Stränge wird nicht vorbereitet');
   assert.equal(planen({ umsetzer: [50, 51, 52].map(n => anspruch(n, 'aktiv')) }), undefined, 'alle Plätze sind belegt');
   assert.equal(planen({}, { ...k, wipLimit: 1 }), undefined, 'die WIP-Grenze lässt ohnehin nur eines zu');
   assert.equal(planen({ umsetzerLuecke: true }), undefined);
@@ -509,7 +515,10 @@ test('leerer Vorrat führt zur Planung, alte Ziele zur Zielrevision', () => {
 
 // Ein Paket, das dem Mindestmaß genügt. Die Abschnitte lassen sich für die einzelnen Fälle austauschen.
 const FUELLE = ' Dieser Satz steht für ausführliche Erklärung, damit das Paket die verlangte Länge erreicht.'.repeat(4);
+const stufe = zeilen => '| Angabe | Wert |\n|---|---|\n' + Object.entries(zeilen).map(([a, b]) => '| ' + a + ' | ' + b + ' |').join('\n');
+const DRINGEND = { Art: 'dringend', Vorhaben: 'feinschliff', Modell: 'sonnet', Risiko: 'normal', Grund: 'Das Spiel startet am Handy nicht mehr.' };
 const TEILE = {
+  Einstufung: stufe(DRINGEND),
   Ziel: 'Stimmen werden erst geladen, wenn sie gebraucht werden. Bedient Z-5 aus docs/ZIELE.md.' + FUELLE,
   Ausgangslage: '`src/ton.js`, Funktion `ladeStimmen()`, lädt heute alle Stimmen beim Start.' + FUELLE,
   Umsetzung: 'In `src/ton.js` die Funktion `ladeStimmen()` so ändern, dass sie nur die Stimmen der aktuellen Stufe lädt.' + FUELLE,
@@ -540,7 +549,94 @@ test('Reif für bereit: geprüfter Stand, Probelesung, Belege und vorhandene Dat
   for (const p of ['Sieht gut aus.', 'Gut. Beleg:', 'Gut. Beleg fehlt noch.', 'Gut. Kein Beleg.', 'Beleg: noch offen', 'Beleg folgt.', 'Beleg: TODO', 'Beleg: keiner', 'Die Funktion `use()` geht.']) assert.equal(punkt(p), 1, p);
   assert.deepEqual(reife({}, []), ['Ausgangslage nennt `src/ton.js`, das es auf diesem Stand nicht gibt. Neue Dateien gehören in die Umsetzung']);
   assert.deepEqual(reife({ Umsetzung: 'Neue Datei `src/neu.js`.' + FUELLE }), [], 'die Umsetzung darf neue Dateien nennen');
-  assert.equal(L.paketReife('', konfig, () => true).length, 1, 'leerer Text bricht nicht ab');
+  assert.equal(L.paketReife('', konfig, () => true).length, 2, 'leerer Text bricht nicht ab');
+});
+
+test('Einstufung: Kleine Pakete lassen sich nicht freigeben, jedes nennt Wirkung, Modell und Risiko', () => {
+  const stand = 'Geprüft: main 1a2b3c4, Probelesung ohne offene Frage\n\n', punkte = n => Array.from({ length: n }, (_, i) => '- [ ] Punkt ' + i + '. Beleg: Test.').join('\n');
+  const reife = (zeilen, n = 8) => L.paketReife(paket({ Ausgangslage: stand + TEILE.Ausgangslage, Abnahme: punkte(n), Einstufung: zeilen && stufe(zeilen) }), konfig, () => true);
+  const spiel = { Art: 'spiel', Vorhaben: 'inhalt', Umfang: '3 Quests, 20 Sprechzeilen', Wirkung: 'Questdichte 0 → 1, Vertonung 1 → 1', Modell: '**opus**', Risiko: 'Normal' };
+  assert.deepEqual(reife(spiel), []);
+  assert.match(reife(null).join(), /^Abschnitt „Einstufung“ mit der Tabelle/);
+  const eine = (zeilen, muster, n) => { const l = reife(zeilen, n); assert.equal(l.length, 1, l.join('\n')); assert.match(l[0], muster); };
+  for (const Umfang of ['2 Quests', '1 Knopf', '14 Objekte, 39 Sprechzeilen', '']) eine({ ...spiel, Umfang }, /erreicht kein Mindestmaß.*3 Quests, 15 Objekte/);
+  for (const Umfang of ['15 Objekte', '1 Schauplatz', '5 Figuren', '40 Sprechzeilen', '1 Spielsystem']) assert.deepEqual(reife({ ...spiel, Umfang }), [], Umfang);
+  for (const Wirkung of ['', 'Musik wird besser', 'Musik 1 → 1', 'Musik 2 → 1', 'Bildruhe 1 → 2']) eine({ ...spiel, Wirkung }, /hebt keinen AAA-Bereich um eine Stufe/);
+  for (const [name, wert] of [['Modell', 'haiku'], ['Modell', ''], ['Risiko', 'mittel'], ['Vorhaben', 'irgendwas']]) eine({ ...spiel, [name]: wert }, new RegExp('„' + name + '“ ist „' + (wert || 'leer')));
+  eine(spiel, /Abnahme hat 7 Punkte, für die Art spiel sind es mindestens 8/, 7);
+  eine({ ...spiel, Art: 'klein' }, /„Art“ ist „klein“/);
+  // Eigene Wege für Technik, gebündelte Fehler und dringende Fehler.
+  const technik = { Art: 'technik', Vorhaben: 'unterbau', Modell: 'opus', Risiko: 'hoch', 'Schaltet frei': '#346' };
+  assert.deepEqual(reife(technik, 5), []);
+  eine({ ...technik, 'Schaltet frei': 'schönere Bilder' }, /„Schaltet frei“/, 5);
+  assert.deepEqual(reife({ ...technik, Art: 'sammel', Umfang: '5 Fehler' }, 5), []);
+  eine({ ...technik, Art: 'sammel', Umfang: '4 Fehler' }, /bündelt mindestens 5 Fehler/, 5);
+  assert.deepEqual(reife(DRINGEND, 3), []);
+  eine({ ...DRINGEND, Grund: 'eilt' }, /nennt unter „Grund“/, 3);
+  // Was schon freigegeben ist, bleibt startbar: Die Übernahme prüft die Einstufung nicht.
+  assert.deepEqual(luecken(paket({ Einstufung: null })), []);
+  assert.deepEqual(L.einstufungLabels(paket({ Einstufung: stufe(technik) }), konfig), ['vorhaben:unterbau', 'modell:opus', 'risiko:hoch']);
+  assert.deepEqual(L.einstufungLabels(paket({ Einstufung: null }), konfig), []);
+});
+
+test('Prüfungsart: kurz nur bei Risiko normal in jedem Paket und ohne riskante Pfade, sonst voll', () => {
+  const normal = paket(), hoch = paket({ Einstufung: stufe({ ...DRINGEND, Risiko: 'hoch' }) }), ohne = paket({ Einstufung: null });
+  const issue = (body, mehr = {}) => ({ state: 'open', user: { login: konfig.eigentuemer }, labels: [{ name: 'in-arbeit' }], body, ...mehr }), art = (texte, mehr = {}) => L.pruefungsart({ pakete: texte.map(t => issue(t)), regeln: false, hoch: false, ...mehr }, konfig);
+  assert.deepEqual([art([normal]), art([normal, normal])], ['kurz', 'kurz']);
+  assert.deepEqual([art([]), art([ohne]), art(['']), art([hoch]), art([normal, hoch]), art([normal, ohne]), art([normal], { regeln: true }), art([normal], { hoch: true })], Array(8).fill('voll'));
+  for (const name of ['src/spielstand.js', 'tools/agent.js', '.github/workflows/ci.yml', 'docs/AAA.md']) assert.equal(L.beruehrtRegeln([{ name }], konfig), true, name);
+  // Sein Risiko bestimmt niemand selbst: Das Paket ist offen, freigegeben, vom Konto des Eigentümers und ohne risiko:hoch.
+  const einzeln = mehr => L.pruefungsart({ pakete: [mehr && issue(normal, mehr)] }, konfig), namen = (...n) => ({ labels: n.map(name => ({ name })) });
+  assert.equal(einzeln(namen('bereit')), 'kurz');
+  for (const mehr of [null, namen('idee'), namen('idee', 'in-arbeit'), namen('unklar', 'bereit'), namen(), namen('in-arbeit', 'risiko:hoch'), { state: 'closed' }, { user: { login: 'fremd' } }]) assert.equal(einzeln(mehr), 'voll', JSON.stringify(mehr));
+  for (const wort of ['Close', 'Closes', 'Closed', 'Fix', 'Fixes', 'fixed', 'Resolve', 'Resolves', 'RESOLVED', 'Schließt', 'Closes:']) assert.deepEqual(L.schliesst('Closes #1\n' + wort + ' #22'), [1, 22], wort);
+  assert.deepEqual(L.schliesst('Fixes https://github.com/a/b/issues/7, closes a/b#8, prefixes #9, siehe #10'), [7, 8]);
+  // Beim Merge zählt der heutige Stand, nicht nur das Label von der Anmeldung.
+  const labels = [...NEU, 'pruefung:kurz'], kurz = { labels, gegenlesung: null, art: 'kurz' };
+  assert.equal(fall(kurz).erlaubt, true);
+  for (const mehr of [{ art: 'voll' }, { art: undefined }, { labels: NEU }, { labels: [...labels, 'risiko:hoch'] }]) assert.match(fall({ ...kurz, ...mehr }).grund, /Gegenlesung/, JSON.stringify(mehr));
+  assert.match(fall({ ...kurz, review: null }).grund, /Deine Freigabe fehlt/, 'ein Review braucht jeder PR');
+  assert.equal(fall({ ...kurz, ci: 'rot' }).erlaubt, false);
+  const text = L.empfehlungen(lage({ prs: [pr(20, 'claude', labels, { kurz: true, gegengelesen: null })] }), 'claude', konfig, 'leitung').find(e => e.ziel === 20).text;
+  assert.match(text, /kurz prüfen .*Keine eigenen Testläufe, keine Gegenlesung/);
+});
+
+test('Umfang: Ein Eigenschaftswort stört nicht, ein Anteil zählt nicht', () => {
+  const zuKlein = umfang => L.einstufungLuecken(paket({ Einstufung: stufe({ Art: 'spiel', Umfang: umfang }) }), konfig).some(l => /Mindestmaß/.test(l));
+  for (const umfang of ['15 neue Objekte', '1 ganzes Spielsystem', '3 vertonte Quests', '3 Quests', '2 Figuren, 20 Objekte']) assert.equal(zuKlein(umfang), false, umfang);
+  for (const umfang of ['2 von 15 Objekten', '2 von insgesamt 15 Objekten', '2 / 15 Objekte', 'Teil von 1 Spielsystem', '14 Objekte', 'viele Objekte']) assert.equal(zuKlein(umfang), true, umfang);
+});
+
+test('Zurückhalten: Ein PR mit blockiert wird nicht angeboten, übernommen, geprüft oder gemergt', () => {
+  const halt = (labels, mehr = {}) => pr(30, 'claude', ['ki:claude', ...labels], { bewegtStunden: 200, schliesst: [12], ...mehr });
+  const ziele = (p, rolle) => L.empfehlungen(lage({ prs: [p], issues: [issue(12, ['in-arbeit', 'ki:claude'])] }), 'claude', konfig, rolle).map(e => e.ziel);
+  for (const rolle of ['umsetzung', 'leitung']) for (const labels of [['blockiert'], ['blockiert', 'review:claude'], ['blockiert', 'aenderungen']])
+    assert.ok(!ziele(halt(labels, { entwurf: rolle === 'umsetzung' }), rolle).some(z => z === 30 || z === 12), rolle + ' ' + labels);
+  assert.ok(ziele(halt([], { entwurf: true }), 'umsetzung').includes(30), 'ohne Label wird er nach der Frist angeboten');
+  assert.ok(!ziele(halt([], { entwurf: true, bewegtStunden: 3 }), 'umsetzung').includes(30), 'ein junger Entwurf ohne Anspruch gehört einer anderen Sitzung');
+  assert.match(fall({ labels: [...NEU, 'blockiert'] }).grund, /zurückgehalten/);
+  const alt = { nummer: 12, zustand: 'wartet', puls: new Date(JETZT - 200 * 3600000).toISOString() };
+  assert.equal(L.anspruchZustand(alt, [halt(['blockiert'], { entwurf: true })], JETZT, konfig), 'wartet');
+  assert.equal(L.anspruchZustand(alt, [halt([], { entwurf: true })], JETZT, konfig), 'verwaist');
+  const meiner = { ...alt, lauf: 'ich', lebend: 'wartet', pr: 30 };
+  assert.match(L.empfehlungen(lage({ lauf: 'ich', umsetzer: [meiner], prs: [halt(['blockiert'])], issues: [issue(12, ['in-arbeit', 'ki:claude'])] }), 'claude', konfig, 'umsetzung')[0].text, /#30 wird zurückgehalten/);
+});
+
+test('Ein stiller Entwurf hält die Reparatur von main nicht auf', () => {
+  const nummer = konfig.rollen.umsetzung.statusIssues.claude, anspruch = n => ({ nummer: n, zweig: 'claude/r', zustand: 'aktiv', puls: new Date(JETZT - 3 * 3600000).toISOString() });
+  const entwurf = pr(30, 'claude', ['ki:claude'], { entwurf: true, zweig: 'claude/r', bewegtStunden: 3 });
+  for (const labels of [['ki:claude'], ['ki:claude', 'blockiert']]) assert.equal(L.anspruchZustand(anspruch(nummer), [{ ...entwurf, labels }], JETZT, konfig), 'verwaist');
+  assert.equal(L.anspruchZustand(anspruch(12), [entwurf], JETZT, konfig), 'wartet');
+});
+
+test('Merge: Freigabe und Gegenlesung überstehen ein konfliktfreies Einmischen von main, das CI nicht', () => {
+  const alt = 'b'.repeat(40), geprueft = { review: { art: 'freigabe', sha: alt }, gegenlesung: { sha: alt } };
+  assert.equal(fall({ ...geprueft, eingemischt: [alt] }).erlaubt, true);
+  assert.match(fall({ ...geprueft, eingemischt: [alt] }).grund, /nur main ohne Konflikt/);
+  assert.equal(fall({ ...geprueft, eingemischt: [] }).erlaubt, false);
+  assert.match(fall({ ...geprueft, gegenlesung: { sha: 'c'.repeat(40) }, eingemischt: [alt] }).grund, /Gegenlesung/);
+  assert.equal(fall({ ...geprueft, eingemischt: [alt], ci: 'laeuft' }).erlaubt, false);
+  assert.equal(fall({ review: { art: 'freigabe', sha: null }, eingemischt: [alt] }).erlaubt, false);
 });
 
 test('Paket-Standard: vollständiges Paket hat keine Lücke, jede Regel meldet ihre Lücke', () => {
@@ -942,19 +1038,28 @@ const frisch = () => ({ claude: { leitung: sperre(0.1, 'aktiv'), umsetzung: sper
 const betrieb = teil => L.betrieb(lage({ status: frisch(), ...teil }), konfig);
 const meldet = (teil, muster) => betrieb(teil).auffaellig.filter(s => muster.test(s));
 
-test('Betrieb: ruhige Lage hat sechs Zeilen und nichts Auffälliges, fehlende Felder führen zu –', () => {
+test('Betrieb: ruhige Lage hat sieben Zeilen und nichts Auffälliges, fehlende Felder führen zu –', () => {
   const ruhig = betrieb({});
-  assert.deepEqual(ruhig.zeilen.map(z => z.split(':')[0]), ['Auslastung', 'Durchlauf', 'Warten', 'Fragen', 'Vorrat', 'Harness']);
+  assert.deepEqual(ruhig.zeilen.map(z => z.split(':')[0]), ['Auslastung', 'Durchlauf', 'Warten', 'Fragen', 'Vorrat', 'Harness', 'Vorhaben']);
   assert.deepEqual(ruhig.auffaellig, []);
   assert.match(ruhig.zeilen[0], /Claude Leitung aktiv, Puls vor 6 min/);
   assert.match(ruhig.zeilen[0], /Läufe in 24 h: –/, 'ohne laeufe24h ein Strich');
   assert.equal(ruhig.zeilen[1], 'Durchlauf: –', 'ohne gemergt ein Strich');
   const leer = L.betrieb({ jetzt: JETZT }, konfig);
-  assert.equal(leer.zeilen.length, 6, 'eine Lage ohne jedes Feld wirft keinen Fehler');
+  assert.equal(leer.zeilen.length, 7, 'eine Lage ohne jedes Feld wirft keinen Fehler');
   assert.ok(leer.zeilen.every(z => typeof z === 'string'));
   const ohneBewegung = betrieb({ prs: [pr(5, 'claude', ['ki:claude', 'aenderungen'])], issues: [issue(6, ['in-arbeit', 'ki:claude'])] });
   assert.match(ohneBewegung.zeilen[2], /Nacharbeit 1 \(älteste #5, –\)/, 'ohne bewegtStunden steht ein Strich statt der Zeit');
   assert.deepEqual(ohneBewegung.auffaellig, []);
+});
+
+test('Betrieb: bereite und begonnene Pakete je Vorhaben, Pakete ohne Vorhaben werden genannt, aber nicht bemängelt', () => {
+  const b = betrieb({ issues: [
+    issue(50, ['bereit', 'ki:claude', 'vorhaben:musterszene']), issue(51, ['in-arbeit', 'ki:claude', 'vorhaben:musterszene']), issue(52, ['bereit', 'ki:claude', 'vorhaben:inhalt']),
+    issue(53, ['in-arbeit', 'ki:claude']), issue(54, ['idee', 'ki:claude']), issue(55, ['idee', 'vorhaben:figuren'])
+  ] });
+  assert.equal(b.zeilen[6], 'Vorhaben: unterbau 0 · musterszene 2 · figuren 0 · inhalt 1 · leben 0 · klang 0 · spielgefuehl 0 · feinschliff 0 · ohne 1 (#53)');
+  assert.deepEqual(b.auffaellig, []);
 });
 
 test('Betrieb: Auslastung und Durchlaufzeiten mit Median je KI', () => {
