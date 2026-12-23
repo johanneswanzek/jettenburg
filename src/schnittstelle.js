@@ -100,6 +100,19 @@ window.jettenburg={
     schaerfe:nachbearbeitet?ao.uniforms.depthFocus.value:0,gewicht:nachbearbeitet?ao.uniforms.closeUp.value:0}),
   // Die beiden Kinderspiele: Ort, Runden, Lage der Kinder und des Balls, Bodenhöhe unter dem Ball, `mit` (Abschnitt des Spiels mit dem Spieler) und `zusammen` (seine Pässe).
   kinder:()=>kinderInfo(),
+  // Hecke an St. Ulrich: Gruppen, Netze, Dreiecke, Abstand zum Sockel, Überstand, Füße, Nachbarstrauch und Hindernisse an ihren Standorten.
+  kirchhecke:()=>{
+    const gruppen=scene.children.filter(o=>o.name==='kirchhecke'),netze=gruppen.flatMap(g=>g.children),{fuesse,stoecke}=gruppen[0].userData;
+    let naechstesV=-Infinity,imSockel=0,ueberstand=-Infinity;
+    for(const m of netze){const p=m.geometry.attributes.position;
+      for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),dx=x+10.9,dz=z+2.36,u=cos(.54)*dx-sin(.54)*dz,v=sin(.54)*dx+cos(.54)*dz;
+        naechstesV=Math.max(naechstesV,v);if(Math.abs(u)<5.49&&Math.abs(v)<3.715)imSockel++;
+        ueberstand=Math.max(ueberstand,Math.min(...stoecke.map(([a,b,r])=>dist(x-a,z-b)-r)))}}
+    const holz=gruppen[0].getObjectByName('holz').geometry.attributes.position;
+    const nachbar=rangeObjects.filter(m=>m.geometry.name==='strauch').flatMap(m=>m.userData.blocks.flatMap(b=>b.items.map(([q])=>q.elements.slice(12,15)))).filter(([x,,z])=>dist(x+10.22,z-8.29)<.819).slice(0,3);
+    return {gruppen:gruppen.length,netze:netze.length,schatten:netze.every(m=>m.castShadow&&m.receiveShadow),
+      dreiecke:Object.fromEntries(netze.map(m=>[m.name,m.geometry.index.count/3])),naechstesV,imSockel,ueberstand,
+      fuesse:fuesse.map(i=>holz.getY(i)-H(holz.getX(i),holz.getZ(i))),nachbar,hindernisse:obstacles.filter(o=>stoecke.some(([a,b,r])=>dist(o.x-a,o.z-b)<r)).length}},
   // Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
   laufwasser:()=>{
     if(!laufwasser)return null;
