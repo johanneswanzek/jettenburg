@@ -9,8 +9,8 @@ Wo steht das Spiel in den acht Bereichen aus [AAA.md](AAA.md)? Wer eine Stufe he
 | Spielgefühl | 1 | Schätzung vom 23.12.2026 | Bewegung und Rückmeldung je Handlung (#361) |
 | Atmosphäre | 1 | Schätzung vom 23.12.2026 | Abstimmung je Schauplatz, dritte Tageszeit (#362) |
 | Musik | 1 | Zwei Stücke, von Hand wählbar | Sechs Stücke nach Ort und Tageszeit (#359) |
-| Vertonung | 1 | 122 Zeilen von neun Personen, alle vertont | Kette für neue Zeilen, feste Besetzung (#360) |
-| Questdichte | 1 | Zehn Aufträge von mehr als fünf Auftraggebern, gezählt in `tests/static/reihen.test.js` | Fünf weitere, acht Auftraggeber (#349) |
+| Vertonung | 1 | 166 Zeilen von elf Personen, alle vertont | Kette für neue Zeilen, feste Besetzung (#360) |
+| Questdichte | 1 | 13 Aufträge, allein die Reihen haben acht Auftraggeber, gezählt in `tests/static/reihen.test.js` | Zwei weitere Aufträge (#349) |
 | Lebendigkeit | 1 | Schätzung vom 23.12.2026 | Tagesabläufe, Dinge auf den Höfen (#362) |
 
 „Schätzung“ heißt: noch nicht nach den Punkten in AAA.md nachgemessen. Die nächste Standortbestimmung holt das nach.

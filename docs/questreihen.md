@@ -52,3 +52,17 @@ Der Riemen am Klöppel fehlt, die Mittagsglocke bleibt stumm. Lene hat ihn für 
 Nach dem ersten Auftrag laufen die beiden anderen nebeneinander. Hat Veltin aus Reihe 1 seinen Ruf verloren, verkauft er weder Leder noch Kerzen, der zweite Weg bleibt offen.
 
 **Glaubwürdigkeit.** Jettenburg war Filial der Pfarrei Mähringen, die Kapelle ist St. Ulrich und St. Pankratius geweiht und schon 1324 erwähnt. Mitten im Dorf stand auf einem Hügelchen eine Burg, von der man im 19. Jahrhundert noch Mauern sah (Beschreibung des Oberamts Tübingen). Der Pfarrer, der Balken und das Zeichen sind erfunden.
+
+## Reihe 3: Fremde Herde
+
+Schäfer Utz weidet am Hollbach, und das Dorf traut ihm nicht. Den alten Glockenriemen aus Reihe 2 trägt jetzt sein Lamm. Die Reihe beginnt deshalb nach „Der fehlende Riemen“.
+
+| Auftrag | Auftraggeber | Freiheit | Folge |
+|---|---|---|---|
+| Das verlorene Lamm | Utz Schäfer | Zwei von drei Spuren, den Riemen zurückbringen oder verschweigen | Konrad bekommt seinen Riemen wieder und das Lamm trägt einen Strick, oder es behält den Riemen. Danach steht es bei der Herde |
+| Kranke Klauen | Utz Schäfer | Weiße oder gelbe Blüten, bei falschen Blüten noch einmal suchen oder den scharfen Sud nehmen | Die Schafe heben wieder den Kopf. Utz dankt oder brummt |
+| Der versetzte Stein | Schultheiß Caspar Rilling | Drei von fünf Hinweisen, dann Veit belasten, den Schäfer oder niemanden | Der Stein steht wieder auf seinen Scherben. Veit zahlt den Umtrunk oder schläft schlecht, Utz ist verbittert, oder das Dorf schimpft. Wer weder den Stein angesehen noch Veit gefragt hat, kann den Wagen nicht nennen |
+
+Nach dem Lamm laufen die beiden anderen nebeneinander.
+
+**Glaubwürdigkeit.** Die Weide war an einen fremden Schäfer mit 200 Schafen verpachtet (Beschreibung des Oberamts Tübingen, 19. Jahrhundert, hier auf 1520 übertragen). Unter Grenzsteine legte man Zeugen, etwa Scherben oder Ziegelstücke, und das Verrücken wurde bestraft. Die Zeugen legte eigentlich der Untergänger allein, das Spiel lässt der Kürze halber den Schultheiß entscheiden. Dass Hahnenfuß die Haut reizt, stimmt. Sud, Strafmaß und alle Personen sind erfunden.

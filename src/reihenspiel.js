@@ -1,8 +1,8 @@
 'use strict';
-// Bringt die Questreihen ins Spiel: Gespräche mit mehreren Zeilen und Antworten, Orte mit Gegenständen, Verfolgen im Auftragsbuch, Veltins Stand. Wichtige Namen: reihenlauf, sprecher, gegenueber, sprichReihe, redeWeiter, reihenStation, reihenZiel, reihenBuch, setzeReihen, haendlerstand.
+// Bringt die Questreihen ins Spiel: Gespräche mit mehreren Zeilen und Antworten, Orte mit Gegenständen, Verfolgen im Auftragsbuch, Veltins Stand. Wichtige Namen: reihenlauf, sprecher, gegenueber, sprichReihe, redeWeiter, reihenStation, reihenZiel, reihenBuch, setzeReihen, haendlerstand, herde.
 // Die Regeln stehen in reihenlauf.js, die Inhalte in reihen.js. Ab dieser Stufe der alten Kette bieten die Leute Neues an: Der erste Laib führt durch das Dorf und bleibt ungestört.
 import './regie.js';
-import {angebote,aufgabeVon,erledige,geplauder,gespraechFuer,gilt,laufende,liesLauf,neuerLauf,redeVon,stufeVon,zieleVon} from './reihenlauf.js';
+import {angebote,antwortenVon,aufgabeVon,erledige,geplauder,gespraechFuer,gilt,laufende,liesLauf,neuerLauf,redeVon,stufeVon,zieleVon} from './reihenlauf.js';
 import {joinTrim,piece,villagers} from './leben.js';
 import {gaeste} from './bewohner.js';
 import {GAESTE,NEBEN,REDE_NR,REIHEN} from './reihen.js';
@@ -89,7 +89,8 @@ function reihenRede(i){
 function zeilenFuer(i){const r=reihenRede(i);return r?r.zeilen.map(s=>REDE_NR[s]):[gespraechsSchritt(stage,i).zeile]}
 function sprichReihe({i}){
  const r=reihenRede(i);if(!r)return false;
- if(r.id)beginneRede(i,r.zeilen,r.ziel.wahl,antwort=>schliesseAb(r.id,r.k,antwort));
+ const wahl=r.id&&antwortenVon(reihenlauf,r.ziel);
+ if(r.id)beginneRede(i,r.zeilen,wahl,antwort=>schliesseAb(r.id,r.k,wahl?.[antwort]?.nr??null));
  else{sprecher(i).plausch=(sprecher(i).plausch||0)+1;beginneRede(i,r.zeilen,null,()=>{})}
  setzeSpiel.nextTalk(until+5.1);
  return true
@@ -177,7 +178,162 @@ function balken(site,art){
  const a=site.root.rotation.y+g.rotation.y;
  site.sperre={x:site.root.position.x,z:site.root.position.z,r:lang/2,breit:lang/2,t:dick/2,s:sin(a),c:cos(a),a,niedrig:true}
 }
+// Vlies: Kugel mit Locken als echten Buckeln. Zwischen den Locken liegt die Wolle dunkler.
+// Der Leib ist fein geteilt, die kleinen Ballen an Kopf und Keulen grob: Ein Tier bleibt so unter 12 000 Dreiecken.
+const vlies=(breit,hoehe,n)=>{
+ const g=new T.SphereGeometry(1,breit,hoehe),p=g.attributes.position,locken=[],farbe=new Float32Array(p.count*3);
+ for(let i=0;i<n;i++){const y=1-2*(i+.5)/n,r=Math.sqrt(1-y*y),a=i*2.39996+.35*sin(i*7.1);locken.push([r*cos(a),y,r*sin(a)])}
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i);let d=9;
+  for(const l of locken)d=Math.min(d,(x-l[0])**2+(y-l[1])**2+(z-l[2])**2);
+  const hoch=1-Math.min(1,d*n/9),q=.93+.1*hoch+.025*sin(x*5+z*3)*sin(y*6),ton=.5+.5*hoch;
+  // Rücken flacher und heller, Bauch staubig.
+  p.setXYZ(i,x*q,y*q*(y>0?.9:1),z*q);farbe.set([ton*(.93+.07*y),ton*(.9+.1*y),ton*(.84+.12*y)],i*3)
+ }
+ g.setAttribute('color',new T.BufferAttribute(farbe,3));g.computeVertexNormals();return g
+},lockenBild=(()=>{
+ // Feine Locken als Bild: hell auf der Kuppe, dunkel dazwischen. Dient als Relief und als Farbe und läuft an den Rändern nahtlos um.
+ const c=document.createElement('canvas'),g=c.getContext('2d'),n=256;c.width=c.height=n;g.fillStyle='#8a8a8a';g.fillRect(0,0,n,n);
+ for(let i=0;i<420;i++){
+  const x=(i*.61803*n)%n,y=(i*.41421*n+9*sin(i))%n,r=11+4*sin(i*3.7);
+  for(const i of [-n,0,n])for(const j of [-n,0,n]){
+   if(x+i<-r||x+i>n+r||y+j<-r||y+j>n+r)continue;
+   const v=g.createRadialGradient(x+i,y+j,0,x+i,y+j,r);v.addColorStop(0,'rgba(255,255,255,1)');v.addColorStop(.6,'rgba(214,214,214,.9)');v.addColorStop(1,'rgba(120,120,120,0)');g.fillStyle=v;g.fillRect(x+i-r,y+j-r,2*r,2*r)
+  }
+ }
+ const b=new T.CanvasTexture(c);b.wrapS=b.wrapT=T.RepeatWrapping;b.repeat.set(2,1);b.anisotropy=4;return b
+})(),leibVlies=small?vlies(36,26,130):vlies(58,38,240),ballenVlies=small?vlies(14,10,18):vlies(24,16,34),wolle=new T.MeshStandardMaterial({color:0xd6c8aa,vertexColors:true,roughness:1,map:lockenBild,bumpMap:lockenBild,bumpScale:3}),reineWolle=new T.MeshStandardMaterial({color:0xf6eddb,vertexColors:true,roughness:1,map:lockenBild,bumpMap:lockenBild,bumpScale:3});
+// Ein Schaf aus Vlies, Beinen und beweglichem Kopf. Blick nach +z, gross in Teilen eines ausgewachsenen Tiers.
+function schaf(parent,gross=1,ohr=0xb79c7c,fell=wolle){
+ const leib=new T.Group(),kopf=new T.Group(),k=new T.SphereGeometry(1,small?8:12,small?6:8),haut=0x9b8468,horn=0x2c241c;
+ const lauf=new T.LatheGeometry([[.021,0],[.024,.03],[.018,.06],[.019,.15],[.029,.19],[.026,.23],[.05,.42]].map(q=>new T.Vector2(...q)),10);
+ // Beine und Gesicht zu wenigen Zügen verbinden, das Vlies bleibt ein geteiltes Netz.
+ const beine=new T.Group(),gesicht=new T.Group();
+ for(const i of [-1,1])for(const j of [-1,1]){piece(beine,lauf,haut,i*.12,.02,j*.27);piece(beine,k,horn,i*.12,.025,j*.27+.01,.028,.03,.04)}
+ piece(gesicht,k,haut,0,.13,.24,.072,.085,.12);piece(gesicht,k,haut,0,.09,.33,.047,.052,.09);piece(gesicht,k,0x6e5848,0,.082,.405,.03,.026,.02);
+ for(const i of [-1,1]){
+  const o=piece(gesicht,k,i>0?ohr:haut,i*.125,.165,.17,.075,.017,.034);o.rotation.set(0,i*.35,-i*.4);
+  piece(gesicht,k,0x15110d,i*.06,.155,.29,.012,.015,.015);piece(gesicht,k,horn,i*.014,.085,.42,.006,.004,.006)
+ }
+ joinTrim(beine);joinTrim(gesicht);leib.add(beine);
+ const locke=(ziel,...lage)=>piece(ziel,ballenVlies,fell,...lage);
+ piece(leib,leibVlies,fell,0,.61,0,.255,.27,.47);locke(leib,0,.55,-.49,.045,.12,.045);
+ for(const i of [-1,1]){locke(leib,i*.13,.52,-.27,.115,.19,.16);locke(leib,i*.13,.52,.26,.1,.17,.13)}
+ kopf.position.set(0,.76,.36);
+ locke(kopf,0,.01,.02,.125,.155,.19);locke(kopf,0,.2,.16,.07,.045,.075);kopf.add(gesicht);
+ const tier=new T.Group();tier.add(leib,kopf);tier.scale.setScalar(gross);parent.add(tier);
+ return {tier,kopf}
+}
+// Hindernisse, die sperreReihenOrte nach dem Boden einträgt, damit Gras und Zufallsfolge des Dorfs gleich bleiben.
+const festes=[];
+// Utz' Tiere: [x, z, Blick]. Die ersten drei hinken und stehen da, wo reihen.js die Klauen waschen lässt.
+const herde=[[-88,71.4,.7],[-84.6,74,2.4],[-89.4,80,-.6],[-86,68.6,1.5],[-82.4,70.8,-1.9],[-84.8,78.4,3.9],[-93.4,73.2,.1]].map(([x,z,a],k)=>{
+ const root=new T.Group(),o=schaf(root,.93+.05*(k%3));root.position.set(x,H(x,z),z);root.rotation.y=a;scene.add(root);
+ festes.push({x,z,r:.26,t:.5,s:sin(a),c:cos(a),a,niedrig:true});
+ return {...o,root,k}
+});
+// Das Lamm mit schwarzem Ohr und Glöckchen, am breiten Riemen oder am Strick.
+function lammTier(parent){
+ const o=schaf(parent,.52,0x1d1814,reineWolle),{kopf}=o;
+ const ring=(farbe,dick,breit)=>{const m=piece(kopf,new T.TorusGeometry(.14,dick,4,16),stoffFarbe(farbe),0,.0,.03,1,1,breit);m.rotation.x=.5;return m};
+ piece(kopf,new T.LatheGeometry([[0,.09],[.03,.085],[.04,.05],[.055,0]].map(q=>new T.Vector2(...q)),12),new T.MeshStandardMaterial({color:0xb08a3c,metalness:.7,roughness:.4,side:T.DoubleSide}),0,-.2,.09);
+ return {...o,riemen:ring(0x5a3a22,.02,2),strick:ring(0xb59a66,.015,1)}
+}
+// Ist es heimgebracht, steht das Lamm bei der Herde und trägt, was der Spieler ihm gelassen hat.
+const heimlamm=(()=>{
+ const x=-91,z=73.7,a=-.8,prop=new T.Group(),o=lammTier(prop);prop.position.set(x,H(x,z),z);prop.rotation.y=a;prop.visible=false;scene.add(prop);
+ return {...o,prop,k:7,sperre:{x,z,r:-9,breit:.15,t:.28,s:sin(a),c:cos(a),a,niedrig:true}}
+})();
+function stelleHeimlamm(){
+ const {weg=[]}=reihenlauf.auftraege.lamm||{},verschwiegen=reihenlauf.schalter.includes('riemen-verschwiegen');
+ heimlamm.prop.visible=weg.includes('riemen')||weg.includes('fertig');heimlamm.riemen.visible=verschwiegen;heimlamm.strick.visible=!verschwiegen
+}
+// Grasen: Kopf unten und kauend, zwischendurch ein Blick auf. Kranke Tiere lassen den Kopf nur hängen.
+function belebeHerde(){
+ // Aus der Ferne ist ein Tier nur wenige Bildpunkte groß und kostet sonst Zeichenlast samt Schatten.
+ const fern=dist(player.x+87,player.z-74),da=fern<95;
+ for(const {tier} of [...herde,heimlamm])tier.visible=da;
+ if(fern>70)return;
+ const heil=reihenlauf.auftraege.klauen?.weg.includes('zurueck');
+ for(const {kopf,k} of [...herde,heimlamm]){
+  const uhr=still.matches?k*2:t+k*7.3,auf=k<3&&!heil?.45:clamp(sin(uhr*.23)*4-2.6,0,1);
+  kopf.rotation.x=1.25*(1-auf)+.03*sin(uhr*5)*(1-auf);kopf.rotation.y=auf*.5*sin(uhr*.4)
+ }
+}
+// Grenzstein aus Sandstein: unten breiter, oben gerundet, verwittert, mit eingehauenem Kreuz.
+function grenzstein(site,schief){
+ const g=site.prop=new T.Group(),form=new T.BoxGeometry(1,1,1,14,26,10),p=form.attributes.position,farbe=new Float32Array(p.count*3);site.root.add(g);
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i),h=y+.5;
+  // Kanten rund: das Viereck geht zum Teil in einen Kreis über.
+  const r=Math.hypot(x,z)||1,e=Math.max(Math.abs(x),Math.abs(z))/r,m=1-.55*(1-e),w=1.12-.22*h;
+  const rau=1+.025*sin(h*11+z*9)*sin(x*7+z*8)+.022*sin(h*51+x*31)*sin(z*37),kuppe=h>.5?(h-.5)*2*(x*x*.62+z*z*.4):0;
+  p.setXYZ(i,x*m*w*rau*.36,(h-kuppe-.17+.012*sin(x*19)*sin(z*15)*h)*.82,z*m*w*rau*.27);
+  const moos=clamp(sin(x*9+h*4)*sin(z*8+h*7)*2-.7,0,1)*(h>.35?1:.4),ton=.6+.4*clamp(h*2-.2,0,1);
+  farbe.set([ton*(1-.5*moos),ton*(1-.28*moos),ton*(1-.62*moos)],i*3)
+ }
+ form.setAttribute('color',new T.BufferAttribute(farbe,3));form.computeVertexNormals();
+ const m=new T.Mesh(form,new T.MeshStandardMaterial({color:0xbdb4a0,vertexColors:true,map:tex('ph_sandstone_blocks_04'),normalMap:tex('ph_sandstone_blocks_04_n',true),roughness:.95}));m.castShadow=m.receiveShadow=true;g.add(m);
+ for(const r of [0,1]){const kerbe=piece(g,new T.BoxGeometry(r?.018:.12,r?.16:.018,.02),stoffFarbe(0x3d3529),0,.4,.127);kerbe.rotation.x=-.05}
+ if(schief){
+  g.rotation.set(.16,.5,-.2);
+  // Aufgeworfene Erde rings um den Fuß: flache, kantige Schollen.
+  const erde=new T.Group(),scholle=new T.SphereGeometry(1,5,3);site.root.add(erde);
+  for(let k=0;k<70;k++){
+   const a=k*2.4,r=.2+.3*Math.sqrt(k/70),m=piece(erde,scholle,stoffFarbe([0x4a3828,0x55412e,0x3f3022][k%3]),r*sin(a),.012,r*cos(a),.05+.025*sin(k*3),.02+.012*cos(k*5),.045+.02*sin(k*7));m.rotation.set(.4*sin(k),a,.4*cos(k*2))
+  }
+  joinTrim(erde)
+ }
+}
+// Ein Büschel Wiesenblumen. farbe der Blüten, dolde: flache Schirme statt einzelner Schalen.
+function blumen(site,farbe,dolde){
+ const g=site.prop=new T.Group(),k=new T.SphereGeometry(1,7,5),stiel=new T.CylinderGeometry(.0035,.005,1,5).translate(0,.5,0),n=small?9:15;site.root.add(g);
+ for(let j=0;j<n;j++){
+  const a=j*2.4,r=.3*Math.sqrt(j/n),x=r*sin(a),z=r*cos(a),h=(dolde?.46:.38)+.1*sin(j*3);
+  piece(g,stiel,stoffFarbe(0x55702f),x,0,z,1,h,1);
+  for(let i=0;i<4;i++)piece(g,k,stoffFarbe(0x5f7d36),x+.025*sin(i*2.1+j),h*(.2+.17*i),z+.025*cos(i*2.1+j),.03,.005,.012);
+  if(dolde)for(let i=0;i<9;i++){const b=i*2.4,q=.05*Math.sqrt(i/9);piece(g,k,stoffFarbe(farbe),x+q*sin(b),h+.004*sin(i*4),z+q*cos(b),.014,.008,.014)}
+  else for(let i=0;i<3;i++){const b=i*2.1+j,q=i?.045:0,y=h-.05*i;for(let e=0;e<5;e++)piece(g,k,stoffFarbe(farbe),x+q*sin(b)+.012*sin(e*1.257),y,z+q*cos(b)+.012*cos(e*1.257),.011,.006,.011)}
+ }
+ joinTrim(g)
+}
 const REQUISITEN={
+ schafgarbe:site=>blumen(site,0xf1ece0,true),
+ hahnenfuss:site=>blumen(site,0xf2c21c,false),
+ grenzstein:site=>grenzstein(site,false),
+ grenzsteinSchief:site=>grenzstein(site,true),
+ scherben(site){
+  const g=site.root,k=new T.SphereGeometry(1,10,6),scherbe=new T.BoxGeometry(.13,.02,.09);
+  piece(g,k,stoffFarbe(0x3c2e21),0,-.02,0,.26,.05,.22);
+  for(let j=0;j<16;j++)piece(g,k,stoffFarbe([0x4a3828,0x5b4632][j%2]),.27*sin(j*2.4),0,.23*cos(j*2.4),.06,.035,.05);
+  for(let j=0;j<3;j++){const m=piece(g,scherbe,stoffFarbe(0x9a4a2e),.08*sin(j*2.1),.04+.008*j,.07*cos(j*2.1));m.rotation.set(.1*j,j*1.3,.12)}
+ },
+ // Ein gefällter Eichenstamm. Die losen Rindenstücke verschwinden, der Stamm bleibt.
+ eichenrinde(site){
+  const g=site.prop=new T.Group(),stamm=piece(site.root,new T.CylinderGeometry(.2,.23,2.2,18,4),bark,0,.18,0),platte=new T.CylinderGeometry(.245,.245,.34,8,1,true,0,.9);
+  stamm.rotation.z=pi/2;site.root.rotation.y=.4;site.root.add(g);
+  for(const i of [-1,1]){const m=piece(site.root,new T.CylinderGeometry(i<0?.2:.225,i<0?.2:.225,.01,18),stoffFarbe(0xb08a5a),i*1.1,.18,0);m.rotation.z=pi/2}
+  for(let j=0;j<4;j++){const m=piece(g,platte,bark,-.6+.38*j,.2,0);m.rotation.set(-.5+.35*(j%2),0,pi/2);m.material=bark.clone();m.material.side=T.DoubleSide}
+  festes.push({x:site.root.position.x,z:site.root.position.z,r:1.1,t:.2,s:sin(.4),c:cos(.4),a:.4,niedrig:true})
+ },
+ // Zwei Pfosten, zwei Latten, daran hängen geblieben: weiße Wolle.
+ wollfang(site){
+  const g=site.root,pfosten=new T.CylinderGeometry(.045,.055,1.15,8),a=site.ziel.dreh;
+  g.rotation.y=a;
+  for(const i of [-1,1])piece(g,pfosten,bark,i*.85,.55,0);
+  for(const y of [.45,.85]){const m=piece(g,new T.BoxGeometry(1.95,.09,.035),bark,0,y,.05);m.rotation.z=.03*(y>.5?1:-1)}
+  // Drei zerrupfte Flocken an der unteren Latte, aus einzelnen gekräuselten Fasern.
+  const faser=new T.TorusGeometry(1,.06,3,8,pi*1.15),flocken=new T.Group();
+  for(const [x,y,n] of [[-.26,.44,80],[.04,.45,40],[.3,.44,60]])for(let j=0;j<n;j++){
+   const a=j*2.4,q=.042*Math.sqrt(j/n),m=piece(flocken,faser,stoffFarbe([0xe8e0cf,0xd9cfba][j%2]),x+1.5*q*sin(a),y-.03*(j/n)+q*cos(a),.018+.012*sin(j*5),.03+.014*sin(j*3),.03+.02*sin(j*7)**2,.03);
+   m.rotation.set(.8*sin(j*1.3),1.1*sin(j*2.9),a)
+  }
+  joinTrim(flocken);g.add(flocken);
+  festes.push({x:site.root.position.x,z:site.root.position.z,r:.95,t:.08,s:sin(a),c:cos(a),a,niedrig:true})
+ },
+ lamm(site){
+  const g=site.prop=new T.Group(),{kopf,strick}=lammTier(g);site.root.add(g);g.rotation.y=2.2;kopf.rotation.x=.1;strick.visible=false
+ },
  balkenGlatt:site=>balken(site,'glatt'),
  balkenZeichen:site=>balken(site,'zeichen'),
  balkenMorsch:site=>balken(site,'morsch'),
@@ -216,11 +372,11 @@ const reihenPlaetze=Object.entries(NEBEN).flatMap(([id,{stufen}])=>Object.entrie
  return [site]
 })));
 // Erst wenn Boden, Gras und Schatten fertig sind: Was auftaucht und verschwindet, darf dort keinen Abdruck hinterlassen.
-const sperreReihenOrte=()=>{for(const {sperre} of reihenPlaetze)if(sperre)obstacles.push(sperre)};
+const sperreReihenOrte=()=>obstacles.push(...festes,heimlamm.sperre,...reihenPlaetze.flatMap(o=>o.sperre??[]));
 // Was nicht zu sehen ist, steht nicht im Weg. Was gerade erst erscheint, sperrt erst, wenn der Spieler nicht mehr darin steht.
 // Beim Laden gilt das mit `neu` auch für alles, was am gespeicherten `ort` schon liegt.
 function pruefeSperren(ort=player,neu=false){
- for(const {sperre,prop} of reihenPlaetze){
+ for(const {sperre,prop} of [...reihenPlaetze,heimlamm]){
   if(!sperre||!neu&&(sperre.r>0)===prop.visible)continue;
   sperre.r=prop.visible?sperre.breit:-9;
   if(sperre.r>0&&trifftRechteck(sperre,ort.x,ort.z,.3))sperre.r=-9
@@ -234,7 +390,7 @@ function stelleReihenOrte(){
   if(site.prop)site.prop.visible=ziel.danach==='da'?vorbei:ziel.danach!=='weg'||!vorbei;
   if(!site.offen)site.marker.visible=false
  }
- pruefeSperren()
+ stelleHeimlamm();pruefeSperren()
 }
 const reihenOrte=()=>reihenPlaetze.filter(o=>o.offen);
 function reihenStation(){
@@ -252,7 +408,7 @@ function reihenStation(){
   site.rang=d-2.4*blick;
   if(!naechste||site.rang<naechste.rang)naechste=Object.assign(site,{blick})
  }
- zeigeAngebote();
+ zeigeAngebote();belebeHerde();
  // Steht jemand am selben Fleck und der Spieler sieht ihn genauer an, ist der Mensch gemeint.
  return naechste&&[...villagers,...gaeste].some(({distance,root:{position:p}})=>distance<3.45&&Math.cos(Math.atan2(p.x-player.x,player.z-p.z)-player.yaw)>naechste.blick)?null:naechste
 }
@@ -358,4 +514,4 @@ function haendlerstand(){
   obj('fass',1.3,-.018,.42,.72,.4);block(1.3,.42,.52,.52);obstacles.at(-1).niedrig=true
  })
 }
-export {REIHEN_AB,angebotOrte,brichRedeAb,folgeWeiter,gegenueber,haendlerstand,pruefeSperren,redeVor,redeWeiter,reihenBuch,reihenOrte,reihenPlaetze,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehle,waehleTaste,zeilenFuer};
+export {REIHEN_AB,angebotOrte,brichRedeAb,folgeWeiter,gegenueber,haendlerstand,heimlamm,pruefeSperren,redeVor,redeWeiter,reihenBuch,reihenOrte,reihenPlaetze,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehle,waehleTaste,zeilenFuer};

@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { GAESTE, REDE, REIHEN, NEBEN, GEPLAUDER } = require('../../src/reihen.js');
 const { AUFTRAEGE } = require('../../src/auftragsdaten.js');
-const { neuerLauf, angebote, laufende, zieleVon, erledige, redeVon, aufgabeVon } = require('../../src/reihenlauf.js');
+const { neuerLauf, angebote, laufende, zieleVon, erledige, redeVon, aufgabeVon, antwortenVon } = require('../../src/reihenlauf.js');
 
 const audio = path.resolve(__dirname, '../../assets/audio');
 const personen = 6 + GAESTE.length;
@@ -56,10 +56,10 @@ test('Stufen, Bedingungen und Schalter verweisen nur auf Vorhandenes', () => {
   }
 });
 
-test('Questdichte Stufe 1: mindestens 8 Aufträge von 5 Auftraggebern', () => {
+test('Questdichte: 13 Aufträge, davon 9 in den Reihen von acht Auftraggebern', () => {
   const reihen = Object.values(NEBEN), geber = new Set(reihen.map(n => n.stufen.angebot.ziele[0].person));
-  assert.ok(AUFTRAEGE.length + reihen.length >= 8);
-  assert.ok(geber.size >= 5, [...geber].join());
+  assert.ok(AUFTRAEGE.length + reihen.length >= 13);
+  assert.ok(geber.size >= 8, [...geber].join());
 });
 
 // Geht alle Entscheidungen durch: Reihenfolge der Ziele, Antworten und die Aufträge selbst.
@@ -76,21 +76,25 @@ function schritte(lauf, ids) {
     const da = zieleVon(lauf, id);
     assert.ok(da.length, id + ' steckt fest: ' + JSON.stringify(lauf));
     assert.ok(aufgabeVon(lauf, id, lauf.auftraege[id]?.weg.at(-1) || 'angebot'));
-    return da.flatMap(z => (z.ziel.wahl ? [...z.ziel.wahl.keys()] : [null]).map(antwort => [id, z, antwort]));
+    return da.flatMap(z => (antwortenVon(lauf, z.ziel)?.map(w => w.nr) ?? [null]).map(antwort => [id, z, antwort]));
   });
 }
 const offene = lauf => [...laufende(lauf), ...angebote(lauf)];
 
-test('jeder Weg durch eine Reihe führt zum Ende, mit jedem Ausgang der Reihen davor und ohne sie', () => {
+test('jeder Weg durch eine Reihe führt zum Ende, mit jedem Ausgang der Reihen davor und, wo möglich, ohne sie', () => {
   let anfaenge = [neuerLauf()];
   for (const { id: reihe, auftraege } of REIHEN) {
-    const gesehen = new Set(), offen = anfaenge.slice(), enden = new Map();
+    // Nur was die Reihe setzt, abfragt oder abnimmt, kann ihren Lauf ändern. Alles andere würde die Wege bloß vervielfachen.
+    const text = JSON.stringify(auftraege.map(id => NEBEN[id])), zaehlt = name => text.includes('"' + name + '"');
+    const lage = l => [l.schalter.filter(zaehlt).sort(), Object.entries(l.dinge).filter(([ding]) => zaehlt(ding)).sort()];
+    const gesehen = new Set(), offen = [...new Map(anfaenge.filter(lauf => offene(lauf).some(id => auftraege.includes(id))).map(l => [JSON.stringify(lage(l)), l])).values()], enden = new Map();
+    assert.ok(offen.length, reihe + ' beginnt nie');
     while (offen.length) {
       const lauf = offen.pop(), ids = offene(lauf).filter(id => auftraege.includes(id));
       if (!ids.length) { assert.ok(auftraege.every(id => lauf.auftraege[id]?.weg.at(-1) === 'fertig'), reihe + ' endet nicht'); enden.set(lauf.schalter.slice().sort().join(), lauf); continue; }
       for (const s of schritte(lauf, ids)) {
         const neu = schritt(lauf, ...s);
-        const schluessel = JSON.stringify([auftraege.map(i => [neu.auftraege[i]?.weg.at(-1), neu.auftraege[i]?.erledigt.slice().sort()]), neu.schalter.slice().sort(), Object.entries(neu.dinge).sort()]);
+        const schluessel = JSON.stringify([auftraege.map(i => [neu.auftraege[i]?.weg.at(-1), neu.auftraege[i]?.erledigt.slice().sort()]), lage(neu)]);
         if (!gesehen.has(schluessel)) { gesehen.add(schluessel); offen.push(neu); }
       }
     }
