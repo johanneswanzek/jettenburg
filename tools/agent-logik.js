@@ -122,7 +122,7 @@ function offeneRolle({ marke, sitzung, rolle }) {
 // Die Leitung plant, prüft und mergt, setzt aber nichts um. Die Umsetzung setzt um, plant, prüft und mergt aber nicht.
 const BEFEHL_ROLLE = {
   'paket nehmen': 'umsetzung', 'paket abgeben': 'umsetzung', 'pr anmelden': 'umsetzung',
-  'paket ausarbeiten': 'leitung', 'pr urteil': 'leitung', 'pr mergen': 'leitung', entscheidung: 'leitung', 'paket neu': 'leitung'
+  'paket ausarbeiten': 'leitung', 'pr urteil': 'leitung', 'pr auffrischen': 'leitung', 'pr mergen': 'leitung', entscheidung: 'leitung', 'paket neu': 'leitung'
 };
 const WARUM = { leitung: 'Die Leitung setzt nichts um.', umsetzung: 'Die Umsetzung plant, prüft und mergt nicht.' };
 // Liefert null oder den Grund der Ablehnung als Satz.
@@ -195,7 +195,7 @@ function warumNicht(lage, nummer, ich, konfig) {
   if (i.extern) return 'Das Issue kommt von einem fremden Konto.';
   if (i.labels.includes('blockiert')) return 'Er trägt das Label blockiert, der Grund steht am Issue.';
   const pr = lage.prs.find(p => !p.extern && p.ki === ich && (p.schliesst || []).includes(nummer));
-  if (i.labels.includes('in-arbeit')) return pr ? 'PR #' + pr.nummer + ' setzt ihn um und braucht keinen neuen Umsetzer. Mit rotem CI oder Konflikt wird er nach ' + konfig.parallel.antwortMinuten + ' Minuten Ruhe vergeben.' : null;
+  if (i.labels.includes('in-arbeit')) return pr?.labels.includes('blockiert') ? 'PR #' + pr.nummer + ' setzt ihn um und wird zurückgehalten (Label blockiert).' : pr ? 'PR #' + pr.nummer + ' setzt ihn um und braucht keinen neuen Umsetzer. Mit rotem CI oder Konflikt wird er nach ' + (pr.entwurf ? konfig.parallel.entwurfStunden + ' Stunden' : konfig.parallel.antwortMinuten + ' Minuten') + ' Ruhe vergeben.' : null;
   if (!i.labels.includes('bereit')) return 'Er trägt nicht das Label bereit.';
   if (!imVorratVon(i, ich, konfig)) return i.ki ? 'Er ist ' + konfig.kis[i.ki].name + ' zugewiesen.' : 'Er ist dir nicht zugewiesen.';
   if (i.luecken?.length) return 'Sein Text genügt dem Paket-Standard nicht (' + i.luecken.slice(0, 3).join('; ') + ').';
@@ -209,9 +209,17 @@ const prZu = (anspruch, prs) => prs.find(p => p.nummer === anspruch.pr) || prs.f
 const arbeitSeit = (p, konfig) => p.ci === 'rot' ? Math.min(p.bewegtStunden, p.rotSeitStunden ?? Infinity) : p.labels.includes('aenderungen') || p.entwurf || !angemeldet(p.labels, konfig) ? p.bewegtStunden : null;
 // aktiv: baut oder bessert nach. wartet: Der PR liegt bei der Leitung, ohne Puls. verwaist: darf übernommen werden. frei: beendet.
 // Wer wartet, verliert den Vorgang nur, wenn sein PR Arbeit braucht und er antwortMinuten lang nicht reagiert, oder wenn es keinen offenen PR mehr gibt.
+// Große Pakete brauchen Tage, und keine Sitzung hält so lange den Puls. Ein Entwurf hält den Vorgang deshalb entwurfStunden lang, gerechnet ab
+// dem letzten Puls oder der letzten Bewegung am PR. Ohne Puls belegt er keinen Platz zum Bauen.
 function anspruchZustand(anspruch, prs, jetzt, konfig) {
-  if (anspruch.zustand !== 'wartet') return sperreZustand(anspruch, jetzt, konfig.sperreMinuten);
   const pr = prZu(anspruch, prs), ruhe = (jetzt - (Date.parse(anspruch.puls || '') || 0)) / 60000;
+  // Ein PR mit dem Label blockiert wird bewusst zurückgehalten: Niemand übernimmt ihn, bis das Label fällt.
+  // Die Reparatur von main duldet dagegen keinen Aufschub.
+  const reparatur = Object.values(konfig.rollen.umsetzung.statusIssues).includes(anspruch.nummer);
+  if (pr?.labels.includes('blockiert') && !reparatur && ['aktiv', 'wartet'].includes(anspruch.zustand)) return anspruch.zustand === 'aktiv' && sperreZustand(anspruch, jetzt, konfig.sperreMinuten) === 'aktiv' ? 'aktiv' : 'wartet';
+  if (pr?.entwurf && !reparatur && ['aktiv', 'wartet'].includes(anspruch.zustand)) return anspruch.zustand === 'aktiv' && sperreZustand(anspruch, jetzt, konfig.sperreMinuten) === 'aktiv' ? 'aktiv'
+    : Math.min(ruhe / 60, pr.bewegtStunden ?? Infinity) < konfig.parallel.entwurfStunden ? 'wartet' : 'verwaist';
+  if (anspruch.zustand !== 'wartet') return sperreZustand(anspruch, jetzt, konfig.sperreMinuten);
   if (ruhe < konfig.parallel.antwortMinuten) return 'wartet';
   return !pr || (arbeitSeit(pr, konfig) !== null && arbeitSeit(pr, konfig) * 60 >= konfig.parallel.antwortMinuten) ? 'verwaist' : 'wartet';
 }
@@ -346,6 +354,59 @@ function paketLuecken(text, konfig) {
   return luecken;
 }
 
+// ---------- Einstufung (docs/PAKETVORLAGE.md, docs/AAA.md) ----------
+// Die Tabelle im Abschnitt „Einstufung“: Zeile in Kleinbuchstaben → Wert. null: Das Paket hat keine, stammt also aus der Zeit davor.
+function einstufung(text, konfig) {
+  const teil = paketTeile(ohneSignatur(text), konfig).get('einstufung');
+  if (!teil) return null;
+  const zeilen = [...teil.matchAll(/^\s*\|([^|\n]+)\|([^|\n]*)\|\s*$/gm)].map(([, a, b]) => [ohneZier(a).trim().toLowerCase(), ohneZier(b).trim()]).filter(([a, b]) => b && !/^:?-+:?$/.test(a));
+  return zeilen.length ? Object.fromEntries(zeilen) : null;
+}
+const klein = wert => String(wert ?? '').trim().toLowerCase();
+const vorhabenNamen = konfig => konfig.labels.map(([l]) => l).filter(l => l.startsWith('vorhaben:')).map(l => l.slice(9));
+// Genügt die Einstufung den Regeln für Umfang, Wirkung, Modell und Risiko? Liefert je Lücke einen Satz. Geprüft nur beim Freigeben durch die Leitung.
+function einstufungLuecken(text, konfig) {
+  const e = einstufung(text, konfig), k = konfig.einstufung, arten = Object.keys(k.punkteJeArt), luecken = [];
+  if (!e) return ['Abschnitt „Einstufung“ mit der Tabelle Art, Vorhaben, Umfang, Wirkung, Modell und Risiko fehlt'];
+  const wahl = (name, erlaubt) => { if (!erlaubt.includes(klein(e[name.toLowerCase()]))) luecken.push('Einstufung: „' + name + '“ ist „' + (e[name.toLowerCase()] || 'leer') + '“, erlaubt sind ' + erlaubt.join(', ')); };
+  wahl('Art', arten); wahl('Vorhaben', vorhabenNamen(konfig)); wahl('Modell', k.modelle); wahl('Risiko', k.risiken);
+  const art = klein(e.art), zahl = name => Math.max(0, ...[...String(e.umfang || '').matchAll(new RegExp('(?<!(?:\\bvon|\\binsgesamt|/)\\s*)(?<!\\d)(\\d+)\\s+(?:[a-zäöüß]+\\s+)?' + name, 'gi'))].map(m => Number(m[1])));
+  if (art === 'spiel') {
+    if (!Object.entries(k.umfang).some(([name, min]) => zahl(name) >= min))
+      luecken.push('Einstufung: „Umfang“ erreicht kein Mindestmaß. Verlangt ist mindestens eines: ' + Object.entries(k.umfang).map(([name, min]) => min + ' ' + name).join(', ') + '. Kleineres mit anderem zu einem Paket verbinden');
+    const stufen = [...String(e.wirkung || '').matchAll(new RegExp('(' + k.bereiche.join('|') + ')\\s+([0-3])\\s*(?:→|->|auf)\\s*([0-3])', 'g'))];
+    if (!stufen.some(([, , von, nach]) => nach > von)) luecken.push('Einstufung: „Wirkung“ hebt keinen AAA-Bereich um eine Stufe. Schreibweise „Musik 1 → 2“, Bereiche: ' + k.bereiche.join(', ') + ' (docs/AAA.md)');
+  }
+  if (art === 'technik' && !/#\d+/.test(e['schaltet frei'] || '')) luecken.push('Einstufung: Ein Technikpaket nennt unter „Schaltet frei“ das Vorhaben oder Paket mit Nummer, das ohne es nicht geht');
+  if (art === 'sammel' && zahl('Fehler') < k.sammelFehler) luecken.push('Einstufung: Ein Sammelpaket bündelt mindestens ' + k.sammelFehler + ' Fehler („Umfang: ' + k.sammelFehler + ' Fehler“)');
+  if (art === 'dringend' && (e.grund || '').length < 20) luecken.push('Einstufung: Ein dringender Fehler nennt unter „Grund“, was Spieler behindert oder die Arbeit blockiert');
+  const punkte = (paketTeile(ohneSignatur(text), konfig).get('abnahme')?.match(PRUEFPUNKT) || []).length, soll = k.punkteJeArt[art];
+  if (soll && punkte < soll) luecken.push('Abnahme hat ' + punkte + ' Punkte, für die Art ' + art + ' sind es mindestens ' + soll);
+  return luecken;
+}
+// Labels, die sich aus der Einstufung ergeben. Daran sieht der Koordinator, auf welchem Modell er das Paket startet.
+const EINSTUFUNGS_LABEL = /^(?:vorhaben:|modell:|risiko:hoch$)/;
+function einstufungLabels(text, konfig) {
+  const e = einstufung(text, konfig);
+  if (!e) return [];
+  return ['vorhaben:' + klein(e.vorhaben), 'modell:' + klein(e.modell), ...(klein(e.risiko) === 'hoch' ? ['risiko:hoch'] : [])].filter(l => konfig.labels.some(([name]) => name === l));
+}
+// Wie wird ein PR geprüft? Kurz nur, wenn jedes seiner Pakete Risiko normal trägt und er keine riskanten Pfade berührt.
+// Ohne Paket oder ohne Einstufung ist das Risiko unbekannt, dann gilt die volle Prüfung. pakete: die Issues, die er schließt, wie GitHub sie liefert,
+// null für ein nicht lesbares. Ein Paket zählt nur, wenn es offen und von der Leitung freigegeben ist (in-arbeit allein beweist das nicht, eine übernommene Idee trägt es auch): Sonst könnte ein Umsetzer sein Risiko selbst bestimmen.
+function pruefungsart({ pakete, regeln, hoch }, konfig) {
+  if (regeln || hoch || !pakete.length) return 'voll';
+  const normal = i => {
+    const labels = (i?.labels || []).map(l => l.name);
+    return i?.state === 'open' && i.user.login === konfig.eigentuemer && ['bereit', 'in-arbeit'].some(l => labels.includes(l)) && !['risiko:hoch', 'idee', 'unklar'].some(l => labels.includes(l)) && klein(einstufung(i.body, konfig)?.risiko) === 'normal';
+  };
+  return pakete.every(normal) ? 'kurz' : 'voll';
+}
+// Das Label von der Anmeldung allein genügt nicht: Seither können sich Dateien, Paket oder PR-Text geändert haben. art: pruefungsart von heute.
+const kurzGeprueft = (labels, art) => labels.includes('pruefung:kurz') && !labels.includes('risiko:hoch') && art === 'kurz';
+// Alle Schreibweisen, mit denen GitHub ein Issue schließt: https://docs.github.com/issues/tracking-your-work-with-issues/linking-a-pull-request-to-an-issue
+const schliesst = text => [...(text || '').matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|schlie(?:ß|ss)t):?\s+(?:https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/|(?:[\w.-]+\/[\w.-]+)?#)(\d+)/gi)].map(m => Number(m[1]));
+
 // Ist ein Paket reif für `bereit`? Strenger als paketLuecken und nur beim Schreiben durch die Leitung geprüft, nicht bei der Übernahme:
 // Was schon bereit ist, bleibt startbar. gibtEs(pfad, commit) sagt, ob es die Datei auf dem geprüften Stand gibt. Maßstab: docs/PAKETVORLAGE.md, „Reif für bereit“.
 // Nur zwei Ausgänge der Probelesung gelten: ohne offene Frage, oder alle Rückfragen beantwortet. Schreibweise (fett, Backticks, origin/) ist frei.
@@ -356,7 +417,8 @@ const geprueft = lage => GEPRUEFT.exec(ohneZier(lage))?.[1] || null;
 const BELEG = /\b(?:Belege?|belegt|Nachweis|Bildabnahme)\b[\s:]*[\wäöüÄÖÜ„"`(\[-]|`(?:npm|node|git|grep) [^`]+`/;
 const LEER = /\b(?:Belege?|Nachweis)\b[\s:]*(?:fehlt|folgt|TODO|(?:noch )?offen|keiner?)\b/i;
 const hatBeleg = punkt => { const t = punkt.replace(/\*/g, '').replace(/\bkein(?:en)? (?:Beleg|Nachweis)\b/gi, ''); return !LEER.test(t) && BELEG.test(t); };
-function paketReife(text, konfig, gibtEs) {
+// begonnen: Der Umsetzer arbeitet schon daran. Ein Paket aus der Zeit vor der Einstufung wird ohne sie fertig.
+function paketReife(text, konfig, gibtEs, begonnen = false) {
   const teile = paketTeile(ohneSignatur(text), konfig), lage = teile.get('ausgangslage') || '', luecken = [], commit = geprueft(lage);
   if (!commit) luecken.push('Ausgangslage nennt keinen geprüften Stand mit abgeschlossener Probelesung. Verlangt ist die Zeile „Geprüft: main 1a2b3c4, Probelesung ohne offene Frage“ oder „…, Probelesung mit 3 Rückfragen, alle beantwortet“. Ist etwas offen, bleibt das Paket eine Idee');
   // Ein Punkt reicht bis zum nächsten Kästchen am Zeilenanfang, der Beleg darf also in einer Folgezeile oder einem Unterpunkt stehen.
@@ -364,7 +426,7 @@ function paketReife(text, konfig, gibtEs) {
   punkte.forEach((p, i) => { if (!hatBeleg(p)) luecken.push('Abnahme, Punkt ' + (i + 1) + ' nennt keinen Beleg (Beleg: Test, Befehl oder Bild)'); });
   for (const datei of new Set(dateienIn(lage))) if (datei.includes('/') && !gibtEs(datei, commit))
     luecken.push('Ausgangslage nennt `' + datei + '`, das es auf diesem Stand nicht gibt. Neue Dateien gehören in die Umsetzung');
-  return luecken;
+  return begonnen && !einstufung(text, konfig) ? luecken : [...luecken, ...einstufungLuecken(text, konfig)];
 }
 
 // Ein Issue, das noch zu bewerten ist: idee oder ganz ohne Zustand.
@@ -458,23 +520,27 @@ function urteilErlaubt({ nummer, ich, autor, extern, freigabe, aenderungen }, ko
 }
 
 // Darf ich diesen PR jetzt mergen? Die Antwort nennt immer den Grund. Regeln: docs/ZUSAMMENARBEIT.md, Abschnitt 5.
-// Es gibt keine Wartezeit und keine Ausnahme, auch nicht bei risiko:hoch (E-016). Freigabe und Gegenlesung gelten je Commit.
+// Es gibt keine Wartezeit und keine Ausnahme, auch nicht bei risiko:hoch (E-016). Freigabe und Gegenlesung gelten je Commit und überstehen nur ein konfliktfreies Einmischen von main.
 function mergeUrteil(e, konfig) {
   const nein = grund => ({ erlaubt: false, grund }), gleich = (a, b) => !!a && !!b && (a.startsWith(b) || b.startsWith(a));
+  // eingemischt: ältere Stände, auf die seither nur main ohne Konflikt kam (agent-git.js, nurEingemischt). Was dort geprüft wurde, gilt weiter.
+  const gilt = sha => gleich(sha, e.sha) || !!e.eingemischt?.includes(sha);
   if (e.extern) return nein('Der PR kommt nicht aus diesem Repo oder nicht vom Konto des Eigentümers. Solche PRs mergt nur der Eigentümer.');
   if (!e.autor) return nein('Dem PR ist keine KI zugeordnet. Erst anmelden: pr anmelden N.');
   if (e.ich !== prueferVon(e.autor, konfig)) return nein('Pull Requests mergt nur die Leitung von ' + konfig.kis[konfig.pruefer].name + ' (E-016).');
   if (e.entwurf) return nein('Der PR ist ein Entwurf.');
+  if (e.labels.includes('blockiert')) return nein('Der PR wird zurückgehalten (Label blockiert). Der Grund steht im PR.');
   if (e.eigentuemerWartet) return nein('Der Eigentümer hat in diesem PR geschrieben und noch keine Antwort bekommen. Erst antworten und sein Feedback berücksichtigen.');
   if (e.labels.includes('aenderungen')) return nein('Das Review verlangt Änderungen (Label aenderungen). Erst nachbessern und neu anmelden.');
   if (!angemeldet(e.labels, konfig)) return nein('Der PR ist nicht zum Review angemeldet. Erst pr anmelden N.');
   if (e.ci !== 'gruen') return nein('CI ist ' + e.ci + '. Gemergt wird nur bei grünem CI.' + (e.ci === 'laeuft' ? ' Mit --warten wartet der Befehl darauf.' : ''));
   if (e.review?.art !== 'freigabe') return nein('Deine Freigabe fehlt. Erst prüfen: pr urteil N --freigabe --stand <geprüfter Commit> --text "…".');
-  if (!gleich(e.review.sha, e.sha)) return nein('Deine Freigabe gilt für einen älteren Stand. Den neuen Stand prüfen und erneut freigeben.');
+  if (!gilt(e.review.sha)) return nein('Deine Freigabe gilt für einen älteren Stand. Den neuen Stand prüfen und erneut freigeben.');
   // Bei PRs der anderen KI ist die Prüfung der Leitung selbst schon der unabhängige Blick.
-  if (e.autor === e.ich && !gleich(e.gegenlesung?.sha, e.sha))
+  // Bei normalem Risiko genügt die kurze Prüfung der Leitung (docs/ZUSAMMENARBEIT.md, Abschnitt 5).
+  if (e.autor === e.ich && !kurzGeprueft(e.labels, e.art) && !gilt(e.gegenlesung?.sha))
     return nein('Für den aktuellen Stand fehlt die unabhängige Gegenlesung. Befund festhalten: pr gegenlesung N --stand <geprüfter Commit> --text "…".');
-  return { erlaubt: true, grund: 'Freigabe der Leitung für den aktuellen Stand liegt vor.' };
+  return { erlaubt: true, grund: 'Freigabe der Leitung für den aktuellen Stand liegt vor.' + (gleich(e.review.sha, e.sha) ? '' : ' Seit der Prüfung kam nur main ohne Konflikt dazu.') };
 }
 
 // Wem gehört ein Paket oder PR? Das Label geht vor dem Zweignamen. Tragen Labels beide KIs, ist nichts entschieden.
@@ -509,7 +575,7 @@ function standortAlter(logbuch, name, jetzt) {
 const eintraegeSeit = (logbuch, name, jetzt, stundenZurueck) => logbuchKoepfe(logbuch).filter(k => k.absender === name && jetzt - k.zeit <= stundenZurueck * 3600000).length;
 
 // Betriebsbild für die Leitung: Wie gut läuft das System? Das Werkzeug rechnet, die Leitung deutet.
-// Liefert sechs Zeilen für das Lagebild und je Überschreitung einer Schwelle aus konfig.betrieb einen Satz.
+// Liefert sieben Zeilen für das Lagebild und je Überschreitung einer Schwelle aus konfig.betrieb einen Satz.
 // Fehlende Felder der Lage führen zu „–“, nie zu einem Fehler.
 function betrieb(lage, konfig) {
   const s = konfig.betrieb, kis = Object.keys(konfig.kis), name = ki => konfig.kis[ki].name, rName = r => konfig.rollen[r].name;
@@ -536,7 +602,7 @@ function betrieb(lage, konfig) {
     return name(ki) + ' ' + h.length + (h.length ? ', Median ' + stunden(h.length % 2 ? h[m] : (h[m - 1] + h[m]) / 2) + ', längste ' + stunden(h.at(-1)) : '');
   }).join(' · '));
 
-  const imReview = prs.filter(p => !p.entwurf && !p.labels.includes('aenderungen') && p.labels.some(l => l.startsWith('review:')));
+  const imReview = prs.filter(p => !p.entwurf && !p.labels.includes('aenderungen') && !p.labels.includes('blockiert') && p.labels.some(l => l.startsWith('review:')));
   const nacharbeit = prs.filter(p => p.labels.includes('aenderungen')), inArbeit = issues.filter(i => i.labels.includes('in-arbeit'));
   zeilen.push('Warten: ' + [zaehle('im Review', imReview, 'reviewSeitStunden', 'ältester'), zaehle('Nacharbeit', nacharbeit, 'bewegtStunden', 'älteste'), zaehle('in Arbeit', inArbeit, 'bewegtStunden', 'am längsten unbewegt')].join(' · '));
 
@@ -550,6 +616,11 @@ function betrieb(lage, konfig) {
   zeilen.push('Vorrat: ' + kis.map(ki => name(ki) + ' ' + vorrat(ki)).join(' · ') + ' · frei ' + vorrat(null) + ' · blockiert ' + blockiert.length);
 
   zeilen.push('Harness: ' + issues.filter(i => i.labels.includes('bereich:harness')).length + ' offene Pakete mit bereich:harness · main CI ' + (lage.main?.ci || '–'));
+
+  // Wofür arbeitet die Umsetzung? Bereite und begonnene Pakete je Vorhaben. Ideen zählen nicht, sie binden niemanden.
+  const vorhaben = i => i.labels.find(l => l.startsWith('vorhaben:'))?.slice(9), laufend = issues.filter(i => i.labels.includes('bereit') || i.labels.includes('in-arbeit'));
+  const namen = vorhabenNamen(konfig), ohne = laufend.filter(i => !vorhaben(i));
+  zeilen.push('Vorhaben: ' + namen.map(n => n + ' ' + laufend.filter(i => vorhaben(i) === n).length).join(' · ') + ' · ohne ' + ohne.length + (ohne.length ? ' (' + ohne.map(i => '#' + i.nummer).join(', ') + ')' : ''));
 
   // Schwellen: „länger als“ heißt echt größer.
   const pruefer = name(konfig.pruefer);
@@ -587,8 +658,9 @@ const LEERLAUF = {
 // Mit Rolle enthält die Liste nur die Schritte dieser Rolle. Ohne Rolle (Aufruf von Hand) alle, im bisherigen Wortlaut.
 // Ein Vorgang, den ein anderer Umsetzer hält, steht in keiner Liste der Umsetzung. vorgang: das Issue, an dem der Anspruch hängt.
 const imWerk = (lage, ich) => {
-  const meine = lage.prs.filter(p => p.ki === ich && !p.extern && !p.labels.includes('logbuch'));
-  const inArbeit = lage.issues.filter(i => i.ki === ich && i.labels.includes('in-arbeit') && !i.labels.includes('blockiert')), mitPr = new Set(meine.flatMap(p => p.schliesst || []));
+  // Zurückgehaltene PRs (Label blockiert) bietet niemand an, ihr Paket bleibt aber vergeben.
+  const alle = lage.prs.filter(p => p.ki === ich && !p.extern && !p.labels.includes('logbuch')), meine = alle.filter(p => !p.labels.includes('blockiert'));
+  const inArbeit = lage.issues.filter(i => i.ki === ich && i.labels.includes('in-arbeit') && !i.labels.includes('blockiert')), mitPr = new Set(alle.flatMap(p => p.schliesst || []));
   return { meine, ohnePr: inArbeit.filter(i => !mitPr.has(i.nummer)) };
 };
 const wipStand = (lage, ich) => { const { meine, ohnePr } = imWerk(lage, ich); return meine.length + ohnePr.length; };
@@ -597,7 +669,7 @@ function empfehlungen(lage, ich, konfig, rolle, hoechstens = 5) {
   const umsetzer = (lage.umsetzer || []).filter(lebt), meinAnspruch = lage.lauf ? umsetzer.find(a => a.lauf === lage.lauf) : null;
   const halter = p => umsetzer.find(a => prZu(a, [p])), fremd = a => !!a && a !== meinAnspruch;
   // Ein PR ohne Anspruch, der eben noch bewegt wurde, gehört wohl einer Sitzung außerhalb der geplanten Läufe. Ihn greift kein Umsetzer ab.
-  const jung = p => !halter(p) && !(lage.umsetzer || []).some(a => prZu(a, [p])) && p.bewegtStunden * 60 < konfig.parallel.antwortMinuten;
+  const jung = p => !halter(p) && !(lage.umsetzer || []).some(a => prZu(a, [p])) && p.bewegtStunden * 60 < (p.entwurf ? konfig.parallel.entwurfStunden * 60 : konfig.parallel.antwortMinuten);
   const reparatur = konfig.rollen.umsetzung.statusIssues[ich];
   if (lage.pause.length) {
     dazu('pause', 'PAUSE aktiv (Issue ' + lage.pause.map(p => '#' + p.nummer).join(', ') + '). Nichts ändern, Lauf sofort beenden.');
@@ -641,12 +713,12 @@ function empfehlungen(lage, ich, konfig, rolle, hoechstens = 5) {
   const beimUmsetzer = p => p.ki === ich && (p.ci === 'rot' || (p.mergebar === 'dirty' && halter(p)?.lebend !== 'wartet') || (p.gegengelesen === false && halter(p)?.lebend === 'aktiv'));
   // Jeder angemeldete PR steht sofort bei der Leitung, die prüft (E-016). Eigene mit rotem CI oder Konflikt repariert erst die Umsetzung.
   // Je PR ein Prüfer: Wen ein anderer Lauf gerade prüft, steht hier nicht.
-  if (ich === konfig.pruefer) for (const p of lage.prs.filter(p => p.ki && !(p.pruefung && p.pruefung !== lage.lauf) && !p.extern && !p.entwurf && angemeldet(p.labels, konfig) && !p.labels.includes('aenderungen') && !p.labels.includes('logbuch') && !beimUmsetzer(p))) {
+  if (ich === konfig.pruefer) for (const p of lage.prs.filter(p => p.ki && !(p.pruefung && p.pruefung !== lage.lauf) && !p.extern && !p.entwurf && angemeldet(p.labels, konfig) && !['aenderungen', 'logbuch', 'blockiert'].some(l => p.labels.includes(l)) && !beimUmsetzer(p))) {
     const wer = 'PR #' + p.nummer + ' „' + p.titel + '“' + (p.ki === ich ? '' : ' von ' + konfig.kis[p.ki].name);
     const klemmt = p.ci === 'rot' ? ' hat rotes CI' : p.mergebar === 'dirty' ? ' hat einen Konflikt mit main' : null;
     if (klemmt) dazu('review', wer + klemmt + '. Zurückgeben: `pr urteil ' + p.nummer + ' --aenderungen --text "…"`.', p.nummer);
     else if (p.freigegeben && !(p.ki === ich && p.gegengelesen === false)) dazu('mergen', wer + ' ist für den aktuellen Stand freigegeben (CI ' + p.ci + '): `pr mergen ' + p.nummer + ' --warten`.', p.nummer);
-    else dazu('review', wer + ' prüfen (CI ' + p.ci + ', wartet ' + stunden(p.reviewSeitStunden) + (p.labels.includes('risiko:hoch') ? ', risiko:hoch' : '') + (p.ki === ich && p.gegengelesen === false ? ', Gegenlesung für den aktuellen Stand fehlt' : '') + '): Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests, bei Sichtbarem Bilder in voller Qualität. ' +
+    else dazu('review', wer + ' ' + (p.kurz ? 'kurz ' : '') + 'prüfen (CI ' + p.ci + ', wartet ' + stunden(p.reviewSeitStunden) + (p.labels.includes('risiko:hoch') ? ', risiko:hoch' : '') + (p.ki === ich && p.gegengelesen === false ? ', Gegenlesung für den aktuellen Stand fehlt' : '') + '): ' + (p.kurz ? 'Diff lesen und Abnahme des Pakets Punkt für Punkt am grünen CI und an den Belegen im PR. Keine eigenen Testläufe, keine Gegenlesung. ' : 'Diff lesen, Abnahme des Pakets Punkt für Punkt, Tests, bei Sichtbarem Bilder in voller Qualität. ') +
       'Bei Freigabe `pr urteil ' + p.nummer + ' --freigabe --stand <Commit> --text "…"`, dann `pr mergen ' + p.nummer + ' --warten`. Bei Mängeln `pr urteil ' + p.nummer + ' --aenderungen --text "…"`.', p.nummer);
   }
 
@@ -687,7 +759,7 @@ function empfehlungen(lage, ich, konfig, rolle, hoechstens = 5) {
     dazu('planen', 'Vorrat auffüllen: ' + [ich, du].filter(ki => soll(ki) > 0).map(ki => 'für ' + (ki === ich ? 'dich' : konfig.kis[ki].name) + ' ' + vorrat(ki) + ' (Soll ' + soll(ki) + ')').join(', ') + '. Spieltest machen, Ziele prüfen, neue Pakete als Issues anlegen.');
   // Der Vorrat ist voll, reicht aber nicht für alle Plätze. Mit Dateischutz zählt nur, was neben die laufende Arbeit passt.
   else if (rolle === 'leitung' && ich === konfig.pruefer && !lage.umsetzerLuecke && lage.main.ci !== 'rot') {
-    const plaetze = Math.min(konfig.parallel.umsetzer - umsetzer.filter(a => a.lebend === 'aktiv').length, konfig.wipLimit - wip), leer = plaetze - startbar(lage, ich, konfig).length;
+    const plaetze = Math.min(Math.min(konfig.parallel.umsetzer, konfig.parallel.straenge) - umsetzer.filter(a => a.lebend === 'aktiv').length, konfig.wipLimit - wip), leer = plaetze - startbar(lage, ich, konfig).length;
     const belegt = [...new Set([...laufend, ...bereit].flatMap(e => e.module || []))].sort();
     if (leer > 0) dazu('planen', leer + (leer === 1 ? ' Platz bleibt' : ' Plätze bleiben') + ' leer: Es sind zu wenige Pakete bereit. Aus den Ideen weitere ausarbeiten' + (belegt.length ? ', die andere Dateien ändern (schon belegt: ' + belegt.join(', ') + ')' : '') + '. Höchstens ' + Math.min(leer, 5) + ', einmal je Lauf.');
   }
@@ -705,9 +777,9 @@ function empfehlungen(lage, ich, konfig, rolle, hoechstens = 5) {
   if (lage.prLuecken?.length && (rolle === 'umsetzung' || (rolle === 'leitung' && lage.pruefung))) return [
     { art: 'neu-laden', ziel: null, text: 'PR #' + lage.prLuecken.join(', #') + ' nicht lesbar. Lagebild neu laden: `node tools/agent.js lagebild`. Vorher nichts ändern und den Lauf nicht beenden.' }];
   if (rolle === 'umsetzung' && meinAnspruch) {
-    const eigene = liste.filter(e => VORGANG_ARTEN.includes(e.art) && e.vorgang === meinAnspruch.nummer), pr = prZu(meinAnspruch, meine);
+    const eigene = liste.filter(e => VORGANG_ARTEN.includes(e.art) && e.vorgang === meinAnspruch.nummer), pr = prZu(meinAnspruch, lage.prs.filter(p => p.ki === ich && !p.extern));
     if (eigene.length) return eigene;
-    return [{ art: 'warten', ziel: pr?.nummer ?? null, vorgang: meinAnspruch.nummer, text: pr ? 'PR #' + pr.nummer + ' liegt bei der Leitung. Nichts tun, bis das Urteil kommt.' : 'Dein Vorgang #' + meinAnspruch.nummer + ' hat keinen offenen PR mehr. Ist er gemergt: berichten und `lauf ende`.' }];
+    return [{ art: 'warten', ziel: pr?.nummer ?? null, vorgang: meinAnspruch.nummer, text: pr?.labels.includes('blockiert') ? 'PR #' + pr.nummer + ' wird zurückgehalten (Label blockiert), der Grund steht dort. Nichts tun, bis das Label weg ist.' : pr ? 'PR #' + pr.nummer + ' liegt bei der Leitung. Nichts tun, bis das Urteil kommt.' : 'Dein Vorgang #' + meinAnspruch.nummer + ' hat keinen offenen PR mehr. Ist er gemergt: berichten und `lauf ende`.' }];
   }
   // Ein Prüfer, ein PR: Er plant nichts. Wer plant, prüft nichts, sondern sorgt dafür, dass ein eigener Lauf mit frischem Kontext prüft.
   if (rolle === 'leitung' && lage.pruefung) {
@@ -754,4 +826,4 @@ function baumWarnung({ kopf, zweig, prKopf, prZweig }) {
 
 const zeitstempel = d => d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 
-module.exports = { prueferPlatz, wartetAufMerge, vorgangText, warumNicht, leseAnsprueche, prZu, anspruchZustand, anspruchVerloren, lebt, moduleAus, paketModule, kollision, startbar, VORGANG_ARTEN, PRUEF_ARTEN, leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, offeneRolle, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, paketReife, wortlautDesEigentuemers, ohneWortlaut, ausgearbeitet, gespraeche, istAntwort, istVorschlag, berichte, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, urteilErlaubt, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, prueferVon, stunden, prio, sauber };
+module.exports = { einstufungLuecken, prueferPlatz, wartetAufMerge, vorgangText, warumNicht, leseAnsprueche, prZu, anspruchZustand, anspruchVerloren, lebt, moduleAus, paketModule, kollision, startbar, VORGANG_ARTEN, PRUEF_ARTEN, leseAufruf, leseStatus, schreibeStatus, fremdeMarke, laufVon, rolleVon, offeneRolle, befehlErlaubt, ROLLEN_ARTEN, sperreZustand, standortAlter, eintraegeSeit, betrieb, signiertVon, paketLuecken, paketReife, einstufung, einstufungLabels, EINSTUFUNGS_LABEL, pruefungsart, kurzGeprueft, schliesst, wortlautDesEigentuemers, ohneWortlaut, ausgearbeitet, gespraeche, istAntwort, istVorschlag, berichte, ciUrteil, sichtbarSeit, leseUrteile, beruehrtRegeln, urteilErlaubt, mergeUrteil, kiVon, empfehlungen, baumWarnung, fuegeEin, naechsteEntscheidung, zeitstempel, andere, prueferVon, stunden, prio, sauber };

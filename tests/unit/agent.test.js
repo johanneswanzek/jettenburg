@@ -849,12 +849,80 @@ test('pr anmelden: Jede Anmeldung nimmt alte Review-Labels und aenderungen ab un
   }
 }));
 
+test('Kurze Prüfung: Risiko normal im Paket erspart die Gegenlesung, ein riskanter Pfad stuft hoch', () => mitWelt(async ({ a, agent }) => {
+  const u = { rolle: 'umsetzung' }, paket = body => a.neuesIssue({ titel: 'Stall', labels: ['in-arbeit', 'ki:claude'], body: signiert(body, 'claude') });
+  const pr = (text, dateien = ['src/ort.js'], labels = ['ki:claude']) => a.neuerPr({ ki: 'claude', labels, alterStunden: 0, dateien, body: signiert(text, 'claude') });
+  const normal = paket(paketText()), hoch = paket(paketText().replace('| Risiko | normal |', '| Risiko | hoch |')), ohne = paket(paketText().replace(EINSTUFUNG, ''));
+  const kurz = pr('Closes #' + normal);
+  erwarte(await agent(['pr', 'anmelden', kurz.nummer], u), 0, /Kurze Prüfung: Risiko normal/);
+  assert.deepEqual(a.labels(kurz.nummer).sort(), ['ki:claude', 'pruefung:kurz', 'review:claude']);
+  erwarte(await agent(['pr', 'mergen', kurz.nummer]), 1, /Deine Freigabe fehlt/);
+  const e = JSON.parse((await agent('lagebild --json')).stdout).empfehlungen.find(e => e.ziel === kurz.nummer);
+  assert.match(e.text, /kurz prüfen .*keine Gegenlesung/);
+  erwarte(await agent(['pr', 'urteil', kurz.nummer, '--freigabe', '--stand', kurz.sha, '--text', 'Gut']), 0);
+  // Nach der Anmeldung kommt ein riskanter Pfad dazu: Das Label rettet den Merge nicht.
+  const vorher = a.dateien.get(kurz.nummer);
+  a.dateien.set(kurz.nummer, [...vorher, { filename: 'src/spielstand.js', status: 'modified' }]);
+  erwarte(await agent(['pr', 'mergen', kurz.nummer]), 1, /fehlt die unabhängige Gegenlesung/);
+  assert.ok(a.labels(kurz.nummer).includes('risiko:hoch'));
+  // Auch wer das Paket oder den PR-Text nach der Anmeldung ändert, kommt nicht an der Gegenlesung vorbei.
+  for (const [wie, aendere] of [
+    ['Label am Paket', (n, p) => a.issues.get(n).labels.push('risiko:hoch')],
+    ['Text des Pakets', (n, p) => { a.issues.get(n).body = signiert(paketText().replace('| Risiko | normal |', '| Risiko | hoch |'), 'claude'); }],
+    ['Text des PRs', (n, p) => { a.issues.get(p.nummer).body = signiert('Closes #' + hoch, 'claude'); }]
+  ]) {
+    const n = paket(paketText()), p = pr('Closes #' + n);
+    erwarte(await agent(['pr', 'anmelden', p.nummer], u), 0, /Kurze Prüfung/);
+    erwarte(await agent(['pr', 'urteil', p.nummer, '--freigabe', '--stand', p.sha, '--text', 'Gut']), 0);
+    aendere(n, p);
+    erwarte(await agent(['pr', 'mergen', p.nummer]), 1, /fehlt die unabhängige Gegenlesung/);
+    assert.ok(a.labels(p.nummer).includes('risiko:hoch'), wie);
+  }
+  const zurueck = pr('Closes #' + normal, ['src/ort.js'], ['ki:claude', 'blockiert']);
+  erwarte(await agent(['pr', 'anmelden', zurueck.nummer], u), 1, /wird zurückgehalten/);
+  // Die volle Prüfung gilt bei hohem Risiko, bei riskanten Pfaden, ohne Paket und bei Paketen ohne Einstufung. Ein altes Label fällt weg.
+  for (const [wie, p] of [['hoch', pr('Closes #' + hoch)], ['Pfad', pr('Closes #' + normal, ['src/spielstand.js'])], ['ohne Paket', pr('Text')], ['ohne Einstufung', pr('Closes #' + ohne)], ['gemischt', pr('Closes #' + normal + '\nCloses #' + hoch, ['src/ort.js'], ['ki:claude', 'pruefung:kurz'])]]) {
+    erwarte(await agent(['pr', 'anmelden', p.nummer], u), 0, /Volle Prüfung/);
+    assert.equal(a.labels(p.nummer).includes('pruefung:kurz'), false, wie);
+    assert.equal(a.labels(p.nummer).includes('risiko:hoch'), !wie.startsWith('ohne'), wie);
+  }
+}));
+
+test('Kurze Prüfung: Ein nie freigegebenes Paket bleibt nach der Übernahme bei der vollen Prüfung', () => mitWelt(async ({ a, agent }) => {
+  for (const [label, art] of [[[], /Volle Prüfung/], [['frage-an-eigentuemer'], /Volle Prüfung/], [['eigentuemer'], /Volle Prüfung/], [['in-arbeit'], /Kurze Prüfung/]]) {
+    const n = a.neuesIssue({ titel: 'Stall', labels: ['ki:claude', ...label], body: signiert(paketText(), 'claude') });
+    const p = a.neuerPr({ ki: 'claude', labels: ['ki:claude'], alterStunden: 3, dateien: ['src/ort.js'], body: signiert('Closes #' + n, 'claude') });
+    erwarte(await agent('lauf start --rolle umsetzung --paket ' + n, { rolle: null }), 0);
+    erwarte(await agent(['pr', 'anmelden', p.nummer], { rolle: 'umsetzung' }), 0, art);
+    erwarte(await agent('lauf ende --rolle umsetzung --paket ' + n, { rolle: null }), 0);
+  }
+}));
+
+test('Kurze Prüfung: mit Freigabe und grünem CI wird ohne Gegenlesung gemergt', () => mitWelt(async ({ a, agent }) => {
+  const paket = a.neuesIssue({ titel: 'Stall', labels: ['in-arbeit', 'ki:claude'], body: signiert(paketText(), 'claude') });
+  const pr = prVonClaude(a, { labels: ['ki:claude', 'review:claude', 'pruefung:kurz'], gegenlesung: false, body: signiert('Closes #' + paket, 'claude') });
+  erwarte(await agent(['pr', 'mergen', pr.nummer]), 0, /gemergt/);
+}));
+
+test('pr auffrischen: Die Leitung mischt main ein, nicht bei Konflikt, Entwurf oder als Umsetzung', () => mitWelt(async ({ a, agent }) => {
+  const pr = prVonClaude(a), alt = pr.sha;
+  erwarte(await agent(['pr', 'auffrischen', pr.nummer], { rolle: 'umsetzung' }), 1, /gehört zur Rolle leitung/);
+  erwarte(await agent(['pr', 'auffrischen', pr.nummer]), 0, /main ist in PR #\d+ eingemischt/);
+  assert.notEqual(a.refs.get(a.issues.get(pr.nummer).pull.ref), alt);
+  for (const mehr of [{}, { entwurf: true }]) {
+    const p = prVonClaude(a, mehr), vorher = schreibend(a).length;
+    if (!mehr.entwurf) a.issues.get(p.nummer).pull.mergebar = 'dirty';
+    erwarte(await agent(['pr', 'auffrischen', p.nummer]), 1, /Konflikt mit main|Entwurf/);
+    assert.equal(schreibend(a).length, vorher);
+  }
+}));
+
 test('Ein Lauf der Umsetzung kann nichts freigeben oder mergen, auch nicht mit --rolle leitung', () => mitWelt(async ({ a, agent }) => {
   const pr = prVonClaude(a, { freigabe: false }), sha = a.prs?.get?.(pr.nummer)?.head?.sha || pr.sha;
   a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET() });
   erwarte(await agent('lauf start --rolle umsetzung', { rolle: null }), 0);
   const urteil = ['pr', 'urteil', pr.nummer, '--freigabe', '--stand', sha, '--text', 'Gut', '--rolle', 'leitung'];
-  for (const rolle of [null, 'leitung', 'umsetzung']) for (const args of [urteil, ['pr', 'mergen', pr.nummer, '--rolle', 'leitung']])
+  for (const rolle of [null, 'leitung', 'umsetzung']) for (const args of [urteil, ['pr', 'mergen', pr.nummer, '--rolle', 'leitung'], ['paket', 'ausarbeiten', 3, '--text', 'x', '--bereit', '--rolle', 'leitung'], ['paket', 'neu', 'Neu', '--text', PAKET(), '--rolle', 'leitung']])
     erwarte(await agent(args, { rolle }), 1, /in einem Lauf der Umsetzung gesperrt/);
   // Nach dem Ende dieses Laufs darf dieselbe Sitzung als Leitung weiterarbeiten.
   erwarte(await agent('lauf ende --rolle umsetzung', { rolle: null }), 0);
@@ -1105,6 +1173,7 @@ test('entscheidung: nummeriert fortlaufend und trägt unter der Marke ein', () =
 
 // ---------- Arbeitspakete ----------
 // Was ein Paket zusätzlich zum Mindestmaß braucht, um bereit zu werden (paketReife).
+const EINSTUFUNG = '## Einstufung\n\n| Angabe | Wert |\n|---|---|\n| Art | dringend |\n| Vorhaben | inhalt |\n| Modell | sonnet |\n| Risiko | normal |\n| Grund | Der Stall versperrt Spielern den Weg. |';
 const GEPRUEFT = 'Geprüft: main 1a2b3c4, Probelesung ohne offene Frage\n\n', ABNAHME = ['Eins', 'Zwei', 'Drei'].map(n => '- [ ] ' + n + '. Beleg: Test.').join('\n');
 test('paket neu: unbekannter Bereich oder unbekannte KI bricht mit Exit 1 ab, ohne ein Issue anzulegen', () => mitWelt(async ({ a, agent }) => {
   const vorher = a.issues.size;
@@ -1118,18 +1187,18 @@ test('paket neu: unbekannter Bereich oder unbekannte KI bricht mit Exit 1 ab, oh
 }));
 
 test('paket neu: Labels, Vorgaben und Signatur eines gültigen Pakets', () => mitWelt(async ({ a, agent }) => {
-  const text = 'Ein Stall.\n\n' + ['## Ziel', '## Ausgangslage', '## Umsetzung', '## Abnahme', '## Tests', '## Nicht Teil des Pakets', '## Umsetzer']
+  const text = 'Ein Stall.\n\n' + EINSTUFUNG + '\n\n' + ['## Ziel', '## Ausgangslage', '## Umsetzung', '## Abnahme', '## Tests', '## Nicht Teil des Pakets', '## Umsetzer']
     .map(k => k + '\n' + (k === '## Abnahme' ? ABNAHME : k === '## Umsetzer' ? 'umsetzer' : (k === '## Ausgangslage' ? GEPRUEFT : '') + 'Der Stall steht in `tools/agent.js` und ist ' + 'ausführlich beschrieben. '.repeat(14))).join('\n\n');
-  erwarte(await agent(['paket', 'neu', 'Stall bauen', '--text', text, '--fuer', 'chatgpt', '--bereich', 'technik,test', '--prio', '1']), 0, /Paket #3 angelegt \(bereit, prio:1, ki:chatgpt, bereich:technik, bereich:test\)/);
-  assert.deepEqual(a.labels(3), ['bereit', 'prio:1', 'ki:chatgpt', 'bereich:technik', 'bereich:test']);
+  erwarte(await agent(['paket', 'neu', 'Stall bauen', '--text', text, '--fuer', 'chatgpt', '--bereich', 'technik,test', '--vorhaben', 'inhalt', '--prio', '1']), 0, /Paket #3 angelegt \(bereit, prio:1, ki:chatgpt, bereich:technik, bereich:test, vorhaben:inhalt, modell:sonnet\)/);
+  assert.deepEqual(a.labels(3), ['bereit', 'prio:1', 'ki:chatgpt', 'bereich:technik', 'bereich:test', 'vorhaben:inhalt', 'modell:sonnet']);
   assert.equal(a.issues.get(3).title, 'Stall bauen');
-  assert.match(a.issues.get(3).body, /^Ein Stall\.\n\n## Ziel[\s\S]*\n\n— 🤖 Claude\n/);
+  assert.match(a.issues.get(3).body, /^Ein Stall\.\n\n## Einstufung[\s\S]*\n\n## Ziel[\s\S]*\n\n— 🤖 Claude\n/);
   // Ungültige Priorität wird zu 2, "frei" setzt keine KI, --idee ersetzt bereit.
   erwarte(await agent(['paket', 'neu', 'Hof', '--text', 'x', '--prio', '7', '--fuer', 'frei', '--idee']), 0, /Paket #4 angelegt \(idee, prio:2\)/);
 }));
 
 // Ein Pakettext, der dem Mindestmaß genügt. Mit saetze = 1 ist er in der Form gültig, aber zu kurz.
-const paketText = (saetze = 14) => ['Ziel', 'Ausgangslage', 'Umsetzung', 'Abnahme', 'Tests', 'Nicht Teil des Pakets', 'Umsetzer']
+const paketText = (saetze = 14) => EINSTUFUNG + '\n\n' + ['Ziel', 'Ausgangslage', 'Umsetzung', 'Abnahme', 'Tests', 'Nicht Teil des Pakets', 'Umsetzer']
   .map(k => '## ' + k + '\n\n' + (k === 'Abnahme' ? ABNAHME : k === 'Umsetzer' ? 'umsetzer' : (k === 'Ausgangslage' ? GEPRUEFT : '') + 'Der Stall steht in `tools/agent.js`.' + ' Er ist ausführlich beschrieben.'.repeat(saetze))).join('\n\n');
 const WORTLAUT = '## Wortlaut des Eigentümers';
 
@@ -1140,7 +1209,7 @@ test('paket ausarbeiten bewahrt Original auch beim zweiten Durchgang', () => mit
   const neu = paketText() + '\n\n' + WORTLAUT + '\n\n> Brunnen abreißen';
   erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', neu, '--bereit']), 0, /Der Wortlaut des Eigentümers steht als Zitat im Text/);
   assert.equal(a.issues.get(nummer).body, soll);
-  assert.deepEqual(a.labels(nummer).sort(), ['bereit', 'eigentuemer']);
+  assert.deepEqual(a.labels(nummer).sort(), ['bereit', 'eigentuemer', 'modell:sonnet', 'vorhaben:inhalt']);
   // Vorlage des zweiten Durchgangs ist der Text aus GitHub samt Signatur, darin ein verfälschtes Zitat.
   erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', soll.replace('> Genau so.', '> Oder anders.')]), 0, /Der Wortlaut des Eigentümers steht als Zitat im Text/);
   assert.equal(a.issues.get(nummer).body, soll);
@@ -1153,10 +1222,15 @@ test('Bereit wird nur ein reifes Paket, eine Idee darf unfertig bleiben', () => 
   erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', roh, '--bereit']), 1, /Nichts geändert[\s\S]*Geprüft: main/);
   assert.deepEqual(schreibend(a), []);
   erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', roh]), 0, /ausgearbeitet/);
-  assert.deepEqual(a.labels(nummer), ['idee'], 'ohne --bereit genügt das Mindestmaß');
+  assert.ok(a.labels(nummer).includes('idee') && !a.labels(nummer).includes('bereit'), 'ohne --bereit genügt das Mindestmaß');
   // Ein bereites Paket kann ein Umsetzer jederzeit bekommen, ein begonnenes hat er schon: Hier gilt der Maßstab auch ohne --bereit.
   const begonnen = a.neuesIssue({ titel: 'Tor', labels: ['in-arbeit'], body: signiert('x', 'claude') });
   erwarte(await agent(['paket', 'ausarbeiten', String(begonnen), '--text', roh]), 1, /Geprüft: main/);
+  // Eine Einstufung braucht nur, was neu freigegeben wird. Ein begonnenes Paket aus der Zeit davor wird ohne sie fertig.
+  const ohne = paketText().replace(EINSTUFUNG, '');
+  erwarte(await agent(['paket', 'ausarbeiten', String(begonnen), '--text', ohne]), 0, /ausgearbeitet/);
+  erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', ohne, '--bereit']), 1, /Nichts geändert[\s\S]*Abschnitt „Einstufung“/);
+  erwarte(await agent(['paket', 'neu', 'Knopf', '--text', ohne]), 1, /Kein Paket angelegt[\s\S]*Abschnitt „Einstufung“/);
   const bereit = a.neuesIssue({ titel: 'Hof', labels: ['bereit'], body: signiert('x', 'claude') });
   erwarte(await agent(['paket', 'ausarbeiten', String(bereit), '--text', roh]), 1, /Geprüft: main/);
   erwarte(await agent(['paket', 'ausarbeiten', String(bereit), '--text', paketText().replaceAll('`tools/agent.js`', '`tools/gibt-es-nicht.js`')]), 1, /nennt `tools\/gibt-es-nicht\.js`, das es auf diesem Stand nicht gibt/);
@@ -1177,6 +1251,19 @@ test('Zitate füllen keine Mindestlänge', () => mitWelt(async ({ a, agent }) =>
 }));
 
 // ---------- Lagebild ----------
+test('paket ausarbeiten --vorhaben: ersetzt das Vorhaben, ein unbekanntes ändert nichts', () => mitWelt(async ({ a, agent }) => {
+  const nummer = a.neuesIssue({ titel: 'Stall', labels: ['idee', 'vorhaben:feinschliff'], body: 'Ein Stall.\n\n— 🤖 Claude' });
+  erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', paketText(), '--vorhaben', 'unsinn']), 1, /Unbekanntes Label: vorhaben:unsinn/);
+  assert.deepEqual(schreibend(a), []);
+  erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', paketText().replace(EINSTUFUNG, ''), '--vorhaben', 'klang']), 0, /ausgearbeitet/);
+  assert.deepEqual(a.labels(nummer), ['idee', 'vorhaben:klang']);
+  // Hat der Text eine Einstufung, kommen Vorhaben, Modell und Risiko aus ihr.
+  erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', paketText().replace('| Risiko | normal |', '| Risiko | hoch |')]), 0, /ausgearbeitet/);
+  assert.deepEqual(a.labels(nummer).sort(), ['idee', 'modell:sonnet', 'risiko:hoch', 'vorhaben:inhalt']);
+  erwarte(await agent(['paket', 'ausarbeiten', String(nummer), '--text', paketText().replace('| Modell | sonnet |', '| Modell | opus |')]), 0, /ausgearbeitet/);
+  assert.deepEqual(a.labels(nummer).sort(), ['idee', 'modell:opus', 'vorhaben:inhalt']);
+}));
+
 test('lagebild --json: liest Issues, PRs, Kommentare und main aus der Attrappe und ordnet sie', () => mitWelt(async ({ a, agent }) => {
   const pr = a.neuerPr({ ki: 'chatgpt', titel: 'Fremder Fortschritt' });
   a.neuesIssue({ titel: 'Bereites Paket', labels: ['bereit', 'prio:1', 'ki:claude', 'bereich:technik'], body: 'Text.\n\n— 🤖 Claude' });

@@ -3,6 +3,8 @@
 // Jede Funktion ist ein dünner Durchgriff. Die Namen des Spiels werden erst beim Aufruf gelesen, nie beim Laden.
 // Rückgaben sind einfache Daten. Das Spiel selbst ruft nichts hiervon auf.
 window.jettenburg={
+  // Die Antworten, die gerade zur Wahl stehen, oder null.
+  antworten:()=>$('wahl')?[...$('wahl').children].map(b=>b.textContent.replace(/^\d+\s+·\s+/,'')):null,
   // Aufgestellte Stücke eines Werkstücks, je Zeichenaufruf eine Liste mit Drehung und Weltmaßen.
   aufstellung:name=>{const aufrufe=[];scene.traverse(m=>{
     if(!m.isInstancedMesh||!assets[name].some(([g])=>g===m.geometry))return;
@@ -49,6 +51,8 @@ window.jettenburg={
   besuche:i=>visit(i),
   // Spielt der Automatik sekundenlang eine Bildrate vor. faktor: Auflösung, stufe: 0 volle Sichtweite, 1 sparsam, 2 knapp.
   bildrate:(rate,sekunden)=>{for(let i=0;i<rate*sekunden;i++)adapt(1/rate);cull();return {faktor:factor,stufe:qualityLevel}},
+  // Beendet die laufende Zeile wie nach dem Ende der Aufnahme: nächste Zeile, Antworten oder Ende des Gesprächs.
+  blaettere:()=>{if(!redeWeiter())hush()},
   // Brotstand: ob der besondere Laib oder sein Abdruck im Mehl zu sehen ist, die belegten Plätze, der tiefste Punkt der Brote über der Tischplatte und die Zahl der Dreiecke.
   brotstand:()=>brotLage(),
   // Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.
@@ -74,7 +78,7 @@ window.jettenburg={
     while(offen.length){const k=offen.pop();for(const d of [1,-1,breite,-breite])betritt(k+d,d)}
     const ziel=(art,name,x,z)=>({art,name,x,z,abstand:Infinity}),personen=jettenburg.personen();
     const ziele=[...Object.values(errands).flat().map(o=>ziel('station',o.name,o.root.position.x,o.root.position.z)),
-      ...personen.map(o=>ziel('person',o.name,o.x,o.z)),...landmarks.map(([name,,,x,z])=>ziel('ort',name,x,z))];
+      ...reihenPlaetze.map(o=>ziel('reihenort',o.name,o.root.position.x,o.root.position.z)),...[...personen,...gaeste].map(o=>ziel('person',o.name,o.x,o.z)),...landmarks.map(([name,,,x,z])=>ziel('ort',name,x,z))];
     let erreicht=0;
     for(let k=0;k<feld.length;k++)if(feld[k]===1){
       erreicht++;
@@ -90,8 +94,10 @@ window.jettenburg={
   firstziegel:()=>({...firste}),
   // Schaltet den Fotomodus.
   foto:an=>photograph(an),
-  // Ob Person `i` das Gegenüber ist.
-  gegenueber:i=>near===villagers[i],
+  // Name, Nummer und Ort der Auftraggeber aus den Questreihen.
+  gaeste:()=>gaeste.map(({i,name,x,z})=>({i,name,x,z})),
+  // Ob Person `i` das Gegenüber ist. Ab 6 zählen die Auftraggeber der Questreihen.
+  gegenueber:i=>near===sprecher(i),
   // Gesprächsstand.
   gespraech:()=>({direct,zeile:activeLine}),
   // Zahl der bisherigen Zeichenaufrufe (`render`). Steigt sie, wurde neu gezeichnet.
@@ -180,6 +186,9 @@ window.jettenburg={
       proben:anzahl?[reihe[0],reihe[anzahl-1]].map(({quelle,alter,x,y,z,radius,alpha,abstand})=>({id:quelle.id,alter,x,y,z,radius,alpha,abstand})):[]}},
   // Wie `belebe`, samt Spieluhr und Bewohnern: `s` Sekunden ganze Spielzeit in Schritten von .05 s, ohne Bilder.
   rechne:s=>{for(let k=0;k<s*20;k++){t+=.05;sceneTime+=.05;for(const o of villagers)duty(o,t,.05);belebeDorf(sceneTime,.05)}},
+  // Stand der Questreihen: der gespeicherte Lauf, offene Angebote, laufende Aufträge mit Buchtext und die offenen Orte.
+  reihen:()=>({lauf:structuredClone(reihenlauf),angebote:stage<REIHEN_AB?[]:angebote(reihenlauf),laufende:laufende(reihenlauf).map(id=>({id,stufe:stufeVon(reihenlauf,id),aufgabe:aufgabeVon(reihenlauf,id)})),
+    ziel:reihenZiel()?.name??null,orte:reihenOrte().map(({id,k,name,action,root:{position:p},prop})=>({id,k,name,aktion:action,x:p.x,z:p.z,sichtbar:prop?prop.visible:null}))}),
   // Zeichnet das obere Drittel des Grasmodells allein vor Magenta und zählt die Bildpunkte: `gras` alle des Modells, `schwarz` davon die fast schwarzen.
   rispen:()=>{
     const n=128,ziel=new T.WebGLRenderTarget(n,n),buehne=new T.Scene(),auge=new T.OrthographicCamera(-.25,.25,1.02,.62,0,4),bild=new Uint8Array(4*n*n);
@@ -243,13 +252,21 @@ window.jettenburg={
   // Stellt die Figur vor eine Person.
   stelleVorPerson:i=>{
     // Die Bewohner gehen umher. Der Standpunkt liegt auf der Seite, die am weitesten von den übrigen entfernt ist.
-    const p=villagers[i].root.position;let bester=null;
+    const p=sprecher(i).root.position;let bester=null;
     for(let k=0;k<8;k++){
       const x=p.x+1.6*Math.cos(k*Math.PI/4),z=p.z+1.6*Math.sin(k*Math.PI/4);
       const frei=Math.min(...villagers.filter(v=>v.i!==i).map(v=>Math.hypot(v.root.position.x-x,v.root.position.z-z)));
       if(!bester||frei>bester.frei)bester={x,z,frei};
     }
     player.x=bester.x;player.z=bester.z;player.pitch=0;player.yaw=Math.atan2(p.x-player.x,player.z-p.z);
+  },
+  // Stellt die Figur vor den offenen Ort `k` des Auftrags `id`, auf freien Boden und mit Blick darauf.
+  stelleVorReihenort:(id,k)=>{
+    const p=reihenOrte().find(o=>o.id===id&&o.k===k).root.position;
+    for(const r of [1.3,1.8,2.4])for(let n=0;n<12;n++){
+      const x=p.x+r*Math.cos(n*pi/6),z=p.z+r*Math.sin(n*pi/6);if(intersects(x,z,.285))continue;
+      player.x=x;player.z=z;player.pitch=-.2;player.yaw=Math.atan2(p.x-x,z-p.z);return
+    }
   },
   // Stellt die Figur vor die nächste offene Station.
   stelleVorStation:()=>{const ziel=errands[stage].find(o=>!o.done).root.position;player.x=ziel.x+.6;player.z=ziel.z+.6},
@@ -268,8 +285,17 @@ window.jettenburg={
   ueberspringe:()=>{hush();endFilm(true)},
   // Setzt die übergebenen Felder der Spielfigur.
   versetze:o=>{for(const k of ['x','z','yaw','pitch'])if(o[k]!==undefined)player[k]=o[k]},
+  // Wählt im Gespräch die Antwort mit der Nummer `n`, ab 0.
+  waehle:n=>waehle(n),
   // Ob der Keil sitzt, dazu die gezählten Anschläge und Nachschläge an Lenes Webstuhl.
   webstuhl:()=>({fest:folgeErreicht(stage,'webstuhl-fest'),anschlaege,nachschlaege}),
+  // Lässt die laufende Einstellung bis `sek` weiterlaufen und liest die freie Hand der ersten Person am gezeichneten Skelett:
+  // `grad` neben der Richtung zur Kirche, `hoch` in Metern über der Schulter.
+  weisendeHand:sek=>{const teil={},p=villagers[0].root;while(film&&t-film.began<sek)jettenburg.rechne(.05);
+    p.traverse(n=>{if(n.isBone)teil[n.name]=n});p.updateMatrixWorld(true);
+    const s=teil.LeftArm.getWorldPosition(V()),h=teil.LeftHand.getWorldPosition(V());
+    const w=Math.atan2(h.x-s.x,h.z-s.z)-Math.atan2(landmarks[0][1]-p.position.x,landmarks[0][2]-p.position.z);
+    return {grad:Math.atan2(sin(w),cos(w))*180/pi,hoch:h.y-s.y}},
   // Je Werkstück aus Blender die Zahl der gebauten Teile und ihrer Karten.
   werkstuecke:()=>Object.keys(WERKSTUECKE).map(name=>({name,teile:(assets[name]||[]).length,
     karten:(assets[name]||[]).reduce((n,[,m])=>n+[m.map,m.normalMap,m.aoMap,m.roughnessMap].filter(Boolean).length,0)})),
