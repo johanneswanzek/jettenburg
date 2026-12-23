@@ -912,7 +912,7 @@ test('Ein Lauf der Umsetzung kann nichts freigeben oder mergen, auch nicht mit -
   a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET() });
   erwarte(await agent('lauf start --rolle umsetzung', { rolle: null }), 0);
   const urteil = ['pr', 'urteil', pr.nummer, '--freigabe', '--stand', sha, '--text', 'Gut', '--rolle', 'leitung'];
-  for (const rolle of [null, 'leitung', 'umsetzung']) for (const args of [urteil, ['pr', 'mergen', pr.nummer, '--rolle', 'leitung']])
+  for (const rolle of [null, 'leitung', 'umsetzung']) for (const args of [urteil, ['pr', 'mergen', pr.nummer, '--rolle', 'leitung'], ['paket', 'ausarbeiten', 3, '--text', 'x', '--bereit', '--rolle', 'leitung']])
     erwarte(await agent(args, { rolle }), 1, /in einem Lauf der Umsetzung gesperrt/);
   // Nach dem Ende dieses Laufs darf dieselbe Sitzung als Leitung weiterarbeiten.
   erwarte(await agent('lauf ende --rolle umsetzung', { rolle: null }), 0);

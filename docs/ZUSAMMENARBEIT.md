@@ -34,7 +34,7 @@ Das Werkzeug lehnt Befehle der anderen Rolle ab. Die Rolle kommt aus `--rolle le
 - **Höchstens 12 bauen gleichzeitig** (`parallel.umsetzer`). Das Konto trägt rund 20 Sitzungen zugleich, Prüfer und Planer brauchen auch Platz. Neue Umsetzer startet der Projekt-Chat, nach jedem Merge einen (`parallel.anstoss: false`). Umsetzer, Prüfer und Planer stoßen dann keine an. Wer auf das Urteil wartet, belegt keinen Platz. Nacharbeit und die Reparatur von `main` warten auf keinen Platz, dann arbeiten kurz auch mehr. Für alles Offene zusammen gilt die WIP-Grenze.
 - **Gleiche Dateien sind kein Grund zu warten** (Vorgabe des Eigentümers, 22.12.2026). Reserviert ist nur das Paket. Ändert ein anderer PR dieselbe Datei, löst der Umsetzer den Konflikt beim Einmischen von `main` und prüft danach, dass auch die Änderung des anderen noch wirkt. Mit `parallel.dateischutz` lässt sich der frühere Schutz wieder einschalten.
 - **Große Pakete über mehrere Tage.** Der Umsetzer pusht früh und öffnet den PR gleich als Entwurf. Solange er Entwurf ist, gehört ihm das Paket noch 24 Stunden nach dem letzten Puls oder der letzten Bewegung am PR (`parallel.entwurfStunden`), auch mit rotem CI. Für die Reparatur von `main` gilt das nicht. Ohne Puls belegt er dabei keinen Platz. Kommt er zurück, beginnt er mit `lauf puls --paket N`. Geht die Arbeit an einen anderen Thread, gibt er sie mit `lauf ende` frei. Er mischt `main` mindestens täglich ein. Bleibt der PR länger als 24 Stunden still, darf ein anderer übernehmen.
-- **Übernahme.** Wer baut und 45 Minuten keinen Puls schreibt, verliert den Vorgang. Wer wartet, verliert ihn, wenn sein PR 60 Minuten lang Änderungswünsche oder rotes CI hat, ohne dass er sich meldet. Der nächste Umsetzer setzt die Arbeit fort. PRs von Sitzungen außerhalb der geplanten Läufe tragen keinen Anspruch. Ein Umsetzer greift sie erst auf, wenn sie 60 Minuten unbewegt sind oder die Leitung Änderungen verlangt.
+- **Übernahme.** Wer baut und 45 Minuten keinen Puls schreibt, verliert den Vorgang. Wer wartet, verliert ihn, wenn sein PR 60 Minuten lang Änderungswünsche oder rotes CI hat, ohne dass er sich meldet. Der nächste Umsetzer setzt die Arbeit fort. PRs von Sitzungen außerhalb der geplanten Läufe tragen keinen Anspruch. Ein Umsetzer greift sie erst auf, wenn sie 60 Minuten (als Entwurf 24 Stunden) unbewegt sind oder die Leitung Änderungen verlangt.
 
 ## 2. Ein Lauf
 
@@ -156,7 +156,7 @@ Regeln:
 |---|---|---|
 | Freigabe der Leitung von Claude für den aktuellen Commit | ja | ja |
 | Unabhängige Gegenlesung für den aktuellen Commit | ja, außer bei kurzer Prüfung | nein, die Prüfung der Leitung ist der unabhängige Blick |
-| Angemeldet, kein Entwurf, kein Label `aenderungen`, Job „Tests“ und alle fünf Jobs „Browser-Tests (n/5)“ grün | ja | ja |
+| Angemeldet, kein Entwurf, kein Label `aenderungen` oder `blockiert`, Job „Tests“ und alle fünf Jobs „Browser-Tests (n/5)“ grün | ja | ja |
 | Keine Pause, keine unbeantwortete Nachricht des Eigentümers | ja | ja |
 
 PRs aus Forks und von fremden Konten mergt nur der Eigentümer. Ein neuer Commit entwertet Freigabe und Gegenlesung. Einzige Ausnahme ist das konfliktfreie Einmischen von `main`: Das Werkzeug rechnet jeden Merge-Commit nach (`git merge-tree`). Gleicht er genau dem automatischen Ergebnis und kommt der andere Teil von `main`, gilt die Prüfung weiter. Das CI muss trotzdem für den neuen Stand grün sein. Vor dem Merge liest das Werkzeug PR und Pause ein zweites Mal, damit ein Stopp in letzter Minute gilt.

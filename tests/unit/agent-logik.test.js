@@ -588,7 +588,7 @@ test('Prüfungsart: kurz nur bei Risiko normal in jedem Paket und ohne riskante 
   // Sein Risiko bestimmt niemand selbst: Das Paket ist offen, freigegeben, vom Konto des Eigentümers und ohne risiko:hoch.
   const einzeln = mehr => L.pruefungsart({ pakete: [mehr && issue(normal, mehr)] }, konfig), namen = (...n) => ({ labels: n.map(name => ({ name })) });
   assert.equal(einzeln(namen('bereit')), 'kurz');
-  for (const mehr of [null, namen('idee'), namen(), namen('in-arbeit', 'risiko:hoch'), { state: 'closed' }, { user: { login: 'fremd' } }]) assert.equal(einzeln(mehr), 'voll', JSON.stringify(mehr));
+  for (const mehr of [null, namen('idee'), namen('idee', 'in-arbeit'), namen('unklar', 'bereit'), namen(), namen('in-arbeit', 'risiko:hoch'), { state: 'closed' }, { user: { login: 'fremd' } }]) assert.equal(einzeln(mehr), 'voll', JSON.stringify(mehr));
   for (const wort of ['Close', 'Closes', 'Closed', 'Fix', 'Fixes', 'fixed', 'Resolve', 'Resolves', 'RESOLVED', 'Schließt', 'Closes:']) assert.deepEqual(L.schliesst('Closes #1\n' + wort + ' #22'), [1, 22], wort);
   assert.deepEqual(L.schliesst('Fixes https://github.com/a/b/issues/7, closes a/b#8, prefixes #9, siehe #10'), [7, 8]);
   // Beim Merge zählt der heutige Stand, nicht nur das Label von der Anmeldung.
@@ -603,8 +603,8 @@ test('Prüfungsart: kurz nur bei Risiko normal in jedem Paket und ohne riskante 
 
 test('Umfang: Ein Eigenschaftswort stört nicht, ein Anteil zählt nicht', () => {
   const zuKlein = umfang => L.einstufungLuecken(paket({ Einstufung: stufe({ Art: 'spiel', Umfang: umfang }) }), konfig).some(l => /Mindestmaß/.test(l));
-  for (const umfang of ['15 neue Objekte', '1 ganzes Spielsystem', '3 Quests', '2 Figuren, 20 Objekte']) assert.equal(zuKlein(umfang), false, umfang);
-  for (const umfang of ['2 von 15 Objekten', 'Teil von 1 Spielsystem', '14 Objekte', 'viele Objekte']) assert.equal(zuKlein(umfang), true, umfang);
+  for (const umfang of ['15 neue Objekte', '1 ganzes Spielsystem', '3 vertonte Quests', '3 Quests', '2 Figuren, 20 Objekte']) assert.equal(zuKlein(umfang), false, umfang);
+  for (const umfang of ['2 von 15 Objekten', '2 von insgesamt 15 Objekten', '2 / 15 Objekte', 'Teil von 1 Spielsystem', '14 Objekte', 'viele Objekte']) assert.equal(zuKlein(umfang), true, umfang);
 });
 
 test('Zurückhalten: Ein PR mit blockiert wird nicht angeboten, übernommen, geprüft oder gemergt', () => {
@@ -618,12 +618,14 @@ test('Zurückhalten: Ein PR mit blockiert wird nicht angeboten, übernommen, gep
   const alt = { nummer: 12, zustand: 'wartet', puls: new Date(JETZT - 200 * 3600000).toISOString() };
   assert.equal(L.anspruchZustand(alt, [halt(['blockiert'], { entwurf: true })], JETZT, konfig), 'wartet');
   assert.equal(L.anspruchZustand(alt, [halt([], { entwurf: true })], JETZT, konfig), 'verwaist');
+  const meiner = { ...alt, lauf: 'ich', lebend: 'wartet', pr: 30 };
+  assert.match(L.empfehlungen(lage({ lauf: 'ich', umsetzer: [meiner], prs: [halt(['blockiert'])], issues: [issue(12, ['in-arbeit', 'ki:claude'])] }), 'claude', konfig, 'umsetzung')[0].text, /#30 wird zurückgehalten/);
 });
 
 test('Ein stiller Entwurf hält die Reparatur von main nicht auf', () => {
   const nummer = konfig.rollen.umsetzung.statusIssues.claude, anspruch = n => ({ nummer: n, zweig: 'claude/r', zustand: 'aktiv', puls: new Date(JETZT - 3 * 3600000).toISOString() });
   const entwurf = pr(30, 'claude', ['ki:claude'], { entwurf: true, zweig: 'claude/r', bewegtStunden: 3 });
-  assert.equal(L.anspruchZustand(anspruch(nummer), [entwurf], JETZT, konfig), 'verwaist');
+  for (const labels of [['ki:claude'], ['ki:claude', 'blockiert']]) assert.equal(L.anspruchZustand(anspruch(nummer), [{ ...entwurf, labels }], JETZT, konfig), 'verwaist');
   assert.equal(L.anspruchZustand(anspruch(12), [entwurf], JETZT, konfig), 'wartet');
 });
 

@@ -195,7 +195,7 @@ function warumNicht(lage, nummer, ich, konfig) {
   if (i.extern) return 'Das Issue kommt von einem fremden Konto.';
   if (i.labels.includes('blockiert')) return 'Er trägt das Label blockiert, der Grund steht am Issue.';
   const pr = lage.prs.find(p => !p.extern && p.ki === ich && (p.schliesst || []).includes(nummer));
-  if (i.labels.includes('in-arbeit')) return pr ? 'PR #' + pr.nummer + ' setzt ihn um und braucht keinen neuen Umsetzer. Mit rotem CI oder Konflikt wird er nach ' + konfig.parallel.antwortMinuten + ' Minuten Ruhe vergeben.' : null;
+  if (i.labels.includes('in-arbeit')) return pr?.labels.includes('blockiert') ? 'PR #' + pr.nummer + ' setzt ihn um und wird zurückgehalten (Label blockiert).' : pr ? 'PR #' + pr.nummer + ' setzt ihn um und braucht keinen neuen Umsetzer. Mit rotem CI oder Konflikt wird er nach ' + (pr.entwurf ? konfig.parallel.entwurfStunden + ' Stunden' : konfig.parallel.antwortMinuten + ' Minuten') + ' Ruhe vergeben.' : null;
   if (!i.labels.includes('bereit')) return 'Er trägt nicht das Label bereit.';
   if (!imVorratVon(i, ich, konfig)) return i.ki ? 'Er ist ' + konfig.kis[i.ki].name + ' zugewiesen.' : 'Er ist dir nicht zugewiesen.';
   if (i.luecken?.length) return 'Sein Text genügt dem Paket-Standard nicht (' + i.luecken.slice(0, 3).join('; ') + ').';
@@ -214,9 +214,9 @@ const arbeitSeit = (p, konfig) => p.ci === 'rot' ? Math.min(p.bewegtStunden, p.r
 function anspruchZustand(anspruch, prs, jetzt, konfig) {
   const pr = prZu(anspruch, prs), ruhe = (jetzt - (Date.parse(anspruch.puls || '') || 0)) / 60000;
   // Ein PR mit dem Label blockiert wird bewusst zurückgehalten: Niemand übernimmt ihn, bis das Label fällt.
-  if (pr?.labels.includes('blockiert') && ['aktiv', 'wartet'].includes(anspruch.zustand)) return anspruch.zustand === 'aktiv' && sperreZustand(anspruch, jetzt, konfig.sperreMinuten) === 'aktiv' ? 'aktiv' : 'wartet';
-  // Die Reparatur von main duldet keinen Aufschub, für sie gilt die Frist des Entwurfs nicht.
+  // Die Reparatur von main duldet dagegen keinen Aufschub.
   const reparatur = Object.values(konfig.rollen.umsetzung.statusIssues).includes(anspruch.nummer);
+  if (pr?.labels.includes('blockiert') && !reparatur && ['aktiv', 'wartet'].includes(anspruch.zustand)) return anspruch.zustand === 'aktiv' && sperreZustand(anspruch, jetzt, konfig.sperreMinuten) === 'aktiv' ? 'aktiv' : 'wartet';
   if (pr?.entwurf && !reparatur && ['aktiv', 'wartet'].includes(anspruch.zustand)) return anspruch.zustand === 'aktiv' && sperreZustand(anspruch, jetzt, konfig.sperreMinuten) === 'aktiv' ? 'aktiv'
     : Math.min(ruhe / 60, pr.bewegtStunden ?? Infinity) < konfig.parallel.entwurfStunden ? 'wartet' : 'verwaist';
   if (anspruch.zustand !== 'wartet') return sperreZustand(anspruch, jetzt, konfig.sperreMinuten);
@@ -370,7 +370,7 @@ function einstufungLuecken(text, konfig) {
   if (!e) return ['Abschnitt „Einstufung“ mit der Tabelle Art, Vorhaben, Umfang, Wirkung, Modell und Risiko fehlt'];
   const wahl = (name, erlaubt) => { if (!erlaubt.includes(klein(e[name.toLowerCase()]))) luecken.push('Einstufung: „' + name + '“ ist „' + (e[name.toLowerCase()] || 'leer') + '“, erlaubt sind ' + erlaubt.join(', ')); };
   wahl('Art', arten); wahl('Vorhaben', vorhabenNamen(konfig)); wahl('Modell', k.modelle); wahl('Risiko', k.risiken);
-  const art = klein(e.art), zahl = name => Math.max(0, ...[...String(e.umfang || '').matchAll(new RegExp('(?<!\\bvon\\s+)(?<!\\d)(\\d+)\\s+(?:(?:neue|ganze|eigene|kleine)[a-z]*\\s+)?' + name, 'gi'))].map(m => Number(m[1])));
+  const art = klein(e.art), zahl = name => Math.max(0, ...[...String(e.umfang || '').matchAll(new RegExp('(?<!(?:\\bvon|\\binsgesamt|/)\\s*)(?<!\\d)(\\d+)\\s+(?:[a-zäöüß]+\\s+)?' + name, 'gi'))].map(m => Number(m[1])));
   if (art === 'spiel') {
     if (!Object.entries(k.umfang).some(([name, min]) => zahl(name) >= min))
       luecken.push('Einstufung: „Umfang“ erreicht kein Mindestmaß. Verlangt ist mindestens eines: ' + Object.entries(k.umfang).map(([name, min]) => min + ' ' + name).join(', ') + '. Kleineres mit anderem zu einem Paket verbinden');
@@ -393,12 +393,12 @@ function einstufungLabels(text, konfig) {
 }
 // Wie wird ein PR geprüft? Kurz nur, wenn jedes seiner Pakete Risiko normal trägt und er keine riskanten Pfade berührt.
 // Ohne Paket oder ohne Einstufung ist das Risiko unbekannt, dann gilt die volle Prüfung. pakete: die Issues, die er schließt, wie GitHub sie liefert,
-// null für ein nicht lesbares. Ein Paket zählt nur, wenn es offen und von der Leitung freigegeben ist: Sonst könnte ein Umsetzer sein Risiko selbst bestimmen.
+// null für ein nicht lesbares. Ein Paket zählt nur, wenn es offen und von der Leitung freigegeben ist (in-arbeit allein beweist das nicht, eine übernommene Idee trägt es auch): Sonst könnte ein Umsetzer sein Risiko selbst bestimmen.
 function pruefungsart({ pakete, regeln, hoch }, konfig) {
   if (regeln || hoch || !pakete.length) return 'voll';
   const normal = i => {
     const labels = (i?.labels || []).map(l => l.name);
-    return i?.state === 'open' && i.user.login === konfig.eigentuemer && ['bereit', 'in-arbeit'].some(l => labels.includes(l)) && !labels.includes('risiko:hoch') && klein(einstufung(i.body, konfig)?.risiko) === 'normal';
+    return i?.state === 'open' && i.user.login === konfig.eigentuemer && ['bereit', 'in-arbeit'].some(l => labels.includes(l)) && !['risiko:hoch', 'idee', 'unklar'].some(l => labels.includes(l)) && klein(einstufung(i.body, konfig)?.risiko) === 'normal';
   };
   return pakete.every(normal) ? 'kurz' : 'voll';
 }
@@ -602,7 +602,7 @@ function betrieb(lage, konfig) {
     return name(ki) + ' ' + h.length + (h.length ? ', Median ' + stunden(h.length % 2 ? h[m] : (h[m - 1] + h[m]) / 2) + ', längste ' + stunden(h.at(-1)) : '');
   }).join(' · '));
 
-  const imReview = prs.filter(p => !p.entwurf && !p.labels.includes('aenderungen') && p.labels.some(l => l.startsWith('review:')));
+  const imReview = prs.filter(p => !p.entwurf && !p.labels.includes('aenderungen') && !p.labels.includes('blockiert') && p.labels.some(l => l.startsWith('review:')));
   const nacharbeit = prs.filter(p => p.labels.includes('aenderungen')), inArbeit = issues.filter(i => i.labels.includes('in-arbeit'));
   zeilen.push('Warten: ' + [zaehle('im Review', imReview, 'reviewSeitStunden', 'ältester'), zaehle('Nacharbeit', nacharbeit, 'bewegtStunden', 'älteste'), zaehle('in Arbeit', inArbeit, 'bewegtStunden', 'am längsten unbewegt')].join(' · '));
 
@@ -777,9 +777,9 @@ function empfehlungen(lage, ich, konfig, rolle, hoechstens = 5) {
   if (lage.prLuecken?.length && (rolle === 'umsetzung' || (rolle === 'leitung' && lage.pruefung))) return [
     { art: 'neu-laden', ziel: null, text: 'PR #' + lage.prLuecken.join(', #') + ' nicht lesbar. Lagebild neu laden: `node tools/agent.js lagebild`. Vorher nichts ändern und den Lauf nicht beenden.' }];
   if (rolle === 'umsetzung' && meinAnspruch) {
-    const eigene = liste.filter(e => VORGANG_ARTEN.includes(e.art) && e.vorgang === meinAnspruch.nummer), pr = prZu(meinAnspruch, meine);
+    const eigene = liste.filter(e => VORGANG_ARTEN.includes(e.art) && e.vorgang === meinAnspruch.nummer), pr = prZu(meinAnspruch, lage.prs.filter(p => p.ki === ich && !p.extern));
     if (eigene.length) return eigene;
-    return [{ art: 'warten', ziel: pr?.nummer ?? null, vorgang: meinAnspruch.nummer, text: pr ? 'PR #' + pr.nummer + ' liegt bei der Leitung. Nichts tun, bis das Urteil kommt.' : 'Dein Vorgang #' + meinAnspruch.nummer + ' hat keinen offenen PR mehr. Ist er gemergt: berichten und `lauf ende`.' }];
+    return [{ art: 'warten', ziel: pr?.nummer ?? null, vorgang: meinAnspruch.nummer, text: pr?.labels.includes('blockiert') ? 'PR #' + pr.nummer + ' wird zurückgehalten (Label blockiert), der Grund steht dort. Nichts tun, bis das Label weg ist.' : pr ? 'PR #' + pr.nummer + ' liegt bei der Leitung. Nichts tun, bis das Urteil kommt.' : 'Dein Vorgang #' + meinAnspruch.nummer + ' hat keinen offenen PR mehr. Ist er gemergt: berichten und `lauf ende`.' }];
   }
   // Ein Prüfer, ein PR: Er plant nichts. Wer plant, prüft nichts, sondern sorgt dafür, dass ein eigener Lauf mit frischem Kontext prüft.
   if (rolle === 'leitung' && lage.pruefung) {

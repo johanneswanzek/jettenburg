@@ -943,7 +943,7 @@ async function prAuffrischen(nummer) {
   if (pr.mergeable_state === 'dirty') ende(1, 'PR #' + nummer + ' hat einen Konflikt mit main. Zurückgeben: pr urteil ' + nummer + ' --aenderungen --text "…".');
   try { await api('PUT', R + '/pulls/' + nummer + '/update-branch', { expected_head_sha: pr.head.sha }); } catch (fehler) {
     if (fehler.status !== 403) throw fehler;
-    ende(1, 'Der Zugang dieser Sitzung darf keine Zweige schreiben. Zurückgeben, damit der Umsetzer main einmischt: pr urteil ' + nummer + ' --aenderungen --text "…". Freigabe und Gegenlesung gelten danach weiter, wenn es keinen Konflikt gab.');
+    ende(1, 'Der Zugang dieser Sitzung darf keine Zweige schreiben. Zurückgeben, damit der Umsetzer main einmischt: pr urteil ' + nummer + ' --aenderungen --text "…". Die Gegenlesung gilt danach weiter, wenn es keinen Konflikt gab, die Freigabe ist neu zu erteilen.');
   }
   console.log('main ist in PR #' + nummer + ' eingemischt. Freigabe und Gegenlesung gelten weiter, das CI läuft neu. Danach: pr mergen ' + nummer + ' --warten');
 }
@@ -1063,8 +1063,8 @@ async function haupt() {
   if (!befehl) ende(worte.length ? 1 : 0, HILFE);
   // Jeder Befehl nur in seiner Rolle (Regel in befehlErlaubt). Nur der Puls aus dem Hook prüft nichts: Er darf die Arbeit nie stören.
   if (!(befehlName === 'lauf puls' && opt.auto)) { const grund = L.befehlErlaubt(befehlName, rolle(), opt); if (grund) ende(1, grund); }
-  // Wer gerade umsetzt, gibt nicht frei und mergt nicht, auch nicht mit --rolle leitung. Sonst prüfte die Umsetzung ihre eigene Arbeit (E-016).
-  if (['pr urteil', 'pr mergen', 'pr auffrischen'].includes(befehlName) && (process.env.JETTENBURG_ROLLE === 'umsetzung' || L.rolleVon({ marke: liesMarke(), sitzung: sitzungsKennung(), rollen: konfig.rollen, jetzt: Date.now(), minuten: konfig.sperreMinuten }) === 'umsetzung'))
+  // Wer gerade umsetzt, gibt nicht frei, mergt nicht und ändert nicht die Einstufung seines Pakets, auch nicht mit --rolle leitung. Sonst prüfte die Umsetzung ihre eigene Arbeit (E-016).
+  if (['pr urteil', 'pr mergen', 'pr auffrischen', 'paket ausarbeiten'].includes(befehlName) && (process.env.JETTENBURG_ROLLE === 'umsetzung' || L.rolleVon({ marke: liesMarke(), sitzung: sitzungsKennung(), rollen: konfig.rollen, jetzt: Date.now(), minuten: konfig.sperreMinuten }) === 'umsetzung'))
     ende(1, '`' + befehlName + '` ist in einem Lauf der Umsetzung gesperrt, auch mit --rolle leitung. Das macht die Leitung in einem eigenen Lauf mit frischem Kontext.');
   // Der Leitstand des Eigentümers erfährt von jedem gelungenen Befehl (tools/dashboard.js). Abgekoppelt: Er hält nichts auf, und ein Fehler dort bleibt dort.
   if (!attrappe && process.env.CLAUDE_CODE_REMOTE_SESSION_ID && befehlName !== 'lauf wache' && !opt.auto) process.on('exit', code => {
