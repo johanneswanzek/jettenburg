@@ -275,6 +275,8 @@ function onRoad(x,z,r){
 }
 
 const gableGeo=(()=>{let shape=new T.Shape();shape.moveTo(-.5,0);shape.lineTo(.5,0);shape.lineTo(0,1);shape.closePath();return new T.ExtrudeGeometry(shape,{depth:1,bevelEnabled:false})})();
+// Sagt dem Wandstoff in ort.js, dass die Oberkante schräg läuft. Andere Formen haben das Attribut nicht und lesen 0.
+gableGeo.setAttribute('giebelform',new T.Float32BufferAttribute(new Float32Array(gableGeo.attributes.position.count).fill(1),1));
 
 function village(){ortskern()}
 function barrel(x,z,h=.98){here(x,0,z,0,()=>{obj('fass',0,-.018,0,h,.71);block(0,0,.72*h,.72*h)})}
