@@ -11,7 +11,7 @@ import {hausTest} from './siedlung.js';
 import {wiese,wiesenton} from './wiese.js';
 import {wiesenblume} from './blumen.js';
 import {brotAuslage} from './brotstand.js';
-import {PFLASTER,PFLASTER_MASS} from './pflaster.js';
+import {PFLASTER_GLSL,PFLASTER_MASS} from './pflaster.js';
 import {EIMER,marktspiegel,windenseil} from './brunnen.js';
 const T=THREE, $=id=>document.getElementById(id), pi=Math.PI, tau=2*pi, V=(x,y,z)=>new T.Vector3(x,y,z), C=x=>new T.Color(x),clamp=T.MathUtils.clamp;
 const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1, small=mobile||navigator.hardwareConcurrency<=4;
@@ -218,7 +218,7 @@ function ground(){
  mat.onBeforeCompile=s=>{
   Object.assign(s.uniforms,{earth:{value:earth},en:{value:en},contact:{value:contact},dirt:{value:dirt},mask:{value:mask},dn:{value:dn},cob:{value:cob},cn:{value:cn},pflasterKarte:{value:pflasterKarte},pflasterSonne:sonneRichtung});
   s.vertexShader='varying vec3 bodenOrt;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n bodenOrt=position;');
-  s.fragmentShader=wiesenton+'uniform sampler2D dirt,mask,dn,cob,cn,contact,earth,en;\n'+PFLASTER+s.fragmentShader.replace('#include <map_fragment>',`
+  s.fragmentShader=wiesenton+'uniform sampler2D dirt,mask,dn,cob,cn,contact,earth,en;\n'+PFLASTER_GLSL+s.fragmentShader.replace('#include <map_fragment>',`
   vec2 p=vMapUv;
   vec3 meadow=texture2D(map,p/4.).rgb;
   float noise=texture2D(map,p/21.).r;

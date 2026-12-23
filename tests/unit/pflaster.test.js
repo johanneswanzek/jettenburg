@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { fuehreAus } = require('../../tools/module.js');
 
-const lade = small => fuehreAus(path.resolve(__dirname, '../../src/pflaster.js'), ['PFLASTER', 'MARKTRINNE'], { small });
+const lade = small => fuehreAus(path.resolve(__dirname, '../../src/pflaster.js'), ['PFLASTER_GLSL', 'MARKTRINNE'], { small });
 const [BRUNNEN_X, BRUNNEN_Z] = [-41, -21];
 // Wie H(x,z) in src/welt.js nahe am Ort, wandhoehe() in src/fassade.js wiederholt es.
 const hoehe = (x, z) => -.016 * (x + 35) - .016 * z + .55 * Math.sin(.037 * x) * Math.sin(.04 * z);
@@ -19,7 +19,7 @@ test('Pflaster: die Rinne führt vom Brunnen bergab', () => {
 });
 
 test('Pflaster: nur die volle Fassung rechnet Tiefe', () => {
-  const voll = lade(false).PFLASTER, sparsam = lade(true).PFLASTER;
+  const voll = lade(false).PFLASTER_GLSL, sparsam = lade(true).PFLASTER_GLSL;
   assert.ok(!voll.includes('#define SPARSAM'));
   assert.ok(sparsam.includes('#define SPARSAM\n'));
   for (const text of [voll, sparsam]) {
