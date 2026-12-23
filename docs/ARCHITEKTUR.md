@@ -1,10 +1,18 @@
 # Architektur
 
-Jettenburg ist eine statische Seite ohne Build-Schritt. `index.html` lädt three.js und danach klassische Skripte, die sich einen globalen Namensraum teilen. Es gibt keine Module und keine Abhängigkeiten zur Laufzeit. GitHub Pages liefert das Wurzelverzeichnis von `main` aus.
+Jettenburg ist eine statische Seite ohne Build-Schritt. `index.html` lädt three.js und die Daten als klassische Skripte und startet danach das Spiel als ES-Module. GitHub Pages liefert das Wurzelverzeichnis von `main` aus.
 
 ## Ladereihenfolge und Module
 
-`index.html` bindet die Skripte in fester Reihenfolge ein, je Zeile eines. Spätere Dateien benutzen Namen aus früheren: zuerst `vendor/three.min.js`, die Daten vor ihren Nutzern, zuletzt `src/spiel.js`, das die Welt aufbaut und die Schleife startet. `tests/static/struktur.test.js` wacht darüber.
+Zuerst laufen `vendor/three.min.js` und die Dateien aus `data/`. Ihre Namen (`THREE`, `D`, `KAT` und so weiter) sind überall sichtbar. Alles in `src/` sind Module mit einem Einstieg, `src/spiel.js`, das die Welt aufbaut und die Schleife startet. An `window` hängt daraus nur `jettenburg`.
+
+- **Reihenfolge.** Die Module tun schon beim Laden etwas und ziehen dabei Zufallszahlen. Deshalb importiert jedes zuerst seinen Vorgänger (`import './vorgaenger.js';`), und der Browser führt sie immer in derselben Folge aus. Diese erste Zeile nicht umsortieren. Reine Rechenmodule ohne Importe (`src/kollision.js` und ähnliche) stehen nicht in der Kette. Rückbezüge auf spätere Module sind erlaubt, solange der Name erst zur Laufzeit gebraucht wird.
+- **Importe pflegt ein Werkzeug.** `node tools/importe.js` nennt fehlende und überflüssige Importe, `--nachziehen` ergänzt fehlende Importe und Exporte und schreibt die Zeilen `modulepreload` in `index.html` neu. `npm test` prüft dasselbe. Nach dem Einmischen von `main` einmal aufrufen. Schreibweise: `import {a,b} from './x.js';` und am Ende `export {a,b};`, je in einer Zeile.
+- **Neues Modul.** Datei in `src/` mit `'use strict';` und Kopfzeile, Exporte am Ende, dann `node tools/importe.js --nachziehen`. In `index.html` ist von Hand nichts einzutragen.
+- **Fremde Variablen setzen.** Eine importierte Variable lässt sich nur lesen. Wer sie ändert, ruft den Setter des Moduls auf, dem sie gehört: `setzeSpiel.stage(4)`, `setzeWelt.seed(7)`.
+- **Namen sind im ganzen Spiel eindeutig.** Die Einzeldatei-Fassung (`werkstatt/offline.js`) fügt die Module wieder zu gewöhnlichen Skripten zusammen, weil der Browser Module nicht aus einer Datei lädt.
+- **three.js** ist r188 aus dem npm-Paket, gebündelt zu einem klassischen Skript, weil three selbst keines mehr mitliefert und die Einzeldatei-Fassung eines braucht. Nachbauen in einem leeren Ordner: `npm i three@0.188.0 esbuild`, `echo "export * from 'three';" > eintrag.mjs`, `npx esbuild eintrag.mjs --bundle --format=iife --global-name=THREE --minify --legal-comments=inline --outfile=three.min.js`. Ein Lader kommt als weitere Zeile in `eintrag.mjs` dazu. `tests/e2e/shader.test.js` zeigt nach einem Wechsel der Fassung, welcher Eingriff in einen Shader nicht mehr trifft.
+- **`tools/quelltext.min.js`** (nur für `tools/importe.js`) entsteht genauso aus `export {parse} from 'acorn'; export {analyze} from 'eslint-scope';` mit `--platform=node --format=cjs`, acorn 8.19.2 und eslint-scope 9.1.3.
 
 Was ein Modul tut und welche Namen andere daraus benutzen, steht in seiner zweiten Zeile. Eine Liste hier gibt es mit Absicht nicht: An einer gemeinsamen Tabelle gerieten gleichzeitige Pull Requests immer wieder in Konflikt. Der Überblick über alle Module:
 
@@ -14,7 +22,7 @@ awk 'FNR==2 {print FILENAME ": " $0}' src/*.js
 
 ## Daten in `data/`
 
-Die [Werkstatt](../werkstatt/README.md) beschreibt für jede Datei den Erzeuger. Allein aus dem Repo entstehen `dorf.js`, `kataster.js` und `hand.js`, die übrigen brauchen Downloads oder Blender. Der Offline-Export folgt der Ladereihenfolge in `index.html`. **Nie vollständig lesen**: einzelne Dateien sind mehrere Megabyte groß. Für einen Blick genügt `head -c 600 data/dorf.js`. Der Nachbau lässt sich über Git-Objektkennungen vergleichen.
+Die [Werkstatt](../werkstatt/README.md) beschreibt für jede Datei den Erzeuger. Allein aus dem Repo entstehen `dorf.js`, `kataster.js` und `hand.js`, die übrigen brauchen Downloads oder Blender. Der Offline-Export folgt `index.html` und den Importen. **Nie vollständig lesen**: einzelne Dateien sind mehrere Megabyte groß. Für einen Blick genügt `head -c 600 data/dorf.js`. Der Nachbau lässt sich über Git-Objektkennungen vergleichen.
 
 | Datei | Name | Inhalt |
 |---|---|---|
@@ -35,7 +43,7 @@ Die [Werkstatt](../werkstatt/README.md) beschreibt für jede Datei den Erzeuger.
 - **Assets**: Texturen lädt `tex('name')`, Klänge `sound('name')` und `effect('name')`. Den Ordner ergänzt `file()` nach Dateityp. Das Einzeldatei-Paket der Werkstatt (`window.bundle`) schlägt weiter über den bloßen Dateinamen nach.
 - **Stimmen bei Bedarf**: Beim Betreten lädt `unlock()` nur Schritte, Rufe, Glocke, Holz und die Zeile, auf die der Auftrag wartet. Die übrigen Stimmen holt `hole('v'+i)` erst, wenn der Spieler vor einer Person steht, die Auftragsstufe wechselt oder in der Nähe ein Zwiegespräch bevorsteht, spätestens beim Sprechen. Der Text erscheint immer sofort, ein verspäteter Ton setzt ein, solange seine Zeile noch läuft.
 - **Leistungsstufen**: `small` gilt für Handys und Rechner mit wenig Kernen und senkt Details. `adapt()` regelt die Auflösung nach der Bildrate. Reicht die niedrigste nicht, setzt es `knapp`: `cull()` zeichnet dann weniger Gras und Dinge unter 70 m Sichtweite erst aus der Nähe. Jede neue Schönheit braucht eine sparsame Fassung für `small`.
-- **Stil**: dichte, klassische Skripte mit `'use strict'`. Neue Dateien folgen dem Stil ihrer Nachbarn. Kommentare erklären das Warum.
+- **Stil**: dichte Module mit `'use strict'`. Neue Dateien folgen dem Stil ihrer Nachbarn. Kommentare erklären das Warum.
 - **Baumkronen**: `greenery()` setzt je Baum 270 der 440 Zweigkarten aus `MODELS.laub`, eine Welle je Baum lässt Lücken zwischen den Büscheln. Der Stiel jeder Karte zeigt zur Kronenmitte, beleuchtet wird nach der Richtung des Zweigs (`laubstoff()` in `welt.js`, auch für Sträucher und Ranken). Jede Karte wählt nach ihrem Ort einen von vier Zweigen aus `laub_zweige.webp`. Das Laub würfelt mit eigener Folge je Baum, die gemeinsame Zufallsfolge läuft unverändert weiter. Volle Kronen mit Stammmodell stehen im Dorfkern, am Hollbach und am Ochsen, sonst jede vierte Karte, auf Geräten mit Fingerbedienung jede achte. Den Schatten wirft `laubSchatten` mit demselben Wind und demselben Ausschnitt (`LAUBSCHNITT`) wie das sichtbare Laub.
 - **Wiese**: `wiese()` in `src/wiese.js` zeichnet 236 × 236 Büschel (sparsam 110 × 110) in einem Aufruf. Der Vertex-Shader setzt jedes Büschel fest in die Welt und schiebt nur den Ausschnitt mit der Kamera mit, JavaScript würfelt beim Gehen nichts neu. `wiesenmaske` sperrt Häuser, Hindernisse und Bach, die Wege kommen aus `mask`, den Vorplatz der Dorfstraße 4 beschreibt `vorplatz(p)` für Boden und Halme gemeinsam. `wiesenton(p)` färbt Halme und den Boden in `ground()`, dadurch ist die Kante des Feldes am Nachmittag nicht zu sehen (abends noch als Bogen). `boden()` im Shader wiederholt `H(x,z)`. Bei niedriger Qualität zeichnet `cull()` 45 Prozent der Büschel, die Reihenfolge ist dafür gemischt.
 - **Fassaden**: `src/fassade.js` liefert zwei GLSL-Bausteine, die in Metern der Welt rechnen. `verwittert(farbe, ort, normale)` in `FASSADE` altert Wände: Wolken im Putz, Ausbesserungen, Laufspuren, Spritzwasser und Moos am Fuß. Die Normale kommt aus der Geometrie (Varying `wandNormale`), nicht aus Ableitungen. Bei `small` entfällt das feinste Rauschen. `scan()` in `ort.js` setzt es für die Stoffe `sandstone_blocks_04` und `grey_plaster_02` ein, `siedlung.js` für den Putz der Katasterhäuser. `bleiglas(m)` in `BLEIGLAS` zeichnet die Rautenscheiben der Fenster (`fenster.js`) und blendet ihr Netz in der Ferne aus. Beide Bausteine enden mit einem Zeilenumbruch, sonst übersetzt der Shader nicht. `wandhoehe()` wiederholt den nahen Teil von `H(x, z)`: Wer das Gelände ändert, ändert beide Stellen.
@@ -71,7 +79,6 @@ Ebenso der Pass am Dorfbrunnen: Bleibt der Spieler bei den Kindern stehen, führ
 **Bekannte Schulden**, jeweils als Issue erfasst:
 
 - Kollision, Gesprächsregel und Spielstand sind ohne Browser testbar. Die Wegfindung der Bewohner (`bereiteWege()`), die Stationen und die Anmeldung der Hindernisse (`block()`) hängen noch an Renderer und DOM (Ziel Z-1).
-- three.js r160 wird als klassisches Skript geladen. Diese Bauform ist abgekündigt.
 
 ## Licht
 

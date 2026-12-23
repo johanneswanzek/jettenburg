@@ -1,5 +1,9 @@
 'use strict';
 // Gegenstände aus MODELS (Fass, Korb, Leiter), Werkstücke aus WERKSTUECKE in eigenen Metern, Atmosphäre, Feinschliff. Wichtige Namen: obj, werkstueck, objects, details, atmosphere.
+import {baueStrahlen} from './strahlen.js';
+import {C,H,T,V,bark,batches,beam,block,boards,box,canvas,clamp,cos,cube,cyl,dist,draw,frame,here,houses,laubstoff,leaf,metal,mobile,obstacles,onRoad,orb,pi,pick,plain,plane,pole,rand,range,region,round,scene,seed,setzeWelt,sin,small,smoke,sonneRichtung,tau,tex,tickUniform,tile,up,winds,wood} from './welt.js';
+import {baueRauch} from './rauch.js';
+import {linen,wool} from './leben.js';
 const assets={};
 function decode(s,type){const a=atob(s),b=new Uint8Array(a.length);for(let i=0;i<a.length;i++)b[i]=a.charCodeAt(i);return new type(b.buffer)}
 function koerper(v,f){
@@ -58,7 +62,7 @@ function werkstueck(id,x,y,z,a=0,tint=0xffffff){obj(id,x,y,z,WERKSTUECKE[id].hoe
 // Mitte jeder vollen Baumkrone in Weltkoordinaten. Die Testschnittstelle liest sie (jettenburg.baeume).
 const kronen=[],KARTEN_JE_KRONE=270;
 function greenery(x,z,h){
- let save=region;region='tree';let a=range(0,tau),tint=pick([0xcedb95,0xffd49a,0xc0ad62,0xacc697]);
+ let save=region;setzeWelt.region('tree');let a=range(0,tau),tint=pick([0xcedb95,0xffd49a,0xc0ad62,0xacc697]);
  here(x,H(x,z)-.06,z,a,()=>{
   block(0,0,h*.043,h*.043);
   // Am Ochsen spielt der vierte Auftrag: Bäume dort bekommen Stamm und volle Krone wie im Dorfkern.
@@ -66,11 +70,11 @@ function greenery(x,z,h){
   if(dist(x+24,z)<62||dist(x+112,z-95)<28||nahOchsen)obj('baum',0,0,0,h,0,0x9e8a7a);
   else beam([0,0,0],[.24,h*.69,h*.09],h*.024,bark,0xa58966,h*.024,cyl);
   const farAlt=dist(x+25,z)>68&&dist(x+112,z-95)>32,far=farAlt&&!nahOchsen;
-  region=far?'far':'leaf';
+  setzeWelt.region(far?'far':'leaf');
   // Die gemeinsame Zufallsfolge läuft genau so weit wie vor dem Umbau, sonst verschiebt sich das ganze Dorf.
   for(let i=0;i<MODELS.laub.length;i+=farAlt?8:1)for(let k=0;k<5;k++)rand();
   // Das Laub würfelt mit einer eigenen Folge je Baum.
-  const alt=seed;seed=(Math.imul(Math.round(x*100),73856093)^Math.imul(Math.round(z*100),19349663))>>>0;
+  const alt=seed;setzeWelt.seed((Math.imul(Math.round(x*100),73856093)^Math.imul(Math.round(z*100),19349663))>>>0);
   let inc=far?(mobile?8:4):1;
   // Mitte jeder vollen Krone in Weltkoordinaten, für die Testschnittstelle.
   if(!far)kronen.push(V(.13,2.45,.73).multiplyScalar(h/4.364).applyMatrix4(frame));
@@ -91,9 +95,9 @@ function greenery(x,z,h){
    const q=new T.Quaternion().setFromUnitVectors(up,aus).multiply(new T.Quaternion().setFromAxisAngle(up,range(0,tau)));
    draw(plane,leaf,p,f*u,f*b,f*v,r*1.12,r,r,q)
   }
-  seed=alt;
+  setzeWelt.seed(alt);
  });
- region=save
+ setzeWelt.region(save)
 }
 function details(){
  for(let [x,z,a,w,d] of houses){
@@ -228,5 +232,6 @@ function finishing(){
    beam([j*1.66,1.96,-1.17],[j*1.66,2.62,-.48],.067)
   }
  });
- seed=saved
+ setzeWelt.seed(saved)
 }
+export {assets,atmosphere,contactMap,decode,details,finishing,greenery,koerper,kronen,obj,objects,pflanze,werkstueck};

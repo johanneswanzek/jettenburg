@@ -1,6 +1,13 @@
 'use strict';
 // Köpfe, Haare, Bärte, Gesichtsformen, für Agnes eine eigene Haube. Wichtige Namen: besetzeKopf.
 // MakeHuman hm08 head models. Preserve the texture seams and attach the eye and hair meshes separately.
+import {gesichtshaut} from './figurstoff.js';
+import {C,H,T,V,canvas,clamp,cos,hemi,pi,sin,small,sonneVersatz,tau,tex} from './welt.js';
+import {decode} from './details.js';
+import {augenReflex,himmelImAuge} from './augenlicht.js';
+import {cloth,garment,group,joinTrim,linen,piece,stitched} from './leben.js';
+import {film} from './regie.js';
+import {player,t} from './spiel.js';
 const portr=DatenPortrait();
 function DatenPortrait(){
  const floats=s=>new Float32Array(decode(s,Int16Array)).map(x=>x*.0001);
@@ -493,3 +500,4 @@ function besetzeKopf(head,i,man,width,eyes,brows){
  }
  return face
 }
+export {besetzeKopf,loseLocken,portr,scheitel,smoothHat};

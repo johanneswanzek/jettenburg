@@ -47,6 +47,8 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Entscheidungen über git | `tests/unit/agent-git.test.js` | Eintrag als Commit auf neuem Zweig gegen ein lokales Repo, Arbeitsbaum und Index bleiben unberührt |
 | Werkzeug gegen nachgestelltes GitHub | `tests/unit/agent.test.js` | `tools/agent.js` als Kindprozess: Lauf-Sperre (gleichzeitige Läufe, verwaist, Pause), mehrere Prüfer (je PR einer, Planung nur einmal), mehrere Umsetzer (gleichzeitiger Start, Obergrenze, Nacharbeit, Übernahme), Merge-Regeln in allen Zweigen (auch Änderungen zwischen Prüfung und Merge), Berichte als Kommentare, Entscheidungen mit Wiederholung, `paket neu`, Lagebild, geordneter Abbruch (Exitcode, eine Meldung, danach keine Anfrage mehr), Schutz der Umleitung `JETTENBURG_API` |
 | Laden und Bedienung | `tests/e2e/laden.test.js` | Fehlerfreier Start, jede Datei wird geladen und keine liegt ungenutzt herum, Pause, Karte, Auftragsbuch, Fotomodus, Ton, Baumkronen, Wiesenblumen |
+| Importe | `tests/unit/importe.test.js` | `tools/importe.js` zieht fehlende Importe nach und meldet Tippfehler, Überflüssiges und Zuweisungen an fremde Namen |
+| Shader | `tests/e2e/shader.test.js` | Jeder Eingriff in einen Shader von three.js trifft, alle Shader übersetzen, in voller und sparsamer Fassung |
 | Menge vor dem Start | `tests/e2e/ladebudget.test.js` | Harte Grenze für alle Dateien, die bis zum Startknopf laden, in voller und sparsamer Fassung |
 | Erreichbarkeit | `tests/e2e/erreichbar.test.js` | Jedes Ziel und jede Figur ist zu Fuß erreichbar, niemand steht in einem Hindernis |
 | Zeigersperre | `tests/e2e/zeigersperre.test.js` | Mit echter Zeigersperre: Ihr Verlust pausiert, „Weitergehen“ sperrt neu, selbst pausieren gibt sie frei |
@@ -66,7 +68,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 
 ## Neue Tests schreiben
 
-- **Reine Logik** kommt als Unit-Test nach `tests/unit/`. Dafür Logik so schneiden, dass sie ohne Renderer und DOM läuft. Vorbild: `tools/agent-logik.js`. Im Spiel zeigt `src/spielstand.js`, wie ein klassisches Skript zugleich als Modul für den Test dient (letzte Zeile).
+- **Reine Logik** kommt als Unit-Test nach `tests/unit/`. Dafür Logik so schneiden, dass sie ohne Renderer und DOM läuft. Vorbild: `tools/agent-logik.js`. Reine Rechenmodule wie `src/spielstand.js` lädt der Test mit `require`. Importiert das Modul andere, führt `fuehreAus()` aus `tools/module.js` es allein aus (Beispiel `tests/unit/rauch.test.js`).
 - **Spielverhalten** kommt als Browser-Test nach `tests/e2e/`. Zugriff auf das Spiel nur über die Hilfen in `tests/e2e/harness.js` und über `window.jettenburg`:
 
 ```js

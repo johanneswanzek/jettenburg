@@ -8,7 +8,7 @@ Vorgabe des Eigentümers vom 21.12.2026 (E-013): „Denk dran das Ziel ist es AA
 
 AAA-Realismus heißt das Bild aktueller großer Produktionen. Gemessen wird am Zielbild, nicht am Vorstand.
 
-Es gibt Grenzen: Das Spiel läuft im Browser mit WebGL (three.js r160), als statische Seite, auch auf dem Handy. Wo eine Grenze den Realismus beschränkt, steht das im Paket und im Pull Request.
+Es gibt Grenzen: Das Spiel läuft im Browser mit WebGL (three.js r188), als statische Seite, auch auf dem Handy. Wo eine Grenze den Realismus beschränkt, steht das im Paket und im Pull Request.
 
 Regel 11 aus [AGENTS.md](../AGENTS.md) bleibt: Realismus heißt glaubwürdiges Dorf um 1520.
 

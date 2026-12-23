@@ -121,6 +121,19 @@ test('Brunnendach: zwei gedrehte Hälften decken den Marktbrunnen in einem Zeich
   nah(max(1), .841 + 4.35, .02, 'First'); assert.ok(min(1) > .841 + 2.6, 'über der Welle');
 });
 
+test('Lauf- und Marktbrunnen: je ein aufrechtes Stück in einem Zeichenaufruf', async () => {
+  const stand = await spiel.page.evaluate(() => ['laufbrunnen', 'dorfbrunnen'].map(name => ({ hoehe: WERKSTUECKE[name].hoehe, aufrufe: jettenburg.aufstellung(name) })));
+  const nah = (ist, soll, grenze, was) => assert.ok(Math.abs(ist - soll) <= grenze, was + ': ' + ist + ' statt ' + soll);
+  // Ort (x, z), Oberkante und Breite entlang x und z in Metern. Der Laufbrunnen steht schräg zu den Achsen.
+  for (const [i, [name, x, z, oben, breit, tief]] of [['Laufbrunnen', 56.58, 31.14, .738, 2.87, 2.42], ['Marktbrunnen', -41, -21, 1.784, 3.15, 3.14]].entries()) {
+    assert.deepEqual(stand[i].aufrufe.map(a => a.length), [1], name + ': ein Aufruf mit einem Stück');
+    const [{ matrix, min, max }] = stand[i].aufrufe[0];
+    nah(matrix[5], stand[i].hoehe, 1e-4, name + ' aufrecht und in ganzer Höhe');
+    nah(matrix[12], x, .01, name + ' x'); nah(matrix[14], z, .01, name + ' z'); nah(max[1], oben, .03, name + ' Oberkante');
+    nah(max[0] - min[0], breit, .05, name + ' Breite x'); nah(max[2] - min[2], tief, .05, name + ' Breite z');
+  }
+});
+
 test('Bachsteine: Normalen vollständig, Maße und Budget eingehalten', async () => {
   const { page, protokoll } = spiel;
   const { steine, sparsam } = await page.evaluate(() => ({ steine: jettenburg.bachsteine(), sparsam: jettenburg.fassung().sparsam }));

@@ -1,6 +1,9 @@
 'use strict';
 // Grasfläche um die Kamera in einem Zeichenaufruf, gemeinsame Wiesenfarbe für Halme und Boden. Wichtige Namen: wiese, wiesenton.
 // Gerechnet auf der Grafikkarte: ein Ausschnitt um die Kamera, jeder Halm steht fest in der Welt. Kein Neuaufbau beim Gehen.
+import './auftrag.js';
+import {T,animated,cam,canvas,cos,mask,obstacles,range,scene,seed,setzeWelt,sin,small,tau,tickUniform} from './welt.js';
+import {waterAt} from './alltag.js';
 const wiesenton=`
  float wh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13+p.y*3.71);}
  float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x),f.y);}
@@ -23,7 +26,7 @@ function wiese(){
  });wiesenmaske.flipY=false;
  const anzahl=small?110:236,schritt=small?.2:.15;
  // Ein Büschel aus sieben gebogenen Halmen.
- const pos=[],nor=[],uv=[],idx=[];const alt=seed;seed=9917;
+ const pos=[],nor=[],uv=[],idx=[];const alt=seed;setzeWelt.seed(9917);
  for(let b=0;b<7;b++){
   const a=b*2.4+range(-.4,.4),r=range(.01,.10),h=range(.55,1.15),x=r*cos(a),z=r*sin(a),w=range(.0045,.0075),q=range(0,tau),neig=range(.05,.2)*h,dx=cos(a)*neig,dz=sin(a)*neig,n=pos.length/3;
   for(const [f,k] of [[0,1],[.55,.8],[1,0]]){
@@ -32,7 +35,7 @@ function wiese(){
   }
   idx.push(n,n+1,n+2,n+1,n+3,n+2,n+2,n+3,n+4)
  }
- seed=alt;
+ setzeWelt.seed(alt);
  const geo=new T.InstancedBufferGeometry();
  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(nor,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);
  const z=new Float32Array(anzahl*anzahl*2);for(let i=0;i<anzahl*anzahl;i++){z[i*2]=i%anzahl;z[i*2+1]=Math.floor(i/anzahl)}
@@ -75,3 +78,4 @@ function wiese(){
  const m=new T.Mesh(geo,mat);m.frustumCulled=false;m.receiveShadow=true;scene.add(m);wiesenhalme=geo;
  animated.push(()=>mitte.value.set(cam.position.x,cam.position.z))
 }
+export {wiese,wiesenhalme,wiesenton};

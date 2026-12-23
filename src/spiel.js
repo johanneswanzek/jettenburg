@@ -1,5 +1,26 @@
 'use strict';
 // Spielzustand, Klang, Dialoge, Anzeige, Eingabe, Schleife, Aufbau der Welt, Sichern und Fortsetzen. Wichtige Namen: player, stage, use, line, stimmziel, hud, loop, sichern, setzeStand.
+import './schnittstelle.js';
+import {GRENZEN,verdeckt} from './kollision.js';
+import {STANDARD_STIMMUNG,stimmungGenannt} from './lichtstimmung.js';
+import {$,H,T,V,animated,cam,clamp,cos,dist,file,flora,flush,frameAt,ground,himmelBilder,himmelslicht,intersects,jobs,loaded,market,mobile,pi,rand,range,renderer,roads,setzeStimmung,setzeWelt,sin,sky,small,stelleHimmel,stelleSonne,stimmungName,sun,tau,tickUniform,village} from './welt.js';
+import {atmosphere,decode,details,finishing,objects} from './details.js';
+import {duty,resident,villagers} from './leben.js';
+import {paint} from './licht.js';
+import {ritzFund} from './ritzbild.js';
+import {landmarks,ritzTafel,streetscape} from './ort.js';
+import {inHauswand,siedlung} from './siedlung.js';
+import {alltag,auen,handwerk,plot,schwalben,schwalbenSchreck,setzeAlltag,waschtag,waterAt,wirtschaft} from './alltag.js';
+import {anziehen} from './schritte.js';
+import {ballAngebot,ballspielAus,belebeDorf,mehrLeben,passantenName} from './bewohner.js';
+import {STUFEN,folgeErreicht,gespraechsSchritt} from './auftragsdaten.js';
+import {chapter,errands,finale,interactSite,miniKarte,questGoal,questNotice,questObjects,questPeople,zeigeStation} from './auftrag.js';
+import {begruenen} from './gruen.js';
+import {wegweiser} from './wegweiser.js';
+import {bereiteWege,wartezeit} from './tagwerk.js';
+import {zeigeLaib} from './brotstand.js';
+import {displayStage,endFilm,film,flatFov,fulfill,journal,questAt,setzeRegie,shoot,startFilm,still,walkStep} from './regie.js';
+import {STAND_SCHLUESSEL,leseStand,packeStand} from './spielstand.js';
 const anfang={x:-36,z:-14,yaw:-.88,pitch:0},player={...anfang},keys={},vel=new T.Vector2(),pad=new T.Vector2();
 let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,glockeNeu=false,nextTalk=0,tipEnd=0,silent=false;
 // Solange der Spieler am Wirtstisch sitzt: weg von 0 (steht) bis 1 (sitzt), auf (steht gerade auf), gehoert (Bank hat geknarrt).
@@ -215,7 +236,7 @@ function use(){
  if(near.tue){const {tue}=near;near=null;tue();return}
  if(near.action){interactSite(near);near=null;return}
  const {zeile:n,naechste:change}=gespraechsSchritt(stage,near.i);
- line(n,true);afterLine=change;nextTalk=until+5.1
+ line(n,true);setzeRegie.afterLine(change);nextTalk=until+5.1
 }
 const inHoerweite=v=>Math.min(v.distance,villagers[v.i+1].distance)<=10;
 // Sekunden seit Beginn der ersten Zeile eines Treffens. Agnes und Jakob warten beim ersten Mal, bis der Spieler angekommen ist.
@@ -231,7 +252,7 @@ function ladeTreffenVor(){
 }
 function dialogue(){
  ladeTreffenVor();
- if(displayStage!==null&&!direct&&t>=questAt){questNotice(displayStage);displayStage=null}
+ if(displayStage!==null&&!direct&&t>=questAt){questNotice(displayStage);setzeRegie.displayStage(null)}
  if(activeLine>=0&&(t>=until||!direct&&villagers[D.lines[activeLine][0]].distance>14))hush();
  if(ringCount&&t>=ringAt){effect('Glocke',$('ambient').value*.009*clamp(1.27-dist(player.x+3.7,player.z+6.6)/48,.14,1),false,anglePan(-3.7,-6.6)*.62);if(glockeNeu){glockeNeu=false;schwalbenSchreck()}ringAt=t+1.79;ringCount--}
  if(activeLine<0&&!ruf&&t>nextTalk&&!$('questScroll')&&!film){
@@ -447,7 +468,8 @@ $('mute').onclick=()=>{silent=!silent;$('mute').classList.toggle('silent',silent
 $('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{})};
 if(!document.fullscreenEnabled)$('full').hidden=true;
 for(let id of ['music','voice','ambient'])$(id).oninput=volume;
-$('quality').onchange=resize;$('score').onchange=volume;
+// Die neue Auflösung leert die Zeichenfläche. In der Pause malt sonst niemand mehr.
+$('quality').onchange=()=>{resize();maleStandbild()};$('score').onchange=volume;
 $('licht').onchange=()=>{
  lichtAusAdresse=null;stelleLicht();
  maleStandbild()
@@ -455,7 +477,7 @@ $('licht').onchange=()=>{
 // In der Pause steht das letzte Bild: einmal neu malen, samt Schatten in der sparsamen Fassung.
 // Das Himmelsbild der anderen Stimmung lädt erst beim Wechsel und kommt deshalb später.
 function maleStandbild(){if(started&&!playing){sun.shadow.needsUpdate=true;paint()}}
-himmelGeladen=maleStandbild;
+setzeWelt.himmelGeladen(maleStandbild);
 $('settings').addEventListener('change',()=>sichern());
 window.addEventListener('keydown',e=>{
  if(e.repeat)return;
@@ -558,7 +580,7 @@ function liesStand(){
 function meldeFremd(fremd){fremderStand=fremd;$('fremdHinweis').hidden=!fremd;$('nichtGespeichert').hidden=!fremd||!started}
 // Puts the game into a saved progress, or back to the very beginning without one.
 function setzeStand(f){
- sitz=null;ballspielAus(true);schwalbenBeginn=null;glockeNeu=false;
+ sitz=null;ballspielAus(true);setzeAlltag.schwalbenBeginn(null);glockeNeu=false;
  stage=f?f.stage:0;feierabend=stage===finale;blende=null;$('abenddunkel').style.opacity=0;stelleLicht();mausfund=f?.mausfund===true;
  for(const [s,sites] of Object.entries(errands))sites.forEach((site,k)=>{
   site.done=+s<stage||+s===stage&&!!f?.done[k];zeigeStation(site,+s)
@@ -578,8 +600,8 @@ function neuBeginnen(){
  if(vorhanden!==undefined&&vorhanden!==gewarnt&&(fremderStand||gewarnt!==null)){
   gewarnt=fremderStand?vorhanden:null;$('nochmals').hidden=false;$('neustart').querySelector('.close').focus();return
  }
- afterLine=null;stopRuf();hush();endFilm(true);
- displayStage=null;ringCount=0;near=null;tipEnd=0;fortgesetzt=false;
+ setzeRegie.afterLine(null);stopRuf();hush();endFilm(true);
+ setzeRegie.displayStage(null);ringCount=0;near=null;tipEnd=0;fortgesetzt=false;
  setzeStand(null);$('neustart').close();
  if(first)tipps();
  play();questNotice(0);nextTalk=t+4.5;sichern(gewarnt);gewarnt=null
@@ -610,3 +632,6 @@ function ladeStand(){
 }
 ladeStand();
 resize();home();himmelslicht();requestAnimationFrame(loop);
+// Andere Module ändern diese Werte nur hierüber, eine importierte Bindung lässt sich nicht beschreiben.
+const setzeSpiel={glockeNeu:w=>glockeNeu=w,ringAt:w=>ringAt=w,ringCount:w=>ringCount=w,sceneTime:w=>sceneTime=w,sitz:w=>sitz=w,stage:w=>stage=w,t:w=>t=w,tipEnd:w=>tipEnd=w};
+export {activeLine,adapt,anfang,anglePan,bankToene,bus,cleanView,clearInput,context,direct,direction,effect,factor,gruesse,hint,hush,jaw,knapp,mausfund,near,notice,openDialog,photograph,player,playing,roundSound,ruf,sceneTime,setzeSpiel,sichern,silent,sitz,stage,standWelt,started,stimmziel,t,target,tipEnd,tracks,until,use,vel,visit,webklang};

@@ -1,8 +1,13 @@
 'use strict';
 // Baumkronen. Wichtige Namen: begruenen.
+import './wiese.js';
+import {C,H,T,batches,cos,draw,intersects,laubstoff,leaf,maskCtx,onRoad,pick,rand,range,region,seed,setzeWelt,sin,small,tau} from './welt.js';
+import {assets,pflanze} from './details.js';
+import {hausTest} from './siedlung.js';
+import {waterAt} from './alltag.js';
 function begruenen(){
  const saved=seed,oldRegion=region;
- seed=335171;
+ setzeWelt.seed(335171);
  // Give each tree its own late summer tint. Preserve the existing branch lighting.
  const trunks=[];
  for(const batch of batches.values()){
@@ -17,7 +22,7 @@ function begruenen(){
    const e=matrix.elements;trunks.push([e[12],e[14]])
   }
  }
- region='meadow';
+ setzeWelt.region('meadow');
  const pixels=maskCtx.getImageData(0,0,2048,2048).data;
  function road(x,z){
   return pixels[4*(Math.floor((z+220)*2048/600)*2048+Math.floor((x+300)*2048/600))]
@@ -55,5 +60,6 @@ function begruenen(){
    pflanze(type,u,H(u,v),v,mal*range(.75,1.25),rand()*tau,pick([0xfff6df,0xf0edd0,0xffffff,0xe6f3df]),range(-.12,.12))
   }
  }
- region=oldRegion;seed=saved
+ setzeWelt.region(oldRegion);setzeWelt.seed(saved)
 }
+export {begruenen};
