@@ -46,8 +46,8 @@ Beide Rollen hat nur Claude. Umsetzer startet der Koordinator im Projekt-Chat ([
 | `index.html` | Einstieg | Modulzeilen schreibt `tools/importe.js` |
 | `src/` | Handgeschriebene ES-Module und Stylesheets | Hier wird gearbeitet |
 | `data/` | Erzeugte Daten: Geometrie, Kleidung, Köpfe, Kataster, Erzähldaten | Mehrere MB je Datei. Nie ganz lesen |
-| `assets/` | `textures/`, `audio/`, `fonts/` | Pfade vergibt `file()` in `src/welt.js` |
-| `vendor/` | three.js r188 | Nicht ändern |
+| `assets/` | `textures/` (nach Änderung `tools/kleine-karten.js`), `modelle/`, `audio/`, `fonts/` | Pfade vergibt `file()` in `src/welt.js` |
+| `vendor/` | three.js r188, Basis Universal | Nicht ändern |
 | `tests/` | `static/` und `unit/` (Sekunden), `e2e/` (Browser, am Stück rund 40 Minuten) | [docs/TESTEN.md](docs/TESTEN.md) |
 | `tools/` | `agent.js` (Zusammenarbeit), `schnappschuss.js` (Bilder aus dem Spiel), `e2e-teil.js` (Browser-Tests aufgeteilt), `dashboard.js` (Stand für den Leitstand des Eigentümers), `server.js` | |
 | `werkstatt/` | Erzeuger der Datendateien, Blender-Werkstatt für Modelle und Texturen, Offline-Export | [Bauanleitung](werkstatt/README.md), Ausgaben außerhalb des Repos |

@@ -9,7 +9,7 @@ const { reihenfolge } = require('./module.js');
 const { parse, analyze } = require('./quelltext.min.js');
 
 // Namen, die der Browser mitbringt. Die klassischen Skripte aus vendor/ und data/ kommen unten dazu.
-const BROWSER = new Set(['window', 'document', 'location', 'innerWidth', 'innerHeight', 'devicePixelRatio', 'matchMedia', 'addEventListener', 'requestAnimationFrame', 'cancelAnimationFrame', 'localStorage', 'Audio', 'Image', 'AudioContext', 'HTMLMediaElement', 'ImageData', 'screen', 'history', 'THREE', 'jettenburg']);
+const BROWSER = new Set(['Worker', 'self', 'BASIS', 'window', 'document', 'location', 'innerWidth', 'innerHeight', 'devicePixelRatio', 'matchMedia', 'addEventListener', 'requestAnimationFrame', 'cancelAnimationFrame', 'localStorage', 'Audio', 'Image', 'AudioContext', 'HTMLMediaElement', 'ImageData', 'screen', 'history', 'THREE', 'jettenburg']);
 const bekannt = name => BROWSER.has(name) || name in globalThis;
 
 function lies(wurzel) {

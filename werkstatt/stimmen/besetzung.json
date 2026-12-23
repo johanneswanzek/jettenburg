@@ -1,0 +1,11 @@
+{
+  "Agnes Beck": {"stimme": "Hannah", "voice_id": "zvyy63RNSf5TkjmNRMDJ", "alter": "um 40", "sprechweise": "warm und flott, redet beim Arbeiten weiter", "regie": ["herzlich", "zupackend"]},
+  "Jakob Binder": {"stimme": "Jones", "voice_id": "cak9jaHxueWvmIKm71BN", "alter": "um 35", "sprechweise": "laut und gut gelaunt, hört seinem Handwerk zu", "regie": ["heiter", "stolz"]},
+  "Konrad Sauter": {"stimme": "Hobbs", "voice_id": "3LE5xU7hhbe7q6eJpyFI", "alter": "um 60", "sprechweise": "ruhig und bedächtig, macht Pausen", "regie": ["gelassen", "versonnen"]},
+  "Elsbeth Krämer": {"stimme": "Sabine", "voice_id": "X3pPkRqi74RbpbXMpacI", "alter": "um 60", "sprechweise": "leise und bestimmt, erklärt gern", "regie": ["kundig", "geduldig"]},
+  "Veit Zimmermann": {"stimme": "Marek", "voice_id": "VatflTWtrbEh3nBzvwpy", "alter": "um 45", "sprechweise": "knapp und trocken", "regie": ["nüchtern", "verlässlich"]},
+  "Lene Weber": {"stimme": "Lotte", "voice_id": "Hd5gIq4mVkoFXV4qmsRZ", "alter": "um 25", "sprechweise": "hell und schnell, fällt sich selbst ins Wort", "regie": ["lebhaft", "neugierig"]},
+  "Apollonia Renz": {"stimme": "Klara", "voice_id": "vPFocGjG5CEBbSByU2UY", "alter": "um 50", "sprechweise": "rau und schlagfertig, gewohnt, eine volle Stube zu übertönen", "regie": ["resolut", "wachsam"]},
+  "Veltin Kremer": {"stimme": "Rupert", "voice_id": "ePq0nhpHQHo8zKNrjiFX", "alter": "um 45", "sprechweise": "glatt und werbend, unter Druck gereizt", "regie": ["schmeichelnd", "ausweichend"]},
+  "Jodok Haug": {"stimme": "Waldfried", "voice_id": "qUshSPhEV0CeAvEdLFJq", "alter": "um 65", "sprechweise": "getragen und leise", "regie": ["mild", "gewissenhaft"]}
+}
