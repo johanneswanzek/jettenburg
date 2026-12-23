@@ -13,7 +13,7 @@ Sofort und ohne Wartezeit (E-016), auch bei `risiko:hoch`: Commit merken, Diff l
 
 - Würde der Test fehlschlagen, wenn die Änderung fehlte? Bei `risiko:hoch` jede Zeile lesen und auf abgeschwächte Tests achten.
 - Spielgefühl: selbst ansehen oder durchspielen. Grafik: Freigabe nur, wenn die im Paket genannte Stufe erreicht ist und kein anderes Merkmal schlechter wird.
-- Herkunft neuer Inhalte in `Quellen.txt`, kein Rückschritt bei Ladegröße und Leistung, passt es zu Zielen und Architektur, gibt es einen einfacheren Weg?
+- Herkunft neuer Inhalte in `Quellen.txt`, kein Rückschritt bei Leistung und bei der Größe dessen, was vor dem ersten Bild lädt (Z-5), passt es zu Zielen und Architektur, gibt es einen einfacheren Weg?
 
 Die Gegenlesung der Umsetzung ersetzt das nicht. Fehlt sie für den aktuellen Commit: `gegenleser` ansetzen, Befund mit `pr gegenlesung` festhalten.
 

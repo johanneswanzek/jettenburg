@@ -90,6 +90,8 @@ window.jettenburg={
   gegenueber:i=>near===villagers[i],
   // Gesprächsstand.
   gespraech:()=>({direct,zeile:activeLine}),
+  // Zahl der bisherigen Zeichenaufrufe (`render`). Steigt sie, wurde neu gezeichnet.
+  gezeichnet:()=>renderer.info.render.frame,
   // Gibt einen Gegenstand wie ein Auftrag.
   gibDing:(id,n)=>erhalte(id,n),
   // Die eigenen Hände, wie sie zuletzt gezeichnet wurden: was sie halten, ob sie zu sehen sind, und die Lage der rechten Faust im Bild (-1 bis 1).
@@ -246,6 +248,13 @@ window.jettenburg={
   stelleVorStation:()=>{const ziel=errands[stage].find(o=>!o.done).root.position;player.x=ziel.x+.6;player.z=ziel.z+.6},
   // Zielwerte der laufenden Gesprächszeile, ohne laufende Zeile null.
   stimme:()=>activeLine < 0?null:{zeile:activeLine,...stimmziel()},
+  // Wie sehr die Zweige des Strauchs hinter der Kirche nach außen zeigen: 1 ganz, um 0 zufällig gedreht.
+  strauch:()=>{
+    const fuss=V(-10.22,H(-10.22,8.29),8.29),hoch=V(0,0,0),ort=V(0,0,0);let n=0,summe=0;
+    for(const m of rangeObjects)if(m.geometry.name==='strauch')for(const b of m.userData.blocks)for(const [q] of b.items){
+      ort.setFromMatrixPosition(q);if(dist(ort.x-fuss.x,ort.z-fuss.z)>.82)continue;
+      n++;summe+=hoch.setFromMatrixColumn(q,1).normalize().dot(ort.sub(fuss).normalize())}
+    return {zweige:n,auswaerts:n?summe/n:0}},
   // Eine Kopie der Tasche und der Faktor auf die Gehgeschwindigkeit.
   tasche:()=>({...JSON.parse(JSON.stringify(tasche)),tempo:tempo()}),
   // Die Audioelemente. Verweise für Aufrufe in der Seite, keine einfachen Daten.
