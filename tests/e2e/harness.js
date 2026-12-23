@@ -100,7 +100,8 @@ async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = fals
           page.evaluate(() => new Promise(fertig => { maleWieder(); dispatchEvent(new Event('resize')); requestAnimationFrame(() => requestAnimationFrame(fertig)); })).catch(() => {}),
           new Promise(fertig => setTimeout(fertig, 30000).unref())
         ]);
-        await page.screenshot({ path: ordner + '/' + Date.now() + '.png' });
+        // Eigene Grenze: Mit dem längeren `zeitlimit` einer Datei hinge sonst jedes Schließen minutenlang.
+        await page.screenshot({ path: ordner + '/' + Date.now() + '.png', timeout: 30000 });
       } catch { /* Bild ist nur Beigabe */ }
       try { await browser.close(); } finally { await web.stop(); }
     },
