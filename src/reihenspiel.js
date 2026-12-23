@@ -98,7 +98,7 @@ const STAND_HOEHE=.9;
 // Gegenstände an den Orten. site.prop verschwindet oder erscheint mit der Aktion, alles andere bleibt stehen.
 const stoffe=new Map(),stoffFarbe=c=>stoffe.get(c)||stoffe.set(c,new T.MeshStandardMaterial({color:c,roughness:.9})).get(c);
 // Gewichtsstein mit eisernem Ring, Fuß auf y=0.
-function gewicht(parent,x,y,z,r,farbe=0x9b958a){
+function gewicht(parent,x,y,z,r,farbe=0x5f594e){
  piece(parent,new T.LatheGeometry([[0,0],[.92,0],[1,.12],[.96,.7],[.8,.95],[.3,1.02],[0,1.02]].map(([a,b])=>new T.Vector2(a*r,b*r*1.25)),20),stoffFarbe(farbe),x,y,z);
  const ring=piece(parent,new T.TorusGeometry(r*.34,r*.075,6,18),stoffFarbe(0x3b342e),x,y+r*1.55,z);ring.rotation.y=x*9
 }
@@ -121,7 +121,7 @@ function weide(site,rinde,laub){
 const REQUISITEN={
  weideGlatt:site=>weide(site,0x8f9440,0x6f8a3c),
  weideGrau:site=>weide(site,0x8b8478,0x8c8f62),
- pfundstein(site){const g=site.prop=new T.Group();site.root.add(g);gewicht(g,0,STAND_HOEHE,0,.1);joinTrim(g)}
+ pfundstein(site){const g=site.prop=new T.Group();site.root.add(g);gewicht(g,0,STAND_HOEHE,0,.088);joinTrim(g)}
 };
 
 // Alle Orte aller Aufträge, einmal gebaut. Sichtbar und wählbar sind nur die offenen.
@@ -226,14 +226,16 @@ function haendlerstand(){
  const sack=new T.LatheGeometry([[0,0],[.2,.01],[.27,.1],[.28,.26],[.24,.43],[.17,.52],[.2,.57],[.22,.6],[.17,.56],[0,.54]].map(a=>new T.Vector2(...a)),18),q=sack.attributes.position;
  for(let i=0;i<q.count;i++){const a=Math.atan2(q.getX(i),q.getZ(i)),y=q.getY(i),f=1+.05*sin(3*a+y*9)+.03*sin(7*a-y*14);q.setXYZ(i,q.getX(i)*f,y,q.getZ(i)*f)}
  sack.computeVertexNormals();
- const ballen=new T.CylinderGeometry(1,1,1,16),zweiseitig=plain.clone();zweiseitig.side=T.DoubleSide;
+ const ballen=new T.CylinderGeometry(1,1,1,16);
+ for(const [g,u,v] of [[tuch,14,10],[sack,9,5],[ballen,3,4]]){const a=g.attributes.uv;for(let i=0;i<a.count;i++)a.setXY(i,a.getX(i)*u,a.getY(i)*v)}
+ const zweiseitig=new T.MeshStandardMaterial({normalMap:tex('rough_linen_n',true),normalScale:new T.Vector2(.8,.8),roughness:.97,side:T.DoubleSide});
  here(x-.15,H(x,z),z,pi/2,()=>{
   block(0,1.17,2.7,.66);
   for(const j of [-1,0,1])box(boards,0xb08a5c,0,STAND_HOEHE-.035,1.17+.24*j,2.7,.07,.232,.006*j);
   for(const i of [-1,1])for(const j of [-1,1])beam([i*1.02+.13*j,0,1.17+.27*j],[i*1.02,STAND_HOEHE-.07,1.17+.05*j],.075);
   for(const i of [-1,1])for(const [d,h] of [[-.95,2.62],[1.5,2.22]])pole(wood,beamCol,i*1.55,h/2,d,.045,h);
   for(const [d,h] of [[-.95,2.6],[1.5,2.2]])beam([-1.62,h,d],[1.62,h,d],.06);
-  draw(tuch,zweiseitig,0x9d7b52,0,2.46,.28,1,1,1);
+  draw(tuch,zweiseitig,0x8a6a45,0,2.46,.28,1,1,1);
   for(const i of [-1,1])block(i*1.55,1.5,.12,.12);
   // Waage mit zwei Schalen.
   pole(metal,iron,-.02,STAND_HOEHE+.24,1.2,.014,.48);box(metal,iron,-.02,STAND_HOEHE+.47,1.2,.56,.018,.022,0,0,.09);pole(metal,iron,-.02,STAND_HOEHE+.012,1.2,.075,.024);
@@ -243,17 +245,19 @@ function haendlerstand(){
    pole(metal,0x8a6a3c,u,h-.315,1.2,.095,.014)
   }
   // Der echte Stein. Den hohlen setzt der Auftrag daneben.
-  pole(plain,0x9b958a,-.6,STAND_HOEHE+.05,1.17,.062,.1);pole(metal,iron,-.6,STAND_HOEHE+.11,1.17,.02,.03);
-  // Ware: Tuchballen, Wachskerzen, Wolle, Töpfe mit Schmalz und Salz.
-  for(const [k,c] of [[0,0x6d3b30],[1,0x3f5268],[2,0x77753f]])draw(ballen,zweiseitig,c,-1.12+.005*k,STAND_HOEHE+.075+.115*(k===2),1.08+.15*(k%2)+.07*(k===2),.068,.42,.068,pi/2,0,0);
-  for(let k=0;k<9;k++)pole(plain,0xe6d3a0,.98+.03*(k%3),STAND_HOEHE+.013+.024*Math.floor(k/3),1.22,.011,.24,pi/2);
-  obj('topf',.24,STAND_HOEHE,1.36,.2,.4);obj('topf',.84,STAND_HOEHE,1.38,.16,2.1,0x9c6a44);
-  for(const [a,b,s,w,c] of [[-1.15,-.35,1.02,.3,0xcdbb94],[-1.18,.28,.92,1.9,0xc2ae86],[-.72,-.62,.84,.9,0xd2c29d],[1.22,-.3,1,2.4,0xc7b48c]]){
+  pole(plain,0x5f594e,-.6,STAND_HOEHE+.05,1.17,.062,.1);pole(metal,iron,-.6,STAND_HOEHE+.11,1.17,.02,.03);
+  // Ware: Tuchballen, Wachskerzen, Schmalztopf, Schalen und ein Korb Zwiebeln.
+  for(const [k,c] of [[0,0x5e2f27],[1,0x34475c],[2,0x6b6a36],[3,0x8a6b45],[4,0x4a2f45]])
+   draw(ballen,zweiseitig,c,-1.08+.012*k,STAND_HOEHE+.066+.108*(k>2),1.03+.135*(k%3)+.068*(k>2),.066,.4,.066,pi/2-.02*k,0,pi/2+.03*(k-2));
+  for(let k=0;k<15;k++)pole(plain,0xc9b27a,.42+.026*(k%5),STAND_HOEHE+.012+.022*Math.floor(k/5),1.03+.006*(k%3),.0105,.24,pi/2);
+  obj('topf',.98,STAND_HOEHE,1.33,.2,.4);
+  for(let k=0;k<4;k++)pole(wood,0xb98a57,.68,STAND_HOEHE+.018+.026*k,1.34,.075-.006*k,.024);
+  for(const [a,b,s,w,c] of [[-1.15,-.35,1.02,.3,0x9d8a62],[-1.18,.28,.92,1.9,0x8f7c58],[-.72,-.62,.84,.9,0xa89468],[1.22,-.3,1,2.4,0x96835c]]){
    draw(sack,zweiseitig,c,a,0,b,s,s,s,0,w);block(a,b,.5*s,.5*s);
-   draw(ballen,plain,[0xefe6d2,0xe9dfc8,0xb99a5a,0xefe6d2][Math.round(w)%4],a,.555*s,b,.165*s,.02,.165*s)
+   draw(ballen,plain,[0xc9bfa8,0xb9a988,0x8c6f3a,0xc9bfa8][Math.round(w)%4],a,.555*s,b,.165*s,.02,.165*s)
   }
   obj('kiste',.66,0,-.72,.5,.12);block(.66,-.72,.95,.6);obj('korb',.62,.49,-.7,.24,.6);
-  for(let k=0;k<11;k++)draw(round,plain,[0xe8e0cf,0xd9ccb0,0xb7a78c][k%3],.62+.13*sin(k*2.4)*Math.sqrt(k/11)*1.1,.66+.02*(k%3),-.7+.13*cos(k*2.4)*Math.sqrt(k/11)*1.1,.055,.05,.055);
+  for(let k=0;k<11;k++)draw(round,plain,[0xa8682f,0xb9773a,0x8f5227][k%3],.62+.13*sin(k*2.4)*Math.sqrt(k/11)*1.1,.66+.02*(k%3),-.7+.13*cos(k*2.4)*Math.sqrt(k/11)*1.1,.055,.05,.055);
   obj('fass',1.3,-.018,.42,.72,.4);block(1.3,.42,.52,.52)
  })
 }
