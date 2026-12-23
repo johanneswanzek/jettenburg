@@ -13,6 +13,7 @@
   "sperreMinuten": 45,
   "logbuchIssue": 208,
   "pruefer": "claude",
+  "automaten": ["chatgpt-codex-connector[bot]"],
   "wipLimit": 25,
   "parallel": {
     "umsetzer": 12,
