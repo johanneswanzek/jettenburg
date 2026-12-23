@@ -10,53 +10,53 @@ const GAESTE=[
 // Jede Zeile: [Person, Text, Dauer der Aufnahme in Sekunden]. Der Schlüssel ist der Dateiname der Stimme: assets/audio/r-<schlüssel>.mp3.
 const REDE={
  // Reifen für das Fass (docs/auftraege/05-reifen-fuer-das-fass.md)
- 'reifen-1':[1,'Jetzt bricht mir der letzte Reifen! Grad wie ich ihn festzieh.',4],
- 'reifen-2':[1,'Bis Herbst will die Ochsenwirtin ihr Fass. Durst haben sie ja genug im Ochsen.',5],
- 'reifen-3':[1,'Schneidest du mir am Hollbach drei Bund frische Weidenruten für die Fassreifen?',5],
- 'reifen-4':[3,'Schau, gleich bei der Minze stehen die Weiden. Nimm die langen, glatten Ruten.',5],
- 'reifen-5':[3,'Bieg die Rute mal um deine Hand. Knackt sie, lass sie stehen.',4],
- 'reifen-6':[1,'Drei Bund Weidenruten! Und so schön lang. Da hast du gut ausgesucht.',5],
- 'reifen-6b':[1,'Drei Bund, ja. Aber die grauen da knacken mir schon unterm Daumen.',4],
- 'reifen-7':[1,'Schau, die Rute leg ich ums Fass. Hier, wo die Enden übereinanderliegen, bind ich zu.',5],
- 'reifen-8':[1,'Hör mal, wie die Dauben klingen! Der Reifen sitzt.',3],
- 'reifen-8b':[1,'Na ja. Für dies Jahr wird es halten. Klingt halt ein bissle müd.',4],
- 'reifen-9':[1,'Der kleine Daubenbecher ist für dich. Hab ich selber gemacht. Trink einen auf mich!',5],
+ 'reifen-1':[1,'Jetzt bricht mir der letzte Reifen! Grad wie ich ihn festzieh.',3.53],
+ 'reifen-2':[1,'Bis Herbst will die Ochsenwirtin ihr Fass. Durst haben sie ja genug im Ochsen.',4.57],
+ 'reifen-3':[1,'Schneidest du mir am Hollbach drei Bund frische Weidenruten für die Fassreifen?',3.67],
+ 'reifen-4':[3,'Schau, gleich bei der Minze stehen die Weiden. Nimm die langen, glatten Ruten.',4.75],
+ 'reifen-5':[3,'Bieg die Rute mal um deine Hand. Knackt sie, lass sie stehen.',4.0],
+ 'reifen-6':[1,'Drei Bund Weidenruten! Und so schön lang. Da hast du gut ausgesucht.',4.75],
+ 'reifen-6b':[1,'Drei Bund, ja. Aber die grauen da knacken mir schon unterm Daumen.',4.03],
+ 'reifen-7':[1,'Schau, die Rute leg ich ums Fass. Hier, wo die Enden übereinanderliegen, bind ich zu.',6.95],
+ 'reifen-8':[1,'Hör mal, wie die Dauben klingen! Der Reifen sitzt.',3.02],
+ 'reifen-8b':[1,'Na ja. Für dies Jahr wird es halten. Klingt halt ein bissle müd.',3.92],
+ 'reifen-9':[1,'Der kleine Daubenbecher ist für dich. Hab ich selber gemacht. Trink einen auf mich!',4.25],
  // Zu wenig im Sack
- 'sack-1':[0,'Sag, kannst du zählen? Zwölf Laibe hab ich immer aus einem Sack gebacken.',5],
- 'sack-2':[0,'Seit dem Frühjahr sind es bloß noch elf. Und ich back doch nicht anders!',5],
- 'sack-3':[0,'Das Mehl kommt vom Veltin am Friedrichsplatz. Frag die andern. Aber leise.',6],
- 'sack-konrad':[2,'Das Wachs für die Kerzen? Ein Pfund, hat er gesagt. Nach drei Tagen war es weg.',6],
- 'sack-lene':[5,'Meine Wolle vom Veltin hab ich daheim nachgewogen. Da fehlt fast jede zehnte Flocke!',5],
- 'sack-wirtin':[6,'Salz, Schmalz, Mehl, alles vom Veltin. Und jedes Mal ist der Hafen früher leer.',5],
- 'sack-veltin':[7,'Zu leicht? Ich wieg jeden Sack vor aller Augen. Da, der Stein. Heb ihn ruhig!',5],
- 'sack-freundlich':[7,'Ein Säckchen zum Probieren? Freilich. So einen Kunden hab ich gern.',4],
- 'sack-grob':[7,'Betrug? Pass auf, was du sagst. Da, nimm das Säckchen und wieg es doch selber!',5],
- 'sack-ende':[0,'Gib her. Das ist zu leicht, das spür ich in der Hand. Zwanzig Jahr back ich schon.',5],
- 'sack-ende-2':[0,'Bloß ist meine Hand kein Beweis. Die Apollonia im Ochsen, die hat noch eine alte Waage.',5],
+ 'sack-1':[0,'Sag, kannst du zählen? Zwölf Laibe hab ich immer aus einem Sack gebacken.',4.82],
+ 'sack-2':[0,'Seit dem Frühjahr sind es bloß noch elf. Und ich back doch nicht anders!',4.14],
+ 'sack-3':[0,'Das Mehl kommt vom Veltin am Friedrichsplatz. Frag die andern. Aber leise.',4.36],
+ 'sack-konrad':[2,'Das Wachs für die Kerzen? Ein Pfund, hat er gesagt. Nach drei Tagen war es weg.',5.11],
+ 'sack-lene':[5,'Meine Wolle vom Veltin hab ich daheim nachgewogen. Da fehlt fast jede zehnte Flocke!',5.44],
+ 'sack-wirtin':[6,'Salz, Schmalz, Mehl, alles vom Veltin. Und jedes Mal ist der Hafen früher leer.',6.26],
+ 'sack-veltin':[7,'Zu leicht? Ich wieg jeden Sack vor aller Augen. Da, der Stein. Heb ihn ruhig!',5.83],
+ 'sack-freundlich':[7,'Ein Säckchen zum Probieren? Freilich. So einen Kunden hab ich gern.',4.75],
+ 'sack-grob':[7,'Betrug? Pass auf, was du sagst. Da, nimm das Säckchen und wieg es doch selber!',5.29],
+ 'sack-ende':[0,'Gib her. Das ist zu leicht, das spür ich in der Hand. Zwanzig Jahr back ich schon.',4.25],
+ 'sack-ende-2':[0,'Bloß ist meine Hand kein Beweis. Die Apollonia im Ochsen, die hat noch eine alte Waage.',4.93],
  // Die Wasserprobe
- 'probe-1':[6,'Die Agnes schickt dich? Dann mach die Tür zu. Na ja, wenn hier eine wär.',4],
- 'probe-2':[6,'Der Pfundstein von meinem Großvater ist ehrlich. Gegen den ist dein Säckchen zu leicht.',5],
- 'probe-3':[6,'Jetzt brauch ich den Stein vom Veltin. Frag ihn, oder schau dich an seinem Stand um.',5],
- 'probe-leihen':[7,'Meinen Stein willst du leihen? Meinetwegen. Aber heut Abend liegt er wieder hier.',5],
- 'probe-nein':[7,'Du schon wieder. Für dich ist mein Stand zu.',3],
- 'probe-ertappt':[7,'Leise! Das Wachs war schon drin, als ich den Stein gekauft hab. Glaub ich.',5],
- 'probe-still':[7,'Jeden Heller zahl ich zurück, beim heiligen Ulrich! Und der Stein kommt in den Bach.',5],
- 'probe-laut':[7,'Vor dem ganzen Dorf? Dann kauft mir hier keiner mehr auch nur eine Nadel ab.',5],
- 'probe-wirtin':[6,'Hohl, und mit Wachs zugemacht! Wegen so was gab es anno vierzehn den Aufstand.',6],
- 'probe-wirtin-2':[6,'Den häng ich in die Stube, dass ihn jeder sieht. Der Veltin wiegt hier nichts mehr.',5],
- 'probe-dank-still':[6,'Der Veltin hat mir heut das Salz nachgewogen. Ungefragt! Das warst doch du.',5],
- 'probe-dank-laut':[6,'Das ganze Dorf redet von dem hohlen Stein. Jetzt wiegt jeder nach. Gut so.',5],
- 'probe-lohn':[6,'Da, das Messer war von meinem Mann. Bei dir ist es besser aufgehoben als in der Truhe.',5],
+ 'probe-1':[6,'Die Agnes schickt dich? Dann mach die Tür zu. Na ja, wenn hier eine wär.',5.22],
+ 'probe-2':[6,'Der Pfundstein von meinem Großvater ist ehrlich. Gegen den ist dein Säckchen zu leicht.',5.11],
+ 'probe-3':[6,'Jetzt brauch ich den Stein vom Veltin. Frag ihn, oder schau dich an seinem Stand um.',5.18],
+ 'probe-leihen':[7,'Meinen Stein willst du leihen? Meinetwegen. Aber heut Abend liegt er wieder hier.',5.04],
+ 'probe-nein':[7,'Du schon wieder. Für dich ist mein Stand zu.',2.95],
+ 'probe-ertappt':[7,'Leise! Das Wachs war schon drin, als ich den Stein gekauft hab. Glaub ich.',4.9],
+ 'probe-still':[7,'Jeden Heller zahl ich zurück, beim heiligen Ulrich! Und der Stein kommt in den Bach.',4.79],
+ 'probe-laut':[7,'Vor dem ganzen Dorf? Dann kauft mir hier keiner mehr auch nur eine Nadel ab.',4.39],
+ 'probe-wirtin':[6,'Hohl, und mit Wachs zugemacht! Wegen so was gab es anno vierzehn den Aufstand.',4.97],
+ 'probe-wirtin-2':[6,'Den häng ich in die Stube, dass ihn jeder sieht. Der Veltin wiegt hier nichts mehr.',4.72],
+ 'probe-dank-still':[6,'Der Veltin hat mir heut das Salz nachgewogen. Ungefragt! Das warst doch du.',5.04],
+ 'probe-dank-laut':[6,'Das ganze Dorf redet von dem hohlen Stein. Jetzt wiegt jeder nach. Gut so.',4.86],
+ 'probe-lohn':[6,'Da, das Messer war von meinem Mann. Bei dir ist es besser aufgehoben als in der Truhe.',5.11],
  // Danach und zwischendurch
- 'plausch-wirtin':[6,'Setz dich nur. Wer hier steht, der macht mir die andern durstig.',4],
- 'plausch-fass-gut':[6,'Dem Jakob sein Fass ist dicht wie ein Stein. Da hast du gute Ruten gebracht.',4],
- 'plausch-fass-schlecht':[6,'Sag dem Jakob, sein Fass tropft. Was hat der bloß für Ruten genommen?',4],
- 'plausch-veltin':[7,'Nadeln, Salz, Wachs, Wolle! Schau nur, schauen kostet nichts.',4],
- 'plausch-veltin-still':[7,'Neuer Stein, mit Marke vom Amt. Heb ihn ruhig. Diesmal darfst du wirklich.',5],
- 'plausch-veltin-laut':[7,'Mit dir red ich nicht mehr. Morgen pack ich zusammen und zieh nach Reutlingen.',4],
- 'plausch-agnes-still':[0,'Zwei Säcke hat mir der Veltin hingestellt. Einfach so! Was hast du dem bloß gesagt?',5],
- 'plausch-agnes-laut':[0,'Jetzt hol ich mein Mehl selber in Mähringen. Weit, aber der Sack ist voll.',4],
- 'plausch-jakob':[1,'Wenn ich bei der Agnes anklopf, dann ruf ich gleich noch nach einem Wecken!',4]
+ 'plausch-wirtin':[6,'Setz dich nur. Wer hier steht, der macht mir die andern durstig.',4.21],
+ 'plausch-fass-gut':[6,'Dem Jakob sein Fass ist dicht wie ein Stein. Da hast du gute Ruten gebracht.',4.57],
+ 'plausch-fass-schlecht':[6,'Sag dem Jakob, sein Fass tropft. Was hat der bloß für Ruten genommen?',4.32],
+ 'plausch-veltin':[7,'Nadeln, Salz, Wachs, Wolle! Schau nur, schauen kostet nichts.',4.75],
+ 'plausch-veltin-still':[7,'Neuer Stein, mit Marke vom Amt. Heb ihn ruhig. Diesmal darfst du wirklich.',5.04],
+ 'plausch-veltin-laut':[7,'Mit dir red ich nicht mehr. Morgen pack ich zusammen und zieh nach Reutlingen.',4.21],
+ 'plausch-agnes-still':[0,'Zwei Säcke hat mir der Veltin hingestellt. Einfach so! Was hast du dem bloß gesagt?',4.97],
+ 'plausch-agnes-laut':[0,'Jetzt hol ich mein Mehl selber in Mähringen. Weit, aber der Sack ist voll.',4.18],
+ 'plausch-jakob':[1,'Wenn ich bei der Agnes anklopf, dann ruf ich gleich noch nach einem Wecken!',3.71]
 };
 // Eine Reihe fasst Aufträge zusammen, die eine Geschichte erzählen.
 const REIHEN=[{id:'pfund',titel:'Das leichte Pfund',auftraege:['reifen','sack','probe']}];
@@ -64,7 +64,7 @@ const REIHEN=[{id:'pfund',titel:'Das leichte Pfund',auftraege:['reifen','sack','
 //
 // Ein Auftrag: titel, lohn, wenn, stufen. Die Stufe 'angebot' ist das erste Gespräch, vorher steht nichts im Buch.
 // Eine Stufe: aufgabe (Buchtext), hinweis (Zeile auf der Rolle), ziele, brauche (Zahl der nötigen Ziele, sonst alle ohne frei), nach (nächste Stufe).
-// Ein Ziel ist ein Gespräch {person, rede, wahl} oder ein Ort {ort, aktion, x, z, hoehe, ding, danach, fund}. Beide kennen:
+// Ein Ziel ist ein Gespräch {person, rede, wahl} oder ein Ort {ort, aktion, x, z, hoehe, ding, danach, fund, klang}. klang nennt einen Klang aus src/klangplan.js. Beide kennen:
 //  wenn (sonst gibt es das Ziel nicht), frei (hilft, ist aber nicht nötig), setzt [Schalter], gibt/nimmt {Gegenstand: Anzahl}, nach (springt sofort weiter).
 // rede: Schlüssel aus REDE oder {wenn, zeile}. wahl: [{text, rede, setzt, gibt, nimmt, nach}]. fund: Text, der nach der Aktion erscheint.
 // nach:'fertig' beendet den Auftrag.
@@ -73,8 +73,8 @@ const NEBEN={
   angebot:{aufgabe:'Sprich mit Jakob Binder an der Werkstatt',nach:'ruten',ziele:[{person:1,rede:['reifen-1','reifen-2','reifen-3']}]},
   ruten:{aufgabe:'Schneide drei Bund Weidenruten am Hollbach',hinweis:'Elsbeth kennt die Weiden am Bach',brauche:3,nach:'bringen',ziele:[
    {person:3,rede:['reifen-4','reifen-5'],frei:true},
-   ...[[-116.6,90.9],[-109.5,90.7],[-101.6,95.6]].map(([x,z])=>({ort:'Weiden am Hollbach',aktion:'Glatte Ruten schneiden',x,z,hoehe:1.95,ding:'weideGlatt',danach:'weg',gibt:{weidenruten:1}})),
-   ...[[-113.6,99.4],[-98.6,103]].map(([x,z])=>({ort:'Weiden am Hollbach',aktion:'Graue Ruten schneiden',x,z,hoehe:1.75,ding:'weideGrau',danach:'weg',gibt:{weidenruten:1},setzt:['ruten-sproede'],fund:'Die Ruten knacken beim Schneiden'}))
+   ...[[-116.6,90.9],[-109.5,90.7],[-101.6,95.6]].map(([x,z])=>({ort:'Weiden am Hollbach',aktion:'Glatte Ruten schneiden',x,z,hoehe:1.95,ding:'weideGlatt',danach:'weg',klang:'Rute',gibt:{weidenruten:1}})),
+   ...[[-113.6,99.4],[-98.6,103]].map(([x,z])=>({ort:'Weiden am Hollbach',aktion:'Graue Ruten schneiden',x,z,hoehe:1.75,ding:'weideGrau',danach:'weg',klang:'Rute',gibt:{weidenruten:1},setzt:['ruten-sproede'],fund:'Die Ruten knacken beim Schneiden'}))
   ]},
   bringen:{aufgabe:'Bring Jakob Binder die Ruten zur Werkstatt',hinweis:'Geschnitten · Drei Bund Weidenruten',nach:'fertig',ziele:[
    {person:1,rede:[{wenn:{ohne:['ruten-sproede']},zeile:'reifen-6'},{wenn:{schalter:['ruten-sproede']},zeile:'reifen-6b'},'reifen-7',
@@ -96,10 +96,10 @@ const NEBEN={
   stein:{aufgabe:'Besorg den Gewichtsstein von Veltin',hinweis:'Frag ihn, oder sieh dich an seinem Stand um',ziele:[
    {person:7,wenn:{ohne:['veltin-gewarnt']},rede:['probe-leihen'],gibt:{gewichtsstein:1},setzt:['stein-geliehen'],nach:'wasser'},
    {person:7,wenn:{schalter:['veltin-gewarnt']},rede:['probe-nein'],frei:true},
-   {ort:'Veltins Stand',aktion:'Kleinen Stein prüfen',x:-35.45,z:67.1,hoehe:1.4,fund:'Eingeschlagene Marke, der Boden ist glatt. Der ist echt.',frei:true},
-   {ort:'Veltins Stand',aktion:'Großen Stein prüfen',x:-35.45,z:65.95,hoehe:1.4,ding:'pfundstein',danach:'weg',fund:'Unten klebt Wachs. Du steckst den Stein ein.',gibt:{gewichtsstein:1},nach:'wasser'}]},
+   {ort:'Veltins Stand',aktion:'Kleinen Stein prüfen',x:-35.45,z:67.1,hoehe:1.4,klang:'Stein',fund:'Eingeschlagene Marke, der Boden ist glatt. Der ist echt.',frei:true},
+   {ort:'Veltins Stand',aktion:'Großen Stein prüfen',x:-35.45,z:65.95,hoehe:1.4,ding:'pfundstein',danach:'weg',klang:'Stein',fund:'Unten klebt Wachs. Du steckst den Stein ein.',gibt:{gewichtsstein:1},nach:'wasser'}]},
   wasser:{aufgabe:'Leg den Stein in den Brunnen der Brunnenstraße',hinweis:'Erhalten · Veltins Gewichtsstein',nach:'urteil',ziele:[
-   {ort:'Brunnenstraße',aktion:'Stein ins Wasser legen',x:56.58,z:31.14,hoehe:1.96,fund:'Blasen steigen aus dem Wachs. Der Stein ist hohl!'}]},
+   {ort:'Brunnenstraße',aktion:'Stein ins Wasser legen',x:56.58,z:31.14,hoehe:1.96,klang:'Steinwasser',fund:'Blasen steigen aus dem Wachs. Der Stein ist hohl!'}]},
   urteil:{aufgabe:'Entscheide: zu Veltin oder zu Apollonia?',hinweis:'Der Stein ist hohl',ziele:[
    {person:7,rede:['probe-ertappt'],nimmt:{gewichtsstein:1},wahl:[
     {text:'Zahl allen zurück, dann schweige ich.',rede:['probe-still'],setzt:['veltin-still'],nach:'bericht'},

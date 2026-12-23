@@ -129,7 +129,7 @@ const reihenPlaetze=Object.entries(NEBEN).flatMap(([id,{stufen}])=>Object.entrie
  if(!ziel.ort)return [];
  const site=Object.assign(questSite(ziel.ort,ziel.x,ziel.z,ziel.hoehe,ziel.aktion),{id,stufe,k,ziel});
  REQUISITEN[ziel.ding]?.(site);
- site.tue=()=>{schliesseAb(id,k);if(ziel.fund)hint(ziel.fund,5)};
+ site.tue=()=>{schliesseAb(id,k);if(ziel.fund)hint(ziel.fund,5);if(ziel.klang&&typeof klangAn==='function')klangAn(ziel.klang,ziel)};
  return [site]
 })));
 function stelleReihenOrte(){
