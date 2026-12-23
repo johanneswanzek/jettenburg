@@ -115,6 +115,27 @@ window.jettenburg={
     return {gruppen:gruppen.length,netze:netze.length,schatten:netze.every(m=>m.castShadow&&m.receiveShadow),
       dreiecke:Object.fromEntries(netze.map(m=>[m.name,m.geometry.index.count/3])),naechstesV,imSockel,ueberstand,
       fuesse:fuesse.map(i=>holz.getY(i)-H(holz.getX(i),holz.getZ(i))),nachbar,hindernisse:obstacles.filter(o=>stoecke.some(([a,b,r])=>dist(o.x-a,o.z-b)<r)).length}},
+  // Rechnet den Kontaktschatten auf einer Probe: zwei weiße Wände hintereinander, die vordere endet an einer schrägen Kante.
+  // Liefert die Helligkeit aller Bildpunkte, die ganz auf der vorderen Wand liegen. Ohne Nachbearbeitung null.
+  kontaktprobe:()=>{
+    if(!post)return null;
+    const n=64,probe=new T.Scene(),auge=new T.PerspectiveCamera(50,1,cam.near,cam.far),ziel=new T.WebGLRenderTarget(n,n);
+    const weiss=new T.MeshBasicMaterial({color:0xffffff}),halb=2*Math.tan(25*pi/180),form=new T.Shape();
+    // Kante in Bildpunkten von links: 20 am unteren, 44 am oberen Rand.
+    const x=k=>(k/n*2-1)*halb;
+    form.moveTo(-9*halb,-halb);form.lineTo(x(20),-halb);form.lineTo(x(44),halb);form.lineTo(-9*halb,halb);
+    const vorn=new T.Mesh(new T.ShapeGeometry(form),weiss),hinten=new T.Mesh(new T.PlaneGeometry(20,20),weiss);
+    vorn.position.z=-2;hinten.position.z=-2.1;probe.add(vorn,hinten);
+    const u=ao.uniforms;u.closeUp.value=0;u.depthFocus.value=0;u.size.value.set(n,n);
+    u.lens.value.set(1/auge.projectionMatrix.elements[0],1/auge.projectionMatrix.elements[5]);
+    // Wie in paint(): Beim Anlegen braucht die Textur alle Stufen, sonst bleibt das Bild schwarz.
+    framebuffer.setSize(n,n);framebuffer.texture.generateMipmaps=true;renderer.setRenderTarget(framebuffer);framebuffer.texture.generateMipmaps=false;renderer.render(probe,auge);
+    renderer.setRenderTarget(ziel);renderer.render(screenScene,screenCam);
+    const roh=new Uint8Array(n*n*4),werte=[];renderer.readRenderTargetPixels(ziel,0,0,n,n,roh);renderer.setRenderTarget(null);
+    for(let j=2;j < n-2;j++)for(let i=2;i+1 <= 20+24*j/n;i++)werte.push(roh[4*(j*n+i)+1]);
+    for(const o of [ziel,weiss,vorn.geometry,hinten.geometry])o.dispose();
+    return werte;
+  },
   // Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
   laufwasser:()=>{
     if(!laufwasser)return null;
