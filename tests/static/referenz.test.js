@@ -65,7 +65,8 @@ test('schnappschuss.js meldet Schalter, die nichts bewirken oder sich ausschlie√
     [['--referenz', '../r', '--menue'], /--menue und --referenz/], [['--referenz', '../r', '--liste'], /--liste und --referenz/],
     [['--menue', '--qualitaet', 'hoch'], /--menue und --qualitaet/], [['--ort', '2', '--yaw', '1'], /--ort und --yaw/],
     [['--wrate', '3'], /Unbekannter Schalter --wrate/], [['--referenz', '../r', '--warte', '3'], /--referenz und --warte/],
-    [['--weg', '1,2,3/4', '--out', '../w'], /--weg braucht zwei Blicke/], [['--weg', '1,2,3,4/5,6,7,8'], /--weg braucht mit --out/],
+    [['--weg', '1,2,3/4', '--out', '../w'], /--weg braucht zwei Blicke/], [['--weg', '1,2,3,/4,5,6,7', '--out', '../w'], /--weg braucht zwei Blicke/],
+    [['--weg', '1,2,3,4/5,6,7,8', '--out', 'docs/neu-referenz-test'], /liegt im Repo/], [['--weg', '1,2,3,4/5,6,7,8'], /--weg braucht mit --out/],
     [['--weg', '1,2,3,4/5,6,7,8', '--schritte', '1', '--out', '../w'], /--schritte braucht eine ganze Zahl ab 2/]
   ];
   for (const [schalter, meldung] of faelle) {

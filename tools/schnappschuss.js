@@ -78,7 +78,7 @@ for (const name of ['ort', 'person', 'x', 'z', 'yaw', 'pitch', 'breite', 'hoehe'
   if (opt[name] !== undefined && (typeof opt[name] !== 'string' || !opt[name].trim() || !Number.isFinite(Number(opt[name])))) scheitere('--' + name + ' braucht eine Zahl, nicht „' + opt[name] + '“.');
 let weg = null;
 if (opt.weg !== undefined) {
-  const enden = String(opt.weg).split('/').map(e => e.split(',').map(Number)), schritte = zahl('schritte', 9);
+  const enden = String(opt.weg).split('/').map(e => e.split(',').map(w => w.trim() ? Number(w) : NaN)), schritte = zahl('schritte', 9);
   if (enden.length !== 2 || enden.some(e => e.length !== 4 || !e.every(Number.isFinite))) scheitere('--weg braucht zwei Blicke, zum Beispiel --weg "-37,-17,-0.8,0/-34,-17,-0.8,0" (je x,z,yaw,pitch).');
   if (!Number.isInteger(schritte) || schritte < 2) scheitere('--schritte braucht eine ganze Zahl ab 2.');
   if (typeof opt.out !== 'string') scheitere('--weg braucht mit --out einen Ordner für die Bilder.');
@@ -87,22 +87,27 @@ if (opt.weg !== undefined) {
     return { name: String(i + 1), x, z, yaw, pitch };
   });
 }
+// Bilder gehören nicht ins Repo. Gilt für --referenz und --weg.
+function zielordner(wert) {
+  const ziel = path.resolve(wert);
+  // Symlinks auflösen: vom nächsten vorhandenen Elternordner aus, denn der Zielordner kann noch fehlen.
+  let vorhanden = ziel;
+  while (!fs.existsSync(vorhanden)) {
+    const oben = path.dirname(vorhanden);
+    if (oben === vorhanden) scheitere('Der Ordner ' + ziel + ' ist nicht erreichbar.');
+    vorhanden = oben;
+  }
+  const echt = path.join(fs.realpathSync(vorhanden), path.relative(vorhanden, ziel));
+  const rel = path.relative(fs.realpathSync(WURZEL), echt);
+  const draussen = rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel);
+  if (!draussen) scheitere('Der Ordner liegt im Repo. Bilder gehören nicht ins Repo, nimm einen Ordner außerhalb.');
+  return ziel;
+}
 let referenz = null, ansichten = [];
 let qualitaet = opt.qualitaet === undefined ? null : QUALITAET[opt.qualitaet];
 if (opt.referenz !== undefined) {
   if (typeof opt.referenz !== 'string') scheitere('--referenz braucht einen Ordner, zum Beispiel --referenz ../referenz.');
-  referenz = path.resolve(opt.referenz);
-  // Symlinks auflösen: vom nächsten vorhandenen Elternordner aus, denn der Zielordner kann noch fehlen.
-  let vorhanden = referenz;
-  while (!fs.existsSync(vorhanden)) {
-    const oben = path.dirname(vorhanden);
-    if (oben === vorhanden) scheitere('Der Ordner ' + referenz + ' ist nicht erreichbar.');
-    vorhanden = oben;
-  }
-  const echt = path.join(fs.realpathSync(vorhanden), path.relative(vorhanden, referenz));
-  const rel = path.relative(fs.realpathSync(WURZEL), echt);
-  const draussen = rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel);
-  if (!draussen) scheitere('Der Ordner liegt im Repo. Bilder gehören nicht ins Repo, nimm einen Ordner außerhalb.');
+  referenz = zielordner(opt.referenz);
   // Jede Ansicht hat ihre feste Uhrzeit. So stehen die Bewohner in jedem Lauf gleich, auch mit --nur.
   ansichten = JSON.parse(fs.readFileSync(path.join(__dirname, 'referenzansichten.json'), 'utf8')).map((a, i) => ({ ...a, zeit: 60 + i * 30 }));
   if (opt.nur !== undefined) {
@@ -115,7 +120,7 @@ if (opt.referenz !== undefined) {
   fs.mkdirSync(referenz, { recursive: true });
 }
 
-if (weg) { referenz = path.resolve(opt.out); ansichten = weg; fs.mkdirSync(referenz, { recursive: true }); }
+if (weg) { referenz = zielordner(opt.out); ansichten = weg; fs.mkdirSync(referenz, { recursive: true }); }
 
 const voll = qualitaet === 'high' && !opt.mobil && !opt.sparsam;
 const kerne = voll ? 8 : opt.sparsam ? 4 : null;

@@ -2,7 +2,7 @@
 // Lichtstimmungen: dieselbe Datei läuft im Browser als klassisches Skript. Der Standard darf nicht unbemerkt wandern.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { STIMMUNGEN, LUFTWERTE, STANDARD_STIMMUNG, stimmungAus } = require('../../src/lichtstimmung.js');
+const { STIMMUNGEN, LUFTWERTE, STANDARD_STIMMUNG, stimmungAus, stimmungGenannt } = require('../../src/lichtstimmung.js');
 
 test('beide Stimmungen haben dieselben Felder', () => {
   assert.deepEqual(Object.keys(STIMMUNGEN).sort(), ['abend', 'nachmittag']);
@@ -58,4 +58,10 @@ test('stimmungAus wählt aus der Adresse und fällt auf den Nachmittag zurück',
   assert.equal(stimmungAus('?licht=nachmittag'), 'nachmittag');
   for (const suche of ['', '?', '?licht=', '?licht=nacht', '?licht=ABEND', '?licht=constructor', '?licht=__proto__', '?Licht=abend', undefined, null, 5])
     assert.equal(stimmungAus(suche), 'nachmittag', String(suche));
+});
+
+test('stimmungGenannt nennt nur vorhandene Stimmungen', () => {
+  assert.equal(stimmungGenannt('?licht=abend'), 'abend');
+  for (const suche of ['', '?licht=', '?licht=mond', '?licht=constructor', undefined])
+    assert.equal(stimmungGenannt(suche), null, String(suche));
 });
