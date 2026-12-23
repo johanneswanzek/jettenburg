@@ -8,8 +8,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const ORDNER = path.resolve(__dirname, '../assets/textures'), KANTE = 256;
-// Der Himmel lädt immer gleich ganz (tex() in src/welt.js).
-const karten = () => fs.readdirSync(ORDNER).filter(n => n.endsWith('.webp') && !n.startsWith('himmel')).sort();
+// Der Himmel lädt immer gleich ganz (tex() in src/welt.js), die Ausrüstung am Stück erst nach dem Betreten (src/ausruestung.js).
+const karten = () => fs.readdirSync(ORDNER).filter(n => n.endsWith('.webp') && !/^(himmel|ausruestung)/.test(n)).sort();
 const kennung = datei => crypto.createHash('sha256').update(fs.readFileSync(datei)).digest('hex').slice(0, 16);
 const soll = () => Object.fromEntries(karten().map(n => [n, kennung(path.join(ORDNER, n))]));
 

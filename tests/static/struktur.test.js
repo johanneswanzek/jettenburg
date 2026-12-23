@@ -28,7 +28,7 @@ test('Wurzelverzeichnis enthält nur vorgesehene Einträge', () => {
 });
 
 test('Ordner enthalten nur ihre Dateitypen', () => {
-  const regeln = { src: /\.(js|css)$/, data: /\.js$/, 'assets/textures': /\.webp$/, 'assets/klein': /\.webp$|^stand\.json$/, 'assets/ktx': /\.ktx2$|^stand\.json$/, 'vendor/basis': /\.(js|wasm|txt)$/, 'assets/modelle': /\.bin$/, 'assets/audio': /\.mp3$/, 'assets/fonts': /\.(woff2|txt)$/, 'assets/vorschau': /\.jpg$/, vendor: /\.(js|txt)$|^basis$/ };
+  const regeln = { src: /\.(js|css)$/, data: /\.js(on)?$/, 'assets/textures': /\.webp$/, 'assets/klein': /\.webp$|^stand\.json$/, 'assets/ktx': /\.ktx2$|^stand\.json$/, 'vendor/basis': /\.(js|wasm|txt)$/, 'assets/modelle': /\.bin$/, 'assets/audio': /\.mp3$/, 'assets/fonts': /\.(woff2|txt)$/, 'assets/vorschau': /\.jpg$/, vendor: /\.(js|txt)$|^basis$/ };
   for (const [ordner, muster] of Object.entries(regeln)) {
     const fremd = liste(ordner).filter(name => !muster.test(name));
     assert.deepEqual(fremd, [], ordner + ' enthält unerwartete Dateien');
@@ -93,7 +93,7 @@ test('Fensterbau: Baustein vor den Nutzern, alte Zufallsfolge, Karte der Kastenb
 
 test('Jede Datendatei hat einen dokumentierten Erzeuger in der Werkstatt', () => {
   const zeilen = lies('werkstatt/README.md').split('\n');
-  for (const datei of liste('data').filter(name => name.endsWith('.js'))) {
+  for (const datei of liste('data').filter(name => /\.js(on)?$/.test(name))) {
     const zeile = zeilen.find(z => z.startsWith('| `data/' + datei + '` |'));
     assert.ok(zeile, 'Bauanleitung fehlt für ' + datei);
     const skript = /python (werkstatt\/[\w/]+\.py) /.exec(zeile)?.[1];

@@ -83,7 +83,7 @@ test('Stimmen laden erst bei Bedarf', async () => {
 test('alle Texturen, Netze und Klänge werden geladen, nichts liegt ungenutzt herum', async () => {
   const { warteAufDateien, protokoll } = spiel;
   const erwartet = ['assets/textures', 'assets/klein', 'assets/ktx', 'assets/modelle', 'assets/audio'].flatMap(ordner =>
-    // Aus assets/textures/ lädt nur der Himmel, alles andere kommt als KTX2. Dass jede Karte dort ihr KTX2 hat, prüft tests/static/kleine-karten.test.js.
+    // Aus assets/textures/ laden nur der Himmel und nach dem Betreten die Ausrüstung, alles andere kommt als KTX2. Dass jede Karte dort ihr KTX2 hat, prüft tests/static/kleine-karten.test.js.
     fs.readdirSync(path.join(wurzel, ordner)).filter(name => name !== 'stand.json' && (ordner !== 'assets/textures' || name.startsWith('himmel'))).map(name => ordner + '/' + name)
   // Stimmen lädt das Spiel erst bei Bedarf. Dass keine verwaist ist, prüft „jede Stimmdatei gehört zu einer Dialogzeile“ in tests/static/daten.test.js.
   // Musikstücke und die Klänge K_… ebenso. Ihre Dateien prüft tests/static/klang.test.js gegen src/klangplan.js.

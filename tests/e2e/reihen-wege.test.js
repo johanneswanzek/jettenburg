@@ -25,7 +25,10 @@ test('grobe Antwort, falsche Ruten und der Weg über den Stand ändern Rede und 
   await spiel.fuehreGespraech(JAKOB);
   enthaelt(await spiel.fuehreGespraech(ELSBETH), 'Knackt sie, lass sie stehen');
   for (const k of [4, 5, 1]) await spiel.tueAmOrt('reifen', k);
+  const dinge = () => spiel.page.evaluate(() => jettenburg.tasche().dinge);
+  assert.equal((await dinge()).weidenruten, 3, 'die Ruten stecken in der Tasche');
   enthaelt(await spiel.fuehreGespraech(JAKOB), 'bissle müd');
+  assert.deepEqual([(await dinge()).weidenruten, (await dinge()).daubenbecher], [undefined, 1], 'Jakob tauscht sie gegen den Becher');
 
   await spiel.fuehreGespraech(AGNES);
   await spiel.fuehreGespraech(KONRAD);
