@@ -91,29 +91,33 @@ test('Fensterbau: Baustein vor den Nutzern, alte Zufallsfolge, Karte der Kastenb
   assert.ok(fs.statSync(path.join(wurzel, 'assets/textures/kastenblumen.webp')).size < 80000);
 });
 
-test('Laufspuren am Rathaus liegen auf dem Putz, nicht dahinter oder davor', () => {
+test('Laufspuren an Rathaus und Dorfstraße 2, 4, 6 liegen auf dem Putz, nicht dahinter oder davor', () => {
   const ort = lies('src/ort.js'), teil = name => new RegExp('^function ' + name + '\\([\\s\\S]*?^}', 'm').exec(ort)[0];
   const { putz, spuren } = vm.runInNewContext(`
     const {sin,cos,PI:pi}=Math,front=pi/2,putz=[],spuren=[],frame=0,rand=()=>.5;
     const [lime,quarry,oak,terra,plane,ashlar,whitewash,signRathaus,wheat,metal,iron]='lime quarry oak terra plane ashlar whitewash schild aehre metall eisen'.split(' ');
     let ort={x:0,y:0,z:0,a:0};
     const welt=(x,y,z)=>({x:ort.x+x*cos(ort.a)+z*sin(ort.a),y:ort.y+y,z:ort.z-x*sin(ort.a)+z*cos(ort.a),a:ort.a});
-    const here=(x,y,z,a,fn)=>{const alt=ort;ort={...welt(x,y,z),a:alt.a+a};fn();ort=alt},place=(i,a,w,d,fn)=>fn(),facade=(x,z,a,fn)=>here(x,0,z,a,fn);
+    const here=(x,y,z,a,fn)=>{const alt=ort;ort={...welt(x,y,z),a:alt.a+a};fn();ort=alt},place=(i,a,w,d,fn)=>here(i*100,0,0,0,fn),facade=(x,z,a,fn)=>here(x,0,z,a,fn);
     const box=(stoff,farbe,x,y,z,w,h,d)=>{if(stoff===lime)putz.push({...welt(x,y,z),w,h,d})};
     // sohlspur() selbst setzt noch 4 mm davor.
-    const sohlspur=(x,y,w,h,ebene)=>spuren.push({...welt(x,y-h/2-.2,ebene),oben:ort.y});
-    const fenster=()=>{},draw=fenster,hip=fenster,arch=fenster,framework=fenster,rail=fenster,brace=fenster,stud=fenster,plank=fenster,windowGarden=fenster,eave=fenster,frameAt=fenster,ritzTafel={multiplyMatrices(){}};
+    const sohlspur=(x,y,w,h,ebene)=>spuren.push({...welt(x,y-h/2-.12,ebene),oben:ort.y});
+    const mossRoof=0,clay=0,oxblood=0,boards=0,rubble=0,grey=0,slate=0,walnut=0,bottle=0;
+    const fenster=()=>{},draw=fenster,block=fenster,crossGable=fenster,cutStone=fenster,joists=fenster,sign=fenster,simpleDoor=fenster,stoop=fenster,hip=fenster,arch=fenster,framework=fenster,rail=fenster,brace=fenster,stud=fenster,plank=fenster,windowGarden=fenster,frameAt=fenster,ritzTafel={multiplyMatrices(){}};
+    // Giebel laufen nach oben spitz zu.
+    const eave=(w,d,y,h)=>putz.push({...welt(0,y+h/2,0),w,h,d,giebel:true});
     ${teil('pane')}
     ${teil('dormer')}
-    ${teil('rathaus')}
-    rathaus();({putz,spuren})`, {});
-  assert.ok(spuren.length > 40, 'alle Fenster des Rathauses sind erfasst: ' + spuren.length);
+    ${['rathaus', 'numberTwo', 'numberFour', 'numberSix'].map(teil).join('\n')}
+    rathaus();numberTwo();numberFour();numberSix();({putz,spuren})`, {});
+  assert.ok(spuren.length > 80, 'alle Fenster der vier Häuser sind erfasst: ' + spuren.length);
   for (const s of spuren) {
     // Abstand der Spur vor der vordersten Putzfläche an dieser Stelle, gemessen in Blickrichtung des Fensters.
     let vorn = -Infinity;
     for (const p of putz) {
       const dx = s.x - p.x, dz = s.z - p.z, c = Math.cos(p.a), n = Math.sin(p.a), lx = dx * c - dz * n, lz = dx * n + dz * c;
       const w = s.a - p.a, quer = Math.abs(Math.sin(w)) > .5, tief = quer ? lx * Math.sin(w) : lz * Math.cos(w), seite = quer ? lz : lx;
+      if (p.giebel && Math.abs(lx) > p.w / 2 * (.5 - (s.y - p.y) / p.h)) continue;
       if (Math.abs(s.y - p.y) < p.h / 2 && Math.abs(seite) < (quer ? p.d : p.w) / 2 && Math.abs(tief) < (quer ? p.w : p.d) / 2 + .2) vorn = Math.max(vorn, (quer ? p.w : p.d) / 2 - tief);
     }
     assert.ok(Math.abs(vorn) < .001, `Fenster in ${s.oben.toFixed(2)} m Höhe: Spur liegt ${(-vorn * 1000).toFixed(1)} mm vor dem Putz`);
