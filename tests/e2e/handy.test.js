@@ -125,7 +125,7 @@ test('im Querformat bleibt der Knopf zum Schließen in jedem Fenster sichtbar', 
   const { page } = spiel;
   await page.setViewportSize(QUER);
   await page.waitForFunction(f => innerWidth === f.width && innerHeight === f.height, QUER);
-  for (const id of ['settings', 'book', 'atlas', 'tagebuch', 'neustart']) {
+  for (const id of ['settings', 'book', 'atlas', 'tagebuch', 'tasche', 'neustart']) {
     const lage = await page.evaluate(i => {
       const d = document.getElementById(i);
       d.showModal(); d.scrollTop = 0;
@@ -152,7 +152,7 @@ test('am Handy überdeckt nichts den Steuerkreis', async () => {
       if (!jettenburg.gegenueber(0) || document.getElementById('use').hidden) { jettenburg.stelleVorPerson(0); return false; }
       const worte = document.getElementById('words'), sub = document.getElementById('sub'), vorher = { hidden: worte.hidden, text: sub.textContent };
       worte.hidden = false; sub.textContent = text;
-      const rechtecke = Object.fromEntries(['pad', 'use', 'mission', 'goal', 'map', 'stop', 'log', 'sub'].map(id => {
+      const rechtecke = Object.fromEntries(['pad', 'use', 'mission', 'goal', 'map', 'stop', 'log', 'sub', 'beutel'].map(id => {
         const r = document.getElementById(id).getBoundingClientRect();
         return [id, { links: r.left, oben: r.top, rechts: r.right, unten: r.bottom }];
       }));
@@ -164,6 +164,8 @@ test('am Handy überdeckt nichts den Steuerkreis', async () => {
       const stelle = name + ', #' + id + ' ' + JSON.stringify(r);
       assert.ok(r.rechts > r.links && r.unten > r.oben, stelle + ' ist nicht sichtbar');
       assert.ok(r.links >= -.5 && r.oben >= -.5 && r.rechts <= format.width + .5 && r.unten <= format.height + .5, stelle + ' ragt aus dem Bild');
+      const knopf = lage.use, beutel = lage.beutel;
+      assert.ok(knopf.unten <= beutel.oben || knopf.rechts <= beutel.links, name + ': die Tasche liegt unter dem Aktionsknopf ' + JSON.stringify({ knopf, beutel }));
       if (id !== 'pad') assert.ok(r.rechts <= pad.links || r.links >= pad.rechts || r.unten <= pad.oben || r.oben >= pad.unten, stelle + ' überdeckt den Steuerkreis ' + JSON.stringify(pad));
     }
   }

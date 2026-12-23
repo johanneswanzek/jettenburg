@@ -20,6 +20,16 @@ Was ein Modul tut und welche Namen andere daraus benutzen, steht in seiner zweit
 awk 'FNR==2 {print FILENAME ": " $0}' src/*.js
 ```
 
+## Laden vor und nach dem Startknopf
+
+Vor dem Startknopf lädt nur, was das erste Bild braucht: Code, Skripte aus `data/`, der Himmel und von jeder Karte die kleine Fassung aus `assets/klein/` (höchstens 256 Punkte). Danach holt `src/nachladen.js` den Rest, das Nächste zuerst: volle Karten, feine Kleidung, die langen Tonspuren. Das Dorf steht dadurch überall sofort, ein Kartensprung muss auf nichts warten. Scheitert ein Abruf, folgt ein neuer Versuch nach 2, 4, 8 und bis zu 60 Sekunden, solange bleibt die grobe Fassung.
+
+- **Neue Karte.** Nach `assets/textures/` legen, `node tools/kleine-karten.js` aufrufen, mit `tex()` benutzen. Mehr ist nicht zu tun. Der erste Aufruf holt den Umwandler von npm (rund eine Minute), danach dauert eine Karte 2 bis 20 Sekunden.
+- **Färbung der Kleidung.** Welche Stellen eines Gewands `anziehen()` einfärbt, rechnet `tools/kleine-karten.js` vorab in die Deckkraft von `<kleid>_farbe.ktx2`. Aus den komprimierten Farben gerechnet gäbe es rote Flecken. Wer die Formel im Shader ändert, ändert sie auch in `schreibeMaske()`, löscht `assets/ktx/*_farbe.ktx2` der Kleider und ruft das Werkzeug auf. Es erkennt sonst nur geänderte Bilder. Ein neues Gewand kommt dort in `GEFAERBT` und `UNGESPIEGELT`.
+- **Volle Karten sind komprimiert.** `src/ktx.js` lädt sie als KTX2 aus `assets/ktx/` und lässt sie im Grafikspeicher gepackt: BC7 am Rechner, ETC2 am Handy. Das WebP in `assets/textures/` bleibt die Quelle, dazu der Ersatz für Grafikkarten ohne beides und für die Einzeldatei. Eine komprimierte Karte lässt sich nachträglich nicht spiegeln oder verkleinern, und `t.image` enthält keine Bildpunkte. `flipY=false` geht nur bei Karten, die `UNGESPIEGELT` in `tools/kleine-karten.js` nennt. Belegten Speicher zeigt `jettenburg.kartenspeicher()`.
+- **Neues Netz.** Große Netze nicht nach `data/`, sondern als Datei nach `assets/modelle/`. Ein leeres oder grobes Netz sofort aufstellen, dann `spaeter(()=>abstand,async()=>{const roh=await holeDaten(file('name.bin'));return()=>{/* einsetzen */}})`. Vorbild ist `schnitt()` in `src/schritte.js`. Die Folge von `rand()` darf nicht davon abhängen, wann etwas ankommt.
+- **Tests und Bilder** warten von selbst, bis alles da ist (`jettenburg.nachladen().offen`). `oeffneSpiel({nurStart:true})` wartet nur auf den Startknopf.
+
 ## Daten in `data/`
 
 Die [Werkstatt](../werkstatt/README.md) beschreibt für jede Datei den Erzeuger. Allein aus dem Repo entstehen `dorf.js`, `kataster.js` und `hand.js`, die übrigen brauchen Downloads oder Blender. Der Offline-Export folgt `index.html` und den Importen. **Nie vollständig lesen**: einzelne Dateien sind mehrere Megabyte groß. Für einen Blick genügt `head -c 600 data/dorf.js`. Der Nachbau lässt sich über Git-Objektkennungen vergleichen.
@@ -31,7 +41,7 @@ Die [Werkstatt](../werkstatt/README.md) beschreibt für jede Datei den Erzeuger.
 | `formen.js` | `MODELS` | Gegenstände und Laub von Poly Haven |
 | `pflanzen.js` | `PFLANZEN` | Wiesen- und Beetpflanzen von Poly Haven, je Art mehrere Formen, die letzte ist die leichte fürs Handy |
 | `werkstuecke.js` | `WERKSTUECKE` | Werkstücke aus Blender mit eigenen PBR-Karten `werk_<key>_farbe`, `_normal` und `_orm` ([Bauanleitung](../werkstatt/blender/README.md)) |
-| `schneider.js` · `kleider6.js` | `KLEID` | Körper, Kleidung, Skelette, Bewegungsdaten |
+| `schneider.js` · `kleider6.js` | `KLEID` | Körper und Kleidung für die Ferne, Skelette, Bewegungsdaten. Die feinen Netze liegen in `assets/modelle/kleid_*.bin` |
 | `koepfe.js` · `hand.js` | `MH` · `HAND` | Kopf- und Handgeometrie nach MakeHuman |
 
 ## Regeln des Codes
@@ -113,6 +123,7 @@ Ein Auftrag mit bekannten Gegenständen ist ein neuer Eintrag in `AUFTRAEGE` (`t
 - `danach`: `'weg'` (geerntet) oder `'da'` (abgestellt), Pflicht bei `gegenstand`.
 - `hinweis`: Zeile unter dem Ziel, wenn diese Stufe beginnt.
 - `glocke`: Zahl der Glockenschläge, wenn ein Gespräch zu dieser Stufe führt.
+- `nimmt`, `gibt`: je `{Gegenstand: Anzahl}` aus `DINGE`, beides beim Abschluss der Stufe. `jeStation`: Das gibt es stattdessen an jeder Station einzeln.
 
 ## Ein Gespräch in einem Auftrag ändern
 
@@ -120,7 +131,20 @@ Ein Auftrag mit bekannten Gegenständen ist ein neuer Eintrag in `AUFTRAEGE` (`t
 2. `npm test` prüft Sprecher und Tondatei und vergleicht die Gesprächsregel mit der Vorgabe in `tests/unit/auftragsdaten.test.js`. Eine gewollte Änderung dort mit nachtragen.
 3. `npm run test:e2e` spielt alle Aufträge durch.
 
+## Tasche und Ausrüstung
+
+`src/gegenstaende.js` enthält den Katalog `DINGE`, die Plätze am Körper `PLAETZE`, die Fundstellen `FUNDORTE` und alle Regeln als reine Funktionen auf einer Tasche `{dinge, an, funde}`. `src/inventar.js` hält die Tasche des Spielers und zeichnet das Fenster (Taste I, Knopf `#beutel`). `src/ausruestung.js` zeichnet Hände, Hut, Kerzenlicht und Fundstücke.
+
+- **Aufträge** benutzen `erhalte(id,n)`, `gibAb(id,n)` und `besitzt(id,n)` aus `inventar.js`. Nehmen geht ganz oder gar nicht und liefert, ob es gelang. Keine der drei sichert oder meldet, das macht der Auftrag einmal am Ende seines Schritts. In `AUFTRAEGE` genügen `gibt`, `nimmt` und `jeStation`.
+- **Hände:** `bewegeHaende()` läuft in der Schleife nach der Gesprächskamera. Die Faust ist die feine Hand aus `griffe.js`, `HALTUNG` nennt Lage und Neigung je Gegenstand. Im Gespräch und im Fotomodus sind die Hände verborgen, am Wirtstisch sinken sie ab.
+- **Laden:** Netze (`data/ausruestung.json`), Karten und Bildtafel holt `ladeAusruestung()` erst beim Betreten, nichts davon hält den Startknopf auf. Bis dahin ist `AUSRUESTUNG` `null`, die Tasche zeigt leere Fächer und Fundstücke sind noch nicht da. Scheitert das Laden, versucht es der nächste Klick auf „Weitergehen“ erneut.
+- **Laterne:** Ein weiteres Licht ändert alle Shader. `stelleKerze()` lässt sie zuerst mit `uebersetze()` für das Ziel von `paint()` übersetzen und schaltet das Licht erst danach ein.
+- **Fundstücke** liegen auf Fass, Kiste oder Hackklotz. `fundstellen()` ruft kein `rand()` auf. Der Schlüssel in `FUNDORTE` steht im Spielstand und darf sich nicht ändern.
+- **Neuer Gegenstand:** Anleitung in `werkstatt/blender/README.md`, Abschnitt „Ausrüstung und Habe“.
+
 ## Spielstand
+
+Die Tasche liegt als `progress.tasche` im Eintrag, ohne neue Formatversion. Fehlt sie, leitet `tascheAusStufen()` sie aus der erreichten Stufe ab. Dazu kommt, was die ersten Questreihen in `progress.reihen.dinge` selbst zählten. Unbekannte Gegenstände fallen beim Lesen einzeln weg.
 
 Der Fortschritt liegt im `localStorage` des Browsers unter dem Schlüssel `jettenburg.v1`, als ein JSON-Eintrag:
 

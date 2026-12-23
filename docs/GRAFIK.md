@@ -80,7 +80,8 @@ node tools/schnappschuss.js --referenz ORDNER           # alle Referenzansichten
 ## Budgets
 
 - Bildrate auf einem mittleren Handy und die Zeit bis zum ersten Bild dürfen nicht leiden (Z-5 in [ZIELE.md](ZIELE.md)). Wer sie verschlechtert, nennt die Zahl im Pull Request.
-- Bis zum Startknopf lädt das Spiel höchstens 38 MB (`tests/e2e/ladebudget.test.js`, Stand 23.12.2026: 37,4 MB). Diese Grenze ist hart und sinkt nur, Ziel sind 15 MB. Neue Karten, Modelle und Klänge laden deshalb nach dem Start.
+- Bis zum Startknopf lädt das Spiel höchstens 10 MB (`tests/e2e/ladebudget.test.js`, Stand 23.12.2026: 7,9 MB). Diese Grenze ist hart und sinkt nur. Volle Karten, feine Netze und Klänge laden danach, das Nächste zuerst (`src/nachladen.js`). Zu jeder neuen Karte schreibt `node tools/kleine-karten.js` die kleine Fassung für das erste Bild und die komprimierte für die Grafikkarte.
+- Alle Karten zusammen belegen höchstens 300 MB Grafikspeicher, in der sparsamen Fassung 200 MB, am Handy 150 MB (`tests/e2e/ktx.test.js`, Stand 23.12.2026: 205, 127 und 94 MB).
 - Die Gesamtgröße darf für den Realismus wachsen, bis 150 MB („Auslieferung bleibt im Größenbudget“ in `tests/static/struktur.test.js`). Angehoben wird sie nur mit Begründung.
 - Kirche, Dorfbrunnen und Ochsen haben ein Budget für Dreiecke und Zeichenaufrufe (`tools/referenzansichten.json`, geprüft von `tests/e2e/zeichenlast.test.js`). Wer eines anhebt, begründet es im Pull Request. `?messung=1` zeigt die Werte im Spiel. Die Zahl schwankt mit den Passanten um bis zu ein Fünftel, das Budget ist der gemessene Höchstwert plus 10 %.
 

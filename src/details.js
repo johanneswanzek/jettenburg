@@ -8,6 +8,11 @@ import {FASSADE} from './fassade.js';
 import {oak} from './ort.js';
 const assets={};
 function decode(s,type){const a=atob(s),b=new Uint8Array(a.length);for(let i=0;i<a.length;i++)b[i]=a.charCodeAt(i);return new type(b.buffer)}
+// Holt eine Datei als Bytes. In der Einzeldatei ist die Adresse der Inhalt selbst.
+async function holeDaten(src){
+ if(src.startsWith('data:'))return decode(src.split(',')[1],Uint8Array).buffer;
+ const antwort=await fetch(src);if(!antwort.ok)throw new Error(src+': '+antwort.status);return antwort.arrayBuffer()
+}
 function koerper(v,f){
  let geom=new T.BufferGeometry(),a=decode(v,Int16Array),p=[],n=[],uv=[];
  for(let i=0;i<a.length;i+=8){
@@ -256,4 +261,4 @@ function finishing(){
  });
  setzeWelt.seed(saved)
 }
-export {assets,atmosphere,contactMap,decode,details,finishing,greenery,koerper,kronen,obj,objects,pflanze,werkstueck};
+export {assets,atmosphere,contactMap,decode,details,finishing,greenery,holeDaten,koerper,kronen,obj,objects,pflanze,werkstueck};

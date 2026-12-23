@@ -100,4 +100,4 @@ function mitHaenden(o,t,d){
  }
 }
 
-export {feineHaende,mitHaenden,nahOhneHaende};
+export {feineHaende,fingers,mitHaenden,nahOhneHaende};

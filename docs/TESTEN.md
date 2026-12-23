@@ -51,6 +51,8 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Tuch am Brotstand | `tests/e2e/markttuch.test.js` | Der Saum weht, die Bindungen halten, reduzierte Bewegung und Pause beruhigen ihn |
 | Importe | `tests/unit/importe.test.js` | `tools/importe.js` zieht fehlende Importe nach und meldet Tippfehler, Überflüssiges und Zuweisungen an fremde Namen |
 | Shader | `tests/e2e/shader.test.js` | Jeder Eingriff in einen Shader von three.js trifft, alle Shader übersetzen, in voller und sparsamer Fassung |
+| Komprimierte Karten | `tests/unit/ktx.test.js`, `tests/e2e/ktx.test.js`, `tests/e2e/kleiderfarben.test.js`, `tests/static/kleine-karten.test.js` | Wahl des Formats, Grenze für den Grafikspeicher, Ersatz durch WebP, keine Farbflecken auf der Kleidung, jede Karte liegt aktuell und mit allen Stufen vor |
+| Nachladen | `tests/unit/nachladen.test.js`, `tests/e2e/nachladen.test.js`, `tests/static/kleine-karten.test.js` | Reihenfolge nach Entfernung, neuer Versuch nach Netzausfall, jede Karte hat eine aktuelle kleine Fassung |
 | Menge vor dem Start | `tests/e2e/ladebudget.test.js` | Harte Grenze für alle Dateien, die bis zum Startknopf laden, in voller und sparsamer Fassung |
 | Erreichbarkeit | `tests/e2e/erreichbar.test.js` | Jedes Ziel und jede Figur ist zu Fuß erreichbar, niemand steht in einem Hindernis |
 | Zeigersperre | `tests/e2e/zeigersperre.test.js` | Mit echter Zeigersperre: Ihr Verlust pausiert, „Weitergehen“ sperrt neu, selbst pausieren gibt sie frei |
@@ -68,6 +70,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Questreihen | `tests/e2e/reihen.test.js`, `tests/e2e/reihen-wege.test.js`, `tests/e2e/reihen-glocke.test.js`, `tests/e2e/burg-und-besuch.test.js` | Aufträge laufen gleichzeitig, Wege und Ausgänge der Reihen, Neuladen, Antworten mit Tasten, abgebrochenes Gespräch, Auftragsbuch |
 | Feierabend | `tests/e2e/feierabend.test.js`, `tests/e2e/feierabend-reihen.test.js` | Der Abend kommt beim Platznehmen, wartet auf laufende Aufträge der Reihen und bleibt nach dem Neuladen |
 | Platz am Wirtstisch | `tests/e2e/wirtstisch.test.js` | Erst nach dem letzten Ausschank, hinsetzen, umsehen, aufstehen, Abbruch, Kartensprung, Neuladen, reduzierte Bewegung |
+| Tasche und Ausrüstung | `tests/unit/gegenstaende.test.js`, `tests/e2e/tasche.test.js` | Regeln fürs Tragen und Anlegen, Bild und Netz je Gegenstand, Fundstücke aufheben, Waffe und Laterne in der Hand, Essen, Neuladen, alte Spielstände, Bedienung per Tipp |
 | Ballspiel am Dorfbrunnen | `tests/e2e/ballspiel.test.js` | Pass zu beiden Kindern, Doppeldruck, liegen lassen, weggehen, im Weg stehen, Vorrang des Auftragsziels, Kartensprung, kein Sprung und kein Schweben in jedem Bild |
 | Speichern und Fortsetzen | `tests/e2e/spielstand.test.js` | Beschädigter Eintrag, Schreiben bei Stufenwechsel und in Abständen, Fortsetzen nach dem Neuladen, zweiter Tab, Neuladen mitten im Gespräch, „Neu beginnen“ vom Titelbild und aus der Pause, voller und gesperrter Speicher |
 | Die Maus am Rathaus | `tests/e2e/maus.test.js` | Angebot nur an der richtigen Stelle, Fund im Auftragsbuch und im Speicher, Neuladen, „Neu beginnen“ |

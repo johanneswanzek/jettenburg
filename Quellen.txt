@@ -85,6 +85,9 @@ Die Dialoge wurden lokal nachbearbeitet, um den Nachhall zu reduzieren.
 „Am Brunnen“, alternative Instrumentalmusik mit ElevenLabs Music v2.5. Drei Varianten für das Spiel zu einem Stück von drei Minuten zusammengefügt. Auswahl und Schnitt lokal. Sprecher- und Musikkennungen im Arbeitsordner Werkstatt/Ton.
 https://elevenlabs.io/
 
+„Ruf von den Härten“, „Markttag“, „Über die Felder“, „Sankt Ulrich“, „Im Ochsen“, „Am Hollbach“, „Auf der Burgstelle“, „Morgen auf den Härten“, „Feierabend“, „Unter Sternen“: ein eigenes Thema für Jettenburg in D dorisch, groß gesetzt und in neun Fassungen je Ort und Tageszeit, komponiert und gesetzt in werkstatt/klang/musik.py. Modellierte Laute sowie Streicher, Harfe, Flöte, Horn, Trompete, Posaune, Tuba, Orgel, Pauken und Schlagwerk aus Versilian Studios Chamber Orchestra 2 Community Edition, CC0
+https://github.com/sgossner/VSCO-2-CE
+
 „Auf den Härten“, für Jettenburg komponierte Instrumentalschleife mit modellierter Laute sowie Flöten- und Streicheraufnahmen aus Versilian Studios Chamber Orchestra 2 Community Edition, CC0
 https://github.com/sgossner/VSCO-2-CE
 
@@ -99,6 +102,7 @@ Amboss: bearbeitete Aufnahme Anvil_Hit1 aus Versilian Studios Chamber Orchestra 
 Gemurmel im Ochsen: die vorhandenen Dialogzeilen dieses Spiels, übereinandergelegt, verstimmt und gedämpft.
 
 Laufbrunnen in der Brunnenstraße und Ziegeldach des Marktbrunnens, eigene Modelle mit eigenen Texturen für Jettenburg. Geometrie und Karten erzeugt werkstatt/blender mit Blender 5.3 (GPL, nur Werkzeug, kein Bestandteil des Spiels).
+Ausrüstung, Kleidung und Habe der Tasche samt Bildtafel (ausruestung_farbe.webp, ausruestung_normal.webp, ausruestung_orm.webp, ausruestung_tafel.webp, data/ausruestung.json), eigene Entwürfe für Jettenburg ohne externe Vorlage. Netze, Karten und Bilder erzeugt werkstatt/blender/ausruestung.py mit Blender 5.3.
 Schachtring des Dorfbrunnens am Markt, eigener Entwurf ohne externe Vorlage und ohne Nachweis der historischen Ausführung. Geometrie und Karten (werk_dorfbrunnen_*.webp) erzeugt das Skript werkstatt/blender/modelle/dorfbrunnen.py mit derselben Werkstatt.
 Markttisch an Ständen und Bänken, eigener Entwurf ohne externe Vorlage. Geometrie und Karten (werk_markttisch_*.webp) erzeugt werkstatt/blender/modelle/markttisch.py mit derselben Werkstatt.
 Dachziegel (ziegel.webp, ziegel_n.webp, ziegel_arm.webp), eigene gerechnete Textur ohne externe Vorlage, erzeugt von werkstatt/texturen/dachziegel.py.
@@ -116,6 +120,8 @@ Vier Kinderrollen und sechs Begrüßungen für die Passanten wurden mit ElevenLa
 Reifen für das Fass (docs/auftraege/05-reifen-fuer-das-fass.md)
 Eigener Entwurf von ChatGPT nach Paket #12. Tonbelege aus data/dorf.js (D.lines).
 
+Kleine Karten in assets/klein/ und komprimierte in assets/ktx/: aus assets/textures/ berechnet (tools/kleine-karten.js), gleiche Herkunft und Lizenz. Umwandler: ktx2-encoder 0.6.0 (MIT) mit Basis Universal, nicht im Repo.
+Leser der komprimierten Karten in vendor/basis/: Basis Universal, Binomial LLC, Apache-2.0 (vendor/basis/LIZENZ.txt), aus dem npm-Paket three 0.188.0. Netze in assets/modelle/kleid_*.bin: Grab3D (CC0), siehe werkstatt/kleidung/README.md.
 Vorschaubild assets/vorschau/jettenburg.jpg: eigener Schnappschuss aus dem Spiel (tools/schnappschuss.js), gleiche Herkunft wie die Spielinhalte.
 
 Questreihe „Das leichte Pfund“ (src/reihen.js, assets/audio/r-*.mp3)

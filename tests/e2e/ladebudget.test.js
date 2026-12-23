@@ -7,16 +7,19 @@ const path = require('node:path');
 const { oeffneSpiel } = require('./harness.js');
 
 const wurzel = path.resolve(__dirname, '../..'), MB = 1024 * 1024;
-// Stand vom 23.12.2026: 37,4 MB. Die Grenze sinkt mit jedem Paket, das Laden hinter den Start verlegt (#343, #344), Ziel sind 15 MB.
-// Angehoben wird sie nicht: Neue Inhalte laden nach dem Start, wie die Stimmen (`hole()` in src/spiel.js).
-const GRENZE_MB = 38;
+// Stand vom 23.12.2026: 7,9 MB. Angehoben wird die Grenze nicht: Neue Inhalte laden nach dem Start, mit `spaeter()` aus src/nachladen.js.
+const GRENZE_MB = 10;
 
 for (const [fassung, kerne] of [['sparsame', 4], ['volle', 8]]) test(fassung + ' Fassung: Bis zum Startknopf bleibt die geladene Menge unter ' + GRENZE_MB + ' MB', async () => {
-  const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne });
+  const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne, nurStart: true });
   try {
     // Dateien wie im Repo gezählt, jede einmal. Was gepackt übertragen wird, ist kleiner.
     const groessen = new Map();
+    // Was der Browser vor der Marke angefragt hat, die das Spiel beim Freigeben des Knopfs setzt. Danach beginnt sofort das Nachladen.
+    const vorher = new Set(await spiel.page.evaluate(() => performance.getEntriesByType('resource').filter(e => e.startTime < performance.getEntriesByName('startknopf')[0].startTime).map(e => decodeURIComponent(new URL(e.name).pathname))));
+    vorher.add('/');
     for (const { pfad, status } of [...spiel.protokoll.antworten]) {
+      if (!vorher.has(pfad)) continue;
       const datei = path.join(wurzel, pfad.endsWith('/') ? pfad + 'index.html' : pfad);
       if (status < 400 && fs.existsSync(datei)) groessen.set(pfad, fs.statSync(datei).size);
     }

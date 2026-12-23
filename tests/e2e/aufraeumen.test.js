@@ -94,7 +94,7 @@ test('ohne Bild kommt kein Zeichenaufruf an, das Auslesen wirft, maleWieder stel
     const rufe = [];
     globalThis.WebGL2RenderingContext = class {};
     globalThis.Element = class {};
-    globalThis.window = {};
+    globalThis.window = { requestAnimationFrame() {} };
     for (const art of arten) WebGL2RenderingContext.prototype[art] = () => { rufe.push(art); };
     const { oeffnen, skripte } = attrappen();
     await oeffnen({}, wie);
