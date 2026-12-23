@@ -284,10 +284,10 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
  function hennenfrei(o,x,z){
   return !intersects(x,z,o.r)&&!o.schar.some(q=>q!==o&&dist(x-q.x,z-q.z)<Math.min(.42,closeTo(o,q)))
  }
- // Ein Platz, an den ein Huhn fliehen darf: nicht zu weit vom Hof, frei, mit etwas Luft vor dem Schnabel und nicht dicht am Spieler vorbei.
+ // Ein Platz, an den ein Huhn fliehen darf: nicht zu weit vom Hof, frei, mit etwas Luft vor dem Schnabel und nicht dicht am Spieler vorbei. Über die eigene Schar flattert es hinweg, sonst hält ein zweites Huhn die Flucht auf.
  function fluchtfrei(o,x,z,u,v){
   const weit=dist(x-o.hof.x,z-o.hof.z);
-  return !(weit>FLUCHTGRENZE&&weit>closeTo(o,o.hof))&&hennenfrei(o,x,z)&&!intersects(x+.3*u,z+.3*v,o.r)&&
+  return !(weit>FLUCHTGRENZE&&weit>closeTo(o,o.hof))&&!intersects(x,z,o.r)&&!intersects(x+.3*u,z+.3*v,o.r)&&
    dist(x-player.x,z-player.z)>=Math.min(.5,closeTo(o,player))
  }
  // Die gerade Strecke, an deren Ende der Spieler am weitesten weg ist. s ist der nächste Schritt, er muss selbst frei sein. Bringt keine Strecke etwas, bleibt das Huhn stehen (null).
