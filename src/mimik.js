@@ -60,6 +60,25 @@ const koepfe=(()=>{
   const g=netz(f);
   g.setAttribute('mundweg',ecken(f.mimik[MIM.auf].weg));g.setAttribute('lidweg',ecken(f.mimik[MIM.lid].weg));return g
  }
+ // Grober Kopf für die Ferne: Ecken je Würfel von 18 mm fallen zusammen, die gemalte Haut bleibt.
+ function fern(nah){
+  const a=nah.attributes.position,wuerfel=new Map(),idx=[];
+  const vertreter=i=>{
+   const k=[a.getX(i),a.getY(i),a.getZ(i)].map(w=>Math.round(w/.018)).join();
+   if(!wuerfel.has(k))wuerfel.set(k,i);return wuerfel.get(k)
+  };
+  for(let j=0;j<MH.hautdreiecke*3;j+=3){
+   const e=[0,1,2].map(q=>vertreter(dreieck[j+q]));
+   if(e[0]!==e[1]&&e[1]!==e[2]&&e[2]!==e[0])idx.push(...e)
+  }
+  // Nur die benutzten Ecken, der Rest der Liste kostete Speicher und Rechenzeit.
+  const alt=[...new Set(idx)],neu=new Map(alt.map((e,i)=>[e,i])),g=new T.BufferGeometry();
+  for(const key of ['position','normal','uv']){
+   const q=nah.attributes[key],k=q.itemSize,aus=new Float32Array(alt.length*k);
+   alt.forEach((e,i)=>{for(let m=0;m<k;m++)aus[i*k+m]=q.array[e*k+m]});g.setAttribute(key,new T.BufferAttribute(aus,k))
+  }
+  g.setIndex(idx.map(e=>neu.get(e)));return g
+ }
  // Vordere Hälfte beider Augäpfel. Die Normale der Kugel ist zugleich die Richtung ab der Augenmitte.
  function augen(f){
   const [x,y,z,r]=f.auge,pos=[],nor=[],idx=[],rund=small?20:32,ringe=small?8:14;
@@ -76,7 +95,7 @@ const koepfe=(()=>{
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setIndex(idx);return g
  }
- return {form,gesicht,statist,augen}
+ return {form,gesicht,statist,fern,augen}
 })();
 // Haut mit gemalter Farbe, Falten, Rauheit und Verdeckung. Die Poren liegen als kleine Kachel darüber.
 const poren=(()=>{

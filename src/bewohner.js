@@ -26,9 +26,10 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
    const haut=koepfe.statist(form),augen=koepfe.augen(form),fein=gesichtshaar(form,stil,form.mimik);
    haut.userData.stoff=()=>sprechend(hautstoff(name));augen.userData.stoff=()=>augenstoff({});
    fein.setAttribute('mundweg',fein.morphAttributes.position[MIM.auf]);fein.setAttribute('lidweg',fein.morphAttributes.position[MIM.lid]);
+   const ferne=koepfe.fern(haut);ferne.userData.stoff=()=>new T.MeshStandardMaterial({map:tex('kopf_'+name+'_farbe'),roughness:.7});
    fein.morphAttributes={};fein.userData.stoff=()=>sprechend(haarstoff(true));
    const band=stirnband(form,.056,.066,.012);band.userData.fabric=2;
-   satz={grund,band,haut,augen,fein,iris:IRIS[name],ton:C().setRGB(...stil.farbe).multiplyScalar(1.25).getHex()}
+   satz={grund,band,ferne,haut,augen,fein,iris:IRIS[name],ton:C().setRGB(...stil.farbe).multiplyScalar(1.25).getHex()}
   }
   const haar=frisur(form,stil);haar.userData.stoff=()=>haarstoff();
   saetze.set(schluessel,satz={...satz,haar});return satz
@@ -55,7 +56,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
  }
  function person(o,i){
   const dress=i%2===0,coat=palette[i%palette.length],hood=palette[(i+2)%palette.length],wide=1;
-  const skin=[0xc88463,0xd39872,0xb67555][i%3],pack=!o.child&&(i%6===1||i%6===4);
+  const pack=!o.child&&(i%6===1||i%6===4);
   const b=o.body=joint(o.root,0,.88),h=o.head=joint(b,0,.739,.018);
   const piece=(...args)=>shape(o,...args);
   const hooded=dress&&!o.child&&i%8!==2,hat=!dress&&!o.child&&i%8!==5||o.child&&!dress&&i===3;
@@ -64,8 +65,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
   o.eye=piece(h,k.augen,[k.iris,0x6f4a30,0x6f8a98,k.iris][i%4],0,0,0,1,1,1,1);
   const haarton=[0xffffff,0xe6d2c4,0xfff1da,0xd8ccc4][(i>>2)%4];
   piece(h,k.haar,haarton,0,0,0,1,1,1,1);piece(h,k.fein,haarton,0,0,0,1,1,1,1);
-  piece(h,ball,skin,0,-.01,0,.086,.117,.086,2);
-  piece(h,tube,skin,0,-.115,-.024,.049,.112,.046);
+  piece(h,k.ferne,0xffffff,0,0,0,1,1,1,2);
   piece(h,ball,k.ton,0,.029,-.021,.091,.102,.093,2);
   if(dress&&!hooded)piece(h,k.band,hood,0,0,0,1,1,1,1);
   if(hooded){
