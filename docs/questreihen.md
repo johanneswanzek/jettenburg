@@ -38,3 +38,17 @@ Alle kaufen beim Händler Veltin Kremer, und allen fehlt etwas. Im Boden seines 
 Die ersten beiden laufen nebeneinander, der dritte öffnet sich nach „Zu wenig im Sack“.
 
 **Glaubwürdigkeit.** Herzog Ulrich ließ 1514 die Gewichte verkleinern, um eine Steuer einzutreiben. Bauern im Remstal warfen sie am 2. Mai zur Probe ins Wasser, daraus wurde der Aufstand des Armen Konrad. Darauf spielt Apollonia an. Veltin, sein hohler Stein und die Prüfung im Brunnen sind erfunden.
+
+## Reihe 2: Die stumme Glocke
+
+Der Riemen am Klöppel fehlt, die Mittagsglocke bleibt stumm. Lene hat ihn für Abfall gehalten und beim Schäfer gegen Wolle getauscht, liegen lassen hat ihn der Mesner selbst.
+
+| Auftrag | Auftraggeber | Freiheit | Folge |
+|---|---|---|---|
+| Der fehlende Riemen | Konrad Sauter | Zwei von drei Spuren, Lene ermutigen oder decken, Leder von Veit oder Veltin | Die Glocke läutet wieder. Konrad und Lene reden je nach Wahl anders |
+| Besuch aus Mähringen | Pfarrer Jodok Haug | Vier Besorgungen in freier Folge, Wachs oder Talg, drei Antworten auf die Frage nach der Glocke | Strauß und Lichter an der Kirchentür. Lene, Konrad oder die Krähe müssen es ausbaden |
+| Unterm Burghügel | Veit Zimmermann | Balken am Klang erkennen, den glatten oder den mit dem Zeichen des Großvaters holen | Der gewählte Balken liegt am Turm, der andere bleibt auf der Burg |
+
+Nach dem ersten Auftrag laufen die beiden anderen nebeneinander. Hat Veltin aus Reihe 1 seinen Ruf verloren, verkauft er weder Leder noch Kerzen, der zweite Weg bleibt offen.
+
+**Glaubwürdigkeit.** Jettenburg war Filial der Pfarrei Mähringen, die Kapelle ist St. Ulrich und St. Pankratius geweiht und schon 1324 erwähnt. Mitten im Dorf stand auf einem Hügelchen eine Burg, von der man im 19. Jahrhundert noch Mauern sah (Beschreibung des Oberamts Tübingen). Der Pfarrer, der Balken und das Zeichen sind erfunden.

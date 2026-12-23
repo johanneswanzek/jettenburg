@@ -115,3 +115,8 @@ Questreihe „Das leichte Pfund“ (src/reihen.js, assets/audio/r-*.mp3)
 Eigene Texte. 44 Zeilen mit ElevenLabs v4 (Starter-Tarif) erzeugt, lokal geschnitten und auf gleiche Lautheit gebracht. Stimmen: Agnes Hannah, Jakob Jones, Konrad Hobbs, Elsbeth Sabine, Lene Lotte, Apollonia Renz Klara, Veltin Kremer Rupert.
 Geschichtlicher Hintergrund: Wasserprobe und Armer Konrad 1514, https://en.wikipedia.org/wiki/Poor_Conrad
 Veltins Stand, Weiden und Gewichtssteine: eigene Geometrie mit vorhandenen Texturen.
+
+Questreihe „Die stumme Glocke“ (src/reihen.js, assets/audio/r-riemen-*, r-besuch-*, r-burg-* und zugehörige r-plausch-*)
+Eigene Texte. 46 Zeilen mit ElevenLabs v4 (Starter-Tarif) erzeugt, bearbeitet wie bei „Das leichte Pfund“. Neue Stimmen: Veit Marek (wie bisher), Pfarrer Jodok Haug Waldfried.
+Geschichtlicher Hintergrund: Filial von Mähringen, Kapelle St. Ulrich, Burg auf dem Hügelchen, https://de.wikisource.org/wiki/Beschreibung_des_Oberamts_T%C3%BCbingen/Kapitel_B_13
+Balken, Kräuterstrauß und Lichter: eigene Geometrie mit vorhandenen Texturen.

@@ -131,7 +131,7 @@ function anziehen(o,id,man,extra){
  const ink=C(o.stoff??pigment[extra?(id*3+2)%8:id]);
  const mat=new T.MeshStandardMaterial({map,normalMap,roughnessMap,roughness:.98,side:T.DoubleSide});
  mat.normalScale.set(.82,-.82);
- mat.customProgramCacheKey=()=> 'flachs'+typ;
+ mat.customProgramCacheKey=()=> 'flachs'+typ+(o.stoff===undefined?'':'talar');
  mat.onBeforeCompile=s=>{
   s.uniforms.thread={value:ink};
   s.vertexShader='varying vec3 cut;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncut=position;');
@@ -143,6 +143,8 @@ function anziehen(o,id,man,extra){
   dye*=${man?'smoothstep(.455,.56,cut.y)':'smoothstep(.26,.35,cut.y)'};
   ${typ==='leinen'?'c*=mix(vec3(.50,.33,.21),vec3(1.),smoothstep(.20,.26,cut.y));dye=.69*smoothstep(.94,1.18,cut.y)*(1.-smoothstep(.15,.20,abs(cut.x)));':typ==='kaufmann'?'dye=max(dye,.79*(1.-smoothstep(.88,.94,cut.y)));c*=vec3(.72,.67,.58);':typ==='wirt'?'dye=max(dye,.74*smoothstep(.46,.69,cut.y)*(1.-smoothstep(.18,.28,abs(cut.x))));c=mix(c,vec3(lum),.37);':''}
   ${['wirt','leinen','kaufmann'].includes(typ)?'float hand=smoothstep(.31,.38,abs(cut.x))*(1.-smoothstep(.88,.96,cut.y));c=mix(c,vec3(.75,.38,.225)*(.53+lum),hand*.95);dye*=1.-hand;':''}
+  // Ein eigener Stoff färbt das ganze Gewand gleichmäßig ein, nur die Hände nicht.
+  ${o.stoff===undefined?'':'dye=1.-smoothstep(.31,.38,abs(cut.x))*(1.-smoothstep(.88,.96,cut.y));lum=mix(lum,.09+.25*lum,dye);'}
   vec3 panel=mix(vec3(lum),c,.86);
   ${man?'':'panel=mix(panel,vec3(.058,.041,.028)+lum*.31,.89*smoothstep(.22,.27,cut.y)*(1.-smoothstep(.065,.098,length(vec2(abs(cut.x)-.115,cut.z+.041))))*(1.-smoothstep(.33,.38,cut.y)));'}
   // Helle Bahnen nehmen die Farbe nur begrenzt an, sonst leuchten sie.

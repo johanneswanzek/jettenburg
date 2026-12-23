@@ -137,22 +137,26 @@ function balken(site,art){
  site.root.add(g);g.position.y=dick/2-.035;g.rotation.y=site.ziel.dreh||0;
  // Mit dem Beil behauen: Kanten gebrochen, Flächen leicht wellig. Die Maserung läuft der Länge nach.
  for(let i=0;i<p.count;i++){
-  const x=p.getX(i),y=p.getY(i),z=p.getZ(i),ecke=abs(y)>.12&&abs(z)>.12?.9:1,welle=1+.035*sin(x*9+y*20+rand)+.02*sin(x*23+z*31);
-  p.setXYZ(i,x+(abs(x)>1?.02*sin(y*30+z*22+rand):0),y*ecke*welle,z*ecke*welle);
-  uv.setXY(i,abs(x)>1.049&&abs(y)<.13&&abs(z)<.13?z*2:x*.9,(y+z)*2)
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i),ecke=Math.abs(y)>.12&&Math.abs(z)>.12?.9:1,welle=1+.035*sin(x*9+y*20+rand)+.02*sin(x*23+z*31);
+  p.setXYZ(i,x+(Math.abs(x)>1?.02*sin(y*30+z*22+rand):0),y*ecke*welle,z*ecke*welle);
+  uv.setXY(i,Math.abs(x)>1.049&&Math.abs(y)<.13&&Math.abs(z)<.13?z*2:x*.9,(y+z)*2)
  }
  form.computeVertexNormals();
  balkenholz??=new T.MeshStandardMaterial({map:tex('ph_rough_wood'),normalMap:tex('ph_rough_wood_n',true),roughness:.93});
  const holz=balkenholz.clone();holz.color.set({glatt:0xd9c2a0,zeichen:0xc4b08f,morsch:0x8a7f6c}[art]);
  const stamm=new T.Mesh(form,holz);stamm.castShadow=stamm.receiveShadow=true;g.add(stamm);
- const klein=new T.SphereGeometry(1,8,6),brett=new T.BoxGeometry(1,1,1),dunkel=stoffFarbe(0x1d1610),moos=stoffFarbe(0x51602c),schwamm=stoffFarbe(0xb59b72);
+ const klein=new T.SphereGeometry(1,8,6),brett=new T.BoxGeometry(1,1,1),dunkel=stoffFarbe(0x1d1610),moos=stoffFarbe(0x3d4722),schwamm=stoffFarbe(0xb59b72);
  if(art==='zeichen'){
   // Stiel, Blatt und drei Kerben, fingertief eingeschnitten und nachgedunkelt.
   const schnitt=(x,y,w,h,dreh=0)=>{const m=piece(g,brett,dunkel,x,y,.127,w,h,.012);m.rotation.z=dreh};
   schnitt(.05,-.005,.24,.014,.12);schnitt(.135,.045,.014,.085,.12);schnitt(.165,.075,.075,.013,-.32);schnitt(.17,.02,.075,.013,.55);schnitt(.2,.05,.013,.075,.12);
   for(const k of [0,1,2])schnitt(-.2+.045*k,0,.013,.09,.06)
  }
- if(art!=='glatt')for(let k=0;k<16;k++)piece(g,klein,moos,-.95+.123*k+.03*sin(k*7),.122+.006*sin(k*3),.09*sin(k*2.7),.05+.03*sin(k*5)**2,.012,.035+.02*cos(k*4)**2);
+ if(art!=='glatt')for(let k=0;k<90;k++){
+  // Drei Polster aus vielen kleinen Kissen, zum Rand hin lichter.
+  const a=k*2.4,r=Math.sqrt((k%30+1)/30),x=[-.72,.02,.68][k/30|0]+.3*r*sin(a),z=clamp(.12*r*cos(a)+.02,-.115,.118);
+  piece(g,klein,moos,x,.119+.004*sin(k*3),z,.02+.022*(1-r)+.008*sin(k*5),.009+.008*(1-r),.017+.016*(1-r))
+ }
  if(art==='morsch'){
   for(let k=0;k<9;k++)piece(g,klein,dunkel,-.8+.19*k,.04*sin(k*4),.122,.03+.02*sin(k*3)**2,.018+.012*cos(k*5)**2,.012);
   for(let k=0;k<5;k++)piece(g,klein,schwamm,.35+.09*k,-.03+.05*(k%2),.135,.05,.014,.04)
@@ -167,7 +171,7 @@ const REQUISITEN={
  balkenMorsch:site=>balken(site,'morsch'),
  // Fettfleck und Flusen blauer Wolle auf der Kirchenstufe.
  fussel(site){
-  const g=site.prop=new T.Group(),rund=new T.SphereGeometry(1,10,6),faden=new T.TorusGeometry(.03,.0035,4,12,4.4);site.root.add(g);g.position.y=.225;
+  const g=site.prop=new T.Group(),rund=new T.SphereGeometry(1,10,6),faden=new T.TorusGeometry(.03,.0035,4,12,4.4);site.root.add(g);g.position.y=.304;
   piece(g,rund,new T.MeshStandardMaterial({color:0x4d3c26,roughness:.28,transparent:true,opacity:.75}),.1,-.004,0,.14,.007,.09);
   for(let k=0;k<7;k++){const m=piece(g,faden,stoffFarbe([0x2f4a78,0x3c5a8c][k%2]),-.16+.05*k,.008,.07*sin(k*2.3),1,1,1);m.rotation.set(pi/2+.3*sin(k),.2*k,k*1.7)}
  },
@@ -180,8 +184,8 @@ const REQUISITEN={
   for(let k=0;k<9;k++)piece(g,rund,stoffFarbe(0x7464a0),.12*sin(k*2.4),1.42+.03*(k%4),-.25+.04*cos(k*2.4),.012,.022,.012);
   piece(g,stab,stoffFarbe(0xb59a5e),0,1.7,-.3,.035,.03,.035);
   for(const i of [-1,1]){
-   piece(g,stab,stoffFarbe(0x3b342e),i*.8,.232,.12,.07,.016,.07);piece(g,stab,stoffFarbe(0xe6d9b4),i*.8,.35,.12,.021,.22,.021);
-   piece(g,rund,new T.MeshBasicMaterial({color:0xffc765,toneMapped:false}),i*.8,.485,.12,.009,.026,.009).castShadow=false
+   piece(g,stab,stoffFarbe(0x3b342e),i*.8,.305,.12,.07,.016,.07);piece(g,stab,stoffFarbe(0xe6d9b4),i*.8,.42,.12,.021,.22,.021);
+   piece(g,rund,new T.MeshBasicMaterial({color:0xffc765,toneMapped:false}),i*.8,.555,.12,.009,.026,.009).castShadow=false
   }
  },
  weideGlatt:site=>weide(site,0x8f9440,0x6f8a3c),
