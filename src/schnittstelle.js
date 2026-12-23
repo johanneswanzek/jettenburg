@@ -86,6 +86,8 @@ window.jettenburg={
   },
   // Ob das Spiel die sparsame Fassung gebaut hat, ob die Zeichenfläche Kanten glättet, und die Größe der Schattenkarte.
   fassung:()=>({sparsam:small,kantenglaettung:renderer.getContext().getContextAttributes().antialias,schattenkarte:sun.shadow.mapSize.x}),
+  // Zahl der Firstziegel auf den Häusern am Markt und der Stellen, die ohne Haus darunter frei blieben.
+  firstziegel:()=>({...firste}),
   // Schaltet den Fotomodus.
   foto:an=>photograph(an),
   // Ob Person `i` das Gegenüber ist.
@@ -160,7 +162,6 @@ window.jettenburg={
       staubGlimmt:'sonneRichtung' in renderer.properties.get(scene.children.find(o=>o.isPoints).material).currentProgram.getUniforms().map,kraft:strahlenKraft.value}},
   // Zahl der bewegten Tücher, Dreiecke, die zwei Bindepunkte und die Mitte des Saums.
   // Gelesen aus dem gezeichneten Netz: die beiden Bindepunkte am Saum und die Mitte des Saums in Weltmetern.
-  firstziegel:()=>({...firste}),
   markttuch:()=>{const tuecher=scene.children.filter(m=>m.geometry?.userData.markttuch);if(!tuecher.length)return null;
     const {geometry:g,matrixWorld}=tuecher[0],{spalten,zeilen}=g.userData.markttuch,x=g.attributes.position;
     const saum=quer=>{let k=(zeilen-1)*spalten;for(let i=k;i<x.count;i++)if(Math.abs(x.getX(i)-quer)<Math.abs(x.getX(k)-quer))k=i;return V(0,0,0).fromBufferAttribute(x,k).applyMatrix4(matrixWorld).toArray()};
