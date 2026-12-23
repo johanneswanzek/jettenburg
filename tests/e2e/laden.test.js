@@ -138,6 +138,7 @@ test('Lauf- und Marktbrunnen: je ein aufrechtes Stück in einem Zeichenaufruf', 
 // Am Ende dieser Datei gerieten gleichzeitige Pull Requests in Konflikt.
 for (const datei of fs.readdirSync(path.join(__dirname, 'laden')).sort()) {
   const { name, pruefe } = require(path.join(__dirname, 'laden', datei));
+  assert.ok(name && pruefe, 'tests/e2e/laden/' + datei + ' braucht name und pruefe');
   test(name, async () => {
     await pruefe(spiel);
     assert.deepEqual(spiel.protokoll.fehler, []);

@@ -94,8 +94,12 @@ async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = fals
       const ordner = process.env.JETTENBURG_BILDER;
       if (ordner) try {
         fs.mkdirSync(ordner, { recursive: true });
-        // Das erste Bild kann noch vor der Schleife des Spiels liegen, nach dem zweiten ist sicher gemalt.
-        if (ohneBild) await page.evaluate(() => new Promise(fertig => { maleWieder(); requestAnimationFrame(() => requestAnimationFrame(fertig)); }));
+        // In der Pause malt das Spiel nur auf Anlass, ein `resize` ist einer. Das Umgebungslicht entsteht beim Laden und fehlt diesem Bild: Schatten sind zu dunkel.
+        // Hängt die Seite, wird das Warten abgebrochen, damit der Test nicht bis zum Zeitlimit stehen bleibt.
+        if (ohneBild) await Promise.race([
+          page.evaluate(() => new Promise(fertig => { maleWieder(); dispatchEvent(new Event('resize')); requestAnimationFrame(() => requestAnimationFrame(fertig)); })).catch(() => {}),
+          new Promise(fertig => setTimeout(fertig, 30000).unref())
+        ]);
         await page.screenshot({ path: ordner + '/' + Date.now() + '.png' });
       } catch { /* Bild ist nur Beigabe */ }
       try { await browser.close(); } finally { await web.stop(); }
