@@ -45,7 +45,9 @@ test('Dorf lässt sich betreten und die Schleife läuft', async () => {
   assert.equal(z.stage, 0);
   assert.match(z.aufgabe, /Agnes/, 'erstes Ziel nennt Agnes');
   assert.equal(await page.evaluate(() => jettenburg.personen().length), 6);
-  assert.ok(await page.evaluate(() => jettenburg.statistik()), 'Statisten sind angelegt');
+  const { huehner, passanten, kinder } = await page.evaluate(() => jettenburg.statistik());
+  assert.deepEqual({ huehner, kinder }, { huehner: 7, kinder: 4 });
+  assert.ok(passanten >= 20, 'nur ' + passanten + ' Passanten');
 });
 
 test('Stimmen laden erst bei Bedarf', async () => {
