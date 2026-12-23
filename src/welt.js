@@ -324,7 +324,14 @@ function market(){
  // Drei Wagen. Ihre Form kommt aus dinge.js, der Platz bleibt hier, damit Bäume und Beete ihn weiter meiden.
  for(let [x,z,a] of [[-37,-5,1.1],[-50,-24,0],[2,11,1.7]]){
   here(x,H(x,z),z,a,()=>block(0,0,1.84,2.76));wagenplaetze.push(obstacles.at(-1));
-  for(let k=0;k<14;k++)rand()   // so viele Zahlen zog die frühere Ladung aus Stämmen
+  for(let k=0;k<7;k++)rand()   // so viele Zahlen zog die frühere Ladung aus Stämmen
+ }
+ for(let [x,z,a,len] of [[-52,-5.7,.1,9],[-46,-40,.39,10],[-76,-22,1.16,12],[-47,25,.23,8],[-34.8,38,1.42,8]]){
+  here(x,H(x,z),z,a,()=>{
+   block(0,0,len,.16);
+   for(let i=0;i<=len;i++)box(wood,0x987344,i-len/2,.48,0,.128,range(1.15,1.46),.13,0,0,range(-.07,.07));
+   for(let i of [.37,.86])box(wood,0xb18a61,0,i,.061,len+.34,.127,.097)
+  })
  }
 }
 // Die frühere, gemalte Laubkarte verbrauchte 14691 Zufallszahlen. Die Folge läuft gleich weit, sonst verschiebt sich das ganze Dorf.

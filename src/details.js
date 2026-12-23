@@ -104,7 +104,7 @@ function details(){
     obj('licht',i*1.52,1.8,1.16,.55,.3);obj('kiste',i*1.44,.012,1.06,.36,range(-.3,.3));block(i*1.44,1.06,.81,.41)
    }
    obj('krug',1.49,.38,1.05,.34);obj('korb',-1.41,.38,1.14,.186,.32);
-   for(let k=0;k<12*5;k++)rand()   // früher lagen Früchte aus Kugeln im Korb
+   for(let k=0;k<12*4;k++)rand()   // früher lagen Früchte aus Kugeln im Korb
    obj('eimer',.89,.01,-.96,.41)
   })
  }
