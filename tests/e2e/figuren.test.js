@@ -31,6 +31,13 @@ test('unter den Figuren am Startplatz liegen Standflecken, und kein Shader schei
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
 
+test('Personen der Questreihen tragen ihr eigenes Gesicht', async () => {
+  const leute = await spiel.page.evaluate(() => jettenburg.passanten());
+  const gesicht = name => leute.find(o => o.name === name)?.gesicht;
+  assert.equal(gesicht('Apollonia Renz'), 'apollonia');
+  assert.equal(gesicht('Veltin Kremer'), 'veltin');
+});
+
 test('unbedecktes Haar ist auch von oben geschlossen', async () => {
   // Lene trägt nur ein Haarband. Aus Augenhöhe sieht der Spieler Kindern und Frauen auf den Scheitel.
   const anteil = await spiel.page.evaluate(() => jettenburg.scheitel(5));

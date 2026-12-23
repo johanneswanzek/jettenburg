@@ -58,6 +58,8 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Hollbach am Abend | `tests/e2e/bach.test.js` | Das Wasser bleibt im Abendlicht kühl, das Moos auf den Steinen zeigt kein Raster aus Zweierpaaren von Bildpunkten |
 | Figuren | `tests/e2e/figuren.test.js` | Sohlen berühren im Stand und im Gang den Boden, unter dem Rock sticht kein Körper durch den Stoff, am Startplatz liegen Standflecken unter den Figuren, alle Shader übersetzen |
 | Hühner | `tests/e2e/huehner.test.js` | Sieben Hühner bleiben an ihrem Hof, weichen dem Spieler flatternd aus, kommen auch von einer Hauswand frei und halten ihn nicht auf |
+| Questreihen | `tests/e2e/reihen.test.js`, `tests/e2e/reihen-wege.test.js` | Aufträge laufen gleichzeitig, beide Ausgänge der ersten Reihe, Neuladen, Antworten mit Tasten, abgebrochenes Gespräch, Auftragsbuch |
+| Feierabend | `tests/e2e/feierabend.test.js`, `tests/e2e/feierabend-reihen.test.js` | Der Abend kommt beim Platznehmen, wartet auf laufende Aufträge der Reihen und bleibt nach dem Neuladen |
 | Platz am Wirtstisch | `tests/e2e/wirtstisch.test.js` | Erst nach dem letzten Ausschank, hinsetzen, umsehen, aufstehen, Abbruch, Kartensprung, Neuladen, reduzierte Bewegung |
 | Ballspiel am Dorfbrunnen | `tests/e2e/ballspiel.test.js` | Pass zu beiden Kindern, Doppeldruck, liegen lassen, weggehen, im Weg stehen, Vorrang des Auftragsziels, Kartensprung, kein Sprung und kein Schweben in jedem Bild |
 | Speichern und Fortsetzen | `tests/e2e/spielstand.test.js` | Beschädigter Eintrag, Schreiben bei Stufenwechsel und in Abständen, Fortsetzen nach dem Neuladen, zweiter Tab, Neuladen mitten im Gespräch, „Neu beginnen“ vom Titelbild und aus der Pause, voller und gesperrter Speicher |

@@ -7,7 +7,7 @@ const path = require('node:path');
 const { oeffneSpiel } = require('./harness.js');
 
 const wurzel = path.resolve(__dirname, '../..');
-const STIMME = /assets\/audio\/v\d+\.mp3$/;
+const STIMME = /assets\/audio\/(v\d+|r-[\w-]+)\.mp3$/;
 
 let spiel;
 const angefragt = new Set();

@@ -1,7 +1,7 @@
 'use strict';
 // Passanten, Kinder und Hühner ohne Sprechrolle, Ballspiel mit dem Spieler. Wichtige Namen: mehrLeben, belebeDorf, passantImWeg, ballAngebot, ballspielAus.
 // Separate Statisten. Die Gelenke bleiben außerhalb der Szene.
-const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,kinderInfo,ballAngebot,ballspielAus,passanten}=(()=>{
+const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,kinderInfo,ballAngebot,ballspielAus,passanten}=(()=>{
  const names=['Ursula Schmid','Jörg Karrer','Greta Haug','Lienhart Renz','Anna Sauter','Michel Beck','Barbara Küfer','Hans Binder','Ottilie Reiff','Ulrich Schütz','Margreth Kurz','Balthasar Maier','Katharina Bühler','Klaus Gerber','Verena Braun','Endres Dietrich','Dorothea Schlayer','Martin Weiß','Agatha Lutz','Dietrich Schmid','Klara Bader','Heinz Seiler','Ursula Bühler','Hans Vischer','Elsa Kraus','Wendel Braun','Regina Wolf','Caspar Koch','Lisbeth Lutz','Peter Haug','Gertrud Roth','Heinrich Wagner','Walpurga Ott','Matthias Kern'];
  const folk=[],palette=[0x693936,0x405450,0x865126,0x414868,0x657040,0x653f2d,0x315965];
  const linen=0xe0d3b5,hide=0x42291e,straw=0xb4894c;
@@ -60,8 +60,10 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
   const b=o.body=joint(o.root,0,.88),h=o.head=joint(b,0,.739,.018);
   const piece=(...args)=>shape(o,...args);
   const hooded=dress&&!o.child&&i%8!==2,hat=!dress&&!o.child&&i%8!==5||o.child&&!dress&&i===3;
-  const reihe=GESICHTER[o.child?dress?'maedchen':'bub':dress?'frau':'mann'],[name,zweiter,teil,frei]=reihe[o.child?Number(i>3):(i>>1)%reihe.length],k=kopfsatz([name,zweiter,teil,hooded?'zurück':frei],hat);
-  o.tuch=hooded;o.frisur=k.art;
+  const reihe=GESICHTER[o.child?dress?'maedchen':'bub':dress?'frau':'mann'],eigen=o.gast&&o.name.split(' ')[0].toLowerCase();
+  // Personen der Questreihen tragen ihr eigenes Gesicht, sofern es eines gibt.
+  const [name,zweiter,teil,frei]=FRISUREN[eigen]?[eigen]:reihe[o.child?Number(i>3):(i>>1)%reihe.length],k=kopfsatz([name,zweiter,teil,hooded?'zurück':frei],hat);
+  o.tuch=hooded;o.frisur=k.art;o.gesicht=name;
   piece(h,k.haut,[0xffffff,0xfff6ee,0xf3e2d6,0xfff0e6,0xf8ece0][i%5],0,0,0,1,1,1,1);
   o.eye=piece(h,k.augen,[k.iris,0x6f4a30,0x6f8a98,k.iris][i%4],0,0,0,1,1,1,1);
   const haarton=[0xffffff,0xe6d2c4,0xfff1da,0xd8ccc4][(i>>2)%4];
@@ -165,6 +167,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
   }
   playground('Dorfbrunnen',-39,-16.5,false);
   playground('Friedrichsplatz',-26,58,true);
+  GAESTE.forEach(stelleGast);
   // Erst jetzt, damit Zufall und Plätze der Menschen und Kinder unberührt bleiben.
   hoefe(folk.filter(o=>o.bird));
   for(let batch of batches.values()){
@@ -178,6 +181,22 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
    m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m)
   }
   animate(0,0)
+ }
+ // Auftraggeber der Questreihen: feste Plätze, eigener Blick, kein Zufall aus der gemeinsamen Folge.
+ const gaeste=[];
+ function stelleGast({name,trade,x,z,blick,figur},n){
+  const o={x,z,r:.4,gast:true,i:D.people.length+n,name,trade,ruhe:blick*pi/180,distance:Infinity,root:joint(),limbs:[],parts:[],speed:.8+.13*n,step:0,walk:0,talk:n*1.7,wait:0,wave:0,cool:Infinity};
+  o.root.scale.setScalar(.97+.03*(figur%3));o.root.rotation.y=o.ruhe;person(o,figur);
+  o.root.position.set(x,H(x,z),z);
+  gaeste.push(o);folk.push(o)
+ }
+ // Der Gast bleibt stehen und wendet sich dem Spieler zu, sobald der nah ist oder mit ihm spricht.
+ function wendeGast(o,dt){
+  o.distance=dist(o.x-player.x,o.z-player.z);
+  o.redet=activeLine>=0&&D.lines[activeLine][0]===o.i;
+  o.mund=o.redet?jaw:0;if(o.redet)o.talk+=dt;
+  const a=o.ruhe+.25*sin(t*.21+o.i);
+  turnTo(o,o.distance<3.6||gegenueber()===o.i?player:{x:o.x+sin(a),z:o.z+cos(a)},dt*.55)
  }
  // Die Hühner bleiben im Umkreis ihres Hofs. Eine Flucht darf etwas weiter führen.
  const UMKREIS=6,FLUCHTGRENZE=7.8,SCHEU=2.2;
@@ -509,7 +528,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
    o.talk-=dt;
    if(o.talk<=0){o.cool=14+rand()*11;o.partner=null}
   }else if(o.cool<0&&o.walk>.4&&!o.wave){
-   let other=folk.find(q=>q!==o&&!q.bird&&!q.child&&!q.wave&&q.cool<0&&!q.partner&&closeTo(o,q)<2.33&&closeTo(o,q)>1.24&&
+   let other=folk.find(q=>q!==o&&!q.gast&&!q.bird&&!q.child&&!q.wave&&q.cool<0&&!q.partner&&closeTo(o,q)<2.33&&closeTo(o,q)>1.24&&
     !intersects((o.x+q.x)/2,(o.z+q.z)/2,.32));
    if(other){
     o.partner=other;other.partner=o;
@@ -587,8 +606,8 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
    if(game.ball)draw(game.ball,game.ball.root.position.distanceTo(cam.position))
   }
   for(let o of folk){
-   if(!o.child&&!o.bird)acknowledge(o,dt);
-   if(o.bird)huhn(o,t,dt);else advance(o,dt);
+   if(!o.child&&!o.bird&&!o.gast)acknowledge(o,dt);
+   if(o.gast)wendeGast(o,dt);else if(o.bird)huhn(o,t,dt);else advance(o,dt);
    let d=dist(cam.position.x-o.x,cam.position.z-o.z);
    if(!o.bird)o.root.visible=d<(qualityLevel?44:72);
    if(d>(o.bird?34:qualityLevel?44:73))continue;
@@ -597,7 +616,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
    const wave=o.wave?clamp(Math.min(o.wave,2.35-o.wave)*3,0,1):0,kick=o.kick?sin(pi*o.kick/.48):0;
    const rest=o.rest&&o.wait>0&&!o.wave&&!o.partner?Math.min(1,o.wait)*(.5+.5*cos(p*1.6)):0;
    o.body.position.y=(o.bird?.219:o.child?.78:.88)+.004*sin(p*2)+w*(o.child?.042:.025)*cos(s*2);
-   const g=Number(!!o.partner),gesture=g?Math.max(0,sin(o.talk*1.35+(o.speaks||0))):0;
+   const g=Number(!!(o.partner||o.redet)),gesture=g?Math.max(0,sin(o.talk*1.35+(o.speaks||0))):0;
    o.body.rotation.y=.105*w*sin(s)+.05*sin(p*1.5);
    o.body.rotation.z=.024*w*sin(s+.66)+.014*sin(p*.8);
    o.body.rotation.x=(o.child?.14:.066)*w+.043*g+.018*sin(p*2.7)-.14*kick;
@@ -655,7 +674,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
   cam.getWorldDirection(gaze);
   let nearest=4,result='';
   for(let o of folk){
-   if(o.bird)continue;
+   if(o.bird||o.gast)continue;
    const dx=o.x-cam.position.x,dz=o.z-cam.position.z,d=dist(dx,dz);
    if(d>=nearest||dx*gaze.x+dz*gaze.z<=0)continue;
    let offset=Math.abs(dx*gaze.z-dz*gaze.x)/dist(gaze.x,gaze.z);
@@ -667,6 +686,6 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
   }
   return result
  }
- return {ballAngebot,ballspielAus,kinderInfo,passanten:()=>folk.filter(o=>!o.bird).map(({name,frisur,tuch})=>({name,frisur,tuch})),dorfStatistik:()=>folk.filter(o=>!o.child).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner,o.hof?[o.hof.x,o.hof.z]:null,o.flattern>.5]),stelleHuhn,mehrLeben:init,belebeDorf:animate,passantenName:name,passantImWeg:(x,z)=>folk.some(o=>!o.bird&&dist(o.x-x,o.z-z)<o.r+.23)}
+ return {gaeste,ballAngebot,ballspielAus,kinderInfo,passanten:()=>folk.filter(o=>!o.bird).map(({name,frisur,tuch,gesicht})=>({name,frisur,tuch,gesicht})),dorfStatistik:()=>folk.filter(o=>!o.child&&!o.gast).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner,o.hof?[o.hof.x,o.hof.z]:null,o.flattern>.5]),stelleHuhn,mehrLeben:init,belebeDorf:animate,passantenName:name,passantImWeg:(x,z,ohne)=>folk.some(o=>!o.bird&&o!==ohne&&dist(o.x-x,o.z-z)<o.r+.23)}
 })();
 

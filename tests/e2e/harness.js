@@ -144,6 +144,25 @@ async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = fals
       await page.evaluate(() => jettenburg.ueberspringe());
       return gesprochen;
     },
+    // Führt ein Gespräch bis zum Ende. Stehen Antworten zur Wahl, gilt die mit der Nummer `antwort`. Liefert alle Texte der Reihe nach.
+    async fuehreGespraech(index, antwort = 0) {
+      const erste = await spiel.beginneGespraech(index);
+      return [erste.text, ...await page.evaluate(n => {
+        const texte = [];
+        for (let k = 0; k < 20 && jettenburg.zustand().direct; k++) {
+          if (jettenburg.antworten()) jettenburg.waehle(n); else jettenburg.blaettere();
+          if (jettenburg.zustand().direct && !jettenburg.antworten()) texte.push(document.getElementById('sub').textContent);
+        }
+        jettenburg.ueberspringe();
+        return texte;
+      }, antwort)];
+    },
+    // Geht zum Ort `k` eines Auftrags der Questreihen und tut, was dort zu tun ist.
+    async tueAmOrt(id, k) {
+      await page.evaluate(([i, n]) => jettenburg.stelleVorReihenort(i, n), [id, k]);
+      await page.waitForFunction(aktion => jettenburg.nah()?.aktion === aktion, await page.evaluate(([i, n]) => jettenburg.reihen().orte.find(o => o.id === i && o.k === n).aktion, [id, k]), { timeout: 90000 });
+      await page.evaluate(() => jettenburg.benutze());
+    },
     // Erledigt die offenen Stationen des aktuellen Botengangs (Minze, Krug, Tische), auf Wunsch nur die ersten.
     async erledigeStationen(hoechstens = Infinity) {
       const anzahl = Math.min(hoechstens, await page.evaluate(() => jettenburg.offeneStationen()));

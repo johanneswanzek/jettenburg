@@ -57,7 +57,7 @@ async function gruesse(o){
 function stimmziel(){
  const vol=$('voice').value/100;
  if(direct)return {pegel:vol,pan:0,frequenz:14700,gedaempft:false};
- const who=villagers[D.lines[activeLine][0]],p=who.root.position,d=who.distance||0,gedaempft=verdeckt(player,p,inHauswand);
+ const who=sprecher(D.lines[activeLine][0]),p=who.root.position,d=who.distance||0,gedaempft=verdeckt(player,p,inHauswand);
  return {pegel:vol*clamp(1.19-d/12,0,1)*(gedaempft?.45:1),pan:anglePan(p.x,p.z)*.84,frequenz:Math.min(gedaempft?1800:14900,clamp(14900-d*1060,2950,14900)),gedaempft}
 }
 function volume(){
@@ -93,7 +93,7 @@ function hole(n){
  }
  return samples[n]
 }
-function ladeStimmenVor(zeilen){for(const i of zeilen)hole('v'+i)}
+function ladeStimmenVor(zeilen){for(const i of zeilen)hole(stimmdatei(i))}
 // Die Zeile, auf die der laufende Auftrag wartet.
 function ladeAuftragsstimme(){const i=questPeople[stage];if(i!=null)ladeStimmenVor([gespraechsSchritt(stage,i).zeile])}
 function unlock(){
@@ -198,22 +198,31 @@ function footstep(){
  effect(name,$('ambient').value*(stone?.00335:.00285),false,left?-.17:.17)
 }
 
-function hush(){
- if(direct)fulfill();
+function schweig(){
  cue++;if(voiceNode){try{voiceNode.stop()}catch{}voiceNode=null}
- spatial=null;activeLine=-1;direct=false;$('words').hidden=true
+ spatial=null;activeLine=-1;$('words').hidden=true
+}
+function hush(){
+ if(direct){brichRedeAb();fulfill()}
+ schweig();direct=false
 }
 function line(index,user=false){
- stopRuf();hush();activeLine=index;direct=user;until=t+D.durations[index]+.24;
- const [i,txt]=D.lines[index],v=villagers[i];
+ stopRuf();hush();sprich(index,user);
+ if(user)startFilm(sprecher(D.lines[index][0]))
+}
+// Eine Zeile sprechen, ohne das laufende Gespräch zu beenden.
+function sprich(index,user){
+ activeLine=index;direct=user;until=t+D.durations[index]+.24;
+ const [i,txt]=D.lines[index],v=sprecher(i);
  $('speaker').textContent=v.name+' · '+v.trade;$('sub').textContent=txt;$('words').hidden=false;$('tip').textContent='';
- if(user){startFilm(v);$('tip').textContent=''}
- effect('v'+index,1,true);volume()
+ effect(stimmdatei(index),1,true);volume()
 }
 function use(){
+ if(playing&&redeVor())return;
  if(!playing||!near||direct||film)return;
  if(near.tue){const {tue}=near;near=null;tue();return}
  if(near.action){interactSite(near);near=null;return}
+ if(sprichReihe(near))return;
  const {zeile:n,naechste:change}=gespraechsSchritt(stage,near.i);
  line(n,true);afterLine=change;nextTalk=until+5.1
 }
@@ -232,7 +241,8 @@ function ladeTreffenVor(){
 function dialogue(){
  ladeTreffenVor();
  if(displayStage!==null&&!direct&&t>=questAt){questNotice(displayStage);displayStage=null}
- if(activeLine>=0&&(t>=until||!direct&&villagers[D.lines[activeLine][0]].distance>14))hush();
+ if(activeLine>=0&&(t>=until||!direct&&sprecher(D.lines[activeLine][0]).distance>14)){if(!redeWeiter())hush()}
+ reihenRolle();
  if(ringCount&&t>=ringAt){effect('Glocke',$('ambient').value*.009*clamp(1.27-dist(player.x+3.7,player.z+6.6)/48,.14,1),false,anglePan(-3.7,-6.6)*.62);if(glockeNeu){glockeNeu=false;schwalbenSchreck()}ringAt=t+1.79;ringCount--}
  if(activeLine<0&&!ruf&&t>nextTalk&&!$('questScroll')&&!film){
   for(let v of villagers){
@@ -247,11 +257,14 @@ function dialogue(){
  }
 }
 function target(){
+ const reihe=reihenZiel();if(reihe)return reihe;
  if(stage===finale)return {root:{position:player}};
  if(!errands[stage])return villagers[questPeople[stage]];
  const distanceTo=o=>dist(o.root.position.x-player.x,o.root.position.z-player.z);
  return errands[stage].filter(o=>!o.done).reduce((a,b)=>distanceTo(a)<distanceTo(b)?a:b)
 }
+// Ob gerade kein Wegweiser gilt: alles aus der alten Kette erfüllt und kein Auftrag einer Reihe verfolgt.
+function amZiel(){return stage===finale&&!reihenZiel()}
 function direction(){
  let o=target(),x=o.root.position.x-player.x,z=o.root.position.z-player.z;
  return {angle:Math.atan2(x,-z)-player.yaw,d:dist(x,z)}
@@ -268,18 +281,19 @@ function hud(){
  const o=target(),{angle,d}=direction(),r=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/pi)%8+8)%8];
  if($('mission').dataset.stage!==String(stage)){
   $('mission').dataset.stage=stage;ladeAuftragsstimme();
-  $('log').firstChild.nodeValue='✧  '+(stage===finale?'Auftragsbuch':chapter(stage)[1])+' ';
  }
- $('goal').textContent=questGoal(stage);$('where').textContent=waypoint();$('pointer').textContent=stage===finale?'':r+'  '+o.name+'  ·  '+Math.round(d)+' m';
+ const reihe=reihenlauf.verfolgt,kopf='✧  '+(reihe?NEBEN[reihe].titel:stage===finale?'Auftragsbuch':chapter(stage)[1])+' ';
+ if($('log').firstChild.nodeValue!==kopf)$('log').firstChild.nodeValue=kopf;
+ $('goal').textContent=reihe?aufgabeVon(reihenlauf,reihe).replace(/ · (?=\d)/,'\u00a0·\u00a0'):questGoal(stage);$('where').textContent=waypoint();$('pointer').textContent=amZiel()?'':r+'  '+o.name+'  ·  '+Math.round(d)+' m';
  const aimed=direct?'':passantenName();
- near=questObjects()||villagers.filter(v=>v.distance<3.45&&Math.cos(Math.atan2(v.root.position.x-player.x,player.z-v.root.position.z)-player.yaw)>(aimed?.977:.26)).sort((a,b)=>{
-  const score=v=>v.distance*.46-3.1*Math.cos(Math.atan2(v.root.position.x-player.x,player.z-v.root.position.z)-player.yaw)-(v===o&&stage!==finale?.43:0);
+ near=questObjects()||reihenStation()||[...villagers,...gaeste].filter(v=>v.distance<3.45&&Math.cos(Math.atan2(v.root.position.x-player.x,player.z-v.root.position.z)-player.yaw)>(aimed?.977:.26)).sort((a,b)=>{
+  const score=v=>v.distance*.46-3.1*Math.cos(Math.atan2(v.root.position.x-player.x,player.z-v.root.position.z)-player.yaw)-(v===o&&!amZiel()?.43:0);
   return score(a)-score(b)
  })[0];
  if(sitz)near={action:'Aufstehen',tue:aufstehen};else if(!near)near=platzAnbieten()||ritzungAnbieten();
  // Der Ball am Fuß geht vor, wenn niemand sonst gemeint ist: Das Auftragsziel weicht ihm nur am Rand des Blicks, Stationen und Sitzplatz nie.
  if(!near?.action&&(near!==o||cos(angle)<cos(25*pi/180)))near=ballAngebot()||near;
- if(near&&!near.action)ladeStimmenVor([gespraechsSchritt(stage,near.i).zeile]);
+ if(near&&!near.action)ladeStimmenVor(zeilenFuer(near.i));
  $('use').hidden=!near||direct;$('nameTag').textContent=near||direct?'':aimed;
  if(near)$('use').textContent=(mobile?'':'E   ·   ')+(near.action||near.name+(mobile?'':' ansprechen'));
  $('tip').textContent=activeLine<0&&t<tipEnd?notice:''
@@ -299,7 +313,7 @@ $('game').addEventListener('pointerdown',e=>{shotX=e.clientX;shotY=e.clientY});
 function visit(i){
  const [name,,,x,z,tx,tz,ty]=landmarks[i];stopRuf();hush();clearInput();sitz=null;ballspielAus();
  Object.assign(player,{x,z,yaw:Math.atan2(tx-x,z-tz),pitch:Math.atan2(ty+H(tx,tz)-H(x,z)-1.65,dist(tx-x,tz-z))});
- for(let v of villagers)v.distance=dist(player.x-v.root.position.x,player.z-v.root.position.z);
+ for(let v of [...villagers,...gaeste])v.distance=dist(player.x-v.root.position.x,player.z-v.root.position.z);
  lightAt(x,z);hint(name,3);closeDialog($('atlas'))
 }
 landmarks.forEach(([name],i)=>{let b=document.createElement('button');b.textContent=name;b.onclick=()=>visit(i);$('visits').append(b)});
@@ -355,10 +369,10 @@ function sitzen(dt){
  if(sitz.weg===1&&!sitz.gehoert){sitz.gehoert=true;bankToene++;effect('Holz',$('ambient').value*.003);wirdAbend()}
  if(sitz.auf&&sitz.weg===0)sitz=null
 }
-// Nach dem letzten Auftrag wird es Abend, sobald der Platz am Wirtstisch eingenommen ist: kurz dunkel, dann steht die Sonne tief.
+// Nach dem letzten Auftrag wird es Abend, wenn auch in den Questreihen keiner mehr läuft und sobald der Platz am Wirtstisch eingenommen ist: kurz dunkel, dann steht die Sonne tief.
 // Gilt nur, wenn das Licht der Geschichte folgt. q ist die Dunkelheit des Bildes, geduld die Wartezeit auf das Himmelsbild.
 function wirdAbend(){
- if(stage!==finale||feierabend)return;
+ if(stage!==finale||feierabend||laufende(reihenlauf).length)return;
  feierabend=true;
  if(lichtZiel()===stimmungName)return;
  if(!himmelBilder[lichtZiel()])stelleHimmel(lichtZiel());
@@ -465,6 +479,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Enter'&&document.activeElement===document.body){e.preventDefault();$('start').click()}
   return
  }
+ if(waehleTaste(e))return;
  keys[e.code]=true;
  if(e.code==='KeyF')photograph(!cleanView);
  if(e.code==='KeyE')use();
@@ -504,7 +519,7 @@ function loop(now){
  if(!started||playing){
   sceneTime+=dt;tickUniform.value=sceneTime;
   if(playing)t+=dt;if(sceneTime>1)adapt(raw)
-  if(direct&&activeLine>=0)wartezeit[D.lines[activeLine][0]>>1]+=dt;
+  if(gegenueber()>=0&&gegenueber()<6)wartezeit[gegenueber()>>1]+=dt;
   articulation(dt);for(let o of villagers)duty(o,started?t:sceneTime,dt);belebeDorf(sceneTime,dt);
   for(let fn of animated)fn(sceneTime);
   if(playing){move(dt);blendet(dt);dialogue();shoot();hud();miniKarte();volume();if(t>=merkenAb)sichern()}
@@ -514,7 +529,7 @@ function loop(now){
  if(loaded>=jobs.length&&$('start').disabled){himmelslicht();$('start').disabled=false;$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten';$('load').hidden=true}
  requestAnimationFrame(loop)
 }
-objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();finishing();atmosphere();flush();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();
+objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();haendlerstand();finishing();atmosphere();flush();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();
 // Saved game. Read once after the world stands, written on stage changes, on pause and at calm intervals.
 // Without localStorage (private window, policy) `speicher` stays empty and the game runs as before.
 const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:GRENZEN,wahl:{score:[...$('score').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value),licht:[...$('licht').options].map(o=>o.value)}};
@@ -534,7 +549,7 @@ function sichern(ersetzbar=null){
  for(const id in standWelt.wahl)einstellungen[id]=$(id).value;
  if(lichtAusAdresse)einstellungen.licht=lichtGespeichert;
  // Progress is only worth a record once the village was entered. Sound settings count from the title screen on.
- const text=packeStand({fortschritt:started||fortgesetzt?{stage,done:(errands[stage]||[]).map(o=>o.done),player,mausfund}:null,einstellungen});
+ const text=packeStand({fortschritt:started||fortgesetzt?{stage,done:(errands[stage]||[]).map(o=>o.done),player,mausfund,abend:feierabend,reihen:reihenSatz()}:null,einstellungen});
  if(text===gemerkt&&ersetzbar===null)return;
  // Another tab may have written at any time. Without a look at what is there now, nothing gets written.
  const vorhanden=liesStand();
@@ -559,11 +574,11 @@ function meldeFremd(fremd){fremderStand=fremd;$('fremdHinweis').hidden=!fremd;$(
 // Puts the game into a saved progress, or back to the very beginning without one.
 function setzeStand(f){
  sitz=null;ballspielAus(true);schwalbenBeginn=null;glockeNeu=false;
- stage=f?f.stage:0;feierabend=stage===finale;blende=null;$('abenddunkel').style.opacity=0;stelleLicht();mausfund=f?.mausfund===true;
+ stage=f?f.stage:0;feierabend=stage===finale&&(f.abend===true||!laufende(liesLauf(f.reihen)).length);blende=null;$('abenddunkel').style.opacity=0;stelleLicht();mausfund=f?.mausfund===true;
  for(const [s,sites] of Object.entries(errands))sites.forEach((site,k)=>{
   site.done=+s<stage||+s===stage&&!!f?.done[k];zeigeStation(site,+s)
  });
- zeigeLaib(stage,STUFEN);
+ zeigeLaib(stage,STUFEN);setzeReihen(f?.reihen);
  // A spot that has since been built over would hold the player captive.
  const p=f?.player;
  Object.assign(player,p&&!intersects(p.x,p.z,.285)?p:anfang);
