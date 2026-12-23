@@ -219,7 +219,7 @@ const earthBed=new T.MeshStandardMaterial({map:stone.map,roughness:.97});
 let schwalbenBeginn=null,schwalbenSchrecks=0;
 function schwalbenSchreck(){schwalbenBeginn=sceneTime;schwalbenSchrecks++}
 function schwalben(){
- const pos=[],geometry=new T.BufferGeometry(),birds=small?7:15;
+ const pos=[],geometry=new T.BufferGeometry(),birds=schwarmGroesse(small);
  for(let i=0;i<birds;i++)for(let j of [-1,1]){
   const a=[0,.03,.175],b=[j*.155,0,.068],c=[j*.324,.01,-.149],d=[j*.115,0,-.038],e=[0,0,-.127],f=[j*.076,0,-.259];
   for(let q of [a,b,d,d,b,c,d,e,a,e,f,d])pos.push(...q)
