@@ -165,8 +165,7 @@ test('Auslieferung bleibt im Größenbudget', () => {
   }, 0);
   const gesamt = ['src', 'data', 'assets', 'vendor'].reduce((s, o) => s + groesse(o), 0) + fs.statSync(path.join(wurzel, 'index.html')).size;
   assert.ok(gesamt < 150 * MB, 'Auslieferung ' + (gesamt / MB).toFixed(1) + ' MB überschreitet 150 MB');
-  // 23.12.2026: 0,61 MB, alles von Hand geschrieben. Der Zuwachs sind die Questreihen, ihre Gegenstände und die Tasche.
-  assert.ok(groesse('src') < 0.75 * MB, 'src/ ist unerwartet groß. Erzeugte Daten gehören nach data/');
+  assert.ok(groesse('src') < 0.6 * MB, 'src/ ist unerwartet groß. Erzeugte Daten gehören nach data/');
 });
 
 test('Link-Vorschau ist vollständig', () => {
