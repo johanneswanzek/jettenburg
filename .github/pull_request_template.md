@@ -9,7 +9,7 @@ Closes #
 - [ ] `npm test` grün
 - [ ] `npm run test:e2e` grün
 - [ ] Neues Verhalten hat einen Test. Ein behobener Fehler hat einen Test, der ihn vorher zeigte.
-- [ ] Sichtbare Änderung selbst angesehen (`node tools/schnappschuss.js`), Bild unten
+- [ ] Sichtbare Änderung selbst angesehen (`node tools/schnappschuss.js … --qualitaet hoch`), Bild vorher und nachher unten, bei Grafik die Stufe je Merkmal nach `docs/GRAFIK.md`
 - [ ] Neue Inhalte stehen mit Herkunft in `Quellen.txt`
 
 ## Risiko
