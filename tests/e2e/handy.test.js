@@ -87,6 +87,18 @@ test('am Handy: betreten, laufen, umsehen, ansprechen', async () => {
   await spielzeit(.5);
   assert.ok(weg(steht, await ort()) < .05, 'nach dem Loslassen bleibt die Figur stehen');
 
+  // Der Daumen darf neben dem Kreis aufsetzen, der Kreis kommt zu ihm. Wer weiter hinausschiebt, läuft.
+  const daneben = { x: 120, y: 560 };
+  await ziehe(daneben, { x: daneben.x, y: daneben.y - 40 }, {
+    halten: async () => {
+      await page.waitForFunction(() => jettenburg.gang().tempo > 4, null, { timeout: 60000 });
+      const k = await page.locator('#pad').boundingBox();
+      assert.ok(Math.hypot(k.x + k.width / 2 - daneben.x, k.y + k.height / 2 - daneben.y) < 3, 'der Steuerkreis steht unter dem Daumen');
+    }
+  });
+  assert.equal((await ort()).yaw, steht.yaw, 'der Blick dreht sich dabei nicht');
+  await spielzeit(1);
+
   await ziehe({ x: 330, y: 450 }, { x: 210, y: 450 });
   assert.ok((await ort()).yaw - steht.yaw < -.2, 'Wischen nach links dreht den Blick nach links');
 

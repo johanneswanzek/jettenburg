@@ -42,7 +42,7 @@ function leseStand(text,welt,umzuege=STAND_UMZUEGE){
  if(!satz)return leer;
  const einstellungen={},s=standDing(satz.settings)?satz.settings:{};
  if(typeof s.silent==='boolean')einstellungen.silent=s.silent;
- for(const id of ['music','voice','ambient'])if(standZahl(s[id],0,100))einstellungen[id]=Math.round(s[id]);
+ for(const id of ['music','voice','ambient','umsehen'])if(standZahl(s[id],0,100))einstellungen[id]=Math.round(s[id]);
  for(const [id,werte] of Object.entries(welt.wahl))if(werte.includes(s[id]))einstellungen[id]=s[id];
  const p=satz.progress;
  if(!standDing(p)||!Number.isInteger(p.stage)||p.stage<0||p.stage>welt.finale)return {fortschritt:null,einstellungen,fremd:false};

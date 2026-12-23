@@ -189,7 +189,10 @@ function questObjects(){
 function interactSite(site){
  if(site.done||!errands[stage]?.includes(site))return;
  site.done=true;
- zeigeStation(site,stage);stationErfuellt(STUFEN[stage]);
+ const stufe=stage,{handlung:art='aufnehmen',jeStation,gibt,nimmt}=STUFEN[stufe];
+ stationErfuellt(STUFEN[stufe]);
+ // Der Stand gilt sofort. Zu sehen ist die Änderung, wenn die Hand ankommt.
+ handle(art,{ding:Object.keys(jeStation||gibt||nimmt||{})[0],ort:site.root.position,beiKontakt:()=>zeigeStation(site,stufe)});
  $('questScroll')?.remove();
  if(errands[stage].every(o=>o.done)){
   stufeErfuellt(STUFEN[stage]);stage++;displayStage=stage;questAt=t+.15;tipEnd=0

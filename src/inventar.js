@@ -25,8 +25,7 @@ function hebeAuf(k){
  // Ist der Platz frei, wandert das Fundstück gleich dorthin. Was man schon trägt, bleibt.
  const frei=platz&&!tasche.an[platz]&&!(beide&&tasche.an.links)&&!(platz==='links'&&DINGE[tasche.an.rechts]?.beide);
  if(frei)legeAn(tasche,id);
- zeigeFunde();zeigeAusruestung();
- effect('Holz',$('ambient').value*.002);
+ handle('aufnehmen',{ding:id,ort:FUNDORTE[k],beiKontakt:zeigeFunde});zeigeAusruestung();
  hint((frei?'Angelegt':'Eingesteckt')+' · '+dingName(id,menge)+(mobile?'':'   ·   I  Tasche'),3.4);
  sichern()
 }

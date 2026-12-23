@@ -264,6 +264,7 @@ function waypoint(){
   if(d<best&&d<14){best=d;area=n}
  }return area
 }
+let hinweisText=null,nahVorher=false;
 function hud(){
  const o=target(),{angle,d}=direction(),r=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/pi)%8+8)%8];
  if($('mission').dataset.stage!==String(stage)){
@@ -277,12 +278,22 @@ function hud(){
   const score=v=>v.distance*.46-3.1*Math.cos(Math.atan2(v.root.position.x-player.x,player.z-v.root.position.z)-player.yaw)-(v===o&&stage!==finale?.43:0);
   return score(a)-score(b)
  })[0];
- if(sitz)near={action:'Aufstehen',tue:aufstehen};else if(!near)near=platzAnbieten()||ritzungAnbieten()||fundAnbieten();
+ if(sitz)near={action:'Aufstehen',tue:aufstehen};else if(!near)near=platzAnbieten()||ritzungAnbieten()||fundAnbieten()||klopfAngebot()||grussAngebot()||wurfAngebot();
  // Der Ball am Fuß geht vor, wenn niemand sonst gemeint ist: Das Auftragsziel weicht ihm nur am Rand des Blicks, Stationen und Sitzplatz nie.
  if(!near?.action&&(near!==o||cos(angle)<cos(25*pi/180)))near=ballAngebot()||near;
  if(near&&!near.action)ladeStimmenVor([gespraechsSchritt(stage,near.i).zeile]);
- $('use').hidden=!near||direct;$('nameTag').textContent=near||direct?'':aimed;
- if(near)$('use').textContent=(mobile?'':'E   ·   ')+(near.action||near.name+(mobile?'':' ansprechen'));
+ // Solange die Hand arbeitet, verdeckt der nächste Hinweis sie nicht. Drücken geht trotzdem.
+ $('use').hidden=!near||direct||handlungLaeuft();$('nameTag').textContent=near&&!near.gruss||direct?'':aimed;
+ if(near){
+  const taste=gamepad.aktiv?'A':mobile?'':'E',tat=near.action||near.name+(mobile?'':' ansprechen');
+  if(hinweisText!==taste+tat){
+   hinweisText=taste+tat;
+   const [k,i,s]=$('use').children;k.textContent=taste;i.textContent=taste&&'   ·   ';s.textContent=tat
+  }
+ }
+ // Etwas Brauchbares kommt in Reichweite: Der Zielpunkt wird zum Ring.
+ const nah=!!near&&!direct;
+ if(nah!==nahVorher){nahVorher=nah;$('reticle').classList.toggle('nah',nah);if(nah&&!near.gruss)klinge('Nahe')}
  $('tip').textContent=activeLine<0&&t<tipEnd?notice:''
 }
 function hint(text,sec=4){notice=text;tipEnd=t+sec}
@@ -298,7 +309,7 @@ $('game').addEventListener('pointerup',e=>{if(cleanView&&mobile&&e.pointerType==
 let shotX=0,shotY=0;
 $('game').addEventListener('pointerdown',e=>{shotX=e.clientX;shotY=e.clientY});
 function visit(i){
- const [name,,,x,z,tx,tz,ty]=landmarks[i];stopRuf();hush();clearInput();sitz=null;ballspielAus();
+ const [name,,,x,z,tx,tz,ty]=landmarks[i];stopRuf();hush();clearInput();sitz=null;brichHandlungAb();ballspielAus();
  Object.assign(player,{x,z,yaw:Math.atan2(tx-x,z-tz),pitch:Math.atan2(ty+H(tx,tz)-H(x,z)-1.65,dist(tx-x,tz-z))});
  for(let v of villagers)v.distance=dist(player.x-v.root.position.x,player.z-v.root.position.z);
  lightAt(x,z);hint(name,3);closeDialog($('atlas'))
@@ -347,40 +358,65 @@ function vorDerRitzung(){
 function ritzungAnbieten(){return vorDerRitzung()?{action:'Ritzung abzeichnen',tue:zeichneFund}:null}
 function zeichneFund(){
  if(!vorDerRitzung())return;
- mausfund=true;sichern();hint('Eine Zeichnung im Auftragsbuch',3)
+ mausfund=true;handle('zeichnen',{ding:'kohle'});sichern();hint('Eine Zeichnung im Auftragsbuch',3)
 }
-function hinsetzen(){clearInput();sitz={weg:0,auf:false,gehoert:false}}
-function aufstehen(){if(sitz)sitz.auf=true}
+function hinsetzen(){clearInput();handle('abstuetzen');sitz={weg:0,auf:false,gehoert:false}}
+function aufstehen(){if(sitz&&!sitz.auf){sitz.auf=true;handle('abstuetzen')}}
 function sitzen(dt){
  sitz.weg=clamp(sitz.weg+(still.matches?1:dt/(sitz.auf?.3:.45))*(sitz.auf?-1:1),0,1);
- if(sitz.weg===1&&!sitz.gehoert){sitz.gehoert=true;bankToene++;effect('Holz',$('ambient').value*.003)}
+ if(sitz.weg===1&&!sitz.gehoert){sitz.gehoert=true;bankToene++;stosseKopf(-.12,-.05);vibriere(14);effect('Holz',$('ambient').value*.003)}
  if(sitz.auf&&sitz.weg===0)sitz=null
 }
+// Kamera beim Gehen: geglättete Bodenhöhe, Federn für Stöße und Neigung. gestossen sperrt den nächsten Anstoß für einen Augenblick.
+const gangbild={boden:null,hoch:neueFeder(),nicken:neueFeder(),rollen:neueFeder(),gestossen:0,schwung:0};
+function stosseKopf(hoch,nicken){if(!kameraRuhig()){gangbild.hoch.v+=hoch*3;gangbild.nicken.v+=nicken*3}}
 function move(dt){
- const s=sin(player.yaw),c=cos(player.yaw);
- let ax=+!!(keys.KeyD||keys.ArrowRight)-!!(keys.KeyA||keys.ArrowLeft)+pad.x,az=+!!(keys.KeyW||keys.ArrowUp)-!!(keys.KeyS||keys.ArrowDown)-pad.y;
- const impuls=Math.hypot(ax,az)>.3;
+ const s=sin(player.yaw),c=cos(player.yaw),g=gangbild;
+ let {quer,vor,lauf}=gehwunsch();
+ const impuls=Math.hypot(quer,vor)>.3;
  if(!impuls)impulsVerbraucht=false;else if(sitz){impulsVerbraucht=true;aufstehen()}
- if(impulsVerbraucht)ax=az=0;
+ if(impulsVerbraucht)quer=vor=0;
  if(sitz){
   sitzen(dt)
  }else{
-  let speed=keys.ShiftLeft||keys.ShiftRight||pad.length()>.91?4.65:2.38,gang=speed*tempo();
-  const goal=new T.Vector2(c*ax+s*az,s*ax-c*az).clampLength(0,1).multiplyScalar(gang);
-  vel.lerp(goal,1-Math.exp(-dt*12));let oldX=player.x,oldZ=player.z;
-  if(film)vel.set(0,0);
-  for(let i=0;i<3;i++){
-   let dx=vel.x*dt/3,dz=vel.y*dt/3;
-   walkStep(dx,dz)
-  }
+  const ziel=zieltempo(quer,vor,lauf),mal=tempo(),vorher=vel.length();
+  const goal={x:(c*ziel.quer+s*ziel.vor)*mal,y:(s*ziel.quer-c*ziel.vor)*mal};
+  if(film)vel.set(0,0);else{const v=beschleunige({x:vel.x,y:vel.y},goal,dt);vel.set(v.x,v.y)}
+  // Wer aus dem Stand losgeht, hört den ersten Schritt sofort.
+  if(vorher<.15&&ziel.tempo>.3&&dt)stepClock=Math.floor(stepClock)+.7;
+  const wunsch=vel.length(),oldX=player.x,oldZ=player.z,wx=vel.x*dt/3,wz=vel.y*dt/3;
+  for(let i=0;i<3;i++)walkStep(wx,wz);
   if(player.x<-223||player.x>227||player.z<-183||player.z>346)hint('Hier endet der Rundgang. Öffne die Karte für den Rückweg.',2);
-  let moved=dist(oldX-player.x,oldZ-player.z),old=stepClock;
-  stepClock+=moved/(speed>3?1.26:.886);
-  if(Math.floor(stepClock)>Math.floor(old))footstep();
+  const moved=dist(oldX-player.x,oldZ-player.z),old=stepClock;
+  if(dt&&wunsch>.01){
+   // Das Tempo ist das wirklich gegangene: An einer Wand läuft niemand auf der Stelle weiter.
+   const echt=moved/dt;
+   if(echt<wunsch*.98)vel.set((player.x-oldX)/dt,(player.z-oldZ)/dt);
+   if(wunsch>3&&echt<wunsch*.4&&g.gestossen<=0){
+    g.gestossen=.7;klinge('Anstoss');vibriere(24);stosseKopf(-.12,-.22)
+   }
+   // Aus vollem Lauf angehalten: Die Sohlen scharren, der Kopf nickt nach.
+   if(g.schwung>3.6&&!ziel.tempo&&g.gestossen<=0){g.gestossen=.7;klinge('Scharren');stosseKopf(-.07,-.12)}
+  }
+  g.gestossen-=dt;g.schwung=ziel.tempo?vel.length():0;
+  stepClock+=moved/schrittlaenge(vel.length());
+  if(Math.floor(stepClock)>Math.floor(old))footstep()
  }
- let bob=.026*sin(stepClock*tau)*Math.min(vel.length()/2,1);
- cam.position.set(player.x,H(player.x,player.z)+1.653+bob,player.z);
- cam.rotation.set(player.pitch,-player.yaw,.003*sin(stepClock*pi)*Math.min(vel.length()/2,1),'YXZ');
+ const v=vel.length(),ruhig=kameraRuhig(),boden=H(player.x,player.z);
+ // Bodenwellen federn die Knie ab. Nach einem Sprung über die Karte gilt die neue Höhe sofort.
+ g.boden=g.boden===null||!dt||ruhig||Math.abs(boden-g.boden)>.5?boden:g.boden+(boden-g.boden)*(1-Math.exp(-dt*13));
+ const w=ruhig?{hoch:0,quer:0,rollen:0,nicken:0}:wippen(stepClock,v);
+ if(ruhig)for(const f of [g.hoch,g.nicken,g.rollen])f.x=f.v=0;
+ else if(dt){
+  federn(g.hoch,dt);federn(g.nicken,dt);
+  // In die Kurve und zur Seite legt sich der Blick ganz leicht.
+  federn(g.rollen,dt,9,.9,-.0042*(vel.x*c+vel.y*s))
+ }
+ const weit=ruhig||sitz?0:4.5*clamp((v-GANG.gehen)/(GANG.laufen-GANG.gehen),0,1),alt=laufWeite;
+ laufWeite=ruhig?0:laufWeite+(weit-laufWeite)*(1-Math.exp(-dt*5));if(laufWeite<.02)laufWeite=0;
+ if(laufWeite!==alt&&!film){cam.fov=flatFov();cam.updateProjectionMatrix()}
+ cam.position.set(player.x+w.quer*c,g.boden+1.653+w.hoch+g.hoch.x,player.z+w.quer*s);
+ cam.rotation.set(player.pitch+w.nicken+g.nicken.x,-player.yaw,w.rollen+g.rollen.x,'YXZ');
  if(sitz){
   // Erst über die Bank, dann absenken.
   const quer=sanft(sitz.weg*1.6),{x,y,z}=cam.position;
@@ -398,9 +434,9 @@ function play(){
  }
  move(0);hud()
 }
-function clearInput(){vel.set(0,0);pad.set(0,0);$('stick').style.transform='none';for(let k in keys)keys[k]=false}
+function clearInput(){vel.set(0,0);loseSteuerkreis();gamepad.gehen={x:0,y:0};vorgemerkt=null;for(let k in keys)keys[k]=false}
 function pause(){
- if(!playing)return;photograph(false);playing=false;clearInput();suppressLock=true;
+ if(!playing)return;photograph(false);playing=false;clearInput();brichHandlungAb();suppressLock=true;
  if(document.pointerLockElement)document.exitPointerLock();
  for(let tr of Object.values(tracks))tr.pause();context?.suspend();
  $('hud').hidden=true;$('menu').hidden=false;$('label').textContent='Weitergehen';$('fresh').hidden=false;zeigeKapitel();
@@ -423,7 +459,7 @@ $('start').onclick=()=>{
  // A resumed village announces nothing anew. The mission line already names the goal.
  play();if(first){if(!fortgesetzt)questNotice(0);nextTalk=t+4.5}
 };
-$('use').onclick=use;$('stop').onclick=pause;$('map').onclick=()=>openDialog('atlas');
+$('use').onclick=druecke;$('stop').onclick=pause;$('map').onclick=()=>openDialog('atlas');
 $('help').onclick=()=>openDialog('settings');$('source').onclick=()=>openDialog('book');
 for(let b of document.querySelectorAll('.close'))b.onclick=()=>closeDialog(b.parentElement);
 $('mute').onclick=()=>{silent=!silent;$('mute').classList.toggle('silent',silent);volume();sichern()};
@@ -448,9 +484,9 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Enter'&&document.activeElement===document.body){e.preventDefault();$('start').click()}
   return
  }
- keys[e.code]=true;
+ keys[e.code]=true;gamepad.aktiv=false;
  if(e.code==='KeyF')photograph(!cleanView);
- if(e.code==='KeyE')use();
+ if(e.code==='KeyE')druecke();
  if(e.code==='KeyM')openDialog('atlas');if(e.code==='KeyJ'&&!direct)journal();if(e.code==='KeyI')oeffneTasche();
  if(e.code==='Escape'||e.code==='KeyP')pause();
  if(e.code==='KeyQ')$('mute').click()
@@ -459,45 +495,41 @@ window.addEventListener('keyup',e=>keys[e.code]=false);
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)lockRequested=false;else if(!suppressLock&&!lockRequested)pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 window.addEventListener('blur',clearInput);
-function turn(x,y,k){if(direct||film)return;player.yaw+=x*k;player.pitch=clamp(player.pitch-y*k,-1.34,1.33)}
+function turn(x,y,k){if(direct||film)return;k*=blicktempo();player.yaw+=x*k;player.pitch=clamp(player.pitch-y*k,-1.34,1.33)}
 document.addEventListener('mousemove',e=>{if(playing&&document.pointerLockElement)turn(e.movementX,e.movementY,.00225)});
-let drag=null,joystick=null,px=0,py=0;
-function joy(e){
- let box=$('pad').getBoundingClientRect();
- pad.set((e.clientX-box.x-box.width/2)/40,(e.clientY-box.y-box.height/2)/40).clampLength(0,1);
- $('stick').style.transform='translate('+pad.x*35+'px,'+pad.y*35+'px)'
-}
-$('pad').onpointerdown=e=>{joystick=e.pointerId;$('pad').setPointerCapture(joystick);joy(e)};
-$('game').onpointerdown=e=>{if(playing&&!document.pointerLockElement){drag=e.pointerId;px=e.clientX;py=e.clientY;$('game').setPointerCapture(drag)}};
+let drag=null,px=0,py=0;
+$('pad').onpointerdown=e=>greifeSteuerkreis(e,$('pad'),false);
+$('game').onpointerdown=e=>{if(imGehfeld(e)){greifeSteuerkreis(e,$('game'),true);return}if(playing&&!document.pointerLockElement){drag=e.pointerId;px=e.clientX;py=e.clientY;$('game').setPointerCapture(drag)}};
 window.addEventListener('pointermove',e=>{
  if(e.pointerId===joystick)joy(e);
  if(e.pointerId===drag&&playing&&!document.pointerLockElement){turn(e.clientX-px,e.clientY-py,mobile?.0051:.0034);px=e.clientX;py=e.clientY}
 });
 function release(e){
- if(e.pointerId===joystick){joystick=null;pad.set(0,0);$('stick').style.transform='none'}
+ if(e.pointerId===joystick)loseSteuerkreis();
  if(e.pointerId===drag)drag=null
 }
 for(let evt of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(evt,release);
 window.addEventListener('resize',()=>{resize();if(!started)home()});
 function loop(now){
  const raw=last?(now-last)*.001:.016,dt=Math.min(.072,raw);last=now;
+ liesGamepad(dt);
  if(!started||playing){
   sceneTime+=dt;tickUniform.value=sceneTime;
   if(playing)t+=dt;if(sceneTime>1)adapt(raw)
   if(direct&&activeLine>=0)wartezeit[D.lines[activeLine][0]>>1]+=dt;
   articulation(dt);for(let o of villagers)duty(o,started?t:sceneTime,dt);belebeDorf(sceneTime,dt);
   for(let fn of animated)fn(sceneTime);
-  if(playing){move(dt);dialogue();shoot();bewegeHaende(dt);hud();miniKarte();volume();if(t>=merkenAb)sichern()}
-  else if(!started){cam.rotation.y+=sin(sceneTime*.43)*dt*.004}
+  if(playing){move(dt);dialogue();shoot();bewegeHaende(dt);bewegeHandlung(dt);hud();pruefeVorgemerkt();miniKarte();volume();if(t>=merkenAb)sichern()}
+  else if(!started){waermeHandlungenVor();cam.rotation.y+=sin(sceneTime*.43)*dt*.004}
   paint()
  }
  if(loaded>=jobs.length&&$('start').disabled){himmelslicht();$('start').disabled=false;$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten';$('load').hidden=true}
  requestAnimationFrame(loop)
 }
-objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();finishing();atmosphere();fundstellen();flush();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();
+objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();finishing();atmosphere();fundstellen();flush();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();baueHandlungen();
 // Saved game. Read once after the world stands, written on stage changes, on pause and at calm intervals.
 // Without localStorage (private window, policy) `speicher` stays empty and the game runs as before.
-const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:GRENZEN,wahl:{score:[...$('score').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value),licht:[...$('licht').options].map(o=>o.value)}};
+const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:GRENZEN,wahl:{score:[...$('score').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value),licht:[...$('licht').options].map(o=>o.value),bewegung:['an','aus'],vibration:['an','aus']}};
 // `gemerkt` is the record as this tab last read or wrote it. `fremderStand`: it belongs to a newer version of the game
 // and stays untouched until the player deliberately starts over. `gewarnt`: the very text the open question warned about.
 // Nennt die Adresse eine Stimmung, gilt sie, bis der Spieler selbst wählt. Gespeichert bleibt bis dahin seine eigene Wahl.
@@ -509,7 +541,7 @@ function sichern(ersetzbar=null){
  merkenAb=t+12;
  if(!speicher)return;
  const einstellungen={silent};
- for(const id of ['music','voice','ambient'])einstellungen[id]=+$(id).value;
+ for(const id of ['music','voice','ambient','umsehen'])einstellungen[id]=+$(id).value;
  for(const id in standWelt.wahl)einstellungen[id]=$(id).value;
  if(lichtAusAdresse)einstellungen.licht=lichtGespeichert;
  // Progress is only worth a record once the village was entered. Sound settings count from the title screen on.
@@ -537,7 +569,7 @@ function liesStand(){
 function meldeFremd(fremd){fremderStand=fremd;$('fremdHinweis').hidden=!fremd;$('nichtGespeichert').hidden=!fremd||!started}
 // Puts the game into a saved progress, or back to the very beginning without one.
 function setzeStand(f){
- sitz=null;ballspielAus(true);schwalbenBeginn=null;glockeNeu=false;
+ brichHandlungAb();sitz=null;ballspielAus(true);schwalbenBeginn=null;glockeNeu=false;
  stage=f?f.stage:0;mausfund=f?.mausfund===true;
  for(const [s,sites] of Object.entries(errands))sites.forEach((site,k)=>{
   site.done=+s<stage||+s===stage&&!!f?.done[k];zeigeStation(site,+s)
@@ -579,7 +611,7 @@ function ladeStand(){
  const {fortschritt,einstellungen,fremd}=leseStand(gemerkt,standWelt);
  meldeFremd(fremd);
  if('silent' in einstellungen){silent=einstellungen.silent;$('mute').classList.toggle('silent',silent)}
- for(const id of ['music','voice','ambient','score','quality','licht'])if(id in einstellungen)$(id).value=einstellungen[id];
+ for(const id of ['music','voice','ambient','umsehen','score','quality','licht','bewegung','vibration'])if(id in einstellungen)$(id).value=einstellungen[id];
  lichtGespeichert=einstellungen.licht;
  if(lichtAusAdresse)$('licht').value=lichtAusAdresse;
  stelleLicht();

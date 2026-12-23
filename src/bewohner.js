@@ -1,7 +1,7 @@
 'use strict';
 // Passanten, Kinder und Hühner ohne Sprechrolle, Ballspiel mit dem Spieler. Wichtige Namen: mehrLeben, belebeDorf, passantImWeg, ballAngebot, ballspielAus.
 // Separate Statisten. Die Gelenke bleiben außerhalb der Szene.
-const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,kinderInfo,ballAngebot,ballspielAus}=(()=>{
+const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,kinderInfo,ballAngebot,ballspielAus,grussAngebot}=(()=>{
  const names=['Ursula Schmid','Jörg Karrer','Greta Haug','Lienhart Renz','Anna Sauter','Michel Beck','Barbara Küfer','Hans Binder','Ottilie Reiff','Ulrich Schütz','Margreth Kurz','Balthasar Maier','Katharina Bühler','Klaus Gerber','Verena Braun','Endres Dietrich','Dorothea Schlayer','Martin Weiß','Agatha Lutz','Dietrich Schmid','Klara Bader','Heinz Seiler','Ursula Bühler','Hans Vischer','Elsa Kraus','Wendel Braun','Regina Wolf','Caspar Koch','Lisbeth Lutz','Peter Haug','Gertrud Roth','Heinrich Wagner','Walpurga Ott','Matthias Kern'];
  const folk=[],palette=[0x693936,0x405450,0x865126,0x414868,0x657040,0x653f2d,0x315965];
  const linen=0xe0d3b5,hide=0x42291e,straw=0xb4894c;
@@ -524,7 +524,7 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
   const kind=game.kids[game.wahl=waehleKind(player,game.kids,game.wahl)];
   return {action:'Zu '+kind.name.split(' ')[0]+' spielen',tue(){
    if(game.mit!=='amFuss')return;
-   game.mit='zurueck';spieleZu(game,kind)
+   game.mit='zurueck';handle('schiessen');spieleZu(game,kind)
   }}
  }
  function acknowledge(o,dt){
@@ -691,9 +691,10 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
   }
  }
  const gaze=V();
- function name(){
+ // Die Person unter dem Zielpunkt oder null.
+ function gemeint(){
   cam.getWorldDirection(gaze);
-  let nearest=4,result='';
+  let nearest=4,result=null;
   for(let o of folk){
    if(o.bird)continue;
    const dx=o.x-cam.position.x,dz=o.z-cam.position.z,d=dist(dx,dz);
@@ -703,10 +704,16 @@ const {mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,
    if(offset>.255||y<.12||y>1.82*o.root.scale.x)continue;
    let hidden=false;
    for(let s=.16;s<d;s+=.16)if(intersects(cam.position.x+s*dx/d,cam.position.z+s*dz/d,.04)){hidden=true;break}
-   if(!hidden){result=o.name;nearest=d}
+   if(!hidden){result=o;nearest=d}
   }
   return result
  }
- return {ballAngebot,ballspielAus,kinderInfo,dorfStatistik:()=>folk.filter(o=>!o.child).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner,o.hof?[o.hof.x,o.hof.z]:null,o.flattern>.5]),stelleHuhn,mehrLeben:init,belebeDorf:animate,passantenName:name,passantImWeg:(x,z)=>folk.some(o=>!o.bird&&dist(o.x-x,o.z-z)<o.r+.23)}
+ // Wer unter dem Zielpunkt steht und gerade nichts anderes tut, lässt sich grüßen und winkt zurück.
+ function grussAngebot(){
+  const o=direct||film||cleanView||sitz?null:gemeint();
+  if(!o||o.wave||o.kick||o.partner||o.game?.mit)return null;
+  return {action:'Grüßen',gruss:true,tue(){handle('gruessen');o.wave=2.35;gruesse(o)}}
+ }
+ return {grussAngebot,ballAngebot,ballspielAus,kinderInfo,dorfStatistik:()=>folk.filter(o=>!o.child).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner,o.hof?[o.hof.x,o.hof.z]:null,o.flattern>.5]),stelleHuhn,mehrLeben:init,belebeDorf:animate,passantenName:()=>gemeint()?.name||'',passantImWeg:(x,z)=>folk.some(o=>!o.bird&&dist(o.x-x,o.z-z)<o.r+.23)}
 })();
 

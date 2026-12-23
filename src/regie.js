@@ -2,7 +2,9 @@
 // Gesprächskamera, Weiterschalten der Aufträge, Auftragsbuch, Schritt der Spielfigur. Wichtige Namen: startFilm, fulfill, journal, walkStep.
 let film=null,shots=0,afterLine=null,questAt=Infinity,displayStage=null;
 const still=matchMedia('(prefers-reduced-motion: reduce)');
-const flatFov=()=>cam.aspect<.88?84:65;
+// Beim Laufen weitet sich das Bild um ein paar Grad, siehe move().
+let laufWeite=0;
+const flatFov=()=>(cam.aspect<.88?84:65)+laufWeite;
 const cameraFocus={value:0};
 // Anteil der Gesprächskamera am laufenden Bild, geglättet: 0 freier Gang, 1 ganz im Gespräch.
 let kameraAnteil=0;
@@ -11,7 +13,7 @@ function nahbildGewicht(){
  return film&&film.last===film.close&&film.last.fov===33&&!still.matches&&cameraFocus.value>0?kameraAnteil:0
 }
 function startFilm(v){
- clearInput();sitz=null;
+ clearInput();sitz=null;brichHandlungAb();
  $('questScroll')?.remove();
  document.body.classList.add('cinema');
  const p=v.root.position;
@@ -69,7 +71,7 @@ function fulfill(){
  const completed=afterLine;afterLine=null;
  if(completed!==null){
   const warFest=folgeErreicht(stage,'webstuhl-fest');
-  stufeErfuellt(STUFEN[stage]);
+  stufeErfuellt(STUFEN[stage]);uebergib(STUFEN[stage]);
   stage=completed;displayStage=completed;questAt=t+.49;
   zeigeLaib(stage,STUFEN);
   // Lene hält kurz inne, bevor der erste Schlag ohne Nachklappern kommt.
@@ -79,6 +81,10 @@ function fulfill(){
   sichern()
  }
  endFilm()
+}
+// Was im Gespräch den Besitzer wechselt, geht danach sichtbar von Hand zu Hand.
+function uebergib({nimmt,gibt}){
+ for(const [art,was] of [['geben',nimmt],['nehmen',gibt]])for(const ding in was||{}){reiheHandlung(art,{ding});break}
 }
 function journal(){
  const log=$('eintraege');log.replaceChildren();
