@@ -328,7 +328,12 @@ function market(){
   pole(oak,0x9a8468,0,2.02,0,.139,3.47,0,0,pi/2);
   pole(plain,0x77583e,.46,1.62,0,.018,.87);
   obj('eimer',.46,.826,0,.435,.8);
-  for(let a of [0,pi])werkstueck('brunnendach',0,0,0,a,0xe2eadf)
+  for(let a of [0,pi])werkstueck('brunnendach',0,0,0,a,0xe2eadf);
+  // Kraut in den Fugen um den Brunnenfuß. Goldener Winkel statt rand(), die gemeinsame Folge bleibt gleich.
+  for(let i=0;i<26;i++){
+   const w=i*2.39996,r=i<14?1.63+.05*(i%3):2+.19*((i*7)%13),px=r*cos(w),pz=r*sin(w);
+   pflanze(['klee','loewenzahn','ampfer'][i%3],px,H(px-41,pz-21)-H(-41,-21),pz,(i<14?1:.7)*(1+.25*(i%4)),w*3)
+  }
  });
  for(let [x,z,a] of [[-37,-5,1.1],[-50,-24,0],[2,11,1.7]]){
   here(x,H(x,z),z,a,()=>{
