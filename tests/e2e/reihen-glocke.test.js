@@ -62,7 +62,7 @@ test('Besuch und Burg laufen zugleich, Talg und Balken mit Zeichen haben sichtba
   assert.deepEqual([await sichtbar('burg', 'holen', 0), await sichtbar('burg', 'holen', 1), await sichtbar('burg', 'ablegen', 1)], [true, false, false]);
   await spiel.page.evaluate(() => { const { x, z } = jettenburg.reihen().orte.find(o => o.id === 'burg' && o.k === 1); jettenburg.versetze({ x, z }); });
   await spiel.page.waitForFunction(() => jettenburg.nah()?.aktion === 'Balken ablegen', null, { timeout: 90000 });
-  await spiel.page.evaluate(() => jettenburg.benutze());
+  await spiel.greifeZu();
   assert.deepEqual([await sichtbar('burg', 'ablegen', 0), await sichtbar('burg', 'ablegen', 1)], [false, true], 'nur der gewählte Balken liegt am Turm');
   assert.equal(await spiel.page.evaluate(() => jettenburg.steheFest()), false, 'der Balken hält niemanden fest');
   const stelle = async () => { const { x, z } = await spiel.page.evaluate(() => jettenburg.zustand()); return [x, z].map(n => +n.toFixed(2)); };

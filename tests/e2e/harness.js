@@ -186,7 +186,12 @@ async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = fals
     async tueAmOrt(id, k) {
       await page.evaluate(([i, n]) => jettenburg.stelleVorReihenort(i, n), [id, k]);
       await page.waitForFunction(aktion => jettenburg.nah()?.aktion === aktion, await page.evaluate(([i, n]) => jettenburg.reihen().orte.find(o => o.id === i && o.k === n).aktion, [id, k]), { timeout: 90000 });
+      await spiel.greifeZu();
+    },
+    // Drückt die Aktionstaste und wartet, bis die Hand ankommt. Vorher ist die Änderung in der Welt nicht zu sehen.
+    async greifeZu() {
       await page.evaluate(() => jettenburg.benutze());
+      await page.waitForFunction(() => { const h = jettenburg.handlung(); return !h.art || h.kontakt; }, null, { timeout: 90000, polling: 'raf' });
     },
     // Erledigt die offenen Stationen des aktuellen Botengangs (Minze, Krug, Tische), auf Wunsch nur die ersten.
     async erledigeStationen(hoechstens = Infinity) {

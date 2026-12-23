@@ -221,7 +221,7 @@ const reihenPlaetze=Object.entries(NEBEN).flatMap(([id,{stufen}])=>Object.entrie
   schliesseAb(id,k);if(ziel.fund)hint(ziel.fund,5);
   // Der Stand gilt sofort. Zu sehen ist die Änderung, wenn die Hand ankommt.
   if(site.prop)site.prop.visible=war;
-  handle(ziel.handlung,{ding:ziel.greift||Object.keys(ziel.gibt||ziel.nimmt||{})[0],ort:ziel,klang:ziel.klang,beiKontakt(){if(site.prop)site.prop.visible=ziel.danach==='da'}})
+  handle(ziel.handlung,{ding:ziel.greift||Object.keys(ziel.gibt||ziel.nimmt||{})[0],ort:ziel,klang:ziel.klang,beiKontakt(){if(site.prop)site.prop.visible=ziel.danach!=='weg'}})
  };
  return [site]
 })));
