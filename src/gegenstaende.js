@@ -47,7 +47,7 @@ const DINGE={
 // hoehe hebt den Griffpunkt des Netzes über die Unterlage. dreh, kipp, roll drehen um Hochachse, Quer- und Längsachse. Der Schlüssel steht im Spielstand und bleibt deshalb.
 const FUNDORTE={
  stab:{ding:'wanderstab',x:-37.5,z:-3.5,dreh:.6,kipp:.3,hoehe:1.09,neben:.3},
- beil:{ding:'beil',x:2,z:13,auf:'klotz',dreh:.9,kipp:1.92,hoehe:.125},
+ beil:{ding:'beil',x:2,z:13,auf:'klotz',dreh:.9,kipp:1.92,hoehe:.135},
  umhang:{ding:'umhang',x:-3,z:-13,auf:'kiste',dreh:.5},
  spiess:{ding:'spiess',x:20.5,z:25,dreh:.4,kipp:.07,hoehe:1.02},
  hut:{ding:'strohhut',x:-37.5,z:55.5,auf:'fass',dreh:.3,hoehe:.02},
@@ -109,7 +109,7 @@ function liesTasche(roh){
  const tasche=leereTasche();
  for(const [id,n] of Object.entries(roh.dinge))if(kennt(id)&&stueckzahl(n))gib(tasche,id,n);
  if(ding(roh.an))for(const platz in PLAETZE){const id=roh.an[platz];if(kennt(id)&&DINGE[id].platz===platz)legeAn(tasche,id)}
- if(Array.isArray(roh.funde))tasche.funde=Object.keys(FUNDORTE).filter(k=>roh.funde.includes(k));
+ if(Array.isArray(roh.funde))tasche.funde=[...new Set(roh.funde)].filter(k=>Object.hasOwn(FUNDORTE,k));
  return tasche
 }
 // Eine Stufe eines Auftrags nennt in nimmt und gibt je {id: Anzahl}. Beides geschieht, wenn sie abgeschlossen ist.
