@@ -48,6 +48,18 @@ const UNGESPIEGELT = /^(kaufmann|kittel|leinen|tracht|wams|wirt)_/;
 // Haut zerfällt in ETC1S aus der Nähe in farbige Blöcke. Gesichter bekommen deshalb das feinere UASTC, die Datei wird rund viermal so groß.
 const FEIN = /^mh_kopf/;
 
+// anziehen() in src/schritte.js liest aus kleinen Farbunterschieden, welche Stellen der Kleidung gefärbt sind. ETC1S verschiebt Farben blockweise,
+// daraus würden rote Flecken. Deshalb steht diese Maske vorab gerechnet in der Deckkraft: 0 ungefärbt, .75 gefärbt. Volle Deckkraft heißt „nicht dabei“ (WebP).
+const GEFAERBT = /^(kaufmann|kittel|leinen|tracht|wams|wirt)_farbe/;
+const LINEAR = Array.from({ length: 256 }, (_, i) => i / 255 <= .04045 ? i / 255 / 12.92 : ((i / 255 + .055) / 1.055) ** 2.4);
+function schreibeMaske(rgba) {
+  for (let i = 0; i < rgba.length; i += 4) {
+    const r = LINEAR[rgba[i]], g = LINEAR[rgba[i + 1]], b = LINEAR[rgba[i + 2]];
+    const k = Math.min(1, Math.max(0, (Math.max(r - g, b - g, g - r) / (.3 * r + .55 * g + .15 * b + .014) - .21) / .29));
+    rgba[i + 3] = Math.round(k * k * (3 - 2 * k) * .75 * 255);
+  }
+}
+
 async function schreibeKtx() {
   fs.mkdirSync(KTX, { recursive: true });
   const stand = path.join(KTX, 'stand.json'), alt = fs.existsSync(stand) ? JSON.parse(fs.readFileSync(stand, 'utf8')) : {}, neu = soll();
@@ -69,6 +81,7 @@ async function schreibeKtx() {
     bild = bild.resize(Math.round(width / 4) * 4, Math.round(height / 4) * 4, { fit: 'fill' });
     if (!UNGESPIEGELT.test(n)) bild = bild.flip();
     const { data, info } = await bild.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    if (GEFAERBT.test(n)) schreibeMaske(data);
     const ktx = await encodeToKTX2(new Uint8Array(1), {
       ...FEIN.test(n) ? { isUASTC: true, enableRDO: true, rdoQualityLevel: 1, needSupercompression: true } : { isUASTC: false, qualityLevel: 255, compressionLevel: 2 },
       generateMipmap: true, isPerceptual: farbe, isSetKTX2SRGBTransferFunc: farbe, isNormalMap: /_(n|normal)\.webp$/.test(n),

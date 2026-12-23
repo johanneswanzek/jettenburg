@@ -155,7 +155,8 @@ function anziehen(o,id,man,extra){
   vec3 c=diffuseColor.rgb;
   float lum=dot(c,vec3(.3,.55,.15));
   float mask=1.-smoothstep(.19,.27,abs(cut.x))*smoothstep(.67,.84,cut.y)*(1.-smoothstep(1.17,1.28,cut.y));
-  float dye=smoothstep(.21,.50,max(c.r-c.g,max(c.b-c.g,c.g-c.r))/(lum+.014))*mask;
+  // Komprimierte Karten bringen die Färbung in der Deckkraft mit (schreibeMaske in tools/kleine-karten.js), aus ihren Farben gerechnet gäbe es Flecken.
+  float dye=(diffuseColor.a<.9?diffuseColor.a/.75:smoothstep(.21,.50,max(c.r-c.g,max(c.b-c.g,c.g-c.r))/(lum+.014)))*mask;
   dye*=${man?'smoothstep(.455,.56,cut.y)':'smoothstep(.26,.35,cut.y)'};
   ${typ==='leinen'?'c*=mix(vec3(.50,.33,.21),vec3(1.),smoothstep(.20,.26,cut.y));dye=.69*smoothstep(.94,1.18,cut.y)*(1.-smoothstep(.15,.20,abs(cut.x)));':typ==='kaufmann'?'dye=max(dye,.79*(1.-smoothstep(.88,.94,cut.y)));c*=vec3(.72,.67,.58);':typ==='wirt'?'dye=max(dye,.74*smoothstep(.46,.69,cut.y)*(1.-smoothstep(.18,.28,abs(cut.x))));c=mix(c,vec3(lum),.37);':''}
   ${['wirt','leinen','kaufmann'].includes(typ)?'float hand=smoothstep(.31,.38,abs(cut.x))*(1.-smoothstep(.88,.96,cut.y));c=mix(c,vec3(.75,.38,.225)*(.53+lum),hand*.95);dye*=1.-hand;':''}
