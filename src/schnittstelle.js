@@ -115,6 +115,27 @@ window.jettenburg={
     return {gruppen:gruppen.length,netze:netze.length,schatten:netze.every(m=>m.castShadow&&m.receiveShadow),
       dreiecke:Object.fromEntries(netze.map(m=>[m.name,m.geometry.index.count/3])),naechstesV,imSockel,ueberstand,
       fuesse:fuesse.map(i=>holz.getY(i)-H(holz.getX(i),holz.getZ(i))),nachbar,hindernisse:obstacles.filter(o=>stoecke.some(([a,b,r])=>dist(o.x-a,o.z-b)<r)).length}},
+  // Rechnet den Kontaktschatten auf einer Probe: zwei weiße Wände hintereinander, die vordere endet an einer schrägen Kante.
+  // Liefert die Helligkeit aller Bildpunkte, die ganz auf der vorderen Wand liegen. Ohne Nachbearbeitung null.
+  kontaktprobe:()=>{
+    if(!post)return null;
+    const n=64,probe=new T.Scene(),auge=new T.PerspectiveCamera(50,1,cam.near,cam.far),ziel=new T.WebGLRenderTarget(n,n);
+    const weiss=new T.MeshBasicMaterial({color:0xffffff}),halb=2*Math.tan(25*pi/180),form=new T.Shape();
+    // Kante in Bildpunkten von links: 20 am unteren, 44 am oberen Rand.
+    const x=k=>(k/n*2-1)*halb;
+    form.moveTo(-9*halb,-halb);form.lineTo(x(20),-halb);form.lineTo(x(44),halb);form.lineTo(-9*halb,halb);
+    const vorn=new T.Mesh(new T.ShapeGeometry(form),weiss),hinten=new T.Mesh(new T.PlaneGeometry(20,20),weiss);
+    vorn.position.z=-2;hinten.position.z=-2.1;probe.add(vorn,hinten);
+    const u=ao.uniforms;u.closeUp.value=0;u.depthFocus.value=0;u.size.value.set(n,n);
+    u.lens.value.set(1/auge.projectionMatrix.elements[0],1/auge.projectionMatrix.elements[5]);
+    // Wie in paint(): Beim Anlegen braucht die Textur alle Stufen, sonst bleibt das Bild schwarz.
+    framebuffer.setSize(n,n);framebuffer.texture.generateMipmaps=true;renderer.setRenderTarget(framebuffer);framebuffer.texture.generateMipmaps=false;renderer.render(probe,auge);
+    renderer.setRenderTarget(ziel);renderer.render(screenScene,screenCam);
+    const roh=new Uint8Array(n*n*4),werte=[];renderer.readRenderTargetPixels(ziel,0,0,n,n,roh);renderer.setRenderTarget(null);
+    for(let j=2;j < n-2;j++)for(let i=2;i+1 <= 20+24*j/n;i++)werte.push(roh[4*(j*n+i)+1]);
+    for(const o of [ziel,weiss,vorn.geometry,hinten.geometry])o.dispose();
+    return werte;
+  },
   // Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
   laufwasser:()=>{
     if(!laufwasser)return null;
@@ -173,6 +194,15 @@ window.jettenburg={
       }
     }
     return tief},
+  // Nachlauf des Rocksaums von Person i: Gewichte der beiden Formziele, Offenheit der Naht, Richtung, Ort und Abstand. Ohne eigenen Rock null.
+  saum:i=>{
+    const o=villagers[i],rock=o?.puppe.rock;if(!rock)return null;
+    const {x,y,z}=o.root.position;
+    // Größter Abstand zwischen erstem und letztem Meridian, so wie gezeichnet: offen sieht man durch den Rock.
+    let naht=0;const a=new T.Vector3(),b=new T.Vector3();
+    for(let i=0,n=rock.geometry.attributes.position.count;i<17;i++)naht=Math.max(naht,rock.getVertexPosition(i,a).distanceTo(rock.getVertexPosition(n-17+i,b)));
+    return {naht,gewichte:[...rock.morphTargetInfluences],richtung:o.root.rotation.y,x,y,z,abstand:dist(player.x-x,player.z-z)};
+  },
   // Zahl der Schrecken durch die Glocke und Beginn des letzten.
   schwalben:()=>({schrecks:schwalbenSchrecks,beginn:schwalbenBeginn}),
   // Stellt Huhn `i` ruhig an eine Stelle.
@@ -212,6 +242,8 @@ window.jettenburg={
   },
   // Stellt die Figur vor die nächste offene Station.
   stelleVorStation:()=>{const ziel=errands[stage].find(o=>!o.done).root.position;player.x=ziel.x+.6;player.z=ziel.z+.6},
+  // Zielwerte der laufenden Gesprächszeile, ohne laufende Zeile null.
+  stimme:()=>activeLine < 0?null:{zeile:activeLine,...stimmziel()},
   // Die Audioelemente. Verweise für Aufrufe in der Seite, keine einfachen Daten.
   tonspuren:()=>Object.values(tracks),
   // Beendet Vertonung und Kamerafahrt.
