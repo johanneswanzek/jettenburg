@@ -54,6 +54,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Figuren | `tests/e2e/figuren.test.js` | Sohlen berühren im Stand und im Gang den Boden, unter dem Rock sticht kein Körper durch den Stoff, am Startplatz liegen Standflecken unter den Figuren, alle Shader übersetzen |
 | Hühner | `tests/e2e/huehner.test.js` | Sieben Hühner bleiben an ihrem Hof, weichen dem Spieler flatternd aus, kommen auch von einer Hauswand frei und halten ihn nicht auf |
 | Platz am Wirtstisch | `tests/e2e/wirtstisch.test.js` | Erst nach dem letzten Ausschank, hinsetzen, umsehen, aufstehen, Abbruch, Kartensprung, Neuladen, reduzierte Bewegung |
+| Tasche und Ausrüstung | `tests/unit/gegenstaende.test.js`, `tests/e2e/tasche.test.js` | Regeln fürs Tragen und Anlegen, Bild und Netz je Gegenstand, Fundstücke aufheben, Waffe und Laterne in der Hand, Essen, Neuladen, alte Spielstände, Bedienung per Tipp |
 | Ballspiel am Dorfbrunnen | `tests/e2e/ballspiel.test.js` | Pass zu beiden Kindern, Doppeldruck, liegen lassen, weggehen, im Weg stehen, Vorrang des Auftragsziels, Kartensprung, kein Sprung und kein Schweben in jedem Bild |
 | Speichern und Fortsetzen | `tests/e2e/spielstand.test.js` | Beschädigter Eintrag, Schreiben bei Stufenwechsel und in Abständen, Fortsetzen nach dem Neuladen, zweiter Tab, Neuladen mitten im Gespräch, „Neu beginnen“ vom Titelbild und aus der Pause, voller und gesperrter Speicher |
 | Die Maus am Rathaus | `tests/e2e/maus.test.js` | Angebot nur an der richtigen Stelle, Fund im Auftragsbuch und im Speicher, Neuladen, „Neu beginnen“ |

@@ -1,0 +1,48 @@
+/* Tasche: Knopf in der Anzeige und Fenster */
+#hud #beutel{position:absolute;right:max(24px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom))}
+#beutel.neu:after{content:"";position:absolute;top:1px;right:1px;width:11px;height:11px;border-radius:50%;background:#ffcf6b;box-shadow:0 0 0 2px #1d1a10}
+.cinema #hud #beutel{display:none!important}
+#tasche{width:min(720px,96vw);padding:20px 24px;scrollbar-width:thin}
+#taschenraum{display:grid;grid-template-columns:auto 1fr;gap:20px;margin-top:14px;align-items:start}
+#amLeib{list-style:none;margin:0;padding:0 18px 0 0;display:grid;grid-template-columns:repeat(2,92px);gap:8px 10px;border-right:1px solid #a68e6055}
+#amLeib li{text-align:center;font-size:14px;color:#d8c69c;line-height:1.1}
+#amLeib li span{display:block;margin-top:4px}
+#amLeib li[data-platz=kopf],#amLeib li[data-platz=leib]{grid-column:1/3;width:92px;justify-self:center}
+#amLeib li[data-platz=fuss]{grid-column:1/3;width:92px;justify-self:center}
+#inTasche{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px;align-content:start}
+.fach{position:relative;display:block;width:100%;aspect-ratio:1;padding:6px;border:1px solid #a68e6066;border-radius:5px;background:radial-gradient(circle at 50% 38%,#4a4230,#241f15 78%);box-shadow:inset 0 1px 6px #0009}
+.fach:disabled{background:#0f110c88;border-color:#a68e6030;cursor:default}
+.fach:hover:not(:disabled){border-color:#e8c883}
+.fach[aria-pressed=true]{border-color:#ffdc92;box-shadow:inset 0 1px 6px #0009,0 0 0 2px #ffdc9288}
+.fach:focus-visible{outline:2px solid #ffdc92;outline-offset:2px}
+.fach b{position:absolute;right:5px;bottom:2px;font:600 17px Alegreya,serif;color:#ffe9ba;text-shadow:0 1px 3px #000,0 0 3px #000}
+.fach.neu:after{content:"";position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#ffcf6b}
+.dingBild{display:block;width:100%;aspect-ratio:1;background-repeat:no-repeat;filter:drop-shadow(0 3px 3px #000a)}
+#dingWahl{display:flex;align-items:center;gap:16px;min-height:132px;margin:14px 0;padding:10px 14px;text-align:left;background:#0c0e0a80;border-block:1px solid #a68e6055}
+#dingWahl>.dingBild{width:108px;flex:none}
+#dingWahl h3{margin:0;font:600 19px Cinzel,serif;color:#f4d294}
+#dingWahl small{color:#c9b588;font-size:15px}
+#dingWahl p{margin:4px 0 0}
+#dingWahl>p{margin:auto;text-align:center;color:#d8c69c}
+#dingTat{margin-top:8px;min-height:44px;padding:8px 22px;border:1px solid #d9b676;border-radius:4px;color:#ffe3a6;font:600 15px Cinzel,serif}
+#dingTat:hover{background:#c59f62;color:#211d15}
+@media(max-width:620px){
+ #tasche{padding:16px 14px}
+ #taschenraum{grid-template-columns:1fr;gap:12px}
+ #amLeib{grid-template-columns:repeat(5,1fr);gap:6px;border:0;padding:0 0 10px;border-bottom:1px solid #a68e6055}
+ #amLeib li[data-platz]{grid-column:auto;width:auto;justify-self:stretch;font-size:12px}
+ #inTasche{grid-template-columns:repeat(4,1fr)}
+ .fach{padding:4px}
+ #dingWahl{min-height:146px;gap:10px;padding:8px}
+ #dingWahl>.dingBild{width:84px}
+}
+@media(max-height:540px){
+ #tasche{padding:10px 16px 0}
+ #tasche h2{font-size:18px}
+ #taschenraum{margin-top:8px}
+ #amLeib{grid-template-columns:repeat(3,62px);gap:4px 6px}
+ #amLeib li[data-platz]{grid-column:auto;width:auto;justify-self:stretch;font-size:12px}
+ #inTasche{grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:5px}
+ #dingWahl{min-height:84px;margin:8px 0;padding:6px 10px}
+ #dingWahl>.dingBild{width:66px}
+}

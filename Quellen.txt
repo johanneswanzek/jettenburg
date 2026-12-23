@@ -95,6 +95,7 @@ https://opengameart.org/content/park-ambiences
 Glocken, Handwerksgeräusche und musikalische Signale für den Auftrag wurden lokal synthetisiert.
 
 Laufbrunnen in der Brunnenstraße und Ziegeldach des Marktbrunnens, eigene Modelle mit eigenen Texturen für Jettenburg. Geometrie und Karten erzeugt werkstatt/blender mit Blender 5.3 (GPL, nur Werkzeug, kein Bestandteil des Spiels).
+Ausrüstung, Kleidung und Habe der Tasche samt Bildtafel (ausruestung_*.webp, data/ausruestung.js), eigene Entwürfe für Jettenburg ohne externe Vorlage. Netze, Karten und Bilder erzeugt werkstatt/blender/ausruestung.py mit Blender 5.3.
 Schachtring des Dorfbrunnens am Markt, eigener Entwurf ohne externe Vorlage und ohne Nachweis der historischen Ausführung. Geometrie und Karten (werk_dorfbrunnen_*.webp) erzeugt das Skript werkstatt/blender/modelle/dorfbrunnen.py mit derselben Werkstatt.
 https://www.blender.org/
 

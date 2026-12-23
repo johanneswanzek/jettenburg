@@ -43,8 +43,20 @@ const DINGE={
  fladen:{name:'Zwetschgenfladen',art:'speise',staerkt:90,text:'Noch warm. Wer ihn isst, geht eine Weile leichter.'},
  apfel:{name:'Apfel',mehrzahl:'Äpfel',art:'speise',staerkt:30,text:'Klein, fest und sauer. Vom letzten Herbst.'}
 };
-// Was im Dorf liegt und sich aufheben lässt. hoehe über dem Boden in Metern, dreh um die Hochachse, neig nach vorn.
-const FUNDORTE={};
+// Was im Dorf liegt und sich aufheben lässt, je Schlüssel ein Fund. auf: Unterlage (boden, fass, kiste, klotz). neben: Fass, an dem etwas lehnt, als Abstand in Blickrichtung des Funds.
+// hoehe hebt den Griffpunkt des Netzes über die Unterlage. dreh, kipp, roll drehen um Hochachse, Quer- und Längsachse. Der Schlüssel steht im Spielstand und bleibt deshalb.
+const FUNDORTE={
+ stab:{ding:'wanderstab',x:-37.5,z:-3.5,dreh:.6,kipp:.3,hoehe:1.09,neben:.3},
+ beil:{ding:'beil',x:2,z:13,auf:'klotz',dreh:.9,kipp:1.92,hoehe:.125},
+ umhang:{ding:'umhang',x:-3,z:-13,auf:'kiste',dreh:.5},
+ spiess:{ding:'spiess',x:20.5,z:25,dreh:.4,kipp:.07,hoehe:1.02},
+ hut:{ding:'strohhut',x:-37.5,z:55.5,auf:'fass',dreh:.3,hoehe:.02},
+ messer:{ding:'bauernwehr',x:-104,z:89,auf:'kiste',dreh:-.4,roll:Math.PI/2,hoehe:.012},
+ laterne:{ding:'laterne',x:149,z:67,auf:'kiste',dreh:.7,hoehe:.307},
+ aepfelWest:{ding:'apfel',menge:3,x:-70,z:16.5,auf:'kiste'},
+ aepfelSued:{ding:'apfel',menge:2,x:-3.5,z:46,auf:'kiste'},
+ aepfelOst:{ding:'apfel',menge:3,x:51,z:31,auf:'kiste'}
+};
 // Womit jeder Rundgang beginnt.
 const ANFANGSHABE=['kittel','bundschuhe'],STAPEL=99,SCHRITT_GESTAERKT=1.1;
 const kennt=id=>typeof id==='string'&&Object.hasOwn(DINGE,id);

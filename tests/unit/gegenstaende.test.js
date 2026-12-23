@@ -3,6 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const g = require('../../src/gegenstaende.js');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
 const { STUFEN } = require('../../src/auftragsdaten.js');
 
 const mit = (...ids) => { const t = g.leereTasche(); for (const id of ids) g.gib(t, id); return t; };
@@ -105,4 +108,19 @@ test('fehlt etwas, geht der Auftrag trotzdem weiter', () => {
   assert.deepEqual(g.wendeStufeAn(t, { nimmt: { bachminze: 3, brotlaib: 1 }, gibt: { minzkrug: 1 } }), { genommen: [['bachminze', 3]], erhalten: [['minzkrug', 1]] });
   assert.deepEqual(t.dinge, { minzkrug: 1 });
   assert.deepEqual(g.wendeStufeAn(t, undefined), { genommen: [], erhalten: [] });
+});
+
+test('jeder Gegenstand hat ein Bild, und was man in der Hand hält oder findet, ein Netz', () => {
+  const A = vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../data/ausruestung.js'), 'utf8') + ';AUSRUESTUNG');
+  assert.deepEqual([...A.bilder].sort(), Object.keys(g.DINGE).sort(), 'Bildtafel und Katalog gehören zusammen');
+  const gezeigt = [...Object.entries(g.DINGE).filter(([, d]) => ['rechts', 'links', 'kopf'].includes(d.platz)).map(([id]) => id), ...Object.values(g.FUNDORTE).map(f => f.ding)];
+  for (const id of gezeigt) assert.ok(A.netze[id], id + ' hat kein Netz');
+  let dreiecke = 0;
+  for (const [id, [v, f]] of Object.entries(A.netze)) {
+    const roh = Buffer.from(v, 'base64'), ecken = roh.length / 16, index = Buffer.from(f, 'base64');
+    assert.ok(Number.isInteger(ecken) && ecken > 2, id);
+    for (let i = 0; i < index.length; i += 2) assert.ok(index.readUInt16LE(i) < ecken, id + ': Index zeigt ins Leere');
+    dreiecke += index.length / 6;
+  }
+  assert.ok(dreiecke < 14000, dreiecke + ' Dreiecke');
 });

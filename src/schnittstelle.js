@@ -69,7 +69,7 @@ window.jettenburg={
     while(offen.length){const k=offen.pop();for(const d of [1,-1,breite,-breite])betritt(k+d)}
     const ziel=(art,name,x,z)=>({art,name,x,z,abstand:Infinity}),personen=jettenburg.personen();
     const ziele=[...Object.values(errands).flat().map(o=>ziel('station',o.name,o.root.position.x,o.root.position.z)),
-      ...personen.map(o=>ziel('person',o.name,o.x,o.z)),...landmarks.map(([name,,,x,z])=>ziel('ort',name,x,z))];
+      ...Object.entries(FUNDORTE).map(([k,o])=>ziel('fund',k,o.x,o.z)),...personen.map(o=>ziel('person',o.name,o.x,o.z)),...landmarks.map(([name,,,x,z])=>ziel('ort',name,x,z))];
     let erreicht=0;
     for(let k=0;k<feld.length;k++)if(feld[k]===1){
       erreicht++;
@@ -83,10 +83,18 @@ window.jettenburg={
   fassung:()=>({sparsam:small,kantenglaettung:renderer.getContext().getContextAttributes().antialias,schattenkarte:sun.shadow.mapSize.x}),
   // Schaltet den Fotomodus.
   foto:an=>photograph(an),
+  // Fundstücke im Dorf: Schlüssel, Gegenstand, Ort, ob ihr Netz zu sehen ist, und der Abstand des tiefsten Punkts zur Unterlage.
+  funde:()=>Object.entries(FUNDORTE).map(([schluessel,{ding,x,z,auf='boden',menge=1}])=>{const m=fundNetze[schluessel];m.updateMatrixWorld(true);
+    return {schluessel,ding,menge,x,z,sichtbar:m.visible,tiefe:new T.Box3().setFromObject(m,true).min.y-H(x,z)-UNTERLAGE[auf]}}),
   // Ob Person `i` das Gegenüber ist.
   gegenueber:i=>near===villagers[i],
   // Gesprächsstand.
   gespraech:()=>({direct,zeile:activeLine}),
+  // Gibt einen Gegenstand wie ein Auftrag.
+  gibDing:(id,n)=>erhalte(id,n),
+  // Die eigenen Hände, wie sie zuletzt gezeichnet wurden: was sie halten, ob sie zu sehen sind, und die Lage der rechten Faust im Bild (-1 bis 1).
+  haende:()=>haende?{sichtbar:haende.gruppe.visible,rechts:haende.rechts.wurzel.visible?haende.rechts.ding:null,links:haende.links.wurzel.visible?haende.links.ding:null,hut:haende.hut.visible,
+    faust:haende.rechts.wurzel.getWorldPosition(V()).project(cam).toArray().slice(0,2),licht:!!kerze?.licht.visible}:null,
   // Zahl der Hauben namens `baeckerhaube` bei Agnes und Elsbeth. Maße der von Agnes in Metern im Raum des Kopfes,
   // `schutz` ist ihr tiefster Punkt über den Brauen. Ohne Haube bleiben die Maße weg.
   haube:()=>{
@@ -159,6 +167,8 @@ window.jettenburg={
     return {tuecher:tuecher.length,dreiecke:g.index.count/3,bindungen:[saum(-1.66),saum(1.66)],saum:saum(0)}},
   // Das aktuelle Gegenüber oder null.
   nah:()=>near?{i:near.i,name:near.name,aktion:near.action||null,erledigt:!!near.done}:null,
+  // Nimmt einen Gegenstand wie ein Auftrag. Liefert, ob genug da war.
+  nimmDing:(id,n)=>gibAb(id,n),
   // Zahl der offenen Stationen dieser Stufe.
   offeneStationen:()=>(errands[stage]||[]).filter(o=>!o.done).length,
   // Sehenswürdigkeiten mit Ort und Hindernis-Prüfung.
@@ -236,6 +246,8 @@ window.jettenburg={
   stelleVorStation:()=>{const ziel=errands[stage].find(o=>!o.done).root.position;player.x=ziel.x+.6;player.z=ziel.z+.6},
   // Zielwerte der laufenden Gesprächszeile, ohne laufende Zeile null.
   stimme:()=>activeLine < 0?null:{zeile:activeLine,...stimmziel()},
+  // Eine Kopie der Tasche und der Faktor auf die Gehgeschwindigkeit.
+  tasche:()=>({...JSON.parse(JSON.stringify(tasche)),tempo:tempo()}),
   // Die Audioelemente. Verweise für Aufrufe in der Seite, keine einfachen Daten.
   tonspuren:()=>Object.values(tracks),
   // Beendet Vertonung und Kamerafahrt.
