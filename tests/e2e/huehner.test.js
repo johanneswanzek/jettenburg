@@ -84,6 +84,29 @@ test('an einer Hauswand entkommt ein Huhn, statt hin und her zu zittern', async 
   }
 });
 
+test('eine Artgenossin versperrt einem fliehenden Huhn nicht den Weg', async () => {
+  // Plätze aus einer Stichprobe, an denen ein zweites Huhn die Flucht aufhielt: Huhn, Spieler, zweites Huhn.
+  const faelle = await spiel.page.evaluate(() => [
+    [1, [-15.49, -4.82], [-16.38, -5.28], [-15.59, -5.05]],
+    [1, [-15.59, -4.52], [-16.44, -5.06], [-15.26, -4.9]],
+    [0, [-13.01, -5.79], [-14, -5.9], [-13.45, -6.63]],
+    [5, [-13.23, -6.9], [-14.22, -6.8], [-13.66, -7.61]],
+    [5, [-16.88, -3.74], [-17.41, -4.59], [-16.68, -4.39]],
+  ].map(([i, [x, z], [a, b], [u, v]]) => {
+    const andere = i ? 0 : 1;
+    // Die übrigen warten an ihrer Hofmitte und stehen nicht im Weg.
+    jettenburg.huehner().forEach((o, k) => jettenburg.setzeHuhn(k, o.hof.x, o.hof.z));
+    jettenburg.setzeHuhn(i, x, z);
+    jettenburg.setzeHuhn(andere, u, v);
+    jettenburg.versetze({ x: a, z: b });
+    jettenburg.belebe(2);
+    const o = jettenburg.huehner()[i];
+    return { x, z, abstand: Math.hypot(o.x - a, o.z - b) };
+  }));
+  const gefangen = faelle.filter(o => o.abstand <= 2.2).map(o => o.x + ' ' + o.z + ': ' + o.abstand.toFixed(2) + ' m');
+  assert.deepEqual(gefangen, []);
+});
+
 test('kein Huhn hält den Spieler auf', async () => {
   // Der Boden um die Hofmitte ist frei. Der Spieler geht durch ein Huhn hindurch auf sie zu.
   // Kreuzt ein Mensch gerade das Huhn, sperrt er zu Recht. Deshalb zählt der Anteil.
