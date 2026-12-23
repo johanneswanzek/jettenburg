@@ -328,7 +328,7 @@ function duty(o,t,dt){
  const pause=follow('pause',!walking&&!engage?rest:0,5);
  const cycle=t*2*pi/1.34+i,hammer=i===1||i===4;
  const impact=Math.floor(cycle/tau);
- if(hammer&&playing&&impact!==o.blow&&rest<.21&&!walking&&!engage&&o.distance<16)effect('Holz',$('ambient').value*.004*clamp(1-o.distance/17,0,1),false,anglePan(x,z));
+ if(hammer&&playing&&impact!==o.blow&&rest<.21&&!walking&&!engage&&o.distance<16)effect(i===1?'K_Fass'+impact%4:'Holz',$('ambient').value*.004*clamp(1-o.distance/17,0,1),false,anglePan(x,z));
  o.blow=impact;
  const beat=hammer?1-2*Math.pow(.5+.5*cos(cycle),4):sin(t*[2,0,1.72,2.4,0,3.54][i]+i);
  const work=!walking&&!engage&&!(t<o.innehalten);

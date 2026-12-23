@@ -188,7 +188,7 @@ function questObjects(){
 }
 function interactSite(site){
  if(site.done||!errands[stage]?.includes(site))return;
- site.done=true;
+ site.done=true;if(STUFEN[stage].klang)klangAn(STUFEN[stage].klang);
  zeigeStation(site,stage);
  $('questScroll')?.remove();
  if(errands[stage].every(o=>o.done)){

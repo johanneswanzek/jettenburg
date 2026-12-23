@@ -112,7 +112,7 @@ Ein Auftrag mit bekannten Gegenständen ist ein neuer Eintrag in `AUFTRAEGE` (`t
 Der Fortschritt liegt im `localStorage` des Browsers unter dem Schlüssel `jettenburg.v1`, als ein JSON-Eintrag:
 
 ```json
-{"v":1,"settings":{"silent":false,"music":39,"voice":90,"ambient":47,"score":"Haerten","quality":"auto","licht":"nachmittag"},
+{"v":1,"settings":{"silent":false,"music":39,"voice":90,"ambient":47,"stueck":"auto","quality":"auto","licht":"nachmittag"},
  "progress":{"stage":4,"done":[true,false,false],"player":{"x":-118.4,"z":96.8,"yaw":2.345,"pitch":-0.21}}}
 ```
 

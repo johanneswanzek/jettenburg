@@ -117,6 +117,8 @@ window.jettenburg={
     return {gruppen:gruppen.length,netze:netze.length,schatten:netze.every(m=>m.castShadow&&m.receiveShadow),
       dreiecke:Object.fromEntries(netze.map(m=>[m.name,m.geometry.index.count/3])),naechstesV,imSockel,ueberstand,
       fuesse:fuesse.map(i=>holz.getY(i)-H(holz.getX(i),holz.getZ(i))),nachbar,hindernisse:obstacles.filter(o=>stoecke.some(([a,b,r])=>dist(o.x-a,o.z-b)<r)).length}},
+  // Spielt einen Klang aus KLAENGE beim Spieler. Ein unbekannter Name wirft.
+  klang:(name,wie)=>klangAn(name,wie),
   // Rechnet den Kontaktschatten auf einer Probe: zwei weiße Wände hintereinander, die vordere endet an einer schrägen Kante.
   // Liefert die Helligkeit aller Bildpunkte, die ganz auf der vorderen Wand liegen. Ohne Nachbearbeitung null.
   kontaktprobe:()=>{
@@ -157,6 +159,8 @@ window.jettenburg={
     const {geometry:g,matrixWorld}=tuecher[0],{spalten,zeilen}=g.userData.markttuch,x=g.attributes.position;
     const saum=quer=>{let k=(zeilen-1)*spalten;for(let i=k;i<x.count;i++)if(Math.abs(x.getX(i)-quer)<Math.abs(x.getX(k)-quer))k=i;return V(0,0,0).fromBufferAttribute(x,k).applyMatrix4(matrixWorld).toArray()};
     return {tuecher:tuecher.length,dreiecke:g.index.count/3,bindungen:[saum(-1.66),saum(1.66)],saum:saum(0)}},
+  // Laufendes Stück, Ort der Musik, Anteile während einer Blende und kreisende Klangquellen.
+  musik:()=>musikAusblick(),
   // Das aktuelle Gegenüber oder null.
   nah:()=>near?{i:near.i,name:near.name,aktion:near.action||null,erledigt:!!near.done}:null,
   // Zahl der offenen Stationen dieser Stufe.

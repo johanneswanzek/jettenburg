@@ -62,7 +62,7 @@ test('Bewohner sind vollständig beschrieben', () => {
 });
 
 test('feste Klänge sind vorhanden', () => {
-  const namen = ['Haerten', 'Laute', 'Wiese', 'Wasser', 'Glocke', 'Holz', ...Array.from({ length: 12 }, (_, i) => 'Schritt' + i)];
+  const namen = ['Wiese', 'Wasser', 'Glocke', 'Holz', ...Array.from({ length: 12 }, (_, i) => 'Schritt' + i)];
   for (const name of namen) assert.ok(ton(name), name + '.mp3 fehlt');
   // Die Zahl der Rufe steht in src/spiel.js. Hier genügt, dass die Reihe lückenlos ist.
   const rufe = fs.readdirSync(path.join(wurzel, 'assets/audio')).filter(n => /^ruf\d+\.mp3$/.test(n)).length;

@@ -105,7 +105,7 @@ async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = fals
       aufgabe: document.getElementById('goal').textContent,
       spieler: (z => ({ x: z.x, z: z.z, yaw: z.yaw, pitch: z.pitch }))(jettenburg.zustand()),
       stumm: jettenburg.zustand().silent,
-      regler: Object.fromEntries(['music', 'voice', 'ambient', 'score', 'quality'].map(id => [id, document.getElementById(id).value]))
+      regler: Object.fromEntries(['music', 'voice', 'ambient', 'stueck', 'quality'].map(id => [id, document.getElementById(id).value]))
     })),
     // Der Eintrag im Speicher des Browsers, so wie ihn das Spiel abgelegt hat. Ohne Eintrag null.
     gespeichert: () => page.evaluate(() => JSON.parse(localStorage.getItem(jettenburg.standSchluessel()))),

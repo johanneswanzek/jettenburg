@@ -8,11 +8,11 @@ let mausfund=false,sitz=null,bankToene=0,impulsVerbraucht=false;
 // knapp: Die niedrigste Auflösung reicht nicht, cull() zeichnet dann auch weniger. Endet erst mit deutlichem Spielraum, damit nichts flackert.
 let factor=1,knapp=false,fps=60,measure=0,frames=0,good=0,lastShadow=[999,999],suppressLock=false,lockRequested=false;
 if(mobile)document.body.classList.add('finger');
-const audio={},tracks={};
+const audio={};
 function sound(n,loop=false){
  const el=new Audio(file(n+'.mp3'));el.preload='auto';el.loop=loop;audio[n]=el;return el
 }
-for(let n of ['Haerten','Laute','Wiese','Wasser'])tracks[n]=sound(n,true);
+for(let n of ['Wiese','Wasser'])tracks[n]=sound(n,true);
 let context,bus,samples={},cue=0,voiceNode=null,spatial=null,actorPan,voiceFilter,room,meter,jaw=0;
 const pcm=new Float32Array(512),faders={},scenes={};
 function anglePan(x,z){
@@ -73,7 +73,9 @@ function volume(){
   o.mund=.45*(o.mund||0)+.55*clamp(Math.sqrt(p/512)*6.8,0,1)
  }
  const speaking=activeLine>=0||!!ruf,source=waterAt(player.x,player.z),well=source[2];
- for(let id of ['Haerten','Laute'])smooth(faders[id].gain,$('score').value===id?mel*(sitz?.5:1)*(speaking?.406:.939):0,speaking?.084:.31);
+ // Am Wirtstisch tritt die Musik zurück, der Tanz im Ochsen gehört dagegen dorthin.
+ musikTakt(mel*(sitz&&musik.ort!=='ochsen'?.5:1)*(speaking?.406:.939),speaking?.084:.2,activeLine>=0,well);
+ dorfklang(speaking?.55:1,well);
  smooth(faders.Wiese.gain,amb*(speaking?.215:.412),.27);
  smooth(faders.Wasser.gain,amb*.43*clamp(1-well/13,0,1)**1.72,.126);
  smooth(scenes.Wasser?.pan,anglePan(source[0],source[1])*.77);
@@ -120,14 +122,15 @@ function unlock(){
    if(context.createStereoPanner&&n==='Wasser'){let p=scenes[n]=context.createStereoPanner();f.connect(p);p.connect(bus)}else f.connect(bus)
   }
   meter=context.createAnalyser();meter.fftSize=512;
-  for(let n of [...Array.from({length:12},(_,i)=>'Schritt'+i),'Glocke','Holz',...rufe.map((_,i)=>'ruf'+i)])hole(n);
+  for(let n of [...Array.from({length:12},(_,i)=>'Schritt'+i),'Glocke','Holz',...rufe.map((_,i)=>'ruf'+i),...klangVorab()])hole(n);
   ladeAuftragsstimme()
  }
  context.resume().catch(()=>{});volume();
- for(let [n,tr] of Object.entries(tracks))if(n==='Wiese'||n==='Wasser'||n===$('score').value)tr.play().catch(()=>{});else tr.pause()
+ for(let [n,tr] of Object.entries(tracks))if(!MUSIKSPUREN.includes(n)||tr.dataset.stueck)tr.play().catch(()=>{});else{tr.play().catch(()=>{});tr.pause()}
 }
-async function effect(n,g=.5,voice=false,pan=0){
- if(!context)return;let id=cue,buffer=await hole(n);if(!buffer||(!playing&&!voice)||voice&&id!==cue)return;
+// rein: unveränderte Tonhöhe, für Glocken und Vogelrufe. immer: spielt auch in der Pause, solange context noch läuft.
+async function effect(n,g=.5,voice=false,pan=0,{rein=n==='Glocke',immer=false}={}){
+ if(!context)return;let id=cue,buffer=await hole(n);if(!buffer||(!playing&&!voice&&!immer)||voice&&id!==cue)return;
  let node=context.createBufferSource(),gain=context.createGain();node.buffer=buffer;gain.gain.value=g;
  const p=context.createStereoPanner?.();
  if(p){p.pan.value=pan;gain.connect(p);p.connect(bus)}else gain.connect(bus);
@@ -141,7 +144,7 @@ async function effect(n,g=.5,voice=false,pan=0){
   until=t+buffer.duration+.127;
   node.onended=()=>{if(id===cue)until=Math.min(until,t+.116)};
  }else{
-  node.connect(gain);node.playbackRate.value=n==='Glocke'?1:range(.93,1.055)
+  node.connect(gain);node.playbackRate.value=rein?1:range(.93,1.055)
  }
  node.start()
 }
@@ -193,7 +196,8 @@ function articulation(dt){
 }
 function footstep(){
  let left=Math.floor(stepClock)%2===0;
- let stone=dist(player.x+41,player.z+21)<8.6||dist(player.x+11,player.z+3)<8||dist(player.x+20,player.z-26)<10;
+ const boden=untergrund(player.x,player.z,onRoad(player.x,player.z,0)),stone=boden==='stein';
+ if(boden==='erde'){effect('K_Erde'+((left?3:0)+Math.floor(rand()*3)),$('ambient').value/100*KLAENGE.Erde.pegel,false,left?-.17:.17);return}
  let name='Schritt'+((stone?6:0)+(left?0:3)+Math.floor(rand()*3));
  effect(name,$('ambient').value*(stone?.00335:.00285),false,left?-.17:.17)
 }
@@ -399,20 +403,24 @@ function play(){
  move(0);hud()
 }
 function clearInput(){vel.set(0,0);pad.set(0,0);$('stick').style.transform='none';for(let k in keys)keys[k]=false}
-function pause(){
+// klang: Ein kurzer Klang darf noch ausklingen, bevor der Ton anhält.
+function pause(klang=null){
  if(!playing)return;photograph(false);playing=false;clearInput();suppressLock=true;
  if(document.pointerLockElement)document.exitPointerLock();
- for(let tr of Object.values(tracks))tr.pause();context?.suspend();
+ for(let tr of Object.values(tracks))tr.pause();
+ // Spricht gerade jemand, hält der Ton sofort an, sonst liefe die Zeile weiter.
+ if(klang&&context&&activeLine<0&&!ruf){klangAn(klang,{immer:true});setTimeout(()=>{if(!playing)context.suspend()},900)}
+ else context?.suspend();
  $('hud').hidden=true;$('menu').hidden=false;$('label').textContent='Weitergehen';$('fresh').hidden=false;zeigeKapitel();
  // Without a change of its own the game does not write and hence does not look. The menu tells of a newer record all the same.
  sichern();liesStand()
 }
 function openDialog(id){
  let d=$(id);if(d.open)return;
- if(id==='atlas'||id==='tagebuch'){if(direct)return;pause();$('menu').hidden=true;if(id==='atlas')plot()}
+ if(id==='atlas'||id==='tagebuch'){if(direct)return;pause(id==='atlas'?'Karte':'Blatt');$('menu').hidden=true;if(id==='atlas')plot()}
  resize();d.showModal()
 }
-function closeDialog(d){d.close();if(d.id==='atlas'||d.id==='tagebuch')play()}
+function closeDialog(d){d.close();if(d.id==='atlas'||d.id==='tagebuch'){play();klangAn('Blatt')}}
 const tipps=()=>hint(mobile?'Links gehen · rechts umsehen':'W A S D  gehen   ·   Maus  umsehen   ·   M  Karte   ·   Esc  Pause',6);
 $('start').onclick=()=>{
  const first=!started;
@@ -430,7 +438,7 @@ $('mute').onclick=()=>{silent=!silent;$('mute').classList.toggle('silent',silent
 $('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{})};
 if(!document.fullscreenEnabled)$('full').hidden=true;
 for(let id of ['music','voice','ambient'])$(id).oninput=volume;
-$('quality').onchange=resize;$('score').onchange=volume;
+$('quality').onchange=resize;$('stueck').onchange=volume;
 $('licht').onchange=()=>{
  lichtAusAdresse=null;stelleLicht();
  maleStandbild()
@@ -497,7 +505,7 @@ function loop(now){
 objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();finishing();atmosphere();flush();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();
 // Saved game. Read once after the world stands, written on stage changes, on pause and at calm intervals.
 // Without localStorage (private window, policy) `speicher` stays empty and the game runs as before.
-const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:GRENZEN,wahl:{score:[...$('score').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value),licht:[...$('licht').options].map(o=>o.value)}};
+const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:GRENZEN,wahl:{stueck:[...$('stueck').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value),licht:[...$('licht').options].map(o=>o.value)}};
 // `gemerkt` is the record as this tab last read or wrote it. `fremderStand`: it belongs to a newer version of the game
 // and stays untouched until the player deliberately starts over. `gewarnt`: the very text the open question warned about.
 // Nennt die Adresse eine Stimmung, gilt sie, bis der Spieler selbst wählt. Gespeichert bleibt bis dahin seine eigene Wahl.
@@ -579,7 +587,7 @@ function ladeStand(){
  const {fortschritt,einstellungen,fremd}=leseStand(gemerkt,standWelt);
  meldeFremd(fremd);
  if('silent' in einstellungen){silent=einstellungen.silent;$('mute').classList.toggle('silent',silent)}
- for(const id of ['music','voice','ambient','score','quality','licht'])if(id in einstellungen)$(id).value=einstellungen[id];
+ for(const id of ['music','voice','ambient','stueck','quality','licht'])if(id in einstellungen)$(id).value=einstellungen[id];
  lichtGespeichert=einstellungen.licht;
  if(lichtAusAdresse)$('licht').value=lichtAusAdresse;
  stelleLicht();
