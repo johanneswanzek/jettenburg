@@ -3,8 +3,8 @@
 import './klang.js';
 import {GRENZEN,verdeckt} from './kollision.js';
 import {STANDARD_STIMMUNG,stimmungGenannt} from './lichtstimmung.js';
-import {$,H,T,V,animated,cam,clamp,cos,dist,file,flora,flush,frameAt,ground,himmelBilder,himmelslicht,intersects,jobs,loaded,market,mobile,onRoad,pi,rand,range,renderer,roads,setzeStimmung,setzeWelt,sin,sky,small,stelleHimmel,stelleSonne,stimmungName,sun,tau,tickUniform,village} from './welt.js';
-import {atmosphere,decode,details,finishing,objects} from './details.js';
+import {$,H,T,V,animated,cam,clamp,cos,dist,file,flora,flush,frameAt,ground,himmelBilder,himmelslicht,intersects,jobs,loaded,market,mobile,onRoad,pi,rand,range,renderer,roads,scene,setzeKartenNaehe,setzeStimmung,setzeWelt,sin,sky,small,stelleHimmel,stelleSonne,stimmungName,sun,tau,tickUniform,village} from './welt.js';
+import {atmosphere,details,finishing,holeDaten,objects} from './details.js';
 import {duty,resident,villagers} from './leben.js';
 import {paint} from './licht.js';
 import {ritzFund} from './ritzbild.js';
@@ -21,13 +21,14 @@ import {bereiteWege,wartezeit} from './tagwerk.js';
 import {zeigeLaib} from './brotstand.js';
 import {displayStage,endFilm,film,flatFov,fulfill,journal,questAt,setzeRegie,shoot,startFilm,still,walkStep} from './regie.js';
 import {STAND_SCHLUESSEL,leseStand,packeStand} from './spielstand.js';
+import {naehe,spaeter,starteNachladen} from './nachladen.js';
 import {brichRedeAb,gegenueber,haendlerstand,pruefeSperren,redeVor,redeWeiter,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehleTaste,zeilenFuer} from './reihenspiel.js';
 import {NEBEN} from './reihen.js';
 import {aufgabeVon,laufende,liesLauf} from './reihenlauf.js';
 import {bewegeHaende,fundAnbieten,fundstellen,ladeAusruestung} from './ausruestung.js';
 import {oeffneTasche,setzeTasche,tasche,tempo} from './inventar.js';
 import {MUSIKSPUREN,dorfklang,klangAn,klangVorab,musikTakt,tracks} from './klang.js';
-import {KLAENGE,untergrund} from './klangplan.js';
+import {KLAENGE,RUFE,untergrund} from './klangplan.js';
 import {zeigeMessung} from './messung.js';
 const anfang={x:-36,z:-14,yaw:-.88,pitch:0},player={...anfang},keys={},vel=new T.Vector2(),pad=new T.Vector2();
 let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,glockeNeu=false,nextTalk=0,tipEnd=0,silent=false;
@@ -39,7 +40,9 @@ let factor=1,knapp=false,fps=60,measure=0,frames=0,good=0,lastShadow=[999,999],s
 if(mobile)document.body.classList.add('finger');
 const audio={};
 function sound(n,loop=false){
- const el=new Audio(file(n+'.mp3'));el.preload='auto';el.loop=loop;audio[n]=el;return el
+ const el=new Audio(file(n+'.mp3'));el.preload='none';el.loop=loop;audio[n]=el;
+ // Die langen Spuren stehen in der Schlange ganz hinten. Wer vorher startet, hört sie trotzdem: play() lädt von selbst.
+ spaeter(()=>1e6,async()=>()=>{el.preload='auto'});return el
 }
 for(let n of ['Wiese','Wasser'])tracks[n]=sound(n,true);
 let context,bus,samples={},cue=0,voiceNode=null,spatial=null,actorPan,voiceFilter,room,meter,jaw=0;
@@ -52,7 +55,6 @@ function smooth(p,v,s=.055){
  if(!p||Math.abs((p.goal??-1)-v)<.001)return;
  p.goal=v;p.setTargetAtTime(v,context.currentTime,s)
 }
-const rufe=["Obacht, gleich kommt der Ball!","Spielst du mit uns?","Psst, verrat mich nicht!","So schnell fängst du mich nie!","Grüß dich! Bist du auch auf dem Weg zum Markt?","Grüß Gott! Na, was treibt dich auf die Härten?","Hörst du's? Die Schwalben sind wieder da.","Guten Tag! Heut gibt's frisches Brot bei der Agnes.","Schönen guten Morgen! Hast du schon vom Most probiert?","Gott zum Gruße. Komm gut heim, gell?"];
 let ruf=null;
 const stimmprobe=new Float32Array(512);
 function stopRuf(){
@@ -71,7 +73,7 @@ async function gruesse(o){
  const buf=await samples['ruf'+id];
  if(ruf!==v)return;
  if(activeLine>=0||!playing||dist(o.x-player.x,o.z-player.z)>4){ruf=null;return}
- v.subtitle=o.name+' · „'+rufe[id]+'“';hint(v.subtitle,(buf?.duration||2.6)+.28);
+ v.subtitle=o.name+' · „'+RUFE[id]+'“';hint(v.subtitle,(buf?.duration||2.6)+.28);
  o.wieder=t+42;
  if(!buf){ruf=null;return}
  v.node=context.createBufferSource();v.node.buffer=buf;
@@ -122,7 +124,7 @@ function hole(n){
  if(!context)return null;
  if(!samples[n]){
   const src=file(n+'.mp3');
-  samples[n]=(src.startsWith('data:')?Promise.resolve(decode(src.split(',')[1],Uint8Array).buffer):fetch(src).then(res=>res.arrayBuffer())).then(arr=>context.decodeAudioData(arr)).catch(()=>null)
+  samples[n]=holeDaten(src).then(arr=>context.decodeAudioData(arr)).catch(()=>null)
  }
  return samples[n]
 }
@@ -153,7 +155,7 @@ function unlock(){
    if(context.createStereoPanner&&n==='Wasser'){let p=scenes[n]=context.createStereoPanner();f.connect(p);p.connect(bus)}else f.connect(bus)
   }
   meter=context.createAnalyser();meter.fftSize=512;
-  for(let n of [...Array.from({length:12},(_,i)=>'Schritt'+i),'Glocke','Holz',...rufe.map((_,i)=>'ruf'+i),...klangVorab()])hole(n);
+  for(let n of [...Array.from({length:12},(_,i)=>'Schritt'+i),'Glocke','Holz',...RUFE.map((_,i)=>'ruf'+i),...klangVorab()])hole(n);
   ladeAuftragsstimme()
  }
  context.resume().catch(()=>{});volume();
@@ -566,7 +568,7 @@ function loop(now){
   else if(!started){cam.rotation.y+=sin(sceneTime*.43)*dt*.004}
   paint();zeigeMessung(raw,{renderer,factor,knapp,small})
  }
- if(loaded>=jobs.length&&$('start').disabled){himmelslicht();$('start').disabled=false;$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten';$('load').hidden=true}
+ if(loaded>=jobs.length&&$('start').disabled){himmelslicht();setzeKartenNaehe(naehe(scene,player.x,player.z));$('start').disabled=false;performance.mark('startknopf');starteNachladen();$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten';$('load').hidden=true}
  requestAnimationFrame(loop)
 }
 objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();haendlerstand();finishing();atmosphere();fundstellen();flush();sperreReihenOrte();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();

@@ -29,6 +29,7 @@ function probe(t) {
     'assets/fonts/cinzel-OFL.txt': 'Cinzel-Lizenz',
     'assets/fonts/alegreya-OFL.txt': 'Alegreya-Lizenz',
     'assets/textures/wand.webp': Buffer.from([0, 255]),
+    'assets/modelle/rock.bin': Buffer.from([1, 2]),
     'assets/audio/Schritt.mp3': Buffer.from([255, 0]),
     'vendor/three.min.js': 'window.folge.push("three");',
     'vendor/THREE-LICENSE.txt': 'Three-Lizenz',
@@ -64,6 +65,7 @@ test('bettet Ressourcen und Module ein und erhält Reihenfolge und Lizenztexte',
   assert.equal(sandbox.window.ende, '</body>');
   assert.equal(sandbox.window.bundle['Schritt.mp3'], 'data:audio/mpeg;base64,/wA=');
   assert.equal(sandbox.window.bundle['netze.json'], 'data:application/json;base64,eyJhIjoxfQ==');
+  assert.equal(sandbox.window.bundle['rock.bin'], 'data:application/octet-stream;base64,AQI=');
   const hinweise = html.match(/<template id="offline-lizenzen"><pre>([\s\S]*?)<\/pre><\/template>/)[1];
   assert.ok(hinweise.includes('Jettenburg · A &amp; B &lt;!-- &lt;/pre&gt;&lt;/template&gt; --&gt;'));
   for (const name of ['Quellen.txt', 'Three-Lizenz', 'Cinzel-Lizenz', 'Alegreya-Lizenz']) {

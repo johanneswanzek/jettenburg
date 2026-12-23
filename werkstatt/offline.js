@@ -60,6 +60,7 @@ function baueOffline(wurzel) {
   for (const [ordner, endung, mime] of [
     ['assets/textures', '.webp', 'image/webp'],
     ['assets/audio', '.mp3', 'audio/mpeg'],
+    ['assets/modelle', '.bin', 'application/octet-stream'],
     ['data', '.json', 'application/json']
   ]) {
     const dateien = fs.readdirSync(path.join(wurzel, ordner)).filter(name => path.extname(name).toLowerCase() === endung);

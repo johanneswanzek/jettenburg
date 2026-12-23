@@ -22,6 +22,7 @@ const ARGUMENTE = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe
 // Ohne die Option sperrt deshalb nichts, und nach betreten() steht die Figur so, wie das Spiel sie hingestellt hat.
 // `zeitlimit` gilt in Millisekunden für jede Handlung ohne eigene Grenze. Ohne die Option gelten die 30 Sekunden von Playwright,
 // damit ein hängender Test schnell scheitert.
+// Gewartet wird, bis auch alles nachgeladen ist, was nach dem Startknopf kommt. `nurStart` wartet nur auf den Startknopf.
 // `ohneBild`: Das Spiel läuft vollständig, nur die Zeichenaufrufe an die Grafik tun nichts. Ohne Grafikkarte kostet das Malen die meiste Zeit.
 // Nur für Tests, die Zustände prüfen. Was vom Bild abhängt (Farben, Nachbearbeitung), braucht die Vorgabe mit Bild. Das Auslesen des Bildes wirft deshalb.
 // `starteServer` und `browserTyp` speist nur tests/e2e/aufraeumen.test.js ein. Scheitert ein Schritt des Starts, bleibt nichts offen:
@@ -43,7 +44,7 @@ async function oeffneSpiel({ starteServer = starte, browserTyp = ladePlaywright(
   }
 }
 
-async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = false, dpr = 1, vorab = null, kerne = null, abfrage = '', zeigersperre = false, zeitlimit = null, ohneBild = false }) {
+async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = false, dpr = 1, vorab = null, kerne = null, abfrage = '', zeigersperre = false, zeitlimit = null, nurStart = false, ohneBild = false }) {
   const context = await browser.newContext({
     viewport: { width: breite, height: hoehe }, deviceScaleFactor: dpr,
     ...(mobil ? { hasTouch: true, isMobile: true } : {})
@@ -52,6 +53,20 @@ async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = fals
   if (vorab) await context.addInitScript(vorab);
   if (kerne !== null) await context.addInitScript(n => { Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: () => n, configurable: true }); }, kerne);
   if (!zeigersperre) await context.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.resolve(); });
+  // Während des Nachladens steht die Spieluhr: Jedes Bild bekommt dieselbe Zeit. Sonst hinge vom Rechner ab, wo die Leute beim Betreten sind.
+  // Gemalt wird solange auch nichts, denn ohne Grafikkarte kostete allein das im CI bis zu drei Minuten je Start. Karten und Netze kommen trotzdem auf die Grafikkarte.
+  if (!nurStart) await context.addInitScript(ohneBild => {
+    const echt = window.requestAnimationFrame.bind(window), gl = WebGL2RenderingContext.prototype;
+    const malen = Object.fromEntries(['drawArrays', 'drawElements', 'drawRangeElements', 'drawArraysInstanced', 'drawElementsInstanced'].map(art => [art, gl[art]]));
+    const nichts = Object.fromEntries(Object.keys(malen).map(art => [art, () => {}]));
+    let steht = null;
+    window.requestAnimationFrame = bild => echt(zeit => {
+      const laedt = document.getElementById('start')?.disabled === false && window.jettenburg?.nachladen().offen > 0;
+      if (!ohneBild && laedt !== (steht !== null)) Object.assign(gl, laedt ? nichts : malen);
+      steht = laedt ? steht ?? zeit : null;
+      bild(steht ?? zeit);
+    });
+  }, ohneBild);
   if (ohneBild) await context.addInitScript(() => {
     const gl = WebGL2RenderingContext.prototype, arten = ['drawArrays', 'drawElements', 'drawRangeElements', 'drawArraysInstanced', 'drawElementsInstanced'];
     const echt = Object.fromEntries([...arten, 'readPixels'].map(art => [art, gl[art]]));
@@ -64,10 +79,14 @@ async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = fals
   let verbindung;
   const protokoll = { fehler: [], antworten: [], fehlgeschlagen: [] };
   page.on('pageerror', e => protokoll.fehler.push('pageerror: ' + e.message));
-  page.on('console', m => { if (m.type() === 'error') protokoll.fehler.push('console.error: ' + m.text()); });
+  // Abgelehnte Aufrufe an die Grafikkarte meldet Chromium nur als Warnung, im Bild fehlt dann etwas.
+  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning' && /INVALID_|GL_INVALID/.test(m.text())) protokoll.fehler.push('console.error: ' + m.text()); });
   page.on('response', r => protokoll.antworten.push({ status: r.status(), pfad: decodeURIComponent(new URL(r.url()).pathname) }));
   page.on('requestfailed', r => protokoll.fehlgeschlagen.push({ pfad: decodeURIComponent(new URL(r.url()).pathname), grund: r.failure()?.errorText || '' }));
-  const bereit = () => page.waitForFunction(() => !document.getElementById('start').disabled, null, { timeout: 180000 });
+  const bereit = async () => {
+    await page.waitForFunction(() => !document.getElementById('start').disabled, null, { timeout: 180000 });
+    if (!nurStart) await page.waitForFunction(() => !jettenburg.nachladen().offen, null, { timeout: 180000 });
+  };
   // Im CI braucht der Aufbau des Dorfs mitunter länger als die 30 Sekunden, die Playwright einer Navigation sonst gibt.
   await page.goto(web.url + abfrage, { waitUntil: 'load', timeout: 180000 });
   await bereit();

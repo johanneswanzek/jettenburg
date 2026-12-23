@@ -8,8 +8,8 @@ Wo steht das Spiel in den acht Bereichen aus [AAA.md](AAA.md)? Wer eine Stufe he
 | Spielbarkeit | 1 | Durchlauf aller Aufträge und Handy-Tests im CI. Mehrere Aufträge laufen gleichzeitig, kein Weg endet in einer Sackgasse (`tests/static/reihen.test.js`) | Das Ziel jedes offenen Auftrags zugleich zeigen, heute nur das des verfolgten (#349) |
 | Spielgefühl | 1 | Schätzung vom 23.12.2026 | Bewegung und Rückmeldung je Handlung (#361) |
 | Atmosphäre | 1 | Schätzung vom 23.12.2026 | Abstimmung je Schauplatz, dritte Tageszeit (#362) |
-| Musik | 2 | Ein eigenes Thema, der „Ruf von den Härten“, in zehn Stücken: Auftakt beim Betreten, dann je Ort eine Fassung, am Abend eine eigene für Feld und Markt, weich überblendet. Acht spielen von selbst, Morgen und Nacht warten auf ihre Lichtstimmung (`tests/e2e/musik.test.js`, `tests/unit/klangplan.test.js`). Die Laute meldet Annahme und Abschluss. 39 Klangarten für Orte und Handlungen | Schichten, die Handlung und Stimmung folgen. Stücke für Entdeckung und das Kircheninnere liegen als Entwurf vor |
-| Vertonung | 1 | 166 Zeilen von elf Personen, alle vertont | Kette für neue Zeilen, feste Besetzung (#360) |
+| Musik | 2 | Ein eigenes Thema, der „Ruf von den Härten“, in zehn Stücken: Auftakt beim Betreten, dann je Ort eine Fassung, am Abend eine eigene für Feld und Markt, weich überblendet. Acht spielen von selbst, Morgen und Nacht warten auf ihre Lichtstimmung (`tests/e2e/musik.test.js`, `tests/unit/klangplan.test.js`). Die Laute meldet Annahme und Abschluss. 42 Klangarten für Orte und Handlungen | Schichten, die Handlung und Stimmung folgen. Stücke für Entdeckung und das Kircheninnere liegen als Entwurf vor |
+| Vertonung | 1 | 176 Aufnahmen, jede Zeile vertont, höchstens 2 LU auseinander, elf Sprechrollen mit eigener Stimme (`tests/static/stimmen.test.js`) | Eigene Stimmen für Kinder und Passanten: Zehn alte Rufe ohne bekannte Besetzung teilen sich 38 Leute (#360) |
 | Questdichte | 1 | 13 Aufträge, allein die Reihen haben acht Auftraggeber, gezählt in `tests/static/reihen.test.js` | Zwei weitere Aufträge (#349) |
 | Lebendigkeit | 1 | Schätzung vom 23.12.2026 | Tagesabläufe, Dinge auf den Höfen (#362) |
 

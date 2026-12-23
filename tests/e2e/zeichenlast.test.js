@@ -25,7 +25,8 @@ test('sparsam: Anzeige nur mit ?messung=1, Ansichten im Budget, Schatten in jede
   const { page } = spiel;
   assert.equal(await page.locator('#messung').count(), 0);
   await page.goto(new URL('?messung=1', page.url()).href, { timeout: 180000 });
-  await page.waitForFunction(() => !document.getElementById('start').disabled, null, { timeout: 180000 });
+  // Erst mit den feinen Netzen steht die volle Zeichenlast.
+  await page.waitForFunction(() => !document.getElementById('start').disabled && !jettenburg.nachladen().offen, null, { timeout: 180000 });
   await spiel.betreten();
   await qualitaet(spiel, 'low');
   await page.waitForFunction(() => /Bilder\/s \d/.test(document.getElementById('messung')?.textContent));
