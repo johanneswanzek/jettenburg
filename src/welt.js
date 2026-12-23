@@ -1,5 +1,16 @@
 'use strict';
 // Fundament: Kurzformen, Zufall, Szene, Licht, Texturen, Instanz-Zeichnen, Kollision, Gelände, Boden, Markt, Bewuchs. Wichtige Namen: T, $, V, C, rand, tex, file, draw, box, here, flush, block, intersects, H, onRoad.
+import {LUFTFARBE,setzeLuft} from './luft.js';
+import {trifft} from './kollision.js';
+import {LUFTWERTE,STIMMUNGEN,stimmungAus} from './lichtstimmung.js';
+import {contactMap,greenery,obj,werkstueck} from './details.js';
+import {spanneMarkttuch} from './markttuch.js';
+import {rangeObjects} from './licht.js';
+import {ortskern} from './ort.js';
+import {hausTest} from './siedlung.js';
+import {wiese,wiesenton} from './wiese.js';
+import {wiesenblume} from './blumen.js';
+import {brotAuslage} from './brotstand.js';
 const T=THREE, $=id=>document.getElementById(id), pi=Math.PI, tau=2*pi, V=(x,y,z)=>new T.Vector3(x,y,z), C=x=>new T.Color(x),clamp=T.MathUtils.clamp;
 const mobile=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>1, small=mobile||navigator.hardwareConcurrency<=4;
 let seed=72127;
@@ -8,7 +19,7 @@ const range=(a,b)=>a+(b-a)*rand(),pick=l=>l[Math.floor(rand()*l.length)],sin=Mat
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(65,1,.045,620);
 // Geräte mit Touch glätten die Kanten: Handy-Chips tun das günstig im Kachelspeicher. Schwache Rechner ohne Touch sparen es ein.
 const renderer=new T.WebGLRenderer({canvas:$('game'),powerPreference:'high-performance',antialias:mobile||!small,alpha:false});
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
 renderer.toneMapping=T.CustomToneMapping;
 // Alle Lichtwerte stehen in src/lichtstimmung.js. setzeStimmung() überträgt eine Stimmung auf Belichtung, Nebel und Lichter.
 const stimmung0=STIMMUNGEN[stimmungAus(location.search)];
@@ -20,6 +31,9 @@ sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.026;sun.shadow
 const bounce=new T.DirectionalLight(stimmung0.aufhellerFarbe,stimmung0.aufhellerStaerke);bounce.position.set(1,1.4,.48);
 scene.add(hemi,sun,sun.target,bounce);
 const loader=new T.TextureLoader(),jobs=[];
+let loaded=0;
+function progress(){document.getElementById('load').style.width=(Math.min(loaded/Math.max(1,jobs.length),1)*100)+'%'}
+
 // Assets liegen nach Typ sortiert unter assets/. Das Einzeldatei-Paket (window.bundle) schlägt weiter über den bloßen Dateinamen nach.
 const ordner={webp:'assets/textures/',mp3:'assets/audio/'},file=f=>window.bundle?.[f]||(ordner[f.slice(f.lastIndexOf('.')+1)]||'')+f;
 // Jede Karte wird nur einmal geladen, auch wenn mehrere Stoffe sie benutzen.
@@ -118,7 +132,7 @@ function setzeStimmung(name){
 setzeStimmung(stimmungName);
 const up=V(0,1,0), right=V(1,0,0), Z=V(0,0,1);
 const cube=new T.BoxGeometry(),cyl=new T.CylinderGeometry(1,1,1,12),orb=new T.SphereGeometry(1,12,9),round=new T.SphereGeometry(1,small?6:7,small?4:5),plane=new T.PlaneGeometry(),rock=new T.IcosahedronGeometry(1,0);
-const plain=new T.MeshStandardMaterial({roughness:.9}),metal=new T.MeshStandardMaterial({roughness:.47,metalness:.43}),glass=new T.MeshStandardMaterial({roughness:.28,metalness:.29,emissive:0x160e03});
+const plain=new T.MeshStandardMaterial({roughness:.9}),metal=new T.MeshStandardMaterial({roughness:.47,metalness:.43});
 function surface(name,span,ns=.55){
  let m=new T.MeshStandardMaterial({map:tex(name),normalMap:tex(name+'_n',true),normalScale:new T.Vector2(ns,ns),roughness:.92});
  m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
@@ -158,9 +172,9 @@ function flush(){
  for(let {geo,mat,data,region} of batches.values()){
   let m=new T.InstancedMesh(geo,mat,data.length);
   for(let i=0;i<data.length;i++){m.setMatrixAt(i,data[i][0]);m.setColorAt(i,data[i][1])}
-  m.castShadow=region!=='far'&&region!=='meadow'&&region!=='horizon';m.receiveShadow=true;m.computeBoundingSphere();scene.add(m);
+  m.castShadow=region!=='far'&&region!=='fernkrone'&&region!=='meadow'&&region!=='horizon';m.receiveShadow=true;m.computeBoundingSphere();scene.add(m);
   if(mat.userData.laub)m.customDepthMaterial=laubSchatten;
-  let cutoff=geo.userData.range||({far:205,tree:185,trim:70,stud:112,detail:45}[region])||(region==='meadow'?56:(region==='leaf'?89:0));
+  let cutoff=geo.userData.range||({far:205,tree:185,fernkrone:185,trim:70,stud:112,detail:45}[region])||(region==='meadow'?56:(region==='leaf'?89:0));
   if(cutoff){
    const blocks=new Map();
    for(let entry of data){
@@ -168,7 +182,7 @@ function flush(){
     if(!blocks.has(k))blocks.set(k,{x:u*28+14,z:v*28+14,items:[]});
     blocks.get(k).items.push(entry)
    }
-   rangeObjects.push(m);m.userData.blocks=Array.from(blocks.values());m.userData.r=cutoff
+   rangeObjects.push(m);m.userData.blocks=Array.from(blocks.values());m.userData.r=cutoff;m.userData.ab=region==='fernkrone'?89:0
   }
   if(region==='leaf')leaves.push(m);
  }
@@ -360,7 +374,7 @@ function winds(m,amount){
 // Die Laubkarte zeigt vier Zweige (werkstatt/modelle/zweige.py). Welchen eine Karte trägt und ob er gespiegelt ist, folgt aus ihrem Ort.
 const LAUBWAHL='#include <uv_vertex>\n{float w=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*437.585)*8.;vBlatt=uv;vec2 k=w<4.?uv:vec2(1.-uv.x,uv.y);w=floor(mod(w,4.));vMapUv=(k+vec2(mod(w,2.),floor(w*.5)))*.5;}';
 // Ausschnitt der Laubkarte, für Bild und Schatten derselbe. In der Ferne mitteln die kleineren Stufen die Deckung weg, die Zahl gleicht das aus.
-const LAUBSCHNITT='{vec2 px=vMapUv*1024.,du=dFdx(px),dv=dFdy(px);diffuseColor.a*=1.+.3*.5*log2(max(1.,max(dot(du,du),dot(dv,dv))));diffuseColor.rgb*=mix(.62,1.15,smoothstep(.1,.9,vBlatt.y));}\n#include <alphatest_fragment>';
+const LAUBSCHNITT='{vec2 px=vMapUv*1024.,du=dFdx(px),dv=dFdy(px);diffuseColor.a*=1.+.15*.5*log2(max(1.,max(dot(du,du),dot(dv,dv))));diffuseColor.rgb*=mix(.62,1.15,smoothstep(.1,.9,vBlatt.y));}\n#include <alphatest_fragment>';
 function laubkarte(s){
  s.vertexShader='varying vec2 vBlatt;\n'+s.vertexShader.replace('#include <uv_vertex>',LAUBWAHL);
  s.fragmentShader='varying vec2 vBlatt;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',LAUBSCHNITT)
@@ -424,3 +438,6 @@ function flora(){
  }
  region='core';
 }
+// Andere Module ändern diese Werte nur hierüber, eine importierte Bindung lässt sich nicht beschreiben.
+const setzeWelt={himmelGeladen:w=>himmelGeladen=w,region:w=>region=w,seed:w=>seed=w};
+export {$,C,H,T,V,animated,bark,barrel,batches,beam,beamCol,block,boards,box,cam,canvas,clamp,cos,cube,cyl,dist,draw,file,flora,flush,frame,frameAt,gableGeo,ground,hemi,here,himmelBilder,himmelKarte,himmelVersatz,himmelslicht,houses,intersects,iron,jobs,laubSchatten,laubstoff,leaf,leaves,loaded,market,mask,maskCtx,metal,mobile,obstacles,onRoad,orb,pi,pick,plain,plane,pole,rand,range,rauchStoffe,region,renderer,roads,rock,round,scene,seed,setzeStimmung,setzeWelt,sin,sky,small,smoke,sonneRichtung,sonneVersatz,spiegelToenung,stelleHimmel,stelleSonne,stimmungName,stone,strahlenKraft,sun,tau,tex,tickUniform,tile,umgebungMitHimmel,up,village,winds,wood};

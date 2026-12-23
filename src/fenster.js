@@ -2,6 +2,10 @@
 // Fenster mit Tiefe und ihr Blumenschmuck. Wichtige Namen: fenster, laibung, LAIBUNG, bluete, blumenbueschel.
 // Laibung, Rahmen und Bleiglas liegen hinter der Wand, gerechnet im Shader statt gebaut.
 // Je Fenster genügt so eine Fläche (Größe in Metern in der Skalierung, Zahl der Flügel in z) samt Einfassung und Bank.
+import {BLEIGLAS,FASSADE} from './fassade.js';
+import {T,V,box,clamp,cos,draw,himmelKarte,himmelVersatz,plane,range,region,seed,setzeWelt,sin,small,sonneRichtung,spiegelToenung,tau,tex,winds} from './welt.js';
+import {assets} from './details.js';
+import {ashlar,oak,quarry} from './ort.js';
 const fensterStoff=new Map();
 function laibung(einfassung){
  if(fensterStoff.has(einfassung))return fensterStoff.get(einfassung);
@@ -120,7 +124,7 @@ const LAIBUNG=`
 // Reine Geometrie ohne rand(). x, y ist die Fenstermitte, w und h die lichte Öffnung. mode 2: Einfassung aus Stein.
 function fenster(x,y,w,h,mode,farbe,fluegel){
  // Die Fenster der Siedlung liegen im Bereich trim, der auf dem Handy schon nach 45 m endet. Sie sollen so weit reichen wie das Fachwerk.
- const alt=region;if(region==='trim')region='stud';
+ const alt=region;if(region==='trim')setzeWelt.region('stud');
  const stoff=mode===2?quarry:oak,ton=mode===2?ashlar:farbe,r=mode===2?.115:.085;
  draw(plane,laibung(stoff),ton,x,y,.15,w,h,fluegel);
  for(const j of [-1,1]){
@@ -128,7 +132,7 @@ function fenster(x,y,w,h,mode,farbe,fluegel){
  }
  box(stoff,ton,x,y+(h+r)/2,.063,w+2*r+.03,r,.206);
  box(stoff,ton,x,y-h/2-.04,.088,w+2*r+.07,.08,.27);
- region=alt
+ setzeWelt.region(alt)
 }
 // Ein Büschel für Fensterkästen und Kübel, rund 50 cm breit und in Metern: gebogene Blätter, obenauf und vorn die Blüten.
 // Karte: oben zwei Blätter mit dem Stiel unten, unten Ringelblume und rote Nelke. Alles in einem Zeichenaufruf je Blütenart.
@@ -140,7 +144,7 @@ function blumenbueschel(){
  const wind=mat.onBeforeCompile;mat.onBeforeCompile=s=>{wind(s);s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal*=faceDirection;\n#endif')};
  mat.customProgramCacheKey=()=>'kastenblumen';
  kastenblumen=[0,1].map(art=>{
-  seed=4711+art*97;
+  setzeWelt.seed(4711+art*97);
   const p=[],n=[],uv=[],rgb=[],idx=[],ecke=(v,m,a,b,h)=>{p.push(v.x,v.y,v.z);n.push(m.x,m.y,m.z);uv.push(a,b);rgb.push(h,h,h)};
   for(let i=0;i<(small?38:56);i++){
    // Richtung aus der Mitte des Büschels, vorn und oben dichter. Tiefe Blätter liegen im Schatten der oberen.
@@ -165,7 +169,8 @@ function blumenbueschel(){
  });
  // Kübel verschwinden mit ihrem Topf, sonst schwebten die Blumen in der Ferne.
  for(const [g,m] of kastenblumen.slice()){const k=g.clone();k.userData={range:assets.topf[0][0].userData.range};kastenblumen.push([k,m])}
- seed=alt;return kastenblumen
+ setzeWelt.seed(alt);return kastenblumen
 }
 // Setzt ein Büschel. art: 0 Ringelblume, 1 rote Nelke, 2 und 3 dieselben für Kübel.
 function bluete(art,x,y,z,gr,a,ton=0xffffff){const [g,m]=blumenbueschel()[art];draw(g,m,ton,x,y,z,gr,gr,gr,0,a,0)}
+export {bluete,fenster};

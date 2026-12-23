@@ -66,4 +66,4 @@ function tuchform(init,ziel,tuch,zeit){
   }
  }
 }
-if(typeof module==='object')module.exports={TUCH,leinenhoehe,tuchanlage,tuchform};
+export {TUCH,leinenhoehe,tuchanlage,tuchform};

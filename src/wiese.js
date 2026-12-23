@@ -1,6 +1,9 @@
 'use strict';
 // Grasfläche um die Kamera in einem Zeichenaufruf, gemeinsame Wiesenfarbe für Halme und Boden. Wichtige Namen: wiese, wiesenton.
 // Gerechnet auf der Grafikkarte: ein Ausschnitt um die Kamera, jeder Halm steht fest in der Welt. Kein Neuaufbau beim Gehen.
+import './auftrag.js';
+import {T,animated,cam,canvas,cos,mask,obstacles,range,scene,seed,setzeWelt,sin,small,tau,tickUniform} from './welt.js';
+import {waterAt} from './alltag.js';
 const wiesenton=`
  float wh(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13+p.y*3.71);}
  float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x),f.y);}
@@ -23,7 +26,7 @@ function wiese(){
  });wiesenmaske.flipY=false;
  const anzahl=small?110:236,schritt=small?.2:.15;
  // Ein Büschel aus sieben gebogenen Halmen.
- const pos=[],nor=[],uv=[],idx=[];const alt=seed;seed=9917;
+ const pos=[],nor=[],uv=[],idx=[];const alt=seed;setzeWelt.seed(9917);
  for(let b=0;b<7;b++){
   const a=b*2.4+range(-.4,.4),r=range(.01,.10),h=range(.55,1.15),x=r*cos(a),z=r*sin(a),w=range(.0045,.0075),q=range(0,tau),neig=range(.05,.2)*h,dx=cos(a)*neig,dz=sin(a)*neig,n=pos.length/3;
   for(const [f,k] of [[0,1],[.55,.8],[1,0]]){
@@ -32,7 +35,7 @@ function wiese(){
   }
   idx.push(n,n+1,n+2,n+1,n+3,n+2,n+2,n+3,n+4)
  }
- seed=alt;
+ setzeWelt.seed(alt);
  const geo=new T.InstancedBufferGeometry();
  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('normal',new T.Float32BufferAttribute(nor,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);
  const z=new Float32Array(anzahl*anzahl*2);for(let i=0;i<anzahl*anzahl;i++){z[i*2]=i%anzahl;z[i*2+1]=Math.floor(i/anzahl)}
@@ -55,7 +58,10 @@ function wiese(){
    vec2 m=vec2(.5,.36666667)+ort/600.;
    float w=texture2D(weg,m).r,frei=(1.-smoothstep(.18,.62,w+(z3-.5)*.3))*step(texture2D(sperre,m).r,.45)*smoothstep(1.3,2.1,vorplatz(ort)+(z3-.5)*.5);
    float feld=wn(ort*.45);
-   float hoch=(.10+.20*feld*feld+.10*z3*feld)*frei*(1.-smoothstep(rand*.72,rand,d));
+   float hoch=(.10+.20*feld*feld+.10*z3*feld)*frei*(1.-smoothstep(rand*.45,rand,d+rand*.35*(z2-.5)*(1.-smoothstep(rand*.8,rand,d))));
+   ${small?'':`// Im flachen Blick decken auch kurze Halme voll. Zum Rand hin verschwindet deshalb Büschel um Büschel, jedes bei seinem eigenen Abstand.
+   // Die sparsame Fassung ist von sich aus licht genug.
+   hoch*=clamp((1.25*(1.-smoothstep(rand*.15,rand*.92,d))-fract(z1*7.31+z3*3.17))*4.,0.,1.);`}
    float phi=z2*6.283;mat2 dreh=mat2(cos(phi),sin(phi),-sin(phi),cos(phi));
    vec3 transformed=position;
    transformed.xz=dreh*transformed.xz*vec2(1.+d*.06);
@@ -68,6 +74,8 @@ function wiese(){
    vec3 ton=wiesenton(ort);
    // Der Fuß ist wärmer als der Boden, sonst kippt Gras im Schatten ins Blaugrüne.
    halm=mix(ton*vec3(.80,.70,.56),ton*mix(vec3(1.35,1.35,1.1),vec3(2.3,1.8,1.4),z1*z1*z1*z1),uv.y)*(.82+.36*z3);
+   // Zum Rand hin nimmt das Gras den Ton des Bodens an. Sonst endet das Feld als sichtbarer Bogen.
+   halm=mix(halm,ton,.9*smoothstep(rand*.3,rand*.9,d));
   `);
   s.fragmentShader='varying vec3 halm;\n'+s.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb=halm;').replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n normal*=faceDirection;\n#endif')
  };
@@ -75,3 +83,4 @@ function wiese(){
  const m=new T.Mesh(geo,mat);m.frustumCulled=false;m.receiveShadow=true;scene.add(m);wiesenhalme=geo;
  animated.push(()=>mitte.value.set(cam.position.x,cam.position.z))
 }
+export {wiese,wiesenhalme,wiesenton};

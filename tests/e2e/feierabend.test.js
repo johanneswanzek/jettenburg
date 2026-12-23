@@ -39,7 +39,8 @@ test('Feierabend: Platz nehmen bringt den Abend, Laden behält ihn, Neubeginn un
 
     // Wer selbst den Nachmittag gewählt hat, behält ihn auch am Wirtstisch.
     await spiel.pausieren();
-    await page.evaluate(s => { sichern = () => {}; localStorage.setItem('jettenburg.v1', s); }, stand('nachmittag'));
+    // In der Pause ist alles gesichert. Beim Neuladen schreibt das Spiel deshalb nichts mehr und lässt diesen Stand stehen.
+    await page.evaluate(s => localStorage.setItem('jettenburg.v1', s), stand('nachmittag'));
     await spiel.neuLaden();
     await spiel.betreten();
     await spiel.erledigeStationen();
