@@ -91,6 +91,12 @@ function journal(){
   const entry=document.createElement('li');entry.className=i===stage?'current':'done';
   entry.textContent=(i<stage?'✓  ':'◆  ')+questGoal(i);log.append(entry)
  }
+ if(mausfund){
+  const fund=document.createElement('li'),bild=document.createElement('canvas');fund.className='fund';
+  bild.width=260;bild.height=240;bild.setAttribute('aria-hidden','true');
+  const g=bild.getContext('2d');g.scale(2,2);g.translate(-121,-282);g.strokeStyle=g.fillStyle='#e8d3a4';mausPfad(g);
+  fund.append(bild,'Am Rathaus: Zwei Ähren trägt das Schild. Mit der dritten läuft die Maus davon.');log.append(fund)
+ }
  $('journalOrt').textContent=stage===finale?'Alle Aufträge erfüllt · Erkunde das Dorf':target().name+' · '+Math.round(direction().d)+' m';
  openDialog('tagebuch');
  $('tagebuch').scrollTop=stage===finale?0:$('tagebuch').scrollHeight
