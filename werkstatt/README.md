@@ -36,6 +36,7 @@ git rev-parse HEAD:data/dorf.js
 
 - [textbuch.json](quellen/textbuch.json) enthält Figuren, Dialoge, Aufgaben, Gespräche, Versätze und Dauern. Die Nummer einer Zeile entspricht dem Index in `lines`, dem Eintrag in `durations` in Sekunden und der Aufnahme `assets/audio/vN.mp3`. Die vier nachbearbeiteten Laufzeiten für v4, v10, v12 und v22 folgen der veröffentlichten Fassung. Weitere Auftragsstufen ergänzt das Spiel zur Laufzeit.
 - [ort.osm](quellen/ort.osm) bewahrt den verwendeten Kartenausschnitt mit der Reihenfolge der Wege. © OpenStreetMap-Mitwirkende, ODbL 1.0. Aus einem frischen OSM-XML-Export lässt sich mit `python werkstatt/auszug.py KARTE.osm ../ort.osm` ein neuer Auszug herstellen. Die Grenzen stehen im Element `bounds`. Prüfe vor einer Übernahme Grundstücke, Standorte und begehbare Wege im Spiel.
+- Neue und geänderte Sprachzeilen: Besetzung, Schnitt, Lautheit und Prüfung stehen in [stimmen/README.md](stimmen/README.md).
 - `quellen/form.obj` ist das MakeHuman-Grundmodell hm08. Die Nummern seiner Punkte bestimmen Gelenke und Gesichtsformen. Die Reihenfolge darf bei einer Bearbeitung nicht verloren gehen.
 - Für alle Vorlagen gilt [Quellen.txt](../Quellen.txt). Texturen, Musikstücke und Sprachaufnahmen werden hier als vorhandene Spieldateien verwendet. Die Werkstatt ruft keine kostenpflichtigen Dienste auf.
 
