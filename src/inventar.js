@@ -3,9 +3,10 @@
 import './ausruestung.js';
 import {ARTEN,DINGE,FUNDORTE,PLAETZE,anzahl,dingName,gib,hat,legeAb,legeAn,liesTasche,neueTasche,nimm,tascheAusStufen,traegt,wendeStationAn,wendeStufeAn,wirkung} from './gegenstaende.js';
 import {AUSRUESTUNG,zeigeAusruestung,zeigeFunde} from './ausruestung.js';
-import {closeDialog,direct,effect,hint,openDialog,sichern,t} from './spiel.js';
+import {closeDialog,direct,hint,openDialog,sichern,t} from './spiel.js';
 import {$,file,mobile} from './welt.js';
 import {STUFEN} from './auftragsdaten.js';
+import {klangAn} from './klang.js';
 let tasche=neueTasche(),gestaerktBis=-1,gewaehlt=null;
 // Was seit dem letzten Blick in die Tasche dazukam.
 const neuInTasche=new Set();
@@ -32,7 +33,7 @@ function hebeAuf(k){
  const frei=platz&&!tasche.an[platz]&&!(beide&&tasche.an.links)&&!(platz==='links'&&DINGE[tasche.an.rechts]?.beide);
  if(frei)legeAn(tasche,id);
  zeigeFunde();zeigeAusruestung();
- effect('Holz',$('ambient').value*.002);
+ klangAn('Aufheben');
  hint((frei?'Angelegt':'Eingesteckt')+' · '+dingName(id,menge)+(mobile?'':'   ·   I  Tasche'),3.4);
  sichern()
 }
