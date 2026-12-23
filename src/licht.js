@@ -137,7 +137,10 @@ function cull(){
  for(let v of villagers)v.root.visible=v.root.position.distanceToSquared(cam.position)<(low?1600:4900);
  if(low&&renderer.info.render.frame%4===0)sun.shadow.needsUpdate=true
 }
+// Von Hand zurückgesetzt, damit renderer.info Schatten, Szene und Nachbearbeitung zusammenzählt.
+renderer.info.autoReset=false;
 function paint(){
+ renderer.info.reset();
  cull();richteRauch();
  const quality=$('quality').value;
  nachbearbeitet=post&&(quality==='high'||(!small&&quality==='auto'&&factor>.62));
