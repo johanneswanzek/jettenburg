@@ -1,5 +1,5 @@
 'use strict';
-// Flugbahn der Schwalben samt Ausweichen beim Glockenschlag, reine Funktion ohne DOM und three.js (auch im Unit-Test geladen). Wichtige Namen: flugpose, turmNummer.
+// Flugbahn der Schwalben samt Ausweichen beim Glockenschlag, reine Funktion ohne DOM und three.js (auch im Unit-Test geladen). Wichtige Namen: flugpose, turmNummer, schwarmGroesse.
 // Flugbahn der Schwalben als reine Funktion der Zeit, ohne DOM und three.js. Ein Teil des Schwarms kreist um den Turm
 // von St. Ulrich und bricht beim ersten Glockenschlag aus. `richtung` ist der Winkel mit Blick nach (cos, -sin),
 // `neigung` die Drehung um die Längsachse (positiv bei wachsender `richtung`: der innere Flügel sinkt), `schlag` der Flügelausschlag.
