@@ -102,6 +102,7 @@ Amboss: bearbeitete Aufnahme Anvil_Hit1 aus Versilian Studios Chamber Orchestra 
 Gemurmel im Ochsen: die vorhandenen Dialogzeilen dieses Spiels, übereinandergelegt, verstimmt und gedämpft.
 
 Laufbrunnen in der Brunnenstraße und Ziegeldach des Marktbrunnens, eigene Modelle mit eigenen Texturen für Jettenburg. Geometrie und Karten erzeugt werkstatt/blender mit Blender 5.3 (GPL, nur Werkzeug, kein Bestandteil des Spiels).
+Ausrüstung, Kleidung und Habe der Tasche samt Bildtafel (ausruestung_farbe.webp, ausruestung_normal.webp, ausruestung_orm.webp, ausruestung_tafel.webp, data/ausruestung.json), eigene Entwürfe für Jettenburg ohne externe Vorlage. Netze, Karten und Bilder erzeugt werkstatt/blender/ausruestung.py mit Blender 5.3.
 Schachtring des Dorfbrunnens am Markt, eigener Entwurf ohne externe Vorlage und ohne Nachweis der historischen Ausführung. Geometrie und Karten (werk_dorfbrunnen_*.webp) erzeugt das Skript werkstatt/blender/modelle/dorfbrunnen.py mit derselben Werkstatt.
 https://www.blender.org/
 
