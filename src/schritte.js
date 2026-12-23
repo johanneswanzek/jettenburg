@@ -7,7 +7,7 @@ import {saumziele,trachtFuer,trachtnetz,trachtstoff} from './gewand.js';
 import {SAUM_GRENZE,saumSchritt} from './saum.js';
 import {still} from './regie.js';
 // Wuchs und Lage des Kopfes: Augenhöhe der Figuren wie bei Hüten, Kamera und Stationen erwartet.
-const AUGENHOEHE={mann:1.622,frau:1.607},KOPF_VOR=.026,AUGE_IM_KOPF=.0665;
+const AUGENHOEHE={mann:1.622,frau:1.607},KOPF_VOR=.026,AUGE_IM_KOPF=.0665,KREUZ_VOR=.185;
 const HAUTTON=[0xdba385,0xba795a,0xc1896c,0xd39872,0xc98d68,0xe5b29a];
 function anziehen(o,id,man,extra){
  const art=man?'mann':'frau',data=GEWAND[art],{teile,farben}=trachtFuer(o,id,man,extra);o.gewand=art;
@@ -50,10 +50,18 @@ function anziehen(o,id,man,extra){
    o.tool.add(workpiece)
   }
  }
+ if(o.talar)kreuz(by.Spine,data);
  anchor.add(head);head.position.set(0,0,0);
  if(extra&&o.child)head.scale.set(1.19,1.14,1.2);
  o.root.add(puppet);
  o.puppe={haupt,mesh,rock,nah,fern,joints,by,rest,puppet,data,extra,man,id,age:0};
+}
+// Holzkreuz am Lederband auf der Brust eines Geistlichen und die beiden Enden des Stricks an der Hüfte.
+function kreuz(brust,data){
+ const [,y0,z0]=data.pos[data.names.indexOf('Spine')],teil=(form,farbe,x,y,z)=>{const m=new T.Mesh(form,new T.MeshStandardMaterial({color:farbe,roughness:.85}));m.position.set(x,y-y0,z-z0);m.castShadow=true;brust.add(m);return m};
+ teil(new T.BoxGeometry(.013,.092,.010),0x7a5632,0,1.225,KREUZ_VOR);teil(new T.BoxGeometry(.058,.013,.011),0x7a5632,0,1.245,KREUZ_VOR);
+ for(const s of [-1,1])teil(new T.CylinderGeometry(.002,.002,.2,5),0x4a3826,s*.04,1.36,KREUZ_VOR-.022).rotation.set(-.2,0,-s*.38);
+ for(const x of [.05,.075])teil(new T.CylinderGeometry(.006,.007,.32+x,8),0x9a8258,x,data.taille-.17,.2).rotation.x=-.12
 }
 const poseA=new T.Quaternion(),poseB=new T.Quaternion(),poseV=new T.Vector3(),poseE=new T.Euler();
 function belebt(o,t,dt,d,walk,phase,run=false){

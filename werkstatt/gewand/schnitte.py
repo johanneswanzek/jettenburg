@@ -307,19 +307,23 @@ class Schneider:
         self.teile["wams"] = verbinde([saum(o), saum(r, .005), self._buendchen(.012, .02)])
         self.teile["knoepfe"] = netz("knoepfe", p, f)
 
-    def kittel(self):
+    def talar(self):
+        """Langes Gewand eines Geistlichen, geschnitten wie der Kittel, bis auf die Schuhe."""
+        self.kittel("talar", .075, .20)
+
+    def kittel(self, name="kittel", unten=.56, weite=.15):
         """Weiter Bauernkittel bis übers Knie, in der Taille gegürtet."""
-        o = self._aermel(self._oberteil("kittel", self.hals - .015, self.taille - .01), .024, .018)
+        o = self._aermel(self._oberteil(name, self.hals - .015, self.taille - .01), .024, .018)
         p, g = punkte(o), gewichte(o)
         bausch = stufe(1.32, 1.12, p[:, 1]) * stufe(self.taille + .02, self.taille + .07, p[:, 1]) * (1 - stufe(.1, .5, g[:, ARM + HAND].sum(1)))
         aufgeblasen(o, .03 * bausch * (1 + .5 * np.sin(np.arctan2(p[:, 0], p[:, 2] - .05) * 22)))
         halt = (p[:, 1] > 1.36) * 1. * (g[:, ARM].sum(1) < .3) + (p[:, 1] < self.taille + .015) * (g[:, ARM].sum(1) < .3) + (self._handnah(p) < .07)
         feste(o, np.clip(halt, 0, 1))
         simuliere([o], 50, shrink_min=-.08, bending_stiffness=.9)
-        r = rock("schoss", Bund(self.leib, self.taille - .005, .030), .56, .15, 260, 30, 24, .013, self.rng)
+        r = rock("schoss", Bund(self.leib, self.taille - .005, .030), unten, weite, 260, 30, 24, .013, self.rng)
         feste(r, (np.arange(len(r.data.vertices)) % 30 < 1) * 1.)
         simuliere([r], 50, bending_stiffness=1.3)
-        self.teile["kittel"] = verbinde([saum(o), saum(r, .005), self._buendchen(.011, .014)])
+        self.teile[name] = verbinde([saum(o), saum(r, .005), self._buendchen(.011, .014)])
 
     def schaube(self):
         """Offener Überrock der Wohlhabenden: weite Ärmel bis zum Ellenbogen, breiter Kragen, Saum an der Wade."""
@@ -437,4 +441,4 @@ def verbinde(teile):
 
 
 FRAU = ("hemd", "aermel", "mieder", "rock", "schuerze", "guertel", "beine", "schuhe", "brusttuch", "kopftuch")
-MANN = ("hemd", "beine", "schuhe", "wams", "kittel", "schaube", "guertel", "gugel")
+MANN = ("hemd", "beine", "schuhe", "wams", "kittel", "schaube", "guertel", "gugel", "talar")

@@ -21,9 +21,10 @@ import {bereiteWege,wartezeit} from './tagwerk.js';
 import {zeigeLaib} from './brotstand.js';
 import {displayStage,endFilm,film,flatFov,fulfill,journal,questAt,setzeRegie,shoot,startFilm,still,walkStep} from './regie.js';
 import {STAND_SCHLUESSEL,leseStand,packeStand} from './spielstand.js';
-import {brichRedeAb,gegenueber,haendlerstand,redeVor,redeWeiter,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sprecher,sprichReihe,stimmdatei,waehleTaste,zeilenFuer} from './reihenspiel.js';
+import {brichRedeAb,gegenueber,haendlerstand,pruefeSperren,redeVor,redeWeiter,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehleTaste,zeilenFuer} from './reihenspiel.js';
 import {NEBEN} from './reihen.js';
 import {aufgabeVon,laufende,liesLauf} from './reihenlauf.js';
+import {zeigeMessung} from './messung.js';
 const anfang={x:-36,z:-14,yaw:-.88,pitch:0},player={...anfang},keys={},vel=new T.Vector2(),pad=new T.Vector2();
 let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,glockeNeu=false,nextTalk=0,tipEnd=0,silent=false;
 // Solange der Spieler am Wirtstisch sitzt: weg von 0 (steht) bis 1 (sitzt), auf (steht gerade auf), gehoert (Bank hat geknarrt).
@@ -549,12 +550,12 @@ function loop(now){
   for(let fn of animated)fn(sceneTime);
   if(playing){move(dt);blendet(dt);dialogue();shoot();hud();miniKarte();volume();if(t>=merkenAb)sichern()}
   else if(!started){cam.rotation.y+=sin(sceneTime*.43)*dt*.004}
-  paint()
+  paint();zeigeMessung(raw,{renderer,factor,knapp,small})
  }
  if(loaded>=jobs.length&&$('start').disabled){himmelslicht();$('start').disabled=false;$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten';$('load').hidden=true}
  requestAnimationFrame(loop)
 }
-objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();haendlerstand();finishing();atmosphere();flush();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();
+objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();haendlerstand();finishing();atmosphere();flush();sperreReihenOrte();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();
 // Saved game. Read once after the world stands, written on stage changes, on pause and at calm intervals.
 // Without localStorage (private window, policy) `speicher` stays empty and the game runs as before.
 const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:GRENZEN,wahl:{score:[...$('score').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value),licht:[...$('licht').options].map(o=>o.value)}};
@@ -605,7 +606,7 @@ function setzeStand(f){
  });
  zeigeLaib(stage,STUFEN);setzeReihen(f?.reihen);
  // A spot that has since been built over would hold the player captive.
- const p=f?.player;
+ const p=f?.player;if(p)pruefeSperren(p,true);
  Object.assign(player,p&&!intersects(p.x,p.z,.285)?p:anfang);
  zeigeKapitel()
 }

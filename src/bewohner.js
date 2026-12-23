@@ -197,8 +197,8 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
  }
  // Auftraggeber der Questreihen: feste Plätze, eigener Blick, kein Zufall aus der gemeinsamen Folge.
  const gaeste=[];
- function stelleGast({name,trade,x,z,blick,figur},n){
-  const o={x,z,r:.4,gast:true,i:D.people.length+n,name,trade,ruhe:blick*pi/180,distance:Infinity,root:joint(),limbs:[],parts:[],speed:.8+.13*n,step:0,walk:0,talk:n*1.7,wait:0,wave:0,cool:Infinity};
+ function stelleGast({name,trade,x,z,blick,figur,stoff,talar},n){
+  const o={x,z,stoff,talar,r:.4,gast:true,i:D.people.length+n,name,trade,ruhe:blick*pi/180,distance:Infinity,root:joint(),limbs:[],parts:[],speed:.8+.13*n,step:0,walk:0,talk:n*1.7,wait:0,wave:0,cool:Infinity};
   o.root.scale.setScalar(.97+.03*(figur%3));o.root.rotation.y=o.ruhe;person(o,figur);
   o.root.position.set(x,H(x,z),z);
   gaeste.push(o);folk.push(o)

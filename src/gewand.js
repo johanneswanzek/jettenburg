@@ -7,7 +7,7 @@ import {hide,wool} from './leben.js';
 import {hautlicht} from './figurstoff.js';
 import {SAUM_GRENZE} from './saum.js';
 // Reihenfolge der Farbfächer im Shader. `art`: 0 Wolle, 1 Leinen, 2 Leder, 3 Haut, 4 Metall.
-const FAECHER={hemd:1,aermel:0,mieder:0,rock:0,schuerze:1,guertel:2,beine:0,schuhe:2,wams:0,knoepfe:4,kittel:0,schaube:0,gugel:0,brusttuch:1,haende:3,kopftuch:1};
+const FAECHER={hemd:1,aermel:0,mieder:0,rock:0,schuerze:1,guertel:2,beine:0,schuhe:2,wams:0,knoepfe:4,kittel:0,schaube:0,gugel:0,brusttuch:1,haende:3,kopftuch:1,talar:0};
 const FACH=Object.keys(FAECHER);
 // Farben, die Pflanzen und Schafe hergeben: Krapp, Waid, Wau, Walnuss, Erle und ungefärbte Wolle.
 const KRAPP=0x7a3226,WAID=0x3d5268,WAU=0x9a8248,GRUEN=0x4b5038,NUSS=0x5e4430,ERLE=0x3b342e,GRAU=0x837b6e,SCHAF=0xa39678,LEINEN=0xb5a98f,WEISS=0xc9bfa9,ROST=0x8f4f2c,LEDER=0x4b3020,DUNKEL=0x2f221a;
@@ -24,6 +24,9 @@ const TRACHTEN=[
 // Passanten und Kinder ziehen nach ihrer Nummer an: gleiche Schnitte, eigene Farben.
 function trachtFuer(o,id,man,extra){
  if(!extra)return TRACHTEN[id];
+ // Personen der Questreihen: `talar` kleidet einen Geistlichen mit Strick, `stoff` färbt das Obergewand.
+ if(o.talar)return {teile:['talar','guertel','schuhe','haende'],farben:{talar:o.stoff,guertel:0x9a8258,haende:0xffffff}};
+ if(o.stoff!==undefined){const {stoff,...rest}=o,t=trachtFuer(rest,id,man,extra);for(const teil of ['mieder','aermel','rock','wams','kittel'])t.farben[teil]=stoff;return t}
  const waehle=(liste,k)=>liste[k%liste.length],a=id>>1;
  // Hosen bleiben gedeckt, bunte Beine trugen die Landsknechte.
  const hose=[GRAU,NUSS,ERLE,SCHAF,0x4a4f55],grob=[NUSS,GRAU,GRUEN,ROST,SCHAF,WAID,KRAPP,ERLE],hell=[LEINEN,WEISS,SCHAF];
@@ -58,7 +61,7 @@ function trachtnetz(art,teile,stufe){
   for(let q=0;q<n*3;q++)pos[von*3+q]=k.p[q]/12000;
   nor.set(k.n,von*3);gelenk.set(teile[i]==='kopftuch'?k.j.map(j=>j===KOPF?HAUPT:j):k.j,von*4);last.set(k.w,von*4);
   // Über dem Halsloch schaut der Kragen des Hemdes heraus.
-  const hals=teile[i]==='kittel'||teile[i]==='wams'?GEWAND[art].auge[1]-KRAGEN:9;
+  const hals=['kittel','wams','talar'].includes(teile[i])?GEWAND[art].auge[1]-KRAGEN:9;
   for(let q=0;q<n;q++){stoff[(von+q)*2]=k.p[q*3+1]/12000>hals?0:fach;stoff[(von+q)*2+1]=k.ao[q]}
   // Unter Kittel und Schoß bleibt die Hose weg, sonst sticht sie im Gang durch.
   const bis=teile[i]==='beine'?teile.includes('kittel')?.62:teile.includes('wams')?.93:9:9;

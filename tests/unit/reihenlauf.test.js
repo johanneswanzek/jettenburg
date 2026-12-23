@@ -9,7 +9,7 @@ const rede = (lauf, person, antwort = null) => { const g = gespraechFuer(lauf, p
 
 test('Aufträge laufen nebeneinander und zählen getrennt', () => {
   const lauf = neuerLauf();
-  assert.deepEqual(angebote(lauf), ['reifen', 'sack']);
+  assert.deepEqual(angebote(lauf), ['reifen', 'sack', 'riemen']);
   assert.equal(rede(lauf, JAKOB).angenommen, true);
   rede(lauf, AGNES);
   assert.deepEqual(laufende(lauf), ['reifen', 'sack']);

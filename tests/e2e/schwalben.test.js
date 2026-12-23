@@ -2,10 +2,10 @@
 // Beim ersten Glockenschlag nach Konrads Übergabe fliegen die Turmschwalben auf, auch stumm, und nur einmal.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { oeffneSpiel } = require('./harness.js');
+const { oeffneOhneBild } = require('./harness.js');
 
 let spiel;
-before(async () => { spiel = await oeffneSpiel(); await spiel.betreten(); });
+before(async () => { spiel = await oeffneOhneBild(); await spiel.betreten(); });
 after(async () => { await spiel?.schliessen(); });
 
 const schwalben = () => spiel.page.evaluate(() => jettenburg.schwalben());
