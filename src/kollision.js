@@ -61,10 +61,10 @@ function schritt(x,z,dx,dz,open,free){
   const quadrat=dx*dx+dz*dz;let gewinn=0,frei=null;
   if(open(tx,z)){gewinn=dx*dx/quadrat;frei=[tx,z]}
   if(dz*dz/quadrat>gewinn&&open(x,tz)){gewinn=dz*dz/quadrat;frei=[x,tz]}
-  for(let w=.1;w<1.45;w+=.1){
+  for(let w=.1;w<1.15;w+=.1){
    const c=Math.cos(w),q=Math.sin(w);
    // Eine Achse führt genau an ihrer Wand entlang, eine Drehung nur ungefähr. Bei ähnlichem Gewinn gilt deshalb die Achse.
-   if(c*c<=gewinn*2)break;
+   if(c*c<=gewinn*2.5)break;
    const seite=[1,-1].map(a=>[x+c*(dx*c-dz*q*a),z+c*(dx*q*a+dz*c)]).find(([u,v])=>open(u,v));
    if(seite){frei=seite;break}
   }
