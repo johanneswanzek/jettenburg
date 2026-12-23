@@ -134,7 +134,7 @@ function baueHandlungen(){
 function handle(art,{ding=null,ort=null,beiKontakt=null}={}){
  brichHandlungAb();
  if(!buehne){beiKontakt?.();return}
- if(ding&&!buehne.dinge[ding]&&AUSRUESTUNG.netze[ding]){
+ if(ding&&!buehne.dinge[ding]&&AUSRUESTUNG?.netze[ding]){
   const netz=buehne.dinge[ding]=ausruestungsNetz(ding);
   netz.rotation.set(-.5,pi,.4);netz.traverse(o=>{o.frustumCulled=false});buehne.hand.griff.add(netz)
  }
