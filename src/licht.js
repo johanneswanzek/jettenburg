@@ -20,10 +20,17 @@ if(post){
   vec3 q=pointAt(v+offset);front=min(front,-q.z);q-=p;float r=dot(q,q);
   return max(0.,dot(q,norm)*inversesqrt(r+.000001)-.115)*max(0.,1.-r/(rad*rad));
  }
+ // Schritt auf derselben Fläche zum Nachbarn, je Achse zu der Seite, deren Tiefe sich geradlinig bis hierher fortsetzt.
+ // dFdx und dFdy griffen an Kanten über die Kante hinweg: Die Normale kippte, und einzelne Bildpunkte wurden fast schwarz.
+ vec3 flanke(vec3 p,vec2 d){
+  float m=texture2D(depth,v).r;
+  float a=abs(2.*texture2D(depth,v+d).r-texture2D(depth,v+2.*d).r-m),b=abs(2.*texture2D(depth,v-d).r-texture2D(depth,v-2.*d).r-m);
+  return a < b?pointAt(v+d)-p:p-pointAt(v-d);
+ }
  void main(){
   vec3 rgb=textureLod(picture,v,0.).rgb,raw=rgb;float contact=1.,soft=0.;
   vec3 p=pointAt(v);
-  vec3 norm=normalize(cross(dFdx(p),dFdy(p)));
+  vec3 norm=normalize(cross(flanke(p,vec2(1./size.x,0.)),flanke(p,vec2(0.,1./size.y))));
   if(p.z> -55.){
    float radius=clamp(-p.z*.074,.16,.9);
    float pix=clamp(radius*size.y/(-2.*lens.y*p.z),3.,55.);

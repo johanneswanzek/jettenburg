@@ -1,5 +1,5 @@
 'use strict';
-// Kollision als reine Funktionen ohne DOM und three.js (auch im Unit-Test geladen): Weltgrenzen, Häuser, gedrehte Rechtecke, Schritt der Spielfigur. Wichtige Namen: GRENZEN, inDerWelt, baueHausTest, trifftRechteck, trifft, schritt.
+// Kollision als reine Funktionen ohne DOM und three.js (auch im Unit-Test geladen): Weltgrenzen, Häuser, gedrehte Rechtecke, Schritt der Spielfigur. Wichtige Namen: GRENZEN, inDerWelt, baueHausTest, trifftRechteck, trifft, verdeckt, schritt.
 // Kollision als reine Rechnung über Daten, ohne DOM und three.js. tests/unit/kollision.test.js lädt dieselbe Datei in Node.
 // Begehbar ist die Welt zwischen diesen Grenzen: West, Ost, Nord, Süd.
 const GRENZEN=[-224,228,-184,347];
@@ -45,6 +45,12 @@ function trifft(x,z,rad,hausTest,hindernisse){
  for(let o of hindernisse)if(trifftRechteck(o,x,z,rad))return true;
  return false
 }
+// Steht zwischen zwei Punkten {x,z} eine Wand? `belegt(x,z)` fragt eine Stelle ab, geprüft wird alle 0,25 m. Die Endpunkte zählen nicht.
+function verdeckt(a,b,belegt){
+ const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.25);
+ for(let i=1;i < n;i++)if(belegt(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n))return true;
+ return false
+}
 // Ein Schritt um dx, dz. `open` fragt nach festen Hindernissen, `free` zusätzlich nach Personen. Antwortet mit der neuen Stelle [x,z].
 function schritt(x,z,dx,dz,open,free){
  if(!dx&&!dz)return [x,z];
@@ -62,4 +68,4 @@ function schritt(x,z,dx,dz,open,free){
  }
  return [tx,tz]
 }
-if(typeof module==='object')module.exports={GRENZEN,inDerWelt,baueHausTest,trifftRechteck,trifft,schritt};
+if(typeof module==='object')module.exports={GRENZEN,inDerWelt,baueHausTest,trifftRechteck,trifft,verdeckt,schritt};

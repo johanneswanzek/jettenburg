@@ -70,6 +70,8 @@ let stimmungName=stimmungAus(location.search),sonneVersatz=stimmung0.sonneVersat
 // Deckkraft der Lichtstrahlen (strahlen.js).
 const strahlenKraft={value:0};
 let umgebung=null,umgebungMitHimmel=false;
+// spiel.js hängt hier das Neumalen des stehenden Bildes ein.
+let himmelGeladen=()=>{};
 // Dreht die Himmelskugel so, dass die Sonne des Bildes dort steht, woher das Licht kommt. Das Bild einer anderen Stimmung lädt erst
 // beim Wechsel. Bis es da ist, bleibt das alte stehen.
 function stelleHimmel(name){
@@ -77,7 +79,7 @@ function stelleHimmel(name){
  if(!bild){
   loader.load(file(w.himmelBild+'.webp'),t=>{
    t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;himmelBilder[name]=t;
-   if(stimmungName===name){stelleHimmel(name);himmelslicht()}
+   if(stimmungName===name){stelleHimmel(name);himmelslicht();himmelGeladen()}
   });return
  }
  bild.offset.y=w.himmelNeigung;sky.material.map=himmelKarte.value=bild;
@@ -280,11 +282,9 @@ function stall(x,z,a,type){
    pole(plain,c,j*.34,2.1,1.33,.17,.036,pi/2)
   }
   if(type===0){
-   for(let j=-2;j<=2;j++)for(let k=-1;k<=1;k++){
-    let u=j*.44,v=k*.28;
-    draw(orb,plain,pick([0xcc7432,0xe29d4b,0xb76931]),u,.99,v,.205,.117,.13);
-    for(let i of [-1,0,1])draw(round,plain,0xffd988,u+.071*i,1.102-Math.abs(i)*.01,v,.013,.008,.072,0,.44)
-   }
+   const farben=[];
+   for(let j=-2;j<=2;j++)for(let k=-1;k<=1;k++)farben.push(pick([0xcc7432,0xe29d4b,0xb76931]));
+   brotAuslage(frame.clone(),farben)
   }else if(type===1){
    for(let j=-1;j<=1;j++){
     box(boards,0xba8453,j*.75,.984,0,.69,.19,.72);
