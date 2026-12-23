@@ -112,6 +112,7 @@
 #tagebuch li{padding:7px 0}
 #visits button.goalVisit{color:#ffe49e;text-decoration:underline;text-underline-offset:4px}
 #tagebuch li.fund{display:flex;align-items:center;gap:14px;border-top:1px solid #d5b1705c;margin-top:8px}#tagebuch .fund canvas{width:98px;height:90px;flex:none}
+#abenddunkel{position:fixed;inset:0;pointer-events:none;background:#090908;opacity:0}
 .cinema #hud #words{pointer-events:auto}
 /* Antworten im Gespräch und die Auswahl im Auftragsbuch */
 #wahl{position:absolute;left:50%;bottom:calc(5.2dvh + 104px);transform:translateX(-50%);width:min(90%,620px);display:flex;flex-direction:column;gap:7px;z-index:3;pointer-events:auto}

@@ -13,6 +13,8 @@ Neben der alten Kette (`stage`, siehe [ARCHITEKTUR.md](ARCHITEKTUR.md)) gibt es 
 
 Der Spielstand liegt unter `progress.reihen`. Alte Stände ohne diesen Eintrag laufen weiter. Passt ein gespeicherter Auftrag nicht mehr zu den Daten, beginnt nur dieser neu.
 
+Abend wird es am Wirtstisch erst, wenn die alte Kette fertig ist und kein Auftrag einer Reihe mehr läuft.
+
 ## Einen Auftrag hinzufügen
 
 1. Zeilen in `REDE` eintragen, höchstens 88 Zeichen, dazu Aufnahme und Dauer.
