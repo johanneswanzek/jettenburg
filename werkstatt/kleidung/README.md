@@ -19,7 +19,7 @@ Der Generator erwartet die ursprünglichen GLB-2-Exporte mit eingebettetem BIN-C
 
 ## Aufruf aus dem Repository
 
-Vorausgesetzt sind Python ab 3.10, NumPy, SciPy und Node.js. Die Werkstatt verwendet `meshoptimizer` 1.3.0.
+Vorausgesetzt sind Python ab 3.11, NumPy, SciPy und Node.js. Die Werkstatt verwendet `meshoptimizer` 1.3.0.
 
 ```sh
 python -m pip install numpy==2.2.5 scipy==1.17.0
