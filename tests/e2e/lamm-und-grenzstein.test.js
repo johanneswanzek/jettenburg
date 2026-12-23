@@ -2,11 +2,11 @@
 // Questreihe „Fremde Herde“: dieselben Aufträge in anderer Folge mit den anderen Antworten.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { oeffneSpiel } = require('./harness.js');
+const { oeffneOhneBild } = require('./harness.js');
 
 const [AGNES, JAKOB, ELSBETH, VEIT, UTZ, CASPAR] = [0, 1, 3, 4, 9, 10];
 let spiel;
-before(async () => { spiel = await oeffneSpiel({ breite: 320, hoehe: 180 }); });
+before(async () => { spiel = await oeffneOhneBild(); });
 after(async () => { await spiel?.schliessen(); });
 
 const reihen = () => spiel.page.evaluate(() => jettenburg.reihen());

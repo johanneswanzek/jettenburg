@@ -2,11 +2,11 @@
 // Questreihe „Fremde Herde“: das Lamm, zwei Aufträge zugleich, falsche Blüten und eine falsche Aussage mit Folgen.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { oeffneSpiel } = require('./harness.js');
+const { oeffneOhneBild } = require('./harness.js');
 
 const [AGNES, JAKOB, KONRAD, ELSBETH, VEIT, UTZ, CASPAR] = [0, 1, 2, 3, 4, 9, 10];
 let spiel;
-before(async () => { spiel = await oeffneSpiel({ breite: 320, hoehe: 180 }); });
+before(async () => { spiel = await oeffneOhneBild(); });
 after(async () => { await spiel?.schliessen(); });
 
 const reihen = () => spiel.page.evaluate(() => jettenburg.reihen());
