@@ -71,7 +71,7 @@ function greenery(x,z,h){
    karten.push([i,sin(u*3.7+lage[0])*sin(b*3.9+lage[1])+sin(v*3.7+lage[2])*sin(b*2.9+lage[0])+.9*Math.min(1,Math.hypot(u-.13,b-2.45,v-.73)/1.2)])
   }
   if(!far)karten.sort((p,q)=>q[1]-p[1]).length=KARTEN_JE_KRONE;
-  for(const [i] of karten){
+  const zweige=(karten,far)=>{for(const [i] of karten){
    let [u,b,v]=MODELS.laub[i],f=h/4.364,r=f*range(.5,.86)*(far?(mobile?2.5:1.85):1);
    // Jede Karte ist ein Zweig: Der Stiel zeigt zur Mitte der Krone, das Laub nach außen. Innen ist es dunkler.
    const aus=V(u-.13,b-2.45,v-.73),tief=clamp(aus.length()/1.75,0,1);
@@ -80,7 +80,11 @@ function greenery(x,z,h){
    aus.normalize();aus.x+=range(-.4,.4);aus.z+=range(-.4,.4);aus.normalize();
    const q=new T.Quaternion().setFromUnitVectors(up,aus).multiply(new T.Quaternion().setFromAxisAngle(up,range(0,tau)));
    draw(plane,leaf,p,f*u,f*b,f*v,r*1.12,r,r,q)
-  }
+  }};
+  zweige(karten,far);
+  // Endet die volle Krone, übernimmt eine sparsame bis zur Sichtweite des Stamms. Sonst stünde der Stamm dort kahl.
+  // In der sparsamen Fassung endet der Stamm schon mit der vollen Krone.
+  if(!far&&!small){region='fernkrone';zweige(karten.filter((_,k)=>k%4===0),true)}
   seed=alt;
  });
  region=save
@@ -166,7 +170,7 @@ function finishing(){
    g.beginPath();g.ellipse(x,y,r*1.6,r,0,0,tau);g.fill()
   }
  });wheat.colorSpace=T.SRGBColorSpace;
- const crust=new T.MeshStandardMaterial({map:wheat,bumpMap:wheat,bumpScale:.0019,roughness:.87});
+ const crust=new T.MeshStandardMaterial({map:wheat,roughness:.87});
  for(let b of batches.values()){
   if(b.geo===orb&&b.mat===plain){
    for(let [mat,tint] of b.data){let v=mat.elements;if(Math.abs(v[12]+48.24)<.43&&Math.abs(v[14]+17)<1.17){tint.set(0xffefbf);}}

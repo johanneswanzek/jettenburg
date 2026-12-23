@@ -338,7 +338,7 @@ function baeckerhaube(head){
 function besetzeKopf(head,i,man,width,eyes,brows){
  const {heads,shapes,maps}=portr;
  const albedo=maps['kopf'+i];
- const faceMat=new T.MeshStandardMaterial({map:albedo,roughness:.72,bumpMap:albedo,bumpScale:.000092,vertexColors:true,color:[0xffeadb,0xf5dfcc,0xffebdb,0xffe6d9,0xeccdb6,0xffe7db][i]});
+ const faceMat=new T.MeshStandardMaterial({map:albedo,roughness:.72,vertexColors:true,color:[0xffeadb,0xf5dfcc,0xffebdb,0xffe6d9,0xeccdb6,0xffe7db][i]});
  const height=[1,.98,1.017,.972,1.025,1.031][i];
  faceMat.customProgramCacheKey=()=>man?'faceBeard'+i:'faceSkin';
  faceMat.onBeforeCompile=s=>gesichtshaut(s,man?'1.':'',i===2?'vec3(.095,.071,.052)':undefined,i===4?'.32+.19*mottle+.26*pore':undefined);
@@ -468,7 +468,7 @@ function besetzeKopf(head,i,man,width,eyes,brows){
    }
   });
   fibre.wrapT=T.MirroredRepeatWrapping;fibre.anisotropy=4;
-  const parted=new T.MeshStandardMaterial({map:fibre,bumpMap:fibre,bumpScale:.00038,color:C(0x684329).multiplyScalar(1.43),vertexColors:true,roughness:.69,side:T.DoubleSide});
+  const parted=new T.MeshStandardMaterial({map:fibre,color:C(0x684329).multiplyScalar(1.43),vertexColors:true,roughness:.69,side:T.DoubleSide});
   piece(head,scheitel(),parted,0,0,.001);
   piece(head,langhaar(),parted,0,0,0).castShadow=false;
   const tie=garment(head,stitched(i),[[.056,.095],[.061,.099],[.076,.098],[.078,.092]],1.148,.001);
