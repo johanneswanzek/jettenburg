@@ -178,8 +178,8 @@ function legeFundeAus(){
   for(let i=1;i<menge;i++){const n=ausruestungsNetz(ding);n.position.set(.083*cos(i*2.4),0,.083*sin(i*2.4));n.rotation.y=i*2;m.add(n)}
   m.position.set(x,H(x,z)+UNTERLAGE[auf]+hoehe,z);m.rotation.set(kipp,dreh,roll,'YXZ');
   m.traverse(o=>{o.castShadow=true});m.name='fund';
-  // Jedes Stück kostet Aufrufe für Bild und Schatten. Wo es nur noch wenige Pixel misst, fällt es weg: ein Beil früher als ein Spieß.
-  const platz=new T.Group(),weite=new T.Box3().setFromObject(m).getBoundingSphere(new T.Sphere()).radius*(small?60:220);
+  // Jedes Stück kostet Aufrufe für Bild und Schatten. In der Ferne fällt es weg, kleine zuerst: am Handy ein Beil ab 20 m, ein Spieß ab etwa 60 m.
+  const platz=new T.Group(),weite=Math.max(small?20:60,new T.Box3().setFromObject(m).getBoundingSphere(new T.Sphere()).radius*(small?60:220));
   platz.add(m);gruppe.add(platz);
   animated.push(()=>{platz.visible=dist(x-cam.position.x,z-cam.position.z)<weite})
  }

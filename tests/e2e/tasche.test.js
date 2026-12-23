@@ -44,6 +44,15 @@ test('ein neuer Rundgang beginnt mit Kittel und Schuhen, alle Fundstücke liegen
   }
 });
 
+test('nur nahe Fundstücke werden gezeichnet, und wer zurückkommt, sieht sie wieder', async () => {
+  const { page } = spiel;
+  // Beil und Messer liegen weit auseinander.
+  for (const [da, fern] of [['beil', 'messer'], ['messer', 'beil'], ['beil', 'messer']]) {
+    await page.evaluate(k => { const { x, z } = jettenburg.funde().find(f => f.schluessel === k); jettenburg.versetze({ x: x + 2, z: z + 2 }); }, da);
+    await page.waitForFunction(([a, b]) => { const f = Object.fromEntries(jettenburg.funde().map(o => [o.schluessel, o])); return f[a].gezeichnet && !f[b].gezeichnet && f[b].sichtbar; }, [da, fern]);
+  }
+});
+
 test('aufheben legt den Stab in die freie Hand, das Fundstück verschwindet und ist gesichert', async () => {
   await hebeAuf('stab');
   const t = await tasche();
