@@ -1,17 +1,17 @@
 'use strict';
-// Kleine Dorfdinge der sparsamen Fassung, je Feld zu einem Netz verschmolzen: ein Zeichenaufruf statt einem je Art. Wichtige Namen: legeKleinkram, zeigeKleinkram.
+// Dorfdinge der sparsamen Fassung, je Feld zu einem Netz verschmolzen: ein Zeichenaufruf statt einem je Art. Wichtige Namen: legeKleinkram, zeigeKleinkram.
 // Ein Feld wird gebaut, wenn man ihm nahe kommt, und weggeräumt, wenn man es verlässt. So bleibt der Speicher klein.
 import {T,scene} from './welt.js';
-const GRENZE=80,felder=new Map();
+const GRENZE=60,felder=new Map();
 let stoff;
-// Nimmt ein Ding [Form, Lage] auf. Was weiter zu sehen ist als GRENZE, bleibt ein eigener Stapel: Antwort false.
+// Nimmt ein Ding [Form, Lage] auf. Weiter als GRENZE ist in dieser Fassung keines zu sehen.
 function legeKleinkram(form,lage,material){
- const weit=form.userData.range;if(weit>GRENZE)return false;
+ const weit=Math.min(form.userData.range,GRENZE);
  stoff=material;
  // Drei Lagen: Äpfel und Löffel verschwinden früher als Körbe, Körbe früher als Tische. Nur die großen werfen Schatten.
- const lagen=weit<24?0:weit<40?1:2,kante=lagen<2?36:36,e=lage.elements,i=Math.floor(e[12]/kante),j=Math.floor(e[14]/kante),k=i+','+j+','+lagen;
+ const lagen=weit<24?0:weit<40?1:2,kante=36,e=lage.elements,i=Math.floor(e[12]/kante),j=Math.floor(e[14]/kante),k=i+','+j+','+lagen;
  if(!felder.has(k))felder.set(k,{x:(i+.5)*kante,z:(j+.5)*kante,kante,schatten:lagen>1,weit:0,liste:[],netz:null});
- const f=felder.get(k);f.liste.push([form,lage]);f.weit=Math.max(f.weit,weit);return true
+ const f=felder.get(k);f.liste.push([form,lage]);f.weit=Math.max(f.weit,weit)
 }
 function verschmilz(liste){
  let n=0,m=0;for(const [g] of liste){n+=g.attributes.position.count;m+=g.index.count}
@@ -38,9 +38,10 @@ function verschmilz(liste){
 function zeigeKleinkram(x,z,teil){
  for(const f of felder.values()){
   const d=Math.hypot(Math.max(0,Math.abs(x-f.x)-f.kante/2),Math.max(0,Math.abs(z-f.z)-f.kante/2)),da=d<f.weit*teil;
-  if(da&&!f.netz){f.netz=new T.Mesh(verschmilz(f.liste),stoff);f.netz.receiveShadow=true;f.netz.castShadow=f.schatten;scene.add(f.netz)}
+  if(da&&!f.netz){f.netz=new T.Mesh(verschmilz(f.liste),stoff);f.netz.receiveShadow=true;scene.add(f.netz)}
   else if(f.netz&&d>f.weit+16){scene.remove(f.netz);f.netz.geometry.dispose();f.netz=null}
-  if(f.netz)f.netz.visible=da
+  // Schatten wirft nur, was nah genug ist, dass man sie sieht.
+  if(f.netz){f.netz.visible=da;f.netz.castShadow=f.schatten&&d<3}
  }
 }
 export {legeKleinkram,zeigeKleinkram};

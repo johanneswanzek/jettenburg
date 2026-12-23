@@ -290,8 +290,8 @@ async function ladeDinge(){
    [dingStoff.map,dingStoff.normalMap]=karten;dingStoff.roughnessMap=dingStoff.metalnessMap=karten[2];
    const alt=region,rahmen=frame;
    for(const {ding,lage} of dinge){
-    // Kleines wird in der sparsamen Fassung je Feld verschmolzen (kleinkram.js).
-    if(small&&legeKleinkram(formen[ding],lage,dingStoff))continue;
+    // Alles wird in der sparsamen Fassung je Feld verschmolzen (kleinkram.js).
+    if(small){legeKleinkram(formen[ding],lage,dingStoff);continue}
     setzeWelt.region('dinge');setzeWelt.frame(lage);
     draw(formen[ding],dingStoff,0xffffff,0,0,0,1,1,1)
    }
