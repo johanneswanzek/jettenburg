@@ -33,7 +33,9 @@ test('solange ein Auftrag läuft, bleibt es Nachmittag, danach bringt das Platzn
   assert.equal(await spiel.page.evaluate(() => +document.getElementById('abenddunkel').style.opacity), 0, 'kein Übergang bei laufendem Auftrag');
   assert.equal(await licht(), 'nachmittag');
 
-  for (const k of [0, 1, 2]) await spiel.tueAmOrt('reifen', k);
+  await spiel.page.evaluate(() => jettenburg.benutze());
+  await spiel.page.waitForFunction(() => jettenburg.nah()?.aktion === 'Platz nehmen', null, { timeout: 90000 });
+  for (const k of [1, 2, 3]) await spiel.tueAmOrt('reifen', k);
   await spiel.fuehreGespraech(JAKOB);
   assert.deepEqual(await spiel.page.evaluate(() => jettenburg.reihen().laufende), []);
   await setzDich();
