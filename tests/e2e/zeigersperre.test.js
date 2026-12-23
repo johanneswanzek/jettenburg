@@ -9,12 +9,15 @@ let spiel;
 before(async () => { spiel = await oeffneSpiel({ zeigersperre: true, kerne: 4, breite: 640, hoehe: 360 }); });
 after(async () => { await spiel?.schliessen(); });
 
-const spielt = an => spiel.page.waitForFunction(soll => jettenburg.zustand().playing === soll && !!document.pointerLockElement === soll, an);
+// `document.pointerLockElement` steht schon, bevor das Spiel das Ereignis dazu bekommen hat. Verliert es die Sperre dazwischen,
+// pausiert es nicht. Gewartet wird deshalb auf das Ereignis: Dieser Lauscher hängt hinter dem des Spiels und läuft nach ihm.
+const spielt = an => spiel.page.waitForFunction(soll => jettenburg.zustand().playing === soll && (document.body.dataset.sperre === 'an') === soll, an);
 // Bei erteilter Sperre gehen Klicks an das Spielbild. Knöpfe löst der Test deshalb über die Tastatur aus.
 const druecke = async id => { await spiel.page.focus(id); await spiel.page.keyboard.press('Enter'); };
 
 test('Verlust der Zeigersperre pausiert, Weitergehen sperrt neu', async () => {
   const { page } = spiel;
+  await page.evaluate(() => document.addEventListener('pointerlockchange', () => { document.body.dataset.sperre = document.pointerLockElement ? 'an' : 'aus'; }));
   await druecke('#start');
   await spielt(true);
   // So nimmt auch der Browser die Sperre weg, wenn jemand Esc drückt. Das Spiel selbst hat nichts angestoßen.
