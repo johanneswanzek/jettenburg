@@ -1,0 +1,36 @@
+'use strict';
+// Echte Zeigersperre am Rechner: Geht sie verloren, pausiert das Spiel, „Weitergehen“ sperrt neu.
+// Die Blickrichtung prüft hier niemand: Kopfloses Chromium dreht sie beim Erteilen der Sperre gelegentlich (siehe harness.js).
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { oeffneSpiel } = require('./harness.js');
+
+let spiel;
+before(async () => { spiel = await oeffneSpiel({ zeigersperre: true, kerne: 4, breite: 640, hoehe: 360 }); });
+after(async () => { await spiel?.schliessen(); });
+
+const spielt = an => spiel.page.waitForFunction(soll => jettenburg.zustand().playing === soll && !!document.pointerLockElement === soll, an);
+// Bei erteilter Sperre gehen Klicks an das Spielbild. Knöpfe löst der Test deshalb über die Tastatur aus.
+const druecke = async id => { await spiel.page.focus(id); await spiel.page.keyboard.press('Enter'); };
+
+test('Verlust der Zeigersperre pausiert, Weitergehen sperrt neu', async () => {
+  const { page } = spiel;
+  await druecke('#start');
+  await spielt(true);
+  // So nimmt auch der Browser die Sperre weg, wenn jemand Esc drückt. Das Spiel selbst hat nichts angestoßen.
+  await page.evaluate(() => document.exitPointerLock());
+  await spielt(false);
+  assert.equal(await page.isVisible('#menu'), true, 'das Pausenmenü ist zu sehen');
+  assert.equal(await page.textContent('#label'), 'Weitergehen');
+  // Chromium verweigert eine neue Sperre kurz nach dem Verlust. Das Spiel läuft dann ohne sie weiter und darf nicht erneut pausieren.
+  await page.waitForTimeout(1500);
+  await druecke('#start');
+  await spielt(true);
+  // Wer selbst pausiert, bekommt genau eine Pause, die Sperre geht mit.
+  await page.keyboard.press('KeyP');
+  await spielt(false);
+  await page.waitForTimeout(1500);
+  await druecke('#start');
+  await spielt(true);
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});

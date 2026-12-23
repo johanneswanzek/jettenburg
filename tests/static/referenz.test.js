@@ -51,5 +51,26 @@ test('--referenz lehnt Ordner im Repo ab, ohne etwas anzulegen', () => {
       assert.match(r.stderr, /liegt im Repo/, ordner);
     }
     for (const spur of ['..bilder', 'neu-referenz-test', 'docs/neu-referenz-test']) assert.equal(fs.existsSync(path.join(wurzel, spur)), false, spur + ' wurde angelegt');
-  } finally { fs.rmSync(temp, { recursive: true, force: true }); }
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+    for (const spur of ['..bilder', 'neu-referenz-test', 'docs/neu-referenz-test']) fs.rmSync(path.join(wurzel, spur), { recursive: true, force: true });
+  }
+});
+
+test('schnappschuss.js meldet Schalter, die nichts bewirken oder sich ausschließen', () => {
+  const { spawnSync } = require('node:child_process');
+  const werkzeug = path.join(__dirname, '../../tools/schnappschuss.js');
+  const faelle = [
+    [['--ort', '0', '--warte', 'abc'], /--warte braucht eine Zahl/], [['--nur', 'kirche'], /--nur wirkt nur zusammen mit --referenz/],
+    [['--referenz', '../r', '--menue'], /--menue und --referenz/], [['--referenz', '../r', '--liste'], /--liste und --referenz/],
+    [['--menue', '--qualitaet', 'hoch'], /--menue und --qualitaet/], [['--ort', '2', '--yaw', '1'], /--ort und --yaw/],
+    [['--wrate', '3'], /Unbekannter Schalter --wrate/], [['--referenz', '../r', '--warte', '3'], /--referenz und --warte/],
+    [['--weg', '1,2,3/4', '--out', '../w'], /--weg braucht zwei Blicke/], [['--weg', '1,2,3,4/5,6,7,8'], /--weg braucht mit --out/],
+    [['--weg', '1,2,3,4/5,6,7,8', '--schritte', '1', '--out', '../w'], /--schritte braucht eine ganze Zahl ab 2/]
+  ];
+  for (const [schalter, meldung] of faelle) {
+    const r = spawnSync(process.execPath, [werkzeug, ...schalter], { encoding: 'utf8', timeout: 20000 });
+    assert.equal(r.status, 1, schalter.join(' ') + ': Exit 1 erwartet, war ' + r.status);
+    assert.match(r.stderr, meldung, schalter.join(' '));
+  }
 });
