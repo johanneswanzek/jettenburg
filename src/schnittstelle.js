@@ -244,6 +244,13 @@ window.jettenburg={
   versetze:o=>{for(const k of ['x','z','yaw','pitch'])if(o[k]!==undefined)player[k]=o[k]},
   // Ob der Keil sitzt, dazu die gezählten Anschläge und Nachschläge an Lenes Webstuhl.
   webstuhl:()=>({fest:folgeErreicht(stage,'webstuhl-fest'),anschlaege,nachschlaege}),
+  // Lässt die laufende Einstellung bis `sek` weiterlaufen und liest die freie Hand der ersten Person am gezeichneten Skelett:
+  // `grad` neben der Richtung zur Kirche, `hoch` in Metern über der Schulter.
+  weisendeHand:sek=>{const teil={},p=villagers[0].root;while(film&&t-film.began<sek)jettenburg.rechne(.05);
+    p.traverse(n=>{if(n.isBone)teil[n.name]=n});p.updateMatrixWorld(true);
+    const s=teil.LeftArm.getWorldPosition(V()),h=teil.LeftHand.getWorldPosition(V());
+    const w=Math.atan2(h.x-s.x,h.z-s.z)-Math.atan2(landmarks[0][1]-p.position.x,landmarks[0][2]-p.position.z);
+    return {grad:Math.atan2(sin(w),cos(w))*180/pi,hoch:h.y-s.y}},
   // Je Werkstück aus Blender die Zahl der gebauten Teile und ihrer Karten.
   werkstuecke:()=>Object.keys(WERKSTUECKE).map(name=>({name,teile:(assets[name]||[]).length,
     karten:(assets[name]||[]).reduce((n,[,m])=>n+[m.map,m.normalMap,m.aoMap,m.roughnessMap].filter(Boolean).length,0)})),
