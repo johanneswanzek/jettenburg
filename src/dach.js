@@ -69,8 +69,9 @@ function dachStoff(mat){
    float dachFern=smoothstep(.10,.30,max(dachWeite.x,dachWeite.y));
    diffuseColor*=texture2D(map,vMapUv,dachFern*3.);`)
   .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n normal=normalize(mix(normal,nonPerturbedNormal,dachFern));')
-  // Raue Ziegel verschatten einander. Ohne Abzug legt der flach gespiegelte Himmel einen violetten Schleier über das Dach.
-  .replace('#include <aomap_fragment>','#include <aomap_fragment>\n reflectedLight.indirectSpecular*=.3;')
+  // Raue Ziegel verschatten einander. Ohne Abzug legt der flach gespiegelte Himmel einen violetten Schleier über das Dach,
+  // und im Gegenlicht bleicht die flach gespiegelte Sonne die roten Ziegel strohfarben aus.
+  .replace('#include <aomap_fragment>','#include <aomap_fragment>\n reflectedLight.indirectSpecular*=.3;reflectedLight.directSpecular*=.1;')
   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
    float dachTiefe=texture2D(roughnessMap,vMapUv,dachFern*3.).r;
    diffuseColor.rgb*=mix(mix(.32,1.,dachTiefe),.70,dachFern);
@@ -81,7 +82,7 @@ function dachStoff(mat){
    float dachWolke=fn(dachP*.42)*.65+fn(dachP*1.9+7.)*.35;
    diffuseColor.rgb*=mix(.74,1.16,fn(dachP*.23+31.)*.6+fn(dachP*.9+3.)*.4);
    float dachMoos=smoothstep(.50,.74,dachWolke+(1.-dachTiefe)*.22)*(.55+.45*fn(dachP*23.));
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.080,.088,.030)*(.7+.6*fn(dachP*41.)),dachMoos*.62);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.080,.088,.030)*(.7+.6*fn(dachP*41.)),dachMoos*.45);
    #endif`)
  };
  dachStoffe.set(mat,m);return m
