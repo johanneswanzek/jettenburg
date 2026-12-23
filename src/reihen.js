@@ -234,4 +234,4 @@ const REDE_NR={};
 if(typeof D==='object')for(const [schluessel,[person,text,dauer]] of Object.entries(REDE)){
  REDE_NR[schluessel]=D.lines.length;D.lines.push([person,text]);D.durations.push(dauer)
 }
-if(typeof module==='object')module.exports={GAESTE,REDE,REIHEN,NEBEN,GEPLAUDER};
+export {GAESTE,GEPLAUDER,NEBEN,REDE,REDE_NR,REIHEN};

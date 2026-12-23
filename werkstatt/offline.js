@@ -3,6 +3,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { alsSkript, reihenfolge } = require('../tools/module.js');
 
 const QUELLEN = [
   'Quellen.txt',
@@ -77,17 +78,24 @@ function baueOffline(wurzel) {
   html = html.replace(bodyStart, tag => tag + '\n<script>window.bundle=' + json + ';</script>');
   html = html.replace(bodyEnde, tag => '<template id="offline-lizenzen"><pre>' + hinweise + '</pre></template>\n' + tag);
 
-  // index.html verwendet klassische Skripte und einfache Stylesheet-Links.
+  // Bei diesen Folgen kann der HTML-Parser den Skripttext falsch begrenzen.
+  // Die Data-URL erhält auch den Wortlaut von Strings und getaggten Templates.
+  const alsElement = js => /<\/script|<!--/i.test(js)
+    ? `<script src="${dataUrl(js, 'text/javascript;charset=utf-8')}"></script>`
+    : '<script>\n' + js + '\n</script>';
+
+  // Module lädt der Browser nicht aus einer Datei. Hier stehen sie als gewöhnliche Skripte in ihrer Reihenfolge.
+  // Das geht, weil kein Name in zwei Modulen vorkommt (tests/static/struktur.test.js).
+  html = html.replace(/<link rel="modulepreload" href="[^"]+">\n?/g, '');
   html = html.replace(/<link\b[^>]*>/gi, schreibeStile);
   return html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi, (tag, attribute, inhalt) => {
     if (!/\ssrc\s*=/i.test(attribute)) return tag;
+    const modul = /^\s+type="module" src="([^"]+)"$/.exec(attribute);
+    if (modul && !inhalt.trim()) return reihenfolge(wurzel, lokalerPfad(modul[1], 'index.html')).map(datei => alsElement(alsSkript(lies(datei)))).join('\n');
     const quelle = /^\s+src\s*=\s*(?:"([^"]+)"|'([^']+)')\s*$/i.exec(attribute);
     if (!quelle || inhalt.trim()) throw new Error('Nicht unterstütztes script-Element in index.html');
     const js = lies(lokalerPfad(quelle[1] ?? quelle[2], 'index.html'));
-    // Bei diesen Folgen kann der HTML-Parser den Skripttext falsch begrenzen.
-    // Die Data-URL erhält auch den Wortlaut von Strings und getaggten Templates.
-    if (/<\/script|<!--/i.test(js)) return `<script src="${dataUrl(js, 'text/javascript;charset=utf-8')}"></script>`;
-    return '<script>\n' + js + '\n</script>';
+    return alsElement(js);
   });
 }
 

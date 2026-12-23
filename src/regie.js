@@ -1,5 +1,16 @@
 'use strict';
 // Gesprächskamera, Weiterschalten der Aufträge, Auftragsbuch, Schritt der Spielfigur. Wichtige Namen: startFilm, fulfill, journal, walkStep.
+import {zeigeLaib} from './brotstand.js';
+import {inDerWelt,schritt,trifft} from './kollision.js';
+import {$,H,T,V,cam,clamp,cos,dist,intersects,obstacles,sin,sky,up} from './welt.js';
+import {villagers} from './leben.js';
+import {mausPfad} from './ritzbild.js';
+import {passantImWeg} from './bewohner.js';
+import {ABSCHLUSS_KURZ,STUFEN,folgeErreicht} from './auftragsdaten.js';
+import {chapter,finale,questGoal} from './auftrag.js';
+import {activeLine,amZiel,clearInput,direction,mausfund,openDialog,player,setzeSpiel,sichern,stage,t,target} from './spiel.js';
+import {hausTest} from './siedlung.js';
+import {reihenBuch,reihenlauf} from './reihenspiel.js';
 let film=null,shots=0,afterLine=null,questAt=Infinity,displayStage=null;
 const still=matchMedia('(prefers-reduced-motion: reduce)');
 const flatFov=()=>cam.aspect<.88?84:65;
@@ -11,7 +22,7 @@ function nahbildGewicht(){
  return film&&film.last===film.close&&film.last.fov===33&&!still.matches&&cameraFocus.value>0?kameraAnteil:0
 }
 function startFilm(v){
- clearInput();sitz=null;
+ clearInput();setzeSpiel.sitz(null);
  $('questScroll')?.remove();
  document.body.classList.add('cinema');
  const p=v.root.position;
@@ -70,7 +81,7 @@ function fulfill(){
  const completed=afterLine;afterLine=null;
  if(completed!==null){
   const warFest=folgeErreicht(stage,'webstuhl-fest');
-  stage=completed;displayStage=completed;questAt=t+.49;
+  setzeSpiel.stage(completed);displayStage=completed;questAt=t+.49;
   zeigeLaib(stage,STUFEN);
   // Lene hält kurz inne, bevor der erste Schlag ohne Nachklappern kommt.
   if(!warFest&&folgeErreicht(stage,'webstuhl-fest'))villagers[5].innehalten=t+2.6;
@@ -80,7 +91,7 @@ function fulfill(){
  }
  endFilm()
 }
-function laeute(schlaege){ringAt=t+.35;ringCount=schlaege;glockeNeu=true}
+function laeute(schlaege){setzeSpiel.ringAt(t+.35);setzeSpiel.ringCount(schlaege);setzeSpiel.glockeNeu(true)}
 function fuelleBuch(){
  const log=$('eintraege');log.replaceChildren();
  $('tagebuch').querySelector('h2').textContent=stage===finale?ABSCHLUSS_KURZ:chapter(stage)[1];
@@ -114,3 +125,6 @@ function walkStep(dx,dz){
  const free=(x,z)=>open(x,z)&&!passantImWeg(x,z)&&!villagers.some(v=>dist(x-v.root.position.x,z-v.root.position.z)<.468);
  [player.x,player.z]=schritt(player.x,player.z,dx,dz,open,free)
 }
+// Andere Module ändern diese Werte nur hierüber, eine importierte Bindung lässt sich nicht beschreiben.
+const setzeRegie={afterLine:w=>afterLine=w,displayStage:w=>displayStage=w,questAt:w=>questAt=w};
+export {cameraFocus,displayStage,endFilm,film,flatFov,fuelleBuch,fulfill,journal,kameraAnteil,laeute,nahbildGewicht,questAt,setzeRegie,shoot,startFilm,still,walkStep};

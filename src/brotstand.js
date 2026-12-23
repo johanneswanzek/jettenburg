@@ -2,6 +2,8 @@
 // Agnes' Brotstand: fünfzehn eigene Laibe mit Gittern und Karten. Der vorn in der Mitte geht an Konrad und lässt seinen Abdruck im Mehl. Wichtige Namen: laibGitter, laibLiegt, brotAuslage, zeigeLaib.
 // laibGitter() und laibLiegt() rechnen ohne DOM und three.js, tests/unit/brotstand.test.js lädt dieselbe Datei wie der Browser.
 // Vorbild ist ein länglicher Laib vom Ofenboden wie handstueck(0) in tagwerk.js. Alle Maße in Metern, y=0 ist die Tischplatte.
+import './tagwerk.js';
+import {C,T,V,canvas,clamp,cos,pi,scene,sin,small} from './welt.js';
 const BROT_PLATTE=.895,BROT_KACHEL=.4,BROT_MEHL=[.414,.264];
 // Eigene Folge je Platz. Die gemeinsame Zufallsfolge des Dorfes bleibt unberührt.
 function brotZufall(a,b=0){
@@ -305,4 +307,4 @@ function brotLage(){
  }
  return {besonderer:besonderer.visible,abdruck:!mehl.material.userData.laibLiegt.value,plaetze,tiefste,dreiecke:[...sichtbar,mehl].reduce((n,m)=>n+m.geometry.index.count/3,0)}
 }
-if(typeof module==='object')module.exports={BROT_PLATTE,laibForm,laibGitter,laibLiegt};
+export {BROT_PLATTE,brotAuslage,brotLage,laibForm,laibGitter,laibLiegt,zeigeLaib};

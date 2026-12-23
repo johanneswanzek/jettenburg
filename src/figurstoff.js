@@ -1,8 +1,12 @@
 'use strict';
 // Haut, Gewebe, Leder und Kopfbedeckungen der Figuren, dazu der Schatten unter ihren Füßen. Ohne eigene Karten. Wichtige Namen: gesichtshaut, hautlicht, gewebe, kopfputz, kopftuch, standflecken.
 // Licht dringt in die Haut ein: Rot läuft an der Schattengrenze am weitesten herum, Blau am wenigsten.
+import './details.js';
+import {H,T,V,clamp,cos,pi,scene,sin,small} from './welt.js';
+import {smoothHat} from './mimik.js';
+import {hide,wool} from './leben.js';
 const STREULICHT=(teil=>{
- const alt='reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );';
+ const alt='reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );';
  if(!teil.includes(alt))throw new Error('three.js: Zeile für das Streulicht der Haut fehlt');
  return teil.replace(alt,`const vec3 weit=vec3(.27,.10,.06);
  reflectedLight.directDiffuse+=directLight.color*max(vec3(0.),(dot(geometryNormal,directLight.direction)+weit)/((1.+weit)*(1.+weit)))*BRDF_Lambert(material.diffuseColor);`)
@@ -152,3 +156,4 @@ const standflecken=(()=>{
   anzahl:()=>mesh?mesh.count:0
  }
 })();
+export {BARETT,KREMPE,gesichtshaut,gewebe,hautlicht,kopfputz,kopftuch,standflecken};

@@ -1,6 +1,13 @@
 'use strict';
 // Kleidung am Skelett, Gangarten. Wichtige Namen: anziehen, belebt.
 // Imported, weighted meshes and joint tracks. All joints use the common rest axes in metres.
+import {feineHaende,mitHaenden,nahOhneHaende} from './griffe.js';
+import {C,T,V,clamp,cos,dist,pi,scene,sin,small,tau,tex} from './welt.js';
+import {decode} from './details.js';
+import {gewebe} from './figurstoff.js';
+import {group,linen,wool,woolN} from './leben.js';
+import {SAUM_GRENZE,saumSchritt} from './saum.js';
+import {still} from './regie.js';
 const schneiderei={};
 // Local body axes, neckline height and shoulder span for each garment.
 const masse={
@@ -386,3 +393,4 @@ function saumFolgt(o,dt,d){
 const poseCVec=new T.Vector3();
 
 
+export {anziehen,belebt};
