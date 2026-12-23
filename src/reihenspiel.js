@@ -206,11 +206,12 @@ const reihenPlaetze=Object.entries(NEBEN).flatMap(([id,{stufen}])=>Object.entrie
 // Erst wenn Boden, Gras und Schatten fertig sind: Was auftaucht und verschwindet, darf dort keinen Abdruck hinterlassen.
 const sperreReihenOrte=()=>{for(const {sperre} of reihenPlaetze)if(sperre)obstacles.push(sperre)};
 // Was nicht zu sehen ist, steht nicht im Weg. Was gerade erst erscheint, sperrt erst, wenn der Spieler nicht mehr darin steht.
-function pruefeSperren(){
+// Beim Laden gilt das mit `neu` auch für alles, was am gespeicherten `ort` schon liegt.
+function pruefeSperren(ort=player,neu=false){
  for(const {sperre,prop} of reihenPlaetze){
-  if(!sperre||(sperre.r>0)===prop.visible)continue;
+  if(!sperre||!neu&&(sperre.r>0)===prop.visible)continue;
   sperre.r=prop.visible?sperre.breit:-9;
-  if(sperre.r>0&&trifftRechteck(sperre,player.x,player.z,.3))sperre.r=-9
+  if(sperre.r>0&&trifftRechteck(sperre,ort.x,ort.z,.3))sperre.r=-9
  }
 }
 function stelleReihenOrte(){

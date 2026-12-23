@@ -260,10 +260,8 @@ window.jettenburg={
     player.x=bester.x;player.z=bester.z;player.pitch=0;player.yaw=Math.atan2(p.x-player.x,player.z-p.z);
   },
   // Stellt die Figur vor den offenen Ort `k` des Auftrags `id`, auf freien Boden und mit Blick darauf.
-  // Stellt die Figur vor einen offenen Ort einer Questreihe, mit `drauf` genau auf ihn.
-  stelleVorReihenort:(id,k,drauf=false)=>{
+  stelleVorReihenort:(id,k)=>{
     const p=reihenOrte().find(o=>o.id===id&&o.k===k).root.position;
-    if(drauf){player.x=p.x;player.z=p.z;return}
     for(const r of [1.3,1.8,2.4])for(let n=0;n<12;n++){
       const x=p.x+r*Math.cos(n*pi/6),z=p.z+r*Math.sin(n*pi/6);if(intersects(x,z,.285))continue;
       player.x=x;player.z=z;player.pitch=-.2;player.yaw=Math.atan2(p.x-x,z-p.z);return

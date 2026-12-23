@@ -6,7 +6,7 @@ const { oeffneSpiel } = require('./harness.js');
 
 const [JAKOB, KONRAD, ELSBETH, VEIT, LENE, WIRTIN, VELTIN, JODOK] = [1, 2, 3, 4, 5, 6, 7, 8];
 let spiel;
-before(async () => { spiel = await oeffneSpiel({ breite: 640, hoehe: 360 }); });
+before(async () => { spiel = await oeffneSpiel({ breite: 320, hoehe: 180 }); });
 after(async () => { await spiel?.schliessen(); });
 
 const reihen = () => spiel.page.evaluate(() => jettenburg.reihen());
@@ -56,15 +56,20 @@ test('Besuch und Burg laufen zugleich, Talg und Balken mit Zeichen haben sichtba
   await spiel.tueAmOrt('burg', 2);
   enthaelt(await spiel.fuehreGespraech(VEIT), 'Beil mit drei Kerben');
   await spiel.tueAmOrt('burg', 1);
-  // Mit dem Balken auf der Schulter neu laden, dann genau auf der Markierung stehend ablegen und weggehen.
+  // Mit dem Balken auf der Schulter neu laden, dann genau auf der Markierung stehend ablegen.
   await spiel.neuLaden();
   await spiel.betreten();
   assert.deepEqual([await sichtbar('burg', 'holen', 0), await sichtbar('burg', 'holen', 1), await sichtbar('burg', 'ablegen', 1)], [true, false, false]);
-  await spiel.page.evaluate(() => jettenburg.stelleVorReihenort('burg', 1, true));
+  await spiel.page.evaluate(() => { const { x, z } = jettenburg.reihen().orte.find(o => o.id === 'burg' && o.k === 1); jettenburg.versetze({ x, z }); });
   await spiel.page.waitForFunction(() => jettenburg.nah()?.aktion === 'Balken ablegen', null, { timeout: 90000 });
   await spiel.page.evaluate(() => jettenburg.benutze());
   assert.deepEqual([await sichtbar('burg', 'ablegen', 0), await sichtbar('burg', 'ablegen', 1)], [false, true], 'nur der gewählte Balken liegt am Turm');
   assert.equal(await spiel.page.evaluate(() => jettenburg.steheFest()), false, 'der Balken hält niemanden fest');
+  const stelle = async () => { const { x, z } = await spiel.page.evaluate(() => jettenburg.zustand()); return [x, z].map(n => +n.toFixed(2)); };
+  const platz = await stelle();
+  await spiel.neuLaden();
+  await spiel.betreten();
+  assert.deepEqual(await stelle(), platz, 'auf dem Balken gespeichert, dort geht es weiter');
   enthaelt(await spiel.fuehreGespraech(VEIT), 'vom Großvater');
   const texte = await spiel.fuehreGespraech(JODOK, 2);
   enthaelt(texte, 'nach Hammel');

@@ -6,7 +6,7 @@ const { oeffneSpiel } = require('./harness.js');
 
 const [KONRAD, ELSBETH, VEIT, LENE, VELTIN, JODOK] = [2, 3, 4, 5, 7, 8];
 let spiel;
-before(async () => { spiel = await oeffneSpiel({ breite: 640, hoehe: 360 }); });
+before(async () => { spiel = await oeffneSpiel({ breite: 320, hoehe: 180 }); });
 after(async () => { await spiel?.schliessen(); });
 
 const reihen = () => spiel.page.evaluate(() => jettenburg.reihen());

@@ -580,7 +580,7 @@ function setzeStand(f){
  });
  zeigeLaib(stage,STUFEN);setzeReihen(f?.reihen);
  // A spot that has since been built over would hold the player captive.
- const p=f?.player;
+ const p=f?.player;if(p)pruefeSperren(p,true);
  Object.assign(player,p&&!intersects(p.x,p.z,.285)?p:anfang);
  zeigeKapitel()
 }
