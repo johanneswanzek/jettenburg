@@ -7,8 +7,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const wurzel = path.resolve(__dirname, '..');
-// Gemessene Sekunden je Datei (23.12.2026, drei gleichzeitig ohne Grafikkarte). Es zählt nur das Verhältnis. Neue Dateien gelten als mittel, bis sie hier stehen.
-const DAUER = { ansprechen: 27, aufraeumen: 1, auftraege: 78, bach: 66, ballspiel: 30, erreichbar: 36, fassung: 116, feierabend: 49, 'feierabend-reihen': 64, figuren: 54, handy: 185, huehner: 42, kontakt: 59, ladebudget: 110, laden: 191, licht: 330, 'licht-menue': 132, markttuch: 38, maus: 47, musik: 61, nahbild: 137, 'nahbild-ersatz': 173, reihen: 58, 'reihen-wege': 68, schwalben: 53, shader: 136, spielstand: 108, stimme: 28, tasche: 90, webstuhl: 47, wegweisung: 31, wirtstisch: 53, zeichenlast: 236, zeigersperre: 75 }, MITTEL = 85;
+// Gemessene Sekunden je Datei (23.12.2026, im CI). Es zählt nur das Verhältnis. Neue Dateien gelten als mittel, bis sie hier stehen.
+const DAUER = { ansprechen: 32, aufraeumen: 1, auftraege: 78, bach: 71, ballspiel: 20, 'burg-und-besuch': 62, erreichbar: 13, fassung: 132, feierabend: 57, 'feierabend-reihen': 52, figuren: 31, handy: 297, huehner: 27, kontakt: 105, ktx: 228, ladebudget: 123, laden: 168, licht: 390, 'licht-menue': 85, markttuch: 54, maus: 36, musik: 170, nachladen: 50, nahbild: 255, 'nahbild-ersatz': 238, reihen: 40, 'reihen-glocke': 173, 'reihen-wege': 48, schwalben: 22, shader: 157, spielstand: 92, stimme: 21, tasche: 90, webstuhl: 33, wegweisung: 30, wirtstisch: 33, zeichenlast: 260, zeigersperre: 14 }, MITTEL = 85;
 const dauer = name => DAUER[name] ?? MITTEL;
 const summe = teil => teil.reduce((s, name) => s + dauer(name), 0);
 

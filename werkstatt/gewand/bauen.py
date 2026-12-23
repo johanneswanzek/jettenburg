@@ -99,15 +99,21 @@ def packe(o, g, ao, nummer_von=0):
     return [text(np.round(p * 12000), "<i2"), text(np.round(n * 127), "i1"), text(beste, "u1"), text(w, "u1"), text(np.round(np.clip(ao, 0, 1) * 255), "u1"), text(f, "<u2")]
 
 
+def binaer(teile):
+    """Je Teil sechs Längen in Byte, dann alle Listen, jede auf vier Byte aufgefüllt. So liest es holeFeineNetze() in src/gewand.js."""
+    listen = [base64.b64decode(t) for teil in teile for t in teil]
+    return np.array([len(q) for q in listen], "<u4").tobytes() + b"".join(q + bytes(-len(q) % 4) for q in listen)
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__)
     a.add_argument("daten", type=Path, help="Ordner makehuman/data aus dem MakeHuman-Repo")
     a.add_argument("ausgabe", type=Path)
-    a.add_argument("--art", default="frau,mann")
+    a.add_argument("--art", default="frau,mann", help="leer: nur aus vorhandenen gewand_*.json die Dateien fürs Spiel schreiben")
     a = a.parse_args()
     a.ausgabe.mkdir(parents=True, exist_ok=True)
     gang = json.loads((Path(__file__).resolve().parent / "gang.json").read_text())
-    for art in a.art.split(","):
+    for art in filter(None, a.art.split(",")):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         beginn = time.time()
         leib = Leib(a.daten, art)
@@ -158,6 +164,10 @@ def main():
         (a.ausgabe / f"gewand_{art}.json").write_text(json.dumps(aus, separators=(",", ":")))
         print(art, "fertig", round(time.time() - beginn, 1), flush=True)
     fertig = {art: json.loads((a.ausgabe / f"gewand_{art}.json").read_text()) for art in ("frau", "mann") if (a.ausgabe / f"gewand_{art}.json").exists()}
+    for art, d in fertig.items():
+        for name, stufe_ in (("nah", 0), ("handy", 2)):
+            (a.ausgabe / f"gewand_{art}_{name}.bin").write_bytes(binaer([stufen[stufe_] for stufen in d["teile"].values()]))
+        d["teile"] = {teil: stufen[1] for teil, stufen in d["teile"].items()}
     (a.ausgabe / "gewand.js").write_text("'use strict';\nconst GEWAND=" + json.dumps(fertig, separators=(",", ":")) + ";\n", newline="\n")
 
 

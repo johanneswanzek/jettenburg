@@ -1,18 +1,30 @@
 'use strict';
 // Kleidung am Skelett, Gangarten. Wichtige Namen: anziehen, belebt.
 import {feineHaende,mitHaenden} from './griffe.js';
-import {T,V,clamp,pi,scene,sin,small} from './welt.js';
+import {T,V,cam,clamp,pi,scene,sin,small} from './welt.js';
 import {group} from './leben.js';
-import {NAHNETZ,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff} from './gewand.js';
+import {FERN,FEIN,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff} from './gewand.js';
 import {SAUM_GRENZE,saumSchritt} from './saum.js';
 import {still} from './regie.js';
+import {spaeter} from './nachladen.js';
 // Wuchs und Lage des Kopfes: Augenhöhe der Figuren wie bei Hüten, Kamera und Stationen erwartet.
 const AUGENHOEHE={mann:1.622,frau:1.607},KOPF_VOR=.026,AUGE_IM_KOPF=.0665,KREUZ_VOR=.185;
 const HAUTTON=[0xdba385,0xba795a,0xc1896c,0xd39872,0xc98d68,0xe5b29a];
+// Alle Angezogenen und die Arten Körper, deren feine Netze schon da sind.
+const puppen=[],fein=new Set();
+// Die feinen Netze folgen nach dem Startknopf. Bis dahin ist auch von nahem das grobe zu sehen. Jede Person wird einzeln umgezogen, die nächste zuerst, damit nichts ruckelt.
+for(const art of ['frau','mann'])spaeter(()=>3,async()=>{
+ await holeFeineNetze(art);
+ return()=>{fein.add(art);for(const p of puppen)if(p.art===art)zieheFeinAn(p)}
+});
+function zieheFeinAn(p){spaeter(()=>p.puppet.parent.position.distanceTo(cam.position),async()=>()=>{
+ p.nah=trachtnetz(p.art,p.teile,FEIN);p.fein=true;
+ if(p.rock)p.rock.geometry=saumziele(trachtnetz(p.art,p.rockteile,FEIN))
+})}
 function anziehen(o,id,man,extra){
  const art=man?'mann':'frau',data=GEWAND[art],{teile,farben}=trachtFuer(o,id,man,extra);o.gewand=art;
  const rockteile=extra||man?[]:teile.filter(t=>t==='rock'||t==='schuerze'),rest0=teile.filter(t=>!rockteile.includes(t));
- const nah=trachtnetz(art,rest0,NAHNETZ),fern=trachtnetz(art,extra?rest0:[...rest0,'haende'],1);
+ const nah=trachtnetz(art,rest0,FERN),fern=trachtnetz(art,extra?rest0:[...rest0,'haende'],FERN);
  const mat=trachtstoff(art,teile,farben,HAUTTON[id%6]);
  const puppet=new T.Group(),joints=data.pos.map(()=>new T.Bone()),by={};
  data.parents.forEach((p,j)=>{
@@ -27,7 +39,7 @@ function anziehen(o,id,man,extra){
   const m=new T.SkinnedMesh(geo,mat);puppet.add(m);m.bind(skelett,new T.Matrix4());
   m.boundingSphere=new T.Sphere(V(0,.88,0),1.2);m.castShadow=m.receiveShadow=true;return m
  };
- const mesh=naehe(nah),rock=rockteile.length?naehe(saumziele(trachtnetz(art,rockteile,NAHNETZ))):null;
+ const mesh=naehe(nah),rock=rockteile.length?naehe(saumziele(trachtnetz(art,rockteile,FERN))):null;
  const build=extra?o.child?-.045:.093*sin(id*2.37):[.043,.075,-.03,-.02,.037,-.016][id];
  const y=AUGENHOEHE[art]/data.auge[1],x=(1+y)/2*(1+build),z=(1+y)/2*(1+build*.93);
  puppet.scale.set(x,y,z);
@@ -54,7 +66,8 @@ function anziehen(o,id,man,extra){
  anchor.add(head);head.position.set(0,0,0);
  if(extra&&o.child)head.scale.set(1.19,1.14,1.2);
  o.root.add(puppet);
- o.puppe={haupt,mesh,rock,nah,fern,joints,by,rest,puppet,data,extra,man,id,age:0};
+ o.puppe={art,teile:rest0,rockteile,fein:false,haupt,mesh,rock,nah,fern,joints,by,rest,puppet,data,extra,man,id,age:0};
+ puppen.push(o.puppe);if(fein.has(art))zieheFeinAn(o.puppe)
 }
 // Holzkreuz am Lederband auf der Brust eines Geistlichen und die beiden Enden des Stricks an der Hüfte.
 function kreuz(brust,data){
@@ -67,8 +80,8 @@ function kreuz(brust,data){
 // Beim Laufen hebt sich der Körper zwischen den Schritten, dort gilt für alle Bilder der tiefste Wert.
 const STAND_TIEF=.013,sohlen=new Map();
 function sohlentiefe(data,art,run){
- const wort=art+run;if(sohlen.has(wort))return sohlen.get(wort);
- const {p,j}=teilnetz(art,'schuhe',NAHNETZ),spur=data.gang[run?'run':'walk'],welt=data.pos.map(()=>new T.Matrix4()),lage=new T.Matrix4(),eins=V(1,1,1),q=new T.Quaternion(),v=V();
+ const stufe=fein.has(art)?FEIN:FERN,wort=art+run+stufe;if(sohlen.has(wort))return sohlen.get(wort);
+ const {p,j}=teilnetz(art,'schuhe',stufe),spur=data.gang[run?'run':'walk'],welt=data.pos.map(()=>new T.Matrix4()),lage=new T.Matrix4(),eins=V(1,1,1),q=new T.Quaternion(),v=V();
  const punkte=[];for(let i=0;i<p.length;i+=3)if(p[i+1]<360)punkte.push([j[i/3*4],V(p[i],p[i+1],p[i+2]).divideScalar(12000).sub(V(...data.pos[j[i/3*4]]))]);
  let tief=spur.r.map((r,n)=>{
   data.parents.forEach((eltern,k)=>{
@@ -161,4 +174,4 @@ function saumFolgt(o,dt,d){
 const poseCVec=new T.Vector3();
 
 
-export {anziehen,belebt};
+export {anziehen,belebt,puppen};

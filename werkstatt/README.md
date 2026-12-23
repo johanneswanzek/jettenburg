@@ -24,7 +24,7 @@ git rev-parse HEAD:data/dorf.js
 | `data/formen.js` | `python werkstatt/modelle/formen.py QUELLE ../nachbau` | elf [Poly-Haven-Modelle](modelle/README.md) | ca. 4 s |
 | `data/pflanzen.js` | `python werkstatt/modelle/pflanzen.py QUELLE` (schreibt direkt ins Repo, dazu `pfl_*.webp`) | sieben [Poly-Haven-Pflanzen](modelle/README.md) | ca. 10 s |
 | `data/koepfe.js` | `python werkstatt/figuren/koepfe.py TARGETS ../koepfe` (dazu `kopf_*.webp`) | hm08, [MakeHuman-Targets](figuren/README.md), bpy 5.3.1 | ca. 4 min |
-| `data/gewand.js` | `python werkstatt/gewand/bauen.py MAKEHUMAN/makehuman/data ../gewand` | hm08, [MakeHuman-Daten](gewand/README.md), bpy 5.3.1 | ca. 11 min |
+| `data/gewand.js`, `assets/modelle/gewand_*.bin` | `python werkstatt/gewand/bauen.py MAKEHUMAN/makehuman/data ../gewand` | hm08, [MakeHuman-Daten](gewand/README.md), bpy 5.3.1 | ca. 11 min |
 | `data/werkstuecke.js` | `python werkstatt/blender/bauen.py ../werkstuecke` | [Blender-Skripte](blender/README.md), bpy 5.3.1 | ca. 11 min |
 | `data/ausruestung.json` | `python werkstatt/blender/ausruestung.py ../ausruestung` | [Gegenstände der Tasche](blender/README.md), bpy 5.3.1 | ca. 1 min |
 | `assets/audio/K_*.mp3` | `python werkstatt/klang/geraeusche.py --quelle VSCO` | [Klangwerkstatt](klang/README.md), VSCO 2 CE | unter 1 min |
@@ -35,6 +35,7 @@ git rev-parse HEAD:data/dorf.js
 
 - [textbuch.json](quellen/textbuch.json) enthält Figuren, Dialoge, Aufgaben, Gespräche, Versätze und Dauern. Die Nummer einer Zeile entspricht dem Index in `lines`, dem Eintrag in `durations` in Sekunden und der Aufnahme `assets/audio/vN.mp3`. Die vier nachbearbeiteten Laufzeiten für v4, v10, v12 und v22 folgen der veröffentlichten Fassung. Weitere Auftragsstufen ergänzt das Spiel zur Laufzeit.
 - [ort.osm](quellen/ort.osm) bewahrt den verwendeten Kartenausschnitt mit der Reihenfolge der Wege. © OpenStreetMap-Mitwirkende, ODbL 1.0. Aus einem frischen OSM-XML-Export lässt sich mit `python werkstatt/auszug.py KARTE.osm ../ort.osm` ein neuer Auszug herstellen. Die Grenzen stehen im Element `bounds`. Prüfe vor einer Übernahme Grundstücke, Standorte und begehbare Wege im Spiel.
+- Neue und geänderte Sprachzeilen: Besetzung, Schnitt, Lautheit und Prüfung stehen in [stimmen/README.md](stimmen/README.md).
 - `quellen/form.obj` ist das MakeHuman-Grundmodell hm08. Die Nummern seiner Punkte bestimmen Gelenke und Gesichtsformen. Die Reihenfolge darf bei einer Bearbeitung nicht verloren gehen.
 - Für alle Vorlagen gilt [Quellen.txt](../Quellen.txt). Texturen, Musikstücke und Sprachaufnahmen werden hier als vorhandene Spieldateien verwendet. Die Werkstatt ruft keine kostenpflichtigen Dienste auf.
 

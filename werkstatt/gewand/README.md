@@ -1,13 +1,13 @@
 # Kleidung um 1520
 
-`bauen.py` schneidert die Kleidung der Figuren in Blender und schreibt `data/gewand.js`: Einzelteile für Mann und Frau in drei Detailstufen (nah, fern, nah auf dem Handy), dazu Hände, ein gemeinsames Skelett und die Gangspuren.
+`bauen.py` schneidert die Kleidung der Figuren in Blender und schreibt `data/gewand.js` (Netze für die Ferne) und `assets/modelle/gewand_*.bin` (feine Netze, laden nach dem Startknopf): Einzelteile für Mann und Frau in drei Detailstufen (nah, fern, nah auf dem Handy), dazu Hände, ein gemeinsames Skelett und die Gangspuren.
 
 ```sh
 python -m pip install bpy==5.3.1 numpy scipy pillow
 python werkstatt/gewand/bauen.py MAKEHUMAN/makehuman/data ../gewand
 ```
 
-`--art frau` oder `--art mann` baut nur eine Hälfte (4 bis 7 Minuten), die andere übernimmt der Lauf aus dem Ausgabeordner. Danach `gewand.js` nach `data/` kopieren.
+`--art frau` oder `--art mann` baut nur eine Hälfte (4 bis 7 Minuten), die andere übernimmt der Lauf aus dem Ausgabeordner. Danach `gewand.js` nach `data/` und die vier `gewand_*.bin` nach `assets/modelle/` kopieren.
 
 | Datei | Aufgabe |
 | --- | --- |

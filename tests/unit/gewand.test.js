@@ -1,5 +1,5 @@
 'use strict';
-// Kleidung aus data/gewand.js: Netze sind vollständig, hängen am richtigen Gelenk und zeigen nach außen.
+// Kleidung aus data/gewand.js und assets/modelle/gewand_*.bin: Netze sind vollständig, hängen am richtigen Gelenk und zeigen nach außen.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -7,13 +7,22 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const GEWAND = vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../data/gewand.js'), 'utf8') + ';GEWAND');
-const lies = (text, Art) => { const b = Buffer.from(text, 'base64'); return new Art(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
-const netz = ([p, n, j, w, ao, f]) => ({ p: lies(p, Int16Array), n: lies(n, Int8Array), j: lies(j, Uint8Array), w: lies(w, Uint8Array), ao: lies(ao, Uint8Array), f: lies(f, Uint16Array) });
+const ARTEN = { p: Int16Array, n: Int8Array, j: Uint8Array, w: Uint8Array, ao: Uint8Array, f: Uint16Array };
+const lies = (b, Art) => new Art(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+const grob = (art, teil) => Object.fromEntries(Object.entries(ARTEN).map(([k, Art], i) => [k, lies(Buffer.from(GEWAND[art].teile[teil][i], 'base64'), Art)]));
+// Aufbau der Dateien: siehe holeFeineNetze() in src/gewand.js.
+function feine(art, fassung) {
+  const roh = fs.readFileSync(path.join(__dirname, '../../assets/modelle/gewand_' + art + '_' + fassung + '.bin')), teile = Object.keys(GEWAND[art].teile), aus = {};
+  let ab = teile.length * 24;
+  teile.forEach((teil, t) => { aus[teil] = Object.fromEntries(Object.entries(ARTEN).map(([k, Art], i) => { const laenge = roh.readUInt32LE((t * 6 + i) * 4), liste = lies(roh.subarray(ab, ab + laenge), Art); ab += laenge + 3 & ~3; return [k, liste]; })); });
+  assert.equal(ab, roh.length, art + ' ' + fassung + ': Länge der Datei');
+  return aus;
+}
+const NAH = Object.fromEntries(Object.keys(GEWAND).map(art => [art, feine(art, 'nah')])), HANDY = Object.fromEntries(Object.keys(GEWAND).map(art => [art, feine(art, 'handy')]));
 
 test('jedes Teil hat drei Stufen mit vollständigen Netzen', () => {
-  for (const [art, { teile, names }] of Object.entries(GEWAND)) for (const [teil, stufen] of Object.entries(teile)) {
-    assert.equal(stufen.length, 3, art + ' ' + teil);
-    const [nah, fern, handy] = stufen.map(netz);
+  for (const [art, { teile, names }] of Object.entries(GEWAND)) for (const teil of Object.keys(teile)) {
+    const nah = NAH[art][teil], handy = HANDY[art][teil], fern = grob(art, teil);
     assert.ok(fern.f.length < nah.f.length / 2, teil + ': fern ist leichter');
     assert.ok(handy.f.length < nah.f.length * .6, teil + ': das Handy bekommt ein leichteres Netz');
     for (const k of [nah, fern, handy]) {
@@ -28,7 +37,7 @@ test('jedes Teil hat drei Stufen mit vollständigen Netzen', () => {
 test('Bündchen folgen dem Arm und zeigen nach außen, nicht dem Rock', () => {
   // Einmal hingen sie mit den Gewichten des Rocks an der Hüfte und flogen beim Winken davon, einmal waren sie nach innen gewendet und schwarz.
   for (const [art, teil] of [['frau', 'aermel'], ['frau', 'hemd'], ['mann', 'kittel'], ['mann', 'wams']]) {
-    const { teile, names, pos } = GEWAND[art], k = netz(teile[teil][0]), hand = pos[names.indexOf('LeftHand')];
+    const { names, pos } = GEWAND[art], k = NAH[art][teil], hand = pos[names.indexOf('LeftHand')];
     let punkte = 0, hell = 0;
     for (let i = 0; i < k.ao.length; i++) {
       const [x, y, z] = [0, 1, 2].map(q => k.p[i * 3 + q] / 12000);
@@ -41,7 +50,7 @@ test('Bündchen folgen dem Arm und zeigen nach außen, nicht dem Rock', () => {
 });
 
 test('der Rock trägt oben an der Hüfte und unten an den Waden', () => {
-  const { teile, names, taille } = GEWAND.frau, k = netz(teile.rock[0]);
+  const { names, taille } = GEWAND.frau, k = NAH.frau.rock;
   for (let i = 0; i < k.ao.length; i++) {
     const y = k.p[i * 3 + 1] / 12000, gelenk = names[k.j[i * 4]];
     if (y > taille) assert.equal(gelenk, 'Hips');

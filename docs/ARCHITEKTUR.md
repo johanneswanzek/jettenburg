@@ -20,6 +20,16 @@ Was ein Modul tut und welche Namen andere daraus benutzen, steht in seiner zweit
 awk 'FNR==2 {print FILENAME ": " $0}' src/*.js
 ```
 
+## Laden vor und nach dem Startknopf
+
+Vor dem Startknopf lädt nur, was das erste Bild braucht: Code, Skripte aus `data/`, der Himmel und von jeder Karte die kleine Fassung aus `assets/klein/` (höchstens 256 Punkte). Danach holt `src/nachladen.js` den Rest, das Nächste zuerst: volle Karten, feine Kleidung, die langen Tonspuren. Das Dorf steht dadurch überall sofort, ein Kartensprung muss auf nichts warten. Scheitert ein Abruf, folgt ein neuer Versuch nach 2, 4, 8 und bis zu 60 Sekunden, solange bleibt die grobe Fassung.
+
+- **Neue Karte.** Nach `assets/textures/` legen, `node tools/kleine-karten.js` aufrufen, mit `tex()` benutzen. Mehr ist nicht zu tun. Der erste Aufruf holt den Umwandler von npm (rund eine Minute), danach dauert eine Karte 2 bis 20 Sekunden.
+- **Neues Gesicht.** Haut zerfällt in der starken Kompression in farbige Blöcke. Karten, die `FEIN` in `tools/kleine-karten.js` nennt (`kopf_*_farbe` und `_normal`), bekommen das feinere UASTC. Kleidung hat keine eigenen Karten, ihre Farben und Gewebe rechnet der Shader in `src/gewand.js`.
+- **Volle Karten sind komprimiert.** `src/ktx.js` lädt sie als KTX2 aus `assets/ktx/` und lässt sie im Grafikspeicher gepackt: BC7 am Rechner, ETC2 am Handy. Das WebP in `assets/textures/` bleibt die Quelle, dazu der Ersatz für Grafikkarten ohne beides und für die Einzeldatei. Eine komprimierte Karte lässt sich nachträglich nicht spiegeln oder verkleinern, und `t.image` enthält keine Bildpunkte. `flipY=false` geht bei Karten aus `tex()` nicht. Belegten Speicher zeigt `jettenburg.kartenspeicher()`.
+- **Neues Netz.** Große Netze nicht nach `data/`, sondern als Datei nach `assets/modelle/`. Ein leeres oder grobes Netz sofort aufstellen, dann `spaeter(()=>abstand,async()=>{const roh=await holeDaten(file('name.bin'));return()=>{/* einsetzen */}})`. Vorbild ist `holeFeineNetze()` in `src/gewand.js`, benutzt in `src/schritte.js`. Die Folge von `rand()` darf nicht davon abhängen, wann etwas ankommt.
+- **Tests und Bilder** warten von selbst, bis alles da ist (`jettenburg.nachladen().offen`). `oeffneSpiel({nurStart:true})` wartet nur auf den Startknopf.
+
 ## Daten in `data/`
 
 Die [Werkstatt](../werkstatt/README.md) beschreibt für jede Datei den Erzeuger. Allein aus dem Repo entstehen `dorf.js`, `kataster.js` und `hand.js`, die übrigen brauchen Downloads oder Blender. Der Offline-Export folgt `index.html` und den Importen. **Nie vollständig lesen**: einzelne Dateien sind mehrere Megabyte groß. Für einen Blick genügt `head -c 600 data/dorf.js`. Der Nachbau lässt sich über Git-Objektkennungen vergleichen.
@@ -31,7 +41,7 @@ Die [Werkstatt](../werkstatt/README.md) beschreibt für jede Datei den Erzeuger.
 | `formen.js` | `MODELS` | Gegenstände und Laub von Poly Haven |
 | `pflanzen.js` | `PFLANZEN` | Wiesen- und Beetpflanzen von Poly Haven, je Art mehrere Formen, die letzte ist die leichte fürs Handy |
 | `werkstuecke.js` | `WERKSTUECKE` | Werkstücke aus Blender mit eigenen PBR-Karten `werk_<key>_farbe`, `_normal` und `_orm` ([Bauanleitung](../werkstatt/blender/README.md)) |
-| `gewand.js` | `GEWAND` | Kleidungsteile je Mann und Frau, Hände, gemeinsames Skelett, Bewegungsdaten |
+| `gewand.js` | `GEWAND` | Kleidungsteile je Mann und Frau und Hände für die Ferne, gemeinsames Skelett, Bewegungsdaten. Die feinen Netze liegen in `assets/modelle/gewand_*.bin`, je eines für Rechner und Handy |
 | `koepfe.js` · `hand.js` | `MH` · `HAND` | 13 Köpfe mit gemeinsamem Netz und acht Mimikwegen (`werkstatt/figuren`), Handgeometrie nach MakeHuman. `mimik.js` baut daraus Gesichter und Augen, `haare.js` Frisuren, Brauen und Bärte, `lautform.js` die Lippen zum Text. Ein neues Gesicht: `form.py`, `haut.py`, dann `KOPFFOLGE`, `IRIS` und `FRISUREN` |
 
 ## Regeln des Codes

@@ -37,6 +37,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 |---|---|---|
 | Struktur | `tests/static/struktur.test.js` | Erlaubte Dateien im Wurzelverzeichnis, Dateitypen je Ordner, Ladereihenfolge, Syntax aller Skripte, Funktionsnamen nur einmal vergeben, Größenbudget, Pflichtdokumente, tote Verweise in der Doku, Paketvorlage, Modelle der Subagenten, WIP-Grenze in der Doku, Status-Issues und Prompts je KI und Rolle |
 | Werkstücke | `tests/static/werkstuecke.test.js` | Geometrie aus `data/werkstuecke.js`, drei Karten je Teil, wirkliche Höhe, ein Modellskript je Schlüssel |
+| Stimmen | `tests/static/stimmen.test.js` | Jede Person hat eine eigene Stimme, jede Zeile eine Aufnahme mit ihrem heutigen Text. Lautheit höchstens 2 LU auseinander, Dauer passt |
 | Klang | `tests/static/klang.test.js`, `tests/unit/klangplan.test.js` | Jede Tondatei steht im Klangplan und hat eine Herkunft, jeder Klang seine Datei. Ortswahl, Überblendung, Stille und Hysterese der Musik |
 | Daten | `tests/static/daten.test.js` | Jede Dialogzeile hat Sprecher, Dauer und Tondatei. Zwiegespräche, Bewohner, Kataster, Lizenzdateien, Herkunft jeder Textur in `Quellen.txt` |
 | Nachbau | `tests/unit/nachbau.test.js` | `werkstatt/dorf.py` erzeugt `data/dorf.js` und `data/kataster.js` Byte für Byte neu. Braucht Python ab 3.10, ohne Python lokal übersprungen, im CI Pflicht |
@@ -51,10 +52,12 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Tuch am Brotstand | `tests/e2e/markttuch.test.js` | Der Saum weht, die Bindungen halten, reduzierte Bewegung und Pause beruhigen ihn |
 | Importe | `tests/unit/importe.test.js` | `tools/importe.js` zieht fehlende Importe nach und meldet Tippfehler, Überflüssiges und Zuweisungen an fremde Namen |
 | Shader | `tests/e2e/shader.test.js` | Jeder Eingriff in einen Shader von three.js trifft, alle Shader übersetzen, in voller und sparsamer Fassung |
+| Komprimierte Karten | `tests/unit/ktx.test.js`, `tests/e2e/ktx.test.js`, `tests/static/kleine-karten.test.js` | Wahl des Formats, Grenze für den Grafikspeicher, Ersatz durch WebP, jede Karte liegt aktuell und mit allen Stufen vor |
+| Nachladen | `tests/unit/nachladen.test.js`, `tests/e2e/nachladen.test.js`, `tests/static/kleine-karten.test.js` | Reihenfolge nach Entfernung, neuer Versuch nach Netzausfall, jede Karte hat eine aktuelle kleine Fassung |
 | Menge vor dem Start | `tests/e2e/ladebudget.test.js` | Harte Grenze für alle Dateien, die bis zum Startknopf laden, in voller und sparsamer Fassung |
 | Erreichbarkeit | `tests/e2e/erreichbar.test.js` | Jedes Ziel und jede Figur ist zu Fuß erreichbar, niemand steht in einem Hindernis |
 | Zeigersperre | `tests/e2e/zeigersperre.test.js` | Mit echter Zeigersperre: Ihr Verlust pausiert, „Weitergehen“ sperrt neu, selbst pausieren gibt sie frei |
-| Stimmen hinter Wänden | `tests/e2e/stimme.test.js` | Fremdes Zwiegespräch klingt hinter der Kirchenecke leise und dumpf, eigenes Gespräch bleibt klar |
+| Stimmen hinter Wänden | `tests/e2e/stimme.test.js` | Fremdes Zwiegespräch klingt hinter der Kirchenecke leise und dumpf, eigenes Gespräch bleibt klar. Eine fehlende oder kaputte Aufnahme hält kein Gespräch auf |
 | Musik und Klang im Spiel | `tests/e2e/musik.test.js` | Rundgang durch alle Orte, Wechsel ohne Loch, höchstens zwei Stücke zugleich, Handlungsklänge |
 | Volle und sparsame Fassung | `tests/e2e/fassung.test.js` | Mit acht gemeldeten Kernen baut das Spiel die volle Fassung, mit vier die sparsame. `kerne` und `vorab` wirken zusammen. Was ein Teil des Dorfs je Fassung zeigt, prüft seine Datei in `tests/e2e/fassung/` |
 | Nahbild im Gespräch | `tests/e2e/nahbild.test.js`, `tests/e2e/nahbild-ersatz.test.js` | Hintergrundunschärfe: Schnitt, Ausklang, Abbruch, reduzierte Bewegung. Ohne Wirkung im freien Gang, im Ersatz mit 48° und in der sparsamen Fassung |

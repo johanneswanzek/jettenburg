@@ -1,8 +1,9 @@
 'use strict';
 // Kleidung um 1520 aus Einzelteilen: stellt je Person eine Tracht zusammen, dazu Stoffe und Farben. Wichtige Namen: trachtFuer, trachtnetz, trachtstoff.
-// Die Teile kommen aus data/gewand.js (werkstatt/gewand): in Blender als Stoff gefallen, auf einem gemeinsamen Skelett je Mann und Frau.
-import {T,cos,sin,small} from './welt.js';
-import {decode} from './details.js';
+// Die Teile kommen aus der Werkstatt (werkstatt/gewand): in Blender als Stoff gefallen, auf einem gemeinsamen Skelett je Mann und Frau.
+// data/gewand.js enthält die groben Netze für die Ferne. Die feinen folgen nach dem Startknopf aus assets/modelle/gewand_*.bin.
+import {T,cos,file,sin,small} from './welt.js';
+import {decode,holeDaten} from './details.js';
 import {hide,wool} from './leben.js';
 import {hautlichtTeil} from './figurstoff.js';
 import {SAUM_GRENZE} from './saum.js';
@@ -40,16 +41,25 @@ function trachtFuer(o,id,man,extra){
   farben:{wams:waehle(grob,a*3),kittel:waehle(grob,a*3+2),beine:waehle(hose,a*2+1),gugel:waehle(grob,a*7+1),haende}}
 }
 const KOPF=17,HAUPT=24,OBERARM=[13,21],KRAGEN=.165;
-// Stufen in data/gewand.js: 0 nah, 1 fern, 2 nah auf dem Handy.
-const NAHNETZ=small?2:0;
+// Ein Teil besteht aus Punkten, Normalen, Knochen, Gewichten, Verdeckung und Dreiecken.
+const NETZARTEN=[Int16Array,Int8Array,Uint8Array,Uint8Array,Uint8Array,Uint16Array],FEIN=0,FERN=1;
 const teilnetze=new Map(),trachtnetze=new Map();
 function teilnetz(art,teil,stufe){
  const wort=art+teil+stufe;
  if(!teilnetze.has(wort)){
-  const [p,n,j,w,ao,f]=GEWAND[art].teile[teil][stufe];
-  teilnetze.set(wort,{p:decode(p,Int16Array),n:decode(n,Int8Array),j:decode(j,Uint8Array),w:decode(w,Uint8Array),ao:decode(ao,Uint8Array),f:decode(f,Uint16Array)})
+  const [p,n,j,w,ao,f]=GEWAND[art].teile[teil].map((s,k)=>decode(s,NETZARTEN[k]));
+  teilnetze.set(wort,{p,n,j,w,ao,f})
  }
  return teilnetze.get(wort)
+}
+// Holt die feinen Netze, am Handy eine leichtere Fassung. Aufbau der Datei: je Teil sechs Längen in Byte, dann alle Netze, jede Liste auf vier Byte aufgefüllt.
+async function holeFeineNetze(art){
+ const roh=await holeDaten(file('gewand_'+art+(small?'_handy':'_nah')+'.bin')),teile=Object.keys(GEWAND[art].teile),laengen=new Uint32Array(roh,0,teile.length*6);
+ let ab=laengen.byteLength;
+ teile.forEach((teil,t)=>{
+  const [p,n,j,w,ao,f]=NETZARTEN.map((Art,k)=>{const laenge=laengen[t*6+k],liste=new Art(roh,ab,laenge/Art.BYTES_PER_ELEMENT);ab+=laenge+3&~3;return liste});
+  teilnetze.set(art+teil+FEIN,{p,n,j,w,ao,f})
+ })
 }
 // Ein Netz für alle genannten Teile. Gleiche Trachten teilen es sich, die Farben stehen im Material.
 function trachtnetz(art,teile,stufe){
@@ -154,4 +164,4 @@ function trachtstoff(art,teile,farben,haut){
  };
  return m
 }
-export {FACH,NAHNETZ,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff};
+export {FACH,FERN,FEIN,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff};
