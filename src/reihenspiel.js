@@ -227,6 +227,7 @@ function schaf(parent,gross=1,ohr=0xb79c7c,fell=wolle){
 // Hindernisse, die sperreReihenOrte nach dem Boden einträgt, damit Gras und Zufallsfolge des Dorfs gleich bleiben.
 const festes=[];
 // Utz' Tiere: [x, z, Blick]. Die ersten drei hinken und stehen da, wo reihen.js die Klauen waschen lässt.
+let verirrt=null;
 const herde=[[-88,71.4,.7],[-84.6,74,2.4],[-89.4,80,-.6],[-86,68.6,1.5],[-82.4,70.8,-1.9],[-84.8,78.4,3.9],[-93.4,73.2,.1]].map(([x,z,a],k)=>{
  const root=new T.Group(),o=schaf(root,.93+.05*(k%3));root.position.set(x,H(x,z),z);root.rotation.y=a;scene.add(root);
  festes.push({x,z,r:.26,t:.5,s:sin(a),c:cos(a),a,niedrig:true});
@@ -253,6 +254,7 @@ function belebeHerde(){
  // Aus der Ferne ist ein Tier nur wenige Bildpunkte groß und kostet sonst Zeichenlast samt Schatten.
  const fern=dist(player.x+87,player.z-74),da=fern<95;
  for(const {tier} of [...herde,heimlamm])tier.visible=da;
+ verirrt.visible=dist(player.x-77,player.z-25.5)<95;
  if(fern>70)return;
  const heil=reihenlauf.auftraege.klauen?.weg.includes('zurueck');
  for(const {kopf,k} of [...herde,heimlamm]){
@@ -332,7 +334,7 @@ const REQUISITEN={
   festes.push({x:site.root.position.x,z:site.root.position.z,r:.95,t:.08,s:sin(a),c:cos(a),a,niedrig:true})
  },
  lamm(site){
-  const g=site.prop=new T.Group(),{kopf,strick}=lammTier(g);site.root.add(g);g.rotation.y=2.2;kopf.rotation.x=.1;strick.visible=false
+  const g=site.prop=new T.Group(),{tier,kopf,strick}=lammTier(g);verirrt=tier;site.root.add(g);g.rotation.y=2.2;kopf.rotation.x=.1;strick.visible=false
  },
  balkenGlatt:site=>balken(site,'glatt'),
  balkenZeichen:site=>balken(site,'zeichen'),

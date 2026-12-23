@@ -32,7 +32,7 @@ test('erst der Stein, dann die Klauen: verschwiegener Riemen, weiße Blüten und
   assert.equal((await reihen()).lamm, 'riemen', 'das Lamm behält den Riemen');
   await spiel.fuehreGespraech(CASPAR);
   await spiel.fuehreGespraech(JAKOB);
-  await spiel.fuehreGespraech(VEIT);
+  enthaelt(await spiel.fuehreGespraech(VEIT), 'dran hängen geblieben');
   await spiel.tueAmOrt('stein', 4);
   enthaelt(await spiel.fuehreGespraech(CASPAR, 0), 'er zahlt den Umtrunk');
   await spiel.fuehreGespraech(UTZ);

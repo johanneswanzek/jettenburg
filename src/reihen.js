@@ -298,12 +298,12 @@ const NEBEN={
  stein:{titel:'Der versetzte Stein',lohn:'Fünf Heller',wenn:{fertig:['lamm']},stufen:{
   angebot:{aufgabe:'Sprich mit Schultheiß Caspar am Rathaus',nach:'zeugen',ziele:[{person:10,rede:['stein-1','stein-2','stein-3']}]},
   zeugen:{aufgabe:'Finde drei Hinweise zum Grenzstein',hinweis:'Sieh dir den Stein am Hollbach an und hör dich um',brauche:3,nach:'aussage',ziele:[
-   {person:9,rede:['stein-utz']},{person:4,rede:['stein-veit','stein-veit-2'],setzt:['wagen-bekannt']},{person:1,rede:['stein-jakob']},
-   {ort:'Grenze am Hollbach',aktion:'Grenzstein ansehen',x:-80,z:85.5,hoehe:1.3,klang:'Stein',setzt:['wagen-bekannt'],fund:'Er steht schief, die Erde ringsum ist aufgeworfen. Unten klebt alte Wagenschmiere.'},
+   {person:9,rede:['stein-utz']},{person:4,rede:['stein-veit','stein-veit-2'],setzt:['veit-gestanden']},{person:1,rede:['stein-jakob']},
+   {ort:'Grenze am Hollbach',aktion:'Grenzstein ansehen',x:-80,z:85.5,hoehe:1.3,klang:'Stein',fund:'Er steht schief, die Erde ringsum ist aufgeworfen. Unten klebt alte Wagenschmiere.'},
    {ort:'Grenze am Hollbach',aktion:'Loch im Gras ansehen',x:-83.4,z:83.6,hoehe:1,ding:'scherben',fund:'Drei Ziegelscherben liegen darin. Hier stand er früher.'}]},
   aussage:{aufgabe:'Sag Schultheiß Caspar, wer es war',hinweis:'Dein Wort entscheidet',nach:'graben',ziele:[
    {person:10,rede:['stein-aussage'],wahl:[
-    {text:'Veits Wagen. Gewollt hat er es nicht.',rede:['stein-urteil-veit'],setzt:['schuld-veit'],wenn:{schalter:['wagen-bekannt']}},
+    {text:'Veits Wagen. Gewollt hat er es nicht.',rede:['stein-urteil-veit'],setzt:['schuld-veit'],wenn:{schalter:['veit-gestanden']}},
     {text:'Der Schäfer war es.',rede:['stein-urteil-utz'],setzt:['schuld-utz']},
     {text:'Das weiß keiner. Setzt ihn zurück.',rede:['stein-urteil-keiner'],setzt:['schuld-keiner']}]}]},
   graben:{aufgabe:'Grab den Grenzstein am Hollbach aus',hinweis:'Er steht drei Schritt zu weit',nach:'setzen',ziele:[

@@ -61,7 +61,7 @@ Schäfer Utz weidet am Hollbach, und das Dorf traut ihm nicht. Den alten Glocken
 |---|---|---|---|
 | Das verlorene Lamm | Utz Schäfer | Zwei von drei Spuren, den Riemen zurückbringen oder verschweigen | Konrad bekommt seinen Riemen wieder und das Lamm trägt einen Strick, oder es behält den Riemen. Danach steht es bei der Herde |
 | Kranke Klauen | Utz Schäfer | Weiße oder gelbe Blüten, bei falschen Blüten noch einmal suchen oder den scharfen Sud nehmen | Die Schafe heben wieder den Kopf. Utz dankt oder brummt |
-| Der versetzte Stein | Schultheiß Caspar Rilling | Drei von fünf Hinweisen, dann Veit belasten, den Schäfer oder niemanden | Der Stein steht wieder auf seinen Scherben. Veit zahlt den Umtrunk oder schläft schlecht, Utz ist verbittert, oder das Dorf schimpft. Wer weder den Stein angesehen noch Veit gefragt hat, kann den Wagen nicht nennen |
+| Der versetzte Stein | Schultheiß Caspar Rilling | Drei von fünf Hinweisen, dann Veit belasten, den Schäfer oder niemanden | Der Stein steht wieder auf seinen Scherben. Veit zahlt den Umtrunk oder schläft schlecht, Utz ist verbittert, oder das Dorf schimpft. Wer Veit nicht gefragt hat, kann seinen Wagen nicht nennen |
 
 Nach dem Lamm laufen die beiden anderen nebeneinander.
 

@@ -2,7 +2,7 @@
 // Der Ablauf der Questreihen ohne Browser: gleichzeitige Aufträge, Wahl, Verfolgen, Gespräche und der gespeicherte Lauf.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { neuerLauf, stufeVon, angebote, laufende, zieleVon, aufgabeVon, gespraechFuer, geplauder, erledige, liesLauf } = require('../../src/reihenlauf.js');
+const { neuerLauf, stufeVon, angebote, laufende, zieleVon, aufgabeVon, gespraechFuer, geplauder, erledige, liesLauf, antwortenVon } = require('../../src/reihenlauf.js');
 
 const [AGNES, JAKOB, WIRTIN, VELTIN] = [0, 1, 6, 7];
 const rede = (lauf, person, antwort = null) => { const g = gespraechFuer(lauf, person); return { ...erledige(lauf, g.id, g.k, antwort), zeilen: g.zeilen }; };
@@ -55,6 +55,17 @@ test('die Antwort bei Veltin entscheidet, ob er später seinen Stein verleiht', 
     rede(lauf, WIRTIN);
     assert.deepEqual(gespraechFuer(lauf, VELTIN).zeilen, [zeile]);
   }
+});
+
+test('Veits Wagen steht erst zur Wahl, wenn Veit davon erzählt hat, die Nummern der Antworten bleiben', () => {
+  const lauf = liesLauf({ auftraege: { lamm: { weg: ['angebot', 'fertig'] }, stein: { weg: ['angebot', 'zeugen'], erledigt: [] } }, schalter: [], dinge: {}, verfolgt: null });
+  const ohne = structuredClone(lauf), nummern = l => antwortenVon(l, zieleVon(l, 'stein')[0].ziel).map(w => w.nr);
+  for (const k of [2, 3, 4]) erledige(ohne, 'stein', k);
+  assert.deepEqual(nummern(ohne), [1, 2]);
+  erledige(ohne, 'stein', 0, 1);
+  assert.deepEqual(ohne.schalter, ['schuld-utz']);
+  for (const k of [1, 3, 4]) erledige(lauf, 'stein', k);
+  assert.deepEqual(nummern(lauf), [0, 1, 2]);
 });
 
 test('der verfolgte Auftrag geht im Gespräch vor', () => {

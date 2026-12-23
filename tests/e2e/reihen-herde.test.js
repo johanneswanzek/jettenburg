@@ -4,7 +4,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { oeffneSpiel } = require('./harness.js');
 
-const [AGNES, KONRAD, ELSBETH, VEIT, UTZ, CASPAR] = [0, 2, 3, 4, 9, 10];
+const [AGNES, JAKOB, KONRAD, ELSBETH, VEIT, UTZ, CASPAR] = [0, 1, 2, 3, 4, 9, 10];
 let spiel;
 before(async () => { spiel = await oeffneSpiel({ breite: 320, hoehe: 180 }); });
 after(async () => { await spiel?.schliessen(); });
@@ -52,8 +52,10 @@ test('Klauen und Stein laufen zugleich, gelbe Blüten und die Aussage gegen den 
   await spiel.tueAmOrt('stein', 3);
   await spiel.tueAmOrt('stein', 4);
   enthaelt(await spiel.fuehreGespraech(ELSBETH, 1), 'Auf deine Verantwortung');
-  enthaelt(await spiel.fuehreGespraech(VEIT), 'dran hängen geblieben');
-  enthaelt(await spiel.fuehreGespraech(CASPAR, 1), 'drei Gulden');
+  await spiel.fuehreGespraech(JAKOB);
+  // Veit ist nicht gefragt: Seine Antwort fehlt, die erste belastet den Schäfer.
+  enthaelt(await spiel.fuehreGespraech(CASPAR, 0), 'drei Gulden');
+  assert.ok((await reihen()).lauf.schalter.includes('schuld-utz'));
   assert.equal(await aufgabe('stein'), 'Grab den Grenzstein am Hollbach aus');
   const stein = stufe => sichtbar('stein', stufe);
   assert.deepEqual([await stein('graben'), await stein('setzen')], [true, false]);
