@@ -453,7 +453,7 @@ function play(){
 }
 function clearInput(){vel.set(0,0);loseSteuerkreis();gamepad.gehen={x:0,y:0};vorgemerkt=null;for(let k in keys)keys[k]=false}
 function pause(){
- if(!playing)return;photograph(false);playing=false;clearInput();brichHandlungAb();suppressLock=true;
+ if(!playing)return;photograph(false);playing=false;clearInput();brichHandlungAb();if(haende){haende.gesenkt=+!!sitz;bewegeHaende(0)}suppressLock=true;
  if(document.pointerLockElement)document.exitPointerLock();
  for(let tr of Object.values(tracks))tr.pause();context?.suspend();
  $('hud').hidden=true;$('menu').hidden=false;$('label').textContent='Weitergehen';$('fresh').hidden=false;zeigeKapitel();
