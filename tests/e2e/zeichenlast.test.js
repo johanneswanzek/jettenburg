@@ -36,6 +36,15 @@ test('sparsam: Anzeige nur mit ?messung=1, Ansichten im Budget, Schatten in jede
   await page.tap('#messung button');
   await page.waitForFunction(async () => /^Bilder\/s .+ · Bild 844 × 390 · DPR 1$/.test(await navigator.clipboard.readText()));
 
+  // Lehnt die Zwischenablage ab, bleibt der Text zum Kopieren von Hand markiert, auch über das nächste Schreiben hinaus.
+  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('gesperrt')); });
+  await page.tap('#messung button');
+  await page.waitForFunction(() => getSelection().toString().includes('Bilder/s'));
+  await spiel.spule(1);
+  await bilder(spiel, 4);
+  assert.match(await page.evaluate(() => getSelection().toString()), /Bilder\/s[^]*DPR 1/);
+  await page.evaluate(() => getSelection().removeAllRanges());
+
   for (const name of ['kirche', 'dorfbrunnen-nah', 'ochsen']) {
     const a = ansichten.find(e => e.name === name);
     await stelle(spiel, a);

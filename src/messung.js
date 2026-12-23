@@ -14,8 +14,10 @@ const messZeiten=[];
 
 function messAnlegen(){
  const kasten=document.createElement('div');kasten.id='messung';
- kasten.style.cssText='position:fixed;left:env(safe-area-inset-left);top:env(safe-area-inset-top);z-index:50;background:rgba(0,0,0,.6);color:#fff;font:12px/1.4 monospace;padding:6px 8px;white-space:pre;user-select:text;-webkit-user-select:text';
+ kasten.style.cssText='position:fixed;left:env(safe-area-inset-left);top:env(safe-area-inset-top);z-index:50;background:rgba(0,0,0,.6);color:#fff;font:12px/1.4 monospace;padding:6px 8px;white-space:pre';
  const text=document.createElement('div'),knopf=document.createElement('button');
+ // Am Textfeld selbst: spiel.css setzt user-select:none für jedes Element.
+ text.style.cssText='user-select:text;-webkit-user-select:text';
  knopf.textContent='Kopieren';knopf.addEventListener('pointerdown',e=>e.stopPropagation());
  knopf.onclick=()=>{
   const markiere=()=>getSelection().selectAllChildren(text);
@@ -34,6 +36,8 @@ function zeigeMessung(dt){
  while(messSumme>10)messSumme-=messZeiten.shift();
  messDreiecke=Math.max(messDreiecke,renderer.info.render.triangles);messAufrufe=Math.max(messAufrufe,renderer.info.render.calls);
  messSeit+=dt;if(messSeit<1&&messFeld.textContent)return;
+ // Eine Markierung im Feld bleibt stehen, sonst ließe sich der Text nicht von Hand kopieren.
+ const auswahl=getSelection();if(!auswahl.isCollapsed&&messFeld.contains(auswahl.anchorNode))return;
  const w=messwerte(messZeiten),zahl=(x,stellen=0)=>x.toLocaleString('de-DE',{minimumFractionDigits:stellen,maximumFractionDigits:stellen});
  messFeld.textContent=[
   `Bilder/s ${zahl(w.mittel)} · schlecht ${zahl(w.schlecht)}`,
