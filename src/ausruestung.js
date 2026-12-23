@@ -1,6 +1,16 @@
 'use strict';
 // Ausrüstung in der Welt: Netze aus AUSRUESTUNG, die eigenen Hände mit Waffe, Stab und Laterne, die Hutkrempe im Blick, Fundstücke im Dorf. Wichtige Namen: ausruestungsNetz, zeigeAusruestung, haende, fundstellen, fundAnbieten.
 // Netze und Bildliste aus data/ausruestung.json. Sie laden mit ihren Karten erst nach dem Betreten, damit der Startknopf nicht auf sie wartet.
+import {$,C,H,T,V,bark,block,cam,clamp,cos,cyl,dist,draw,file,loader,pi,renderer,scene,sin,small,sun,up,wood} from './welt.js';
+import {framebuffer,nachbearbeitet} from './licht.js';
+import {hebeAuf,maleTasche,tasche} from './inventar.js';
+import {koerper,obj} from './details.js';
+import {hautlicht} from './figurstoff.js';
+import {fingers} from './griffe.js';
+import {wool,woolN} from './leben.js';
+import {cleanView,direct,player,sanft,sitz,stepClock,t,vel} from './spiel.js';
+import {DINGE,FUNDORTE,dingName,wirkung} from './gegenstaende.js';
+import {film,still} from './regie.js';
 let AUSRUESTUNG=null,ausruestungLaedt=null;
 // Übersetzt die Shader für das Ziel, in das paint() zeichnet. Mit Nachbearbeitung ist das framebuffer, und dafür braucht es andere Fassungen.
 function uebersetze(ding){
@@ -184,3 +194,4 @@ function fundAnbieten(){
  }
  return beste
 }
+export {AUSRUESTUNG,UNTERLAGE,bewegeHaende,fundAnbieten,fundNetze,fundstellen,haende,kerze,ladeAusruestung,zeigeAusruestung,zeigeFunde};

@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { alsSkript } = require('../../tools/module.js');
 
 // Führt begruenen() ohne Browser aus und sammelt die Wiesenpflanzen. `stamm` steht als Hindernis im Weg.
 function wiesenpflanzen(stamm) {
@@ -18,8 +19,8 @@ function wiesenpflanzen(stamm) {
   });
   vm.runInContext(`let seed=1;
     function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
-    const range=(a,b)=>a+rand()*(b-a),pick=l=>l[Math.floor(rand()*l.length)];`, welt);
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '../../src/gruen.js'), 'utf8') + ';begruenen()', welt);
+    const range=(a,b)=>a+rand()*(b-a),pick=l=>l[Math.floor(rand()*l.length)],setzeWelt={seed:w=>seed=w,region:w=>region=w};`, welt);
+  vm.runInContext(alsSkript(fs.readFileSync(path.join(__dirname, '../../src/gruen.js'), 'utf8')) + ';begruenen()', welt);
   return orte;
 }
 

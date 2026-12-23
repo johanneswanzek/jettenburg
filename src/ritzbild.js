@@ -20,4 +20,4 @@ function ritzFund(seitlich,vorne,blick,gefunden){
  const weit=Math.hypot(seitlich,vorne),winkel=Math.atan2(Math.abs(seitlich),vorne)*180/Math.PI;
  return weit>=1.4&&weit<=3.6&&winkel>=36&&winkel<=56
 }
-if(typeof module==='object')module.exports={mausPfad,ritzFund};
+export {mausPfad,ritzFund};

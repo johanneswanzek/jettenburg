@@ -1,5 +1,10 @@
 'use strict';
 // Die Tasche im Spiel: Zustand, Geben und Nehmen für Aufträge, Aufheben, Anlegen, Essen, Fenster „Tasche“. Wichtige Namen: tasche, erhalte, gibAb, besitzt, hebeAuf, stufeErfuellt, stationErfuellt, oeffneTasche, setzeTasche.
+import {ARTEN,DINGE,FUNDORTE,PLAETZE,anzahl,dingName,gib,hat,legeAb,legeAn,liesTasche,neueTasche,nimm,tascheAusStufen,traegt,wendeStationAn,wendeStufeAn,wirkung} from './gegenstaende.js';
+import {AUSRUESTUNG,zeigeAusruestung,zeigeFunde} from './ausruestung.js';
+import {closeDialog,direct,effect,hint,openDialog,sichern,t} from './spiel.js';
+import {$,file,mobile} from './welt.js';
+import {STUFEN} from './auftragsdaten.js';
 let tasche=neueTasche(),gestaerktBis=-1,gewaehlt=null;
 // Was seit dem letzten Blick in die Tasche dazukam.
 const neuInTasche=new Set();
@@ -104,3 +109,4 @@ function isDing(id){
 function oeffneTasche(){if(direct)return;gewaehlt=null;maleTasche();openDialog('tasche')}
 $('beutel').onclick=oeffneTasche;
 $('tasche').oncancel=e=>{e.preventDefault();closeDialog($('tasche'))};
+export {erhalte,gibAb,hebeAuf,maleTasche,oeffneTasche,setzeTasche,stationErfuellt,stufeErfuellt,tasche,tempo};

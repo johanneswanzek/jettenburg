@@ -1,5 +1,5 @@
 'use strict';
-// Speicherform des Spielstands: packen, lesen, prüfen, migrieren. Dieselbe Datei läuft im Browser als klassisches Skript.
+// Speicherform des Spielstands: packen, lesen, prüfen, migrieren. Dasselbe Modul läuft im Browser.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { STAND_SCHLUESSEL, STAND_UMZUEGE, packeStand, migriereStand, leseStand } = require('../../src/spielstand.js');

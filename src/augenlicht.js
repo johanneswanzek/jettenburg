@@ -25,4 +25,4 @@ function augenReflex(blick, himmel, offen, distanz) {
   return { x, y, gewicht: stufe(.12, .65, offen) * (1 - stufe(1.6, 3, distanz)) * (1 - stufe(4.5, 6, Math.abs(x))) };
 }
 
-if (typeof module === 'object') module.exports = { himmelImAuge, augenReflex };
+export {augenReflex,himmelImAuge};

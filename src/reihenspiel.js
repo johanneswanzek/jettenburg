@@ -1,6 +1,18 @@
 'use strict';
 // Bringt die Questreihen ins Spiel: Gespräche mit mehreren Zeilen und Antworten, Orte mit Gegenständen, Verfolgen im Auftragsbuch, Veltins Stand. Wichtige Namen: reihenlauf, sprecher, gegenueber, sprichReihe, redeWeiter, reihenStation, reihenZiel, reihenBuch, setzeReihen, haendlerstand.
 // Die Regeln stehen in reihenlauf.js, die Inhalte in reihen.js. Ab dieser Stufe der alten Kette bieten die Leute Neues an: Der erste Laib führt durch das Dorf und bleibt ungestört.
+import './regie.js';
+import {angebote,aufgabeVon,erledige,geplauder,gespraechFuer,gilt,laufende,liesLauf,neuerLauf,redeVon,stufeVon,zieleVon} from './reihenlauf.js';
+import {joinTrim,piece,villagers} from './leben.js';
+import {gaeste} from './bewohner.js';
+import {GAESTE,NEBEN,REDE_NR,REIHEN} from './reihen.js';
+import {activeLine,cleanView,direct,hint,hush,ladeStimmenVor,line,photograph,player,schweig,setzeSpiel,sichern,sprich,stage,t,until} from './spiel.js';
+import {displayStage,film,fuelleBuch,startFilm,still} from './regie.js';
+import {$,H,T,V,bark,beam,beamCol,block,boards,box,cos,dist,draw,here,iron,metal,mobile,obstacles,pi,plain,pole,round,scene,sin,small,tex,wood} from './welt.js';
+import {gespraechsSchritt} from './auftragsdaten.js';
+import {chapter,finale,questGoal,questSite,zeigeRolle} from './auftrag.js';
+import {obj} from './details.js';
+import {stufeErfuellt} from './inventar.js';
 const REIHEN_AB=3;
 let reihenlauf=neuerLauf();
 const sprecher=i=>villagers[i]||gaeste[i-D.people.length];
@@ -79,7 +91,7 @@ function sprichReihe({i}){
  const r=reihenRede(i);if(!r)return false;
  if(r.id)beginneRede(i,r.zeilen,r.ziel.wahl,antwort=>schliesseAb(r.id,r.k,antwort));
  else{sprecher(i).plausch=(sprecher(i).plausch||0)+1;beginneRede(i,r.zeilen,null,()=>{})}
- nextTalk=until+5.1;
+ setzeSpiel.nextTalk(until+5.1);
  return true
 }
 // Rollen, die noch zu zeigen sind. Immer nur eine zur Zeit, nie über einem Gespräch.
@@ -95,7 +107,7 @@ function schliesseAb(id,k,antwort=null){
   folgeWeiter();
   rollen.push([titel+' · erfüllt',reihenlauf.verfolgt?aufgabeVon(reihenlauf,reihenlauf.verfolgt):stage===finale?'Hör dich weiter im Dorf um':questGoal(stage),'Erhalten · '+lohn,true]);
  }else if(stufe)rollen.push([angenommen?'Neuer Auftrag':titel,aufgabeVon(reihenlauf,id),stufen[stufe].hinweis||titel,false]);
- rolleAb=t+.49;nextTalk=t+5.1;
+ rolleAb=t+.49;setzeSpiel.nextTalk(t+5.1);
  sichern()
 }
 function reihenRolle(){if(rollen.length&&!direct&&!film&&t>=rolleAb&&displayStage===null&&!$('questScroll'))zeigeRolle(...rollen.shift())}
@@ -276,3 +288,4 @@ function haendlerstand(){
   obj('fass',1.3,-.018,.42,.72,.4);block(1.3,.42,.52,.52);obstacles.at(-1).niedrig=true
  })
 }
+export {REIHEN_AB,angebotOrte,brichRedeAb,folgeWeiter,gegenueber,haendlerstand,redeVor,redeWeiter,reihenBuch,reihenOrte,reihenPlaetze,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sprecher,sprichReihe,stimmdatei,waehle,waehleTaste,zeilenFuer};
