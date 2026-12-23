@@ -8,9 +8,11 @@ import {ashlar,clay,oak,painting,quarry,walnut,windowGarden} from './ort.js';
 import {flugpose,schwarmGroesse,turmNummer} from './schwalbenflug.js';
 import {TUCH,leinenhoehe,tuchanlage,tuchform} from './waeschetuch.js';
 import {ABSCHLUSS} from './auftragsdaten.js';
-import {errands,finale} from './auftrag.js';
+import {errands} from './auftrag.js';
 import {still} from './regie.js';
-import {direction,player,sceneTime,stage,target} from './spiel.js';
+import {amZiel,direction,player,sceneTime,stage,target} from './spiel.js';
+import {gaeste} from './bewohner.js';
+import {angebotOrte,reihenOrte} from './reihenspiel.js';
 let ganzeKarte=false;
 $('zoomPlan').onclick=()=>{ganzeKarte=!ganzeKarte;plot()};
 function plot(){
@@ -33,12 +35,13 @@ function plot(){
   if(Math.abs(x-cx)*k+g.measureText(s).width*k/2>361||Math.abs(z-cz)*k>268)continue;
   g.strokeStyle='#ead9ad';g.lineWidth=3.5/k;g.strokeText(s,x,z);g.fillText(s,x,z)
  }
- for(let v of villagers){
+ for(let v of [...villagers,...gaeste]){
   let x=v.root.position.x,z=v.root.position.z;
   if(large&&v!==target())continue;
-  g.fillStyle=v===target()&&stage!==finale?'#ae3217':'#665931';g.beginPath();g.arc(x,z,(v===target()&&stage!==finale?10:4)/k,0,tau);g.fill()
+  g.fillStyle=v===target()&&!amZiel()?'#ae3217':'#665931';g.beginPath();g.arc(x,z,(v===target()&&!amZiel()?10:4)/k,0,tau);g.fill()
  }
- for(const site of errands[stage]||[]){
+ for(const {x,z} of angebotOrte()){g.beginPath();g.arc(x,z,7/k,0,tau);g.fillStyle='#2f6a4a';g.fill();g.strokeStyle='#ffecac';g.lineWidth=2/k;g.stroke()}
+ for(const site of [...(errands[stage]||[]),...reihenOrte()]){
   if(site.done)continue;
   const {x,z}=site.root.position;
   g.beginPath();g.arc(x,z,(site===target()?10:5)/k,0,tau);
@@ -51,7 +54,7 @@ function plot(){
  g.fillRect(20,545,k*(large?100:25),3);g.fillRect(20,539,3,9);g.fillRect(20+k*(large?100:25),539,3,9);g.fillText(large?'100 m':'25 m',67,534);
  $('zoomPlan').textContent=large?'Umgebung zeigen':'Ganzes Dorf';
  for(const button of $('visits').children)button.classList.toggle('goalVisit',button.textContent===target().name);
- $('route').textContent=stage===finale?ABSCHLUSS+'. Erkunde das Dorf.':'Du bist der blaue Pfeil. Dein Ziel ist '+target().name+' · '+Math.round(direction().d)+' m.'
+ $('route').textContent=amZiel()?ABSCHLUSS+'. Erkunde das Dorf.':'Du bist der blaue Pfeil. Dein Ziel ist '+target().name+' · '+Math.round(direction().d)+' m.'
 }
 function waterAt(x,z){
  let closest=[-41,-21,dist(x+41,z+21)];

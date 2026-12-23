@@ -6,10 +6,16 @@ import {koerper} from './details.js';
 import {einzelbau} from './siedlung.js';
 import {AUFGABEN,KAPITEL,PERSONEN,STUFEN} from './auftragsdaten.js';
 import {setzeRegie,still} from './regie.js';
-import {bus,cleanView,context,direct,hint,openDialog,player,playing,setzeSpiel,sichern,silent,stage,t,target} from './spiel.js';
+import {amZiel,bus,cleanView,context,direct,hint,openDialog,player,playing,setzeSpiel,sichern,silent,stage,t,target} from './spiel.js';
+import {angebotOrte,folgeWeiter} from './reihenspiel.js';
 function questNotice(stage){
  if(!D.tasks[stage])return;
- const previous=stage===finale||chapter(stage)[0]===stage&&stage>0?chapter(stage-1):null,done=!!previous,hud=$('hud');
+ const previous=stage===finale||chapter(stage)[0]===stage&&stage>0?chapter(stage-1):null;
+ zeigeRolle(previous?previous[1]+' · erfüllt':stage?'Neues Ziel':'Neuer Auftrag',questGoal(stage),previous?'Erhalten · '+previous[2]:STUFEN[stage]?.hinweis||chapter(stage)[1],!!previous)
+}
+// Die Hinweisrolle: kleine Zeile, Ziel, darunter Lohn oder Hinweis. done siegelt grün und spielt den vollen Akkord.
+function zeigeRolle(kopf,ziel,zeile,done){
+ const hud=$('hud');
  $('questScroll')?.remove();
  const panel=document.createElement('aside');
  panel.id='questScroll';
@@ -27,10 +33,9 @@ function questNotice(stage){
    </g>
   </svg>
   <div><small></small><div class="questTitle"></div></div>`;
- panel.querySelector('small').textContent=done?previous[1]+' · erfüllt':stage?'Neues Ziel':'Neuer Auftrag';
- panel.querySelector('.questTitle').textContent=questGoal(stage);
- const reward=previous?'Erhalten · '+previous[2]:STUFEN[stage]?.hinweis||chapter(stage)[1];
- const note=document.createElement('div');note.className='reward';note.textContent=reward;
+ panel.querySelector('small').textContent=kopf;
+ panel.querySelector('.questTitle').textContent=ziel;
+ const note=document.createElement('div');note.className='reward';note.textContent=zeile;
  panel.lastElementChild.append(note);
  const glint=document.createElement('i');glint.className='glint';panel.append(glint);
  hud.append(panel);
@@ -108,7 +113,12 @@ const miniKarte=(()=>{
   path(g,[[0,-23],[15,17],[0,10],[-15,17]]);g.closePath();
   g.lineJoin='round';g.lineWidth=5;g.strokeStyle='#fff9dc';g.stroke();g.fillStyle='#134461';g.fill();
   g.restore();
-  if(stage===finale)return;
+  // Wer einen neuen Auftrag hat, steht als grüner Punkt auf der Karte.
+  for(const {x,z} of angebotOrte()){
+   const a=3*(x-player.x),b=3*(z-player.z),c=cos(player.yaw),s=sin(player.yaw);
+   if(a*a+b*b<16384){disc(g,a*c+b*s,b*c-a*s,8,'#fff2af');disc(g,a*c+b*s,b*c-a*s,5,'#2f6a4a')}
+  }
+  if(amZiel())return;
   const p=target().root.position,dx=3*(p.x-player.x),dz=3*(p.z-player.z),r=Math.hypot(dx,dz);
   g.save();g.rotate(Math.atan2(dx,-dz));
   if(r<27){
@@ -199,8 +209,8 @@ function interactSite(site){
  zeigeStation(site,stage);
  $('questScroll')?.remove();
  if(errands[stage].every(o=>o.done)){
-  setzeSpiel.stage(stage+1);setzeRegie.displayStage(stage);setzeRegie.questAt(t+.15);setzeSpiel.tipEnd(0)
+  setzeSpiel.stage(stage+1);folgeWeiter();setzeRegie.displayStage(stage);setzeRegie.questAt(t+.15);setzeSpiel.tipEnd(0)
  }else hint(questGoal(stage),2);
  sichern()
 }
-export {chapter,chapters,errands,finale,interactSite,miniKarte,questGoal,questNotice,questObjects,questPeople,zeigeStation};
+export {chapter,chapters,errands,finale,interactSite,miniKarte,questGoal,questNotice,questObjects,questPeople,questSite,zeigeRolle,zeigeStation};

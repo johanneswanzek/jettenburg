@@ -49,7 +49,8 @@ function pruefe(wurzel) {
   for (const [datei, m] of module) {
     for (const name of m.frei) {
       if (woher.has(name)) { funde.push(`src/${datei}: ${name} aus ./${woher.get(name)} ist nicht importiert`); fehlt.push([datei, name, woher.get(name)]); }
-      else if (!daten.has(name) && !bekannt(name)) funde.push(`src/${datei}: ${name} gibt es nirgends`);
+      // `typeof name` fragt nach etwas, das es noch nicht geben muss. Sobald ein Modul es anbietet, meldet die Zeile darüber den fehlenden Import.
+      else if (!daten.has(name) && !bekannt(name) && !m.code.includes('typeof ' + name)) funde.push(`src/${datei}: ${name} gibt es nirgends`);
     }
     for (const [name, quelle] of m.importe) {
       if (!module.get(quelle)?.eigene.has(name)) funde.push(`src/${datei}: ./${quelle} hat kein ${name}`);

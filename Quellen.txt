@@ -111,3 +111,8 @@ Reifen für das Fass (docs/auftraege/05-reifen-fuer-das-fass.md)
 Eigener Entwurf von ChatGPT nach Paket #12. Tonbelege aus data/dorf.js (D.lines).
 
 Vorschaubild assets/vorschau/jettenburg.jpg: eigener Schnappschuss aus dem Spiel (tools/schnappschuss.js), gleiche Herkunft wie die Spielinhalte.
+
+Questreihe „Das leichte Pfund“ (src/reihen.js, assets/audio/r-*.mp3)
+Eigene Texte. 44 Zeilen mit ElevenLabs v4 (Starter-Tarif) erzeugt, lokal geschnitten und auf gleiche Lautheit gebracht. Stimmen: Agnes Hannah, Jakob Jones, Konrad Hobbs, Elsbeth Sabine, Lene Lotte, Apollonia Renz Klara, Veltin Kremer Rupert.
+Geschichtlicher Hintergrund: Wasserprobe und Armer Konrad 1514, https://en.wikipedia.org/wiki/Poor_Conrad
+Veltins Stand, Weiden und Gewichtssteine: eigene Geometrie mit vorhandenen Texturen.

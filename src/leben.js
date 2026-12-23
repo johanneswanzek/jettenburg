@@ -1,6 +1,7 @@
 'use strict';
 // Die sechs sprechenden Bewohner und ihr Tagesablauf. Wichtige Namen: resident, duty, villagers.
 import {besetzeKopf} from './mimik.js';
+import './reihen.js';
 import {$,C,H,T,V,canvas,clamp,cos,cube,dist,orb,pi,scene,sin,tau,tex} from './welt.js';
 import {BARETT,KREMPE,hautlicht,kopfputz} from './figurstoff.js';
 import {webtakt} from './webtakt.js';
@@ -8,6 +9,7 @@ import {belebt} from './schritte.js';
 import {folgeErreicht} from './auftragsdaten.js';
 import {arbeitsgeraet,beiseite,wartezeit,weg} from './tagwerk.js';
 import {activeLine,anglePan,direct,effect,jaw,player,playing,roundSound,stage,until,webklang} from './spiel.js';
+import {gegenueber} from './reihenspiel.js';
 const villagers=[],headShape=new T.BufferGeometry();
 const facePos=D.heads.map(x=>x*.000103);
 headShape.setAttribute('position',new T.Float32BufferAttribute(facePos,3));headShape.setIndex(D.faces);headShape.computeVertexNormals();
@@ -277,14 +279,14 @@ const saetze=D.lines.map(([,text],id)=>{
 let anschlaege=0,nachschlaege=0;
 function duty(o,t,dt){
  const {person,path,lens,i,root,body,arms,legs,head,tool}=o;
- const engaged=direct&&activeLine>=0&&D.lines[activeLine][0]===i;
+ const engaged=gegenueber()===i;
  const clock=Math.max(0,t+D.offsets[i>>1]-wartezeit[i>>1]),phase=clock%92,meeting=phase>=32&&phase<59;
  const talking=activeLine>=0&&D.lines[activeLine][0]===i,engage=talking||meeting;
  let {x,z,a,pace,travel,walking}=weg(o,phase,Math.floor(clock/92));
  const smooth=q=>q*q*(3-2*q);
  [x,z]=beiseite(o,x,z,dt);
  if(engaged){pace=0;walking=false;a=Math.atan2(player.x-x,player.z-z)}
- const partner=villagers[i^1],paired=meeting&&(!direct||(D.lines[activeLine]?.[0]>>1)!==(i>>1));
+ const partner=villagers[i^1],paired=meeting&&(!direct||gegenueber()<0||(gegenueber()>>1)!==(i>>1));
  head.userData.partner=paired?partner.head:null;
  let reach=0;
  if(paired){
