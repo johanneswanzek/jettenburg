@@ -20,11 +20,12 @@ import {chapter,chapters,errands,finale,questPeople} from './auftrag.js';
 import {wiesenhalme} from './wiese.js';
 import {brotLage} from './brotstand.js';
 import {STAND_SCHLUESSEL} from './spielstand.js';
-import {activeLine,adapt,anfang,bankToene,direct,factor,hush,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,tracks,use,visit} from './spiel.js';
+import {activeLine,adapt,anfang,bankToene,direct,factor,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,tracks,use,visit} from './spiel.js';
 import {bauteile,inHauswand} from './siedlung.js';
 import {REIHEN_AB,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
 import {angebote,aufgabeVon,laufende,stufeVon} from './reihenlauf.js';
 import {GEGENSTUECK,dingHindernisse,dinge,dingeAusgelassen,dingeStand} from './dinge.js';
+import {zeigeMessung} from './messung.js';
 window.jettenburg={
   // Die Antworten, die gerade zur Wahl stehen, oder null.
   antworten:()=>$('wahl')?[...$('wahl').children].map(b=>b.textContent.replace(/^\d+\s+·\s+/,'')):null,
@@ -81,12 +82,12 @@ window.jettenburg={
   brotstand:()=>brotLage(),
   // Dorfdinge: Ladestand (wartet, lädt, da, fehlt), Zahl der Dinge und Hindernisse, je Art die Zahl, Lage jedes Dings, was eine Tür versperrt, Stapel mit alter Form, was keinen Platz fand, Zeichenaufrufe und Dreiecke im Blick.
   dinge:()=>{
-    const arten={},netze=scene.children.filter(m=>m.isInstancedMesh&&m.geometry.name.startsWith('ding_'));
+    const arten={},netze=scene.children.filter(m=>m.isInstancedMesh&&m.geometry.name.startsWith('ding_')||m.geometry?.name==='kleinkram');
     for(const {ding} of dinge)arten[ding]=(arten[ding]||0)+1;
     return {stand:dingeStand,anzahl:dinge.length,hindernisse:dingHindernisse.length,feste:obstacles.filter(o=>dingHindernisse.includes(o)).length,arten,szenen:dinge.map(({ding,szene,auf,lage})=>{const [x,y,z]=lage.elements.slice(12,15);return {ding,szene,auf,x,y,z,boden:H(x,z),imHaus:inHauswand(x,z),aufWeg:onRoad(x,z,-.2)}}),
       vorTuer:dingHindernisse.filter(f=>tueren.some(([x,z])=>trifftRechteck(f,x,z,.3))).map(f=>f.x.toFixed(1)+' '+f.z.toFixed(1)),
       alte:scene.children.filter(m=>m.isInstancedMesh&&Object.keys(GEGENSTUECK).some(k=>assets[k].some(([g])=>g===m.geometry))).length,
-      ausgelassen:dingeAusgelassen.slice(),aufrufe:netze.filter(m=>m.visible).length,dreiecke:netze.reduce((s,m)=>s+(m.visible?m.count*m.geometry.index.count/3:0),0)}
+      ausgelassen:dingeAusgelassen.slice(),aufrufe:netze.filter(m=>m.visible).length,dreiecke:netze.reduce((s,m)=>s+(m.visible?(m.count??1)*m.geometry.index.count/3:0),0)}
   },
   // Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.
   // Flutfüllung über ein Raster von 0,75 m vom Startpunkt aus, vier Nachbarn je Zelle. `abstand` ist der Weg in Luftlinie
@@ -210,6 +211,8 @@ window.jettenburg={
     const {geometry:g,matrixWorld}=tuecher[0],{spalten,zeilen}=g.userData.markttuch,x=g.attributes.position;
     const saum=quer=>{let k=(zeilen-1)*spalten;for(let i=k;i<x.count;i++)if(Math.abs(x.getX(i)-quer)<Math.abs(x.getX(k)-quer))k=i;return V(0,0,0).fromBufferAttribute(x,k).applyMatrix4(matrixWorld).toArray()};
     return {tuecher:tuecher.length,dreiecke:g.index.count/3,bindungen:[saum(-1.66),saum(1.66)],saum:saum(0)}},
+  // Meldet der Messanzeige Bilder mit vorgegebener Bildzeit, damit Tests nicht am Tempo des Rechners hängen.
+  messbilder:(dt,anzahl)=>{for(let i=0;i<anzahl;i++)zeigeMessung(dt,{renderer,factor,knapp,small})},
   // Das aktuelle Gegenüber oder null.
   nah:()=>near?{i:near.i,name:near.name,aktion:near.action||null,erledigt:!!near.done}:null,
   // Zahl der offenen Stationen dieser Stufe.
@@ -362,6 +365,8 @@ window.jettenburg={
     });
     return {arten:arten.sort((a,b)=>a.name<b.name?-1:1),fuss,tief,hoch};
   },
+  // Zuletzt gezeichnete Dreiecke und Aufrufe aller Durchgänge, geladene Texturen und Stand der Qualitätsregelung.
+  zeichenlast:()=>({dreiecke:renderer.info.render.triangles,aufrufe:renderer.info.render.calls,texturen:renderer.info.memory.textures,faktor:factor,knapp,sparsam:small}),
   // Flacher Überblick: Stufe, Gespräch, Kamerafahrt, Kapitel, Ort und Blick, Spielzeit, stumm, Hinweis, Stationen, Schlusstext, Platz am Wirtstisch, Höhe der Kamera über dem Boden.
   zustand:()=>({playing,started,stage,finale,direct,film:!!film,activeLine,silent,notice,mausfund,
     kapitel:chapter(Math.min(stage,finale-1))[1],x:player.x,z:player.z,yaw:player.yaw,pitch:player.pitch,sceneTime,t,

@@ -5,6 +5,7 @@
 // Der Inhalt steht in den Maßen des Dings auf seiner Platte: [Ding, x, z, Drehung, Höhe über der Platte].
 import {H,T,V,batches,clamp,cos,dist,draw,file,flush,frame,frameAt,loader,obstacles,pi,region,roads,scene,setzeWelt,sin,small,sun,tueren,up,verkleinere,wagenplaetze} from './welt.js';
 import {assets,dunkleBoden} from './details.js';
+import {legeKleinkram} from './kleinkram.js';
 import {errands} from './auftrag.js';
 import {footprints,landmarks} from './ort.js';
 import {besuche} from './tagwerk.js';
@@ -288,8 +289,9 @@ async function ladeDinge(){
    [dingStoff.map,dingStoff.normalMap]=karten;dingStoff.roughnessMap=dingStoff.metalnessMap=karten[2];
    const alt=region,rahmen=frame;
    for(const {ding,lage} of dinge){
-    // Kleinkram wirft am Handy keinen eigenen Schatten.
-    setzeWelt.region(small&&DINGE[ding].sicht<36?'meadow':'dinge');setzeWelt.frame(lage);
+    // Kleines wird in der sparsamen Fassung je Feld verschmolzen (kleinkram.js).
+    if(small&&legeKleinkram(formen[ding],lage,dingStoff))continue;
+    setzeWelt.region('dinge');setzeWelt.frame(lage);
     draw(formen[ding],dingStoff,0xffffff,0,0,0,1,1,1)
    }
    setzeWelt.region(alt);setzeWelt.frame(rahmen);flush();ersetzeAlte(formen);
