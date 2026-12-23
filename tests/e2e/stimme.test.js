@@ -7,6 +7,8 @@ const { oeffneSpiel } = require('./harness.js');
 test('Kirchenecke dämpft das Zwiegespräch von Konrad und Elsbeth', async () => {
   const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne: 4 });
   try {
+    // Ohne Ton endet eine Zeile nur nach Spielzeit. Mit Ton endet sie in Echtzeit, bei langsamen Bildern vor der letzten Lesung.
+    await spiel.page.route('**/v13.mp3', r => r.fulfill({ status: 200, contentType: 'audio/mpeg', body: '' }));
     await spiel.page.keyboard.press('Enter');
     await spiel.page.waitForFunction(() => jettenburg.zustand().playing);
     // Das erste Treffen der beiden beginnt bei t = 28 s. Der Spieler wartet südlich der Kirche.
