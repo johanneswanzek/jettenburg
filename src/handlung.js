@@ -119,7 +119,7 @@ function baueHandlungen(){
   const halter=dinge[id]=new T.Group(),netz=form();
   halter.add(netz);halter.position.set(...lage);halter.rotation.set(...dreh);hand.griff.add(halter)
  }
- const strahl=new T.Mesh(new T.CylinderGeometry(.008,.0045,1,8).translate(0,-.5,0),new T.MeshStandardMaterial({color:0xb9cfc6,roughness:.12,transparent:true,opacity:.62}));
+ const strahl=new T.Mesh(new T.CylinderGeometry(.0045,.0028,1,8).translate(0,-.5,0),new T.MeshStandardMaterial({color:0xc3dcd6,roughness:.08,transparent:true,opacity:.5}));
  const splitter=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshLambertMaterial({side:T.DoubleSide}),48);splitter.count=0;splitter.setColorAt(0,C(0xffffff));
  const ringe=[0,1,2].map(()=>{const m=new T.Mesh(new T.RingGeometry(.86,1,40).rotateX(-pi/2),new T.MeshBasicMaterial({color:0xdce8e2,transparent:true,opacity:0,depthWrite:false}));m.visible=false;scene.add(m);return m});
  const stein=DINGFORM.kiesel.form();stein.visible=false;

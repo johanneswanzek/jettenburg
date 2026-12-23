@@ -157,3 +157,13 @@ Jedes Huhn in `bewohner.js` hat ein Feld `hof` (x, z): einen freien Platz neben 
 ## Tests greifen so zu
 
 Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg` (`src/schnittstelle.js`) ins Spiel, nie über dessen globale Namen. Die Schnittstelle ist nur für Tests und Werkzeuge da, liest die Namen erst beim Aufruf und liefert, mit Ausnahme von `tonspuren()` und `standWelt()` (Verweise für Aufrufe in der Seite), einfache Daten. Ein statischer Test in `tests/static/struktur.test.js` meldet jeden direkten Zugriff. Mehr dazu in [TESTEN.md](TESTEN.md). Was eine Funktion liefert, steht als Kommentar über ihr. Die Einträge sind nach dem Alphabet sortiert, ein neuer kommt an seinen Platz und nicht ans Ende.
+
+## Spielgefühl: Gehen, Eingabe, Handlungen
+
+- **Gehen:** `gang.js` rechnet Tempo, Anlauf, Schrittlänge, Wippen und Federn ohne DOM. `move()` in `spiel.js` setzt sie zusammen. `vel` ist das wirklich gegangene Tempo: An einer Wand läuft niemand auf der Stelle weiter. `stosseKopf(hoch,nicken)` gibt der Kamera einen kurzen Stoß.
+- **Ruhige Kamera:** `kameraRuhig()` gilt bei „Bewegung verringern“ im System und bei „Kamerabewegung: Ruhig“ in den Einstellungen. Wippen, Neigung, Stöße und die Weitung beim Laufen fallen dann weg. Wer eine neue Kamerabewegung baut, fragt diese Funktion.
+- **Eingabe:** `gehwunsch()` in `eingabe.js` fasst Tasten, Steuerkreis und Gamepad zu `{quer, vor, lauf}` zusammen. Alle Wege zur Aktion führen über `druecke()`: Sie merkt sich einen zu frühen Druck eine Viertelsekunde lang. `use()` führt nur aus.
+- **Handlungen:** `HANDLUNGEN` in `handlung.js` beschreibt jede Bewegung als Schlüsselbilder samt Klang, Vibration und Stoß im Augenblick des Kontakts. `handle(art,{ding,ort,beiKontakt})` startet sie. Der Spielstand ändert sich immer vorher und sofort, `beiKontakt` ändert nur, was zu sehen ist. Pause, Gespräch, Kartensprung und jede neue Handlung rufen `brichHandlungAb()`: Das führt `beiKontakt` aus und leert die Hand.
+- **Nach Gesprächen** reiht `uebergib()` in `regie.js` Geben und Nehmen aus `nimmt` und `gibt` der Stufe ein. Die Hand erscheint, wenn die Gesprächskamera zurück ist.
+- **Neue Handlung:** Eintrag in `HANDLUNGEN`, bei Bedarf eine Form in `DINGFORM`, dann `handle('art')` an der Stelle, die sie auslöst. Stationen nennen sie als `handlung` in `auftragsdaten.js`. Mit `jettenburg.spieleHandlung(art,ding,sekunde)` lässt sich jeder Augenblick aufnehmen. Der Test verlangt, dass die Hand nach 100 ms im Bild ist.
+- **Klang:** `klinge(name,ort)` benutzt `klangAn()` aus `klang.js`, sobald es das gibt, sonst einen vorhandenen Ton aus `ERSATZKLANG`.

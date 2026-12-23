@@ -44,7 +44,8 @@ test('aufheben legt den Stab in die freie Hand, das Fundstück verschwindet und 
   const t = await tasche();
   assert.equal(t.an.rechts, 'wanderstab');
   assert.ok(t.tempo > 1, 'mit dem Stab geht es rascher');
-  assert.equal((await spiel.page.evaluate(() => jettenburg.funde())).find(f => f.schluessel === 'stab').sichtbar, false);
+  // Die Hand greift erst danach, dann ist der Stab von seinem Platz verschwunden.
+  await spiel.page.waitForFunction(() => !jettenburg.funde().find(f => f.schluessel === 'stab').sichtbar, null, { timeout: 60000 });
   assert.deepEqual((await spiel.gespeichert()).progress.tasche.funde, ['stab']);
   await spiel.page.waitForFunction(() => jettenburg.haende()?.rechts === 'wanderstab');
   assert.equal(await spiel.page.evaluate(() => document.getElementById('beutel').classList.contains('neu')), true, 'der Knopf zeigt etwas Neues an');
