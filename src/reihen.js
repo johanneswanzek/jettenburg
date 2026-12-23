@@ -1,6 +1,6 @@
 'use strict';
 // Die Questreihen als Daten: Personen, gesprochene Zeilen, Aufträge mit Stufen, Zielen, Antworten und Folgen. Wichtige Namen: GAESTE, REDE, REIHEN, NEBEN, GEPLAUDER, REDE_NR.
-// Kein DOM. Den Ablauf rechnet src/reihenlauf.js, ins Spiel bringt ihn src/reihenspiel.js. Bauanleitung: docs/auftraege/README.md.
+// Kein DOM. Den Ablauf rechnet src/reihenlauf.js, ins Spiel bringt ihn src/reihenspiel.js. Bauanleitung: docs/questreihen.md.
 //
 // Personen: 0 bis 5 wie in D.people. Ab 6 stehen sie hier, an festem Ort, mit blick in Grad (0 nach Süden) und figur (Aussehen in bewohner.js: gerade Zahlen Frauen, ungerade Männer).
 const GAESTE=[

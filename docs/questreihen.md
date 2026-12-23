@@ -13,7 +13,7 @@ Neben der alten Kette (`stage`, siehe [ARCHITEKTUR.md](ARCHITEKTUR.md)) gibt es 
 
 Der Spielstand liegt unter `progress.reihen`. Alte Stände ohne diesen Eintrag laufen weiter. Passt ein gespeicherter Auftrag nicht mehr zu den Daten, beginnt nur dieser neu.
 
-Abend wird es am Wirtstisch erst, wenn die alte Kette fertig ist und kein Auftrag einer Reihe mehr läuft.
+Abend wird es am Wirtstisch erst, wenn die alte Kette fertig ist und kein Auftrag einer Reihe mehr läuft. Ein erreichter Abend steht als `progress.abend` im Stand und bleibt, auch wenn danach noch ein Auftrag beginnt.
 
 ## Einen Auftrag hinzufügen
 

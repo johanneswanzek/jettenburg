@@ -549,7 +549,7 @@ function sichern(ersetzbar=null){
  for(const id in standWelt.wahl)einstellungen[id]=$(id).value;
  if(lichtAusAdresse)einstellungen.licht=lichtGespeichert;
  // Progress is only worth a record once the village was entered. Sound settings count from the title screen on.
- const text=packeStand({fortschritt:started||fortgesetzt?{stage,done:(errands[stage]||[]).map(o=>o.done),player,mausfund,reihen:reihenSatz()}:null,einstellungen});
+ const text=packeStand({fortschritt:started||fortgesetzt?{stage,done:(errands[stage]||[]).map(o=>o.done),player,mausfund,abend:feierabend,reihen:reihenSatz()}:null,einstellungen});
  if(text===gemerkt&&ersetzbar===null)return;
  // Another tab may have written at any time. Without a look at what is there now, nothing gets written.
  const vorhanden=liesStand();
@@ -574,7 +574,7 @@ function meldeFremd(fremd){fremderStand=fremd;$('fremdHinweis').hidden=!fremd;$(
 // Puts the game into a saved progress, or back to the very beginning without one.
 function setzeStand(f){
  sitz=null;ballspielAus(true);schwalbenBeginn=null;glockeNeu=false;
- stage=f?f.stage:0;feierabend=stage===finale&&!laufende(liesLauf(f?.reihen)).length;blende=null;$('abenddunkel').style.opacity=0;stelleLicht();mausfund=f?.mausfund===true;
+ stage=f?f.stage:0;feierabend=stage===finale&&(f.abend===true||!laufende(liesLauf(f.reihen)).length);blende=null;$('abenddunkel').style.opacity=0;stelleLicht();mausfund=f?.mausfund===true;
  for(const [s,sites] of Object.entries(errands))sites.forEach((site,k)=>{
   site.done=+s<stage||+s===stage&&!!f?.done[k];zeigeStation(site,+s)
  });
