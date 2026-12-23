@@ -37,7 +37,7 @@ HELL, MITTEL, DUNKEL = (.60, .355, .245), (.53, .30, .20), (.44, .235, .15)
 BLOND, BRAUN, DUNKELBRAUN, GRAU, ROT = (.24, .145, .07), (.10, .058, .03), (.042, .025, .016), (.30, .28, .25), (.20, .075, .028)
 
 HAUT = {
-    "agnes": Haut(HELL, rot=1.35, sonne=.25, falten=.32, sommersprossen=.15, adern=.35, brauen=(.13, .075, .04), haar=BRAUN, spuren={"mehl": .4}, ansatz=52),
+    "agnes": Haut((.57, .335, .23), rot=1.3, sonne=.45, falten=.52, sommersprossen=.4, adern=.7, flecken=.15, brauen=(.12, .07, .038), brauen_dichte=.85, haar=BRAUN, lippe=(.44, .155, .125), spuren={"mehl": .75}, ansatz=52),
     "jakob": Haut(MITTEL, rot=1.15, sonne=.7, falten=.45, adern=.3, brauen=BRAUN, brauen_dichte=1.25, haar=BRAUN, bart="voll", bartfarbe=BRAUN, grau=.08, spuren={"russ": .45}),
     "konrad": Haut((.56, .33, .235), rot=1.1, sonne=.3, falten=1., adern=.8, flecken=.8, brauen=(.27, .25, .22), brauen_dichte=1.2, haar=GRAU, bart="stoppeln", bartfarbe=(.34, .32, .29), grau=.7, lippe=(.36, .16, .13), ansatz=70),
     "elsbeth": Haut(MITTEL, rot=1.05, sonne=.85, falten=.85, adern=.55, flecken=.65, sommersprossen=.2, brauen=(.17, .14, .11), haar=(.2, .17, .14), grau=.5, lippe=(.38, .16, .125), ansatz=52),
@@ -176,6 +176,10 @@ def male(name, flaeche, ort, ring, lidring, kopfhaut):
     tupfen(900 * h.sommersprossen, (wange + .9 * nase + .35 * stirn + .25 * glocke(np.hypot(x, y + 12), 22)) * (1 - lidfeld), .75, (.26, .5, .62))
     tupfen(30 * h.flecken, stirn + stufe(48, 62, u) * vorn + .25 * wange, 2.1, (.13, .24, .3))
     tupfen(5, stufe(-90, -20, y) * vorn + .3, .85, (.9, 1.25, 1.3))
+
+    # Schatten unter dem Kiefer und hinter den Wangen. Er ist gemalt, weil Schattenkarte und Kontaktabsenkung dort zu grob sind.
+    kehle = stufe(-88, -122, y + .10 * u) * (1 - .45 * stufe(-140, -190, y)) + .45 * stufe(62, 78, u) * stufe(30, 0, z) * stufe(10, -30, y)
+    farbe *= np.exp(-np.clip(kehle, 0, 1)[..., None] * np.array([.50, .68, .74], np.float32))
 
     # Lippen
     # Grundton nach dem Alter, dazu senkrechte Risse

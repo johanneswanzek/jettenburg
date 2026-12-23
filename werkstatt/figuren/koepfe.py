@@ -18,7 +18,7 @@ import karte  # noqa: E402
 WURZEL = Path(__file__).resolve().parents[2]
 RECHNEN, GROESSE = 2048, 1024
 LIDKANTE = 3
-RELIEF = 2.2  # Falten stärker als in Wirklichkeit, weil die Karte sie weichzeichnet. Poren legt das Spiel selbst darüber.
+RELIEF = 3.  # Falten stärker als in Wirklichkeit, weil die Karte sie weichzeichnet. Poren legt das Spiel selbst darüber.
 
 
 def b64(werte, art):
@@ -110,8 +110,8 @@ def male_kopf(auftrag):
     farbe, hoehe, rauheit = haut.male(name, f, ort, f.lege(ring), f.lege(lidring), bereich)
     n = verkleinere(normalkarte(hoehe * RELIEF, f.lege(eigen)), GROESSE // 2)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
-    speichere(srgb(verkleinere(farbe, GROESSE)), ausgabe / f"kopf_{name}_farbe.webp", 82)
-    speichere(n * .5 + .5, ausgabe / f"kopf_{name}_normal.webp", 88)
+    speichere(srgb(verkleinere(farbe, GROESSE)), ausgabe / f"kopf_{name}_farbe.webp", 91)
+    speichere(n * .5 + .5, ausgabe / f"kopf_{name}_normal.webp", 95)
     zu = verkleinere(np.clip(f.lege(ao), 0, 1)[..., None], GROESSE // 2)
     orm = np.concatenate((zu, verkleinere(rauheit[..., None], GROESSE // 2), zu * 0), -1)
     speichere(orm, ausgabe / f"kopf_{name}_orm.webp", 78)

@@ -35,15 +35,16 @@ if(post){
    float radius=clamp(-p.z*.074,.16,.9);
    float pix=clamp(radius*size.y/(-2.*lens.y*p.z),3.,55.);
    float sum=0.;front=-p.z;
-   vec2 spin=vec2(.707,.707);
+   // Ganz nah zeigten feste Probenrichtungen Stufen je Probe, etwa am Hals über dem Kragen. Dort dreht jeder Bildpunkt den Stern etwas weiter.
+   float dreh=6.2832*fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))))*(1.-smoothstep(1.2,3.,-p.z));
+   vec2 spin=vec2(cos(dreh+.7854),sin(dreh+.7854));
    for(int i=0;i<10;i++){
     float q=(float(i)+1.)*.095;
     vec2 delta=spin*(1.+pix*q*q)/size;
     sum+=horizon(p,norm,delta,radius)+horizon(p,norm,-delta,radius);
     spin=mat2(-.737,.676,-.676,-.737)*spin;
    }
-   // Ganz nah zerfällt die Absenkung in sichtbare Stufen je Probe und Dreieck, zum Beispiel am Hals über dem Kragen. Dort bleibt nur ein Rest.
-   contact=exp(-.30*sum*mix(.2,1.,smoothstep(1.2,3.,-p.z))*(1.-smoothstep(28.,55.,-p.z)));rgb*=contact;
+   contact=exp(-.30*sum*mix(.6,1.,smoothstep(1.2,3.,-p.z))*(1.-smoothstep(28.,55.,-p.z)));rgb*=contact;
   }
   if(closeUp>0.){
    // Nahbild: zwölf feste Proben. Die scharfe Ebene gibt keine Farbe ab: An der Figur kommen Tiefe und Farbe vom selben Texel.
