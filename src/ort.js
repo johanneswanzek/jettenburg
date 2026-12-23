@@ -40,9 +40,9 @@ function scan(id,repeat,gain=1,n=.72,grain=false){
  let mat=new T.MeshStandardMaterial({color:C(0xffffff).multiplyScalar(gain),map:tex(key),normalMap:tex(key+'_n',true),roughnessMap:packed,normalScale:new T.Vector2(n,n),roughness:1});
  mat.customProgramCacheKey=()=>key+(putz?'_putz':'');
  mat.onBeforeCompile=s=>{
-  s.vertexShader='varying vec3 localPoint,wandNormale,kantePunkt,kanteMass;varying mat3 kanteAchsen;varying float kantig;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+  s.vertexShader='attribute float giebelform;varying float giebel;varying vec3 localPoint,wandNormale,kantePunkt,kanteMass;varying mat3 kanteAchsen;varying float kantig;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
   #ifdef USE_INSTANCING
-   localPoint=(instanceMatrix*vec4(position,1.)).xyz;
+   giebel=giebelform;localPoint=(instanceMatrix*vec4(position,1.)).xyz;
    vec3 sides=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
    wandNormale=mat3(instanceMatrix)*(normal/(sides*sides));
    // Lage im Balken in Metern und seine Achsen im Blickraum, für gebrochene Kanten. Rundhölzer (Radius 1) bleiben außen vor.
@@ -54,12 +54,14 @@ function scan(id,repeat,gain=1,n=.72,grain=false){
    vMapUv=realuv/${repeat.toFixed(3)}+instanceMatrix[3].xz*vec2(.397,.253);
    vNormalMapUv=vMapUv;vRoughnessMapUv=vMapUv;
   #endif`);
-  s.fragmentShader='varying vec3 localPoint,wandNormale,kantePunkt,kanteMass;varying mat3 kanteAchsen;varying float kantig;\n'+FASSADE+(['rough_wood','sandstone_blocks_04'].includes(id)?KANTEN:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  s.fragmentShader='varying float giebel;varying vec3 localPoint,wandNormale,kantePunkt,kanteMass;varying mat3 kanteAchsen;varying float kantig;\n'+FASSADE+(['rough_wood','sandstone_blocks_04'].includes(id)?KANTEN:'')+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
    ${putz?PUTZ:''}
    diffuseColor.rgb*=mix(.45,1.0,texture2D(roughnessMap,vMapUv).r);
    roughnessFactor=clamp(roughnessFactor,.41,1.);
    ${['sandstone_blocks_04','grey_plaster_02'].includes(id)?`
-    diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint,wandNormale);
+    // Oberkante des Bauteils, beim Giebel die Schräge. Teile unter 1,2 m Höhe (Quader, niedrige Sockel) tragen keine Laufspuren.
+    float oben=giebel>.5?2.*kanteMass.y*(1.-abs(kantePunkt.x)/kanteMass.x):kanteMass.y;
+    diffuseColor.rgb=verwittert(diffuseColor.rgb,localPoint,wandNormale,kanteMass.y>.6?oben-kantePunkt.y:99.);
    `:''}`)
  
   if(['rough_wood','sandstone_blocks_04'].includes(id))s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
@@ -439,8 +441,9 @@ function ulrich(){
 }
 
 const signRathaus=painting(768,128,g=>{
- g.font='58px Georgia';g.textAlign='center';g.fillStyle='#775536';g.fillText('R A T H A U S',384,91)
+ g.font='bold 76px Georgia';g.textAlign='center';g.fillStyle='#5a3d24';g.fillText('R A T H A U S',384,91)
 });
+signRathaus.alphaTest=.04;
 const wheat=painting(384,512,g=>{
  g.scale(2,2);
  g.fillStyle='#386897';g.beginPath();g.roundRect(3,3,186,250,[4,4,91,91]);g.fill();g.strokeStyle=g.fillStyle='#f8edd2';g.lineWidth=7;g.stroke();
@@ -509,7 +512,7 @@ function rathaus(){
    for(let x of [-8.671,-6.855,-4.705,-1.112,5.18,8.29])pane(x,1.986,.836,1.276,0,2,0xd7b787);
    arch(2.366,.102,1.451,2.529,0xb5845f);
    box(quarry,ashlar,2.366,.012,.327,2.038,.226,1.047);
-   draw(plane,signRathaus,0xffffff,2.366,2.981,.136,3.319,.577,1);
+   draw(plane,signRathaus,0xffffff,2.366,3.03,.03,3.319,.577,1);
    draw(plane,wheat,0xffffff,.71,2.188,.146,.679,.946,1);ritzTafel.multiplyMatrices(frame,frameAt(.71,2.188,.146))
   });
   for(let j of [1,-1])facade(0,j*(d/2+.062),j===1?0:pi,()=>{
@@ -554,9 +557,12 @@ function streetscape(){
   for(let i=0;i<42;i++){
    let a=i*2.39996,u=r*range(.44,.94),f=range(.08,.98);
    let v=y0+h*(1-f*f)*.91,z0=z+sin(a)*u*f*(wall?.28:1),x0=x+cos(a)*u*f;
-   let c=C(pick([0x779962,0x829c67,0x97a559,0x5c854e,0x68905b])).multiplyScalar(.39+1.12*(1-f));
+   let c=C(pick([0x779962,0x829c67,0x97a559,0x5c854e,0x68905b])).multiplyScalar(1+.6*(1-f));
    const neigung=range(-1.1,1.1),drehung=range(-1.43,1.43);
-   if(zeichnen)draw(twig,clusters,c,x0,v,z0,.846*r,.762*r,1,neigung,a,drehung)
+   // Der Zweig wächst vom Fuß des Strauchs nach außen, mit etwas Streuung. laubstoff() beleuchtet ihn nach dieser Richtung.
+   const raus=V(x0-x,(v-y0)*.9+h*.35,z0-z).normalize();
+   const lage=new T.Quaternion().setFromUnitVectors(up,raus).multiply(new T.Quaternion().setFromEuler(new T.Euler(neigung*.35,a,drehung*.35,'YXZ')));
+   if(zeichnen)draw(twig,clusters,c,x0,v,z0,.846*r,.762*r,1,lage)
   }
  }
  function vine(x,top,sign){

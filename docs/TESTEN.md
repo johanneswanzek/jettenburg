@@ -47,7 +47,9 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Entscheidungen über git | `tests/unit/agent-git.test.js` | Eintrag als Commit auf neuem Zweig gegen ein lokales Repo, Arbeitsbaum und Index bleiben unberührt |
 | Werkzeug gegen nachgestelltes GitHub | `tests/unit/agent.test.js` | `tools/agent.js` als Kindprozess: Lauf-Sperre (gleichzeitige Läufe, verwaist, Pause), mehrere Prüfer (je PR einer, Planung nur einmal), mehrere Umsetzer (gleichzeitiger Start, Obergrenze, Nacharbeit, Übernahme), Merge-Regeln in allen Zweigen (auch Änderungen zwischen Prüfung und Merge), Berichte als Kommentare, Entscheidungen mit Wiederholung, `paket neu`, Lagebild, geordneter Abbruch (Exitcode, eine Meldung, danach keine Anfrage mehr), Schutz der Umleitung `JETTENBURG_API` |
 | Laden und Bedienung | `tests/e2e/laden.test.js` | Fehlerfreier Start, jede Datei wird geladen und keine liegt ungenutzt herum, Pause, Karte, Auftragsbuch, Fotomodus, Ton, Baumkronen, Wiesenblumen |
+| Menge vor dem Start | `tests/e2e/ladebudget.test.js` | Harte Grenze für alle Dateien, die bis zum Startknopf laden, in voller und sparsamer Fassung |
 | Erreichbarkeit | `tests/e2e/erreichbar.test.js` | Jedes Ziel und jede Figur ist zu Fuß erreichbar, niemand steht in einem Hindernis |
+| Zeigersperre | `tests/e2e/zeigersperre.test.js` | Mit echter Zeigersperre: Ihr Verlust pausiert, „Weitergehen“ sperrt neu, selbst pausieren gibt sie frei |
 | Stimmen hinter Wänden | `tests/e2e/stimme.test.js` | Fremdes Zwiegespräch klingt hinter der Kirchenecke leise und dumpf, eigenes Gespräch bleibt klar |
 | Volle und sparsame Fassung | `tests/e2e/fassung.test.js` | Mit acht gemeldeten Kernen baut das Spiel die volle Fassung, mit vier die sparsame. `kerne` und `vorab` wirken zusammen. Was ein Teil des Dorfs je Fassung zeigt, prüft seine Datei in `tests/e2e/fassung/` |
 | Nahbild im Gespräch | `tests/e2e/nahbild.test.js`, `tests/e2e/nahbild-ersatz.test.js` | Hintergrundunschärfe: Schnitt, Ausklang, Abbruch, reduzierte Bewegung. Ohne Wirkung im freien Gang, im Ersatz mit 48° und in der sparsamen Fassung |
@@ -104,6 +106,7 @@ node tools/schnappschuss.js --liste                              # Orte der Kart
 node tools/schnappschuss.js --ort 0 --ohne-anzeigen --out /tmp/kirche.png
 node tools/schnappschuss.js --person 3                           # Nahaufnahme einer Bewohnerin
 node tools/schnappschuss.js --x -36 --z -14 --yaw -0.9 --warte 3 # freie Position
+node tools/schnappschuss.js --weg "-37,-17,-0.8,0/-34,-17,-0.8,0" --schritte 9 --out ../weg   # neun Bilder auf gerader Strecke (x,z,yaw,pitch)
 node tools/schnappschuss.js --mobil --breite 390 --hoehe 844     # Handy-Hochformat
 node tools/schnappschuss.js --ort 7 --qualitaet hoch --ohne-anzeigen --out ../bilder/hoch.png   # Qualität: hoch, auto (Vorgabe), niedrig
 node tools/schnappschuss.js --referenz ../referenz               # alle festen Ansichten aus tools/referenzansichten.json in voller Qualität
@@ -119,6 +122,6 @@ Bei sichtbaren Änderungen gehört ein Vorher-Nachher-Paar in den PR. Bilder wer
 
 `.github/workflows/ci.yml` startet bei jedem Pull Request und bei jedem Push auf `main` nebeneinander den Job **Tests** mit den schnellen Prüfungen und fünf Jobs **Browser-Tests (1/5)** bis **(5/5)**. `--test-shard` verteilt ganze Testdateien reihum nach Namen, eine neue Datei verschiebt also die Aufteilung. Braucht ein Teil über 15 Minuten, wird neu aufgeteilt: Matrix, Jobname und Schalter in `ci.yml`, dazu `ciPruefungen` in `tools/agent.config.json`. Ein statischer Test vergleicht beide.
 
-Die schnellen Prüfungen laufen immer. Die Browser-Tests entfallen nur in einem Pull Request, der ausschließlich Markdown ändert. Auf `main` laufen sie nach jedem Push, auch nach einem Eintrag in den Entscheidungen, und kein Lauf wird dort abgebrochen: Der Stand des neuesten geprüften Commits steht für den ganzen Zweig. Einträge in den Entscheidungen (Zweige `…/log-…`) werden erst auf `main` geprüft.
+Die schnellen Prüfungen laufen immer. Die Browser-Tests entfallen nur in einem Pull Request, der ausschließlich Markdown ändert. Auf `main` läuft immer nur ein CI-Lauf, und er läuft zu Ende. Kommen inzwischen mehrere Merges dazu, prüft GitHub danach nur den neuesten Stand, die übersprungenen Commits bleiben ohne Prüfung. Der Stand des neuesten geprüften Commits steht für den ganzen Zweig. Wird er rot, kommen alle Commits seit dem letzten grünen Stand in Frage. Einträge in den Entscheidungen (Zweige `…/log-…`) werden erst auf `main` geprüft.
 
 Das Werkzeug mergt nur, wenn der Job **Tests** und alle fünf Browser-Jobs gelaufen und bestanden sind. Ein offener PR, dessen Zweig die aktuelle Aufteilung noch nicht kennt (`CI keine`), mischt `main` ein. Ein übersprungener oder abgebrochener Job gilt nicht als grün. Wird ein Lauf wiederholt, zählt der spätere. Schlägt ein Browser-Test im CI fehl, lädt der Job ein Bild des Spiels als Artefakt `test-bilder-<Teil>` hoch.
