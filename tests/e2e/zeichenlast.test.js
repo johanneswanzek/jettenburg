@@ -40,14 +40,12 @@ test('sparsam: Anzeige nur mit ?messung=1, Ansichten im Budget, Schatten in jede
   await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('gesperrt')); });
   await page.tap('#messung button');
   await page.waitForFunction(() => getSelection().toString().includes('Bilder/s'));
-  await spiel.spule(1);
-  await bilder(spiel, 4);
+  await page.evaluate(() => jettenburg.messbilder(.25, 5));
   assert.match(await page.evaluate(() => getSelection().toString()), /Bilder\/s[^]*DPR 1/);
   // Am Handy hebt kein Tipp die Markierung auf. „Kopieren“ markiert trotzdem den neuesten Stand, und nach 15 Sekunden läuft die Anzeige weiter.
   const markiert = await page.evaluate(() => getSelection().toString());
-  // Der Blick nach unten ist schnell gezeichnet, so zählen auch langsame Rechner neue Bilder.
-  await page.evaluate(() => jettenburg.versetze({ pitch: -1.4 }));
-  await bilder(spiel, 6);
+  // Die Bildzeit ist vorgegeben: Langsame Rechner zeichnen Bilder über 1 Sekunde, die nicht zählen.
+  await page.evaluate(() => jettenburg.messbilder(.25, 5));
   await page.tap('#messung button');
   await page.waitForFunction(alt => getSelection().toString().includes('Bilder/s') && getSelection().toString() !== alt, markiert);
   await page.waitForFunction(() => getSelection().isCollapsed);
