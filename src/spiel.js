@@ -404,7 +404,7 @@ function play(){
 }
 function clearInput(){vel.set(0,0);pad.set(0,0);$('stick').style.transform='none';for(let k in keys)keys[k]=false}
 // klang: Ein kurzer Klang darf noch ausklingen, bevor der Ton anhält.
-function pause(klang=null){
+function pause({klang}={}){
  if(!playing)return;photograph(false);playing=false;clearInput();suppressLock=true;
  if(document.pointerLockElement)document.exitPointerLock();
  for(let tr of Object.values(tracks))tr.pause();
@@ -417,7 +417,7 @@ function pause(klang=null){
 }
 function openDialog(id){
  let d=$(id);if(d.open)return;
- if(id==='atlas'||id==='tagebuch'){if(direct)return;pause(id==='atlas'?'Karte':'Blatt');$('menu').hidden=true;if(id==='atlas')plot()}
+ if(id==='atlas'||id==='tagebuch'){if(direct)return;pause({klang:id==='atlas'?'Karte':'Blatt'});$('menu').hidden=true;if(id==='atlas')plot()}
  resize();d.showModal()
 }
 function closeDialog(d){d.close();if(d.id==='atlas'||d.id==='tagebuch'){play();klangAn('Blatt')}}
