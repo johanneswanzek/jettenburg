@@ -9,8 +9,14 @@ const FLUG_SCHLAG={dauer:.9,takt:.3,staerke:1.3,gleiten:1.5,uebergang:.4};
 // Verstärkt die Schräglage gegenüber der echten Fliehkraft, damit die Kurve auch aus der Ferne zu lesen ist.
 const FLUG_KURVENLAGE=2.5;
 
+// Größe des Schwarms je Fassung. Die ersten `alt` Vögel teilen sich auf Turm und Dorf auf, alle weiteren gehören zum Turm.
+const FLUG_SCHWARM={voll:{alt:15,alle:23,turm:5},klein:{alt:7,alle:11,turm:4}};
+const schwarmGroesse=klein=>(klein?FLUG_SCHWARM.klein:FLUG_SCHWARM.voll).alle;
+
 // Nummer des Vogels in der Turmgruppe, sonst -1. Die kleine Fassung hat weniger Vögel und schickt alle passenden an den Turm.
 function turmNummer(i,klein){
+ const {alt,turm}=klein?FLUG_SCHWARM.klein:FLUG_SCHWARM.voll;
+ if(i>=alt)return turm+i-alt;
  if(i%3===0||!klein&&i%2===0)return -1;
  let n=0;
  for(let k=0;k<i;k++)if(k%3!==0&&(klein||k%2===1))n++;
@@ -30,7 +36,7 @@ function flugOrt(i,n,zeit,tau,ruhig,klein){
  }
  let x=FLUG_TURM.x+(9+.45*(i*7%9))*Math.sin(f),z=FLUG_TURM.z+(9+.6*(i*5%7))*Math.cos(f);
  // Jedem Vogel seine eigene Höhe. In der kleinen Fassung trennt `i%5` die vier besser als die Gruppennummer.
- let y=16+(klein?i%5:n)+Math.sin(1.7*f);
+ let y=16+(klein?i%5:n>4?n*2.3%5:n)+Math.sin(1.7*f);
  const e=tau===null?0:schreckHuelle(tau);
  if(e){
   const dx=x-FLUG_TURM.x,dz=z-FLUG_TURM.z,weg=e*(ruhig?1.5:5)/Math.hypot(dx,dz);
@@ -58,4 +64,4 @@ function flugpose(i,zeit,beginn,{klein=false,ruhig=false}={}){
  const tempo=Math.hypot(b.x-a.x,b.z-a.z)/(2*h),neigung=FLUG_KURVENLAGE*Math.atan(tempo*(kurs/h)/9.81);
  return {x:p.x,y:p.y,z:p.z,richtung,neigung:Math.max(-Math.PI/3,Math.min(Math.PI/3,neigung)),schlag}
 }
-if(typeof module==='object')module.exports={FLUG_TURM,turmNummer,flugpose};
+if(typeof module==='object')module.exports={FLUG_TURM,schwarmGroesse,turmNummer,flugpose};
