@@ -198,6 +198,8 @@ test('am Handy per Tipp: öffnen, anlegen, schließen, und die Faust bleibt im H
   assert.ok(Math.min(...breit.slice(2)) >= 44, 'jedes Ziel ist groß genug für den Daumen: ' + breit.slice(2));
   await page.tap('#tasche .close');
   await page.waitForFunction(() => jettenburg.zustand().playing);
+  // Nach dem Anlegen hebt sich die Hand erst ins Bild. Bei langsamen Bildern dauert das.
+  await page.waitForFunction(() => jettenburg.haende().faust[1] > -.95);
   const lage = await page.evaluate(() => jettenburg.haende().faust);
   assert.ok(Math.abs(lage[0]) < .95 && Math.abs(lage[1]) < .95, 'Faust im Bild: ' + lage);
   assert.deepEqual(spiel.protokoll.fehler, []);

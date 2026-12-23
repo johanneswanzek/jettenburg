@@ -46,6 +46,8 @@ Die [Werkstatt](../werkstatt/README.md) beschreibt für jede Datei den Erzeuger.
 
 ## Aufträge heute
 
+Dieser Abschnitt beschreibt die alte Kette. Aufträge, die gleichzeitig laufen und sich verzweigen, stehen in [questreihen.md](questreihen.md).
+
 Der Fortschritt ist eine Zahl: `stage` von 0 bis `finale`. Je Stufe gibt es entweder eine Person (`questPeople[stage]`) oder Stationen (`errands[stage]`).
 
 | Stufe | Kapitel | Ziel | Auslöser |
@@ -121,7 +123,7 @@ Ein Auftrag mit bekannten Gegenständen ist ein neuer Eintrag in `AUFTRAEGE` (`t
 
 ## Spielstand
 
-Die Tasche liegt als `progress.tasche` im Eintrag, ohne neue Formatversion. Fehlt sie, leitet `tascheAusStufen()` sie aus der erreichten Stufe ab. Unbekannte Gegenstände fallen beim Lesen einzeln weg.
+Die Tasche liegt als `progress.tasche` im Eintrag, ohne neue Formatversion. Fehlt sie, leitet `tascheAusStufen()` sie aus der erreichten Stufe ab. Dazu kommt, was die ersten Questreihen in `progress.reihen.dinge` selbst zählten. Unbekannte Gegenstände fallen beim Lesen einzeln weg.
 
 Der Fortschritt liegt im `localStorage` des Browsers unter dem Schlüssel `jettenburg.v1`, als ein JSON-Eintrag:
 

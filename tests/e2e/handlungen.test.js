@@ -39,9 +39,12 @@ test('Taste E: Der Stand gilt sofort, die Hand kommt, die Minze verschwindet ers
   assert.deepEqual(erste.gleich, { offen: 2, minze: 3 });
   assert.equal(erste.art, 'pfluecken');
   assert.ok(erste.nach <= .1, 'die Hand erscheint nach ' + erste.nach + ' s');
-  await spiel.page.waitForFunction(() => jettenburg.handlung().kontakt, null, { polling: 'raf' });
-  assert.equal((await minze()).filter(Boolean).length, 2);
-  assert.equal((await handlung()).ding, 'bachminze');
+  // Im selben Bild lesen: Auf einem langsamen Rechner ist der Griff sonst schon vorbei.
+  const griff = await (await spiel.page.waitForFunction(() => {
+    const h = jettenburg.handlung();
+    return h.kontakt && { ding: h.ding, minze: jettenburg.stationenSichtbar().minze.filter(Boolean).length };
+  }, null, { timeout: 60000, polling: 'raf' })).jsonValue();
+  assert.deepEqual(griff, { ding: 'bachminze', minze: 2 });
 });
 
 test('Pause mitten im Griff: Die Hand ist leer, die Welt stimmt mit dem Stand überein', async () => {
@@ -85,8 +88,8 @@ test('ein etwas zu früher Druck gilt, sobald die Person in Reichweite ist', asy
   const gesprochen = await page.evaluate(() => new Promise(fertig => {
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' }));
     jettenburg.stelleVorPerson(3);
-    let n = 0;
-    const schau = () => jettenburg.gespraech().direct ? fertig(true) : ++n > 3 ? fertig(false) : requestAnimationFrame(schau);
+    const ab = jettenburg.zustand().t;
+    const schau = () => jettenburg.gespraech().direct ? fertig(true) : jettenburg.zustand().t - ab > .5 ? fertig(false) : requestAnimationFrame(schau);
     requestAnimationFrame(schau);
   }));
   assert.equal(gesprochen, true);
@@ -103,7 +106,7 @@ test('Anklopfen und Steine werfen werden angeboten, wo es eine Tür und einen Ba
     await page.keyboard.press('KeyE');
   };
   await vor({ x: -20.14, z: 7.88, yaw: -2.13, pitch: 0 }, 'Anklopfen');
-  await page.waitForFunction(() => jettenburg.handlung().art === 'klopfen');
+  await page.waitForFunction(() => jettenburg.handlung().art === 'klopfen', null, { timeout: 60000, polling: 'raf' });
   // Die Figur hält .285 m Abstand zu Wänden. Weiter reicht auch die ausgestreckte Hand nicht, sonst steckte sie in der Tür.
   for (const zeit of [.1, .26, .45, .64]) {
     const vor = await page.evaluate(z => { jettenburg.spieleHandlung('klopfen', null, z); return jettenburg.handlung().vor; }, zeit);

@@ -32,7 +32,7 @@ function hebeAuf(k){
 const tempo=()=>wirkung(tasche,t<gestaerktBis).tempo;
 // Lädt eine geprüfte Tasche oder leitet sie bei alten Spielständen aus dem Fortschritt ab.
 function setzeTasche(fortschritt){
- tasche=!fortschritt?neueTasche():liesTasche(fortschritt.tasche)||tascheAusStufen(STUFEN,fortschritt.stage,fortschritt.done.filter(Boolean).length);
+ tasche=!fortschritt?neueTasche():liesTasche(fortschritt.tasche)||tascheAusStufen(STUFEN,fortschritt.stage,fortschritt.done.filter(Boolean).length,fortschritt.reihen?.dinge);
  neuInTasche.clear();gestaerktBis=-1;gewaehlt=null;
  zeigeFunde();zeigeAusruestung();zeigeTaschenknopf()
 }

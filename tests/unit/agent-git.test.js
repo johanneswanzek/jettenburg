@@ -102,3 +102,48 @@ test('git-Weg: Zweig löschen meldet Erfolg oder Misserfolg, ohne zu werfen', ()
     assert.equal(G.loescheZweig({ wurzel: arbeit, zweig: 'claude/log-4' }), false);
   } finally { process.env = vorher; fs.rmSync(ordner, { recursive: true, force: true }); }
 });
+
+test('Einmischen: Eine Prüfung gilt weiter, wenn seither nur main ohne Konflikt und ohne Handarbeit dazukam', () => {
+  const { ordner, arbeit } = baueRepo();
+  const vorher = process.env;
+  process.env = { ...vorher, ...LEER };
+  const schreibe = (datei, text) => fs.writeFileSync(path.join(arbeit, datei), text), kopf = () => git(arbeit, ['rev-parse', 'HEAD']);
+  const commit = (datei, text) => { schreibe(datei, text); git(arbeit, ['add', '.']); git(arbeit, ['commit', '--quiet', '-m', datei], WER); return kopf(); };
+  const aufMain = (datei, text) => { git(arbeit, ['checkout', '--quiet', 'main']); commit(datei, text); git(arbeit, ['push', '--quiet', 'origin', 'main']); git(arbeit, ['checkout', '--quiet', 'claude/x']); };
+  const nur = (von, bis = kopf()) => { git(arbeit, ['push', '--quiet', '--force', 'origin', 'HEAD:claude/x']); return G.nurEingemischt({ wurzel: arbeit, hauptzweig: 'main', von, kopf: bis }); };
+  try {
+    git(arbeit, ['checkout', '--quiet', '-b', 'claude/x']);
+    const geprueft = commit('neu.js', 'let b = 1;\n');
+    aufMain('main1.js', '1\n');
+    git(arbeit, ['merge', '--quiet', '--no-edit', 'main'], WER);
+    aufMain('main2.js', '2\n');
+    git(arbeit, ['merge', '--quiet', '--no-edit', 'main'], WER);
+    const sauber = kopf();
+    assert.equal(nur(geprueft), true, 'zweimal main ohne Konflikt');
+    assert.equal(nur(geprueft.slice(0, 10)), true, 'gekürzte Kennung');
+    assert.equal(nur('f'.repeat(40)), false, 'unbekannter Stand');
+
+    // Handarbeit im Merge-Commit fällt auf.
+    aufMain('main3.js', '3\n');
+    git(arbeit, ['merge', '--quiet', '--no-commit', '--no-ff', 'main'], WER);
+    commit('neu.js', 'let b = 2;\n');
+    assert.equal(nur(sauber), false, 'Merge mit eigener Änderung');
+
+    // Ein gewöhnlicher Commit und ein fremder Zweig, der nicht auf main liegt, entwerten die Prüfung.
+    git(arbeit, ['reset', '--quiet', '--hard', sauber]);
+    commit('noch.js', 'x\n');
+    assert.equal(nur(sauber), false, 'neuer Commit');
+    git(arbeit, ['checkout', '--quiet', '-b', 'fremd', 'main']); commit('fremd.js', 'x\n');
+    git(arbeit, ['checkout', '--quiet', 'claude/x']); git(arbeit, ['reset', '--quiet', '--hard', sauber]);
+    git(arbeit, ['merge', '--quiet', '--no-edit', 'fremd'], WER);
+    assert.equal(nur(sauber), false, 'anderer Zweig als main');
+
+    // Ein gelöster Konflikt ist Handarbeit.
+    git(arbeit, ['reset', '--quiet', '--hard', sauber]);
+    const eigene = commit('spiel.js', 'let a = 2;\n');
+    aufMain('spiel.js', 'let a = 3;\n');
+    spawnSync('git', ['merge', '--no-edit', 'main'], { cwd: arbeit, env: { ...process.env, ...WER } });
+    commit('spiel.js', 'let a = 4;\n');
+    assert.equal(nur(eigene), false, 'gelöster Konflikt');
+  } finally { process.env = vorher; fs.rmSync(ordner, { recursive: true, force: true }); }
+});

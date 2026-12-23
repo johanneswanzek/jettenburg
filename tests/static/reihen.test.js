@@ -1,0 +1,80 @@
+'use strict';
+// Die Daten der Questreihen: Sprechtexte, Aufnahmen, Verweise und dass jeder Auftrag auf jedem Weg endet.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { GAESTE, REDE, REIHEN, NEBEN, GEPLAUDER } = require('../../src/reihen.js');
+const { neuerLauf, angebote, laufende, zieleVon, erledige, redeVon, aufgabeVon } = require('../../src/reihenlauf.js');
+const { leereTasche, hat, wendeStufeAn } = require('../../src/gegenstaende.js');
+
+const audio = path.resolve(__dirname, '../../assets/audio');
+const personen = 6 + GAESTE.length;
+const ziele = Object.entries(NEBEN).flatMap(([id, { stufen }]) => Object.entries(stufen).flatMap(([stufe, { ziele }]) => ziele.map((ziel, k) => ({ ort: id + '/' + stufe + '/' + k, id, stufe, ziel }))));
+const zeilen = rede => (rede || []).map(r => r.zeile || r);
+const folgen = ziele.flatMap(({ ort, ziel }) => [ziel, ...(ziel.wahl || [])].map(f => ({ ort, ...f })));
+
+test('jede Zeile hat eine Person, höchstens 88 Zeichen und eine Aufnahme mit passender Dauer', () => {
+  for (const [name, [person, text, dauer]] of Object.entries(REDE)) {
+    assert.ok(person >= 0 && person < personen, name);
+    assert.ok(text.length > 10 && text.length <= 88, name + ' hat ' + text.length + ' Zeichen');
+    // Die Aufnahmen haben feste 96 kbit/s, die Größe ergibt also die Dauer.
+    const datei = path.join(audio, 'r-' + name + '.mp3');
+    assert.ok(fs.existsSync(datei), datei + ' fehlt');
+    assert.ok(Math.abs(fs.statSync(datei).size / 12000 - dauer) < .25, name + ' dauert nicht ' + dauer + ' s');
+  }
+  const verwaist = fs.readdirSync(audio).filter(n => n.startsWith('r-') && !REDE[n.slice(2, -4)]);
+  assert.deepEqual(verwaist, [], 'Aufnahme ohne Zeile');
+});
+
+test('jede Zeile wird gesprochen und von der richtigen Person', () => {
+  const benutzt = new Set();
+  const pruefe = (ort, person, rede) => { for (const z of zeilen(rede)) { assert.ok(REDE[z], ort + ': ' + z + ' fehlt'); assert.equal(REDE[z][0], person, ort + ': ' + z); benutzt.add(z); } };
+  for (const { ort, ziel } of ziele) { pruefe(ort, ziel.person, ziel.rede); for (const w of ziel.wahl || []) pruefe(ort, ziel.person, w.rede); }
+  for (const { person, zeilen: z } of GEPLAUDER) pruefe('Geplauder', person, z);
+  assert.deepEqual(Object.keys(REDE).filter(z => !benutzt.has(z)), []);
+});
+
+test('Stufen, Bedingungen und Schalter verweisen nur auf Vorhandenes', () => {
+  assert.deepEqual(REIHEN.flatMap(r => r.auftraege).sort(), Object.keys(NEBEN).sort());
+  const gesetzt = new Set(folgen.flatMap(f => f.setzt || []));
+  const bedingungen = [...Object.values(NEBEN), ...ziele.map(z => z.ziel), ...ziele.flatMap(z => z.ziel.rede || []), ...GEPLAUDER].map(o => o.wenn).filter(Boolean);
+  for (const { fertig = [], schalter = [], ohne = [] } of bedingungen) {
+    for (const id of fertig) assert.ok(NEBEN[id], id);
+    for (const s of [...schalter, ...ohne]) assert.ok(gesetzt.has(s), 'Schalter ' + s + ' setzt niemand');
+  }
+  for (const { id, ort, stufe, ziel } of ziele) {
+    assert.ok(ziel.person !== undefined ? ziel.rede.length : ziel.aktion && Number.isFinite(ziel.x) && Number.isFinite(ziel.z), ort);
+    if (stufe === 'angebot') assert.notEqual(ziel.person, undefined, id + ' beginnt mit einem Gespräch');
+  }
+  for (const [id, { titel, lohn, stufen }] of Object.entries(NEBEN)) {
+    assert.ok(titel && lohn && stufen.angebot, id);
+    for (const { aufgabe, nach, ziele } of Object.values(stufen)) {
+      assert.ok(aufgabe.length <= 52, aufgabe);
+      for (const n of [nach, ...ziele.flatMap(z => [z.nach, ...(z.wahl || []).map(w => w.nach)])]) assert.ok(n === undefined || n === 'fertig' || stufen[n], id + ': ' + n);
+    }
+  }
+});
+
+// Geht alle Entscheidungen durch: Reihenfolge der Ziele, Antworten und die Aufträge selbst.
+test('jeder Weg durch die Aufträge führt zum Ende, und niemand gibt ab, was er nicht hat', () => {
+  const gesehen = new Set(), offen = [{ lauf: neuerLauf(), tasche: leereTasche() }], enden = new Set();
+  while (offen.length) {
+    const { lauf, tasche } = offen.pop(), offeneIds = [...laufende(lauf), ...angebote(lauf)];
+    if (!offeneIds.length) { enden.add(lauf.schalter.slice().sort().join()); assert.equal(lauf.verfolgt, null); continue; }
+    for (const id of offeneIds) {
+      const da = zieleVon(lauf, id);
+      assert.ok(da.length, id + ' steckt fest: ' + JSON.stringify(lauf));
+      assert.ok(aufgabeVon(lauf, id, lauf.auftraege[id]?.weg.at(-1) || 'angebot'));
+      for (const { k, ziel } of da) for (const antwort of ziel.wahl ? ziel.wahl.keys() : [null]) {
+        if (ziel.person !== undefined) assert.ok(redeVon(lauf, ziel.rede).length, id + ' schweigt');
+        for (const [ding, n] of Object.entries({ ...ziel.nimmt, ...ziel.wahl?.[antwort]?.nimmt })) assert.ok(hat(tasche, ding, n), id + ' nimmt ' + ding);
+        const neu = structuredClone(lauf), danach = structuredClone(tasche);
+        wendeStufeAn(danach, erledige(neu, id, k, antwort));
+        const schluessel = JSON.stringify([Object.entries(neu.auftraege).map(([i, a]) => [i, a.weg.at(-1), a.erledigt.slice().sort()]).sort(), neu.schalter.slice().sort(), Object.entries(danach.dinge).sort()]);
+        if (!gesehen.has(schluessel)) { gesehen.add(schluessel); offen.push({ lauf: neu, tasche: danach }); }
+      }
+    }
+  }
+  assert.ok([...enden].some(e => e.includes('veltin-still')) && [...enden].some(e => e.includes('veltin-laut')), 'beide Ausgänge sind erreichbar');
+});

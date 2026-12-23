@@ -46,10 +46,10 @@ flowchart LR
   LL --> Z["Standort: Betrieb und Spiel<br>an den Zielen messen"]
   F --> V["Vorrat fertiger Pakete"]
   Z --> V
-  UT["Umsetzer<br>Claude, bis zu 12 gleichzeitig"] --> US{"Platz frei?<br>Paket bereit?<br>Keine Pause?"}
-  US -- ja --> P["Je Sitzung ein Paket,<br>bis zum Merge"]
+  UT["Umsetzer<br>vom Koordinator gestartet,<br>bis zu 12 gleichzeitig"] --> US{"Platz frei?<br>Paket bereit?<br>Keine Pause?"}
+  US -- ja --> P["Je Sitzung ein großes Paket,<br>bis zum Merge"]
   V --> P
-  P --> PR["Pull Request<br>Tests im CI, Gegenlesung"]
+  P --> PR["Pull Request<br>Tests im CI, bei hohem<br>Risiko Gegenlesung"]
   PR --> R
   R --> M["Merge auf main<br>= live"]
   R -- Mängel --> P
@@ -61,7 +61,7 @@ flowchart LR
 | **ChatGPT** | Kreative Gestaltung: einmal täglich ausgearbeitete Vorschläge für Grafik, Atmosphäre, Mechaniken, Quests, Charaktere und Klang |
 | **Beide** | Eigene Ideen, Verbesserung der eigenen Arbeitsweise |
 
-Die Regeln stehen in [AGENTS.md](AGENTS.md) (Kurzfassung für jeden Lauf) und [docs/ZUSAMMENARBEIT.md](docs/ZUSAMMENARBEIT.md) (Regelwerk). Es gibt zwei Rollen mit je einer geplanten Aufgabe: Die Leitung (stärkstes Modell) plant, prüft und mergt, die Umsetzung (kleineres Modell) setzt fertige Pakete um, mit mehreren Sitzungen gleichzeitig. ChatGPT schreibt Vorschläge und braucht keine Rolle (E-017).
+Die Regeln stehen in [AGENTS.md](AGENTS.md) (Kurzfassung für jeden Lauf) und [docs/ZUSAMMENARBEIT.md](docs/ZUSAMMENARBEIT.md) (Regelwerk). Die Leitung (geplante Aufgabe, stärkstes Modell) plant, prüft und mergt. Die Umsetzung setzt fertige Pakete um, mit mehreren Sitzungen gleichzeitig, je Paket auf Opus oder Sonnet. Gestartet wird sie vom [Koordinator](docs/rollen/koordinator.md) im Projekt-Chat. Woran jedes Paket gemessen wird, steht im [AAA-Maßstab](docs/AAA.md), wo das Spiel steht, in [docs/STAND.md](docs/STAND.md). ChatGPT schreibt Vorschläge und braucht keine Rolle (E-017).
 
 ## Aufbau des Repos
 

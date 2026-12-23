@@ -81,6 +81,23 @@ const DINGFORM={
   g.computeVertexNormals();g.scale(.055,.15,.055);
   return new T.Mesh(g,new T.MeshStandardMaterial({map:wood.map,color:0xc79a63,roughness:.8}))
  },lage:[-.025,.01,-.085],dreh:[.35,0,0]},
+ weidenruten:{form:()=>{
+  const bund=new T.Group(),rute=new T.CylinderGeometry(.0022,.0045,.52,6),rinde=new T.MeshStandardMaterial({color:0x8f9440,roughness:.85});
+  for(let i=0;i<9;i++){const m=new T.Mesh(rute,rinde),r=.0065*Math.sqrt(i);m.position.set(r*sin(i*2.4),.09,r*cos(i*2.4));m.rotation.set(.05*sin(i*3.1),0,.05*cos(i*2.3));bund.add(m)}
+  return bund
+ },lage:[-.03,0,-.07],dreh:[-.5,0,.2]},
+ daubenbecher:{form:()=>{
+  const g=new T.Group(),holz=new T.MeshStandardMaterial({map:wood.map,color:0xb98a57,roughness:.8,side:T.DoubleSide}),reif=new T.MeshStandardMaterial({color:0x7a6a3c,roughness:.9});
+  g.add(new T.Mesh(new T.CylinderGeometry(.036,.042,.1,12,1,true),holz));
+  const boden=new T.Mesh(new T.CircleGeometry(.04,12).rotateX(-pi/2),holz);boden.position.y=-.038;g.add(boden);
+  for(const [y,r] of [[-.03,.0418],[.03,.0382]]){const m=new T.Mesh(new T.TorusGeometry(r,.0028,6,24).rotateX(pi/2),reif);m.position.y=y;g.add(m)}
+  return g
+ },lage:[-.05,.005,-.08],dreh:[0,0,0]},
+ mehlprobe:{form:()=>{
+  const sack=new T.LatheGeometry([[0,-.045],[.03,-.043],[.041,-.02],[.036,.012],[.014,.032],[.012,.038],[.024,.056],[.02,.058],[0,.045]].map(a=>new T.Vector2(...a)),18);
+  return new T.Mesh(sack,new T.MeshStandardMaterial({map:wool,normalMap:woolN,color:0xd8cba8,roughness:.97,side:T.DoubleSide}))
+ },lage:[-.045,.01,-.08],dreh:[-1.4,0,0]},
+ gewichtsstein:{form:()=>{const g=new T.Group();gewicht(g,0,-.03,0,.036);return g},lage:[-.045,0,-.08],dreh:[-1.4,0,0]},
  kiesel:{form:()=>{const m=new T.Mesh(kiesel[0],new T.MeshStandardMaterial({color:0x8d8674,roughness:.9}));m.scale.setScalar(.023);return m},lage:[-.03,-.008,-.062],dreh:[0,0,0]},
  kohle:{form:()=>new T.Mesh(new T.CylinderGeometry(.005,.004,.12,7),new T.MeshStandardMaterial({color:0x211d19,roughness:.95})),lage:[-.03,.02,-.09],dreh:[-1.25,0,.25]}
 };
@@ -91,7 +108,7 @@ function dingAus(name,mass){
  return g
 }
 // Klang der Handlungen. Bis alle Klänge aus klang.js auf main liegen, springen die vorhandenen Töne ein.
-const ERSATZKLANG={Rute:['Schritt1',.0032],Aufheben:['Holz',.002],Ablegen:['Holz',.0026],Eimer:['Schritt8',.0042],Balken:['Holz',.0046],Anstoss:['Schritt4',.006],Scharren:['Schritt2',.0042],Steinwasser:['Schritt9',.0055],Antwort:['Holz',.0014],Ja:['Schritt0',.0012]};
+const ERSATZKLANG={Rute:['Schritt1',.0032],Aufheben:['Holz',.002],Ablegen:['Holz',.0026],Eimer:['Schritt8',.0042],Balken:['Holz',.0046],Anstoss:['Schritt4',.006],Scharren:['Schritt2',.0042],Stein:['Schritt3',.005],Steinwasser:['Schritt9',.0055],Antwort:['Holz',.0014],Ja:['Schritt0',.0012]};
 function klinge(name,ort){
  if(typeof klangAn==='function'){klangAn(name,ort);return}
  const [ton,pegel]=ERSATZKLANG[name]||[];
@@ -132,15 +149,15 @@ function baueHandlungen(){
  buehne={gruppe,hand,schuh,dinge,strahl,splitter,ringe,ringzeit:9,stein,vorlauf:3}
 }
 // Beginnt eine Handlung. ding ist eine Kennung aus DINGFORM oder AUSRUESTUNG. beiKontakt ändert die sichtbare Welt, wenn die Hand ankommt:
-// Was der Spielstand braucht, muss vorher geschehen sein. ort ist die Stelle in der Welt, von der der Klang kommt.
-function handle(art,{ding=null,ort=null,beiKontakt=null}={}){
+// Was der Spielstand braucht, muss vorher geschehen sein. ort ist die Stelle in der Welt, von der der Klang kommt, klang ersetzt den üblichen.
+function handle(art,{ding=null,ort=null,klang=HANDLUNGEN[art].klang,beiKontakt=null}={}){
  brichHandlungAb();
  if(!buehne){beiKontakt?.();return}
  if(ding&&!buehne.dinge[ding]&&AUSRUESTUNG?.netze[ding]){
   const netz=buehne.dinge[ding]=ausruestungsNetz(ding);
   netz.rotation.set(-.5,pi,.4);netz.traverse(o=>{o.frustumCulled=false});buehne.hand.griff.add(netz)
  }
- handlung={art,zeit:0,ding,ort,beiKontakt,schlag:0}
+ handlung={art,zeit:0,ding,ort,klang,beiKontakt,schlag:0}
 }
 // Für Gesprächsenden: Die Hand kommt erst ins Bild, wenn die Gesprächskamera zurück ist.
 function reiheHandlung(art,was){handlungsReihe.push([art,was])}
@@ -165,7 +182,7 @@ function streue(was,{x,y,z},mal=1){
 function trifftHand(h){
  const d=HANDLUNGEN[h.art];
  if(!h.schlag++)h.beiKontakt?.();
- if(d.klang)klinge(d.klang,h.ort?{x:h.ort.x,z:h.ort.z}:undefined);
+ if(h.klang)klinge(h.klang,h.ort?{x:h.ort.x,z:h.ort.z}:undefined);
  if(d.ruck)vibriere(d.ruck);
  stosseKopf(...d.kopf);
  if(d.streut&&!still.matches){

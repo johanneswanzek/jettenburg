@@ -30,6 +30,8 @@ const setzDich = async () => {
   await sitzt(true);
 };
 const fest = async () => {
+  // Der Becher steht erst da, wenn die Hand ihn abgestellt hat.
+  await spiel.page.waitForFunction(() => !jettenburg.handlung().art, null, { timeout: 60000 });
   const z = await spiel.zustand(), { becher } = await spiel.page.evaluate(() => jettenburg.stationenSichtbar());
   return { x: z.x, z: z.z, stage: z.stage, becher };
 };
