@@ -2,7 +2,7 @@
 // Messanzeige: Schalter in der Adresse und Auswertung der Bildzeiten.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { messungAus, messwerte } = require('../../src/messung.js');
+const { messungAus, messwerte, zeigeMessung } = require('../../src/messung.js');
 
 test('nur messung=1 schaltet die Anzeige ein', () => {
   assert.equal(messungAus('?messung=1'), true);
@@ -29,18 +29,17 @@ test('eine Markierung wird nach 15 Sekunden Uhrzeit frei, auch wenn kein Bild ge
     return e;
   };
   const attrappen = {
-    location: { search: '?messung=1' }, document: { createElement: element, body: { append() {} } }, performance: { now: () => uhr },
-    getSelection: () => ({ get isCollapsed() { return !markiert; }, anchorNode: null }),
-    renderer: { info: { render: { triangles: 1, calls: 1 }, memory: { textures: 1 } } }, factor: 1, knapp: false, small: true, innerWidth: 1, innerHeight: 1, devicePixelRatio: 1
+    location: { search: '?messung=1' }, document: { createElement: element, body: { append() {} }, getSelection: () => ({ get isCollapsed() { return !markiert; }, anchorNode: null }) }, performance: { now: () => uhr },
+    innerWidth: 1, innerHeight: 1, devicePixelRatio: 1
   };
   for (const [name, wert] of Object.entries(attrappen)) Object.defineProperty(globalThis, name, { value: wert, configurable: true, writable: true });
   t.after(() => { for (const name of Object.keys(attrappen)) delete globalThis[name]; });
-  const { zeigeMessung } = require('../../src/messung.js');
-  zeigeMessung(.02);
+  const stand = { renderer: { info: { render: { triangles: 1, calls: 1 }, memory: { textures: 1 } } }, factor: 1, knapp: false, small: true };
+  zeigeMessung(.02, stand);
   markiert = true;
-  zeigeMessung(2);
-  uhr = 14000; zeigeMessung(2);
+  zeigeMessung(2, stand);
+  uhr = 14000; zeigeMessung(2, stand);
   assert.equal(markiert, true);
-  uhr = 15000; zeigeMessung(2);
+  uhr = 15000; zeigeMessung(2, stand);
   assert.equal(markiert, false);
 });

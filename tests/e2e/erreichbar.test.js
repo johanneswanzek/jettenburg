@@ -10,11 +10,12 @@ after(async () => { await spiel?.schliessen(); });
 
 test('alle Ziele sind vom Startpunkt aus zu Fuß erreichbar', async () => {
   // Die Flutfüllung läuft einmal in der Seite und dauert dort ein bis zwei Sekunden.
-  const { stand, auftraege, orte, kinder } = await spiel.page.evaluate(() => ({ stand: jettenburg.erreichbar(), auftraege: jettenburg.auftraege(), orte: jettenburg.orte(), kinder: jettenburg.kinder().flatMap(g => g.kinder).map(k => k.name) }));
+  const { stand, auftraege, orte, kinder } = await spiel.page.evaluate(() => ({ stand: { ...jettenburg.erreichbar(), gaeste: jettenburg.gaeste().length }, auftraege: jettenburg.auftraege(), orte: jettenburg.orte(), kinder: jettenburg.kinder().flatMap(g => g.kinder).map(k => k.name) }));
   const namen = art => stand.ziele.filter(o => o.art === art).map(o => o.name);
   assert.deepEqual(namen('station'), Object.values(auftraege.stationen).flat().map(o => o.name), 'jede Station ist dabei');
   assert.equal(namen('station').length, 7);
-  assert.equal(namen('person').length, 6, 'alle sechs sprechenden Personen sind dabei');
+  assert.equal(namen('person').length, 6 + stand.gaeste, 'alle sprechenden Personen und Auftraggeber sind dabei');
+  assert.ok(namen('reihenort').length >= 8, 'die Orte der Questreihen sind dabei');
   assert.deepEqual(namen('ort'), orte.map(o => o.name), 'jede Sehenswürdigkeit ist dabei');
 
   const stelle = o => o.name + ' (' + o.x.toFixed(2) + ', ' + o.z.toFixed(2) + ')';

@@ -1,5 +1,18 @@
 'use strict';
 // Die sechs sprechenden Bewohner und ihr Tagesablauf. Wichtige Namen: resident, duty, villagers.
+import {besetzeKopf} from './mimik.js';
+import './reihen.js';
+import {$,C,H,T,V,canvas,clamp,cos,cube,dist,orb,pi,scene,sin,tau,tex} from './welt.js';
+import {BARETT,KREMPE,hautlicht,kopfputz} from './figurstoff.js';
+import {webtakt} from './webtakt.js';
+import {belebt} from './schritte.js';
+import {folgeErreicht} from './auftragsdaten.js';
+import {arbeitsgeraet,beiseite,wartezeit,weg} from './tagwerk.js';
+import {activeLine,anglePan,direct,effect,jaw,player,playing,roundSound,stage,until,webklang} from './spiel.js';
+import {gegenueber} from './reihenspiel.js';
+import {film,still} from './regie.js';
+import {wegweisung} from './wegweisung.js';
+import {landmarks} from './ort.js';
 const villagers=[],headShape=new T.BufferGeometry();
 const facePos=D.heads.map(x=>x*.000103);
 headShape.setAttribute('position',new T.Float32BufferAttribute(facePos,3));headShape.setIndex(D.faces);headShape.computeVertexNormals();
@@ -267,16 +280,17 @@ const saetze=D.lines.map(([,text],id)=>{
 });
 // Anschläge an Lenes Webstuhl und wie viele davon der lose Keil nachklappern ließ.
 let anschlaege=0,nachschlaege=0;
+const weisArm=new T.Quaternion(),weisWinkel=new T.Euler();
 function duty(o,t,dt){
  const {person,path,lens,i,root,body,arms,legs,head,tool}=o;
- const engaged=direct&&activeLine>=0&&D.lines[activeLine][0]===i;
+ const engaged=gegenueber()===i;
  const clock=Math.max(0,t+D.offsets[i>>1]-wartezeit[i>>1]),phase=clock%92,meeting=phase>=32&&phase<59;
  const talking=activeLine>=0&&D.lines[activeLine][0]===i,engage=talking||meeting;
  let {x,z,a,pace,travel,walking}=weg(o,phase,Math.floor(clock/92));
  const smooth=q=>q*q*(3-2*q);
  [x,z]=beiseite(o,x,z,dt);
  if(engaged){pace=0;walking=false;a=Math.atan2(player.x-x,player.z-z)}
- const partner=villagers[i^1],paired=meeting&&(!direct||(D.lines[activeLine]?.[0]>>1)!==(i>>1));
+ const partner=villagers[i^1],paired=meeting&&(!direct||gegenueber()<0||(gegenueber()>>1)!==(i>>1));
  head.userData.partner=paired?partner.head:null;
  let reach=0;
  if(paired){
@@ -385,6 +399,8 @@ function duty(o,t,dt){
  
  for(const eye of o.eyes)eye.position.x=.00078*sin(1.33*t+i)+.00031*sin(3.1*t);
  tool.visible=w>.45;
+ // Nur bei der ersten Bitte, und nur solange ihre Einstellung läuft.
+ const weist=i===0&&engaged&&activeLine===0&&film?.v===o&&film.end===null&&!still.matches?wegweisung(t-film.began,landmarks[0][1]-x,landmarks[0][2]-z,o.angle):null;
  tool.rotation.x=hammer?.16*beat:i===2?.29+.22*beat:.07*beat;
  for(let k=0;k<2;k++){
   const s=k?1:-1,{arm,elbow}=arms[k],{leg,knee,foot}=legs[k];
@@ -426,7 +442,13 @@ function duty(o,t,dt){
    arm.rotation.z+=grip*.11;
    arm.rotation.z-=pause*.053
   }else{
-   arm.rotation.z+=pause*.173;arm.rotation.x-=.29*pause;elbow.rotation.x-=pause*1.08;elbow.rotation.z-=.41*pause
+   arm.rotation.z+=pause*.173;arm.rotation.x-=.29*pause;elbow.rotation.x-=pause*1.08;elbow.rotation.z-=.41*pause;
+   // Die freie Hand ersetzt die Grundhaltung nach Stärke, sie kommt nicht obendrauf.
+   if(weist?.staerke){
+    const m=weist.staerke,misch=(teil,x,y,z)=>teil.rotation.set(T.MathUtils.lerp(teil.rotation.x,x,m),T.MathUtils.lerp(teil.rotation.y,y,m),T.MathUtils.lerp(teil.rotation.z,z,m));
+    arm.quaternion.slerp(weisArm.setFromEuler(weisWinkel.set(-1.7,weist.richtung-body.rotation.y,0,'YXZ')),m);
+    misch(elbow,-.35,0,0);misch(wrist,-.1,.72,-.12)
+   }
   }
  }
  belebt(o,t,dt,dist(player.x-x,player.z-z),pace,travel/(1.32*scale));
@@ -444,3 +466,4 @@ function duty(o,t,dt){
  }
  o.phase=phase;o.round=Math.floor(clock/92);o.walking=walking;o.meeting=meeting;o.distance=dist(player.x-x,player.z-z)
 }
+export {anschlaege,cloth,duty,garment,group,handShape,hide,joinTrim,leatherMat,linen,nachschlaege,piece,resident,stitched,villagers,wool,woolN};

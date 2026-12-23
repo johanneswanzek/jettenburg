@@ -68,4 +68,4 @@ function schritt(x,z,dx,dz,open,free){
  }
  return [tx,tz]
 }
-if(typeof module==='object')module.exports={GRENZEN,inDerWelt,baueHausTest,trifftRechteck,trifft,verdeckt,schritt};
+export {GRENZEN,baueHausTest,inDerWelt,schritt,trifft,trifftRechteck,verdeckt};

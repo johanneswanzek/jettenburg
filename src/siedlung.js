@@ -1,6 +1,14 @@
 'use strict';
 // Übrige Häuser aus Kataster-Umrissen samt Kollision. Wichtige Namen: siedlung, hausTest, inHauswand, einzelbau.
 // X nach Osten, Z nach Süden, Y Höhe. Die fünf fotografisch modellierten Häuser haben eigene Kollisionen.
+import './hecke.js';
+import {baueHausTest,trifft} from './kollision.js';
+import {C,H,T,V,beam,boards,box,clamp,cos,dist,frame,here,houses,pick,pole,rand,range,roads,scene,seed,setzeWelt,sin,smoke} from './welt.js';
+import {obj} from './details.js';
+import {FASSADE} from './fassade.js';
+import {fenster} from './fenster.js';
+import {PUTZ,ashlar,brace,clay,footprints,lime,mossRoof,oak,pane,plank,quarry,rail,rubble,simpleDoor,stud,terra} from './ort.js';
+import {gaststube} from './alltag.js';
 const einzelbau=new Set([35404726,35404730,35404731,35538707,76765563]);
 const bauteile=[],hausTest=baueHausTest(KAT.buildings,einzelbau);
 // Nur Hauswände, für den Schall: Kataster und die fünf Einzelbauten. Bänke und Zäune in `obstacles` schlucken keine Stimme.
@@ -24,7 +32,7 @@ function siedlung(){
  // The longest dimension of the minimum-area bounding rectangle supplies the ridge direction.
  for(const [id,type,address,p] of KAT.buildings){
   if(einzelbau.has(id))continue;
-  seed=id;
+  setzeWelt.seed(id);
   let min=Infinity,ux,uz,x,z,width,length;
   for(let i=0;i<p.length;i++){
    let [a,b]=p[i],[c,d]=p[(i+1)%p.length],L=dist(a-c,b-d);if(L<.56)continue;
@@ -80,7 +88,7 @@ function siedlung(){
     row(-1.26,.42,.42,-1.26,rubble,C(0xb9ac9a),.26,.82);
     row(.42,1.3,1.3,.42,baseMat,col,.53,1);
     row(1.3,ry(A),ry(B),1.3,baseMat,col,1,.78);
-    region='stud';
+    setzeWelt.region('stud');
     let r=roofPt(A),q=roofPt(B);r[1]-=.072;q[1]-=.072;
     if(v-u>.075)beam(r.slice(0,3),q.slice(0,3),.172,oak,post,.151)
    }
@@ -100,7 +108,7 @@ function siedlung(){
   for(let [k,{X,Z,angle,l,ax,az}] of walls.entries()){
    let door=inn?l>14.8&&az>.81&&ax>.42:k===frontSide,count=inn&&door?5:Math.max(1,Math.floor(l/(barn?3.7:2.38))),step=l/count,gable=ry([X,Z])-e;
    here(X,y,Z,angle,()=>{
-    region='stud';rail(post,e-.078,l,.18);
+    setzeWelt.region('stud');rail(post,e-.078,l,.18);
     if(tall)rail(post,2.77,l,.192);
     if(fach||barn){
      for(let j=0;j<=count;j++)stud(post,-l/2+step*j,.32,e,.156);
@@ -114,7 +122,7 @@ function siedlung(){
      }
     }
     if(gable>2.25&&l>4.7&&!barn){
-     region='trim';
+     setzeWelt.region('trim');
      for(let j of [-1,1])pane(j*.734,e+.92,.54,.81,0,0,post);
      rail(post,e+.362,Math.min(l*.77,4.2),.114)
     }
@@ -123,12 +131,12 @@ function siedlung(){
      let u=step*(i+.5)-l/2;
      let enter=door&&i===Math.floor(count/2);
      if(enter){
-      region='stud';
+      setzeWelt.region('stud');
       const w=barn?Math.min(step-.3,2.55):1.24;
       simpleDoor(u,floor,w,Math.min(e-.15,2.28),paint);
       box(quarry,ashlar,u,floor-.088,.185,w+.27,.35,.61);
       if(!barn){
-       region='detail';
+       setzeWelt.region('detail');
        for(let j of [-1,1])beam([u+j*.82,1.96,.14],[u+j*.82,2.42,.84],.074,oak,post);
        box(boards,0x956452,u,2.53,.61,2.18,.128,1.19,.281);
        box(clay,0xc0ad98,u,2.615,.61,2.23,.093,1.24,.281);
@@ -142,7 +150,7 @@ function siedlung(){
      }
      for(let j=enter?1:0;j<(tall?2:1);j++){
       let m=j?2.77:0,v=m+(j?1.35:1.55),w=Math.min(.91,step*.41),h=j?1.21:1.09;
-      region='trim';
+      setzeWelt.region('trim');
       // Ohne Fachwerk sitzt das Fenster in der Wand statt bündig mit den Balken.
       if(central&&step>1.89){const laden=step>2.48&&rand()<.52?paint:0;here(0,0,fach?0:-.1,0,()=>pane(u,v,w,h,laden,0,post))}
       else{
@@ -163,7 +171,7 @@ function siedlung(){
    })
   }
   if(!barn&&min>49){
-   region='stud';
+   setzeWelt.region('stud');
    let b=V(x+ux*length*.17,y+ridge,z+uz*length*.17);
    if(!hausTest(b.x,b.z,.01))continue;
    here(b.x,b.y,b.z,Math.atan2(-uz,ux),()=>{
@@ -188,5 +196,6 @@ function siedlung(){
   }
   let m=new T.Mesh(g,materials.get(mat));m.receiveShadow=m.castShadow=true;scene.add(m);bauteile.push(m)
  }
- region='core';seed=saved
+ setzeWelt.region('core');setzeWelt.seed(saved)
 }
+export {bauteile,einzelbau,hausTest,inHauswand,siedlung};

@@ -1,5 +1,9 @@
 'use strict';
 // Gegenstände aus MODELS (Fass, Korb, Leiter), Werkstücke aus WERKSTUECKE in eigenen Metern, Atmosphäre, Feinschliff. Wichtige Namen: obj, werkstueck, objects, details, atmosphere.
+import {baueStrahlen} from './strahlen.js';
+import {C,H,T,V,bark,batches,beam,block,boards,box,canvas,clamp,cos,cube,cyl,dist,draw,frame,here,houses,laubstoff,leaf,metal,mobile,obstacles,onRoad,orb,pi,pick,plain,plane,pole,rand,range,region,round,scene,seed,setzeWelt,sin,small,smoke,sonneRichtung,tau,tex,tickUniform,tile,up,winds,wood} from './welt.js';
+import {baueRauch} from './rauch.js';
+import {linen,wool} from './leben.js';
 const assets={};
 function decode(s,type){const a=atob(s),b=new Uint8Array(a.length);for(let i=0;i<a.length;i++)b[i]=a.charCodeAt(i);return new type(b.buffer)}
 function koerper(v,f){
@@ -58,7 +62,7 @@ function werkstueck(id,x,y,z,a=0,tint=0xffffff){obj(id,x,y,z,WERKSTUECKE[id].hoe
 // Mitte jeder vollen Baumkrone in Weltkoordinaten. Die Testschnittstelle liest sie (jettenburg.baeume).
 const kronen=[],KARTEN_JE_KRONE=270;
 function greenery(x,z,h){
- let save=region;region='tree';let a=range(0,tau),tint=pick([0xcedb95,0xffd49a,0xc0ad62,0xacc697]);
+ let save=region;setzeWelt.region('tree');let a=range(0,tau),tint=pick([0xcedb95,0xffd49a,0xc0ad62,0xacc697]);
  here(x,H(x,z)-.06,z,a,()=>{
   block(0,0,h*.043,h*.043);
   // Am Ochsen spielt der vierte Auftrag: Bäume dort bekommen Stamm und volle Krone wie im Dorfkern.
@@ -66,11 +70,11 @@ function greenery(x,z,h){
   if(dist(x+24,z)<62||dist(x+112,z-95)<28||nahOchsen)obj('baum',0,0,0,h,0,0x9e8a7a);
   else beam([0,0,0],[.24,h*.69,h*.09],h*.024,bark,0xa58966,h*.024,cyl);
   const farAlt=dist(x+25,z)>68&&dist(x+112,z-95)>32,far=farAlt&&!nahOchsen;
-  region=far?'far':'leaf';
+  setzeWelt.region(far?'far':'leaf');
   // Die gemeinsame Zufallsfolge läuft genau so weit wie vor dem Umbau, sonst verschiebt sich das ganze Dorf.
   for(let i=0;i<MODELS.laub.length;i+=farAlt?8:1)for(let k=0;k<5;k++)rand();
   // Das Laub würfelt mit einer eigenen Folge je Baum.
-  const alt=seed;seed=(Math.imul(Math.round(x*100),73856093)^Math.imul(Math.round(z*100),19349663))>>>0;
+  const alt=seed;setzeWelt.seed((Math.imul(Math.round(x*100),73856093)^Math.imul(Math.round(z*100),19349663))>>>0);
   let inc=far?(mobile?8:4):1;
   // Mitte jeder vollen Krone in Weltkoordinaten, für die Testschnittstelle.
   if(!far)kronen.push(V(.13,2.45,.73).multiplyScalar(h/4.364).applyMatrix4(frame));
@@ -81,7 +85,7 @@ function greenery(x,z,h){
    karten.push([i,sin(u*3.7+lage[0])*sin(b*3.9+lage[1])+sin(v*3.7+lage[2])*sin(b*2.9+lage[0])+.9*Math.min(1,Math.hypot(u-.13,b-2.45,v-.73)/1.2)])
   }
   if(!far)karten.sort((p,q)=>q[1]-p[1]).length=KARTEN_JE_KRONE;
-  for(const [i] of karten){
+  const zweige=(karten,far)=>{for(const [i] of karten){
    let [u,b,v]=MODELS.laub[i],f=h/4.364,r=f*range(.5,.86)*(far?(mobile?2.5:1.85):1);
    // Jede Karte ist ein Zweig: Der Stiel zeigt zur Mitte der Krone, das Laub nach außen. Innen ist es dunkler.
    const aus=V(u-.13,b-2.45,v-.73),tief=clamp(aus.length()/1.75,0,1);
@@ -90,10 +94,14 @@ function greenery(x,z,h){
    aus.normalize();aus.x+=range(-.4,.4);aus.z+=range(-.4,.4);aus.normalize();
    const q=new T.Quaternion().setFromUnitVectors(up,aus).multiply(new T.Quaternion().setFromAxisAngle(up,range(0,tau)));
    draw(plane,leaf,p,f*u,f*b,f*v,r*1.12,r,r,q)
-  }
-  seed=alt;
+  }};
+  zweige(karten,far);
+  // Endet die volle Krone, übernimmt eine sparsame bis zur Sichtweite des Stamms. Sonst stünde der Stamm dort kahl.
+  // In der sparsamen Fassung endet der Stamm schon mit der vollen Krone.
+  if(!far&&!small){setzeWelt.region('fernkrone');zweige(karten.filter((_,k)=>k%4===0),true)}
+  setzeWelt.seed(alt);
  });
- region=save
+ setzeWelt.region(save)
 }
 function details(){
  for(let [x,z,a,w,d] of houses){
@@ -176,7 +184,7 @@ function finishing(){
    g.beginPath();g.ellipse(x,y,r*1.6,r,0,0,tau);g.fill()
   }
  });wheat.colorSpace=T.SRGBColorSpace;
- const crust=new T.MeshStandardMaterial({map:wheat,bumpMap:wheat,bumpScale:.0019,roughness:.87});
+ const crust=new T.MeshStandardMaterial({map:wheat,roughness:.87});
  for(let b of batches.values()){
   if(b.geo===orb&&b.mat===plain)b.mat=crust;
   if(b.geo===cube&&b.mat===plain){
@@ -228,5 +236,6 @@ function finishing(){
    beam([j*1.66,1.96,-1.17],[j*1.66,2.62,-.48],.067)
   }
  });
- seed=saved
+ setzeWelt.seed(saved)
 }
+export {assets,atmosphere,contactMap,decode,details,finishing,greenery,koerper,kronen,obj,objects,pflanze,werkstueck};

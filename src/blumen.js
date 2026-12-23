@@ -1,6 +1,8 @@
 'use strict';
 // Kleine Wiesenblumen aus Dreiecken: Margerite, Hahnenfuß und Rotklee, je mit Stiel, Blättern und einzelnen Blütenblättern. Wichtige Namen: wiesenblume.
 // Maße in Metern. Nur die Höhe steht in Einheiten von 1, sie kommt beim Setzen dazu. Die Farben stehen an den Ecken.
+import './gruen.js';
+import {H,T,cos,draw,sin,small,tau,winds} from './welt.js';
 const wiesenblume=(()=>{
  const stoff=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});winds(stoff,'0.02');
  function bau(name,malen){
@@ -42,3 +44,4 @@ const wiesenblume=(()=>{
   draw(arten[art],stoff,0xffffff,x,H(x,z),z,1.15,h,1.15,.16*sin(x*37),(x*17.3+z*29.1)%tau,.16*sin(z*41))
  }
 })();
+export {wiesenblume};

@@ -1,6 +1,14 @@
 'use strict';
 // Bildausgabe mit Kontaktschatten und Hintergrundunschärfe im Gespräch. Wichtige Namen: paint, cull.
 // Depth-based contact shadows. Full resolution for PC, bypassed in the power-saving profile.
+import './markttuch.js';
+import {$,T,V,cam,pi,renderer,scene,small,sun} from './welt.js';
+import {richteRauch} from './rauch.js';
+import {villagers} from './leben.js';
+import {bauteile} from './siedlung.js';
+import {wiesenhalme} from './wiese.js';
+import {cameraFocus,kameraAnteil,nahbildGewicht} from './regie.js';
+import {factor,knapp} from './spiel.js';
 const post=renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float');
 let framebuffer,screenScene,screenCam,ao,nachbearbeitet=false;
 if(post){
@@ -104,13 +112,13 @@ function cull(){
   prevOrigin.copy(cam.position);qualityLevel=stufe;
   for(let m of rangeObjects){
    let count=0,b=m.userData;
-   const radius=b.r*(!low?1:stufe===2&&b.r<70?.5:.643);   // Bäume und Fachwerk springen auch knapp nicht auf.
+   const teil=!low?1:stufe===2&&b.r<70?.5:.643,radius=b.r*teil,ab=(b.ab*teil)**2;   // Bäume und Fachwerk springen auch knapp nicht auf.
    for(let block of b.blocks){
     if((block.x-cam.position.x)**2+(block.z-cam.position.z)**2>(radius+20)**2)continue;
     for(let [matrix,c] of block.items){
      let el=matrix.elements,dx=el[12]-cam.position.x,dz=el[14]-cam.position.z;
      let r2=dx*dx+dz*dz;
-     if(r2>radius*radius)continue;
+     if(r2>radius*radius||r2<ab)continue;
      // Keep a full circle of shadow casters around the player.
      if(low&&r2>144&&forward>.57&&(dx*lookVector.x+dz*lookVector.z)<Math.sqrt(r2)*spread*forward-3)continue;
      m.setMatrixAt(count,matrix);m.setColorAt(count,c);count++
@@ -149,3 +157,4 @@ function paint(){
   renderer.render(screenScene,screenCam)
  }else renderer.render(scene,cam)
 }
+export {ao,cull,framebuffer,nachbearbeitet,paint,post,qualityLevel,rangeObjects,screenCam,screenScene};

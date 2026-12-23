@@ -1,5 +1,5 @@
 'use strict';
-// Speicherform des Spielstands: packen, lesen, prüfen, migrieren. Dieselbe Datei läuft im Browser als klassisches Skript.
+// Speicherform des Spielstands: packen, lesen, prüfen, migrieren. Dasselbe Modul läuft im Browser.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { STAND_SCHLUESSEL, STAND_UMZUEGE, packeStand, migriereStand, leseStand } = require('../../src/spielstand.js');
@@ -134,4 +134,12 @@ test('Mausfund bleibt optional', () => {
     assert.equal('mausfund' in gelesen(wert), false, 'gelesen: ' + wert);
     assert.equal('mausfund' in JSON.parse(packeStand({ fortschritt: { ...fortschritt, mausfund: wert }, einstellungen })).progress, false, 'gepackt: ' + wert);
   }
+});
+
+test('der erreichte Abend bleibt gespeichert und ist optional', () => {
+  const fortschritt = { stage: 10, done: [], player: spieler };
+  const rund = abend => leseStand(packeStand({ fortschritt: { ...fortschritt, abend }, einstellungen }), welt).fortschritt;
+  assert.deepEqual(rund(true), { ...fortschritt, abend: true });
+  assert.deepEqual(rund(false), fortschritt, 'vor dem Abend steht kein Feld im Stand');
+  assert.deepEqual(leseStand(satz({ progress: { ...fortschritt, abend: 'ja' } }), welt).fortschritt, fortschritt);
 });

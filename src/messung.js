@@ -21,7 +21,7 @@ function messAnlegen(){
  text.style.cssText='user-select:text;-webkit-user-select:text';
  knopf.textContent='Kopieren';knopf.addEventListener('pointerdown',e=>e.stopPropagation());
  knopf.onclick=()=>{
-  const markiere=()=>{text.textContent=messStand;messMarkiertSeit=null;getSelection().selectAllChildren(text)};
+  const markiere=()=>{text.textContent=messStand;messMarkiertSeit=null;document.getSelection().selectAllChildren(text)};
   if(!navigator.clipboard)return markiere();
   navigator.clipboard.writeText(messStand.replace(/\n/g,' · ')).catch(markiere)
  };
@@ -30,22 +30,23 @@ function messAnlegen(){
 
 // Die Frist läuft nach der Uhr: Auf langsamen Rechnern zählt kein Bild in die Messung.
 function messZeigen(){
- const auswahl=getSelection();
+ const auswahl=document.getSelection();
  if(auswahl.isCollapsed||!messFeld.contains(auswahl.anchorNode)){messMarkiertSeit=null;if(messFeld.textContent!==messStand)messFeld.textContent=messStand;return}
  messMarkiertSeit??=performance.now();
  if(performance.now()-messMarkiertSeit>=15000)messFeld.textContent=messStand
 }
 
+// spiel reicht den Stand herein, damit das Modul nichts importiert und im Unit-Test lädt.
 // dt ist die ungekürzte Bildzeit. Über 1 Sekunde war der Tab im Hintergrund.
-function zeigeMessung(dt){
+function zeigeMessung(dt,spiel){
  if(messAn===null)messAn=messungAus(location.search);
  if(!messAn)return;
  messFeld??=messAnlegen();
- if(dt<=1)messSammeln(dt);
+ if(dt<=1)messSammeln(dt,spiel);
  messZeigen()
 }
 
-function messSammeln(dt){
+function messSammeln(dt,{renderer,factor,knapp,small}){
  messZeiten.push(dt);messSumme+=dt;
  while(messSumme>10)messSumme-=messZeiten.shift();
  messDreiecke=Math.max(messDreiecke,renderer.info.render.triangles);messAufrufe=Math.max(messAufrufe,renderer.info.render.calls);
@@ -62,4 +63,4 @@ function messSammeln(dt){
  messSeit=0;messDreiecke=0;messAufrufe=0
 }
 
-if(typeof module==='object')module.exports={messungAus,messwerte,zeigeMessung};
+export {messungAus,messwerte,zeigeMessung};

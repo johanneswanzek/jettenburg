@@ -5,6 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { pruefe } = require('../../tools/importe.js');
+const { alsSkript, reihenfolge } = require('../../tools/module.js');
 
 const wurzel = path.resolve(__dirname, '../..');
 const lies = datei => fs.readFileSync(path.join(wurzel, datei), 'utf8');
@@ -37,7 +39,10 @@ test('index.html lädt nur vorhandene Dateien in tragfähiger Reihenfolge', () =
   const html = lies('index.html');
   // In einer gemeinsamen Zeile gerät jeder PR mit neuem Skript in Konflikt mit jedem anderen.
   assert.ok(html.split('\n').every(zeile => zeile.split('<script src=').length <= 2), 'index.html: je Skript eine eigene Zeile');
-  const skripte = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
+  const klassisch = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]), module = reihenfolge(wurzel, 'src/spiel.js');
+  const skripte = [...klassisch, ...module];
+  assert.deepEqual([...html.matchAll(/<script type="module" src="([^"]+)"/g)].map(m => m[1]), ['src/spiel.js'], 'spiel.js ist der einzige Einstieg');
+  assert.deepEqual([...html.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map(m => m[1]), module, 'index.html: node tools/importe.js --nachziehen schreibt die Zeilen modulepreload neu');
   const stile = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]);
   assert.ok(skripte.length >= 20, 'Skriptliste gefunden');
   for (const datei of [...skripte, ...stile]) assert.ok(fs.existsSync(path.join(wurzel, datei)), datei + ' fehlt');
@@ -50,20 +55,21 @@ test('index.html lädt nur vorhandene Dateien in tragfähiger Reihenfolge', () =
   assert.ok(platz('src/welt.js') < platz('src/details.js'), 'welt.js vor den übrigen Modulen');
   assert.ok(platz('src/kollision.js') >= 0 && platz('src/kollision.js') < platz('src/siedlung.js'), 'kollision.js vor siedlung.js');
   assert.ok(platz('src/rauch.js') >= 0 && platz('src/rauch.js') < platz('src/details.js'), 'rauch.js vor details.js');
+  assert.ok(platz('src/reihen.js') >= 0 && platz('src/reihen.js') < platz('src/leben.js'), 'reihen.js ergänzt D.lines, bevor leben.js daraus die Gesten rechnet');
   assert.ok(platz('data/werkstuecke.js') >= 0 && platz('data/werkstuecke.js') < platz('src/details.js'), 'werkstuecke.js vor details.js');
   // Jede Datei aus src/ und data/ muss eingebunden sein, sonst ist sie toter Code oder wurde vergessen.
   for (const ordner of ['src', 'data']) for (const name of liste(ordner).filter(n => n.endsWith('.js')))
-    assert.ok(skripte.includes(ordner + '/' + name), ordner + '/' + name + ' ist nicht in index.html eingebunden');
+    assert.ok(skripte.includes(ordner + '/' + name), ordner + '/' + name + ' ist nicht eingebunden (data/ in index.html, src/ über import)');
 });
 
 test('Fassaden-Bausteine stehen vor ihren Nutzern und enden mit einem Zeilenumbruch', () => {
-  const skripte = [...lies('index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
+  const skripte = reihenfolge(wurzel, 'src/spiel.js');
   const platz = name => skripte.indexOf(name);
   assert.ok(platz('src/fassade.js') >= 0, 'fassade.js ist eingebunden');
   for (const nutzer of ['src/ort.js', 'src/siedlung.js']) assert.ok(platz('src/fassade.js') < platz(nutzer), 'fassade.js vor ' + nutzer);
   // Ohne Umbruch klebt die nächste #define-Zeile an der letzten Klammer, und der Shader übersetzt nicht.
   for (const small of [false, true]) {
-    const bausteine = vm.runInNewContext(lies('src/fassade.js') + '\n;({ FASSADE, BLEIGLAS })', { small });
+    const bausteine = vm.runInNewContext(alsSkript(lies('src/fassade.js')) + '\n;({ FASSADE, BLEIGLAS })', { small });
     for (const [name, glsl] of Object.entries(bausteine)) assert.ok(glsl.endsWith('\n'), name + ' endet ohne Zeilenumbruch');
     // Aus Ableitungen der Weltkoordinaten bestimmt, zerfallen die Laufspuren an Häusern weit weg vom Ursprung in Rauschen.
     assert.doesNotMatch(bausteine.FASSADE.replace(/\/\/.*/g, ''), /dFd[xy]/, 'verwittert() bekommt die Wandnormale aus der Geometrie');
@@ -71,7 +77,7 @@ test('Fassaden-Bausteine stehen vor ihren Nutzern und enden mit einem Zeilenumbr
 });
 
 test('Fensterbau: Baustein vor den Nutzern, alte Zufallsfolge, Karte der Kastenblumen', () => {
-  const skripte = [...lies('index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]), platz = name => skripte.indexOf(name);
+  const skripte = reihenfolge(wurzel, 'src/spiel.js'), platz = name => skripte.indexOf(name);
   assert.ok(platz('src/fassade.js') < platz('src/fenster.js') && platz('src/fenster.js') < platz('src/ort.js'), 'fassade.js, fenster.js, ort.js in dieser Folge');
   const { zaehle, folge } = vm.runInNewContext(`let seed=1,n=0;const rand=()=>{n++;return .5},range=(a,b)=>a+(b-a)*rand(),T={},V=()=>({applyMatrix4:()=>({x:1,z:2})}),frame=0;
     const here=(x,y,z,a,fn)=>fn(),plank=()=>{},bluete=()=>{},fenster=()=>{};
@@ -99,13 +105,13 @@ test('alle Skripte sind syntaktisch gültig', () => {
   for (const ordner of ['src', 'data', 'tools', 'werkstatt', 'tests/static', 'tests/unit', 'tests/e2e', 'tests/e2e/fassung']) {
     if (!fs.existsSync(path.join(wurzel, ordner))) continue;
     for (const name of liste(ordner).filter(n => n.endsWith('.js'))) {
-      const code = lies(ordner + '/' + name).replace(/^#!.*/, '');
+      const code = alsSkript(lies(ordner + '/' + name).replace(/^#!.*/, ''));
       assert.doesNotThrow(() => new vm.Script(code, { filename: ordner + '/' + name }), ordner + '/' + name);
     }
   }
 });
 
-// Alle Module teilen sich einen globalen Gültigkeitsbereich. Zwei gleichnamige Funktionen überschreiben sich ohne Meldung.
+// In der Einzeldatei-Fassung (werkstatt/offline.js) teilen sich alle Module einen Gültigkeitsbereich. Zwei gleichnamige Funktionen überschrieben sich dort ohne Meldung.
 // JavaScript legt die Namen der obersten Ebene an, bevor die erste Anweisung läuft. Das throw davor verhindert, dass ein Modul etwas tut.
 function globaleFunktionen(code, datei) {
   const welt = vm.createContext({});
@@ -115,6 +121,8 @@ function globaleFunktionen(code, datei) {
 function doppelteNamen(dateien) {
   const woher = new Map(), doppelt = [];
   for (const [datei, code] of dateien) for (const name of globaleFunktionen(code, datei)) {
+    // Innerhalb einer Datei gewinnt die letzte Funktion. Funktionen der obersten Ebene beginnen am Zeilenanfang.
+    if (code.match(new RegExp('^(async )?function\\*? *' + name + '\\b', 'gm'))?.length > 1) doppelt.push(name + ': zweimal in ' + datei);
     if (woher.has(name)) doppelt.push(name + ': ' + woher.get(name) + ' und ' + datei);
     else woher.set(name, datei);
   }
@@ -122,9 +130,19 @@ function doppelteNamen(dateien) {
 }
 test('kein Modul überschreibt eine Funktion eines anderen', () => {
   assert.deepEqual(doppelteNamen([['a.js', 'function eins(){} const x=1;'], ['b.js', 'const y=2; function eins(){}']]), ['eins: a.js und b.js'], 'die Prüfung erkennt Doppelte');
-  const module = liste('src').filter(n => n.endsWith('.js')).map(n => ['src/' + n, lies('src/' + n)]);
-  assert.ok(globaleFunktionen(lies('src/details.js'), 'src/details.js').includes('werkstueck'), 'die Prüfung liest echte Module');
-  assert.deepEqual(doppelteNamen(module), []);
+  assert.deepEqual(doppelteNamen([['a.js', 'function eins(){}\nfunction einsZwei(){}\nfunction eins(){}']]), ['eins: zweimal in a.js'], 'die Prüfung erkennt Doppelte in einer Datei');
+  const module = liste('src').filter(n => n.endsWith('.js')).map(n => ['src/' + n, alsSkript(lies('src/' + n))]);
+  assert.ok(globaleFunktionen(alsSkript(lies('src/details.js')), 'src/details.js').includes('werkstueck'), 'die Prüfung liest echte Module');
+  // Das kleine Skript in index.html läuft vor allen Modulen im selben Bereich.
+  const inline = [...lies('index.html').matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => ['index.html', m[1]]);
+  assert.deepEqual(doppelteNamen([...inline, ...module]), []);
+});
+
+// Einen fehlenden Import meldet der Browser erst, wenn die Zeile läuft, die ihn braucht. Beheben: node tools/importe.js --nachziehen
+test('Jedes Modul importiert, was es benutzt, und exportiert, was andere brauchen', () => {
+  assert.deepEqual(pruefe(wurzel).funde, []);
+  // tools/module.js liest Importe und Exporte an ihrer Schreibweise.
+  for (const datei of reihenfolge(wurzel, 'src/spiel.js')) assert.doesNotMatch(alsSkript(lies(datei)), /^\s*(import|export)\b/m, datei + ": nur import {a,b} from './x.js'; und export {a,b}; je in einer Zeile");
 });
 
 test('handgeschriebene Module laufen im Strict Mode', () => {
@@ -215,9 +233,7 @@ test('CI, Werkzeug und Claude-Konfiguration passen zusammen', () => {
   assert.deepEqual(teile, Array.from({ length: nenner }, (_, i) => i + 1), 'ci.yml: Die Matrix läuft lückenlos von 1 bis zum Nenner im Jobnamen, sonst entfallen Tests');
   const pruefungen = [...ci.matchAll(/^ {4}name: (.+)$/gm)].flatMap(([, name]) => name.includes('${{ matrix.teil }}') ? teile.map(teil => name.replace('${{ matrix.teil }}', teil)) : [name]);
   assert.deepEqual(pruefungen.filter(name => !nurHinweis.includes(name)).sort(), [...konfig.ciPruefungen].sort(), 'Jobs in ci.yml und ciPruefungen in tools/agent.config.json weichen voneinander ab');
-  // Derselbe Befehl wie npm run test:e2e, nur aufgeteilt. Hinter dem Dateimuster liest Node den Schalter nicht mehr, dann liefe jeder Teil vollständig.
-  const befehl = JSON.parse(lies('package.json')).scripts['test:e2e'].replace(' "tests/e2e/', ' --test-shard=${{ matrix.teil }}/' + nenner + ' "tests/e2e/');
-  assert.deepEqual([...ci.matchAll(/^ +run: (.*(?:test:e2e|tests\/e2e).*)$/gm)].map(m => m[1]), [befehl], 'ci.yml: Aufruf der Browser-Tests');
+  assert.deepEqual([...ci.matchAll(/^ +run: (.*(?:test:e2e|tests\/e2e|e2e-teil).*)$/gm)].map(m => m[1]), ['node tools/e2e-teil.js ${{ matrix.teil }}/' + nenner], 'ci.yml: Aufruf der Browser-Tests');
   assert.doesNotMatch(ci, /^ +needs:/m, 'ci.yml: Mit needs legt GitHub Prüfungen erst später an, das Werkzeug meldet bis dahin „keine“ statt „laeuft“');
   assert.doesNotMatch(ci, /^[ -]+continue-on-error:/m, 'ci.yml: continue-on-error kann rote Tests verdecken');
   assert.match(ci, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/, 'auf main darf kein Lauf abgebrochen werden, sonst bleibt ein roter Stand unbemerkt');
@@ -294,12 +310,51 @@ test('Nach einem Pull Request stößt die Umsetzung zuerst die Leitung an, Beric
 test('Paketvorlage und Regeln nennen die Abschnitte des Paket-Standards', () => {
   const { paketStandard } = JSON.parse(lies('tools/agent.config.json'));
   const vorlage = /```markdown\n([\s\S]*?)\n```/.exec(lies('docs/PAKETVORLAGE.md'))?.[1] || '';
-  assert.deepEqual([...vorlage.matchAll(/^## (.+)$/gm)].map(m => m[1].trim()), paketStandard.abschnitte, 'docs/PAKETVORLAGE.md: Überschriften der Vorlage weichen von paketStandard.abschnitte ab');
+  assert.deepEqual([...vorlage.matchAll(/^## (.+)$/gm)].map(m => m[1].trim()), ['Einstufung', ...paketStandard.abschnitte], 'docs/PAKETVORLAGE.md: Überschriften der Vorlage weichen von paketStandard.abschnitte ab');
   const abnahme = vorlage.split(/^## /m).find(teil => teil.startsWith('Abnahme\n')) || '';
   assert.ok((abnahme.match(/^\s*[-*] \[[ xX]\] /gm) || []).length >= paketStandard.abnahmePunkte, 'die Abnahme der Vorlage hat weniger als ' + paketStandard.abnahmePunkte + ' Punkte');
   const regeln = lies('docs/ZUSAMMENARBEIT.md');
   for (const name of paketStandard.abschnitte) assert.ok(regeln.includes(name), 'docs/ZUSAMMENARBEIT.md nennt den Abschnitt ' + name + ' nicht');
   for (const name of paketStandard.umsetzer) assert.ok(vorlage.includes(name), 'die Vorlage nennt den Umsetzer ' + name + ' nicht');
+});
+
+test('Der AAA-Maßstab, die Einstufung und die Prüfung nach Risiko sind im Repo verankert', () => {
+  const L = require('../../tools/agent-logik.js'), konfig = JSON.parse(lies('tools/agent.config.json')), { bereiche, umfang, sammelFehler, punkteJeArt, modelle, risiken } = konfig.einstufung;
+  // Acht Bereiche, je drei Stufen und ein Beleg. Der Stand kennt dieselben Bereiche.
+  const zeilen = [...lies('docs/AAA.md').matchAll(/^\| \*\*(.+?)\*\* \| ([^|]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$/gm)];
+  assert.deepEqual(zeilen.map(m => m[1]), bereiche, 'docs/AAA.md: Bereiche');
+  assert.ok(zeilen.every(m => m.slice(2, 6).every(z => z.trim().length > 10)), 'docs/AAA.md: Jede Stufe und jeder Beleg ist beschrieben');
+  assert.deepEqual([...lies('docs/STAND.md').matchAll(/^\| (\S+) \| [0-3] \| \S/gm)].map(m => m[1]), bereiche, 'docs/STAND.md: Bereiche und Stufen');
+  // Das Mindestmaß steht überall gleich.
+  const vorlage = lies('docs/PAKETVORLAGE.md'), einrichtung = lies('docs/EINRICHTUNG.md');
+  for (const [name, min] of Object.entries(umfang)) {
+    assert.match(einrichtung, new RegExp('^\\| `einstufung\\.umfang` \\|[^|]*\\b' + min + ' ' + name, 'm'), 'docs/EINRICHTUNG.md: ' + name);
+    for (const datei of ['docs/PAKETVORLAGE.md', 'docs/ZUSAMMENARBEIT.md']) assert.match(lies(datei), new RegExp('\\b(?:' + min + (min === 1 ? '|einen|ein' : '') + ') (?:ganze[rsn]? )?' + name), datei + ': ' + min + ' ' + name);
+  }
+  assert.match(vorlage, new RegExp('^\\| `sammel` \\|.*„' + sammelFehler + ' Fehler“', 'm'));
+  for (const [art, punkte] of Object.entries(punkteJeArt)) assert.match(vorlage, new RegExp('^\\| `' + art + '` \\|.*\\b' + punkte + '(?: Punkte)? \\|$', 'm'), art);
+  for (const name of [...modelle, ...risiken]) assert.ok(vorlage.includes('`' + name + '`'), 'docs/PAKETVORLAGE.md: ' + name);
+  assert.match(einrichtung, new RegExp('^\\| `parallel\\.entwurfStunden` \\| ' + konfig.parallel.entwurfStunden + ' \\|', 'm'));
+  assert.ok(lies('docs/ZUSAMMENARBEIT.md').includes('noch ' + konfig.parallel.entwurfStunden + ' Stunden nach dem letzten Puls'));
+  // Das Beispiel der Vorlage erfüllt die eigene Regel.
+  const beispiel = L.einstufung(/```markdown\n([\s\S]*?)\n```/.exec(vorlage)[1], konfig);
+  assert.deepEqual([beispiel.art, beispiel.modell, beispiel.risiko], ['spiel', 'opus', 'normal']);
+  for (const label of [...modelle.map(m => 'modell:' + m), 'pruefung:kurz']) assert.ok(konfig.labels.some(([l]) => l === label), label);
+  for (const v of konfig.labels.map(([l]) => l).filter(l => l.startsWith('vorhaben:'))) assert.ok(lies('docs/ZIELE.md').includes('`' + v.slice(9) + '`') || lies('docs/ZIELE.md').includes('`' + v + '`'), 'docs/ZIELE.md: ' + v);
+  // Spielstand, Werkzeug, Regeln und CI führen immer zur vollen Prüfung.
+  for (const name of ['src/spielstand.js', 'tools/agent.js', 'docs/AAA.md', 'docs/rollen/leitung.md', '.github/workflows/ci.yml']) assert.ok(L.beruehrtRegeln([{ name }], konfig), name);
+  const verankert = {
+    'AGENTS.md': ['docs/AAA.md', 'docs/PAKETVORLAGE.md', 'docs/rollen/koordinator.md'], 'CLAUDE.md': ['docs/rollen/koordinator.md', '`bildrichter`'],
+    'docs/rollen/leitung.md': ['**Einstufung:**', 'docs/AAA.md', '`pruefung:kurz`', 'Risiko', '`opus` für Geschichten', '`bildrichter`'], 'docs/rollen/umsetzung.md': ['als Entwurf', '`bildrichter`', 'docs/STAND.md', 'Risiko `normal`'],
+    'docs/rollen/koordinator.md': ['modell:opus', '--paket N', 'Projektgedächtnis'], 'docs/ZUSAMMENARBEIT.md': ['**Keine kleinen Pakete.**', '**Zwei Prüfungen.**', 'rollen/koordinator.md'],
+    '.github/pull_request_template.md': ['docs/AAA.md', 'docs/STAND.md']
+  };
+  for (const [datei, stellen] of Object.entries(verankert)) for (const stelle of stellen) assert.ok(lies(datei).includes(stelle), datei + ' nennt „' + stelle + '“ nicht');
+  // Überholte Regeln dürfen nicht zurückkehren.
+  for (const datei of ['AGENTS.md', 'CLAUDE.md', 'docs/ZUSAMMENARBEIT.md', 'docs/PAKETVORLAGE.md', 'docs/rollen/leitung.md', 'docs/rollen/umsetzung.md', '.claude/agents/gegenleser.md'])
+    assert.doesNotMatch(lies(datei), /Klein schneiden|passt in einen Lauf|Größeres wird geteilt|Ist der PR klein|jedes zweite neue Paket/, datei);
+  // Der Bildrichter sieht nur Bilder: kein Zugriff auf den PR.
+  assert.match(lies('.claude/agents/bildrichter.md'), /^tools: Read$/m);
 });
 
 test('Die Leitung gibt nur reife Pakete frei: Maßstab, Abläufe und Probeleser passen zusammen', () => {
