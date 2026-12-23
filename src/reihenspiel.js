@@ -13,6 +13,7 @@ import {gespraechsSchritt} from './auftragsdaten.js';
 import {chapter,finale,questGoal,questSite,zeigeRolle} from './auftrag.js';
 import {obj} from './details.js';
 import {stufeErfuellt} from './inventar.js';
+import {klangAn} from './klang.js';
 import {trifftRechteck} from './kollision.js';
 const REIHEN_AB=3;
 let reihenlauf=neuerLauf();
@@ -103,6 +104,7 @@ function schliesseAb(id,k,antwort=null){
  const {laeutet}=NEBEN[id].stufen[stufeVon(reihenlauf,id)??'angebot'].ziele[k],verfolgt=reihenlauf.verfolgt===id,{angenommen,stufe,fertig,gibt,nimmt}=erledige(reihenlauf,id,k,antwort),{titel,lohn,stufen}=NEBEN[id];
  stufeErfuellt({gibt,nimmt});
  stelleReihenOrte();if(laeutet)laeute(laeutet);
+ if(!laeutet&&(fertig||angenommen))klangAn(fertig?'Abschluss':'Auftrag'); // Die Glocke steht für sich.
  if(fertig){
   if(verfolgt)reihenlauf.verfolgt=laufende(reihenlauf)[0]??null;
   folgeWeiter();
@@ -214,7 +216,7 @@ const reihenPlaetze=Object.entries(NEBEN).flatMap(([id,{stufen}])=>Object.entrie
  if(ziel.richtung)site.root.rotation.y=ziel.richtung;
  REQUISITEN[ziel.ding]?.(site);
  if(ziel.ding?.startsWith('weide'))obstacles.push({x:ziel.x,z:ziel.z,r:.16,t:.16,s:0,c:1,a:0});
- site.tue=()=>{schliesseAb(id,k);if(ziel.fund)hint(ziel.fund,5);if(ziel.klang&&typeof klangAn==='function')klangAn(ziel.klang,ziel)};
+ site.tue=()=>{schliesseAb(id,k);if(ziel.fund)hint(ziel.fund,5);if(ziel.klang)klangAn(ziel.klang,ziel)};
  return [site]
 })));
 // Erst wenn Boden, Gras und Schatten fertig sind: Was auftaucht und verschwindet, darf dort keinen Abdruck hinterlassen.

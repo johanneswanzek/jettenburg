@@ -7,7 +7,7 @@ import {villagers} from './leben.js';
 import {mausPfad} from './ritzbild.js';
 import {passantImWeg} from './bewohner.js';
 import {ABSCHLUSS_KURZ,STUFEN,folgeErreicht} from './auftragsdaten.js';
-import {chapter,finale,questGoal} from './auftrag.js';
+import {chapter,finale,klangzeichen,questGoal} from './auftrag.js';
 import {activeLine,amZiel,clearInput,direction,mausfund,openDialog,player,setzeSpiel,sichern,stage,t,target} from './spiel.js';
 import {hausTest} from './siedlung.js';
 import {reihenBuch,reihenlauf} from './reihenspiel.js';
@@ -81,7 +81,7 @@ function shoot(){
 function fulfill(){
  const completed=afterLine;afterLine=null;
  if(completed!==null){
-  const warFest=folgeErreicht(stage,'webstuhl-fest');
+  const warFest=folgeErreicht(stage,'webstuhl-fest'),vorher=stage;
   stufeErfuellt(STUFEN[stage]);
   setzeSpiel.stage(completed);displayStage=completed;questAt=t+.49;
   zeigeLaib(stage,STUFEN);
@@ -89,6 +89,7 @@ function fulfill(){
   if(!warFest&&folgeErreicht(stage,'webstuhl-fest'))villagers[5].innehalten=t+2.6;
   const schlaege=STUFEN[stage]?.glocke;
   if(schlaege)laeute(schlaege);
+  else klangzeichen(vorher); // Die Glocke steht für sich.
   sichern()
  }
  endFilm()

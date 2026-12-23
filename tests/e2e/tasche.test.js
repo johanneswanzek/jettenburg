@@ -29,10 +29,10 @@ async function hebeAuf(schluessel, seite = spiel.page) {
 }
 
 test('ein neuer Rundgang beginnt mit Kittel und Schuhen, alle Fundstücke liegen auf', async () => {
-  const dateien = () => spiel.page.evaluate(() => performance.getEntriesByType('resource').filter(r => /\/ausruestung(_|\.json)/.test(r.name)).length);
-  assert.equal(await dateien(), 0, 'nichts davon lädt vor dem Startknopf');
+  const dateien = () => spiel.protokoll.antworten.filter(r => /\/ausruestung(_|\.json)/.test(r.pfad)).length;
+  assert.equal(dateien(), 0, 'nichts davon lädt vor dem Startknopf');
   await spiel.betreten(); await geladen();
-  assert.equal(await dateien(), 5);
+  assert.equal(dateien(), 5);
   const { dinge, an, funde, tempo } = await tasche();
   assert.deepEqual({ dinge, an, funde, tempo }, { dinge: { kittel: 1, bundschuhe: 1 }, an: { leib: 'kittel', fuss: 'bundschuhe' }, funde: [], tempo: 1 });
   assert.equal(await haende(), null, 'ohne Ausrüstung keine Hände im Bild');
