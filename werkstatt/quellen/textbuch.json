@@ -38,7 +38,7 @@
     [4, "Was klappert denn da so?"],
     [5, "Mein Webstuhl. Der Keil rutscht mir dauernd raus."],
     [4, "Zeig mal. Vom Eichenbalken hab ich noch ein Stück übrig."],
-    [0, "Na, schmeckt’s? An der Ecke ist immer am meisten Zucker."],
+    [0, "Na, schmeckt’s? An der Ecke sitzen immer die meisten Zwetschgen."],
     [2, "Richtest du der Agnes das mit der Glocke aus? Und dank ihr fürs Brot!"]
   ],
   "tasks": [
@@ -88,7 +88,7 @@
     1.725,
     3.716,
     3.28,
-    3.653,
+    3.86,
     4.136
   ]
 }
