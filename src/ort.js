@@ -106,6 +106,7 @@ function pane(x,y,w,h,shut=0,mode=0,frameColor=0x926548,bars=2){
  })
 }
 function arch(x,y,w,h,col,portal=true,ratio=.48){
+ if(portal)merkeTuer(x,w);
  const radius=w/2,rise=w*ratio,base=y+h-rise,thick=portal?.19:.115;
  here(x,base,0,0,()=>{
   const mesh=portal?oak:plain;
@@ -168,6 +169,7 @@ function dormer(x,y,z,w,h,mat,col,pointed=false){
  })
 }
 function simpleDoor(x,y,w,h,c){
+ merkeTuer(x,w);
  here(x,y,0,0,()=>{
   plank(0x613c29,0,h/2,w+.21,h+.18,.176,.085);
   for(let j=0;j<7;j++)plank(c,w*((j+.5)/7-.5),h/2,w/7-.011,h,.065,.201);

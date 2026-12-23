@@ -12,13 +12,16 @@ const wiesenton=`
  // Abstand zum Vorplatz der Dorfstraße 4: unter .8 fester Boden, ab 2.45 Wiese. Boden und Halme lesen dieselbe Form.
  float vorplatz(vec2 p){vec2 s=p-vec2(-20.5,26.6);return max(abs(dot(s,vec2(.858,-.514))-8.48),abs(dot(s,vec2(.514,.858)))*.21);}`;
 let wiesenmaske,wiesenhalme=null;
+// Hält ein Hindernis frei von Halmen, auch noch nach wiese() (dinge.js).
+let wiesensperre;
+function sperreWiese(o){const g=wiesensperre;g.save();g.fillStyle='#fff';g.translate(o.x,o.z);g.rotate(-o.a);g.fillRect(-o.r,-o.t,2*o.r,2*o.t);g.restore()}
 function wiese(){
  const R=2048,u=R/600;
  wiesenmaske=canvas(R,R,g=>{
   g.fillStyle='#000';g.fillRect(0,0,R,R);
   g.translate(R*.5,R*.5-80*u);g.scale(u,u);g.fillStyle='#fff';
   for(const [,,,p] of KAT.buildings){g.beginPath();for(const [x,z] of p)g.lineTo(x,z);g.closePath();g.fill()}
-  for(const o of obstacles){g.save();g.translate(o.x,o.z);g.rotate(-o.a);g.fillRect(-o.r,-o.t,2*o.r,2*o.t);g.restore()}
+  wiesensperre=g;obstacles.forEach(sperreWiese);
   for(let x=-203;x<-86;x+=.3)for(let z=75;z<132;z+=.3)if(waterAt(x,z)[2]<1.05)g.fillRect(x,z,.32,.32)
  });wiesenmaske.flipY=false;
  const anzahl=small?110:236,schritt=small?.2:.15;

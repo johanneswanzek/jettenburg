@@ -21,18 +21,20 @@ const bounce=new T.DirectionalLight(stimmung0.aufhellerFarbe,stimmung0.aufheller
 scene.add(hemi,sun,sun.target,bounce);
 const loader=new T.TextureLoader(),jobs=[];
 // Assets liegen nach Typ sortiert unter assets/. Das Einzeldatei-Paket (window.bundle) schlägt weiter über den bloßen Dateinamen nach.
-const ordner={webp:'assets/textures/',mp3:'assets/audio/'},file=f=>window.bundle?.[f]||(ordner[f.slice(f.lastIndexOf('.')+1)]||'')+f;
+const ordner={webp:'assets/textures/',mp3:'assets/audio/',bin:'assets/modelle/'},file=f=>window.bundle?.[f]||(ordner[f.slice(f.lastIndexOf('.')+1)]||'')+f;
 // Jede Karte wird nur einmal geladen, auch wenn mehrere Stoffe sie benutzen.
 const karten=new Map();
+// Die sparsame Fassung kommt mit halber Kantenlänge aus.
+function verkleinere(t){
+ const im=t.image;if(!small||!im||Math.max(im.width,im.height)<=1024)return;
+ const k=1024/Math.max(im.width,im.height),proxy=document.createElement('canvas');
+ proxy.width=Math.round(im.width*k);proxy.height=Math.round(im.height*k);
+ proxy.getContext('2d').drawImage(im,0,0,proxy.width,proxy.height);t.image=proxy;t.needsUpdate=true
+}
 function tex(n,normal=false){
  const schluessel=n+normal;if(karten.has(schluessel))return karten.get(schluessel);
  const t=loader.load(file(n+'.webp'),()=>{
-  const im=t.image;
-  if(small&&im&&Math.max(im.width,im.height)>1024&&!n.startsWith('himmel')){
-   const k=1024/Math.max(im.width,im.height),proxy=document.createElement('canvas');
-   proxy.width=Math.round(im.width*k);proxy.height=Math.round(im.height*k);
-   proxy.getContext('2d').drawImage(im,0,0,proxy.width,proxy.height);t.image=proxy;t.needsUpdate=true
-  }
+  if(!n.startsWith('himmel'))verkleinere(t);
   loaded++;progress()
  },undefined,()=>{loaded++;progress()});
  if(!normal)t.colorSpace=T.SRGBColorSpace;
@@ -287,11 +289,10 @@ function stall(x,z,a,type){
    brotAuslage(frame.clone(),farben)
   }else if(type===1){
    for(let j=-1;j<=1;j++){
-    box(boards,0xba8453,j*.75,.984,0,.69,.19,.72);
-    for(let k=0;k<34;k++)draw(round,plain,pick([[0x92a937,0x7d8f24],[0xc64117,0xe77b1a],[0x5d2739,0x623343]][j+1]),j*.75+range(-.28,.28),range(1.05,1.19),range(-.28,.28),.076,.086,.073)
+    // Die Ware kommt aus STAENDE in dinge.js. Die gemeinsame Zufallsfolge läuft weiter wie mit den früheren Früchten.
+    for(let k=0;k<34*4;k++)rand()
    }
   }else{
-   for(let k=0;k<6;k++)pole(plain,[0x916732,0xa07d76,0xb9a894,0x754533,0x505775,0x917456][k],-.94+.37*k,1.044,0,.156,.9,pi/2);
    for(let k of [-1,1])box(plain,k==1?0x8c4a44:0xcebc92,k*.6,2,-1,.86,1.95,.05)
   }
   barrel(-2.2,-.22,.95)
@@ -320,30 +321,10 @@ function market(){
   obj('eimer',.46,.826,0,.435,.8);
   for(let a of [0,pi])werkstueck('brunnendach',0,0,0,a)
  });
+ // Drei Wagen. Ihre Form kommt aus dinge.js, der Platz bleibt hier, damit Bäume und Beete ihn weiter meiden.
  for(let [x,z,a] of [[-37,-5,1.1],[-50,-24,0],[2,11,1.7]]){
-  here(x,H(x,z),z,a,()=>{
-   block(0,0,1.84,2.76);
-   box(boards,0xb58a5b,0,.69,0,1.3,.15,2.32);
-   for(let i of [-1,1]){
-    for(let j=0;j<3;j++)box(boards,0x97633b,i*.64,.866+j*.2,0,.065,.17,2.32);
-    for(let j of [-1,1])box(wood,beamCol,.666*i,.988,j*1.06,.08,.91,.095);
-    beam([i*.51,.6,1],[i*.47,.35,2.88],.095);
-    here(i*.91,.628,0,pi/2,()=>{
-     let wheel=new T.TorusGeometry(.62,.061,6,24);
-     draw(wheel,wood,0xa4855d,0,0,0,1,1,1);
-     for(let k=0;k<7;k++)box(wood,0xbe8751,0,0,0,.046,1.21,.048,0,0,k*pi/7);
-     pole(wood,beamCol,0,0,0,.128,.58,pi/2)
-    })
-   }
-   for(let j=0;j<7;j++)pole(bark,0xb58d61,range(-.51,.51),.94+j*.055,0,.15,2.34,pi/2)
-  })
- }
- for(let [x,z,a,len] of [[-52,-5.7,.1,9],[-46,-40,.39,10],[-76,-22,1.16,12],[-47,25,.23,8],[-34.8,38,1.42,8]]){
-  here(x,H(x,z),z,a,()=>{
-   block(0,0,len,.16);
-   for(let i=0;i<=len;i++)box(wood,0x987344,i-len/2,.48,0,.128,range(1.15,1.46),.13,0,0,range(-.07,.07));
-   for(let i of [.37,.86])box(wood,0xb18a61,0,i,.061,len+.34,.127,.097)
-  })
+  here(x,H(x,z),z,a,()=>block(0,0,1.84,2.76));wagenplaetze.push(obstacles.at(-1));
+  for(let k=0;k<14;k++)rand()   // so viele Zahlen zog die frühere Ladung aus Stämmen
  }
 }
 // Die frühere, gemalte Laubkarte verbrauchte 14691 Zufallszahlen. Die Folge läuft gleich weit, sonst verschiebt sich das ganze Dorf.
