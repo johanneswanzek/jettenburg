@@ -259,7 +259,6 @@ function hud(){
  const o=target(),{angle,d}=direction(),r=['↑','↗','→','↘','↓','↙','←','↖'][(Math.round(angle*4/pi)%8+8)%8];
  if($('mission').dataset.stage!==String(stage)){
   $('mission').dataset.stage=stage;ladeAuftragsstimme();
-  $('mission').classList.toggle('followup',stage>=3);
   $('log').firstChild.nodeValue='✧  '+(stage===finale?'Auftragsbuch':chapter(stage)[1])+' ';
  }
  $('goal').textContent=questGoal(stage);$('where').textContent=waypoint();$('pointer').textContent=stage===finale?'':r+'  '+o.name+'  ·  '+Math.round(d)+' m';
@@ -440,7 +439,9 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>keys[e.code]=false);
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)lockRequested=false;else if(!suppressLock&&!lockRequested)pause()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+// Zurück im Tab oder nach dem Speichern in einem anderen: Das schon offene Pausenmenü erfährt sofort von einem neueren Stand.
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else if(!playing)liesStand()});
+window.addEventListener('storage',()=>{if(!playing)liesStand()});
 window.addEventListener('blur',clearInput);
 function turn(x,y,k){if(direct||film)return;player.yaw+=x*k;player.pitch=clamp(player.pitch-y*k,-1.34,1.33)}
 document.addEventListener('mousemove',e=>{if(playing&&document.pointerLockElement)turn(e.movementX,e.movementY,.00225)});
@@ -461,7 +462,8 @@ function release(e){
  if(e.pointerId===drag)drag=null
 }
 for(let evt of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(evt,release);
-window.addEventListener('resize',()=>{resize();if(!started)home()});
+// In der Pause ruht die Schleife. Ohne ein eigenes Bild bliebe die Zeichenfläche nach dem Drehen des Handys schwarz.
+window.addEventListener('resize',()=>{resize();if(!started)home();else if(!playing)paint()});
 function loop(now){
  const raw=last?(now-last)*.001:.016,dt=Math.min(.072,raw);last=now;
  if(!started||playing){
@@ -534,7 +536,7 @@ function neuBeginnen(){
  const first=!started,vorhanden=liesStand();
  // Agreed was to give up the record named in the question. If a newer one turned up or changed since, ask again before anything is reset.
  if(vorhanden!==undefined&&vorhanden!==gewarnt&&(fremderStand||gewarnt!==null)){
-  gewarnt=fremderStand?vorhanden:null;$('neustart').querySelector('.close').focus();return
+  gewarnt=fremderStand?vorhanden:null;$('nochmals').hidden=false;$('neustart').querySelector('.close').focus();return
  }
  afterLine=null;stopRuf();hush();endFilm(true);
  displayStage=null;ringCount=0;near=null;tipEnd=0;fortgesetzt=false;
@@ -545,11 +547,12 @@ function neuBeginnen(){
 function frageNeustart(){
  // Another tab may have saved since. The question has to name what is really at stake.
  if(!started&&standVeraltet()){ladeStand();resize()}
- const vorhanden=liesStand();gewarnt=fremderStand&&vorhanden||null;
+ const vorhanden=liesStand();gewarnt=fremderStand&&vorhanden||null;$('nochmals').hidden=true;
  openDialog('neustart')
 }
 $('fresh').onclick=frageNeustart;
-$('reset').onclick=neuBeginnen;
+// Der zweite Klick eines Doppelklicks bestätigt nichts, was noch niemand gelesen haben kann.
+$('reset').onclick=e=>{if(e.detail<2)neuBeginnen()};
 window.addEventListener('pagehide',()=>sichern());
 function standVeraltet(){try{return !!speicher&&speicher.getItem(STAND_SCHLUESSEL)!==gemerkt}catch{return false}}
 function ladeStand(){
