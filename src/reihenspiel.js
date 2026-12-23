@@ -87,8 +87,8 @@ let rollen=[],rolleAb=0;
 // Ist die alte Kette zu Ende, zeigt der Wegweiser auf einen laufenden Auftrag statt ins Leere.
 function folgeWeiter(){if(stage===finale)reihenlauf.verfolgt??=laufende(reihenlauf)[0]??null}
 function schliesseAb(id,k,antwort=null){
- const verfolgt=reihenlauf.verfolgt===id,{angenommen,stufe,fertig}=erledige(reihenlauf,id,k,antwort),{titel,lohn,stufen}=NEBEN[id];
- stelleReihenOrte();
+ const {laeutet}=NEBEN[id].stufen[stufeVon(reihenlauf,id)??'angebot'].ziele[k],verfolgt=reihenlauf.verfolgt===id,{angenommen,stufe,fertig}=erledige(reihenlauf,id,k,antwort),{titel,lohn,stufen}=NEBEN[id];
+ stelleReihenOrte();if(laeutet)laeute(laeutet);
  if(fertig){
   if(verfolgt)reihenlauf.verfolgt=laufende(reihenlauf)[0]??null;
   folgeWeiter();
@@ -130,7 +130,60 @@ function weide(site,rinde,laub){
  }
  joinTrim(ruten)
 }
+// Behauener Eichenbalken, gut zwei Schritte lang, längs auf x. art: glatt, zeichen (Beil mit drei Kerben auf der Seite, Moos) oder morsch (Löcher, Schwämme).
+let balkenholz=null;
+function balken(site,art){
+ const g=site.prop=new T.Group(),lang=2.1,dick=.25,form=new T.BoxGeometry(lang,dick,dick,14,3,3),p=form.attributes.position,uv=form.attributes.uv,rand=art.length;
+ site.root.add(g);g.position.y=dick/2-.035;g.rotation.y=site.ziel.dreh||0;
+ // Mit dem Beil behauen: Kanten gebrochen, Flächen leicht wellig. Die Maserung läuft der Länge nach.
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i),ecke=abs(y)>.12&&abs(z)>.12?.9:1,welle=1+.035*sin(x*9+y*20+rand)+.02*sin(x*23+z*31);
+  p.setXYZ(i,x+(abs(x)>1?.02*sin(y*30+z*22+rand):0),y*ecke*welle,z*ecke*welle);
+  uv.setXY(i,abs(x)>1.049&&abs(y)<.13&&abs(z)<.13?z*2:x*.9,(y+z)*2)
+ }
+ form.computeVertexNormals();
+ balkenholz??=new T.MeshStandardMaterial({map:tex('ph_rough_wood'),normalMap:tex('ph_rough_wood_n',true),roughness:.93});
+ const holz=balkenholz.clone();holz.color.set({glatt:0xd9c2a0,zeichen:0xc4b08f,morsch:0x8a7f6c}[art]);
+ const stamm=new T.Mesh(form,holz);stamm.castShadow=stamm.receiveShadow=true;g.add(stamm);
+ const klein=new T.SphereGeometry(1,8,6),brett=new T.BoxGeometry(1,1,1),dunkel=stoffFarbe(0x1d1610),moos=stoffFarbe(0x51602c),schwamm=stoffFarbe(0xb59b72);
+ if(art==='zeichen'){
+  // Stiel, Blatt und drei Kerben, fingertief eingeschnitten und nachgedunkelt.
+  const schnitt=(x,y,w,h,dreh=0)=>{const m=piece(g,brett,dunkel,x,y,.127,w,h,.012);m.rotation.z=dreh};
+  schnitt(.05,-.005,.24,.014,.12);schnitt(.135,.045,.014,.085,.12);schnitt(.165,.075,.075,.013,-.32);schnitt(.17,.02,.075,.013,.55);schnitt(.2,.05,.013,.075,.12);
+  for(const k of [0,1,2])schnitt(-.2+.045*k,0,.013,.09,.06)
+ }
+ if(art!=='glatt')for(let k=0;k<16;k++)piece(g,klein,moos,-.95+.123*k+.03*sin(k*7),.122+.006*sin(k*3),.09*sin(k*2.7),.05+.03*sin(k*5)**2,.012,.035+.02*cos(k*4)**2);
+ if(art==='morsch'){
+  for(let k=0;k<9;k++)piece(g,klein,dunkel,-.8+.19*k,.04*sin(k*4),.122,.03+.02*sin(k*3)**2,.018+.012*cos(k*5)**2,.012);
+  for(let k=0;k<5;k++)piece(g,klein,schwamm,.35+.09*k,-.03+.05*(k%2),.135,.05,.014,.04)
+ }
+ joinTrim(g);
+ const a=site.root.rotation.y+g.rotation.y;
+ site.sperre={x:site.root.position.x,z:site.root.position.z,r:lang/2,breit:lang/2,t:dick/2,s:sin(a),c:cos(a),a,niedrig:true};obstacles.push(site.sperre)
+}
 const REQUISITEN={
+ balkenGlatt:site=>balken(site,'glatt'),
+ balkenZeichen:site=>balken(site,'zeichen'),
+ balkenMorsch:site=>balken(site,'morsch'),
+ // Fettfleck und Flusen blauer Wolle auf der Kirchenstufe.
+ fussel(site){
+  const g=site.prop=new T.Group(),rund=new T.SphereGeometry(1,10,6),faden=new T.TorusGeometry(.03,.0035,4,12,4.4);site.root.add(g);g.position.y=.225;
+  piece(g,rund,new T.MeshStandardMaterial({color:0x4d3c26,roughness:.28,transparent:true,opacity:.75}),.1,-.004,0,.14,.007,.09);
+  for(let k=0;k<7;k++){const m=piece(g,faden,stoffFarbe([0x2f4a78,0x3c5a8c][k%2]),-.16+.05*k,.008,.07*sin(k*2.3),1,1,1);m.rotation.set(pi/2+.3*sin(k),.2*k,k*1.7)}
+ },
+ // Kräuterstrauß an der Tür, zwei Lichter auf der Stufe.
+ kirchenschmuck(site){
+  const g=site.prop=new T.Group(),rund=new T.SphereGeometry(1,7,5),stab=new T.CylinderGeometry(1,1,1,10);site.root.add(g);
+  for(let k=0;k<54;k++){
+   const a=k*2.4,r=.15*Math.sqrt(k/54),y=1.72-.3*(1-k/80)*((k*7%10)/10)-.05,m=piece(g,rund,stoffFarbe([0x6d7d58,0x8a9a72,0x4f6640][k%3]),r*sin(a),y,-.33+.5*r*cos(a)+.05,.014,.05,.007);m.rotation.set(.5*cos(a),a,-.6*sin(a))
+  }
+  for(let k=0;k<9;k++)piece(g,rund,stoffFarbe(0x7464a0),.12*sin(k*2.4),1.42+.03*(k%4),-.25+.04*cos(k*2.4),.012,.022,.012);
+  piece(g,stab,stoffFarbe(0xb59a5e),0,1.7,-.3,.035,.03,.035);
+  for(const i of [-1,1]){
+   piece(g,stab,stoffFarbe(0x3b342e),i*.8,.232,.12,.07,.016,.07);piece(g,stab,stoffFarbe(0xe6d9b4),i*.8,.35,.12,.021,.22,.021);
+   piece(g,rund,new T.MeshBasicMaterial({color:0xffc765,toneMapped:false}),i*.8,.485,.12,.009,.026,.009).castShadow=false
+  }
+ },
  weideGlatt:site=>weide(site,0x8f9440,0x6f8a3c),
  weideGrau:site=>weide(site,0x8b8478,0x8c8f62),
  pfundstein(site){const g=site.prop=new T.Group();site.root.add(g);gewicht(g,0,STAND_HOEHE,0,.088);joinTrim(g)}
@@ -140,6 +193,7 @@ const REQUISITEN={
 const reihenPlaetze=Object.entries(NEBEN).flatMap(([id,{stufen}])=>Object.entries(stufen).flatMap(([stufe,{ziele}])=>ziele.flatMap((ziel,k)=>{
  if(!ziel.ort)return [];
  const site=Object.assign(questSite(ziel.ort,ziel.x,ziel.z,ziel.hoehe,ziel.aktion),{id,stufe,k,ziel});
+ if(ziel.richtung)site.root.rotation.y=ziel.richtung;
  REQUISITEN[ziel.ding]?.(site);
  if(ziel.ding?.startsWith('weide'))obstacles.push({x:ziel.x,z:ziel.z,r:.16,t:.16,s:0,c:1,a:0});
  site.tue=()=>{schliesseAb(id,k);if(ziel.fund)hint(ziel.fund,5);if(ziel.klang&&typeof klangAn==='function')klangAn(ziel.klang,ziel)};
@@ -150,7 +204,10 @@ function stelleReihenOrte(){
   const {id,stufe,k,ziel}=site,{weg=[],erledigt,frueher}=reihenlauf.auftraege[id]||{};
   const vorbei=weg.includes(stufe)&&(weg.at(-1)===stufe?erledigt.includes(k):!ziel.bleibt||!frueher?.[stufe]||frueher[stufe].includes(k));
   site.done=vorbei;site.offen=!vorbei&&weg.at(-1)===stufe&&gilt(reihenlauf,ziel.wenn);
-  if(site.prop)site.prop.visible=ziel.danach==='da'?vorbei:!vorbei;
+  if(site.prop){site.prop.visible=ziel.danach==='da'?vorbei:ziel.danach!=='weg'||!vorbei;
+  // Was nicht zu sehen ist, steht auch nicht im Weg.
+  if(site.sperre)site.sperre.r=site.prop.visible?site.sperre.breit:-9
+  }
   if(!site.offen)site.marker.visible=false
  }
 }

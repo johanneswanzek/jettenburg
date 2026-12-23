@@ -75,11 +75,12 @@ function fulfill(){
   // Lene hält kurz inne, bevor der erste Schlag ohne Nachklappern kommt.
   if(!warFest&&folgeErreicht(stage,'webstuhl-fest'))villagers[5].innehalten=t+2.6;
   const schlaege=STUFEN[stage]?.glocke;
-  if(schlaege){ringAt=t+.35;ringCount=schlaege;glockeNeu=true}
+  if(schlaege)laeute(schlaege);
   sichern()
  }
  endFilm()
 }
+function laeute(schlaege){ringAt=t+.35;ringCount=schlaege;glockeNeu=true}
 function fuelleBuch(){
  const log=$('eintraege');log.replaceChildren();
  $('tagebuch').querySelector('h2').textContent=stage===finale?ABSCHLUSS_KURZ:chapter(stage)[1];

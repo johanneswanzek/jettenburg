@@ -8,6 +8,7 @@ const masse={
  kaufmann:[.915,.975,.963,1.517,1.17],wirt:[.94,1.05,.975,1.411,1.04],leinen:[.98,1.01,1,1.45,.96]
 };
 function gewand(o,id,man,extra){
+ if(o.schnitt)return o.schnitt;
  if(!extra)return ['tracht','kittel','wirt','tracht','wams','leinen'][id];
  if(o.child)return man?'kittel':'tracht';
  if(!man)return (id%6===0||id%10===4)?'leinen':'tracht';
@@ -127,7 +128,7 @@ function anziehen(o,id,man,extra){
  const typ=gewand(o,id,man,extra);o.gewand=typ;
  const {map,normalMap,roughnessMap,nah,fern,data}=schnitt(typ);
  const pigment=[0x7c4030,0x3b5060,0x6e4433,0x4b5b43,0x71503c,0x43496a,0x80683f,0x683a47];
- const ink=C(pigment[extra?(id*3+2)%8:id]);
+ const ink=C(o.stoff??pigment[extra?(id*3+2)%8:id]);
  const mat=new T.MeshStandardMaterial({map,normalMap,roughnessMap,roughness:.98,side:T.DoubleSide});
  mat.normalScale.set(.82,-.82);
  mat.customProgramCacheKey=()=> 'flachs'+typ;
