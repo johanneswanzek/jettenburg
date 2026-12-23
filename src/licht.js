@@ -75,8 +75,13 @@ if(post){
     vec3 acc=near<limit?raw:textureLod(picture,v,level).rgb;
     for(int f=0;f<12;f++){
      vec3 c=textureLod(picture,near<limit?texel(here+floor(way[f]+.5)):v+way[f]/size,near<limit?0.:level).rgb;
-     // Kantenglättung: Ein Texel neben der Figur trägt schon ihre Farbe. Mitgezählt zeichnete es ihren Umriss zwölfmal schwach in den Hintergrund.
-     if(near<limit&&k[f]>0.){vec2 ort=here+floor(way[f]+.5);float rand=min(min(zAt(texel(ort+vec2(1.,0.))),zAt(texel(ort-vec2(1.,0.)))),min(zAt(texel(ort+vec2(0.,1.))),zAt(texel(ort-vec2(0.,1.)))));k[f]*=smoothstep(.2,.5,rand-depthFocus)+.002;}
+     // Neben der Figur: Ein Texel an ihrem Rand trägt durch die Kantenglättung schon ihre Farbe und zählt nicht mit, sonst stünde ihr Umriss zwölfmal schwach im Hintergrund.
+     // Wo ringsum frei ist, liest die Probe eine verkleinerte Stufe. Einzelne Texel vervielfachten jede Dachkante.
+     if(near<limit&&k[f]>0.){
+      vec2 ort=here+floor(way[f]+.5);
+      float rand=min(min(zAt(texel(ort+vec2(2.,0.))),zAt(texel(ort-vec2(2.,0.)))),min(zAt(texel(ort+vec2(0.,2.))),zAt(texel(ort-vec2(0.,2.))))),frei=smoothstep(.2,.5,rand-depthFocus);
+      k[f]*=frei+.002;c=mix(c,textureLod(picture,v+way[f]/size,min(level,1.2)).rgb,frei);
+     }
      acc+=c*k[f];total+=k[f];
     }
     // Die Kontaktabsenkung bleibt beim scharfen Anteil. Auf dem weichen Bild zöge sie harte dunkle Linien an jeder Kante nach.

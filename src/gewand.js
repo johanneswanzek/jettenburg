@@ -62,7 +62,7 @@ function trachtnetz(art,teile,stufe){
   nor.set(k.n,von*3);gelenk.set(teile[i]==='kopftuch'?k.j.map(j=>j===KOPF?HAUPT:j):k.j,von*4);last.set(k.w,von*4);
   // Über dem Halsloch schaut der Kragen des Hemdes heraus.
   const hals=['kittel','wams','talar'].includes(teile[i])?GEWAND[art].auge[1]-KRAGEN:9;
-  for(let q=0;q<n;q++){stoff[(von+q)*2]=k.p[q*3+1]/12000>hals?0:fach;stoff[(von+q)*2+1]=k.ao[q]}
+  for(let q=0;q<n;q++){stoff[(von+q)*2]=k.p[q*3+1]/12000>hals&&Math.abs(k.p[q*3])<1100?0:fach;stoff[(von+q)*2+1]=k.ao[q]}
   // Unter Kittel und Schoß bleibt die Hose weg, sonst sticht sie im Gang durch.
   const bis=teile[i]==='beine'?teile.includes('kittel')?.62:teile.includes('wams')?.93:9:9;
   for(let q=0;q<k.f.length;q+=3)if(k.p[k.f[q]*3+1]/12000<bis)idx.push(von+k.f[q],von+k.f[q+1],von+k.f[q+2]);
