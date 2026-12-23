@@ -542,6 +542,7 @@ function setzeStand(f){
  for(const [s,sites] of Object.entries(errands))sites.forEach((site,k)=>{
   site.done=+s<stage||+s===stage&&!!f?.done[k];zeigeStation(site,+s)
  });
+ zeigeLaib(stage,STUFEN);
  // A spot that has since been built over would hold the player captive.
  const p=f?.player;
  Object.assign(player,p&&!intersects(p.x,p.z,.285)?p:anfang);

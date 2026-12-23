@@ -282,11 +282,9 @@ function stall(x,z,a,type){
    pole(plain,c,j*.34,2.1,1.33,.17,.036,pi/2)
   }
   if(type===0){
-   for(let j=-2;j<=2;j++)for(let k=-1;k<=1;k++){
-    let u=j*.44,v=k*.28;
-    draw(orb,plain,pick([0xcc7432,0xe29d4b,0xb76931]),u,.99,v,.205,.117,.13);
-    for(let i of [-1,0,1])draw(round,plain,0xffd988,u+.071*i,1.102-Math.abs(i)*.01,v,.013,.008,.072,0,.44)
-   }
+   const farben=[];
+   for(let j=-2;j<=2;j++)for(let k=-1;k<=1;k++)farben.push(pick([0xcc7432,0xe29d4b,0xb76931]));
+   brotAuslage(frame.clone(),farben)
   }else if(type===1){
    for(let j=-1;j<=1;j++){
     box(boards,0xba8453,j*.75,.984,0,.69,.19,.72);

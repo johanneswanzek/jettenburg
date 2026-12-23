@@ -168,10 +168,7 @@ function finishing(){
  });wheat.colorSpace=T.SRGBColorSpace;
  const crust=new T.MeshStandardMaterial({map:wheat,bumpMap:wheat,bumpScale:.0019,roughness:.87});
  for(let b of batches.values()){
-  if(b.geo===orb&&b.mat===plain){
-   for(let [mat,tint] of b.data){let v=mat.elements;if(Math.abs(v[12]+48.24)<.43&&Math.abs(v[14]+17)<1.17){tint.set(0xffefbf);}}
-   b.mat=crust
-  }
+  if(b.geo===orb&&b.mat===plain)b.mat=crust;
   if(b.geo===cube&&b.mat===plain){
    for(let [mat,tint] of b.data)if(tint.getHex()!==0x322622)tint.multiplyScalar(1.6);
    b.mat=canvasMat
