@@ -888,6 +888,16 @@ test('Kurze Prüfung: Risiko normal im Paket erspart die Gegenlesung, ein riskan
   }
 }));
 
+test('Kurze Prüfung: Ein nie freigegebenes Paket bleibt nach der Übernahme bei der vollen Prüfung', () => mitWelt(async ({ a, agent }) => {
+  for (const [label, art] of [[[], /Volle Prüfung/], [['frage-an-eigentuemer'], /Volle Prüfung/], [['eigentuemer'], /Volle Prüfung/], [['in-arbeit'], /Kurze Prüfung/]]) {
+    const n = a.neuesIssue({ titel: 'Stall', labels: ['ki:claude', ...label], body: signiert(paketText(), 'claude') });
+    const p = a.neuerPr({ ki: 'claude', labels: ['ki:claude'], alterStunden: 3, dateien: ['src/ort.js'], body: signiert('Closes #' + n, 'claude') });
+    erwarte(await agent('lauf start --rolle umsetzung --paket ' + n, { rolle: null }), 0);
+    erwarte(await agent(['pr', 'anmelden', p.nummer], { rolle: 'umsetzung' }), 0, art);
+    erwarte(await agent('lauf ende --rolle umsetzung --paket ' + n, { rolle: null }), 0);
+  }
+}));
+
 test('Kurze Prüfung: mit Freigabe und grünem CI wird ohne Gegenlesung gemergt', () => mitWelt(async ({ a, agent }) => {
   const paket = a.neuesIssue({ titel: 'Stall', labels: ['in-arbeit', 'ki:claude'], body: signiert(paketText(), 'claude') });
   const pr = prVonClaude(a, { labels: ['ki:claude', 'review:claude', 'pruefung:kurz'], gegenlesung: false, body: signiert('Closes #' + paket, 'claude') });
@@ -912,7 +922,7 @@ test('Ein Lauf der Umsetzung kann nichts freigeben oder mergen, auch nicht mit -
   a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET() });
   erwarte(await agent('lauf start --rolle umsetzung', { rolle: null }), 0);
   const urteil = ['pr', 'urteil', pr.nummer, '--freigabe', '--stand', sha, '--text', 'Gut', '--rolle', 'leitung'];
-  for (const rolle of [null, 'leitung', 'umsetzung']) for (const args of [urteil, ['pr', 'mergen', pr.nummer, '--rolle', 'leitung'], ['paket', 'ausarbeiten', 3, '--text', 'x', '--bereit', '--rolle', 'leitung']])
+  for (const rolle of [null, 'leitung', 'umsetzung']) for (const args of [urteil, ['pr', 'mergen', pr.nummer, '--rolle', 'leitung'], ['paket', 'ausarbeiten', 3, '--text', 'x', '--bereit', '--rolle', 'leitung'], ['paket', 'neu', 'Neu', '--text', PAKET(), '--rolle', 'leitung']])
     erwarte(await agent(args, { rolle }), 1, /in einem Lauf der Umsetzung gesperrt/);
   // Nach dem Ende dieses Laufs darf dieselbe Sitzung als Leitung weiterarbeiten.
   erwarte(await agent('lauf ende --rolle umsetzung', { rolle: null }), 0);

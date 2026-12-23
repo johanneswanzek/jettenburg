@@ -341,7 +341,9 @@ async function umsetzungStart(ki, wunsch) {
       continue;
     }
     // Auch wer den PR eines Pakets übernimmt, hält das Paket. Das Label nach dem Gewinn setzen: Ein Unterlegener kann es eben abgenommen haben.
-    if (paket) { await labelDazu(nummer, ['ki:' + ki, 'in-arbeit']); await labelWeg(nummer, 'bereit'); }
+    // Was die Leitung nie freigegeben hat, bleibt als idee erkennbar: Daran sieht die Anmeldung, dass sein Risiko nicht eingestuft ist.
+    const freigegeben = paket?.labels.some(l => ['bereit', 'in-arbeit'].includes(l));
+    if (paket) { await labelDazu(nummer, ['ki:' + ki, 'in-arbeit', ...(freigegeben ? [] : ['idee'])]); await labelWeg(nummer, 'bereit'); }
     // Verwaiste Ansprüche am selben Vorgang oder am selben PR beenden, auch einen eigenen aus einem abgebrochenen Start. Wacht der frühere Umsetzer doch noch auf, sieht er: nicht mehr meiner.
     const zuvor = frisch.filter(u => u.kommentar !== a.kommentar && u.zustand !== 'frei' && (u.nummer === nummer || (pr && L.prZu(u, [pr])))), alte = zuvor.filter(u => u.lauf !== lauf);
     for (const u of zuvor) await still(() => schreibeAnspruch({ ...u, zustand: 'frei', notiz: 'Übernommen von ' + lauf }));
@@ -1064,7 +1066,7 @@ async function haupt() {
   // Jeder Befehl nur in seiner Rolle (Regel in befehlErlaubt). Nur der Puls aus dem Hook prüft nichts: Er darf die Arbeit nie stören.
   if (!(befehlName === 'lauf puls' && opt.auto)) { const grund = L.befehlErlaubt(befehlName, rolle(), opt); if (grund) ende(1, grund); }
   // Wer gerade umsetzt, gibt nicht frei, mergt nicht und ändert nicht die Einstufung seines Pakets, auch nicht mit --rolle leitung. Sonst prüfte die Umsetzung ihre eigene Arbeit (E-016).
-  if (['pr urteil', 'pr mergen', 'pr auffrischen', 'paket ausarbeiten'].includes(befehlName) && (process.env.JETTENBURG_ROLLE === 'umsetzung' || L.rolleVon({ marke: liesMarke(), sitzung: sitzungsKennung(), rollen: konfig.rollen, jetzt: Date.now(), minuten: konfig.sperreMinuten }) === 'umsetzung'))
+  if ((['pr urteil', 'pr mergen', 'pr auffrischen', 'paket ausarbeiten'].includes(befehlName) || (befehlName === 'paket neu' && !opt.idee && !opt.frage)) && (process.env.JETTENBURG_ROLLE === 'umsetzung' || L.rolleVon({ marke: liesMarke(), sitzung: sitzungsKennung(), rollen: konfig.rollen, jetzt: Date.now(), minuten: konfig.sperreMinuten }) === 'umsetzung'))
     ende(1, '`' + befehlName + '` ist in einem Lauf der Umsetzung gesperrt, auch mit --rolle leitung. Das macht die Leitung in einem eigenen Lauf mit frischem Kontext.');
   // Der Leitstand des Eigentümers erfährt von jedem gelungenen Befehl (tools/dashboard.js). Abgekoppelt: Er hält nichts auf, und ein Fehler dort bleibt dort.
   if (!attrappe && process.env.CLAUDE_CODE_REMOTE_SESSION_ID && befehlName !== 'lauf wache' && !opt.auto) process.on('exit', code => {
