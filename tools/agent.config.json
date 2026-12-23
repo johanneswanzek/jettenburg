@@ -17,6 +17,7 @@
   "wipLimit": 25,
   "parallel": {
     "umsetzer": 12,
+    "straenge": 5,
     "pruefer": 4,
     "anstoss": false,
     "antwortMinuten": 60,
@@ -44,7 +45,7 @@
   "standortStunden": 12,
   "betrieb": { "reviewStunden": 3, "nacharbeitStunden": 12, "inArbeitStunden": 12, "blockiertStunden": 48, "frageStunden": 48, "stillstandStunden": 6 },
   "ciPruefungen": ["Tests", "Browser-Tests (1/5)", "Browser-Tests (2/5)", "Browser-Tests (3/5)", "Browser-Tests (4/5)", "Browser-Tests (5/5)"],
-  "risikoPfade": [".github/workflows/", "tools/agent.js", "tools/agent-logik.js", "tools/agent-git.js", "tools/agent.config.json", "package.json", "AGENTS.md", "CLAUDE.md", "docs/ZUSAMMENARBEIT.md", "docs/rollen/", ".claude/settings.json", ".claude/agents/gegenleser.md", ".claude/agents/bildrichter.md", "docs/AAA.md", "docs/PAKETVORLAGE.md", "src/spielstand.js", "CNAME"],
+  "risikoPfade": [".github/workflows/", "tools/agent.js", "tools/agent-logik.js", "tools/agent-git.js", "tools/agent.config.json", "package.json", "AGENTS.md", "CLAUDE.md", "docs/ZUSAMMENARBEIT.md", "docs/rollen/", ".claude/settings.json", ".claude/agents/", "docs/EINRICHTUNG.md", "docs/AAA.md", "docs/PAKETVORLAGE.md", "src/spielstand.js", "src/kollision.js", "vendor/", "CNAME"],
   "entscheidungsMarke": "## Entscheidungen (neueste zuerst)",
   "labels": [
     ["ki:claude", "d97757", "Arbeitspaket oder PR von Claude"],

@@ -865,6 +865,21 @@ test('Kurze Prüfung: Risiko normal im Paket erspart die Gegenlesung, ein riskan
   a.dateien.set(kurz.nummer, [...vorher, { filename: 'src/spielstand.js', status: 'modified' }]);
   erwarte(await agent(['pr', 'mergen', kurz.nummer]), 1, /fehlt die unabhängige Gegenlesung/);
   assert.ok(a.labels(kurz.nummer).includes('risiko:hoch'));
+  // Auch wer das Paket oder den PR-Text nach der Anmeldung ändert, kommt nicht an der Gegenlesung vorbei.
+  for (const [wie, aendere] of [
+    ['Label am Paket', (n, p) => a.issues.get(n).labels.push('risiko:hoch')],
+    ['Text des Pakets', (n, p) => { a.issues.get(n).body = signiert(paketText().replace('| Risiko | normal |', '| Risiko | hoch |'), 'claude'); }],
+    ['Text des PRs', (n, p) => { a.issues.get(p.nummer).body = signiert('Closes #' + hoch, 'claude'); }]
+  ]) {
+    const n = paket(paketText()), p = pr('Closes #' + n);
+    erwarte(await agent(['pr', 'anmelden', p.nummer], u), 0, /Kurze Prüfung/);
+    erwarte(await agent(['pr', 'urteil', p.nummer, '--freigabe', '--stand', p.sha, '--text', 'Gut']), 0);
+    aendere(n, p);
+    erwarte(await agent(['pr', 'mergen', p.nummer]), 1, /fehlt die unabhängige Gegenlesung/);
+    assert.ok(a.labels(p.nummer).includes('risiko:hoch'), wie);
+  }
+  const zurueck = pr('Closes #' + normal, ['src/ort.js'], ['ki:claude', 'blockiert']);
+  erwarte(await agent(['pr', 'anmelden', zurueck.nummer], u), 1, /wird zurückgehalten/);
   // Die volle Prüfung gilt bei hohem Risiko, bei riskanten Pfaden, ohne Paket und bei Paketen ohne Einstufung. Ein altes Label fällt weg.
   for (const [wie, p] of [['hoch', pr('Closes #' + hoch)], ['Pfad', pr('Closes #' + normal, ['src/spielstand.js'])], ['ohne Paket', pr('Text')], ['ohne Einstufung', pr('Closes #' + ohne)], ['gemischt', pr('Closes #' + normal + '\nCloses #' + hoch, ['src/ort.js'], ['ki:claude', 'pruefung:kurz'])]]) {
     erwarte(await agent(['pr', 'anmelden', p.nummer], u), 0, /Volle Prüfung/);
@@ -874,7 +889,8 @@ test('Kurze Prüfung: Risiko normal im Paket erspart die Gegenlesung, ein riskan
 }));
 
 test('Kurze Prüfung: mit Freigabe und grünem CI wird ohne Gegenlesung gemergt', () => mitWelt(async ({ a, agent }) => {
-  const pr = prVonClaude(a, { labels: ['ki:claude', 'review:claude', 'pruefung:kurz'], gegenlesung: false });
+  const paket = a.neuesIssue({ titel: 'Stall', labels: ['in-arbeit', 'ki:claude'], body: signiert(paketText(), 'claude') });
+  const pr = prVonClaude(a, { labels: ['ki:claude', 'review:claude', 'pruefung:kurz'], gegenlesung: false, body: signiert('Closes #' + paket, 'claude') });
   erwarte(await agent(['pr', 'mergen', pr.nummer]), 0, /gemergt/);
 }));
 

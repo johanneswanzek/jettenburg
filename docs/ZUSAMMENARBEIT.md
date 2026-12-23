@@ -33,7 +33,7 @@ Das Werkzeug lehnt Befehle der anderen Rolle ab. Die Rolle kommt aus `--rolle le
 - **Anspruch.** `lauf start --rolle umsetzung` wählt den nächsten freien Vorgang und hält ihn mit einem eigenen Kommentar am Paket (bei einem PR ohne Paket dort, bei rotem `main` am Status-Issue #42). Starten mehrere gleichzeitig, gilt der frühere Kommentar, die anderen bekommen den nächsten Vorgang.
 - **Höchstens 12 bauen gleichzeitig** (`parallel.umsetzer`). Das Konto trägt rund 20 Sitzungen zugleich, Prüfer und Planer brauchen auch Platz. Neue Umsetzer startet der Projekt-Chat, nach jedem Merge einen (`parallel.anstoss: false`). Umsetzer, Prüfer und Planer stoßen dann keine an. Wer auf das Urteil wartet, belegt keinen Platz. Nacharbeit und die Reparatur von `main` warten auf keinen Platz, dann arbeiten kurz auch mehr. Für alles Offene zusammen gilt die WIP-Grenze.
 - **Gleiche Dateien sind kein Grund zu warten** (Vorgabe des Eigentümers, 22.12.2026). Reserviert ist nur das Paket. Ändert ein anderer PR dieselbe Datei, löst der Umsetzer den Konflikt beim Einmischen von `main` und prüft danach, dass auch die Änderung des anderen noch wirkt. Mit `parallel.dateischutz` lässt sich der frühere Schutz wieder einschalten.
-- **Große Pakete über mehrere Tage.** Der Umsetzer pusht früh und öffnet den PR gleich als Entwurf. Solange er Entwurf ist, gehört ihm das Paket noch 24 Stunden nach dem letzten Puls oder der letzten Bewegung am PR (`parallel.entwurfStunden`), auch mit rotem CI. Ohne Puls belegt er dabei keinen Platz. Kommt er zurück, beginnt er mit `lauf puls --paket N`. Geht die Arbeit an einen anderen Thread, gibt er sie mit `lauf ende` frei. Er mischt `main` mindestens täglich ein. Bleibt der PR länger als 24 Stunden still, darf ein anderer übernehmen.
+- **Große Pakete über mehrere Tage.** Der Umsetzer pusht früh und öffnet den PR gleich als Entwurf. Solange er Entwurf ist, gehört ihm das Paket noch 24 Stunden nach dem letzten Puls oder der letzten Bewegung am PR (`parallel.entwurfStunden`), auch mit rotem CI. Für die Reparatur von `main` gilt das nicht. Ohne Puls belegt er dabei keinen Platz. Kommt er zurück, beginnt er mit `lauf puls --paket N`. Geht die Arbeit an einen anderen Thread, gibt er sie mit `lauf ende` frei. Er mischt `main` mindestens täglich ein. Bleibt der PR länger als 24 Stunden still, darf ein anderer übernehmen.
 - **Übernahme.** Wer baut und 45 Minuten keinen Puls schreibt, verliert den Vorgang. Wer wartet, verliert ihn, wenn sein PR 60 Minuten lang Änderungswünsche oder rotes CI hat, ohne dass er sich meldet. Der nächste Umsetzer setzt die Arbeit fort. PRs von Sitzungen außerhalb der geplanten Läufe tragen keinen Anspruch. Ein Umsetzer greift sie erst auf, wenn sie 60 Minuten unbewegt sind oder die Leitung Änderungen verlangt.
 
 ## 2. Ein Lauf
@@ -118,7 +118,7 @@ Regeln:
 - Commits: kurzer englischer Betreff im Imperativ.
 - PR-Beschreibung auf Deutsch nach der Vorlage, mit `Closes #N`. Bei Grafik: die Befehle für Vorher und Nachher in voller Qualität und die Stufe je betroffenem Merkmal vorher und nachher.
 - Vor dem Anmelden: `npm test` und `npm run test:e2e` grün, aktuelles `main` eingemischt.
-- Einen fertigen PR zurückhalten: auf Entwurf stellen, nicht nur die Anmeldung weglassen.
+- Einen fertigen PR zurückhalten: Label `blockiert` am PR und den Grund als Kommentar. Dann bietet ihn das Werkzeug niemandem an, und er lässt sich weder anmelden noch mergen. Ein Entwurf allein hält nur 24 Stunden, danach stellt ihn ein anderer Umsetzer fertig.
 - `docs/ENTSCHEIDUNGEN.md` wird nie in Arbeits-PRs angefasst. `KOMMUNIKATION.md` ist ein abgeschlossenes Archiv.
 - Lässt sich der Zweig eines früheren Laufs nicht pushen: Stand in den eigenen Zweig übernehmen, neuen PR öffnen, alten mit Verweis schließen.
 
@@ -128,11 +128,11 @@ Regeln:
 
 | | Kurz (`pruefung:kurz`) | Voll |
 |---|---|---|
-| Wann | Jedes Paket des PRs trägt Risiko `normal`, und kein riskanter Pfad ist berührt | Risiko `hoch`, ein Pfad aus `risikoPfade` (Spielstand, Werkzeug, Regeln, CI, Auslieferung), gelöschte Tests, kein Paket oder ein Paket ohne Einstufung |
+| Wann | Jedes Paket des PRs ist offen, `bereit` oder `in-arbeit`, trägt Risiko `normal` und kein `risiko:hoch`, und kein riskanter Pfad ist berührt | Risiko `hoch`, ein Pfad aus `risikoPfade` (Spielstand, Werkzeug, Regeln, CI, Auslieferung), gelöschte Tests, kein Paket oder ein Paket ohne Einstufung |
 | Leitung | Diff lesen, Abnahme Punkt für Punkt an den Belegen im PR und am grünen CI. Keine eigenen Testläufe. Bei Grafik das Urteil des `bildrichter` ansehen | Alles aus der Liste unten |
 | Gegenlesung | nein | ja, für den aktuellen Commit |
 
-Kommt nach der Anmeldung ein riskanter Pfad dazu, verlangt `pr mergen` die volle Prüfung. Sieht die Leitung beim kurzen Lesen ein Risiko, setzt sie `risiko:hoch`.
+`pr mergen` rechnet die Prüfungsart neu. Kommt nach der Anmeldung ein riskanter Pfad dazu oder wird das Paket hochgestuft, gilt die volle Prüfung. Sieht die Leitung beim kurzen Lesen ein Risiko, setzt sie `risiko:hoch`.
 
 **Ablauf**
 

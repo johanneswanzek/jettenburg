@@ -8,8 +8,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-function git(wurzel, args, { eingabe, env } = {}) {
-  const r = spawnSync('git', args, { cwd: wurzel, encoding: 'utf8', input: eingabe, env: { ...process.env, ...env }, maxBuffer: 1 << 26 });
+function git(wurzel, args, { eingabe, env, frist } = {}) {
+  const r = spawnSync('git', args, { cwd: wurzel, encoding: 'utf8', input: eingabe, timeout: frist, env: { ...process.env, ...env }, maxBuffer: 1 << 26 });
   if (r.status !== 0) throw new Error('git ' + args[0] + ': ' + (r.stderr || r.stdout || r.error?.message || 'fehlgeschlagen').trim().slice(0, 400));
   return r.stdout;
 }
@@ -51,9 +51,10 @@ function nurEingemischt({ wurzel, quelle = 'origin', hauptzweig, von, kopf }) {
   try {
     // Cloud-Sitzungen klonen flach. Ohne gemeinsamen Vorfahren ließe sich das Einmischen nicht nachrechnen.
     const tiefe = git(wurzel, ['rev-parse', '--is-shallow-repository']).trim() === 'true' ? ['--deepen=500'] : [];
-    git(wurzel, ['fetch', '--quiet', ...tiefe, quelle, kopf]);
-    git(wurzel, ['fetch', '--quiet', ...tiefe, quelle, hauptzweig]);
-    const main = git(wurzel, ['rev-parse', 'FETCH_HEAD']).trim();
+    // Die Kennung von main kommt aus der Antwort der Quelle, nicht aus FETCH_HEAD: Den teilen sich alle Sitzungen und Subagenten im Klon.
+    const main = git(wurzel, ['ls-remote', quelle, 'refs/heads/' + hauptzweig], { frist: 30000 }).split('\t')[0];
+    if (!/^[0-9a-f]{40}$/.test(main)) return false;
+    git(wurzel, ['fetch', '--quiet', ...tiefe, quelle, kopf, main], { frist: 60000 });
     for (let stand = kopf, schritt = 0; schritt < 30; schritt++) {
       if (stand.startsWith(von)) return true;
       const [, ...eltern] = git(wurzel, ['rev-list', '--parents', '-n', '1', stand]).trim().split(' ');

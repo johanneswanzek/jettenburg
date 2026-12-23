@@ -85,7 +85,7 @@ Passt beides, entscheidet die schwerste Stelle. Eine Sitzung auf Opus kostet ein
 |---|---|
 | Spielstand und seine Umzüge, Ladekette, Renderer, zentrale Schleife oder Steuerung, Kollision, Werkzeug, Regeln, CI, Auslieferung, Löschen von Inhalten | Neue Inhalte über bestehende Wege, ein abgegrenztes Modul mit eigenen Tests, Klang, Modelle, Texte |
 
-Im Zweifel `hoch`. Berührt der Pull Request einen der `risikoPfade`, stuft ihn das Werkzeug ohnehin hoch.
+Im Zweifel `hoch`. Berührt der Pull Request einen der `risikoPfade`, stuft ihn das Werkzeug ohnehin hoch. `index.html` und `src/spiel.js` gehören nicht dazu, weil fast jedes Paket dort eine Zeile einträgt. Wer dort mehr als das ändert, stuft selbst hoch ein.
 
 ## Ausführlich heißt
 

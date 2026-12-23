@@ -17,12 +17,15 @@ Für Claude im Projekt-Chat des Eigentümers. Der Koordinator ist keine Rolle im
 3. Neuer Thread mit frischem Kontext, ein Paket je Thread. Der Auftrag ist ein Satz: „Starte `node tools/agent.js lauf start --ki claude --rolle umsetzung --paket N` und folge der ausgegebenen Anleitung bis zum Merge.“ Mehr Lesestoff macht den Start nur teurer.
 4. Nach jedem Merge den nächsten starten. Die Leitung meldet Merges in den Projekt-Chat.
 
-Ein großes Vorhaben ohne fertiges Paket bekommt einen Thread auf Opus, der erst das Paket nach [PAKETVORLAGE.md](../PAKETVORLAGE.md) ausarbeitet und dann baut. Frei gibt es die Leitung.
+Ein großes Vorhaben, das noch `idee` ist, bekommt einen Thread auf Opus. Er arbeitet direkt im Auftrag des Eigentümers und ohne Lauf:
+
+1. Paket nach [PAKETVORLAGE.md](../PAKETVORLAGE.md) schreiben, `probeleser` darauf ansetzen, dann `node tools/agent.js paket ausarbeiten N --datei paket.md --bereit --rolle leitung`. Als Risiko trägt er `hoch` ein: Wer sein Paket selbst schreibt, stuft sich nicht selbst herunter.
+2. Danach `lauf start --rolle umsetzung --paket N` und bauen wie jeder Umsetzer. Prüfen und mergen bleibt bei der Leitung.
 
 ## Im Betrieb
 
 - **Hängt ein Umsetzer**, im Lagebild nachsehen (`node tools/agent.js lagebild`) und den Thread wecken. Ein Umsetzer mit angemeldetem PR beendet seinen Zug, statt mit laufender Umgebung zu warten.
-- **Einen fertigen PR zurückhalten:** auf Entwurf stellen. Der Entwurf hält das Paket 24 Stunden ab der letzten Bewegung.
+- **Einen fertigen PR zurückhalten:** Label `blockiert` am PR, Grund als Kommentar. Ein Entwurf allein hält nur 24 Stunden ab der letzten Bewegung.
 - **Entscheidungen**, die nur Johannes treffen darf ([AGENTS.md](../../AGENTS.md)), bringt der Koordinator ihm mit Empfehlung. Weitergearbeitet wird an allem, was nicht davon abhängt.
 - **Geplante Aufgaben** ändert er nur mit ausdrücklichem Ja von Johannes.
 

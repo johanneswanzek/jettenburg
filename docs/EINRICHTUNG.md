@@ -136,6 +136,7 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 | `parallel.umsetzer` | 12 | Gemessen am 22.12.2026: Das Konto trägt rund 20 Sitzungen gleichzeitig, weitere bekommen keine Cloud-Umgebung. Der Rest bleibt für Prüfer, Planer und Threads des Eigentümers. Bei so vielen bauenden Umsetzern beginnt keiner ein neues Paket. Wer auf das Urteil wartet, zählt nicht. |
 | `parallel.pruefer` | 4 | So viele Läufe der Leitung prüfen höchstens gleichzeitig. Am 22.12.2026 startete jede Anmeldung einen eigenen: 11 zugleich, die meisten ohne Cloud-Umgebung. Sind alle belegt, stößt `pr anmelden` niemanden an, und wer fertig ist, nimmt den nächsten PR. Starten mehrere im selben Augenblick, können es kurz mehr sein. |
 | `parallel.antwortMinuten` | 60 | So lange darf ein PR mit Änderungswünschen oder rotem CI ohne Lebenszeichen seines Umsetzers liegen. Danach übernimmt ein anderer. |
+| `parallel.straenge` | 5 | Richtwert für gleichzeitige große Pakete. Nur bis dahin fordert das Lagebild die Leitung auf, weitere Ideen auszuarbeiten. |
 | `parallel.entwurfStunden` | 24 | So lange hält ein Entwurf sein Paket ohne Puls, gerechnet ab der letzten Bewegung. Große Pakete dauern Tage, keine Sitzung hält so lange den Puls. |
 | `einstufung.umfang` | 3 Quests, 15 Objekte, 5 Figuren, 8 Animationen, 4 Musikstücke, 15 Klänge, 40 Sprechzeilen, 1 Schauplatz, 1 Spielsystem | Mindestumfang eines Spielpakets, eines davon genügt (Vorgabe des Eigentümers, 23.12.2026). Darunter lässt sich kein Paket freigeben. |
 | `einstufung.punkteJeArt` | spiel 8, technik 5, sammel 5, dringend 3 | So viele Punkte hat die Abnahme je Art mindestens. |
@@ -154,7 +155,7 @@ Alle Werte stehen in [`tools/agent.config.json`](../tools/agent.config.json). Ä
 | `betrieb.frageStunden` | 48 | Eine Frage an den Eigentümer, die älter ist, gilt als auffällig. |
 | `betrieb.stillstandStunden` | 6 | Liegt Arbeit für eine Rolle bereit und hatte sie länger keinen Puls, meldet der Block BETRIEB Stillstand. |
 | `ciPruefungen` | `Tests`, `Browser-Tests (1/5)` bis `Browser-Tests (5/5)` | Namen der CI-Prüfungen. Alle müssen gelaufen und grün sein. Sie stehen auch in `.github/workflows/ci.yml`. |
-| `risikoPfade` | Spielstand, CI, Werkzeug und seine Konfiguration, `package.json`, Regeldokumente, Hook, Gegenleser, Bildrichter, `CNAME` | PRs, die diese Dateien ändern, sind immer `risiko:hoch` und bekommen die volle Prüfung mit Gegenlesung, auch wenn das Paket Risiko normal nennt. Dasselbe gilt, wenn ein PR Testdateien löscht. |
+| `risikoPfade` | Spielstand, Kollision, `vendor/`, CI, Werkzeug und seine Konfiguration, `package.json`, Regeldokumente, Hook, Subagenten, `CNAME` | PRs, die diese Dateien ändern, sind immer `risiko:hoch` und bekommen die volle Prüfung mit Gegenlesung, auch wenn das Paket Risiko normal nennt. Dasselbe gilt, wenn ein PR Testdateien löscht. |
 
 ## 5. Steuern
 

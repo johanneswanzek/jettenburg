@@ -582,6 +582,8 @@ async function sammleBeitraege(offene, ausfall = null) {
   return { beitraege, luecken, offeneLuecke };
 }
 
+// Eine Umbenennung zählt als neue und als gelöschte Datei.
+const geaendert = dateien => dateien.flatMap(d => [{ name: d.filename, entfernt: d.status === 'removed' }, ...(d.previous_filename ? [{ name: d.previous_filename, entfernt: true }] : [])]);
 async function sammleLage() {
   const jetzt = Date.now(), seit = zeit => (jetzt - Date.parse(zeit)) / 3600000, eigner = konfig.eigentuemer;
   // Bricht die Liste ab, bleiben die gelesenen Seiten. Der Grund steht dabei: Ein fehlender Zugang sähe sonst aus wie eine Störung.
@@ -621,7 +623,8 @@ async function sammleLage() {
       basis.extern = fremderPr(pr);
       const kommentare = beitraege.filter(b => b.nummer === e.number).sort((a, b) => Date.parse(a.zeit) - Date.parse(b.zeit)).map(b => ({ user: { login: b.login }, body: b.text }));
       const urteile = L.leseUrteile(kommentare, konfig.pruefer, eigner), { review, gegenlesung } = urteile;
-      const kurz = L.kurzGeprueft(labels, L.beruehrtRegeln(dateien.map(d => ({ name: d.filename, entfernt: d.status === 'removed' })), konfig));
+      const pakete = L.schliesst(pr.body).map(n => offene.find(i => i.number === n && !i.pull_request) || null);
+      const kurz = L.kurzGeprueft(labels, L.pruefungsart({ pakete, regeln: L.beruehrtRegeln(geaendert(dateien), konfig) }, konfig));
       const frueher = !basis.extern && !pr.draft && labels.some(l => l.startsWith('review:')) ? eingemischt(pr.head.sha, urteile) : [];
       const gilt = sha => !!sha && (pr.head.sha.startsWith(sha) || frueher.includes(sha));
       lage.prs.push({
@@ -841,7 +844,10 @@ const eingemischt = (kopf, { review, gegenlesung }) => attrappe ? [] : [...new S
   .filter(sha => sha && !kopf.startsWith(sha) && G.nurEingemischt({ wurzel: WURZEL, hauptzweig: konfig.hauptzweig, von: sha, kopf }));
 async function liesPr(nummer, ki) {
   const pr = await api('GET', R + '/pulls/' + nummer), labels = pr.labels.map(l => l.name), extern = fremderPr(pr), laeufe = await checkRuns(pr.head.sha);
-  const dateien = (await alle(R + '/pulls/' + nummer + '/files')).flatMap(d => [{ name: d.filename, entfernt: d.status === 'removed' }, ...(d.previous_filename ? [{ name: d.previous_filename, entfernt: true }] : [])]);
+  const dateien = geaendert(await alle(R + '/pulls/' + nummer + '/files')), regeln = L.beruehrtRegeln(dateien, konfig);
+  // Das Risiko steht im Paket und wird jedes Mal neu gelesen, auch vor dem Merge. Riskante Pfade stufen den PR in jedem Fall hoch.
+  const pakete = await Promise.all([...new Set(L.schliesst(pr.body))].map(n => still(() => api('GET', R + '/issues/' + n))));
+  const paketHoch = pakete.some(i => i && (i.labels.some(l => l.name === 'risiko:hoch') || L.einstufungLabels(i.body, konfig).includes('risiko:hoch')));
   const kommentare = await alle(R + '/issues/' + nummer + '/comments');
   // Hat der Eigentümer hier etwas geschrieben, das noch keine KI beantwortet hat? Dann wird nicht gemergt.
   const urteile = L.leseUrteile(kommentare, ki, konfig.eigentuemer), beitraege = kommentare.map(k => ({ nummer, zeit: k.created_at, login: k.user.login, text: k.body }));
@@ -849,7 +855,7 @@ async function liesPr(nummer, ki) {
   for (const r of await alle(R + '/pulls/' + nummer + '/reviews')) if (r.body || r.state === 'CHANGES_REQUESTED') beitraege.push({ nummer, zeit: r.submitted_at, login: r.user.login, text: r.body || 'Änderungen verlangt' });
   return {
     pr, labels, extern, ki: extern ? null : L.kiVon(labels, pr.head.ref, konfig), ci: L.ciUrteil(laeufe, konfig.ciPruefungen),
-    regeln: L.beruehrtRegeln(dateien, konfig), urteile, eingemischt: eingemischt(pr.head.sha, urteile),
+    regeln, paketHoch, art: L.pruefungsart({ pakete, regeln }, konfig), urteile, eingemischt: eingemischt(pr.head.sha, urteile),
     eigentuemerWartet: !!L.gespraeche(beitraege, konfig.eigentuemer).get(nummer)?.eigentuemerWartet
   };
 }
@@ -868,16 +874,15 @@ function warneBaum(pr) {
   if (warnung) console.error('WARNUNG: ' + warnung);
 }
 async function prAnmelden(nummer) {
-  const ki = ich(), pruefer = L.prueferVon(ki, konfig), { pr, labels, extern, regeln, ki: bisher } = await liesPr(nummer, ki);
+  const ki = ich(), pruefer = L.prueferVon(ki, konfig), { pr, labels, extern, regeln, paketHoch, art: artLautPaket, ki: bisher } = await liesPr(nummer, ki);
   if (extern) ende(1, 'PR #' + nummer + ' kommt nicht aus diesem Repo oder nicht vom Konto des Eigentümers. Nicht anmelden, nur lesen.');
   if (pr.state !== 'open') ende(1, 'PR #' + nummer + ' ist nicht offen.');
   if (pr.draft) ende(1, 'PR #' + nummer + ' ist noch ein Entwurf. Die Leitung sieht ihn so nicht. Erst als bereit markieren, dann anmelden.');
   // Anmelden darf nur, wem der PR gehört. Sonst machte sich eine KI zur Autorin eines fremden PRs und die Gegenlesung entfiele oder käme von der falschen Seite.
   if (bisher !== ki && (bisher || labels.some(l => l.startsWith('ki:'))))
     ende(1, 'PR #' + nummer + ' gehört ' + (bisher ? konfig.kis[bisher].name : 'laut Labels beiden KIs') + ' (Label oder Zweigname). Nur die Autorin meldet an. Fremde PRs bekommen ein Urteil: pr urteil.');
-  // Das Risiko steht im Paket. Riskante Pfade stufen den PR in jedem Fall auf die volle Prüfung hoch.
-  const nummern = [...new Set(L.schliesst(pr.body))], pakete = (await Promise.all(nummern.map(n => still(() => api('GET', R + '/issues/' + n))))).map(i => i?.user.login === konfig.eigentuemer ? i.body : '');
-  const hoch = opt.risiko === 'hoch' || regeln || pakete.some(t => L.einstufungLabels(t, konfig).includes('risiko:hoch')), art = L.pruefungsart({ pakete, regeln, hoch: hoch || labels.includes('risiko:hoch') }, konfig);
+  if (labels.includes('blockiert')) ende(1, 'PR #' + nummer + ' wird zurückgehalten (Label blockiert). Der Grund steht im PR. Erst wenn das Label weg ist, anmelden.');
+  const hoch = opt.risiko === 'hoch' || regeln || paketHoch, art = hoch || labels.includes('risiko:hoch') ? 'voll' : artLautPaket;
   if (art === 'voll' && labels.includes('pruefung:kurz')) await labelWeg(nummer, 'pruefung:kurz');
   // Erst abnehmen, dann setzen: So entsteht ein neues Ereignis, und das Lagebild zählt die Zeit ab dieser Anmeldung.
   for (const label of labels.filter(l => l.startsWith('review:'))) await labelWeg(nummer, label);
@@ -932,10 +937,14 @@ async function prGegenlesung(nummer) {
 // Das Einmischen von main ist keine Änderung am Paket. Die Leitung darf es, damit ein geprüfter PR nicht für jeden fremden Merge zurückgeht.
 async function prAuffrischen(nummer) {
   const ki = ich(), { pr, extern, ki: autor } = await liesPr(nummer, ki);
+  if (await pauseIssue()) ende(4, 'PAUSE: Es wird nichts eingemischt.');
   if (extern || !autor) ende(1, 'PR #' + nummer + ' ist keiner KI zugeordnet oder kommt von außen.');
   if (pr.state !== 'open' || pr.draft) ende(1, 'PR #' + nummer + ' ist nicht offen oder noch ein Entwurf.');
   if (pr.mergeable_state === 'dirty') ende(1, 'PR #' + nummer + ' hat einen Konflikt mit main. Zurückgeben: pr urteil ' + nummer + ' --aenderungen --text "…".');
-  await api('PUT', R + '/pulls/' + nummer + '/update-branch', { expected_head_sha: pr.head.sha });
+  try { await api('PUT', R + '/pulls/' + nummer + '/update-branch', { expected_head_sha: pr.head.sha }); } catch (fehler) {
+    if (fehler.status !== 403) throw fehler;
+    ende(1, 'Der Zugang dieser Sitzung darf keine Zweige schreiben. Zurückgeben, damit der Umsetzer main einmischt: pr urteil ' + nummer + ' --aenderungen --text "…". Freigabe und Gegenlesung gelten danach weiter, wenn es keinen Konflikt gab.');
+  }
   console.log('main ist in PR #' + nummer + ' eingemischt. Freigabe und Gegenlesung gelten weiter, das CI läuft neu. Danach: pr mergen ' + nummer + ' --warten');
 }
 async function prMergen(nummer) {
@@ -946,9 +955,9 @@ async function prMergen(nummer) {
     if (p.pr.state !== 'open') ende(1, 'PR #' + nummer + ' ist nicht offen.');
     return p;
   };
-  const urteile = p => L.mergeUrteil({ ich: ki, autor: p.ki, extern: p.extern, entwurf: p.pr.draft, labels: p.labels, ci: p.ci, sha: p.pr.head.sha, eigentuemerWartet: p.eigentuemerWartet, regeln: p.regeln, eingemischt: p.eingemischt, ...p.urteile }, konfig);
+  const urteile = p => L.mergeUrteil({ ich: ki, autor: p.ki, extern: p.extern, entwurf: p.pr.draft, labels: p.labels, ci: p.ci, sha: p.pr.head.sha, eigentuemerWartet: p.eigentuemerWartet, art: p.art, eingemischt: p.eingemischt, ...p.urteile }, konfig);
   const vorher = await lies();
-  if (vorher.regeln && !vorher.labels.includes('risiko:hoch')) await still(() => labelDazu(nummer, ['risiko:hoch']));
+  if ((vorher.regeln || vorher.paketHoch) && !vorher.labels.includes('risiko:hoch')) await still(() => labelDazu(nummer, ['risiko:hoch']));
   // Gewartet wird nur, wenn allein das laufende CI den Merge aufhält.
   if (opt.warten && vorher.ci === 'laeuft' && urteile({ ...vorher, ci: 'gruen' }).erlaubt)
     for (const bis = Date.now() + 9 * 60000; await still(() => ciStand(vorher.pr.head.sha)) === 'laeuft' && Date.now() < bis;) await warte(attrappe ? 50 : 20000);
