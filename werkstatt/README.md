@@ -24,7 +24,7 @@ git rev-parse HEAD:data/dorf.js
 | `data/formen.js` | `python werkstatt/modelle/formen.py QUELLE ../nachbau` | elf [Poly-Haven-Modelle](modelle/README.md) | ca. 4 s |
 | `data/pflanzen.js` | `python werkstatt/modelle/pflanzen.py QUELLE` (schreibt direkt ins Repo, dazu `pfl_*.webp`) | sieben [Poly-Haven-Pflanzen](modelle/README.md) | ca. 10 s |
 | `data/koepfe.js` | `python werkstatt/figuren/koepfe.py TARGETS ../koepfe` (dazu `kopf_*.webp`) | hm08, [MakeHuman-Targets](figuren/README.md), bpy 5.3.1 | ca. 4 min |
-| `data/gewand.js`, `assets/modelle/gewand_*.bin` | `python werkstatt/gewand/bauen.py MAKEHUMAN/makehuman/data ../gewand` | hm08, [MakeHuman-Daten](gewand/README.md), bpy 5.3.1 | ca. 11 min |
+| `data/gewand.js` | `python werkstatt/gewand/bauen.py MAKEHUMAN/makehuman/data ../gewand` (dazu `assets/modelle/gewand_*.bin`) | hm08, [MakeHuman-Daten](gewand/README.md), bpy 5.3.1 | ca. 11 min |
 | `data/werkstuecke.js` | `python werkstatt/blender/bauen.py ../werkstuecke` | [Blender-Skripte](blender/README.md), bpy 5.3.1 | ca. 11 min |
 | `data/ausruestung.json` | `python werkstatt/blender/ausruestung.py ../ausruestung` | [Gegenstände der Tasche](blender/README.md), bpy 5.3.1 | ca. 1 min |
 | `assets/audio/K_*.mp3` | `python werkstatt/klang/geraeusche.py --quelle VSCO` | [Klangwerkstatt](klang/README.md), VSCO 2 CE | unter 1 min |

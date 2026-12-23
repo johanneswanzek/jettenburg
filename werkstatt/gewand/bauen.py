@@ -24,6 +24,13 @@ FEIN = {"hemd": (5600, 700), "aermel": (3400, 600), "mieder": (1900, 350), "rock
         "beine": (1900, 420), "schuhe": (1500, 260), "wams": (5600, 1000), "knoepfe": (450, 50), "kittel": (6800, 1100), "schaube": (6200, 1000),
         "haende": (2600, 260), "gugel": (6000, 420), "brusttuch": (5200, 420), "kopftuch": (6400, 460), "talar": (5600, 700)}
 WEIT = {"rock", "schuerze"}
+# Teile, die am Handy dicht aufeinanderliegen: zu grob stechen Strümpfe durch Schuhe und Ärmel reißen vom Bündchen.
+DICHT = {"hemd", "aermel", "kittel", "wams"}
+
+
+def handy(teil):
+    fein, fern = FEIN[teil]
+    return fein if fein < 2000 else fein // 2 if teil in DICHT else max(fern, fein // 3)
 
 
 def stufe(a, b, x):
@@ -135,7 +142,7 @@ def main():
             if art == "mann" and teil == "hemd":
                 continue
             stufen = []
-            for k, zahl in enumerate((*FEIN[teil], max(FEIN[teil][1], FEIN[teil][0] // 3))):
+            for k, zahl in enumerate((*FEIN[teil], handy(teil))):
                 q = kopie(o, f"{teil}{k}", zahl)
                 p = punkte(q)
                 g = schnitte.gewichte(q)

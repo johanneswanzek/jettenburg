@@ -186,7 +186,8 @@ class Schneider:
         return o
 
     def _buendchen(self, weite=.010, halb=.012):
-        return vereint("buendchen", [reif(self.leib, s, "ForeArm", "Hand", .90, halb, weite, .005) for s in ("Left", "Right")])
+        # Es reicht ein Stück den Arm hinauf, damit auch ein gestauchter Ärmel darin endet.
+        return vereint("buendchen", [reif(self.leib, s, "ForeArm", "Hand", .88, halb + .007, weite, .005) for s in ("Left", "Right")])
 
     # Teile
     def hemd(self):

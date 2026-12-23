@@ -85,8 +85,8 @@ test('alle Texturen, Netze und Klänge werden geladen, nichts liegt ungenutzt he
   const { warteAufDateien, protokoll } = spiel;
   const erwartet = ['assets/textures', 'assets/klein', 'assets/ktx', 'assets/modelle', 'assets/audio'].flatMap(ordner =>
     // Aus assets/textures/ laden nur der Himmel und nach dem Betreten die Ausrüstung, alles andere kommt als KTX2. Dass jede Karte dort ihr KTX2 hat, prüft tests/static/kleine-karten.test.js.
-    fs.readdirSync(path.join(wurzel, ordner)).filter(name => name !== 'stand.json' && (ordner !== 'assets/textures' || name.startsWith('himmel')) && !name.endsWith('_handy.bin')).map(name => ordner + '/' + name)
-  // Die leichten Netze der Kleidung (_handy.bin) lädt nur die sparsame Fassung, das prüft tests/e2e/nachladen.test.js.
+    fs.readdirSync(path.join(wurzel, ordner)).filter(name => name !== 'stand.json' && (ordner !== 'assets/textures' || name.startsWith('himmel')) && !name.endsWith('_nah.bin')).map(name => ordner + '/' + name)
+  // Die feinsten Netze der Kleidung (_nah.bin) lädt nur die volle Fassung, das prüft tests/e2e/nachladen.test.js.
   // Stimmen lädt das Spiel erst bei Bedarf. Dass keine verwaist ist, prüft „jede Stimmdatei gehört zu einer Dialogzeile“ in tests/static/daten.test.js.
   // Musikstücke und die Klänge K_… ebenso. Ihre Dateien prüft tests/static/klang.test.js gegen src/klangplan.js.
   ).filter(pfad => !STIMME.test(pfad) && !BEI_BEDARF.test(pfad));
@@ -354,7 +354,7 @@ test('Agnes und Elsbeth tragen ein Kopftuch, das die Brauen frei lässt', async 
   const pruefe = async wann => {
     const h = await page.evaluate(() => jettenburg.haube());
     assert.deepEqual(h.dreiecke.map(n => n > 0), [true, false, false, true, false, false], 'Kopftücher ' + wann + ': ' + h.dreiecke);
-    pruefeHaube(h);
+    pruefeHaube(h, 0, 2200);
   };
   await pruefe('zu Beginn');
   // Die gemeinsame Seite ruht seit einem früheren Test. Sprechen geht nur im laufenden Spiel.

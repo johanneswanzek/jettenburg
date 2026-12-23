@@ -24,7 +24,6 @@ test('jedes Teil hat drei Stufen mit vollständigen Netzen', () => {
   for (const [art, { teile, names }] of Object.entries(GEWAND)) for (const teil of Object.keys(teile)) {
     const nah = NAH[art][teil], handy = HANDY[art][teil], fern = grob(art, teil);
     assert.ok(fern.f.length < nah.f.length / 2, teil + ': fern ist leichter');
-    assert.ok(handy.f.length < nah.f.length * .6, teil + ': das Handy bekommt ein leichteres Netz');
     for (const k of [nah, fern, handy]) {
       const zahl = k.ao.length;
       assert.deepEqual([k.p.length, k.n.length, k.j.length, k.w.length], [zahl * 3, zahl * 3, zahl * 4, zahl * 4], teil);
@@ -32,6 +31,11 @@ test('jedes Teil hat drei Stufen mit vollständigen Netzen', () => {
       for (let i = 0; i < zahl; i++) assert.equal(k.w[i * 4] + k.w[i * 4 + 1] + k.w[i * 4 + 2] + k.w[i * 4 + 3], 255, teil + ': Gewichte');
     }
   }
+});
+
+test('das Handy bekommt höchstens 60 % der Dreiecke', () => {
+  const summe = netze => Object.values(netze).reduce((s, k) => s + k.f.length, 0);
+  for (const art of Object.keys(GEWAND)) assert.ok(summe(HANDY[art]) < summe(NAH[art]) * .6, art);
 });
 
 test('Bündchen folgen dem Arm und zeigen nach außen, nicht dem Rock', () => {

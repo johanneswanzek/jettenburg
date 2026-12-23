@@ -10,6 +10,8 @@ import {spaeter} from './nachladen.js';
 // Wuchs und Lage des Kopfes: Augenhöhe der Figuren wie bei Hüten, Kamera und Stationen erwartet.
 const AUGENHOEHE={mann:1.622,frau:1.607},KOPF_VOR=.026,AUGE_IM_KOPF=.0665,KREUZ_VOR=.185;
 const HAUTTON=[0xdba385,0xba795a,0xc1896c,0xd39872,0xc98d68,0xe5b29a];
+// Passanten zeigen ihre Hände im groben Netz, dort wirkt dieselbe Haut heller.
+const HANDTON=[0xc08a68,0xae7352,0xb5825f,0xc08a64,0xb98460,0xc89775];
 // Alle Angezogenen und die Arten Körper, deren feine Netze schon da sind.
 const puppen=[],fein=new Set();
 // Die feinen Netze folgen nach dem Startknopf. Bis dahin ist auch von nahem das grobe zu sehen. Jede Person wird einzeln umgezogen, die nächste zuerst, damit nichts ruckelt.
@@ -25,7 +27,7 @@ function anziehen(o,id,man,extra){
  const art=man?'mann':'frau',data=GEWAND[art],{teile,farben}=trachtFuer(o,id,man,extra);o.gewand=art;
  const rockteile=extra||man?[]:teile.filter(t=>t==='rock'||t==='schuerze'),rest0=teile.filter(t=>!rockteile.includes(t));
  const nah=trachtnetz(art,rest0,FERN),fern=trachtnetz(art,extra?rest0:[...rest0,'haende'],FERN);
- const mat=trachtstoff(art,teile,farben,HAUTTON[id%6]);
+ const mat=trachtstoff(art,teile,farben,(extra?HANDTON:HAUTTON)[id%6]);
  const puppet=new T.Group(),joints=data.pos.map(()=>new T.Bone()),by={};
  data.parents.forEach((p,j)=>{
   const b=joints[j];b.name=data.names[j];by[b.name]=b;b.position.fromArray(data.pos[j]);
