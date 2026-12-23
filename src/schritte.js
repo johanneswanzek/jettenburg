@@ -13,7 +13,7 @@ function anziehen(o,id,man,extra){
  const art=man?'mann':'frau',data=GEWAND[art],{teile,farben}=trachtFuer(o,id,man,extra);o.gewand=art;
  const rockteile=extra||man?[]:teile.filter(t=>t==='rock'||t==='schuerze'),rest0=teile.filter(t=>!rockteile.includes(t));
  const nah=trachtnetz(art,rest0,0),fern=trachtnetz(art,extra?rest0:[...rest0,'haende'],1);
- const mat=trachtstoff(farben,HAUTTON[id%6]);
+ const mat=trachtstoff(art,teile,farben,HAUTTON[id%6]);
  const puppet=new T.Group(),joints=data.pos.map(()=>new T.Bone()),by={};
  data.parents.forEach((p,j)=>{
   const b=joints[j];b.name=data.names[j];by[b.name]=b;b.position.fromArray(data.pos[j]);

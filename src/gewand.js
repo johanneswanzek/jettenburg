@@ -39,7 +39,7 @@ function trachtFuer(o,id,man,extra){
  return {teile:[wams?'wams':'kittel',...wams?['knoepfe']:[],'guertel','beine','schuhe',...gugel?['gugel']:[],'haende'],
   farben:{wams:waehle(grob,a*3),kittel:waehle(grob,a*3+2),beine:waehle(hose,a*2+1),gugel:waehle(grob,a*7+1),haende}}
 }
-const KOPF=17,HAUPT=24,KRAGEN=.165;
+const KOPF=17,HAUPT=24,OBERARM=[13,21],KRAGEN=.165;
 const teilnetze=new Map(),trachtnetze=new Map();
 function teilnetz(art,teil,stufe){
  const wort=art+teil+stufe;
@@ -59,14 +59,15 @@ function trachtnetz(art,teile,stufe){
  netze.forEach((k,i)=>{
   const fach=FACH.indexOf(teile[i]),n=k.ao.length;
   for(let q=0;q<n*3;q++)pos[von*3+q]=k.p[q]/12000;
+  // Unter der Schürze liegt der Rock enger an, sonst stechen seine Falten durch das Leinen.
+  if(teile[i]==='rock'&&teile.includes('schuerze'))for(let q=von*3;q<(von+n)*3;q+=3)if(pos[q+2]>.05)pos[q+2]-=.02*(1-T.MathUtils.smoothstep(Math.abs(pos[q]),.12,.2));
   nor.set(k.n,von*3);gelenk.set(teile[i]==='kopftuch'?k.j.map(j=>j===KOPF?HAUPT:j):k.j,von*4);last.set(k.w,von*4);
-  // Über dem Halsloch schaut der Kragen des Hemdes heraus, unter der Gugel ihr eigenes Futter.
-  const kragen=teile.includes('gugel')?FACH.indexOf('gugel'):0;
-  const hals=['kittel','wams','talar'].includes(teile[i])?GEWAND[art].auge[1]-KRAGEN:9;
-  for(let q=0;q<n;q++){stoff[(von+q)*2]=k.p[q*3+1]/12000>hals&&Math.abs(k.p[q*3])<1100?kragen:fach;stoff[(von+q)*2+1]=k.ao[q]}
+  for(let q=0;q<n;q++){stoff[(von+q)*2]=fach;stoff[(von+q)*2+1]=k.ao[q]}
   // Unter Kittel, Schoß und Rock bleibt die Hose weg, sonst sticht sie im Gang durch.
   const bis=teile[i]==='beine'?teile.includes('kittel')?.62:teile.includes('wams')?.93:teile.includes('mieder')?.24:9:9;
-  for(let q=0;q<k.f.length;q+=3)if(k.p[k.f[q]*3+1]/12000<bis)idx.push(von+k.f[q],von+k.f[q+1],von+k.f[q+2]);
+  // Der weite Ärmel der Schaube liegt über dem Wams, dessen Oberarm sieht niemand.
+  const oberarm=teile[i]==='wams'&&teile.includes('schaube')?OBERARM:[];
+  for(let q=0;q<k.f.length;q+=3)if(k.p[k.f[q]*3+1]/12000<bis&&!oberarm.includes(k.j[k.f[q]*4]))idx.push(von+k.f[q],von+k.f[q+1],von+k.f[q+2]);
   von+=n
  });
  g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('normal',new T.BufferAttribute(nor,3,true));
@@ -91,14 +92,16 @@ function saumziele(geo){
  geo.morphAttributes={position:orte,normal:richtungen};geo.morphTargetsRelative=true;return geo
 }
 // Ein Material je Person. Das Gewebe liegt über der Ruhelage, dadurch wandert es beim Gehen nicht und braucht keine UV-Karte.
-function trachtstoff(farben,haut){
+function trachtstoff(art,teile,farben,haut){
  const m=new T.MeshStandardMaterial({roughness:1,side:T.DoubleSide});
  const topf=FACH.map(t=>{const c=new T.Color(t==='haende'?haut:farben[t]??(t==='guertel'?DUNKEL:t==='schuhe'?LEDER:t==='hemd'?LEINEN:t==='knoepfe'?0x9b7f4c:GRAU));return new T.Vector4(c.r,c.g,c.b,FAECHER[t])});
  m.customProgramCacheKey=()=>'tracht';
  m.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{topf:{value:topf},wollkarte:{value:wool},lederkarte:{value:hide}});
-  s.vertexShader='attribute vec2 stoff;varying vec3 ruhe,wuchs;varying float dunkel;flat varying vec4 farbfach;uniform vec4 topf['+FACH.length+'];\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nruhe=position;wuchs=normal;dunkel=stoff.y/255.;farbfach=topf[int(stoff.x+.5)];');
-  s.fragmentShader=`varying vec3 ruhe,wuchs;varying float dunkel;flat varying vec4 farbfach;uniform sampler2D wollkarte,lederkarte;
+  Object.assign(s.uniforms,{topf:{value:topf},
+   // Über dem Halsloch von Kittel, Wams und Talar schaut der Kragen des Hemdes heraus, unter der Gugel ihr eigenes Futter.
+   hals:{value:GEWAND[art].auge[1]-KRAGEN},kragen:{value:topf[FACH.indexOf(teile.includes('gugel')?'gugel':'hemd')]},wollkarte:{value:wool},lederkarte:{value:hide}});
+  s.vertexShader='attribute vec2 stoff;varying vec3 ruhe,wuchs;varying float dunkel;flat varying vec4 farbfach;flat varying float obergewand;uniform vec4 topf['+FACH.length+'];\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nruhe=position;wuchs=normal;dunkel=stoff.y/255.;int nr=int(stoff.x+.5);farbfach=topf[nr];obergewand=float('+['wams','kittel','talar'].map(t=>'nr=='+FACH.indexOf(t)).join('||')+');');
+  s.fragmentShader=`varying vec3 ruhe,wuchs;varying float dunkel;flat varying vec4 farbfach;flat varying float obergewand;uniform vec4 kragen;uniform float hals;uniform sampler2D wollkarte,lederkarte;
   float stoffrauheit,stoffhoehe;
   float stoffwurf(vec2 q){return fract(sin(dot(q,vec2(12.98,78.23)))*43758.5);}
   float wolke(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(stoffwurf(i),stoffwurf(i+vec2(1.,0.)),f.x),mix(stoffwurf(i+vec2(0.,1.)),stoffwurf(i+1.),f.x),f.y);}
@@ -109,11 +112,12 @@ function trachtstoff(farben,haut){
    return garn*mix(1.-1.7*f.y*f.y-.5*f.x*f.x,1.-1.7*f.x*f.x-.5*f.y*f.y,quer);
   }
   `+s.fragmentShader.replace('#include <map_fragment>',`
-  float art=farbfach.w,quer=smoothstep(.35,.65,wuchs.x*wuchs.x/(dot(wuchs.xz,wuchs.xz)+.001));
+  vec4 fach=farbfach;if(obergewand>.5&&ruhe.y>hals&&abs(ruhe.x)<.092)fach=kragen;
+  float art=fach.w,quer=smoothstep(.35,.65,wuchs.x*wuchs.x/(dot(wuchs.xz,wuchs.xz)+.001));
   vec2 bahn=mix(ruhe.xy,ruhe.zy,step(.5,quer));
   float nah=1.-smoothstep(.25,.9,length(fwidth(bahn))*760.);
   float alt=wolke(bahn*9.)*.6+wolke(bahn*31.)*.4;
-  vec3 ton=farbfach.rgb;float korn=1.;
+  vec3 ton=fach.rgb;float korn=1.;
   if(art<.5){
    vec3 w=texture2D(wollkarte,bahn*5.2).rgb,mittel=textureLod(wollkarte,vec2(.5),9.).rgb;
    korn=clamp(dot(w,vec3(1.))/dot(mittel,vec3(1.)),.45,1.7);

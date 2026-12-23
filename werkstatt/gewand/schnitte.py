@@ -120,7 +120,7 @@ def reif(leib, seite, von, nach, t, halb, weite, dicke=.004, seiten=28):
     form = [(-1, -.5), (-1, .5), (-.5, 1), (.5, 1), (1, .5), (1, -.5)]
     p = [m + d * halb * s + (r + dicke * q) * (np.cos(w) * x + np.sin(w) * y) for w in np.linspace(0, 2 * np.pi, seiten, endpoint=False) for s, q in form]
     k = len(form)
-    f = [[i * k + j, i * k + j + 1, (i + 1) % seiten * k + j + 1, (i + 1) % seiten * k + j] for i in range(seiten) for j in range(k - 1)]
+    f = [[(i + 1) % seiten * k + j, (i + 1) % seiten * k + j + 1, i * k + j + 1, i * k + j] for i in range(seiten) for j in range(k - 1)]
     return p, f
 
 
