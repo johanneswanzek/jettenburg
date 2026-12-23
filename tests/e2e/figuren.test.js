@@ -15,8 +15,8 @@ test('Sohlen berühren im Stand und im Gang den Boden', async () => {
   const { figuren } = await spiel.page.evaluate(() => jettenburg.sohlen());
   assert.equal(figuren.length, 6);
   for (const { name, stand, gang } of figuren)
-    // Die Gangspuren allein trügen jede Figur 1 bis 3,5 cm über dem Boden.
-    for (const hoehe of [stand, ...gang]) assert.ok(Math.abs(hoehe) < .016, name + ': Sohle bei ' + (hoehe * 100).toFixed(1) + ' cm');
+    // Die Gangspuren allein trügen jede Figur bis 2 cm daneben.
+    for (const hoehe of [stand, ...gang]) assert.ok(Math.abs(hoehe) < .006, name + ': Sohle bei ' + (hoehe * 100).toFixed(1) + ' cm');
 });
 
 test('unter dem Rock sticht im Gang kein Körper durch den Stoff', async () => {

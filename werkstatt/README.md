@@ -28,7 +28,7 @@ git rev-parse HEAD:data/dorf.js
 | `data/werkstuecke.js` | `python werkstatt/blender/bauen.py ../werkstuecke` | [Blender-Skripte](blender/README.md), bpy 5.3.1 | ca. 11 min |
 | `assets/audio/K_*.mp3` | `python werkstatt/klang/geraeusche.py --quelle VSCO` | [Klangwerkstatt](klang/README.md), VSCO 2 CE | unter 1 min |
 
-`data/werkstuecke.js`, `data/koepfe.js` und ihre Karten entstehen auf derselben Maschine wiederholbar. Die Zeiten dafür stammen von einem Linux-Rechner mit vier Kernen ohne Grafikkarte. Die übrigen Dateien stimmten beim Nachbau aus den Originaleingaben bytegenau mit dem Git-Stand überein. Für die externe Werkstatt gelten die Pfade in den beiden Bauanleitungen. Die großen GLBs, glTF-Pakete und das MakeHuman-Archiv bleiben außerhalb des Repos. Spätere Änderungen an den Downloadquellen können zu Abweichungen führen. Für das Grundmodell lässt sich `quellen/form.obj` auch als `QUELLE/form.obj` verwenden. Für die Hand genügt `python -m pip install numpy==2.2.5`.
+`data/werkstuecke.js`, `data/koepfe.js` und ihre Karten entstehen auf derselben Maschine wiederholbar. Bei `data/gewand.js` ist das nicht geprüft, der Stofffall kann von Lauf zu Lauf leicht abweichen. Die Zeiten dafür stammen von einem Linux-Rechner mit vier Kernen ohne Grafikkarte. Die übrigen Dateien stimmten beim Nachbau aus den Originaleingaben bytegenau mit dem Git-Stand überein. Für die externe Werkstatt gelten die Pfade in den beiden Bauanleitungen. Die großen GLBs, glTF-Pakete und das MakeHuman-Archiv bleiben außerhalb des Repos. Spätere Änderungen an den Downloadquellen können zu Abweichungen führen. Für das Grundmodell lässt sich `quellen/form.obj` auch als `QUELLE/form.obj` verwenden. Für die Hand genügt `python -m pip install numpy==2.2.5`.
 
 ## Quelldaten pflegen
 

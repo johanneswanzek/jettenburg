@@ -6,10 +6,11 @@ import {H,T,V,clamp,cos,pi,scene,sin,small} from './welt.js';
 const STREULICHT=(teil=>{
  const alt='reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );';
  if(!teil.includes(alt))throw new Error('three.js: Zeile für das Streulicht der Haut fehlt');
- return teil.replace(alt,`const vec3 weit=vec3(.27,.10,.06);
+ return teil.replace(alt,`vec3 weit=vec3(.27,.10,.06)*HAUTTEIL;
  reflectedLight.directDiffuse+=directLight.color*max(vec3(0.),(dot(geometryNormal,directLight.direction)+weit)/((1.+weit)*(1.+weit)))*BRDF_Lambert(material.diffuseColor);`)
 })(T.ShaderChunk.lights_physical_pars_fragment);
-function hautlicht(s){s.fragmentShader=s.fragmentShader.replace('#include <lights_physical_pars_fragment>',STREULICHT)}
+// `anteil` ist ein Ausdruck im Shader: wie viel Haut an dieser Stelle liegt.
+function hautlicht(s,anteil='1.'){s.fragmentShader=s.fragmentShader.replace('#include <lights_physical_pars_fragment>',STREULICHT.replace('HAUTTEIL',anteil))}
 // Cloth caps use a rolled lower edge and an asymmetric, creased crown.
 function kopfputz(profile,kind=1){
  const g=new T.LatheGeometry(new T.SplineCurve(profile.map(([r,y])=>new T.Vector2(r,y))).getPoints(profile.length*2),small?36:48);

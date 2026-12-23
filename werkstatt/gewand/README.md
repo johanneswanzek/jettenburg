@@ -1,6 +1,6 @@
 # Kleidung um 1520
 
-`bauen.py` schneidert die Kleidung der Figuren in Blender und schreibt `data/gewand.js`: Einzelteile für Mann und Frau in zwei Detailstufen, dazu Hände, ein gemeinsames Skelett und die Gangspuren.
+`bauen.py` schneidert die Kleidung der Figuren in Blender und schreibt `data/gewand.js`: Einzelteile für Mann und Frau in drei Detailstufen (nah, fern, nah auf dem Handy), dazu Hände, ein gemeinsames Skelett und die Gangspuren.
 
 ```sh
 python -m pip install bpy==5.3.1 numpy scipy pillow

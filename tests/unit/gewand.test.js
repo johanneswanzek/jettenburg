@@ -10,12 +10,13 @@ const GEWAND = vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../da
 const lies = (text, Art) => { const b = Buffer.from(text, 'base64'); return new Art(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 const netz = ([p, n, j, w, ao, f]) => ({ p: lies(p, Int16Array), n: lies(n, Int8Array), j: lies(j, Uint8Array), w: lies(w, Uint8Array), ao: lies(ao, Uint8Array), f: lies(f, Uint16Array) });
 
-test('jedes Teil hat zwei Stufen mit vollständigen Netzen', () => {
+test('jedes Teil hat drei Stufen mit vollständigen Netzen', () => {
   for (const [art, { teile, names }] of Object.entries(GEWAND)) for (const [teil, stufen] of Object.entries(teile)) {
-    assert.equal(stufen.length, 2, art + ' ' + teil);
-    const [nah, fern] = stufen.map(netz);
+    assert.equal(stufen.length, 3, art + ' ' + teil);
+    const [nah, fern, handy] = stufen.map(netz);
     assert.ok(fern.f.length < nah.f.length / 2, teil + ': fern ist leichter');
-    for (const k of [nah, fern]) {
+    assert.ok(handy.f.length < nah.f.length * .6, teil + ': das Handy bekommt ein leichteres Netz');
+    for (const k of [nah, fern, handy]) {
       const zahl = k.ao.length;
       assert.deepEqual([k.p.length, k.n.length, k.j.length, k.w.length], [zahl * 3, zahl * 3, zahl * 4, zahl * 4], teil);
       assert.ok(k.f.every(i => i < zahl) && k.j.every(i => i < names.length), teil + ': Verweise');

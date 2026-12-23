@@ -1,7 +1,7 @@
 'use strict';
 // Kleidung um 1520 aus Einzelteilen: stellt je Person eine Tracht zusammen, dazu Stoffe und Farben. Wichtige Namen: trachtFuer, trachtnetz, trachtstoff.
 // Die Teile kommen aus data/gewand.js (werkstatt/gewand): in Blender als Stoff gefallen, auf einem gemeinsamen Skelett je Mann und Frau.
-import {T,cos,sin} from './welt.js';
+import {T,cos,sin,small} from './welt.js';
 import {decode} from './details.js';
 import {hide,wool} from './leben.js';
 import {hautlicht} from './figurstoff.js';
@@ -40,6 +40,8 @@ function trachtFuer(o,id,man,extra){
   farben:{wams:waehle(grob,a*3),kittel:waehle(grob,a*3+2),beine:waehle(hose,a*2+1),gugel:waehle(grob,a*7+1),haende}}
 }
 const KOPF=17,HAUPT=24,OBERARM=[13,21],KRAGEN=.165;
+// Stufen in data/gewand.js: 0 nah, 1 fern, 2 nah auf dem Handy.
+const NAH=small?2:0;
 const teilnetze=new Map(),trachtnetze=new Map();
 function teilnetz(art,teil,stufe){
  const wort=art+teil+stufe;
@@ -148,8 +150,8 @@ function trachtstoff(art,teile,farben,haut){
   // Auf der Innenseite liegt kaum Sonne, dort wäre der Schatten nur körnig.
   if(!gl_FrontFacing){reflectedLight.directDiffuse*=.22;reflectedLight.indirectDiffuse*=.62;}
   reflectedLight.indirectDiffuse*=mix(.45,1.,dunkel)*(1.+.8*step(art,1.5)*pow(1.-saturate(dot(normal,geometryViewDir)),3.));`);
-  if(farben.haende!==undefined)hautlicht(s)
+  hautlicht(s,'(step(2.5,farbfach.w)*step(farbfach.w,3.5))')
  };
  return m
 }
-export {FACH,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff};
+export {FACH,NAH,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff};

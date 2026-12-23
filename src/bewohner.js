@@ -3,7 +3,7 @@
 // Separate Statisten. Die Gelenke bleiben außerhalb der Szene.
 import {anziehen,belebt} from './schritte.js';
 import {trifftRechteck} from './kollision.js';
-import {$,C,H,T,V,batches,cam,clamp,cos,dist,intersects,obstacles,onRoad,pi,roads,scene,sin,small,tau,tex} from './welt.js';
+import {$,C,H,T,V,cam,clamp,cos,dist,intersects,obstacles,onRoad,pi,roads,scene,sin,small,tau,tex} from './welt.js';
 import {BARETT,KREMPE,kopfputz,standflecken} from './figurstoff.js';
 import {IRIS,MIM,augenstoff,hautstoff,koepfe} from './mimik.js';
 import {villagers,wool,woolN} from './leben.js';
@@ -23,6 +23,7 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
  const linen=0xe0d3b5,hide=0x42291e,straw=0xb4894c;
  let seed=1520;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const batches=new Map();
  const ball=new T.SphereGeometry(1,small?7:10,small?5:7),tube=new T.CylinderGeometry(1,1,1,small?8:12);
  const taper=new T.CylinderGeometry(.72,1,1,small?8:12);
  // Gesichter der Passanten: Mischungen aus je zwei Köpfen, damit keiner einem Bewohner gleicht. [Haut und Form, zweite Form, Anteil, unbedeckte Frisur]

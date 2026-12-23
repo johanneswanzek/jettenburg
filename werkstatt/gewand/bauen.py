@@ -19,7 +19,7 @@ from leib import ELTERN, NAMEN, Leib  # noqa: E402
 from form import augen  # noqa: E402
 from naehen import aus_leib, normalen, punkte, wende_an  # noqa: E402
 
-# Dreiecke je Teil, nah und fern.
+# Dreiecke je Teil, nah und fern. Auf dem Handy gilt nah ein Drittel.
 FEIN = {"hemd": (5600, 700), "aermel": (3400, 600), "mieder": (1900, 350), "rock": (7600, 1100), "schuerze": (2600, 320), "guertel": (720, 140),
         "beine": (1900, 420), "schuhe": (1500, 260), "wams": (5600, 1000), "knoepfe": (450, 50), "kittel": (6800, 1100), "schaube": (6200, 1000),
         "haende": (2600, 260), "gugel": (6000, 420), "brusttuch": (5200, 420), "kopftuch": (6400, 460), "talar": (5600, 700)}
@@ -125,8 +125,11 @@ def main():
         wand = BVHTree.FromPolygons([Vector(q) for q in punkte(koerper)], [tuple(q.vertices) for q in koerper.data.polygons])
         aus = {"names": NAMEN, "parents": ELTERN, "pos": [[round(float(w), 5) for w in q] for q in leib.gelenke], "taille": s.taille, "auge": [round(float(w), 4) for w in augen(leib.grund, leib.p)[0].mean(0)], "gang": gang[art], "teile": {}}
         for teil, o in s.teile.items():
+            # Das Männerhemd dient nur als Unterlage für die übrigen Teile.
+            if art == "mann" and teil == "hemd":
+                continue
             stufen = []
-            for k, zahl in enumerate(FEIN[teil]):
+            for k, zahl in enumerate((*FEIN[teil], max(FEIN[teil][1], FEIN[teil][0] // 3))):
                 q = kopie(o, f"{teil}{k}", zahl)
                 p = punkte(q)
                 g = schnitte.gewichte(q)
