@@ -117,4 +117,4 @@ function quellenPegel(q,x,z,bach,zeit){
 // Klang eines Schritts: Stein auf den gepflasterten Plätzen, Erde auf den Wegen, sonst Gras.
 const PFLASTER=[[-41,-21,8.6],[-11,-3,8],[-20,26,10]];
 const untergrund=(x,z,weg)=>PFLASTER.some(([a,b,r])=>Math.hypot(x-a,z-b)<r)?'stein':weg?'erde':'gras';
-if(typeof module==='object')module.exports={MUSIK,MUSIKPLAN,MUSIKORTE,MUSIKZEITEN,musikort,musikliste,neueMusik,musikpegel,fuehreMusik,musikZuEnde,KLAENGE,KLANGQUELLEN,quellenPegel,untergrund};
+export {KLAENGE,KLANGQUELLEN,MUSIK,MUSIKORTE,MUSIKPLAN,MUSIKZEITEN,fuehreMusik,musikZuEnde,musikliste,musikort,musikpegel,neueMusik,quellenPegel,untergrund};

@@ -2,6 +2,29 @@
 // Testschnittstelle: der einzige Weg, auf dem Browser-Tests und tools/schnappschuss.js ins Spiel greifen.
 // Jede Funktion ist ein dünner Durchgriff. Die Namen des Spiels werden erst beim Aufruf gelesen, nie beim Laden.
 // Rückgaben sind einfache Daten. Das Spiel selbst ruft nichts hiervon auf.
+import './reihenspiel.js';
+import {cameraFocus,endFilm,film} from './regie.js';
+import {GRENZEN,inDerWelt} from './kollision.js';
+import {$,H,T,V,cam,cos,dist,gableGeo,intersects,laubSchatten,leaf,leaves,obstacles,pi,renderer,scene,setzeStimmung,sin,sky,small,sonneRichtung,stimmungName,strahlenKraft,sun,umgebungMitHimmel} from './welt.js';
+import {rauch} from './rauch.js';
+import {assets,kronen} from './details.js';
+import {standflecken} from './figurstoff.js';
+import {anschlaege,duty,nachschlaege,villagers} from './leben.js';
+import {ao,cull,framebuffer,nachbearbeitet,post,qualityLevel,rangeObjects,screenCam,screenScene} from './licht.js';
+import {landmarks} from './ort.js';
+import {bachsteine,kiesel,laufwasser,schwalbenBeginn,schwalbenSchrecks,wasserGlanz} from './alltag.js';
+import {belebt} from './schritte.js';
+import {belebeDorf,dorfStatistik,gaeste,kinderInfo,passantImWeg,stelleHuhn} from './bewohner.js';
+import {STUFEN,folgeErreicht} from './auftragsdaten.js';
+import {chapter,chapters,errands,finale,questPeople} from './auftrag.js';
+import {wiesenhalme} from './wiese.js';
+import {brotLage} from './brotstand.js';
+import {STAND_SCHLUESSEL} from './spielstand.js';
+import {activeLine,adapt,anfang,bankToene,direct,factor,hush,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,use,visit} from './spiel.js';
+import {bauteile} from './siedlung.js';
+import {REIHEN_AB,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
+import {angebote,aufgabeVon,laufende,stufeVon} from './reihenlauf.js';
+import {klangAn,musikAusblick,tracks} from './klang.js';
 window.jettenburg={
   // Die Antworten, die gerade zur Wahl stehen, oder null.
   antworten:()=>$('wahl')?[...$('wahl').children].map(b=>b.textContent.replace(/^\d+\s+·\s+/,'')):null,
@@ -29,22 +52,23 @@ window.jettenburg={
     return {dreiecke:n.length/3,normaleMin:Math.min(...n),normaleMax:Math.max(...n),radiusMin:Math.min(...r),radiusMax:Math.max(...r),sicht:g.userData.range};
   }),
   // Liest die gebaute Szene: Wie viele Laubkarten und Stämme es gibt und wie gut die Hochachse jeder Nah-Karte von der nächsten Kronenmitte nach außen zeigt.
-  baeume:()=>{let nah=0,fern=0,amOchsen=0,staemme=0,summe=0,schattenPasst=true,kartenTiefe=0;const m4=new T.Matrix4(),ort=V(0,0,0),hoch=V(0,0,0);
+  baeume:()=>{let nah=0,fern=0,amOchsen=0,staemme=0,fernkrone=0,summe=0,schattenPasst=true,kartenTiefe=0;const m4=new T.Matrix4(),ort=V(0,0,0),hoch=V(0,0,0);
     scene.traverse(m=>{if(!m.isInstancedMesh)return;const n=m.instanceMatrix.count;
       if(m.geometry===assets.baum[0][0])staemme+=n;
       if(m.material.userData.laub&&m.customDepthMaterial!==laubSchatten)schattenPasst=false;
       if(m.material!==leaf)return;
       for(let i=0;i<n;i++){m.getMatrixAt(i,m4);const e=m4.elements;kartenTiefe=Math.max(kartenTiefe,Math.abs(Math.hypot(e[4],e[5],e[6])-Math.hypot(e[8],e[9],e[10])))}
+      if(m.userData.ab)fernkrone+=n;
       if(!leaves.includes(m)){fern+=n;return}
       nah+=n;for(let i=0;i<n;i++){m.getMatrixAt(i,m4);ort.setFromMatrixPosition(m4);hoch.setFromMatrixColumn(m4,1).normalize();
         if(dist(ort.x-160.4,ort.z-57.5)<45)amOchsen++;
         let mitte=kronen[0];for(const k of kronen)if(k.distanceToSquared(ort)<mitte.distanceToSquared(ort))mitte=k;
         summe+=hoch.dot(ort.sub(mitte).normalize())}});
-    return {nah,fern,amOchsen,staemme,kronen:kronen.length,auswaerts:nah?summe/nah:0,schattenPasst,kartenTiefe}},
+    return {nah,fern,fernkrone,amOchsen,staemme,kronen:kronen.length,auswaerts:nah?summe/nah:0,schattenPasst,kartenTiefe}},
   // Wie oft die Bank geknarrt hat.
   bankTon:()=>bankToene,
   // Rechnet das Treiben der Statisten um `s` Sekunden weiter, in kleinen Schritten, ohne Bilder und ohne Warten.
-  belebe:s=>{for(let k=0;k<s*20;k++){sceneTime+=.05;belebeDorf(sceneTime,.05)}},
+  belebe:s=>{for(let k=0;k<s*20;k++){setzeSpiel.sceneTime(sceneTime+(.05));belebeDorf(sceneTime,.05)}},
   // Wie die Aktionstaste.
   benutze:()=>use(),
   // Springt zur Sehenswürdigkeit `i`.
@@ -153,6 +177,13 @@ window.jettenburg={
     for(const o of [ziel,weiss,vorn.geometry,hinten.geometry])o.dispose();
     return werte;
   },
+  // Ecken aller verputzten Wände, davon solche mit einer Oberkante unter der Wand oder mehr als 15 m darüber. `giebel`: Die Giebelform ist als schräge Oberkante gekennzeichnet.
+  laufspuren:()=>{let waende=0,tiefer=0;
+    for(const m of bauteile)if(m.material.customProgramCacheKey()==='siedlung_putz'){
+      const p=m.geometry.attributes.position,o=m.geometry.attributes.oben;
+      for(let i=0;i<p.count;i++){waende++;if(o.getX(i)<p.getY(i)-.001||o.getX(i)>p.getY(i)+15)tiefer++}
+    }
+    return {waende,tiefer,giebel:[...gableGeo.attributes.giebelform.array].every(w=>w===1)}},
   // Mündung, Auftreffpunkt sowie Außenradius und Stärke der ersten Welle am Laufbrunnen, in Metern des Brunnens.
   laufwasser:()=>{
     if(!laufwasser)return null;
@@ -187,7 +218,7 @@ window.jettenburg={
     return {quellen:quellen.map(({id,x,y,z})=>({id,x,y,z})),partikel:anzahl,
       proben:anzahl?[reihe[0],reihe[anzahl-1]].map(({quelle,alter,x,y,z,radius,alpha,abstand})=>({id:quelle.id,alter,x,y,z,radius,alpha,abstand})):[]}},
   // Wie `belebe`, samt Spieluhr und Bewohnern: `s` Sekunden ganze Spielzeit in Schritten von .05 s, ohne Bilder.
-  rechne:s=>{for(let k=0;k<s*20;k++){t+=.05;sceneTime+=.05;for(const o of villagers)duty(o,t,.05);belebeDorf(sceneTime,.05)}},
+  rechne:s=>{for(let k=0;k<s*20;k++){setzeSpiel.t(t+(.05));setzeSpiel.sceneTime(sceneTime+(.05));for(const o of villagers)duty(o,t,.05);belebeDorf(sceneTime,.05)}},
   // Stand der Questreihen: der gespeicherte Lauf, offene Angebote, laufende Aufträge mit Buchtext und die offenen Orte.
   reihen:()=>({lauf:structuredClone(reihenlauf),angebote:stage<REIHEN_AB?[]:angebote(reihenlauf),laufende:laufende(reihenlauf).map(id=>({id,stufe:stufeVon(reihenlauf,id),aufgabe:aufgabeVon(reihenlauf,id)})),
     ziel:reihenZiel()?.name??null,orte:reihenOrte().map(({id,k,name,action,root:{position:p},prop})=>({id,k,name,aktion:action,x:p.x,z:p.z,sichtbar:prop?prop.visible:null}))}),
@@ -238,7 +269,7 @@ window.jettenburg={
         let tief=Infinity;for(const i of new Set(mesh.geometry.index.array))if(mesh.geometry.attributes.position.getY(i)<.3)tief=Math.min(tief,mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld).y-H(x,z));return tief};
       return {name:o.name,stand:hoehe(0,0),gang:Array.from({length:8},(_,k)=>hoehe(1,k/8))}})}},
   // Lässt `s` Sekunden Spielzeit verstreichen.
-  spule:s=>{t+=s},
+  spule:s=>{setzeSpiel.t(t+(s))},
   // Schlüssel des Spielstands im Speicher.
   standSchluessel:()=>STAND_SCHLUESSEL,
   // Weltangaben zum Prüfen des Spielstands. Ein Verweis für Aufrufe in der Seite, keine einfachen Daten.
@@ -289,8 +320,26 @@ window.jettenburg={
   versetze:o=>{for(const k of ['x','z','yaw','pitch'])if(o[k]!==undefined)player[k]=o[k]},
   // Wählt im Gespräch die Antwort mit der Nummer `n`, ab 0.
   waehle:n=>waehle(n),
+  // Lage aller Wasserstücke mit Sonnenglanz. `liest`: Der übersetzte Shader benutzt die Richtung der Sonne.
+  // Eine Uniform, die er nicht benutzt, wirft der Übersetzer weg.
+  wasserglanz:()=>{
+    const orte=[],m4=new T.Matrix4();
+    scene.traverse(m=>{
+      if(!m.isInstancedMesh||m.material!==wasserGlanz)return;
+      for(let i=0;i<m.count;i++){m.getMatrixAt(i,m4);orte.push([m4.elements[12],m4.elements[14]])}
+    });
+    renderer.compile(scene,cam);
+    return {orte,liest:'sonneRichtung' in renderer.properties.get(wasserGlanz).currentProgram.getUniforms().map};
+  },
   // Ob der Keil sitzt, dazu die gezählten Anschläge und Nachschläge an Lenes Webstuhl.
   webstuhl:()=>({fest:folgeErreicht(stage,'webstuhl-fest'),anschlaege,nachschlaege}),
+  // Lässt die laufende Einstellung bis `sek` weiterlaufen und liest die freie Hand der ersten Person am gezeichneten Skelett:
+  // `grad` neben der Richtung zur Kirche, `hoch` in Metern über der Schulter.
+  weisendeHand:sek=>{const teil={},p=villagers[0].root;while(film&&t-film.began<sek)jettenburg.rechne(.05);
+    p.traverse(n=>{if(n.isBone)teil[n.name]=n});p.updateMatrixWorld(true);
+    const s=teil.LeftArm.getWorldPosition(V()),h=teil.LeftHand.getWorldPosition(V());
+    const w=Math.atan2(h.x-s.x,h.z-s.z)-Math.atan2(landmarks[0][1]-p.position.x,landmarks[0][2]-p.position.z);
+    return {grad:Math.atan2(sin(w),cos(w))*180/pi,hoch:h.y-s.y}},
   // Je Werkstück aus Blender die Zahl der gebauten Teile und ihrer Karten.
   werkstuecke:()=>Object.keys(WERKSTUECKE).map(name=>({name,teile:(assets[name]||[]).length,
     karten:(assets[name]||[]).reduce((n,[,m])=>n+[m.map,m.normalMap,m.aoMap,m.roughnessMap].filter(Boolean).length,0)})),

@@ -124,19 +124,23 @@ async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = fals
     async beginneGespraech(index, { anhalten = false } = {}) {
       // Die Bewohner gehen umher. Deshalb wird bei jedem Bild neu ausgerichtet, bis das Spiel die Person als Gegenüber erkennt.
       // Der Standpunkt liegt auf der Seite, die am weitesten von den übrigen Bewohnern entfernt ist.
-      await page.waitForFunction(i => {
-        const z = jettenburg.zustand();
-        if (z.film || z.direct) return false;
-        if (jettenburg.gegenueber(i)) return true;
-        jettenburg.stelleVorPerson(i);
-        return false;
-      }, index, { timeout: 90000 });
-      return page.evaluate(halt => {
-        jettenburg.benutze();
-        const gelesen = { ...jettenburg.gespraech(), text: document.getElementById('sub').textContent, sprecher: document.getElementById('speaker').textContent, film: jettenburg.zustand().film };
-        if (halt) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
-        return { ...gelesen, spielt: jettenburg.zustand().playing };
-      }, anhalten);
+      // Finden, Ansprechen und Ablesen geschehen in einem einzigen Aufruf. Dazwischen vergeht kein Bild, in dem die Person weitergehen könnte,
+      // und danach nicht mehr als eines: nahbild.test.js liest gleich das erste Bild der Kamerafahrt.
+      return page.evaluate(([i, halt]) => new Promise((fertig, fehler) => {
+        const ende = performance.now() + 90000;
+        const versuche = () => {
+          const z = jettenburg.zustand();
+          if (z.film || z.direct || !jettenburg.gegenueber(i)) {
+            if (!z.film && !z.direct) jettenburg.stelleVorPerson(i);
+            return performance.now() > ende ? fehler(new Error('Person ' + i + ' lässt sich nicht ansprechen')) : requestAnimationFrame(versuche);
+          }
+          jettenburg.benutze();
+          const gelesen = { ...jettenburg.gespraech(), text: document.getElementById('sub').textContent, sprecher: document.getElementById('speaker').textContent, film: jettenburg.zustand().film };
+          if (halt) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+          fertig({ ...gelesen, spielt: jettenburg.zustand().playing });
+        };
+        versuche();
+      }), [index, anhalten]);
     },
     // Wie beginneGespraech, überspringt danach aber die vertonte Zeile.
     async sprichMit(index) {

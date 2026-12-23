@@ -102,7 +102,8 @@ Laufbrunnen in der Brunnenstraße und Ziegeldach des Marktbrunnens, eigene Model
 Schachtring des Dorfbrunnens am Markt, eigener Entwurf ohne externe Vorlage und ohne Nachweis der historischen Ausführung. Geometrie und Karten (werk_dorfbrunnen_*.webp) erzeugt das Skript werkstatt/blender/modelle/dorfbrunnen.py mit derselben Werkstatt.
 https://www.blender.org/
 
-Three.js r160, MIT. Siehe vendor/THREE-LICENSE.txt.
+Three.js r188, MIT, aus dem npm-Paket three 0.188.0 gebündelt. Siehe vendor/THREE-LICENSE.txt.
+Quelltextprüfung tools/quelltext.min.js (kein Bestandteil des Spiels): acorn 8.19.2, MIT, eslint-scope 9.1.3 und estraverse, BSD-2-Clause. Siehe tools/quelltext-LIZENZEN.txt.
 Arbeitsanweisung „Ponytail“ für die Umsetzer (kein Bestandteil des Spiels), DietrichGebert, MIT. Stand c01848810e995f356b91dfcf5d1d24fa8c5dda67, nur skills/ponytail/SKILL.md, mit eigenem Vorspann. Siehe .claude/skills/ponytail/LICENSE.
 https://github.com/DietrichGebert/ponytail
 Schriften Cinzel und Alegreya, SIL Open Font License. Siehe assets/fonts/cinzel-OFL.txt und assets/fonts/alegreya-OFL.txt.

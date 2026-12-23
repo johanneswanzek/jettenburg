@@ -22,4 +22,4 @@ function saumSchritt(zustand,winkel,dt){
  if(Math.abs(omega)<.01&&Math.abs(lage)<.0005&&Math.abs(tempo)<.005)lage=tempo=0;
  return {vorher:winkel,lage,tempo}
 }
-if(typeof module==='object')module.exports={SAUM_GRENZE,saumSchritt};
+export {SAUM_GRENZE,saumSchritt};

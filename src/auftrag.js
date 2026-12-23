@@ -1,5 +1,14 @@
 'use strict';
 // Auftragssystem, Stationen samt Gegenständen, Hinweisrolle, Minikarte. Wichtige Namen: chapters, questPeople, errands, GEGENSTAENDE, questGoal, interactSite.
+import './bewohner.js';
+import {$,H,T,cos,dist,pi,roads,scene,sin,small,tex} from './welt.js';
+import {koerper} from './details.js';
+import {einzelbau} from './siedlung.js';
+import {AUFGABEN,KAPITEL,PERSONEN,STUFEN} from './auftragsdaten.js';
+import {setzeRegie,still} from './regie.js';
+import {amZiel,bus,cleanView,context,direct,hint,openDialog,player,playing,setzeSpiel,sichern,silent,stage,t,target} from './spiel.js';
+import {angebotOrte,folgeWeiter} from './reihenspiel.js';
+import {klangAn} from './klang.js';
 function questNotice(stage){
  if(!D.tasks[stage])return;
  const previous=stage===finale||chapter(stage)[0]===stage&&stage>0?chapter(stage-1):null;
@@ -206,7 +215,8 @@ function interactSite(site){
  zeigeStation(site,stage);
  $('questScroll')?.remove();
  if(errands[stage].every(o=>o.done)){
-  stage++;folgeWeiter();displayStage=stage;klangzeichen(stage-1);questAt=t+.15;tipEnd=0
+  setzeSpiel.stage(stage+1);folgeWeiter();setzeRegie.displayStage(stage);klangzeichen(stage-1);setzeRegie.questAt(t+.15);setzeSpiel.tipEnd(0)
  }else hint(questGoal(stage),2);
  sichern()
 }
+export {chapter,chapters,errands,finale,interactSite,klangzeichen,miniKarte,questGoal,questNotice,questObjects,questPeople,questSite,zeigeRolle,zeigeStation};

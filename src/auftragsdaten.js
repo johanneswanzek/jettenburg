@@ -51,4 +51,4 @@ function gespraechsSchritt(stufe,person){
  const p=PLAUDERN.find(e=>e.person===person&&stufe>=e.abStufe);
  return {zeile:p?p.zeile:person+3,naechste:null}
 }
-if(typeof module==='object')module.exports={AUFTRAEGE,PLAUDERN,STUFEN,KAPITEL,PERSONEN,AUFGABEN,ABSCHLUSS,ABSCHLUSS_KURZ,abschluss,folgeErreicht,gespraechsSchritt};
+export {ABSCHLUSS,ABSCHLUSS_KURZ,AUFGABEN,AUFTRAEGE,KAPITEL,PERSONEN,PLAUDERN,STUFEN,abschluss,folgeErreicht,gespraechsSchritt};

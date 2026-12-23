@@ -140,6 +140,12 @@ test('die Laute meldet Annahme und Abschluss eines Auftrags', async () => {
     assert.deepEqual(await mal(), { Auftrag: 1, Abschluss: 0 }, 'Agnes gibt den ersten Auftrag');
     await spiel.spieleBis(9);
     assert.deepEqual(await mal(), { Auftrag: 3, Abschluss: 3 }, 'Brot, Minze und Keil erledigt. Der gefüllte Krug nimmt keinen Auftrag an, er ist schon Teil davon');
+    // Die Questreihen läuten genauso: Jakobs Reifen vom Angebot bis zum Lohn.
+    await spiel.fuehreGespraech(1);
+    assert.deepEqual(await mal(), { Auftrag: 4, Abschluss: 3 }, 'Jakobs Auftrag angenommen');
+    for (const k of [1, 2, 3]) await spiel.tueAmOrt('reifen', k);
+    await spiel.fuehreGespraech(1);
+    assert.deepEqual(await mal(), { Auftrag: 4, Abschluss: 4 }, 'Jakobs Auftrag erfüllt');
     assert.deepEqual(spiel.protokoll.fehler, []);
   } finally { await spiel.schliessen(); }
 });
