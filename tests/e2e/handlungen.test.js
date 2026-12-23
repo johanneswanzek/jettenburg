@@ -3,6 +3,8 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { oeffneSpiel } = require('./harness.js');
+const { STUFEN } = require('../../src/auftragsdaten.js');
+const { NEBEN } = require('../../src/reihen.js');
 
 let spiel;
 before(async () => { spiel = await oeffneSpiel(); await spiel.betreten(); });
@@ -24,6 +26,17 @@ test('alle zwölf Handlungen sind nach 100 ms Spielzeit im Bild', async () => {
     assert.equal(h.art, art);
     assert.ok(h.oben > -.95, art + ' ist nach 100 ms nicht zu sehen: ' + JSON.stringify(h));
   }
+});
+
+test('was ein Auftrag gibt oder nimmt, liegt sichtbar in der Hand', async () => {
+  // Auch die Dinge in Antworten: Deshalb sucht der Test die Felder in der ganzen Tabelle.
+  const dinge = new Set();
+  const sammle = o => { for (const [k, w] of Object.entries(o ?? {})) if (k === 'gibt' || k === 'nimmt' || k === 'jeStation') Object.keys(w ?? {}).forEach(d => dinge.add(d)); else if (w && typeof w === 'object') sammle(w); };
+  sammle(STUFEN); sammle(NEBEN);
+  assert.ok(dinge.size > 10);
+  await spiel.page.waitForFunction(() => jettenburg.handformen().includes('wirtsmesser'), null, { timeout: 90000 });
+  const formen = await spiel.page.evaluate(() => jettenburg.handformen());
+  assert.deepEqual([...dinge].filter(d => !formen.includes(d)), []);
 });
 
 test('Taste E: Der Stand gilt sofort, die Hand kommt, die Minze verschwindet erst beim Griff', async () => {

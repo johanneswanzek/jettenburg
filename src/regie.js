@@ -91,7 +91,7 @@ function fulfill(){
   // Lene hält kurz inne, bevor der erste Schlag ohne Nachklappern kommt.
   if(!warFest&&folgeErreicht(stage,'webstuhl-fest'))villagers[5].innehalten=t+2.6;
   const schlaege=STUFEN[stage]?.glocke;
-  if(schlaege){setzeSpiel.ringAt(t+.35);setzeSpiel.ringCount(schlaege);setzeSpiel.glockeNeu(true)}
+  if(schlaege)laeute(schlaege);
   sichern()
  }
  endFilm()
@@ -100,6 +100,7 @@ function fulfill(){
 function uebergib({nimmt,gibt}){
  for(const [art,was] of [['geben',nimmt],['nehmen',gibt]])for(const ding in was||{}){reiheHandlung(art,{ding});break}
 }
+function laeute(schlaege){setzeSpiel.ringAt(t+.35);setzeSpiel.ringCount(schlaege);setzeSpiel.glockeNeu(true)}
 function fuelleBuch(){
  const log=$('eintraege');log.replaceChildren();
  $('tagebuch').querySelector('h2').textContent=stage===finale?ABSCHLUSS_KURZ:chapter(stage)[1];
@@ -135,4 +136,4 @@ function walkStep(dx,dz){
 }
 // Andere Module ändern diese Werte nur hierüber, eine importierte Bindung lässt sich nicht beschreiben.
 const setzeRegie={afterLine:w=>afterLine=w,displayStage:w=>displayStage=w,laufWeite:w=>laufWeite=w,questAt:w=>questAt=w};
-export {cameraFocus,displayStage,endFilm,film,flatFov,fuelleBuch,fulfill,journal,kameraAnteil,laufWeite,nahbildGewicht,questAt,setzeRegie,shoot,startFilm,still,uebergib,walkStep};
+export {cameraFocus,displayStage,endFilm,film,flatFov,fuelleBuch,fulfill,journal,kameraAnteil,laeute,laufWeite,nahbildGewicht,questAt,setzeRegie,shoot,startFilm,still,uebergib,walkStep};

@@ -1,5 +1,6 @@
 'use strict';
 // Die Tasche im Spiel: Zustand, Geben und Nehmen für Aufträge, Aufheben, Anlegen, Essen, Fenster „Tasche“. Wichtige Namen: tasche, erhalte, gibAb, besitzt, hebeAuf, stufeErfuellt, stationErfuellt, oeffneTasche, setzeTasche.
+import './ausruestung.js';
 import {ARTEN,DINGE,FUNDORTE,PLAETZE,anzahl,dingName,gib,hat,legeAb,legeAn,liesTasche,neueTasche,nimm,tascheAusStufen,traegt,wendeStationAn,wendeStufeAn,wirkung} from './gegenstaende.js';
 import {AUSRUESTUNG,zeigeAusruestung,zeigeFunde} from './ausruestung.js';
 import {closeDialog,direct,hint,openDialog,sichern,t} from './spiel.js';
@@ -109,4 +110,4 @@ function isDing(id){
 function oeffneTasche(){if(direct)return;gewaehlt=null;maleTasche();openDialog('tasche')}
 $('beutel').onclick=oeffneTasche;
 $('tasche').oncancel=e=>{e.preventDefault();closeDialog($('tasche'))};
-export {erhalte,gibAb,hebeAuf,maleTasche,oeffneTasche,setzeTasche,stationErfuellt,stufeErfuellt,tasche,tempo};
+export {besitzt,erhalte,gibAb,hebeAuf,maleTasche,oeffneTasche,setzeTasche,stationErfuellt,stufeErfuellt,tasche,tempo};

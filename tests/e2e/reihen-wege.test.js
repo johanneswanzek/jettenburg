@@ -3,12 +3,12 @@
 // Eigene Datei, weil das Zeitlimit im CI je Datei gilt.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { oeffneSpiel } = require('./harness.js');
+const { oeffneOhneBild } = require('./harness.js');
 
 const [AGNES, JAKOB, KONRAD, ELSBETH, WIRTIN, VELTIN] = [0, 1, 2, 3, 6, 7];
 const stand = stufe => JSON.stringify({ v: 1, progress: { 'stage': stufe, done: [], player: { x: -36, z: -14, yaw: 0, pitch: 0 } }, settings: { silent: true } });
 let spiel;
-before(async () => { spiel = await oeffneSpiel({ breite: 640, hoehe: 360 }); });
+before(async () => { spiel = await oeffneOhneBild({ breite: 640, hoehe: 360 }); });
 after(async () => { await spiel?.schliessen(); });
 
 const reihen = () => spiel.page.evaluate(() => jettenburg.reihen());

@@ -57,6 +57,64 @@ const DINGFORM={
   const sack=new T.LatheGeometry([[0,-.045],[.03,-.043],[.041,-.02],[.036,.012],[.014,.032],[.012,.038],[.024,.056],[.02,.058],[0,.045]].map(a=>new T.Vector2(...a)),18);
   return new T.Mesh(sack,new T.MeshStandardMaterial({map:wool,normalMap:woolN,color:0xd8cba8,roughness:.97,side:T.DoubleSide}))
  },lage:[-.024,0,-.05],dreh:[0,0,1.571]},
+ kerzen:{form:()=>{
+  const g=new T.Group(),wachs=new T.MeshStandardMaterial({color:0xe6d3a0,roughness:.5}),docht=new T.MeshStandardMaterial({color:0x2b241d,roughness:1});
+  for(const i of [-1,1]){const k=new T.Mesh(new T.CylinderGeometry(.0105,.012,.24,14),wachs),d=new T.Mesh(new T.CylinderGeometry(.0012,.0012,.014,5),docht);d.position.y=.126;k.add(d);k.position.x=i*.0125;k.rotation.z=-i*.03;g.add(k)}
+  return g
+ },lage:[.006,.02,-.05],dreh:[-.35,1.2,.1]},
+ altartuch:{form:()=>{
+  // Zusammengelegt: vier Lagen mit runder Bugkante, quer darüber der rote Streifen.
+  const g=new T.Group(),leinen=new T.MeshStandardMaterial({normalMap:tex('rough_linen_n',true),color:0xf0e8d6,roughness:.95}),rot=new T.MeshStandardMaterial({color:0x8e2b26,roughness:.95});
+  for(let i=0;i<4;i++){
+   const b=.15-.004*i,l=new T.Mesh(new T.CapsuleGeometry(.0052,b,4,10).rotateZ(pi/2).scale(1,1,17),leinen),r=new T.Mesh(new T.BoxGeometry(.018,.0112,.181),rot);
+   l.position.y=r.position.y=.0098*i;r.position.x=.045;g.add(l,r)
+  }
+  return g
+ },lage:[-.004,.01,-.06],dreh:[0,0,1.571]},
+ kraeuterstrauss:{form:()=>{
+  const g=new T.Group(),blatt=new T.SphereGeometry(1,8,6),stiel=new T.CylinderGeometry(.0013,.0018,.15,5),farben=[0x6d7d58,0x8a9a72,0x4f6640].map(c=>new T.MeshStandardMaterial({color:c,roughness:.9})),bluete=new T.MeshStandardMaterial({color:0x7464a0,roughness:.9});
+  for(let i=0;i<13;i++){
+   const zweig=new T.Group(),halm=new T.Mesh(stiel,farben[2]);halm.position.y=.03;zweig.add(halm);
+   for(let k=0;k<12;k++){const b=new T.Mesh(blatt,farben[(i+k)%3]),w=k*2.4;b.scale.set(.0045,.0125,.002);b.position.set(.008*sin(w),.05+.0085*k,.008*cos(w));b.rotation.set(.7*cos(w),w,-.7*sin(w));zweig.add(b)}
+   if(i%3===0){const b=new T.Mesh(blatt,bluete);b.scale.set(.004,.011,.004);b.position.y=.162;zweig.add(b)}
+   const w=i*2.4,weit=.055*Math.sqrt(i);zweig.rotation.set(weit*2.1*cos(w),w,-weit*2.1*sin(w));g.add(zweig)
+  }
+  const band=new T.Mesh(new T.TorusGeometry(.0085,.003,6,16).rotateX(pi/2),new T.MeshStandardMaterial({color:0xb59a5e,roughness:1}));band.position.y=.02;g.add(band);return g
+ },lage:[.004,0,-.05],dreh:[-.4,0,.1]},
+ // Zu lang für das Bild: Hinten liegt der Balken auf der Schulter, die Hand trägt ihn vorn.
+ balken:{form:()=>{
+  const g=new T.BoxGeometry(.13,.13,1.2,4,4,10),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){const z=p.getZ(i),kante=Math.abs(p.getX(i))>.06&&Math.abs(p.getY(i))>.06?.9:1,w=kante*(1+.03*sin(z*9+p.getY(i)*20));p.setX(i,p.getX(i)*w);p.setY(i,p.getY(i)*w)}
+  g.computeVertexNormals();return new T.Mesh(g,new T.MeshStandardMaterial({map:wood.map,normalMap:wood.normalMap||null,color:0x9c8263,roughness:.9}))
+ },lage:[-.052,.02,.3],dreh:[0,0,0]},
+ kreisel:{form:()=>{
+  const holz=new T.MeshStandardMaterial({map:wood.map,color:0xb98a57,roughness:.6});
+  return new T.Mesh(new T.LatheGeometry([[0,-.036],[.003,-.034],[.008,-.026],[.03,.002],[.031,.01],[.026,.015],[.006,.018],[.0045,.04],[.006,.043],[0,.045]].map(a=>new T.Vector2(...a)),24),holz)
+ },lage:[.004,0,-.055],dreh:[.5,0,1.1]},
+ riemen:{form:()=>{
+  // Aufgerollter Lederstreifen, zwei Finger breit, das Ende steht ab.
+  const n=120,p=[],ix=[];
+  for(let i=0;i<=n;i++){const q=i/n,w=q*tau*3.4,r=.014+.0052*w/tau+(q>.9?(q-.9)*.28:0);for(const [y,d] of [[-.016,0],[.016,0],[.016,.003],[-.016,.003]])p.push((r+d)*cos(w),y,(r+d)*sin(w))}
+  for(let i=0;i<n;i++)for(let k=0;k<4;k++){const a=i*4+k,b=i*4+(k+1)%4;ix.push(a,b,a+4,b,b+4,a+4)}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();
+  return new T.Mesh(g,new T.MeshStandardMaterial({color:0x6b4227,roughness:.62,side:T.DoubleSide}))
+ },lage:[.004,0,-.055],dreh:[0,0,1.571]},
+ rosenkranz:{form:()=>{
+  const g=new T.Group(),perle=new T.SphereGeometry(.0048,12,9),holz=new T.MeshStandardMaterial({color:0x7a4a2b,roughness:.42}),kugeln=new T.InstancedMesh(perle,holz,45),m=new T.Matrix4();
+  // Lose auf der Hand liegend: ein eingedrückter Ring, das Kreuz hängt über den Rand.
+  for(let i=0;i<40;i++){const w=i/40*tau,r=.034+.007*sin(3*w+.6);kugeln.setMatrixAt(i,m.makeTranslation(r*cos(w),.0025*sin(5*w),r*1.25*sin(w)))}
+  for(let i=0;i<5;i++)kugeln.setMatrixAt(40+i,m.makeTranslation(.045+.0098*i,-.0006*i*i,.004*i));
+  const kreuz=new T.Group();kreuz.add(new T.Mesh(new T.BoxGeometry(.032,.004,.006),holz),new T.Mesh(new T.BoxGeometry(.006,.004,.02),holz));kreuz.children[1].position.x=-.005;kreuz.position.set(.109,-.013,.02);
+  g.add(kugeln,kreuz);return g
+ },lage:[.012,-.01,-.055],dreh:[0,0,1.571]},
+ schwalbenfeder:{form:()=>{
+  // Schmale Fahne zu beiden Seiten des Kiels, leicht gebogen.
+  const g=new T.PlaneGeometry(1,1,6,24),p=g.attributes.position,q=g.attributes.uv;
+  for(let i=0;i<p.count;i++){const u=q.getX(i)*2-1,v=q.getY(i),b=.0095*Math.sqrt(Math.max(0,sin(pi*Math.min(1,v*.93+.06))))*(u<0?.6:1);p.setXYZ(i,u*b+.012*v*v,-.03+.135*v,-.0025*u*u+.012*v*v)}
+  g.computeVertexNormals();
+  const feder=new T.Mesh(g,new T.MeshStandardMaterial({color:0x1d2638,roughness:.38,metalness:.15,side:T.DoubleSide})),kiel=new T.Mesh(new T.CylinderGeometry(.0006,.0013,.07,6),new T.MeshStandardMaterial({color:0xd8cfbb,roughness:.5}));
+  kiel.position.y=-.045;const s=new T.Group();s.add(feder,kiel);return s
+ },lage:[.008,.03,-.06],dreh:[-.5,1.3,.1]},
  gewichtsstein:{form:()=>{const g=new T.Group();gewicht(g,0,-.03,0,.036);return g},lage:[-.018,0,-.055],dreh:[0,0,1.571]},
  kiesel:{form:()=>{const m=new T.Mesh(kiesel[0],new T.MeshStandardMaterial({color:0x8d8674,roughness:.9}));m.scale.setScalar(.023);return m},lage:[-.03,-.008,-.062],dreh:[0,0,0]},
  kohle:{form:()=>new T.Mesh(new T.CylinderGeometry(.005,.004,.12,7),new T.MeshStandardMaterial({color:0x211d19,roughness:.95})),lage:[-.03,.02,-.09],dreh:[-1.25,0,.25]}
@@ -142,7 +200,7 @@ function streue(was,{x,y,z},mal=1){
 function trifftHand(h){
  const d=HANDLUNGEN[h.art];
  if(!h.schlag++)h.beiKontakt?.();
- if(h.klang)klinge(h.klang,h.ort?{x:h.ort.x,z:h.ort.z}:undefined);
+ if(h.klang)klinge(h.klang,h.ort?{x:h.ort.x,z:h.ort.z,fassung:h.ort.fassung}:undefined);
  if(d.ruck)vibriere(d.ruck);
  stosseKopf(...d.kopf);
  if(d.streut&&!still.matches){
