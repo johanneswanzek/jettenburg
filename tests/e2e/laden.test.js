@@ -328,17 +328,19 @@ test('Kirchhecke steht frei vor dem Sockel, das übrige Dorf bleibt gleich', asy
 });
 
 test('Laufspuren: Jede verputzte Wand kennt ihre Oberkante', async () => {
-  const { waende, tiefer, giebel } = await spiel.page.evaluate(() => {
-    let waende = 0, tiefer = 0;
-    for (const m of bauteile) if (m.material.customProgramCacheKey() === 'siedlung_putz') {
-      const p = m.geometry.attributes.position, o = m.geometry.attributes.oben;
-      for (let i = 0; i < p.count; i++) { waende++; if (o.getX(i) < p.getY(i) - .001 || o.getX(i) > p.getY(i) + 15) tiefer++; }
-    }
-    return { waende, tiefer, giebel: [...gableGeo.attributes.giebelform.array].every(w => w === 1) };
-  });
+  const { waende, tiefer, giebel } = await spiel.page.evaluate(() => jettenburg.laufspuren());
   assert.ok(waende > 1000, 'Ecken verputzter Wände: ' + waende);
   assert.equal(tiefer, 0, 'jede Oberkante liegt über der Wand und höchstens 15 m darüber (99 hieße: keine Spuren)');
   assert.ok(giebel, 'der Giebel ist als schräge Oberkante gekennzeichnet');
+});
+
+test('Fehlt ein Modul, erscheint der Hinweis statt eines ewigen Ladebalkens', async () => {
+  const seite = await spiel.page.context().newPage();
+  try {
+    await seite.route('**/src/kollision.js', r => r.abort());
+    await seite.goto(spiel.page.url(), { waitUntil: 'commit' });
+    await seite.waitForSelector('#error', { state: 'visible' });
+  } finally { await seite.close(); }
 });
 
 test('Sträucher: Zweige wachsen vom Fuß nach außen', async () => {

@@ -4,7 +4,7 @@
 // Rückgaben sind einfache Daten. Das Spiel selbst ruft nichts hiervon auf.
 import {cameraFocus,endFilm,film} from './regie.js';
 import {GRENZEN,inDerWelt} from './kollision.js';
-import {H,T,V,cam,cos,dist,intersects,laubSchatten,leaf,leaves,obstacles,pi,renderer,scene,setzeStimmung,sin,sky,small,sonneRichtung,stimmungName,strahlenKraft,sun,umgebungMitHimmel} from './welt.js';
+import {H,T,V,cam,cos,dist,gableGeo,intersects,laubSchatten,leaf,leaves,obstacles,pi,renderer,scene,setzeStimmung,sin,sky,small,sonneRichtung,stimmungName,strahlenKraft,sun,umgebungMitHimmel} from './welt.js';
 import {rauch} from './rauch.js';
 import {assets,kronen} from './details.js';
 import {standflecken} from './figurstoff.js';
@@ -20,6 +20,7 @@ import {wiesenhalme} from './wiese.js';
 import {brotLage} from './brotstand.js';
 import {STAND_SCHLUESSEL} from './spielstand.js';
 import {activeLine,adapt,anfang,bankToene,direct,factor,hush,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,tracks,use,visit} from './spiel.js';
+import {bauteile} from './siedlung.js';
 window.jettenburg={
   // Aufgestellte Stücke eines Werkstücks, je Zeichenaufruf eine Liste mit Drehung und Weltmaßen.
   aufstellung:name=>{const aufrufe=[];scene.traverse(m=>{
@@ -284,6 +285,13 @@ window.jettenburg={
   ueberspringe:()=>{hush();endFilm(true)},
   // Setzt die übergebenen Felder der Spielfigur.
   versetze:o=>{for(const k of ['x','z','yaw','pitch'])if(o[k]!==undefined)player[k]=o[k]},
+  // Ecken aller verputzten Wände, davon solche mit einer Oberkante unter der Wand oder mehr als 15 m darüber. `giebel`: Die Giebelform ist als schräge Oberkante gekennzeichnet.
+  laufspuren:()=>{let waende=0,tiefer=0;
+    for(const m of bauteile)if(m.material.customProgramCacheKey()==='siedlung_putz'){
+      const p=m.geometry.attributes.position,o=m.geometry.attributes.oben;
+      for(let i=0;i<p.count;i++){waende++;if(o.getX(i)<p.getY(i)-.001||o.getX(i)>p.getY(i)+15)tiefer++}
+    }
+    return {waende,tiefer,giebel:[...gableGeo.attributes.giebelform.array].every(w=>w===1)}},
   // Lage aller Wasserstücke mit Sonnenglanz. `liest`: Der übersetzte Shader benutzt die Richtung der Sonne.
   // Eine Uniform, die er nicht benutzt, wirft der Übersetzer weg.
   wasserglanz:()=>{

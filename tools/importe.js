@@ -44,6 +44,8 @@ function lies(wurzel) {
 function pruefe(wurzel) {
   const { daten, module } = lies(wurzel), funde = [], fehlt = [];
   const woher = new Map([...module].flatMap(([datei, m]) => [...m.eigene].map(name => [name, datei])));
+  // Die Einzeldatei fügt alle Module zu gewöhnlichen Skripten zusammen, dort stößt ein doppelter Name an.
+  for (const [datei, m] of module) for (const name of m.eigene) if (daten.has(name) || woher.get(name) !== datei) funde.push(`src/${datei}: ${name} gibt es schon in ${daten.has(name) ? 'data/' : woher.get(name)}, jeder Name darf nur einmal vorkommen`);
   for (const [datei, m] of module) {
     for (const name of m.frei) {
       if (woher.has(name)) { funde.push(`src/${datei}: ${name} aus ./${woher.get(name)} ist nicht importiert`); fehlt.push([datei, name, woher.get(name)]); }

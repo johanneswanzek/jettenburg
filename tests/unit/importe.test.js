@@ -41,3 +41,8 @@ test('nennt bei einem Konflikt im Quelltext Datei und Zeile', t => {
   const { wurzel } = probe(t, { 'a.js': 'const eins=1;\n<<<<<<< HEAD\nexport {eins};\n' });
   assert.throws(() => pruefe(wurzel), /src\/a\.js: .*\(4:0\)/);
 });
+
+test('meldet einen Namen, den zwei Module vergeben', t => {
+  const { wurzel } = probe(t, { 'a.js': 'const MASS=1;\nexport {MASS};\n', 'b.js': "import './a.js';\nconst MASS=2;\nexport {MASS};\n" });
+  assert.deepEqual(pruefe(wurzel).funde, ['src/a.js: MASS gibt es schon in b.js, jeder Name darf nur einmal vorkommen']);
+});
