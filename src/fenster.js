@@ -9,7 +9,7 @@ function laibung(einfassung){
  mat.color.copy(einfassung.color);
  mat.customProgramCacheKey=()=>'fenster'+stein;
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{reflection:{value:sky.material.map},spiegelToenung,sonneRichtung});
+  Object.assign(s.uniforms,{reflection:himmelKarte,himmelVersatz,spiegelToenung,sonneRichtung});
   s.vertexShader='uniform vec3 sonneRichtung;varying vec3 fLage,fStrahl,fSonne,fMass;varying vec2 fOrt;varying mat3 fAchsen;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    #ifdef USE_INSTANCING
    fMass=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
@@ -20,7 +20,7 @@ function laibung(einfassung){
    // Lage entlang der eigenen Wand, sonst trügen alle Fenster dieselben Rauten.
    fOrt=vec2(dot(instanceMatrix[3].xyz,wand[0]),instanceMatrix[3].y);
    #endif`);
-  s.fragmentShader='uniform sampler2D reflection;uniform vec3 spiegelToenung;varying vec3 fLage,fStrahl,fSonne,fMass;varying vec2 fOrt;varying mat3 fAchsen;\n'+(stein?'#define STEIN\n':'')+FASSADE+BLEIGLAS+s.fragmentShader
+  s.fragmentShader='uniform sampler2D reflection;uniform float himmelVersatz;uniform vec3 spiegelToenung;varying vec3 fLage,fStrahl,fSonne,fMass;varying vec2 fOrt;varying mat3 fAchsen;\n'+(stein?'#define STEIN\n':'')+FASSADE+BLEIGLAS+s.fragmentShader
    .replace('#include <map_pars_fragment>','#include <map_pars_fragment>\n'+LAIBUNG)
    .replace('#include <map_fragment>','laibungLesen();diffuseColor.rgb*=fFarbe;')
    .replace('#include <normal_fragment_maps>','normal=normalize(fAchsen*fNormale);')
@@ -34,7 +34,7 @@ function laibung(einfassung){
     // Jede Raute sitzt etwas schief im Blei und spiegelt deshalb einen anderen Fleck Himmel.
     vec3 krumm=normalize(fAchsen[2]+fAchsen*vec3(g.y-.5,g.z-.5,0.)*.30);
     vec3 refl=inverseTransformDirection(reflect(-normalize(vViewPosition),krumm),viewMatrix);
-    vec2 uvSky=vec2(atan(refl.z,refl.x)*.159155+.12,clamp(.507+refl.y*.42,.462,.98));
+    vec2 uvSky=vec2(atan(refl.z,refl.x)*.159155+himmelVersatz,clamp(.507+refl.y*.42,.462,.98));
     float fres=pow(max(0.,1.-abs(dot(fAchsen[2],normalize(vViewPosition)))),3.);
     vec3 himmel=textureLod(reflection,uvSky,4.).rgb*spiegelToenung;
     vec3 glas=fRaum*mix(vec3(.72,.86,.66),vec3(.95,1.,.80),g.w)+himmel*vec3(.80,.88,.78)*(.025+.16*g.y*g.y*smoothstep(-.1,.4,refl.y)+.30*fres);
