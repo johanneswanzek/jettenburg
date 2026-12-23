@@ -1,6 +1,6 @@
 'use strict';
 // Dorfdinge aus Blender: Karren, Fässer, Körbe, Holzstapel, Obst und Geschirr, zu Szenen geordnet. Wichtige Namen: SZENEN, PLAETZE, stelleDinge, ladeDinge.
-// Der Platz jedes Dings steht vor dem Start fest (Kollision, Bodenschatten, Wiese). Formen und Karten kommen erst, wenn der Startknopf frei ist.
+// Der Platz jedes Dings steht vor dem Start fest (Kollision, Bodenschatten, Wiese). Formen und Karten kommen erst mit dem Betreten des Dorfs, wer länger im Menü bleibt, bekommt sie nach 300 Bildern.
 // Eine Zeile einer Szene: [Ding, u, v, Drehung, Inhalt]. u läuft an der Wand entlang, v ist der Abstand der Rückseite von der Wand.
 // Der Inhalt steht in den Maßen des Dings auf seiner Platte: [Ding, x, z, Drehung, Höhe über der Platte].
 const PLATTE={holztisch:.757,vorratsbank:.513,sitzbank:.457,stammbank:.434,bienenstand:.498,trockengestell:1.71,truhe:.462,weinfass:.85,arbeitstisch:.795,melkschemel:.278,karren:.68,brettstapel:.425};

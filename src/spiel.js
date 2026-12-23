@@ -1,7 +1,7 @@
 'use strict';
 // Spielzustand, Klang, Dialoge, Anzeige, Eingabe, Schleife, Aufbau der Welt, Sichern und Fortsetzen. Wichtige Namen: player, stage, use, line, stimmziel, hud, loop, sichern, setzeStand.
 const anfang={x:-36,z:-14,yaw:-.88,pitch:0},player={...anfang},keys={},vel=new T.Vector2(),pad=new T.Vector2();
-let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,glockeNeu=false,nextTalk=0,tipEnd=0,silent=false;
+let menueBilder=0,playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,glockeNeu=false,nextTalk=0,tipEnd=0,silent=false;
 // Solange der Spieler am Wirtstisch sitzt: weg von 0 (steht) bis 1 (sitzt), auf (steht gerade auf), gehoert (Bank hat geknarrt).
 // impulsVerbraucht: Der Gehimpuls zum Aufstehen bewegt die Figur nicht. Erst nach dem Loslassen zählt der nächste.
 let mausfund=false,sitz=null,bankToene=0,impulsVerbraucht=false;
@@ -407,7 +407,7 @@ function move(dt){
  if(dist(lastShadow[0]-player.x,lastShadow[1]-player.z)>8)lightAt(player.x,player.z)
 }
 function play(){
- started=playing=true;$('hud').hidden=false;$('menu').hidden=true;
+ ladeDinge();started=playing=true;$('hud').hidden=false;$('menu').hidden=true;
  unlock();suppressLock=false;
  if(!mobile&&renderer.domElement.requestPointerLock&&!document.pointerLockElement){
   lockRequested=true;
@@ -508,10 +508,10 @@ function loop(now){
   articulation(dt);for(let o of villagers)duty(o,started?t:sceneTime,dt);belebeDorf(sceneTime,dt);
   for(let fn of animated)fn(sceneTime);
   if(playing){move(dt);blendet(dt);dialogue();shoot();hud();miniKarte();volume();if(t>=merkenAb)sichern()}
-  else if(!started){cam.rotation.y+=sin(sceneTime*.43)*dt*.004}
+  else if(!started){if(!$('start').disabled&&++menueBilder===300)ladeDinge();cam.rotation.y+=sin(sceneTime*.43)*dt*.004}
   paint()
  }
- if(loaded>=jobs.length&&$('start').disabled){himmelslicht();$('start').disabled=false;$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten';$('load').hidden=true;setTimeout(ladeDinge,1500)}
+ if(loaded>=jobs.length&&$('start').disabled){himmelslicht();$('start').disabled=false;$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten';$('load').hidden=true}
  requestAnimationFrame(loop)
 }
 objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();finishing();atmosphere();stelleDinge();flush();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();

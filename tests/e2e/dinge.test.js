@@ -10,6 +10,7 @@ test('Dorfdinge stehen im ganzen Dorf, auf dem Boden und frei von Häusern, Tür
   const spiel = await oeffneSpiel({ breite: 480, hoehe: 270 });
   try {
     const { page, protokoll } = spiel;
+    await spiel.betreten();
     await warte(page, 'da');
     const { stand, orte } = await page.evaluate(() => ({ stand: jettenburg.dinge(), orte: jettenburg.orte() }));
     assert.ok(stand.anzahl > 2000, stand.anzahl + ' Dinge');
@@ -36,11 +37,11 @@ test('Ohne Formen bleiben keine unsichtbaren Hindernisse, das Spiel läuft weite
     window.fetch = (adresse, ...rest) => String(adresse).includes('dinge.bin') ? Promise.reject(new TypeError('kein Netz')) : hole(adresse, ...rest);
   } });
   try {
+    await spiel.betreten();
     await warte(spiel.page, 'fehlt');
     const stand = await spiel.page.evaluate(() => jettenburg.dinge());
     assert.equal(stand.feste, 0);
     assert.ok(stand.alte > 0, 'die alten Formen bleiben stehen');
-    await spiel.betreten();
     assert.equal((await spiel.zustand()).playing, true);
   } finally { await spiel.schliessen(); }
 });
