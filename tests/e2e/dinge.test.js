@@ -16,7 +16,7 @@ test('Dorfdinge stehen im ganzen Dorf, auf dem Boden und frei von Häusern, Tür
     assert.ok(stand.anzahl > 2000, stand.anzahl + ' Dinge');
     assert.ok(Object.keys(stand.arten).length >= 80, 'viele verschiedene Dinge: ' + Object.keys(stand.arten).length);
     assert.equal(stand.feste, stand.hindernisse, 'jedes feste Ding ist ein Hindernis');
-    assert.deepEqual(stand.ausgelassen, [], 'von Hand gesetzte Szenen ohne freien Platz. Stelle in PLAETZE ändern');
+    assert.deepEqual(stand.ausgelassen, [], 'von Hand gesetzte Szenen ohne freien Platz. Stelle in DINGPLAETZE ändern');
     for (const o of orte) {
       const nah = stand.szenen.filter(d => Math.hypot(d.x - o.x, d.z - o.z) < 25).length;
       assert.ok(nah >= 8, o.name + ': nur ' + nah + ' Dinge im Umkreis von 25 m');
@@ -43,10 +43,23 @@ test('Ohne Formen bleiben keine unsichtbaren Hindernisse, das Spiel läuft weite
     assert.equal(stand.feste, 0);
     assert.ok(stand.alte > 0, 'die alten Formen bleiben stehen');
     assert.equal((await spiel.zustand()).playing, true);
-    await spiel.page.evaluate(() => { window.netzDa = true; });
+    // Der Spieler steht mitten in einem Karren, den er noch nicht sehen kann.
+    await spiel.page.evaluate(() => { const k = jettenburg.dinge().szenen.find(d => d.ding === 'karren'); jettenburg.versetze({ x: k.x, z: k.z }); window.netzDa = true; });
     await warte(spiel.page, 'da');
     const danach = await spiel.page.evaluate(() => jettenburg.dinge());
-    assert.equal(danach.feste, danach.hindernisse, 'jedes feste Ding sperrt wieder');
+    assert.ok(danach.feste < danach.hindernisse && danach.feste >= danach.hindernisse - 3, 'alle sperren wieder, außer dem Karren um den Spieler: ' + danach.feste + ' von ' + danach.hindernisse);
+    // Blick in eine freie Richtung, dann vorwärts.
+    const von = await spiel.page.evaluate(() => {
+      const { x, z } = jettenburg.zustand(), frei = (x, z) => { jettenburg.versetze({ x, z }); return !jettenburg.steheFest(); };
+      const yaw = Array.from({ length: 24 }, (_, i) => i * Math.PI / 12).find(a => [.5, 1, 1.5, 2].every(d => frei(x - d * Math.sin(a), z - d * Math.cos(a))));
+      jettenburg.versetze({ x, z, yaw });
+      return { x, z, yaw };
+    });
+    assert.ok(von.yaw !== undefined, 'eine Richtung ist frei');
+    await spiel.page.keyboard.down('KeyW');
+    try {
+      await spiel.page.waitForFunction(s => { const z = jettenburg.zustand(); return Math.hypot(z.x - s.x, z.z - s.z) > .8; }, von, { timeout: 90000 });
+    } finally { await spiel.page.keyboard.up('KeyW'); }
   } finally { await spiel.schliessen(); }
 });
 

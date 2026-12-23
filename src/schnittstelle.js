@@ -85,7 +85,7 @@ window.jettenburg={
   blaettere:()=>{if(!redeWeiter())hush()},
   // Brotstand: ob der besondere Laib oder sein Abdruck im Mehl zu sehen ist, die belegten Plätze, der tiefste Punkt der Brote über der Tischplatte und die Zahl der Dreiecke.
   brotstand:()=>brotLage(),
-  // Dorfdinge: Ladestand (wartet, lädt, da, fehlt), Zahl der Dinge und Hindernisse, je Art die Zahl, Lage jedes Dings, was eine Tür versperrt, Stapel mit alter Form, was keinen Platz fand, Zeichenaufrufe und Dreiecke im Blick.
+  // Dorfdinge: Ladestand (wartet, da, fehlt), Zahl der Dinge und Hindernisse, je Art die Zahl, Lage jedes Dings, was eine Tür versperrt, Stapel mit alter Form, was keinen Platz fand, Zeichenaufrufe und Dreiecke im Blick.
   dinge:()=>{
     const arten={},netze=scene.children.filter(m=>m.isInstancedMesh&&m.geometry.name.startsWith('ding_')||m.geometry?.name==='kleinkram');
     for(const {ding} of dinge)arten[ding]=(arten[ding]||0)+1;

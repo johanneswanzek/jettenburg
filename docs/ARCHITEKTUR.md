@@ -132,7 +132,7 @@ Ein Auftrag mit bekannten Gegenständen ist ein neuer Eintrag in `AUFTRAEGE` (`t
 
 ## Tasche und Ausrüstung
 
-`src/gegenstaende.js` enthält den Katalog `DORFDINGE`, die Plätze am Körper `PLAETZE`, die Fundstellen `FUNDORTE` und alle Regeln als reine Funktionen auf einer Tasche `{dinge, an, funde}`. `src/inventar.js` hält die Tasche des Spielers und zeichnet das Fenster (Taste I, Knopf `#beutel`). `src/ausruestung.js` zeichnet Hände, Hut, Kerzenlicht und Fundstücke.
+`src/gegenstaende.js` enthält den Katalog `DINGE`, die Plätze am Körper `PLAETZE`, die Fundstellen `FUNDORTE` und alle Regeln als reine Funktionen auf einer Tasche `{dinge, an, funde}`. `src/inventar.js` hält die Tasche des Spielers und zeichnet das Fenster (Taste I, Knopf `#beutel`). `src/ausruestung.js` zeichnet Hände, Hut, Kerzenlicht und Fundstücke.
 
 - **Aufträge** benutzen `erhalte(id,n)`, `gibAb(id,n)` und `besitzt(id,n)` aus `inventar.js`. Nehmen geht ganz oder gar nicht und liefert, ob es gelang. Keine der drei sichert oder meldet, das macht der Auftrag einmal am Ende seines Schritts. In `AUFTRAEGE` genügen `gibt`, `nimmt` und `jeStation`.
 - **Hände:** `bewegeHaende()` läuft in der Schleife nach der Gesprächskamera. Die Faust ist die feine Hand aus `griffe.js`, `HALTUNG` nennt Lage und Neigung je Gegenstand. Im Gespräch und im Fotomodus sind die Hände verborgen, am Wirtstisch sinken sie ab.

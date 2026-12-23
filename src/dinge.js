@@ -1,6 +1,6 @@
 'use strict';
 // Dorfdinge aus Blender: Karren, Fässer, Körbe, Holzstapel, Obst und Geschirr, zu Szenen geordnet. Wichtige Namen: SZENEN, DINGPLAETZE, stelleDinge.
-// Der Platz jedes Dings steht vor dem Start fest (Kollision, Bodenschatten, Wiese). Formen und Karten kommen erst mit dem Betreten des Dorfs, wer länger im Menü bleibt, bekommt sie nach 300 Bildern.
+// Der Platz jedes Dings steht vor dem Start fest (Kollision, Bodenschatten, Wiese). Die Formen kommen erst nach dem Startknopf.
 // Eine Zeile einer Szene: [Ding, u, v, Drehung, Inhalt]. u läuft an der Wand entlang, v ist der Abstand der Rückseite von der Wand.
 // Der Inhalt steht in den Maßen des Dings auf seiner Platte: [Ding, x, z, Drehung, Höhe über der Platte].
 import {H,T,V,batches,clamp,cos,dist,draw,file,flush,frame,frameAt,obstacles,pi,region,roads,scene,setzeWelt,sin,small,sun,tex,tueren,up,wagenplaetze} from './welt.js';
@@ -9,7 +9,7 @@ import {legeKleinkram} from './kleinkram.js';
 import {errands} from './auftrag.js';
 import {footprints,landmarks} from './ort.js';
 import {besuche} from './tagwerk.js';
-import {anfang,maleStandbild,playing,started} from './spiel.js';
+import {anfang,maleStandbild,player,playing,started} from './spiel.js';
 import {inDerWelt,trifft,trifftRechteck} from './kollision.js';
 import {einzelbau,hausTest} from './siedlung.js';
 import {waterAt} from './alltag.js';
@@ -276,11 +276,15 @@ function ersetzeAlte(formen){
 let dingeStand='wartet';
 // Holt die Formen nach dem Startknopf und stellt alles auf einmal auf. Fehlt das Netz, sperren die unsichtbaren Dinge auch nicht, bis ein späterer Versuch gelingt.
 function meldeDingeAn(){
- spaeter(()=>10,async()=>{
-  let puffer;
-  try{puffer=await holeDaten(file('dinge.bin'))}
-  catch(fehler){if(dingeStand==='wartet'){for(const f of [...dingHindernisse,...wagenplaetze]){const i=obstacles.indexOf(f);if(i>=0)obstacles.splice(i,1)}dingeStand='fehlt'}throw fehler}
-  return ()=>stelleFormenAuf(dingFormen(puffer))
+ spaeter(()=>0,async()=>{
+  try{
+   // Hängt die Verbindung, gilt der Versuch nach einer Minute als gescheitert.
+   const formen=dingFormen(await holeDaten(file('dinge.bin'),AbortSignal.timeout(6e4)));
+   return ()=>stelleFormenAuf(formen)
+  }catch(fehler){
+   if(dingeStand==='wartet'){for(const f of [...dingHindernisse,...wagenplaetze]){const i=obstacles.indexOf(f);if(i>=0)obstacles.splice(i,1)}dingeStand='fehlt'}
+   throw fehler
+  }
  })
 }
 function stelleFormenAuf(formen){
@@ -292,7 +296,8 @@ function stelleFormenAuf(formen){
   draw(formen[ding],dingStoff,0xffffff,0,0,0,1,1,1)
  }
  setzeWelt.region(alt);setzeWelt.frame(rahmen);flush();ersetzeAlte(formen);
- if(dingeStand==='fehlt')obstacles.push(...dingHindernisse,...wagenplaetze);
+ // Nach einem Ausfall steht der Spieler vielleicht dort, wo eben noch nichts zu sehen war. Dieses eine Ding sperrt dann nicht, sonst säße er fest.
+ if(dingeStand==='fehlt')obstacles.push(...[...dingHindernisse,...wagenplaetze].filter(o=>!trifftRechteck(o,player.x,player.z,.3)));
  prevOrigin.set(1e6,0,0);sun.shadow.needsUpdate=true;dingeStand='da';if(started&&!playing)maleStandbild()
 }
 export {GEGENSTUECK,dingHindernisse,dinge,dingeAusgelassen,dingeStand,stelleDinge};
