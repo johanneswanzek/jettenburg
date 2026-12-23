@@ -118,7 +118,7 @@ const REIHEN=[
 //
 // Ein Auftrag: titel, lohn, wenn, stufen. Die Stufe 'angebot' ist das erste Gespräch, vorher steht nichts im Buch.
 // Eine Stufe: aufgabe (Buchtext), hinweis (Zeile auf der Rolle), ziele, brauche (Zahl der nötigen Ziele, sonst alle ohne frei), nach (nächste Stufe).
-// Ein Ziel ist ein Gespräch {person, rede, wahl} oder ein Ort {ort, aktion, x, z, hoehe, richtung/dreh (Drehung des Orts oder des Gegenstands), ding, danach, bleibt, fund, klang, fassung (des Klangs), handlung, greift}. handlung nennt die Bewegung der eigenen Hand aus handpose.js, greift das Ding darin, wenn es nicht das aus gibt oder nimmt ist. bleibt: Was der Spieler nicht genommen hat, steht auch nach der Stufe noch da. klang nennt einen Klang für klangAn(), ohne dieses Modul bleibt die Aktion stumm. Beide kennen:
+// Ein Ziel ist ein Gespräch {person, rede, wahl} oder ein Ort {ort, aktion, x, z, hoehe, richtung/dreh (Drehung des Orts oder des Gegenstands), ding, danach, bleibt, fund, klang, fassung (des Klangs), handlung, greift}. handlung nennt die Bewegung der eigenen Hand aus handpose.js, greift das Ding darin, wenn es nicht das aus gibt oder nimmt ist. bleibt: Was der Spieler nicht genommen hat, steht auch nach der Stufe noch da. klang nennt einen Klang für klangAn(), ohne fassung wechselt sie zufällig. Beide kennen:
 //  wenn (sonst gibt es das Ziel nicht), frei (hilft, ist aber nicht nötig), setzt [Schalter], gibt/nimmt {Gegenstand: Anzahl}, laeutet (Schläge der Kirchenglocke), nach (springt sofort weiter).
 // rede: Schlüssel aus REDE oder {wenn, zeile}. wahl: [{text, rede, setzt, gibt, nimmt, nach}]. fund: Text, der nach der Aktion erscheint.
 // nach:'fertig' beendet den Auftrag.
@@ -197,8 +197,8 @@ const NEBEN={
   suche:{aufgabe:'Finde auf der Burg zwei gesunde Balken',hinweis:'Klopf an das alte Holz und hör hin',brauche:2,nach:'zeichen',ziele:[
    {person:3,rede:['burg-elsbeth'],frei:true},
    {ort:'Auf der Burg',aktion:'An den Balken klopfen',handlung:'klopfen',x:21,z:30,hoehe:1.1,ding:'balkenMorsch',dreh:.5,klang:'Balken',fassung:2,fund:'Dumpf. Da sitzt der Wurm drin.',frei:true},
-   {ort:'Auf der Burg',aktion:'An den Balken klopfen',handlung:'klopfen',x:24.5,z:29.5,hoehe:1.1,klang:'Balken',fund:'Hell und klar. Der ist gesund.'},
-   {ort:'Auf der Burg',aktion:'An den Balken klopfen',handlung:'klopfen',x:23,z:26.5,hoehe:1.1,klang:'Balken',fund:'Hell! Unter dem Moos ist ein Beil mit drei Kerben eingeschnitten.'}]},
+   {ort:'Auf der Burg',aktion:'An den Balken klopfen',handlung:'klopfen',x:24.5,z:29.5,hoehe:1.1,klang:'Balken',fassung:0,fund:'Hell und klar. Der ist gesund.'},
+   {ort:'Auf der Burg',aktion:'An den Balken klopfen',handlung:'klopfen',x:23,z:26.5,hoehe:1.1,klang:'Balken',fassung:1,fund:'Hell! Unter dem Moos ist ein Beil mit drei Kerben eingeschnitten.'}]},
   zeichen:{aufgabe:'Erzähl Veit Zimmermann von dem Zeichen',hinweis:'Zwei Balken klingen gesund',nach:'holen',ziele:[{person:4,rede:['burg-zeichen','burg-zeichen-2']}]},
   holen:{aufgabe:'Hol einen Balken von der Burg',hinweis:'Den glatten oder den mit dem Zeichen',brauche:1,nach:'ablegen',ziele:[
    {ort:'Auf der Burg',aktion:'Glatten Balken nehmen',handlung:'aufnehmen',x:24.5,z:29.5,dreh:-.35,hoehe:1.1,ding:'balkenGlatt',danach:'weg',bleibt:true,gibt:{balken:1}},

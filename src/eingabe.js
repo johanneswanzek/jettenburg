@@ -5,7 +5,7 @@ import {film,journal,still} from './regie.js';
 import {$,clamp,mobile} from './welt.js';
 import {aufstehen,cleanView,direct,keys,near,openDialog,pad,pause,playing,sitz,t,turn,use} from './spiel.js';
 import {stickGang,stickKurve,stickLauf} from './gang.js';
-import {klinge} from './handlung.js';
+import {klangAn} from './klang.js';
 import {oeffneTasche} from './inventar.js';
 import {redeVor,waehleTaste} from './reihenspiel.js';
 const kameraRuhig=()=>still.matches||$('bewegung').value==='aus';
@@ -67,7 +67,7 @@ function pruefeVorgemerkt(){
  if(vorgemerkt===null)return;
  if(direct||film){vorgemerkt=null;return}
  if(near)druecke();
- else if(t>=vorgemerkt){vorgemerkt=null;belebeKnopf('nichts',$('reticle'));klinge('Nein')}
+ else if(t>=vorgemerkt){vorgemerkt=null;belebeKnopf('nichts',$('reticle'));klangAn('Nein')}
 }
 // Startet eine kurze CSS-Bewegung neu, auch wenn die letzte noch läuft. Danach geht die Klasse wieder weg: Sonst liefe die Bewegung bei jedem Einblenden.
 const knopfuhr={};

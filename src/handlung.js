@@ -1,20 +1,21 @@
 'use strict';
 // Was die eigenen Hände kurz tun (Bewegungen: handpose.js): Dinge in der Hand, Spritzer und Krümel, dazu Anklopfen und Steinwurf. Wichtige Namen: handle, reiheHandlung, bewegeHandlung, brichHandlungAb, streue, klopfAngebot, wurfAngebot.
 import './auftrag.js';
-import {$,C,H,T,V,cam,clamp,cos,dist,pi,scene,sin,tau,tex,up,wood} from './welt.js';
+import {C,H,T,V,cam,clamp,cos,dist,pi,scene,sin,tau,tex,up,wood} from './welt.js';
 import {assets,koerper} from './details.js';
 import {leafShape} from './auftrag.js';
 import {handstueck} from './tagwerk.js';
 import {hide,wool,woolN} from './leben.js';
 import {gewicht} from './reihenspiel.js';
 import {kiesel,waterAt} from './alltag.js';
-import {cleanView,direct,effect,hint,player,playing,sitz,stosseKopf} from './spiel.js';
+import {cleanView,direct,hint,player,playing,sitz,stosseKopf} from './spiel.js';
 import {AUSRUESTUNG,ausruestungsNetz,baueHand} from './ausruestung.js';
 import {HANDLUNGEN,handpose} from './handpose.js';
 import {film,still} from './regie.js';
 import {vibriere} from './eingabe.js';
 import {DINGE} from './gegenstaende.js';
 import {tasche} from './inventar.js';
+import {klangAn} from './klang.js';
 // Form eines Dings in der Hand. lage und dreh gelten im Griff: Finger nach vorn (-z), Daumen nach oben (+y), Handfläche nach links (-x).
 const DINGFORM={
  bachminze:{form:()=>{
@@ -125,13 +126,6 @@ function dingAus(name,mass){
  const g=new T.Group();for(const [form,stoff] of assets[name]){const m=new T.Mesh(form,stoff);m.scale.setScalar(mass);g.add(m)}
  return g
 }
-// Klang der Handlungen. Bis alle Klänge aus klang.js auf main liegen, springen die vorhandenen Töne ein.
-const ERSATZKLANG={Rute:['Schritt1',.0032],Aufheben:['Holz',.002],Ablegen:['Holz',.0026],Eimer:['Schritt8',.0042],Balken:['Holz',.0046],Anstoss:['Schritt4',.006],Scharren:['Schritt2',.0042],Stein:['Schritt3',.005],Steinwasser:['Schritt9',.0055],Antwort:['Holz',.0014],Ja:['Schritt0',.0012]};
-function klinge(name,ort){
- if(typeof klangAn==='function'){klangAn(name,ort);return}
- const [ton,pegel]=ERSATZKLANG[name]||[];
- if(ton)effect(ton,$('ambient').value*pegel)
-}
 // buehne: Gruppe an der Kamera mit Hand und Schuh. handlung: was gerade läuft. handlungsReihe: was nach dem Gespräch folgt.
 // Die Bühne ist um das Auge verkleinert. Im Bild ändert das nichts, aber die Hand steckt nicht in der Tür, an die sie klopft.
 const BUEHNENMASS=.33;
@@ -200,7 +194,7 @@ function streue(was,{x,y,z},mal=1){
 function trifftHand(h){
  const d=HANDLUNGEN[h.art];
  if(!h.schlag++)h.beiKontakt?.();
- if(h.klang)klinge(h.klang,h.ort?{x:h.ort.x,z:h.ort.z,fassung:h.ort.fassung}:undefined);
+ if(h.klang)klangAn(h.klang,h.ort?{x:h.ort.x,z:h.ort.z,fassung:h.ort.fassung}:undefined);
  if(d.ruck)vibriere(d.ruck);
  stosseKopf(...d.kopf);
  if(d.streut&&!still.matches){
@@ -250,12 +244,12 @@ function bewegeHandlung(dt){
  b.gruppe.visible=handlungLaeuft();
  if(tuerantwort&&(tuerantwort.rest-=dt)<=0){
   const {tuer,text}=tuerantwort;tuerantwort=null;
-  klinge('Antwort',{x:tuer.x,z:tuer.z});hint(text,3)
+  klangAn('Antwort',{x:tuer.x,z:tuer.z});hint(text,3)
  }
  if(steinflug){
   const f=steinflug,q=f.zeit+=dt/f.dauer;
   b.stein.visible=q<1;b.stein.position.lerpVectors(f.von,f.nach,Math.min(q,1));b.stein.position.y+=f.bogen*4*q*(1-q);b.stein.rotation.set(q*9,q*5,0);
-  if(q>=1){steinflug=null;streue('tropfen',f.nach,1.6);b.ringzeit=0;for(const r of b.ringe)r.position.copy(f.nach);klinge('Steinwasser',{x:f.nach.x,z:f.nach.z})}
+  if(q>=1){steinflug=null;streue('tropfen',f.nach,1.6);b.ringzeit=0;for(const r of b.ringe)r.position.copy(f.nach);klangAn('Steinwasser',{x:f.nach.x,z:f.nach.z})}
  }
  b.ringzeit+=dt;
  b.ringe.forEach((r,i)=>{const q=(b.ringzeit-i*.22)/1.5;r.visible=q>0&&q<1;r.scale.setScalar(.06+.62*q);r.material.opacity=.5*(1-q)**1.5});
@@ -310,4 +304,4 @@ function wurfAngebot(){
  }
  return null
 }
-export {baueHandlungen,bewegeHandlung,brichHandlungAb,buehne,handle,handlung,handlungLaeuft,handlungsReihe,klinge,klopfAngebot,reiheHandlung,tueren,waermeHandlungenVor,wurfAngebot};
+export {baueHandlungen,bewegeHandlung,brichHandlungAb,buehne,handle,handlung,handlungLaeuft,handlungsReihe,klopfAngebot,reiheHandlung,tueren,waermeHandlungenVor,wurfAngebot};

@@ -14,6 +14,7 @@ import {chapter,finale,questGoal,questSite,zeigeRolle} from './auftrag.js';
 import {obj} from './details.js';
 import {stufeErfuellt} from './inventar.js';
 import {handle} from './handlung.js';
+import {klangAn} from './klang.js';
 import {trifftRechteck} from './kollision.js';
 const REIHEN_AB=3;
 let reihenlauf=neuerLauf();
@@ -104,6 +105,7 @@ function schliesseAb(id,k,antwort=null){
  const {laeutet}=NEBEN[id].stufen[stufeVon(reihenlauf,id)??'angebot'].ziele[k],verfolgt=reihenlauf.verfolgt===id,{angenommen,stufe,fertig,gibt,nimmt}=erledige(reihenlauf,id,k,antwort),{titel,lohn,stufen}=NEBEN[id];
  stufeErfuellt({gibt,nimmt});
  stelleReihenOrte();if(laeutet)laeute(laeutet);
+ if(!laeutet&&(fertig||angenommen))klangAn(fertig?'Abschluss':'Auftrag'); // Die Glocke steht für sich.
  if(fertig){
   if(verfolgt)reihenlauf.verfolgt=laufende(reihenlauf)[0]??null;
   folgeWeiter();

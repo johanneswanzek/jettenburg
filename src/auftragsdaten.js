@@ -3,6 +3,7 @@
 // Die Aufträge als Daten. Der Index in STUFEN ist der Wert von stage. Kein DOM und keine anderen Globalen: läuft auch in Node.
 // Stationen: ort heißt die Station im Wegweiser, hoehe ist die Höhe der Markierung über dem Boden, orte sind [x,z].
 // danach sagt, was mit dem gegenstand an einer erledigten Station geschieht: 'weg' (geerntet) oder 'da' (abgestellt).
+// klang heißt der Klang aus KLAENGE (klangplan.js), der beim Erledigen einer Station zu hören ist.
 // hinweis steht an der Stufe, die beginnt. glocke: Zahl der Schläge, wenn ein Gespräch zu dieser Stufe führt.
 // handlung ist die Bewegung der Hand aus HANDLUNGEN in handpose.js, ohne Angabe 'aufnehmen'.
 // nimmt und gibt je {Gegenstand: Anzahl} aus gegenstaende.js. Beides geschieht, wenn die Stufe abgeschlossen ist. jeStation: Das gibt es stattdessen an jeder Station einzeln.
@@ -16,7 +17,7 @@ const AUFTRAEGE=[
  {titel:'Minze am Hollbach',lohn:'Drei Zweige Bachminze',stufen:[
   {aufgabe:'Frag Elsbeth nach der Minze',art:'gespraech',person:3,zeile:6},
   {aufgabe:'Pflücke drei Zweige am Hollbach',art:'stationen',jeStation:{bachminze:1},hinweis:'Karte · Hollbach',
-   ort:'Hollbach',aktion:'Minze pflücken',handlung:'pfluecken',hoehe:.98,gegenstand:'minze',danach:'weg',orte:[[-119,96.2],[-112,94.6],[-105,98.5]]}
+   ort:'Hollbach',aktion:'Minze pflücken',handlung:'pfluecken',klang:'Rute',hoehe:.98,gegenstand:'minze',danach:'weg',orte:[[-119,96.2],[-112,94.6],[-105,98.5]]}
  ]},
  {titel:'Der lose Keil',lohn:'Ein Stück blaues Leinen',stufen:[
   {aufgabe:'Frag Lene, was am Webstuhl klappert',art:'gespraech',person:5,zeile:28},
@@ -25,9 +26,9 @@ const AUFTRAEGE=[
  ]},
  {titel:'Durst im Ochsen',lohn:'Ein Platz am Wirtstisch',stufen:[
   {aufgabe:'Fülle den Krug am Brunnen in der Brunnenstraße',art:'stationen',nimmt:{bachminze:3},gibt:{minzkrug:1},
-   ort:'Brunnenstraße',aktion:'Krug füllen',handlung:'schoepfen',hoehe:1.96,orte:[[56.58,31.14]]},
+   ort:'Brunnenstraße',aktion:'Krug füllen',handlung:'schoepfen',klang:'Eimer',hoehe:1.96,orte:[[56.58,31.14]]},
   {aufgabe:'Schenke an drei Tischen beim Ochsen Minzwasser aus',art:'stationen',folge:'wirtstisch',nimmt:{minzkrug:1},hinweis:'Gefüllt · Ein Krug mit frischer Minze',
-   ort:'Zum Ochsen',aktion:'Minzwasser ausschenken',handlung:'ausschenken',hoehe:1.63,gegenstand:'becher',danach:'da',orte:[[146.09,53.01],[151.64,49.12],[141.95,54.32]]}
+   ort:'Zum Ochsen',aktion:'Minzwasser ausschenken',handlung:'ausschenken',klang:'Ablegen',hoehe:1.63,gegenstand:'becher',danach:'da',orte:[[146.09,53.01],[151.64,49.12],[141.95,54.32]]}
  ]}
 ];
 // Was Agnes und Konrad sagen, wenn sie gerade nicht dran sind. Der erste passende Eintrag gilt.

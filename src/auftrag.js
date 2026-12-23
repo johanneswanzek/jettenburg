@@ -10,6 +10,7 @@ import {amZiel,bus,cleanView,context,direct,hint,openDialog,player,playing,setze
 import {angebotOrte,folgeWeiter} from './reihenspiel.js';
 import {stationErfuellt,stufeErfuellt} from './inventar.js';
 import {handle} from './handlung.js';
+import {klangAn} from './klang.js';
 function questNotice(stage){
  if(!D.tasks[stage])return;
  const previous=stage===finale||chapter(stage)[0]===stage&&stage>0?chapter(stage-1):null;
@@ -205,17 +206,22 @@ function questObjects(){
  }
  return nearby
 }
+// Die Laute sagt, dass mit der eben erledigten Stufe ein Auftrag angenommen oder erfüllt ist.
+function klangzeichen(erledigt){
+ const k=chapter(erledigt);
+ if(stage===finale||chapter(stage)!==k)klangAn('Abschluss');else if(k[0]===erledigt&&STUFEN[erledigt].art==='gespraech')klangAn('Auftrag')
+}
 function interactSite(site){
  if(site.done||!errands[stage]?.includes(site))return;
  site.done=true;
- const stufe=stage,{handlung:art='aufnehmen',jeStation,gibt,nimmt}=STUFEN[stufe];
+ const stufe=stage,{handlung:art='aufnehmen',jeStation,gibt,nimmt,klang}=STUFEN[stufe];
  stationErfuellt(STUFEN[stufe]);
  // Der Stand gilt sofort. Zu sehen ist die Änderung, wenn die Hand ankommt.
- handle(art,{ding:Object.keys(jeStation||gibt||nimmt||{})[0],ort:site.root.position,beiKontakt:()=>zeigeStation(site,stufe)});
+ handle(art,{ding:Object.keys(jeStation||gibt||nimmt||{})[0],ort:site.root.position,klang,beiKontakt:()=>zeigeStation(site,stufe)});
  $('questScroll')?.remove();
  if(errands[stage].every(o=>o.done)){
-  stufeErfuellt(STUFEN[stage]);setzeSpiel.stage(stage+1);folgeWeiter();setzeRegie.displayStage(stage);setzeRegie.questAt(t+.15);setzeSpiel.tipEnd(0)
+  stufeErfuellt(STUFEN[stage]);setzeSpiel.stage(stage+1);folgeWeiter();setzeRegie.displayStage(stage);klangzeichen(stage-1);setzeRegie.questAt(t+.15);setzeSpiel.tipEnd(0)
  }else hint(questGoal(stage),2);
  sichern()
 }
-export {chapter,chapters,errands,finale,interactSite,leafShape,miniKarte,questGoal,questNotice,questObjects,questPeople,questSite,zeigeRolle,zeigeStation};
+export {chapter,chapters,errands,finale,interactSite,klangzeichen,leafShape,miniKarte,questGoal,questNotice,questObjects,questPeople,questSite,zeigeRolle,zeigeStation};

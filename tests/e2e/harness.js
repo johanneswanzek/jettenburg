@@ -100,7 +100,7 @@ async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = fals
           page.evaluate(() => new Promise(fertig => { maleWieder(); dispatchEvent(new Event('resize')); requestAnimationFrame(() => requestAnimationFrame(fertig)); })).catch(() => {}),
           new Promise(fertig => setTimeout(fertig, 30000).unref())
         ]);
-        // Ohne eigene Grenze wartet es so lange wie der Test sonst, in voller Fassung bis zu dessen Zeitlimit.
+        // Eigene Grenze: Mit dem längeren `zeitlimit` einer Datei hinge sonst jedes Schließen minutenlang.
         await page.screenshot({ path: ordner + '/' + Date.now() + '.png', timeout: 30000 });
       } catch { /* Bild ist nur Beigabe */ }
       try { await browser.close(); } finally { await web.stop(); }
@@ -124,7 +124,7 @@ async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = fals
       aufgabe: document.getElementById('goal').textContent,
       spieler: (z => ({ x: z.x, z: z.z, yaw: z.yaw, pitch: z.pitch }))(jettenburg.zustand()),
       stumm: jettenburg.zustand().silent,
-      regler: Object.fromEntries(['music', 'voice', 'ambient', 'score', 'quality'].map(id => [id, document.getElementById(id).value]))
+      regler: Object.fromEntries(['music', 'voice', 'ambient', 'stueck', 'quality'].map(id => [id, document.getElementById(id).value]))
     })),
     // Der Eintrag im Speicher des Browsers, so wie ihn das Spiel abgelegt hat. Ohne Eintrag null.
     gespeichert: () => page.evaluate(() => JSON.parse(localStorage.getItem(jettenburg.standSchluessel()))),
