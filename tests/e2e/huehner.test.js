@@ -58,6 +58,13 @@ test('jedes Huhn flieht flatternd vor dem Spieler und kehrt danach zurück', asy
   }
 });
 
+test('ein aufgeschrecktes Huhn gackert', async () => {
+  const geladen = spiel.page.waitForResponse(r => /K_Huhn[23]\.mp3$/.test(r.url()) && r.ok(), { timeout: 60000 });
+  await spiel.page.evaluate(() => { const o = jettenburg.huehner()[0]; jettenburg.versetze({ x: o.x + .5, z: o.z }); });
+  await geladen;
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});
+
 test('an einer Hauswand entkommt ein Huhn, statt hin und her zu zittern', async () => {
   // Plätze an Hauswänden, an denen die Flucht früher hängen blieb. Das Huhn steht dort, der Spieler einen Meter daneben auf der Seite des Hofs.
   const faelle = await spiel.page.evaluate(() => [[-43.24, .16], [-42.97, .33], [-12.67, -6.52], [-12.73, -6.64], [-12.76, -7.12]].map(([x, z]) => {

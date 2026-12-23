@@ -76,6 +76,7 @@ const KLAENGE={
  Amboss:{fassungen:3,pegel:.7},Fass:{fassungen:4,pegel:.55},Saege:{fassungen:3,pegel:.7},Holzhacken:{fassungen:3,pegel:.8},Besen:{fassungen:3,pegel:.8},
  Kuckuck:{fassungen:2,pegel:.7,rein:true},Eule:{fassungen:2,pegel:.7,rein:true},Specht:{fassungen:2,pegel:.7},Frosch:{fassungen:3,pegel:.7},
  Wankheim:{fassungen:1,pegel:.8,rein:true},Kuhglocke:{fassungen:3,pegel:.6,rein:true},Lammglocke:{fassungen:2,pegel:.7},
+ Schaf:{fassungen:2,pegel:.6},Lamm:{fassungen:2,pegel:.8},Huhn:{fassungen:4,pegel:.7}, // Huhn 0 und 1 gackern ruhig, 2 und 3 aufgeschreckt
  Eimer:{fassungen:2,pegel:.8},Aufheben:{fassungen:3,pegel:.9},Ablegen:{fassungen:3,pegel:.8},Blatt:{fassungen:3,pegel:.9,vorab:true},Karte:{fassungen:2,pegel:.9,vorab:true},
  Antwort:{fassungen:2,pegel:.9},Rute:{fassungen:3,pegel:.9},Stein:{fassungen:2,pegel:.9},Steinwasser:{fassungen:1,pegel:.9},Schnalle:{fassungen:2,pegel:.8},
  Kerze:{fassungen:1,pegel:.9},Balken:{fassungen:3,pegel:.9},Graben:{fassungen:3,pegel:.9},Muenzen:{fassungen:2,pegel:.8},
@@ -102,6 +103,7 @@ const KLANGQUELLEN=[
  {klang:'Kuckuck',ueberall:45,laut:.55,pause:[35,90],zeiten:HELL,feld:55},
  {klang:'Specht',ueberall:40,laut:.5,pause:[28,80],zeiten:HELL,feld:55},
  {klang:'Kuhglocke',ueberall:50,laut:.45,pause:[9,30],zeiten:['morgen','nachmittag','abend'],feld:60},
+ {klang:'Schaf',ueberall:55,laut:.4,pause:[22,70],zeiten:['morgen','nachmittag','abend'],feld:60},
  {klang:'Eule',ueberall:45,laut:.6,pause:[25,70],zeiten:['nacht']},
  {klang:'Frosch',ueberall:8,laut:.7,pause:[3,9],zeiten:DUNKEL,bach:14}
 ];
@@ -117,4 +119,6 @@ function quellenPegel(q,x,z,bach,zeit){
 // Klang eines Schritts: Stein auf den gepflasterten Plätzen, Erde auf den Wegen, sonst Gras.
 const PFLASTER=[[-41,-21,8.6],[-11,-3,8],[-20,26,10]];
 const untergrund=(x,z,weg)=>PFLASTER.some(([a,b,r])=>Math.hypot(x-a,z-b)<r)?'stein':weg?'erde':'gras';
-export {KLAENGE,KLANGQUELLEN,MUSIK,MUSIKORTE,MUSIKPLAN,MUSIKZEITEN,fuehreMusik,musikZuEnde,musikliste,musikort,musikpegel,neueMusik,quellenPegel,untergrund};
+// Rufe im Vorbeigehen, Dateien ruf0 bis ruf9: 0 bis 3 die Kinder, danach die Passanten.
+const RUFE=["Obacht, gleich kommt der Ball!","Spielst du mit uns?","Psst, verrat mich nicht!","So schnell fängst du mich nie!","Grüß dich! Bist du auch auf dem Weg zum Markt?","Grüß Gott! Na, was treibt dich auf die Härten?","Hörst du's? Die Schwalben sind wieder da.","Guten Tag! Heut gibt's frisches Brot bei der Agnes.","Schönen guten Morgen! Hast du schon vom Most probiert?","Gott zum Gruße. Komm gut heim, gell?"];
+export {KLAENGE,KLANGQUELLEN,MUSIK,MUSIKORTE,MUSIKPLAN,MUSIKZEITEN,RUFE,fuehreMusik,musikZuEnde,musikliste,musikort,musikpegel,neueMusik,quellenPegel,untergrund};

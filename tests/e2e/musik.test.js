@@ -143,9 +143,38 @@ test('die Laute meldet Annahme und Abschluss eines Auftrags', async () => {
     // Die Questreihen läuten genauso: Jakobs Reifen vom Angebot bis zum Lohn.
     await spiel.fuehreGespraech(1);
     assert.deepEqual(await mal(), { Auftrag: 4, Abschluss: 3 }, 'Jakobs Auftrag angenommen');
+    // Jede Weide knackt mit ihrem Klang.
+    const ruten = await spiel.page.evaluateHandle(async () => {
+      // Dieselbe Aufnahme noch einmal entpackt: Länge und ein Messwert verraten, welche der gestarteten eine Rute war.
+      const mal = new OfflineAudioContext(1, 1, window.gespielt[0].sampleRate), marke = b => b.length + ' ' + b.getChannelData(0)[b.length >> 2];
+      const soll = await Promise.all([0, 1, 2].map(async i => marke(await mal.decodeAudioData(await (await fetch('assets/audio/K_Rute' + i + '.mp3')).arrayBuffer()))));
+      window.gespielt.length = 0;
+      return () => window.gespielt.filter(b => soll.includes(marke(b))).length;
+    });
     for (const k of [1, 2, 3]) await spiel.tueAmOrt('reifen', k);
+    await spiel.page.waitForFunction(zaehle => zaehle() === 3, ruten);
     await spiel.fuehreGespraech(1);
-    assert.deepEqual(await mal(), { Auftrag: 4, Abschluss: 4 }, 'Jakobs Auftrag erfüllt');
+    assert.deepEqual(await mal(), { Auftrag: 0, Abschluss: 1 }, 'Jakobs Auftrag erfüllt');
+    // Solange eine Antwort zur Wahl steht, wechselt die Musik nicht, auch wenn gerade niemand spricht.
+    for (const person of [0, 2, 6]) await spiel.fuehreGespraech(person);
+    await verweile(spiel, { x: -14, z: 9 }, 60, .5);
+    await warteAufStueck(spiel, 'Haerten');
+    await spiel.beginneGespraech(7);
+    await spiel.page.evaluate(() => { for (let k = 0; k < 20 && !jettenburg.antworten(); k++) jettenburg.blaettere(); });
+    assert.ok(await spiel.page.evaluate(() => jettenburg.antworten()), 'Veltin wartet auf eine Antwort');
+    const offen = await verweile(spiel, { x: -36, z: -14 }, 60, .5);
+    assert.ok(offen.every(m => m.stueck === 'Haerten'), 'kein Wechsel bei offener Antwort');
+    await spiel.page.evaluate(() => { while (jettenburg.zustand().direct) if (jettenburg.antworten()) jettenburg.waehle(0); else jettenburg.blaettere(); });
+    const danach = await verweile(spiel, { x: -36, z: -14 }, 30, .5);
+    assert.equal(danach.at(-1).stueck, 'Laute', 'nach dem Gespräch folgt die Musik dem Ort');
+    // Der reparierte Riemen: Hier läutet die Glocke, die Laute schweigt.
+    await spiel.fuehreGespraech(2);
+    await spiel.tueAmOrt('riemen', 2);
+    for (const person of [1, 5, 4]) await spiel.fuehreGespraech(person);
+    const davor = await mal();
+    await spiel.fuehreGespraech(2);
+    assert.ok(await spiel.page.evaluate(() => jettenburg.reihen().angebote.includes('burg')), 'der Riemen hält');
+    assert.deepEqual(await mal(), davor, 'keine Laute neben der Glocke');
     assert.deepEqual(spiel.protokoll.fehler, []);
   } finally { await spiel.schliessen(); }
 });

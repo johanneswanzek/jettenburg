@@ -16,6 +16,7 @@ import {film} from './regie.js';
 import {activeLine,anglePan,bus,context,direct,effect,gruesse,jaw,player,playing,ruf,silent,t,tipEnd,vel} from './spiel.js';
 import {GAESTE} from './reihen.js';
 import {gegenueber} from './reihenspiel.js';
+import {klangAn,klangzufall} from './klang.js';
 const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,kinderInfo,ballAngebot,ballspielAus}=(()=>{
  const names=['Ursula Schmid','Jörg Karrer','Greta Haug','Lienhart Renz','Anna Sauter','Michel Beck','Barbara Küfer','Hans Binder','Ottilie Reiff','Ulrich Schütz','Margreth Kurz','Balthasar Maier','Katharina Bühler','Klaus Gerber','Verena Braun','Endres Dietrich','Dorothea Schlayer','Martin Weiß','Agatha Lutz','Dietrich Schmid','Klara Bader','Heinz Seiler','Ursula Bühler','Hans Vischer','Elsa Kraus','Wendel Braun','Regina Wolf','Caspar Koch','Lisbeth Lutz','Peter Haug','Gertrud Roth','Heinrich Wagner','Walpurga Ott','Matthias Kern'];
  const folk=[],palette=[0x693936,0x405450,0x865126,0x414868,0x657040,0x653f2d,0x315965];
@@ -321,7 +322,12 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
  }
  function huhn(o,t,dt){
   let stride=0;
-  if(o.flucht<=0&&closeTo(o,player)<SCHEU){o.flucht=1.2;o.weg=null}
+  if(o.flucht<=0&&closeTo(o,player)<SCHEU){
+   o.flucht=1.2;o.weg=null;
+   if(t>=(o.schreck||0)){o.schreck=t+4;klangAn('Huhn',{x:o.x,z:o.z,fassung:klangzufall()<.5?2:3})}
+  }
+  o.gackern??=t+klangzufall()*14;
+  if(t>=o.gackern){o.gackern=t+7+klangzufall()*14;if(!(o.flucht>0))klangAn('Huhn',{x:o.x,z:o.z,staerke:.5,fassung:klangzufall()<.5?0:1})}
   if(o.flucht>0){
    const s=3*o.speed*dt;
    // Die einmal gewählte Richtung bleibt, bis sie versperrt ist. Sonst zittert das Huhn an einer Wand hin und her.

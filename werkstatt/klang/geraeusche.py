@@ -342,6 +342,43 @@ def lammglocke(r, i, q):
     return draussen(y, r, .15)
 
 
+# --- Tiere, aus freien Aufnahmen in aufnahmen/ -------------------------------------------------------------------------
+
+AUFNAHMEN = Path(__file__).resolve().parent / 'aufnahmen'
+
+
+def schneller(y, faktor):
+    return np.interp(np.arange(0, len(y) - 1, faktor), np.arange(len(y)), y)
+
+
+@klang('Schaf', 2, ziel=-25)
+def schaf(r, i, q):
+    y = lies(AUFNAHMEN / ('schaf0.ogg', 'schaf1.flac')[i])
+    return draussen(band(y / np.abs(y).max(), 200, 4500), r, .5, 1.2)
+
+
+@klang('Lamm', 2, ziel=-24)
+def lamm(r, i, q):
+    """Dieselben Tiere kleiner: höher und kürzer."""
+    y = schneller(lies(AUFNAHMEN / ('schaf0.ogg', 'schaf1.flac')[i]), (1.32, 1.45)[i])
+    return draussen(band(y / np.abs(y).max(), 350, 7000), r, .12)
+
+
+@klang('Huhn', 4, ziel=-26)
+def huhn(r, i, q):
+    """0 und 1: ruhiges Gackern beim Picken. 2 und 3: aufgeschreckt."""
+    y = lies(AUFNAHMEN / 'huehner.ogg')
+    a, b = ((.02, .95), (1.2, 3.3), (5.6, 6.85), (8.5, 10.2))[i]
+    y = band(y, 350, 5200)
+    # Zwischen den Rufen rauscht die alte Aufnahme. Leises wird noch leiser.
+    n = int(.012 * RATE)
+    h = np.sqrt(np.convolve(y ** 2, np.ones(n) / n, 'same'))
+    y = y * np.clip(h / np.percentile(h, 80), 0, 1) ** 1.2
+    y = y[int(a * RATE):int(b * RATE)]
+    y[:300] *= np.linspace(0, 1, 300)
+    return draussen(y / np.abs(y).max(), r, .12)
+
+
 # --- Handlungen -------------------------------------------------------------------------------------------------------
 
 def rascheln(r, sek, unten, oben, koerner):

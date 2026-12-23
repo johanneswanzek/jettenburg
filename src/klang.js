@@ -82,4 +82,4 @@ function schleife(q,k,pegel){
 // Stand für Tests und Messung: laufendes Stück, Anteile, Ort und kreisende Quellen.
 const musikAusblick=()=>({stueck:musik.stueck,ort:musik.ort,anteile:{...musik.anteile},schleifen:Object.keys(schleifen),
  spuren:MUSIKSPUREN.map(n=>({stueck:tracks[n].dataset.stueck||'',pegel:faders[n]?.gain.goal??0,laeuft:!tracks[n].paused}))});
-export {MUSIKSPUREN,dorfklang,klangAn,klangVorab,musikAusblick,musikTakt,tracks};
+export {MUSIKSPUREN,dorfklang,klangAn,klangVorab,klangzufall,musikAusblick,musikTakt,tracks};

@@ -25,7 +25,7 @@ import {brichRedeAb,gegenueber,haendlerstand,pruefeSperren,redeVor,redeWeiter,re
 import {NEBEN} from './reihen.js';
 import {aufgabeVon,laufende,liesLauf} from './reihenlauf.js';
 import {MUSIKSPUREN,dorfklang,klangAn,klangVorab,musikTakt,tracks} from './klang.js';
-import {KLAENGE,untergrund} from './klangplan.js';
+import {KLAENGE,RUFE,untergrund} from './klangplan.js';
 import {zeigeMessung} from './messung.js';
 const anfang={x:-36,z:-14,yaw:-.88,pitch:0},player={...anfang},keys={},vel=new T.Vector2(),pad=new T.Vector2();
 let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,glockeNeu=false,nextTalk=0,tipEnd=0,silent=false;
@@ -50,7 +50,6 @@ function smooth(p,v,s=.055){
  if(!p||Math.abs((p.goal??-1)-v)<.001)return;
  p.goal=v;p.setTargetAtTime(v,context.currentTime,s)
 }
-const rufe=["Obacht, gleich kommt der Ball!","Spielst du mit uns?","Psst, verrat mich nicht!","So schnell fängst du mich nie!","Grüß dich! Bist du auch auf dem Weg zum Markt?","Grüß Gott! Na, was treibt dich auf die Härten?","Hörst du's? Die Schwalben sind wieder da.","Guten Tag! Heut gibt's frisches Brot bei der Agnes.","Schönen guten Morgen! Hast du schon vom Most probiert?","Gott zum Gruße. Komm gut heim, gell?"];
 let ruf=null;
 const stimmprobe=new Float32Array(512);
 function stopRuf(){
@@ -69,7 +68,7 @@ async function gruesse(o){
  const buf=await samples['ruf'+id];
  if(ruf!==v)return;
  if(activeLine>=0||!playing||dist(o.x-player.x,o.z-player.z)>4){ruf=null;return}
- v.subtitle=o.name+' · „'+rufe[id]+'“';hint(v.subtitle,(buf?.duration||2.6)+.28);
+ v.subtitle=o.name+' · „'+RUFE[id]+'“';hint(v.subtitle,(buf?.duration||2.6)+.28);
  o.wieder=t+42;
  if(!buf){ruf=null;return}
  v.node=context.createBufferSource();v.node.buffer=buf;
@@ -151,7 +150,7 @@ function unlock(){
    if(context.createStereoPanner&&n==='Wasser'){let p=scenes[n]=context.createStereoPanner();f.connect(p);p.connect(bus)}else f.connect(bus)
   }
   meter=context.createAnalyser();meter.fftSize=512;
-  for(let n of [...Array.from({length:12},(_,i)=>'Schritt'+i),'Glocke','Holz',...rufe.map((_,i)=>'ruf'+i),...klangVorab()])hole(n);
+  for(let n of [...Array.from({length:12},(_,i)=>'Schritt'+i),'Glocke','Holz',...RUFE.map((_,i)=>'ruf'+i),...klangVorab()])hole(n);
   ladeAuftragsstimme()
  }
  context.resume().catch(()=>{});volume();

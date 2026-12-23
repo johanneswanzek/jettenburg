@@ -12,6 +12,7 @@ python3 werkstatt/klang/geraeusche.py --quelle ../vsco-2-ce --klang K_Eimer0 --z
 | Datei | Inhalt |
 |---|---|
 | `geraeusche.py` | Orts- und Handlungsklänge aus Rauschen, Stößen und schwingenden Körpern |
+| `aufnahmen/` | Freie Aufnahmen von Schaf und Hühnern, Herkunft in `Quellen.txt` |
 | `instrumente.py` | Sampler mit gemessener Tonhöhe, gerechnete Laute, Hall, Lautheit nach EBU R128. Auch für Musik gedacht |
 
 **Neuer Klang:** Funktion mit `@klang` in `geraeusche.py`, Eintrag in `KLAENGE` und `Quellen.txt`, dann `klangAn('Name', {x, z})` im Spiel. **Neues Musikstück:** Datei in `assets/audio`, Eintrag in `MUSIK` und `MUSIKPLAN` (`src/klangplan.js`) und in `Quellen.txt`. `tests/static/klang.test.js` meldet, was fehlt.

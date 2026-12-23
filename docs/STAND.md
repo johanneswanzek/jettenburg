@@ -9,7 +9,7 @@ Wo steht das Spiel in den acht Bereichen aus [AAA.md](AAA.md)? Wer eine Stufe he
 | Spielgefühl | 1 | Schätzung vom 23.12.2026 | Bewegung und Rückmeldung je Handlung (#361) |
 | Atmosphäre | 1 | Schätzung vom 23.12.2026 | Abstimmung je Schauplatz, dritte Tageszeit (#362) |
 | Musik | 1 | Zwei Stücke, wechseln weich nach dem Ort (`tests/e2e/musik.test.js`). 39 Klangarten für Orte und Handlungen | Eigenes Thema, sechs Stücke nach Ort und Tageszeit (#359) |
-| Vertonung | 1 | 122 Zeilen von neun Personen, alle vertont | Kette für neue Zeilen, feste Besetzung (#360) |
+| Vertonung | 2 | 132 Aufnahmen, jede Zeile vertont, neun Rollen mit eigener Stimme, höchstens 2 LU auseinander (`tests/static/stimmen.test.js`) | Regieworte je Szene, Ausrufe und Reaktionen (#360) |
 | Questdichte | 1 | Zehn Aufträge von mehr als fünf Auftraggebern, gezählt in `tests/static/reihen.test.js` | Fünf weitere, acht Auftraggeber (#349) |
 | Lebendigkeit | 1 | Schätzung vom 23.12.2026 | Tagesabläufe, Dinge auf den Höfen (#362) |
 
