@@ -325,6 +325,8 @@ test('Einarbeitung: lauf start liefert Anleitung, Paket und Kommentare, eine Abl
   // Der Anstoß steht vor den langen Texten, der Prüfer bekommt Anleitung, Paket und PR.
   erwarte(await alsUmsetzer(agent, mitAnleitung, 'lauf-5')('lauf start'), 0, /DEIN AUFTRAG[^]*Vor dem Bauen: [^]*===== PAKET[^]*===== ENDE DER AUSGABE =====\s*$/);
   const pr = angemeldeterPr(a, 'src/z.js', { body: signiert('Closes #' + zu + ', Closes #' + zu, 'claude') });
+  // Wartet der Eigentümer auf Antwort, geht Planen vor Prüfen. Die Zeit liegt fest eine Stunde später, sonst entschiede die Millisekunde.
+  a.kommentar(nummer, konfig.eigentuemer, signiert('Kommt zuerst.', 'claude'), -1);
   const prueft = await agent('lauf start', { kopie: mitAnleitung(), lauf: 'lauf-p' });
   erwarte(prueft, 0, new RegExp('# Rolle Leitung[^]*===== PAKET #' + zu + '[^]*===== PULL REQUEST #' + pr.nummer));
   assert.equal(prueft.stdout.split('===== PAKET #').length, 2, 'jedes Paket einmal');
@@ -461,6 +463,21 @@ test('Wache: hält den Puls im Hintergrund und endet beim Warten und mit lauf en
   erwarte(await agent('lauf ende', opt), 0);
   assert.ok(await endet(zweite), 'nach lauf ende bleibt kein Prozess zurück');
   assert.equal(ansprueche(a, paket)[0].zustand, 'frei');
+}));
+
+test('Marke: Sie wird im Ganzen ersetzt, nie im Bestand überschrieben', () => mitWelt(async ({ a, kopie, agent }) => {
+  a.neuesIssue({ labels: ['bereit', 'ki:claude'], body: PAKET() });
+  const k = kopie(), opt = { kopie: k, lauf: 'lauf-u', rolle: 'umsetzung' }, alt = k.marke + '.alt';
+  erwarte(await agent('lauf start', opt), 0);
+  // Der zweite Name zeigt auf dieselbe Datei. Schriebe das Werkzeug in sie hinein, änderte sich auch dieser Inhalt.
+  fs.linkSync(k.marke, alt);
+  fs.appendFileSync(alt, ' ');
+  const vorher = fs.readFileSync(alt, 'utf8');
+  erwarte(await agent('lauf puls', opt), 0);
+  assert.equal(fs.readFileSync(alt, 'utf8'), vorher);
+  assert.notEqual(fs.readFileSync(k.marke, 'utf8'), vorher);
+  assert.equal(liesMarke(k).lauf, 'lauf-u');
+  assert.deepEqual(fs.readdirSync(path.dirname(k.marke)).filter(n => n.endsWith('.neu')), [], 'keine Nebendatei bleibt liegen');
 }));
 
 test('Wache: Ein Puls, der noch unterwegs ist, überschreibt weder „wartet“ noch „frei“', () => mitWelt(async ({ a, kopie, agent }) => {

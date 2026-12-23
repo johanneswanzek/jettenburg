@@ -356,6 +356,19 @@ test('Baumkronen: Zweige zeigen nach außen, am Ochsen stehen volle Kronen', asy
   assert.deepEqual(protokoll.fehler, []);
 });
 
+test('Wiesenblumen: drei Arten, jede mit Stiel bis zum Boden', async () => {
+  const b = await spiel.page.evaluate(() => jettenburg.wiesenblumen());
+  assert.deepEqual(b.arten.map(a => a.name), ['Hahnenfuß', 'Margerite', 'Rotklee']);
+  for (const a of b.arten) {
+    assert.ok(a.zahl > 200, a.name + ' nur ' + a.zahl + '-mal');
+    assert.ok(a.dreiecke >= 25 && a.dreiecke <= 60, a.name + ': ' + a.dreiecke + ' Dreiecke');
+    assert.equal(a.unten, 0, a.name + ': der Stiel beginnt nicht am Fuß');
+  }
+  assert.ok(b.fuss < .001, 'ein Stiel endet ' + b.fuss.toFixed(3) + ' m neben dem Boden');
+  assert.ok(b.tief >= .089 && b.hoch <= .85, 'Höhen von ' + b.tief + ' bis ' + b.hoch + ' m');
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});
+
 test('Laub: Licht und Schatten passen zur sichtbaren Karte', async () => {
   const { page, protokoll } = spiel;
   const b = await page.evaluate(() => jettenburg.baeume());
