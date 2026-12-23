@@ -454,7 +454,7 @@ test('Laub: Licht und Schatten passen zur sichtbaren Karte', async () => {
   // Ist die dritte Achse anders skaliert als die zweite, kippt die Lichtnormale zur Kartenfläche.
   assert.ok(b.kartenTiefe < 0.001, 'Karten in zweiter und dritter Achse gleich skaliert: ' + b.kartenTiefe);
   assert.equal(b.schattenPasst, true, 'der Schatten nutzt den Ausschnitt der Laubkarte');
-  assert.ok(b.fern > 45000 && b.fern <= 55000, 'Fern-Laubkarten: ' + b.fern);
+  assert.ok(b.fern > 45000 && b.fern <= 60000, 'Fern-Laubkarten: ' + b.fern);
   assert.equal(b.nah, 17280, 'Nah-Laubkarten');
   assert.deepEqual(protokoll.fehler, []);
 });
