@@ -95,7 +95,7 @@ function baueHaende(){
  // Von unten liegt die Krempe im eigenen Schatten.
  hut.material=ausruestungStoff.clone();hut.material.color.setScalar(.42);hut.frustumCulled=false;
  gruppe.add(rechts.wurzel,links.wurzel,hut);scene.add(gruppe);
- return {gruppe,rechts,links,hut,schwung:0,blick:player.yaw,gesenkt:+haendeVoll(),dunkel:+haendeVoll()}
+ return {gruppe,rechts,links,hut,schwung:0,blick:player.yaw,gesenkt:+haendeVoll(),dunkel:+(stage===1)}
 }
 // Kerzenlicht. Es kommt erst in die Szene, wenn die Stoffe dafür übersetzt sind, sonst stockt das Bild beim Anlegen.
 let kerze=null;
@@ -128,16 +128,16 @@ function zeigeAusruestung(){
  stelleKerze(wirkung(tasche).licht)
 }
 // Für das Bild der Pause: ohne Übergang dorthin, wo die Hände hingehören.
-function ruheHaende(){if(haende){haende.gesenkt=haende.dunkel=+haendeVoll();bewegeHaende(0)}}
+function ruheHaende(){if(haende){haende.gesenkt=+haendeVoll();haende.dunkel=+(stage===1);bewegeHaende(0)}}
 // Je Bild nach der Kamera: Hände folgen dem Blick, wippen im Schritt und sinken weg, wenn beide zu etwas anderem gebraucht werden.
 function bewegeHaende(dt){
  if(!haende)return;
  const h=haende,ruhig=still.matches,weit=Math.tan(cam.fov*pi/360)*cam.aspect;
  h.gruppe.visible=!film&&!cleanView;
  h.gruppe.position.copy(cam.position);h.gruppe.quaternion.copy(cam.quaternion);
- // dunkel folgt nur dem, was länger dauert: Ein Gruß löscht die Laterne nicht.
- const voll=+haendeVoll(),weg=+!!(voll||handlung);
- h.dunkel=ruhig?voll:h.dunkel+(voll-h.dunkel)*(1-Math.exp(-dt*7));
+ // Nur für den Laib geht die Laterne aus. Im Sitzen und beim Grüßen leuchtet sie weiter.
+ const dunkel=+(stage===1),weg=+!!(haendeVoll()||handlung);
+ h.dunkel=ruhig?dunkel:h.dunkel+(dunkel-h.dunkel)*(1-Math.exp(-dt*7));
  h.gesenkt=ruhig?weg:h.gesenkt+(weg-h.gesenkt)*(1-Math.exp(-dt*(handlung?16:7)));
  const gedreht=clamp((player.yaw-h.blick)/Math.max(dt,.001),-3,3);h.blick=player.yaw;
  h.schwung+=((ruhig?0:gedreht*.012)-h.schwung)*(1-Math.exp(-dt*9));
