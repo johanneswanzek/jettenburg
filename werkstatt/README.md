@@ -32,7 +32,17 @@ git rev-parse HEAD:data/dorf.js
 
 `data/werkstuecke.js`, `data/koepfe.js` und ihre Karten entstehen auf derselben Maschine wiederholbar. Bei `data/gewand.js` ist das nicht geprüft, der Stofffall kann von Lauf zu Lauf leicht abweichen. Für `data/hand.js` und die `hand_*`-Karten ist der bytegenaue Nachbau ebenfalls nicht belegt. Die Zeiten dafür stammen von einem Linux-Rechner mit vier Kernen ohne Grafikkarte. Die übrigen Dateien stimmten beim Nachbau aus den Originaleingaben bytegenau mit dem Git-Stand überein. Für die externe Werkstatt gelten die Pfade in den beiden Bauanleitungen. Die großen GLBs, glTF-Pakete und das MakeHuman-Archiv bleiben außerhalb des Repos. Spätere Änderungen an den Downloadquellen können zu Abweichungen führen. Für das Grundmodell lässt sich `quellen/form.obj` auch als `QUELLE/form.obj` verwenden.
 
-Zwei Skripte rechnen Texturen und brauchen nur `numpy` und `Pillow`: `python werkstatt/texturen/dachziegel.py ZIEL` erzeugt die Biberschwänze (`ziegel*.webp`) ohne Eingaben, `python werkstatt/texturen/pflaster.py QUELLE ZIEL` bereitet das Pflaster (`ph_dorfpflaster*.webp`) aus `cobblestone_large_01` auf. Mit `bpy` 5.3.1 rendert `python werkstatt/blender/bewuchs.py QUELLE ZIEL` die Äste und Grasbüschel (`bewuchs.webp`) in rund einer Minute. Welche Modelle in `QUELLE` liegen, steht im Kopf des Skripts.
+Drei Skripte rechnen Texturen und brauchen nur `numpy` und `Pillow`: `python werkstatt/texturen/dachziegel.py ZIEL` erzeugt die Biberschwänze (`ziegel*.webp`) ohne Eingaben, `python werkstatt/texturen/pflaster.py QUELLE ZIEL` bereitet das Pflaster (`ph_dorfpflaster*.webp`) aus `cobblestone_large_01` auf. `python werkstatt/dorfplan.py BILDER [ZIEL]` druckt Ansichten des Spiels als Holzschnitte für den Dorfplan (`plan_*.webp`, ohne `ZIEL` direkt nach `assets/textures`). Die Bilder dafür, zusammen rund 20 Minuten:
+
+```sh
+node tools/schnappschuss.js --referenz ../holz --nur kirche,rathaus,dorfstrasse-4,friedrichsplatz --qualitaet hoch
+node tools/schnappschuss.js --referenz ../holz --nur dorfbrunnen-nah,brunnenstrasse-nah,ochsen,hollbach --qualitaet hoch
+node tools/schnappschuss.js --ort 2 --qualitaet hoch --ohne-anzeigen --out ../holz/dorfstrasse-2.png
+node tools/schnappschuss.js --ort 4 --qualitaet hoch --ohne-anzeigen --out ../holz/dorfstrasse-6.png
+python werkstatt/dorfplan.py ../holz
+```
+
+Mit `bpy` 5.3.1 rendert `python werkstatt/blender/bewuchs.py QUELLE ZIEL` die Äste und Grasbüschel (`bewuchs.webp`) in rund einer Minute. Welche Modelle in `QUELLE` liegen, steht im Kopf des Skripts.
 
 ## Quelldaten pflegen
 

@@ -145,22 +145,39 @@ test('unter dem Mieder bleiben die Bündchen am Handgelenk, der Bund rückt nach
   assert.ok(bund > .01, 'Einzug ' + (bund * 1000).toFixed(0) + ' mm');
 });
 
-test('Gürtel und Mieder liegen in der nahen Fassung aneinander, kein Spalt am Bund', async () => {
-  const spalt = await spiel.page.evaluate(async () => {
-    const { trachtnetz, FEIN } = await import('/src/gewand.js');
-    // Je Winkel um die Taille: innerster Punkt des Gürtels gegen äußersten Punkt des Mieders auf gleicher Höhe.
-    const teile = ['mieder', 'guertel'], ganz = trachtnetz('frau', teile, FEIN).attributes.position;
-    const bis = trachtnetz('frau', ['mieder'], FEIN).attributes.position.count, FELDER = 20;
-    const innen = Array(FELDER).fill(9), aussen = Array(FELDER).fill(0);
-    let unten = 9, oben = -9;
-    for (let i = bis; i < ganz.count; i++) { if (ganz.getZ(i) < .1) { unten = Math.min(unten, ganz.getY(i)); oben = Math.max(oben, ganz.getY(i)); } }
-    for (let i = 0; i < ganz.count; i++) {
-      const [x, y, z] = [ganz.getX(i), ganz.getY(i), ganz.getZ(i) - .02];
-      if (y < unten - .02 || y > oben + .02) continue;
-      const feld = Math.floor((Math.atan2(z, x) / Math.PI + 1) / 2 * FELDER) % FELDER, r = Math.hypot(x, z);
-      if (i < bis) aussen[feld] = Math.max(aussen[feld], r); else innen[feld] = Math.min(innen[feld], r);
+// Spalt zwischen Gürtel und Mieder in mm an der Oberkante des Gürtels, je Winkel um die Taille.
+const guertelspalt = page => page.evaluate(async () => {
+  const { trachtnetz, FEIN } = await import('/src/gewand.js');
+  const netz = trachtnetz('frau', ['mieder', 'guertel'], FEIN), ort = netz.attributes.position, ecken = netz.index.array;
+  const bis = trachtnetz('frau', ['mieder'], FEIN).attributes.position.count, FELDER = 24;
+  // Schnitt eines Teils mit der waagerechten Ebene: innerster und äußerster Punkt je Winkelfeld.
+  const schnitt = (hoehe, mieder) => {
+    const felder = Array.from({ length: FELDER }, () => [9, 0]);
+    for (let e = 0; e < ecken.length; e++) {
+      const a = ecken[e], b = ecken[e % 3 === 2 ? e - 2 : e + 1], ya = ort.getY(a) - hoehe, yb = ort.getY(b) - hoehe;
+      if ((a < bis) !== mieder || ya * yb >= 0) continue;
+      const t = ya / (ya - yb), x = ort.getX(a) + t * (ort.getX(b) - ort.getX(a)), z = ort.getZ(a) + t * (ort.getZ(b) - ort.getZ(a)) - .02;
+      const f = felder[Math.floor((Math.atan2(z, x) / Math.PI + 1) / 2 * FELDER) % FELDER], r = Math.hypot(x, z);
+      f[0] = Math.min(f[0], r); f[1] = Math.max(f[1], r);
     }
-    return innen.map((r, i) => Math.round((r - aussen[i]) * 1000));
-  });
-  assert.ok(Math.max(...spalt) < 10, 'Spalt in mm: ' + spalt);
+    return felder;
+  };
+  const spalt = Array(FELDER).fill(null);
+  for (let hoehe = .95; hoehe < 1.1; hoehe += .002) {
+    const guertel = schnitt(hoehe, false), mieder = schnitt(hoehe, true);
+    guertel.forEach(([innen], i) => { if (innen < 9 && mieder[i][1]) spalt[i] = Math.round((innen - mieder[i][1]) * 1000); });
+  }
+  return spalt;
+});
+
+test('der Gürtel liegt am Mieder an, in der sparsamen und in der vollen Fassung', async () => {
+  const voll = await oeffneSpiel({ breite: 320, hoehe: 240, kerne: 8, ohneBild: true });
+  try {
+    await voll.betreten();
+    for (const [fassung, page] of [['sparsam', spiel.page], ['voll', voll.page]]) {
+      const spalt = await guertelspalt(page);
+      assert.ok(spalt.filter(s => s !== null).length > 20, fassung + ': Gürtel nur an ' + spalt);
+      assert.ok(Math.max(...spalt) < 15, fassung + ', Spalt in mm: ' + spalt);
+    }
+  } finally { await voll.schliessen(); }
 });
