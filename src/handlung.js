@@ -206,7 +206,7 @@ function trifftHand(h){
 function legeHand(){
  const {art,zeit,ding,schlag,ziel}=handlung,d=HANDLUNGEN[art],b=buehne,hoehe=Math.tan(cam.fov*pi/360),mal=hoehe/.637;
  // Bei verringerter Bewegung steht die Hand in ihrer Haltung, statt zu fliegen.
- const {ort:[x,y,z],dreh,griff}=handpose(art,still.matches?d.kontakt+.02:zeit);
+ const uhr=still.matches?d.kontakt+.02:zeit,{ort:[x,y,z],dreh,griff}=handpose(art,uhr);
  const teil=d.fuss?b.schuh:b.hand.wurzel;
  b.schuh.visible=!!d.fuss;b.hand.wurzel.visible=!d.fuss;
  // Am Handy im Hochformat rückt die Hand nach innen und so weit hinunter, wie das Bild höher ist.
@@ -226,11 +226,11 @@ function legeHand(){
  if(art==='ausschenken'){
   const muendung=b.gruppe.worldToLocal(b.dinge.minzkrug.localToWorld(V(-.02,.235,.045)));let laenge=.19;
   if(ziel){
-   // Der Krug rückt über den Becher: Dessen Rand, auf die Tiefe der Hand gerechnet, ist das Ende des Strahls.
-   const rand=b.gruppe.worldToLocal(ziel.localToWorld(V(0,.1,0))),anteil=clamp(zeit/.45,0,1)*clamp((1.45-zeit)/.4,0,1),nah=anteil*anteil*(3-2*anteil);
-   rand.multiplyScalar(muendung.z/rand.z);
+   // Der Krug rückt über den Becher: Dessen Rand, auf die Tiefe der Hand gerechnet, ist das Ende des Strahls. Wandert er aus dem Blick, kehrt die Hand in ihre übliche Haltung zurück.
+   const rand=b.gruppe.worldToLocal(ziel.localToWorld(V(0,.1,0))),anteil=clamp(uhr/.45,0,1)*clamp((1.45-uhr)/.4,0,1)*clamp((-rand.z/rand.length()-.3)/.3,0,1),nah=anteil*anteil*(3-2*anteil);
+   if(nah)rand.multiplyScalar(muendung.z/rand.z);
    const rueck=V(clamp(rand.x-muendung.x,-.3,.15)*nah,clamp(rand.y+.11-muendung.y,-.15,.2)*nah,0);
-   h.wurzel.position.add(rueck);muendung.add(rueck);laenge=clamp(muendung.y-rand.y,.05,.25);
+   h.wurzel.position.add(rueck);muendung.add(rueck);if(nah)laenge=clamp(muendung.y-rand.y,.05,.25);
    // Der gestreckte Arm bleibt am Ellbogen unter dem Bildrand, so hoch die Hand auch kommt.
    const arm=V(.46,-.62*mal,-.34).sub(h.wurzel.position).sub(h.arm.position),lang=arm.length();
    h.arm.quaternion.slerp(new T.Quaternion().setFromUnitVectors(up,arm.normalize()),nah);h.arm.scale.y=1+(Math.max(1,lang/ARMLAENGE)-1)*nah

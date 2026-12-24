@@ -143,7 +143,7 @@ window.jettenburg={
     vor:haende.rechts.netz?-new T.Box3().setFromObject(haende.rechts.netz,true).applyMatrix4(cam.matrixWorldInverse).min.z:0}:null,
   // Kennungen aller Dinge, für die es eine Form in der Hand gibt. Ausrüstung kommt beim ersten Griff dazu.
   handformen:()=>[...new Set([...Object.keys(buehne.dinge),...Object.keys(AUSRUESTUNG?.netze||{})])],
-  // Die laufende Handlung der Hand: Art, Zeit, ob der Kontakt geschehen ist, das sichtbare Ding, die Oberkante von Hand und Ding im Bild (-1 unterer Rand, 1 oberer), ob ein Stein fliegt, wie viele noch folgen wie weit die Hand vor das Auge ragt (Meter) und wie weit der Strahl aus dem Krug den Becher im Bild verfehlt (halbe Bildhöhen, ohne Strahl null).
+  // Die laufende Handlung der Hand: Art, Zeit, ob der Kontakt geschehen ist, das sichtbare Ding, die Oberkante von Hand und Ding im Bild (-1 unterer Rand, 1 oberer), ob ein Stein fliegt, wie viele noch folgen, wie weit die Hand vor das Auge ragt (Meter) und wie weit der Strahl aus dem Krug den Becher im Bild verfehlt (halbe Bildhöhen, ohne Strahl null).
   handlung:()=>{const b=buehne,sichtbar=b.gruppe.visible,teil=b.schuh.visible?b.schuh:b.hand.griff.children[0];b.gruppe.updateMatrixWorld(true);
     return {art:handlung?.art||null,zeit:handlung?.zeit??0,kontakt:!!handlung?.schlag,sichtbar,ding:sichtbar&&Object.keys(b.dinge).find(id=>b.dinge[id].visible)||null,
       oben:sichtbar?Math.max(...[teil,...Object.values(b.dinge).filter(o=>o.visible&&teil!==b.schuh)].map(o=>{const k=new T.Box3().setFromObject(o,true);return k.getCenter(V()).setY(k.max.y).project(cam).y})):null,stein:b.stein.visible,folgt:handlungsReihe.length,
