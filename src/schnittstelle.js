@@ -5,7 +5,7 @@
 import './reihenspiel.js';
 import {cameraFocus,endFilm,film,laufWeite} from './regie.js';
 import {GRENZEN,hindernisRaster,inDerWelt,trifft,trifftRechteck} from './kollision.js';
-import {$,H,T,V,cam,cos,dist,gableGeo,intersects,karten,kartenFormat,laubSchatten,leaf,leaves,obstacles,onRoad,pi,renderer,scene,setzeStimmung,sin,sky,small,sonneRichtung,stimmungName,strahlenKraft,sun,tuerPlaetze,umgebungMitHimmel} from './welt.js';
+import {$,H,T,V,cam,cos,dist,gableGeo,intersects,karten,kartenFormat,laubSchatten,leaf,leaves,obstacles,onRoad,pi,renderer,scene,setzeStimmung,sin,sky,small,sonneRichtung,stimmungName,strahlenKraft,sun,tau,tuerPlaetze,umgebungMitHimmel} from './welt.js';
 import './eingabe.js';
 import {rauch} from './rauch.js';
 import {assets,kronen} from './details.js';
@@ -19,7 +19,7 @@ import {HALTUNGEN} from './bewegung.js';
 import {belebeDorf,belebteFigur,dorfStatistik,gaeste,kinderInfo,leute,passantImWeg,passanten,stelleHuhn} from './bewohner.js';
 import {STUFEN,folgeErreicht} from './auftragsdaten.js';
 import {chapter,chapters,errands,finale,questPeople} from './auftrag.js';
-import {wiesenhalme} from './wiese.js';
+import {wiesenhalme,wiesenkarten} from './wiese.js';
 import {brotLage} from './brotstand.js';
 import {STAND_SCHLUESSEL} from './spielstand.js';
 import {activeLine,adapt,anfang,bankToene,direct,factor,gangbild,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,use,vel,visit} from './spiel.js';
@@ -220,7 +220,7 @@ window.jettenburg={
         naechstesV=Math.max(naechstesV,v);if(Math.abs(u)<5.49&&Math.abs(v)<3.715)imSockel++;
         ueberstand=Math.max(ueberstand,Math.min(...stoecke.map(([a,b,r])=>dist(x-a,z-b)-r)))}}
     const holz=gruppen[0].getObjectByName('holz').geometry.attributes.position;
-    const nachbar=rangeObjects.filter(m=>m.geometry.name==='strauch').flatMap(m=>m.userData.blocks.flatMap(b=>b.items.map(([q])=>q.elements.slice(12,15)))).filter(([x,,z])=>dist(x+10.22,z-8.29)<.819).slice(0,3);
+    const nachbar=rangeObjects.filter(m=>m.geometry.name==='strauch').flatMap(m=>m.userData.blocks.flatMap(b=>b.items.map(([q])=>q.elements))).filter(e=>dist(e[12]+10.22,e[14]-8.29)<.01).map(e=>(Math.atan2(e[8],e[10])+tau)%tau);
     return {gruppen:gruppen.length,netze:netze.length,schatten:netze.every(m=>m.castShadow&&m.receiveShadow),
       dreiecke:Object.fromEntries(netze.map(m=>[m.name,m.geometry.index.count/3])),naechstesV,imSockel,ueberstand,
       fuesse:fuesse.map(i=>holz.getY(i)-H(holz.getX(i),holz.getZ(i))),nachbar,hindernisse:obstacles.filter(o=>stoecke.some(([a,b,r])=>dist(o.x-a,o.z-b)<r)).length}},
@@ -429,13 +429,14 @@ window.jettenburg={
   stelleVorStation:()=>{const ziel=errands[stage].find(o=>!o.done).root.position;player.x=ziel.x+.6;player.z=ziel.z+.6},
   // Zielwerte der laufenden Gesprächszeile, ohne laufende Zeile null.
   stimme:()=>activeLine < 0?null:{zeile:activeLine,...stimmziel()},
-  // Wie sehr die Zweige des Strauchs hinter der Kirche nach außen zeigen: 1 ganz, um 0 zufällig gedreht.
+  // Jede Form eines Strauchs: Karten, wie sehr sie vom Fuß nach außen zeigen (1 ganz, um 0 zufällig gedreht), Abstand der Triebe vom Fuß, dazu alle Standorte mit Höhe über dem Boden.
   strauch:()=>{
-    const fuss=V(-10.22,H(-10.22,8.29),8.29),hoch=V(0,0,0),ort=V(0,0,0);let n=0,summe=0;
-    for(const m of rangeObjects)if(m.geometry.name==='strauch')for(const b of m.userData.blocks)for(const [q] of b.items){
-      ort.setFromMatrixPosition(q);if(dist(ort.x-fuss.x,ort.z-fuss.z)>.82)continue;
-      n++;summe+=hoch.setFromMatrixColumn(q,1).normalize().dot(ort.sub(fuss).normalize())}
-    return {zweige:n,auswaerts:n?summe/n:0}},
+    const netze=rangeObjects.filter(m=>m.geometry.name==='strauch'),formen=[...new Set(netze.map(m=>m.geometry))].map(g=>{
+      const {glieder,falten}=g.userData,p=g.attributes.position,reihe=falten+1,karte=reihe*(glieder+1),a=V(0,0,0),b=V(0,0,0),mitte=(n,o)=>o.fromBufferAttribute(p,n).add(V(0,0,0).fromBufferAttribute(p,n+falten)).multiplyScalar(.5);
+      let aussen=0,trieb=0;const karten=p.count/karte;
+      for(let k=0;k<karten;k++){mitte(k*karte,a);mitte((k+1)*karte-reihe,b);if(k%4===0)trieb=Math.max(trieb,Math.hypot(a.x,a.y,a.z));aussen+=b.clone().sub(a).normalize().dot(b.normalize())}
+      return {karten,dreiecke:g.index.count/3,auswaerts:aussen/karten,trieb}});
+    return {formen,orte:netze.flatMap(m=>m.userData.blocks.flatMap(b=>b.items.map(([q])=>[q.elements[12],q.elements[14],q.elements[13]-H(q.elements[12],q.elements[14])])))}},
   // Eine Kopie der Tasche und der Faktor auf die Gehgeschwindigkeit.
   tasche:()=>({...JSON.parse(JSON.stringify(tasche)),tempo:tempo()}),
   // Die Audioelemente. Verweise für Aufrufe in der Seite, keine einfachen Daten.
@@ -487,7 +488,7 @@ window.jettenburg={
   werkstuecke:()=>Object.keys(WERKSTUECKE).map(name=>({name,teile:(assets[name]||[]).length,
     karten:(assets[name]||[]).reduce((n,[,m])=>n+[m.map,m.normalMap,m.aoMap,m.roughnessMap].filter(Boolean).length,0)})),
   // Gezeichnete Grasbüschel und Büschel des ganzen Felds.
-  wiese:()=>({bueschel:wiesenhalme.instanceCount,gesamt:wiesenhalme.attributes.zelle.count}),
+  wiese:()=>({bueschel:wiesenhalme.instanceCount,gesamt:wiesenhalme.attributes.zelle.count,karten:wiesenkarten.instanceCount/wiesenkarten.attributes.zelle.count}),
   // Liest die gebaute Szene: Zahl der Wiesenblumen je Art, Dreiecke je Blume, größter Abstand eines Stielfußes vom Boden, Höhen der Köpfe, tiefster Punkt je Art.
   wiesenblumen:()=>{
     const arten=[];let fuss=0,tief=Infinity,hoch=0;

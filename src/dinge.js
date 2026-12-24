@@ -159,9 +159,11 @@ function stelleDinge(questOrte=[],festes=[]){
  for(const b of batches.values()){
   if(b.region==='meadow'||b.region==='horizon'||halme.has(b.geo))continue;
   for(const [m] of b.data){
-   const e=m.elements,h=e[13]-H(e[12],e[14]);
+   const e=m.elements,h=e[13]-H(e[12],e[14]),merke=(x,z)=>{const k=fach(x,z);if(!belegt.has(k))belegt.set(k,[]);belegt.get(k).push([x,z])};
+   // Ein Strauch ist eine einzige Form mit dem Ursprung am Fuß. Er belegt seine ganze Fläche.
+   if(b.geo.name==='strauch')for(let i=0;i<24;i++){const a=i*2.4,r=.6*Math.sqrt(i/23),u=r*cos(a),v=r*sin(a);merke(e[12]+e[0]*u+e[8]*v,e[14]+e[2]*u+e[10]*v)}
    if(h<.05||h>1.5)continue;
-   const k=fach(e[12],e[14]);if(!belegt.has(k))belegt.set(k,[]);belegt.get(k).push([e[12],e[14]])
+   merke(e[12],e[14])
   }
  }
  const ziele=[...Object.values(errands).flat().map(o=>[o.root.position.x,o.root.position.z]),...landmarks.map(l=>[l[3],l[4]]),...D.people.flatMap(p=>[p[3],p[5],p[7]]),...GAESTE.map(({x,z})=>[x,z]),...besuche.flat(),[anfang.x,anfang.z]];
