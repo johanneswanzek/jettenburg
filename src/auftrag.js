@@ -7,7 +7,7 @@ import {einzelbau} from './siedlung.js';
 import {AUFGABEN,KAPITEL,PERSONEN,STUFEN} from './auftragsdaten.js';
 import {setzeRegie,still} from './regie.js';
 import {amZiel,bus,cleanView,context,direct,hint,openDialog,player,playing,setzeSpiel,sichern,silent,stage,t,target} from './spiel.js';
-import {angebotOrte,folgeWeiter} from './reihenspiel.js';
+import {angebotOrte,folgeWeiter,offeneAuftraege} from './reihenspiel.js';
 import {stationErfuellt,stufeErfuellt} from './inventar.js';
 import {handle} from './handlung.js';
 import {klangAn} from './klang.js';
@@ -61,6 +61,8 @@ function zeigeRolle(kopf,ziel,zeile,done){
   }
  });
 }
+// Was die kleine Karte zuletzt gezeichnet hat, relativ zu ihrer Mitte. Nur die Testschnittstelle liest es.
+const miniStand={mini:[],gruen:[]};
 const miniKarte=(()=>{
  let button,g,last=-Infinity,x0=Infinity,z0=Infinity;
  const sheet=document.createElement('canvas'),ink=sheet.getContext('2d');
@@ -116,13 +118,26 @@ const miniKarte=(()=>{
   path(g,[[0,-23],[15,17],[0,10],[-15,17]]);g.closePath();
   g.lineJoin='round';g.lineWidth=5;g.strokeStyle='#fff9dc';g.stroke();g.fillStyle='#134461';g.fill();
   g.restore();
-  // Wer einen neuen Auftrag hat, steht als grüner Punkt auf der Karte.
-  for(const {x,z} of angebotOrte()){
-   const a=3*(x-player.x),b=3*(z-player.z),c=cos(player.yaw),s=sin(player.yaw);
-   if(a*a+b*b<16384){disc(g,a*c+b*s,b*c-a*s,8,'#fff2af');disc(g,a*c+b*s,b*c-a*s,5,'#2f6a4a')}
+  // Wer einen neuen Auftrag hat, steht als grüner Punkt auf der Karte. Die Karte ist genordet, gedreht wird nur der Pfeil des Spielers.
+  miniStand.gruen=angebotOrte().map(({x,z})=>({x:3*(x-player.x),y:3*(z-player.z)})).filter(({x,y})=>x*x+y*y<16384);
+  for(const {x,y} of miniStand.gruen){disc(g,x,y,8,'#fff2af');disc(g,x,y,5,'#2f6a4a')}
+  // Die übrigen offenen Aufträge als Siegel mit der Nummer aus dem Dorfplan. Wer ein früheres überdeckte, rückt im Uhrzeigersinn weiter.
+  miniStand.mini=[];
+  // Auch der rote Zeiger zählt als belegt, sonst verschwände eine Nummer, die in derselben Richtung liegt.
+  const p=target().root.position,dx=3*(p.x-player.x),dz=3*(p.z-player.z),r=Math.hypot(dx,dz),belegt=amZiel()||r<27?[]:[{x:dx*Math.min(1,122/r),y:dz*Math.min(1,122/r),weit:38}];
+  g.font='600 24px Alegreya, serif';g.textAlign='center';g.textBaseline='middle';
+  for(const {nr,verfolgt,ziele:[ziel]} of offeneAuftraege()){
+   if(verfolgt||!ziel)continue;
+   const u=ziel.x-player.x,v=ziel.z-player.z,q=Math.min(118,Math.max(40,3*Math.hypot(u,v)));
+   let a=u||v?Math.atan2(u,-v):0,x,y;
+   for(let k=0;k<=20;k++,a+=.3){
+    x=q*sin(a);y=-q*cos(a);
+    if(!belegt.some(o=>Math.hypot(o.x-x,o.y-y)<o.weit))break
+   }
+   miniStand.mini.push({nr,x,y});belegt.push({x,y,weit:30});
+   disc(g,x,y,17,'#ead9ac');g.lineWidth=2.5;g.strokeStyle='#372c20';g.stroke();g.fillStyle='#372c20';g.fillText(nr,x,y+2)
   }
   if(amZiel())return;
-  const p=target().root.position,dx=3*(p.x-player.x),dz=3*(p.z-player.z),r=Math.hypot(dx,dz);
   g.save();g.rotate(Math.atan2(dx,-dz));
   if(r<27){
    // A narrow pointer hugs the player when the quest giver stands within a few steps.
@@ -224,4 +239,4 @@ function interactSite(site){
  }else hint(questGoal(stage),2);
  sichern()
 }
-export {chapter,chapters,errands,finale,interactSite,klangzeichen,leafShape,miniKarte,questGoal,questNotice,questObjects,questPeople,questSite,zeigeRolle,zeigeStation};
+export {chapter,chapters,errands,finale,interactSite,klangzeichen,leafShape,miniKarte,miniStand,questGoal,questNotice,questObjects,questPeople,questSite,zeigeRolle,zeigeStation};

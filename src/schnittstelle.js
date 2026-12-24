@@ -14,18 +14,19 @@ import {anschlaege,duty,nachschlaege,villagers} from './leben.js';
 import {ao,cull,framebuffer,nachbearbeitet,paint,post,qualityLevel,rangeObjects,screenCam,screenScene} from './licht.js';
 import {landmarks} from './ort.js';
 import {bachsteine,kiesel,laufwasser,schwalbenBeginn,schwalbenSchrecks,wasserGlanz} from './alltag.js';
+import {planStand} from './dorfplan.js';
 import {belebt,puppen} from './schritte.js';
 import {HALTUNGEN} from './bewegung.js';
 import {belebeDorf,belebteFigur,dorfStatistik,gaeste,kinderInfo,passantImWeg,passanten,stelleHuhn} from './bewohner.js';
 import {STUFEN,folgeErreicht} from './auftragsdaten.js';
-import {chapter,chapters,errands,finale,questPeople} from './auftrag.js';
+import {chapter,chapters,errands,finale,miniStand,questPeople} from './auftrag.js';
 import {wiesenhalme} from './wiese.js';
 import {brotLage} from './brotstand.js';
 import {STAND_SCHLUESSEL} from './spielstand.js';
 import {activeLine,adapt,anfang,bankToene,direct,factor,gangbild,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,use,vel,visit} from './spiel.js';
 import {bauteile,inHauswand} from './siedlung.js';
 import {nachladen} from './nachladen.js';
-import {REIHEN_AB,gans,heimlamm,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
+import {REIHEN_AB,gans,heimlamm,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sichtbareZeichen,sprecher,waehle} from './reihenspiel.js';
 import {angebote,aufgabeVon,laufende,stufeVon} from './reihenlauf.js';
 import {tragelaib} from './tagwerk.js';
 import {firste} from './dach.js';
@@ -101,6 +102,8 @@ window.jettenburg={
       alte:scene.children.filter(m=>m.isInstancedMesh&&Object.keys(GEGENSTUECK).some(k=>assets[k].some(([g])=>g===m.geometry))).length,
       ausgelassen:dingeAusgelassen.slice(),aufrufe:netze.filter(m=>m.visible).length,dreiecke:netze.reduce((s,m)=>s+(m.visible?(m.count??1)*m.geometry.index.count/3:0),0)}
   },
+  // Der Dorfplan, wie er zuletzt gezeichnet wurde: Aufträge, Marken und Größe in CSS-Punkten, Holzschnitt und Satz. Dazu die Siegel (mini) und grünen Punkte der kleinen Karte, relativ zu ihrer Mitte, und die Zeichen über den Leuten.
+  dorfplan:()=>({...planStand,...miniStand,zeichen:sichtbareZeichen()}),
   // Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.
   // Flutfüllung über ein Raster von 0,75 m vom Startpunkt aus, vier Nachbarn je Zelle. `abstand` ist der Weg in Luftlinie
   // von einem Ziel zur nächsten erreichten Zelle, ohne jede erreichte Zelle Infinity.
