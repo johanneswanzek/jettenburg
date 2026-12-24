@@ -202,9 +202,11 @@ function beuge(oben,unten,ende,ziel,zur,staerke,puppet){
 }
 // Beugt beide Beine so, dass die Füße flach auf ihrem Platz stehen, `hoch` Meter über dem Boden.
 let haltungHoch=0;
-function stelleFuesse({by,puppet,data},staerke,hoch){
+function stelleFuesse({by,puppet,data,joints},staerke,hoch){
+ // Ganz durchgestreckt reichten die Beine nicht bis zum Boden, sobald die Hüfte zur Seite rückt.
+ joints[0].position.y-=.021*staerke;
  for(const [seite,i] of [['Left',3],['Right',7]]){
-  zielOrt.fromArray(data.pos[i]);zielOrt.y+=STAND_TIEF+hoch;
+  zielOrt.fromArray(data.pos[i]);zielOrt.y+=hoch;
   const unten=beuge(by[seite+'UpLeg'],by[seite+'Leg'],by[seite+'Foot'],zielOrt,achseA.set(seite==='Left'?.25:-.25,0,1),staerke,puppet);
   by[seite+'Foot'].quaternion.slerp(unten.invert(),staerke)
  }

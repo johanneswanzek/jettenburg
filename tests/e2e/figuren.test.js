@@ -58,3 +58,29 @@ test('unter dem Kopftuch liegt das Haar eng an, kein Knoten und kein Zopfkranz',
   assert.deepEqual(mitTuch.filter(o => o.frisur !== 'zurück'), []);
   assert.ok(leute.some(o => !o.tuch && o.frisur === 'krone') && leute.some(o => o.frisur === 'zoepfe'), 'unbedeckte Frisuren sind verschieden');
 });
+
+test('jede Haltung bringt die Hände ans Ziel, die Füße bleiben stehen', async () => {
+  const liste = await spiel.page.evaluate(() => jettenburg.haltungen());
+  assert.ok(liste.length >= 40, 'geprüfte Haltungen: ' + liste.length);
+  for (const { name, art, hoehe, linksHoehe, seite, fuss, auge } of liste) {
+    const wo = name + ', ' + art + ': ';
+    assert.ok(fuss < .02, wo + 'Fuß rutscht ' + (fuss * 100).toFixed(1) + ' cm');
+    if (art === 'strecken') assert.ok(hoehe > auge + .1 && linksHoehe > auge + .1, wo + 'Hände auf ' + hoehe.toFixed(2) + ' m');
+    if (art === 'stirn' || art === 'ausschau') assert.ok(Math.abs(hoehe - auge) < .15, wo + 'Hand auf ' + hoehe.toFixed(2) + ' m');
+    if (art === 'schuh') assert.ok(hoehe < .3, wo + 'Hand auf ' + hoehe.toFixed(2) + ' m');
+    if (art === 'hueften') assert.ok(seite > .15 && seite < .32 && Math.abs(hoehe - auge * .63) < .12, wo + 'Hand ' + seite.toFixed(2) + ' m neben der Mitte auf ' + hoehe.toFixed(2) + ' m');
+  }
+});
+
+test('Leute tragen Lasten, warten und reden mit wechselnden Haltungen und gehen danach weiter', async () => {
+  const { lasten, arten, bewegt } = await spiel.page.evaluate(() => {
+    const vorher = jettenburg.passanten(), arten = new Set();
+    for (let k = 0; k < 60; k++) { jettenburg.belebe(1); for (const o of jettenburg.passanten()) if (o.haltung) arten.add(o.haltung); }
+    const nachher = jettenburg.passanten();
+    return { lasten: vorher.map(o => o.last).filter(Boolean), arten: [...arten], bewegt: nachher.filter((o, i) => Math.hypot(o.x - vorher[i].x, o.z - vorher[i].z) > 1).length };
+  });
+  assert.equal(lasten.length, 8);
+  assert.deepEqual([...new Set(lasten)].sort(), ['eimer', 'korb', 'sack']);
+  assert.ok(arten.length >= 8, 'gesehene Haltungen: ' + arten);
+  assert.ok(bewegt >= 15, bewegt + ' Leute sind weitergegangen');
+});

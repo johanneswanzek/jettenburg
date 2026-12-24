@@ -234,7 +234,7 @@ function duty(o,t,dt){
  nahe(MIM.brauen,clamp(.45*stress+.7*tilt+.12*g,0,1),9);
  nahe(MIM.zorn,talking&&stroke>.9?.4*stroke:0,6);
  
- tool.visible=w>.45;
+ tool.visible=w>.45&&!o.tut;
  // Nur bei der ersten Bitte, und nur solange ihre Einstellung läuft.
  const weist=i===0&&engaged&&activeLine===0&&film?.v===o&&film.end===null&&!still.matches?wegweisung(t-film.began,landmarks[0][1]-x,landmarks[0][2]-z,o.angle):null;
  tool.rotation.x=hammer?.16*beat:i===2?.29+.22*beat:.07*beat;

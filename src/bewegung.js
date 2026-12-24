@@ -17,7 +17,7 @@ const HALTUNGEN={
  strecken:{dauer:4,pose:t=>{const k=weich(.5,1.7,t)*(1-weich(2.6,3.6,t)),a=arm('kopf',[.17-.03*k,-.02+.27*k,.05-.06*k],[1,.15,-.1],[-.35,.9,-.1],[-.4,.1,.9]);return {rechts:a,links:a,rumpf:[-.20*k,.05*Math.sin(t*2),0],kopf:[-.24*k,0,0]}}},
  nacken:{dauer:4,pose:t=>({rechts:arm('kopf',[.115,-.085+.014*Math.sin(t*7),-.035],[.9,.35,.45],[-.75,.1,-.55],[-.45,-.1,.85]),rumpf:[.04,0,.03],kopf:[.16,-.12,.12]})},
  gruss:{dauer:2.6,pose:t=>{const k=weich(.3,.9,t)*(1-weich(1.5,2.3,t));return {rechts:arm('brust',[-.015,.145,.215],[.85,-.6,.05],[-.95,.28,-.05],[-.05,0,-1]),rumpf:[.34*k,0,0],kopf:[.22*k,0,0]}}},
- schuh:{dauer:5.2,pose:t=>{const k=weich(0,.9,t)*(1-weich(4.2,5.2,t)),z=.012*Math.sin(t*9);return {rechts:arm('fuss',[-.03+z,.13+.62*(1-k),.115+.12*(1-k)],[1,.2,.1],[-.35,-.8,.4],[-.8,0,-.4]),links:arm('fuss',[-.32-z,.13+.62*(1-k),.115+.12*(1-k)],[.9,.3,.3],[-.5,-.75,.4],[-.8,0,-.4]),rumpf:[.95*k,-.18*k,0],kopf:[.25*k,0,0],tief:.42*k}}},
+ schuh:{dauer:5.2,pose:t=>{const k=weich(0,.9,t)*(1-weich(4.2,5.2,t)),z=.012*Math.sin(t*9);return {rechts:arm('fuss',[-.03+z,.13+.62*(1-k),.115+.12*(1-k)],[1,.2,.1],[-.35,-.8,.4],[-.8,0,-.4]),links:arm('fuss',[-.32-z,.13+.62*(1-k),.115+.12*(1-k)],[.9,.3,.3],[-.5,-.75,.4],[-.8,0,-.4]),rumpf:[1.12*k,-.18*k,0],kopf:[.25*k,0,0],tief:.46*k}}},
  lachen:{dauer:3.6,pose:t=>{const k=weich(.1,.5,t)*(1-weich(2.6,3.4,t)),h=.035*Math.sin(t*17)*k;return {rechts:arm('brust',[-.02,-.115,.215],[.95,-.3,.1],[-1,0,.05],[0,0,-1]),rumpf:[(.16*Math.sin(t*2.2)+h)*k,0,0],kopf:[-.2*k+h,.1*Math.sin(t*1.7),.05]}}},
  achseln:{dauer:2.8,pose:t=>{const k=weich(.2,.6,t)*(1-weich(1.7,2.4,t)),a=arm('brust',[.265+.05*k,-.045+.06*k,.25],[.55,-.8,-.35],[.62,.05,.75],[-.05,1,.12]);return {rechts:a,links:a,schulter:.32*k,rumpf:[-.03,0,0],kopf:[-.03,0,.17*k]}}},
  betonen:{dauer:4,pose:t=>{const s=max(0,Math.sin(t*4.4))**2;return {rechts:arm('brust',[.12,.05+.075*s,.315+.03*s],[.6,-.8,-.1],[-.22,.32-.35*s,.95],[-.9,.25,-.2]),rumpf:[.05-.03*s,.05,0],kopf:[.07*(1-s),0,0]}}},
@@ -43,6 +43,6 @@ const REDEN=['offen','betonen','achseln','zeigen','herz','lachen'],HOEREN=['nick
 function waehleHaltung(anlass,person,zaehler,{bartlos=false,nurRechts=false}={}){
  let liste=anlass==='warten'?WARTEN[person%2?'mann':'frau']:anlass==='reden'?REDEN:anlass==='hoeren'?HOEREN:SPIELEN;
  if(bartlos||nurRechts)liste=liste.filter(a=>!(bartlos&&a==='bart')&&!(nurRechts&&HALTUNGEN[a].pose(0,0).links));
- return liste[(person*3+zaehler*(liste.length%5?5:3))%liste.length]
+ return liste[(person*7+zaehler*(liste.length%5?5:3))%liste.length]
 }
 export {HALTUNGEN,haltung,waehleHaltung};

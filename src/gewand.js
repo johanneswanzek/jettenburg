@@ -77,6 +77,16 @@ function unterSchaube(pos,von,bis,teil,{names,pos:gelenke,taille}){
   }
  }
 }
+// Der offene Ärmel der Schaube endet am Ellenbogen. Was weiter reicht, steht am gebeugten Arm als Spitze nach hinten.
+function kuerzeAermel(pos,von,knochen,{names,pos:gelenke}){
+ const [ex,ey,ez]=gelenke[names.indexOf('LeftForeArm')],[ox,oy,oz]=gelenke[names.indexOf('LeftArm')],l=Math.hypot(ex-ox,ey-oy,ez-oz),a=[(ex-ox)/l,(ey-oy)/l,(ez-oz)/l];
+ for(let i=0;i<knochen.length/4;i++){
+  if(!/Arm|Hand/.test(names[knochen[i*4]]))continue;
+  const q=(von+i)*3,seite=Math.sign(pos[q])||1,x=Math.abs(pos[q]);
+  const ueber=(x-ex)*a[0]+(pos[q+1]-ey)*a[1]+(pos[q+2]-ez)*a[2]-.012;if(ueber<=0)continue;
+  const weg=ueber-ueber/(1+ueber*9);pos[q]-=seite*a[0]*weg;pos[q+1]-=a[1]*weg;pos[q+2]-=a[2]*weg
+ }
+}
 // Statisten haben ein Netz ohne Fingergelenke. Damit die Hände nicht gespreizt stehen, liegen die Finger schon im Netz leicht gekrümmt und beieinander.
 const FINGERGELENKE=[[.086,.24],[.116,.42],[.142,.34]];
 function lockereHaende(pos,nor,von,bis,{names,pos:gelenke}){
@@ -115,6 +125,7 @@ function trachtnetz(art,teile,stufe){
   // Unter der Schürze liegt der Rock enger an, sonst stechen seine Falten durch das Leinen.
   if(teile[i]==='rock'&&teile.includes('schuerze'))for(let q=von*3;q<(von+n)*3;q+=3)if(pos[q+2]>.05)pos[q+2]-=.02*(1-T.MathUtils.smoothstep(Math.abs(pos[q]),.12,.2));
   if(teile.includes('schaube')&&(teile[i]==='beine'||teile[i]==='wams'))unterSchaube(pos,von,von+n,teile[i],GEWAND[art]);
+  if(teile[i]==='schaube')kuerzeAermel(pos,von,k.j,GEWAND[art]);
   nor.set(k.n,von*3);if(teile[i]==='haende')lockereHaende(pos,nor,von,von+n,GEWAND[art]);gelenk.set(teile[i]==='kopftuch'?k.j.map(j=>j===KOPF?HAUPT:j):k.j,von*4);last.set(k.w,von*4);
   for(let q=0;q<n;q++){stoff[(von+q)*2]=fach;stoff[(von+q)*2+1]=k.ao[q]}
   // Unter Kittel, Schoß und Rock bleibt die Hose weg, sonst sticht sie im Gang durch. Unter der Schaube nur in der Ferne, von nahem sieht man sie durch den Spalt.

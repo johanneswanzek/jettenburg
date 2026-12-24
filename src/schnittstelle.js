@@ -14,7 +14,8 @@ import {ao,cull,framebuffer,nachbearbeitet,post,qualityLevel,rangeObjects,screen
 import {landmarks} from './ort.js';
 import {bachsteine,kiesel,laufwasser,schwalbenBeginn,schwalbenSchrecks,wasserGlanz} from './alltag.js';
 import {belebt,puppen} from './schritte.js';
-import {belebeDorf,dorfStatistik,gaeste,kinderInfo,passantImWeg,passanten,stelleHuhn} from './bewohner.js';
+import {HALTUNGEN} from './bewegung.js';
+import {belebeDorf,belebteFigur,dorfStatistik,gaeste,kinderInfo,passantImWeg,passanten,stelleHuhn} from './bewohner.js';
 import {STUFEN,folgeErreicht} from './auftragsdaten.js';
 import {chapter,chapters,errands,finale,questPeople} from './auftrag.js';
 import {wiesenhalme} from './wiese.js';
@@ -141,6 +142,15 @@ window.jettenburg={
     faust:haende.rechts.wurzel.getWorldPosition(V()).project(cam).toArray().slice(0,2),licht:!!kerze?.licht.visible,
     vor:haende.rechts.netz?-new T.Box3().setFromObject(haende.rechts.netz,true).applyMatrix4(cam.matrixWorldInverse).min.z:0}:null,
   // Dreiecke des Kopftuchs je Hauptfigur, 0 ohne Tuch. Maße des Tuchs von Agnes in Metern: Breite und `schutz`, der tiefste Punkt über der Stirn, von der Augenhöhe gemessen.
+  // Jede Haltung an einem Mann und einer Frau: Höhe der rechten Hand und ihr Abstand von der Körperachse, dazu die größte Abweichung der Füße vom Platz, alles in Metern der Figur.
+  haltungen:()=>['Greta Haug','Jörg Karrer'].flatMap(name=>{const o=belebteFigur(name),{puppet,by,data}=o.puppe,vorher=o.tut;
+    const ort=knochen=>{const v=V();for(let b=by[knochen];b!==puppet;b=b.parent)v.applyQuaternion(b.quaternion).add(b.position);return v};
+    const liste=Object.entries(HALTUNGEN).map(([art,{dauer}])=>{const t=Math.min(dauer,4)*.45;
+      o.head.rotation.set(0,0,0);o.tut={art,seit:0,anteil:1};belebt(o,t,0,1,0,0);
+      const hand=ort('RightHand'),links=ort('LeftHand');
+      return {name,art,hoehe:hand.y,seite:Math.hypot(hand.x,hand.z),linksHoehe:links.y,auge:data.auge[1],
+        fuss:Math.max(...['Left','Right'].map((s,k)=>{const r=data.pos[k?7:3],f=ort(s+'Foot');return Math.hypot(f.x-r[0],f.z-r[2])}))}});
+    o.tut=vorher;return liste}),
   haube:()=>{
     const tuch=i=>{const g=villagers[i].puppe.nah,s=g.attributes.stoff,fach=FACH.indexOf('kopftuch');return [...new Set(g.index.array)].filter(k=>s.getX(k)===fach)};
     const dreiecke=villagers.map((v,i)=>{const drin=new Set(tuch(i)),e=v.puppe.nah.index.array;let n=0;for(let k=0;k<e.length;k+=3)if(drin.has(e[k]))n++;return n});
