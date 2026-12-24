@@ -157,19 +157,55 @@ const REDE={
  'plausch-veit-schuld':[4,'Jetzt zahlt der Schäfer für mich. Ich schlaf nicht mehr gut. War das recht von uns?',5.51],
  'plausch-veit-umtrunk':[4,'Den Umtrunk hab ich bezahlt. War gar nicht so teuer. Und leichter ist mir auch.',4.9],
  'plausch-caspar':[10,'Ich bin der Schultheiß. Wer Streit hat, kommt zu mir. Also kommen alle.',4.93],
- 'plausch-caspar-keiner':[10,'Acht Heller zahlt jedes Haus. Und wem schimpfen sie nach? Mir!',4.39]
+ 'plausch-caspar-keiner':[10,'Acht Heller zahlt jedes Haus. Und wem schimpfen sie nach? Mir!',4.39],
+ // Die Gans, die Jettenburg fraß
+ 'gans-bild-1':[5,'Ich näh eine Gans, die unser ganzes Dorf verschluckt. Zum Lachen für den Markt!',4.72],
+ 'gans-bild-2':[5,'Aber der Stoff reicht bloß für drei Häuser. Drei! Wie soll da ein Dorf drauf?',4.97],
+ 'gans-bild-3':[5,'Schau dir den Brunnen an und das Rathaus. Woran kennst du sie, wenn es dunkel ist?',4.97],
+ 'gans-naht-1':[5,'Ein spitzes Dach und ein runder Bogen. Halt mir mal den Faden!',3.89],
+ 'gans-naht-2':[5,'Und den Hut hab ich vom Veltin abgeschaut. Der kriegt den Hals auch nie voll.',4.43],
+ 'gans-naht-3':[5,'Jetzt fehlt mir das dritte Haus. Was frisst sie zuerst?',3.82],
+ 'gans-backhaus':[5,'Dann näh ich eine Ofentür drauf. Ob die Agnes lacht? Ich glaub schon.',4.36],
+ 'gans-ochsen':[5,'Den Ochsen, freilich! Mit Hörnern. Da hat sie was zu kauen.',4.28],
+ 'gans-bild-lohn':[5,'Da, vom blauen Leinen ist was übrig. Für dich. Du hast gute Augen.',5.11],
+ 'gans-maul-1':[4,'Der Lene bau ich einen Gänseschnabel. Schnappt tadellos. Einmal.',4.32],
+ 'gans-maul-2':[4,'Danach hängt er fest, und einer muss der Gans den Hals umdrehen.',4.18],
+ 'gans-maul-3':[4,'Der neue hängt am Tuchstand. Zieh an einer Schnur und sag mir, was sich rührt.',4.32],
+ 'gans-hebel-rot':[4,'Von allein wieder auf? Das hat bei mir noch keiner getan.',3.53],
+ 'gans-hebel-flachs':[4,'Es wackelt was? Ach, der Klotz. Den hab ich bloß noch nicht abgesägt.',4.39],
+ 'gans-hebel':[4,'Hinten steht noch ein Stück Holz über. Soll ich das wegsägen?',3.2],
+ 'gans-klotz-dran':[4,'Als Gewicht! Und ich Depp säg das jedes Mal ab. Drei Schnäbel sind schon hin.',5.4],
+ 'gans-klotz-ab':[4,'Hab ich auch gemeint. So, weg damit. Jetzt sieht er sauber aus.',4.0],
+ 'gans-maul-lohn':[4,'Da, zwei Äpfel. Die Gans kriegt keinen, die hat ein ganzes Dorf.',4.21],
+ 'gans-hut-1':[3,'Auf der Gans sitzt ja dem Veltin sein Hut! Das Nachbarskind hat ihn gleich erkannt.',5.0],
+ 'gans-hut-laut':[3,'Der Mann hat schon alles verloren. Muss er jetzt auch noch der Narr sein?',3.89],
+ 'gans-hut-still':[3,'Du weißt was über ihn, gell? Ich seh dir das an. Soll es jetzt die Gans verraten?',4.61],
+ 'gans-hut-2':[3,'Weggeschaut haben wir alle. So einen Hut hätten wir auch verdient.',3.56],
+ 'gans-wahl-hut':[3,'Gut. Aber dann schau auch hin, wenn das Lachen aufhört.',3.06],
+ 'gans-wahl-alle':[3,'Mein Haus auch? Recht so. Dann lach ich wenigstens über mich selber.',3.96],
+ 'gans-glatt':[5,'Geschnappt hat sie wie eine echte! Die Kleinen haben sich hinter mir versteckt.',4.43],
+ 'gans-klemmt':[5,'Beim letzten Haus ist sie stecken geblieben! Da haben sie am lautesten gelacht.',4.36],
+ 'gans-ende-hut':[5,'Dann ist einer gegangen, den Hut in der Hand. Da war es auf einmal still.',4.54],
+ 'gans-ende-alle':[5,'Und jeder hat seinen Hut gesucht! Sogar der Schultheiß hat gegrinst.',4.07],
+ 'gans-lohn':[5,'Die Feder ist für dich. Und wenn du wieder spielen willst, zieh am roten Ring.',4.54],
+ 'plausch-lene-hut':[5,'Seit der Gans probiert hier keiner mehr einen Hut an.',3.17],
+ 'plausch-lene-alle':[5,'Nächstes Mal frisst die Gans mich zuerst. Das haben die Kinder so bestimmt.',4.36],
+ 'plausch-veltin-gans-still':[7,'Die Gans trägt meinen Hut. Hat da einer geschwatzt? Du doch nicht!',4.64],
+ 'plausch-veltin-gans-laut':[7,'Sogar die Kinder schnattern mir nach. Ja, lach du nur.',4.1],
+ 'plausch-veltin-gans-alle':[7,'Ein Hut für jedes Haus! Da hab ich selber lachen müssen.',3.74]
 };
 // Eine Reihe fasst Aufträge zusammen, die eine Geschichte erzählen.
 const REIHEN=[
  {id:'pfund',titel:'Das leichte Pfund',auftraege:['reifen','sack','probe']},
  {id:'glocke',titel:'Die stumme Glocke',auftraege:['riemen','besuch','burg']},
- {id:'herde',titel:'Fremde Herde',auftraege:['lamm','klauen','stein']}
+ {id:'herde',titel:'Fremde Herde',auftraege:['lamm','klauen','stein']},
+ {id:'gans',titel:'Die Gans, die Jettenburg fraß',auftraege:['gansbild','gansmaul','gansspiel']}
 ];
 // Bedingungen (wenn): fertig [Aufträge], schalter [gesetzt], ohne [nicht gesetzt]. Alles muss gelten.
 //
 // Ein Auftrag: titel, lohn, wenn, stufen. Die Stufe 'angebot' ist das erste Gespräch, vorher steht nichts im Buch.
 // Eine Stufe: aufgabe (Buchtext), hinweis (Zeile auf der Rolle), ziele, brauche (Zahl der nötigen Ziele, sonst alle ohne frei), nach (nächste Stufe).
-// Ein Ziel ist ein Gespräch {person, rede, wahl} oder ein Ort {ort, aktion, x, z, hoehe, richtung/dreh (Drehung des Orts oder des Gegenstands), ding, danach, bleibt, fund, klang, fassung (des Klangs), handlung, greift}. handlung nennt die Bewegung der eigenen Hand aus handpose.js, greift das Ding darin, wenn es nicht das aus gibt oder nimmt ist. bleibt: Was der Spieler nicht genommen hat, steht auch nach der Stufe noch da. klang nennt einen Klang für klangAn(), ohne fassung wechselt sie zufällig. Beide kennen:
+// Ein Ziel ist ein Gespräch {person, rede, wahl} oder ein Ort {ort, aktion, x, z, hoehe, richtung/dreh (Drehung des Orts oder des Gegenstands), ding, danach, bleibt, fund, klang, fassung (des Klangs), handlung, greift}. handlung nennt die Bewegung der eigenen Hand aus handpose.js, greift das Ding darin, wenn es nicht das aus gibt oder nimmt ist. spielt: Bewegung an Lenes Gans, die bei Kontakt der Hand beginnt ('rot', 'hell' oder 'spiel'). bleibt: Was der Spieler nicht genommen hat, steht auch nach der Stufe noch da. klang nennt einen Klang für klangAn(), ohne fassung wechselt sie zufällig. Beide kennen:
 //  wenn (sonst gibt es das Ziel nicht), frei (hilft, ist aber nicht nötig), setzt [Schalter], gibt/nimmt {Gegenstand: Anzahl}, laeutet (Schläge der Kirchenglocke), nach (springt sofort weiter).
 // rede: Schlüssel aus REDE oder {wenn, zeile}. wahl: [{text, rede, wenn (sonst steht die Antwort nicht zur Wahl), setzt, gibt, nimmt, nach}]. fund: Text, der nach der Aktion erscheint.
 // nach:'fertig' beendet den Auftrag.
@@ -311,10 +347,48 @@ const NEBEN={
   setzen:{aufgabe:'Setz den Grenzstein zurück',hinweis:'Er gehört auf die drei Scherben',nach:'melden',ziele:[
    {ort:'Grenze am Hollbach',aktion:'Stein auf die Scherben setzen',handlung:'abstuetzen',x:-83.4,z:83.6,hoehe:1.3,ding:'grenzstein',danach:'da',klang:'Graben',nimmt:{grenzstein:1}}]},
   melden:{aufgabe:'Geh zu Schultheiß Caspar am Rathaus',hinweis:'Der Stein steht wieder richtig',nach:'fertig',ziele:[{person:10,rede:['stein-ende','stein-lohn'],gibt:{heller:5}}]}
+ }},
+ gansbild:{titel:'Wie groß ist ein Dorf?',lohn:'Ein Rest blaues Leinen',wenn:{fertig:['probe']},stufen:{
+  angebot:{aufgabe:'Sprich mit Lene Weber',nach:'umriss',ziele:[{person:5,rede:['gans-bild-1','gans-bild-2','gans-bild-3']}]},
+  umriss:{aufgabe:'Präg dir Brunnen und Rathaus ein',hinweis:'Woran kennt man sie im Dunkeln?',brauche:2,nach:'naht',ziele:[
+   {ort:'Dorfbrunnen',aktion:'Umriss nachzeichnen',x:-41,z:-19.05,hoehe:1.9,klang:'Scharren',handlung:'zeichnen',greift:'kohle',fund:'Ein spitzes Dach über der Winde. Das kennt jeder.'},
+   {ort:'Rathaus',aktion:'Umriss nachzeichnen',x:-13.35,z:-22.72,hoehe:1.9,klang:'Scharren',handlung:'zeichnen',greift:'kohle',fund:'Ein runder Bogen, so weit wie ein Gänseschnabel.'}]},
+  naht:{aufgabe:'Beschreib Lene Weber die Umrisse',hinweis:'Ein spitzes Dach, ein runder Bogen',nach:'fertig',ziele:[
+   {person:5,rede:['gans-naht-1','gans-naht-2','gans-naht-3'],gibt:{leinen:1},wahl:[
+    {text:'Das Backhaus. Sie hat Hunger.',rede:['gans-backhaus','gans-bild-lohn'],setzt:['gans-backhaus']},
+    {text:'Den Ochsen. Sie hat Durst.',rede:['gans-ochsen','gans-bild-lohn'],setzt:['gans-ochsen']}]}]}
+ }},
+ gansmaul:{titel:'Der zweite Biss',lohn:'Zwei Äpfel',wenn:{fertig:['probe']},stufen:{
+  angebot:{aufgabe:'Sprich mit Veit Zimmermann',nach:'zug',ziele:[{person:4,rede:['gans-maul-1','gans-maul-2','gans-maul-3']}]},
+  zug:{aufgabe:'Zieh am Tuchstand an einer Schnur',hinweis:'Die rote oder die helle, nur eine',brauche:1,nach:'hebel',ziele:[
+   {ort:'Tuchstand',aktion:'An der roten Schnur ziehen',x:-19.24,z:-32.57,hoehe:1.5,klang:'Fass',handlung:'klopfen',setzt:['gans-rot'],spielt:'rot',fund:'Der Schnabel schnappt zu. Hinten sinkt ein Holzklotz, und er geht wieder auf.'},
+   {ort:'Tuchstand',aktion:'An der hellen Schnur ziehen',x:-19.24,z:-30.63,hoehe:1.5,klang:'Fass',handlung:'klopfen',spielt:'hell',fund:'Der Schnabel geht auf. Hinten wackelt ein Holzklotz.'}]},
+  hebel:{aufgabe:'Sag Veit Zimmermann, was sich rührt',hinweis:'Am Schnabel hängt ein Holzklotz',nach:'fertig',ziele:[
+   {person:4,rede:[{wenn:{schalter:['gans-rot']},zeile:'gans-hebel-rot'},{wenn:{ohne:['gans-rot']},zeile:'gans-hebel-flachs'},'gans-hebel'],gibt:{apfel:2},wahl:[
+    {text:'Lass es dran. Es zieht den Schnabel auf.',rede:['gans-klotz-dran','gans-maul-lohn']},
+    {text:'Säg es weg. Es stört nur.',rede:['gans-klotz-ab','gans-maul-lohn'],setzt:['gans-klemmt']}]}]}
+ }},
+ gansspiel:{titel:'Wem gehört der Hut?',lohn:'Eine weiße Gänsefeder',wenn:{fertig:['gansbild','gansmaul']},stufen:{
+  angebot:{aufgabe:'Sprich mit Elsbeth Krämer',nach:'buehne',ziele:[
+   {person:3,rede:['gans-hut-1',{wenn:{ohne:['veltin-still']},zeile:'gans-hut-laut'},{wenn:{schalter:['veltin-still']},zeile:'gans-hut-still'},'gans-hut-2'],wahl:[
+    {text:'Der Hut bleibt. Man soll ihn erkennen.',rede:['gans-wahl-hut'],setzt:['gans-hut']},
+    {text:'Dann bekommt jedes Haus so einen Hut.',rede:['gans-wahl-alle'],setzt:['gans-alle']}]}]},
+  buehne:{aufgabe:'Spiel die Gans am Tuchstand',hinweis:'Zieh am roten Ring',nach:'beifall',ziele:[
+   {ort:'Tuchstand',aktion:'Die Gans spielen',x:-19.24,z:-31.6,hoehe:1.5,klang:'Fass',handlung:'klopfen',setzt:['gans-gezeigt'],spielt:'spiel',fund:'Haps! Und weg ist Jettenburg.'}]},
+  beifall:{aufgabe:'Frag Lene Weber, wie es gefallen hat',hinweis:'Alle haben zugeschaut',nach:'fertig',ziele:[
+   {person:5,rede:[{wenn:{ohne:['gans-klemmt']},zeile:'gans-glatt'},{wenn:{schalter:['gans-klemmt']},zeile:'gans-klemmt'},{wenn:{schalter:['gans-hut']},zeile:'gans-ende-hut'},{wenn:{schalter:['gans-alle']},zeile:'gans-ende-alle'},'gans-lohn'],gibt:{gaensefeder:1}}]}
  }}
 };
 // Was jemand sagt, wenn er gerade nichts will. Der erste passende Eintrag gilt, bei mehreren Zeilen im Wechsel. Personen 0 bis 5 ohne Treffer plaudern wie bisher.
 const GEPLAUDER=[
+ {person:5,wenn:{schalter:['gans-hut','jodok-lene'],fertig:['gansspiel','besuch']},zeilen:['plausch-lene-hut','plausch-lene-tuch']},
+ {person:5,wenn:{schalter:['gans-alle','jodok-lene'],fertig:['gansspiel','besuch']},zeilen:['plausch-lene-alle','plausch-lene-tuch']},
+ {person:5,wenn:{schalter:['gans-hut'],fertig:['gansspiel']},zeilen:['plausch-lene-hut']},
+ {person:5,wenn:{schalter:['gans-alle'],fertig:['gansspiel']},zeilen:['plausch-lene-alle']},
+ {person:7,wenn:{schalter:['gans-hut','veltin-still'],fertig:['gansspiel']},zeilen:['plausch-veltin-gans-still','plausch-veltin-still']},
+ {person:7,wenn:{schalter:['gans-hut','veltin-laut'],fertig:['gansspiel']},zeilen:['plausch-veltin-gans-laut','plausch-veltin-laut']},
+ {person:7,wenn:{schalter:['gans-alle','veltin-still'],fertig:['gansspiel']},zeilen:['plausch-veltin-gans-alle','plausch-veltin-still']},
+ {person:7,wenn:{schalter:['gans-alle'],fertig:['gansspiel']},zeilen:['plausch-veltin-gans-alle']},
  {person:4,wenn:{schalter:['schuld-utz','veit-gestanden'],fertig:['stein']},zeilen:['plausch-veit-schuld']},
  {person:4,wenn:{schalter:['schuld-veit'],fertig:['stein']},zeilen:['plausch-veit-umtrunk']},
  {person:9,wenn:{schalter:['schuld-utz']},zeilen:['plausch-utz-schuld']},
