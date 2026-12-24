@@ -13,14 +13,15 @@ import {hausTest} from './siedlung.js';
 import {waterAt} from './alltag.js';
 import {BALL_AM_FUSS,abstandZurStrecke,ballbahn,punktAuf,schussplatz,streckeFrei,waehleKind} from './ballspiel.js';
 import {film} from './regie.js';
-import {activeLine,anglePan,bus,context,direct,effect,gruesse,jaw,player,playing,ruf,silent,t,tipEnd,vel} from './spiel.js';
+import {activeLine,anglePan,bus,cleanView,context,direct,effect,gruesse,jaw,player,playing,ruf,silent,sitz,t,tipEnd,vel} from './spiel.js';
 import {GAESTE} from './reihen.js';
 import {gegenueber} from './reihenspiel.js';
 import {klangAn,klangzufall} from './klang.js';
 import {HALTUNGEN,waehleHaltung} from './bewegung.js';
 import {assets} from './details.js';
+import {handle} from './handlung.js';
 import {FRISUREN,frisur,gesichtshaar,haarstoff,stirnband} from './haare.js';
-const {belebteFigur,gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,kinderInfo,ballAngebot,ballspielAus,passanten}=(()=>{
+const {belebteFigur,gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,kinderInfo,ballAngebot,ballspielAus,passanten,grussAngebot}=(()=>{
  const names=['Ursula Schmid','Jörg Karrer','Greta Haug','Lienhart Renz','Anna Sauter','Michel Beck','Barbara Küfer','Hans Binder','Ottilie Reiff','Ulrich Schütz','Margreth Kurz','Balthasar Maier','Katharina Bühler','Klaus Gerber','Verena Braun','Endres Dietrich','Dorothea Schlayer','Martin Weiß','Agatha Lutz','Dietrich Schmid','Klara Bader','Heinz Seiler','Ursula Bühler','Hans Vischer','Elsa Kraus','Wendel Braun','Regina Wolf','Caspar Koch','Lisbeth Lutz','Peter Haug','Gertrud Roth','Heinrich Wagner','Walpurga Ott','Matthias Kern'];
  const folk=[],palette=[0x693936,0x405450,0x865126,0x414868,0x657040,0x653f2d,0x315965];
  const linen=0xe0d3b5,hide=0x42291e,straw=0xb4894c;
@@ -576,7 +577,7 @@ const {belebteFigur,gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfS
   const kind=game.kids[game.wahl=waehleKind(player,game.kids,game.wahl)];
   return {action:'Zu '+kind.name.split(' ')[0]+' spielen',tue(){
    if(game.mit!=='amFuss')return;
-   game.mit='zurueck';spieleZu(game,kind)
+   game.mit='zurueck';handle('schiessen');spieleZu(game,kind)
   }}
  }
  function acknowledge(o,dt){
@@ -743,9 +744,10 @@ const {belebteFigur,gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfS
   }
  }
  const gaze=V();
- function name(){
+ // Die Person unter dem Zielpunkt oder null.
+ function gemeint(){
   cam.getWorldDirection(gaze);
-  let nearest=4,result='';
+  let nearest=4,result=null;
   for(let o of folk){
    if(o.bird||o.gast)continue;
    const dx=o.x-cam.position.x,dz=o.z-cam.position.z,d=dist(dx,dz);
@@ -755,11 +757,17 @@ const {belebteFigur,gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfS
    if(offset>.255||y<.12||y>1.82*o.root.scale.x)continue;
    let hidden=false;
    for(let s=.16;s<d;s+=.16)if(intersects(cam.position.x+s*dx/d,cam.position.z+s*dz/d,.04)){hidden=true;break}
-   if(!hidden){result=o.name;nearest=d}
+   if(!hidden){result=o;nearest=d}
   }
   return result
  }
- return {gaeste,ballAngebot,ballspielAus,kinderInfo,passanten:()=>folk.filter(o=>!o.bird).map(({name,frisur,tuch,gesicht,tut,last,child,x,z,wait})=>({name,frisur,tuch,gesicht,haltung:tut?.art??null,last:last?.art??null,kind:!!child,x,z,wait})),dorfStatistik:()=>folk.filter(o=>!o.child&&!o.gast).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner,o.hof?[o.hof.x,o.hof.z]:null,o.flattern>.5]),stelleHuhn,mehrLeben:init,belebeDorf:animate,belebteFigur:name=>folk.find(o=>o.name===name),passantenName:name,passantImWeg:(x,z,ohne)=>folk.some(o=>!o.bird&&o!==ohne&&dist(o.x-x,o.z-z)<o.r+.23)}
+ // Wer unter dem Zielpunkt steht und gerade nichts anderes tut, lässt sich grüßen und winkt zurück.
+ function grussAngebot(){
+  const o=direct||film||cleanView||sitz?null:gemeint();
+  if(!o||o.wave||o.kick||o.partner||o.game?.mit)return null;
+  return {action:'Grüßen',gruss:true,tue(){handle('gruessen');o.wave=2.35;gruesse(o)}}
+ }
+ return {gaeste,grussAngebot,ballAngebot,ballspielAus,kinderInfo,passanten:()=>folk.filter(o=>!o.bird).map(({name,frisur,tuch,gesicht,tut,last,child,x,z,wait})=>({name,frisur,tuch,gesicht,haltung:tut?.art??null,last:last?.art??null,kind:!!child,x,z,wait})),dorfStatistik:()=>folk.filter(o=>!o.child&&!o.gast).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner,o.hof?[o.hof.x,o.hof.z]:null,o.flattern>.5]),stelleHuhn,mehrLeben:init,belebeDorf:animate,belebteFigur:name=>folk.find(o=>o.name===name),passantenName:()=>gemeint()?.name||'',passantImWeg:(x,z,ohne)=>folk.some(o=>!o.bird&&o!==ohne&&dist(o.x-x,o.z-z)<o.r+.23)}
 })();
 
-export {ballAngebot,ballspielAus,belebeDorf,belebteFigur,dorfStatistik,gaeste,kinderInfo,mehrLeben,passantImWeg,passanten,passantenName,stelleHuhn};
+export {ballAngebot,ballspielAus,belebeDorf,belebteFigur,dorfStatistik,gaeste,grussAngebot,kinderInfo,mehrLeben,passantImWeg,passanten,passantenName,stelleHuhn};

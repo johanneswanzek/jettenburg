@@ -12,7 +12,7 @@ const stand = done => JSON.stringify({ v: 1, settings: {}, progress: { stage: 9,
 const UNTERSCHIEBEN = `try{if(!localStorage.getItem('jettenburg.test')){localStorage.setItem('jettenburg.test','1');localStorage.setItem('jettenburg.v1',${JSON.stringify(stand([true, false, true]))})}}catch{}`;
 
 let spiel;
-before(async () => { spiel = await oeffneOhneBild({ breite: 640, hoehe: 360, vorab: UNTERSCHIEBEN }); });
+before(async () => { spiel = await oeffneOhneBild({ breite: 640, hoehe: 360, vorab: UNTERSCHIEBEN + ';window.pad=null;navigator.getGamepads=()=>[window.pad];' }); });
 after(async () => { await spiel?.schliessen(); });
 
 // Bewohner und Passanten gehen umher und haben Vorrang vor dem Sitzplatz. Deshalb wird gewartet, bis der Platz frei ist.
@@ -30,6 +30,8 @@ const setzDich = async () => {
   await sitzt(true);
 };
 const fest = async () => {
+  // Der Becher steht erst da, wenn die Hand ihn abgestellt hat.
+  await spiel.page.waitForFunction(() => !jettenburg.handlung().art, null, { timeout: 60000 });
   const z = await spiel.zustand(), { becher } = await spiel.page.evaluate(() => jettenburg.stationenSichtbar());
   return { x: z.x, z: z.z, stage: z.stage, becher };
 };
@@ -44,7 +46,13 @@ test('vor dem letzten Ausschank fehlt der Platz, danach gibt es ihn', async () =
     requestAnimationFrame(f);
   }));
   assert.ok(!gesehen.includes('Platz nehmen'), 'noch kein Platz: ' + gesehen);
-  assert.equal(await spiel.erledigeStationen(), 1, 'der mittlere Tisch wird zuletzt bedient');
+  assert.equal(await page.evaluate(() => jettenburg.offeneStationen()), 1, 'der mittlere Tisch wird zuletzt bedient');
+  // Der Spieler steht davor und sieht hin: Dann trifft das Wasser den Becher, nicht den Boden davor.
+  await page.evaluate(() => jettenburg.versetze({ x: 152.6, z: 50.6, yaw: Math.atan2(151.64 - 152.6, 50.6 - 49.12), pitch: -.35 }));
+  await page.waitForFunction(() => jettenburg.stationBereit(), null, { timeout: 90000 });
+  await page.evaluate(() => jettenburg.benutze());
+  const daneben = await (await page.waitForFunction(() => { const h = jettenburg.handlung(); return h.kontakt && h.daneben !== null && { d: h.daneben }; }, null, { timeout: 90000, polling: 'raf' })).jsonValue();
+  assert.ok(daneben.d < .03, 'der Strahl verfehlt den Becher um ' + daneben.d);
   const z = await spiel.zustand();
   assert.equal(z.stage, z.finale);
   await zumZugang();
@@ -127,6 +135,27 @@ test('abgebrochenes Hinsetzen bleibt still, Pause lässt sitzen, Kartensprung be
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
 
+test('mit dem Gamepad aus dem Gehen heraus: der noch gedrückte Stick steht nicht gleich wieder auf', async () => {
+  const { page } = spiel;
+  const setze = (vor, a = false) => page.evaluate(([y, g]) => {
+    window.pad = { connected: true, mapping: 'standard', axes: [0, y, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: g && i === 0, value: +(g && i === 0) })) };
+  }, [vor, a]);
+  await zumZugang();
+  await warteAufAktion('Platz nehmen');
+  await setze(-.6, true);
+  await page.waitForFunction(() => { const z = jettenburg.zustand(); return z.sitzt && z.kameraHoehe < 1.25; }, null, { timeout: 60000 });
+  await setze(-.6);
+  await bilder(5);
+  assert.equal((await spiel.zustand()).sitzt, true, 'die Figur bleibt sitzen, solange der Stick gehalten wird');
+  await setze(0);
+  await bilder(3);
+  await setze(-.6);
+  await steht();
+  await page.evaluate(() => { window.pad = null; });
+  await bilder(2);
+  assert.deepEqual(spiel.protokoll.fehler, []);
+});
+
 test('reduzierte Bewegung: die Kamera sitzt im nächsten Bild', async () => {
   const { page } = spiel;
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -159,7 +188,17 @@ test('Neuladen im Sitzen stellt die Figur vor die Bank, auch der erste Tisch kan
   await page.evaluate(text => window.addEventListener('pagehide', () => localStorage.setItem(jettenburg.standSchluessel(), text)), stand([false, true, true]));
   await spiel.neuLaden();
   await spiel.betreten();
-  assert.equal(await spiel.erledigeStationen(), 1, 'der Tisch mit dem Sitzplatz wird zuletzt bedient');
+  assert.equal(await page.evaluate(() => jettenburg.offeneStationen()), 1, 'der Tisch mit dem Sitzplatz wird zuletzt bedient');
+  // Mit dem Rücken zum Becher bleibt der Krug in der üblichen Haltung, statt quer durchs Bild zu springen.
+  await page.evaluate(() => jettenburg.versetze({ x: 144.9, z: 54.6, yaw: Math.atan2(144.9 - 146.09, 53.01 - 54.6), pitch: 0 }));
+  await page.waitForFunction(() => jettenburg.stationBereit(), null, { timeout: 90000 });
+  const hoch = await page.evaluate(() => new Promise(fertig => {
+    const werte = [];
+    jettenburg.benutze();
+    const f = () => { const h = jettenburg.handlung(); if (h.art) { werte.push(h.oben); requestAnimationFrame(f); } else fertig(werte); };
+    f();
+  }));
+  assert.ok(hoch.length > 5 && Math.max(...hoch) < .5, 'Krug und Arm reichen bis ' + Math.max(...hoch));
   await setzDich();
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
