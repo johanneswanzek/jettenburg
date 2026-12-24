@@ -11,7 +11,7 @@ import {atmosphere,details,finishing,holeDaten,leuchteLaternen,objects} from './
 import {duty,resident,villagers} from './leben.js';
 import {paint} from './licht.js';
 import {ritzFund} from './ritzbild.js';
-import {landmarks,ritzTafel,streetscape} from './ort.js';
+import {landmarks,ritzTafel,stelleTurmuhr,streetscape} from './ort.js';
 import {inHauswand,siedlung} from './siedlung.js';
 import {alltag,auen,handwerk,plot,schwalben,schwalbenSchreck,setzeAlltag,waschtag,waterAt,wirtschaft} from './alltag.js';
 import {anziehen} from './schritte.js';
@@ -688,7 +688,8 @@ function wetterZiel(){const wahl=wetterFest??$('wetter').value;return wahl==='we
 // Überträgt Uhr, Wahl und Wetter auf Licht, Himmel und Fenster. Ohne dt gilt alles sofort, sonst gehen Himmel und Umgebungskarte weich mit.
 function stelleLicht(dt){
  const {von,nach,anteil}=lichtZiel(),folgt=lichtWahl()==='geschichte';
- mischeStimmung(von,nach,anteil,wetterZiel(),dt);wetterwerte.y=fensterlicht(folgt?uhr.stunde:FESTE_STUNDE[von]);leuchteLaternen(wetterwerte.y);
+ mischeStimmung(von,nach,anteil,wetterZiel(),dt);
+ const stunde=folgt?uhr.stunde:FESTE_STUNDE[von];wetterwerte.y=fensterlicht(stunde);stelleTurmuhr(stunde);leuchteLaternen(wetterwerte.y);
  // Eine Stunde vor dem Übergang lädt schon das nächste Himmelsbild.
  if(folgt)ladeHimmel(lichtZur((uhr.stunde+1)%24).nach)
 }

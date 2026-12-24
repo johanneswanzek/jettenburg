@@ -10,7 +10,7 @@ let unterDach=false,regenHoehen=null,regenNetz=null,regenWarm=false,regenKarten=
 // Mitte der Höhenkarte (x, z). Fern jedes Orts, bis es eine gibt.
 const regenMitte={value:new T.Vector2(1e6,1e6)},regenBild={value:null},regenStelle=new T.Vector2();
 function baueRegen(){
- const n=small?300:900,ort=new Float32Array(n*4);
+ const n=small?300:2200,ort=new Float32Array(n*4);
  let s=7127;const wurf=()=>(s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296;
  for(let i=0;i<n;i++)ort.set([wurf()*REGENKASTEN.x,wurf()*REGENKASTEN.y,wurf()*REGENKASTEN.z,(i+.5)/n],i*4);
  const form=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1));
@@ -22,12 +22,12 @@ function baueRegen(){
   varying vec2 lage;varying float deckung,breit;flat varying float eigen;
   void main(){
    // Jeder Schleier trägt acht Tropfen, fällt mit eigenem Tempo, leicht mit dem Wind, und kommt am anderen Rand des Kastens wieder herein.
-   vec3 zug=vec3(.9,-1.,-.25)*vec3(1.,8.5+2.5*fract(ort.w*37.7),1.)*seconds;
+   vec3 zug=vec3(1.9,-1.,-.5)*vec3(1.,8.5+2.5*fract(ort.w*37.7),1.)*seconds;
    vec3 ecke=cameraPosition-kasten*vec3(.5,.45,.5),p=mod(ort.xyz+zug-ecke,kasten)+ecke;
    vec2 k=(p.xz-mitte)/${REGENWEITE.toFixed(1)}+.5;vec2 h=texture2D(hoehenbild,k).rg;
    float dach=(h.r+h.g/255.)*${REGENHOEHE.toFixed(1)}+${REGENGRUND.toFixed(1)};
    bool frei=ort.w<wetterwerte.z&&(p.y-.6>dach||any(greaterThan(abs(k-.5),vec2(.5))));
-   vec3 fall=normalize(vec3(.09,-1.,-.025)),blick=p-cameraPosition;float weit=length(blick);
+   vec3 fall=normalize(vec3(.2,-1.,-.053)),blick=p-cameraPosition;float weit=length(blick);
    vec3 seite=normalize(cross(fall,blick));
    deckung=smoothstep(.7,2.,weit)*(1.-smoothstep(6.5,9.,weit));lage=position.xy+.5;breit=.03+.011*weit;eigen=ort.w;
    p+=seite*position.x*.7-fall*position.y*1.2;
@@ -39,7 +39,7 @@ function baueRegen(){
    float s=lage.x*8.,spalte=floor(s),h=fract(sin(spalte*12.99+eigen*4378.5)*437.58),x=abs(fract(s)-.5);
    float y=(lage.y-h*.6)/.4;
    if(y<0.||y>1.)discard;
-   gl_FragColor=vec4(luftKuehl*1.8,deckung*.34*(1.-smoothstep(breit*.2,breit,x))*4.*y*(1.-y));
+   gl_FragColor=vec4(luftKuehl*1.8,deckung*.3*(1.-smoothstep(breit*.2,breit,x))*4.*y*(1.-y));
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
   }`}));

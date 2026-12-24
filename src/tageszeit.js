@@ -33,12 +33,14 @@ const punkt=({um,hoch,lang})=>[lang*Math.cos(hoch)*Math.cos(um),lang*Math.sin(ho
 const TIEF=4*Math.PI/180;
 // Mischt zwei Stimmungen: {licht, luft} mit den Feldern aus STIMMUNGEN und LUFTWERTE. Farben sind Listen [r, g, b] von 0 bis 1.
 // Bild, Drehung, Streckung und Abstufung des Himmels bleiben draußen: Jede Himmelskugel zeigt genau eine Stimmung.
+// Winkel des Stunden- und des Minutenzeigers, im Uhrzeigersinn ab der Zwölf.
+const zeigerwinkel=stunde=>[stunde%12/12*2*Math.PI,stunde%1*2*Math.PI];
 // Beginnt oder endet die Nacht, wechselt das Gestirn. Das alte sinkt auf 4 Grad und verlischt, dann steigt das neue auf.
 function mischeWerte(von,nach,anteil){
  const a=STIMMUNGEN[von],b=STIMMUNGEN[nach],la=LUFTWERTE[von],lb=LUFTWERTE[nach],licht={},luft={};
  for(const k in a)if(k!=='sonneVersatz')licht[k]=/Farbe$|Toenung$|^himmel(Oben|Unten)$/.test(k)?mischeListe(kanaele(a[k]),kanaele(b[k]),anteil):linear(a[k],b[k],anteil);
  for(const k of ['kuehl','warm','glut'])luft[k]=mischeListe(la[k],lb[k],anteil);
- for(const k of ['glutStaerke','dunst','strahlen','umgebungHelle'])luft[k]=linear(la[k],lb[k],anteil);
+ for(const k of ['glutStaerke','dunst','strahlen','umgebungHelle','nachtsicht'])luft[k]=linear(la[k],lb[k],anteil);
  if(von===nach||anteil===0){licht.sonneVersatz=a.sonneVersatz.slice();return {licht,luft}}
  const p=lage(a.sonneVersatz),q=lage(b.sonneVersatz);
  if((von==='nacht')===(nach==='nacht')){
@@ -75,4 +77,4 @@ const FENSTERWERT_GLSL=`float fensterwert(vec3 p){
  n=(n^(n>>13))*1274126177u;return float(n^(n>>16))/4294967296.;
 }
 `;
-export {FENSTERWERT_GLSL,FESTE_STUNDE,UHR,fensterlicht,fensterwert,lichtZur,mischeWerte,nameAus,rueckeUhr,tageszeitName};
+export {FENSTERWERT_GLSL,FESTE_STUNDE,UHR,fensterlicht,fensterwert,lichtZur,mischeWerte,nameAus,rueckeUhr,tageszeitName,zeigerwinkel};

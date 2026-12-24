@@ -2,13 +2,14 @@
 // Karte der Sehenswürdigkeiten, Fassaden-Baukasten, die fünf Einzelbauten. Wichtige Namen: landmarks, ortskern, streetscape.
 // Reconstructed street elevations. X east, Z south, metres. Each facade is authored facing local +Z.
 import {bluete,fenster,sohlspur} from './fenster.js';
-import {C,H,T,V,barrel,beam,block,boards,box,canvas,clamp,cos,cube,cyl,dist,draw,frame,frameAt,gableGeo,here,houses,iron,laubstoff,merkeTuer,metal,orb,pi,pick,plain,plane,pole,rand,range,seed,setzeWelt,sin,small,tau,tex,up} from './welt.js';
+import {C,H,T,V,barrel,beam,block,boards,box,canvas,clamp,cos,cube,cyl,dist,draw,frame,frameAt,gableGeo,here,houses,iron,laubstoff,merkeTuer,metal,orb,pi,pick,plain,plane,pole,rand,range,scene,seed,setzeWelt,sin,small,tau,tex,up} from './welt.js';
 import {obj} from './details.js';
 import {FASSADE} from './fassade.js';
 import {mausPfad} from './ritzbild.js';
 import {kirchhecke} from './hecke.js';
 import {ziegelnetz} from './dach.js';
 import {tueren} from './handlung.js';
+import {zeigerwinkel} from './tageszeit.js';
 const landmarks=[
  ['St. Ulrich',-10.9,-2.36,-24,-20,-6,-5,9.3],
  ['Rathaus',-7.35,-24.64,-26.5,-25.5,-7,-24.64,5.15],
@@ -416,12 +417,26 @@ const clockFace=painting(768,768,g=>{
  for(let n=0;n<60;n++){g.fillRect(-2,-357,4,10);g.rotate(pi/30)}
 });
 const gilded=new T.MeshStandardMaterial({color:0xffdc77,metalness:.27,emissive:0x5a3714});
+// Die Zeiger der Turmuhr gehen mit der Spieluhr: je Zifferblatt ein kurzer für die Stunde und ein langer für die Minuten, alle in einem Netz.
+const zifferblaetter=[];
+let uhrzeiger=null,zeigerstand=-1;
+function stelleTurmuhr(stunde){
+ const minute=Math.floor(stunde*60);
+ if(minute===zeigerstand||!zifferblaetter.length)return;
+ zeigerstand=minute;
+ if(!uhrzeiger){uhrzeiger=new T.InstancedMesh(cube,gilded.clone(),zifferblaetter.length*4);uhrzeiger.material.color.multiply(C(0xffe185));uhrzeiger.name='uhrzeiger';scene.add(uhrzeiger)}
+ const teil=new T.Object3D();let i=0;
+ for(const blatt of zifferblaetter)for(const [a,l] of zeigerwinkel(minute/60).map((w,k)=>[-w,[.568,.883][k]]))for(const spitze of [false,true]){
+  const r=l*(spitze?.884:.4);
+  teil.position.set(-sin(a)*r,19.306+cos(a)*r,spitze?.164:.162);teil.rotation.z=a+(spitze?pi/4:0);
+  if(spitze)teil.scale.set(.081,.081,.061);else teil.scale.set(.039,l*1.13,.052);
+  teil.updateMatrix();uhrzeiger.setMatrixAt(i++,teil.matrix.premultiply(blatt))
+ }
+ uhrzeiger.instanceMatrix.needsUpdate=true;uhrzeiger.boundingSphere=null
+}
 function dial(){
  draw(plane,clockFace,0xffffff,0,19.306,.117,2.064,2.064,1);
- for(let [a,l] of [[.512,.568],[-2.742,.883]]){
-  box(gilded,0xffe185,-sin(a)*l*.4,19.306+cos(a)*l*.4,.162,.039,l*1.13,.052,0,0,a);
-  box(gilded,0xffe185,-sin(a)*l*.884,19.306+cos(a)*l*.884,.164,.081,.081,.061,0,0,a+pi/4)
- }
+ zifferblaetter.push(frame.clone());
  pole(gilded,0xffda73,0,19.306,.19,.075,.06,front)
 }
 function vent(x,y,w=.62,h=.706){
@@ -676,4 +691,4 @@ function streetscape(){
  }
  setzeWelt.seed(saved)
 }
-export {PUTZ,ashlar,brace,clay,footprints,holz,landmarks,lime,mossRoof,oak,ortskern,painting,pane,plank,quarry,rail,ritzTafel,rubble,simpleDoor,streetscape,stud,terra,walnut,windowGarden};
+export {PUTZ,ashlar,brace,clay,footprints,holz,landmarks,lime,mossRoof,oak,ortskern,painting,pane,plank,quarry,rail,ritzTafel,rubble,simpleDoor,stelleTurmuhr,streetscape,stud,terra,walnut,windowGarden};

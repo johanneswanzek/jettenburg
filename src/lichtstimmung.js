@@ -67,28 +67,29 @@ const STANDARD_STIMMUNG = 'nachmittag';
 //   dunst              Dichte des Dunstes gegenüber nebelDichte
 //   strahlen           Deckkraft der Lichtstrahlen unter den Baumkronen
 //   umgebungHelle      Stärke der Umgebungskarte (scene.environmentIntensity)
+//   nachtsicht         0 bis 1: So weit verlieren dunkle Flächen ihre Farbe, wie es das Auge im Mondlicht sieht
 //   himmelBild         Textur der Himmelskugel. himmelDrehung und himmelNeigung (Anteil der Bildhöhe) bringen die Sonne
 //                      des Bildes an die Stelle von sonneVersatz, himmelHoehe streckt die Kugel,
 //                      himmelKontrast (Exponent) und himmelHelle (Faktor) stufen das Bild ab
 const LUFTWERTE = {
   nachmittag: {
     kuehl: [.28, .46, .78], warm: [.76, .77, .75], glut: [1.0, .82, .55], glutStaerke: .22,
-    dunst: .30, strahlen: .5, umgebungHelle: 1,
+    dunst: .30, strahlen: .5, umgebungHelle: 1, nachtsicht: 0,
     himmelBild: 'himmel', himmelDrehung: 4.497, himmelNeigung: 0, himmelHoehe: 1.02, himmelKontrast: 1.46, himmelHelle: 1.46
   },
   abend: {
     kuehl: [.40, .43, .60], warm: [1.22, .70, .36], glut: [1.5, .78, .30], glutStaerke: .55,
-    dunst: 1.05, strahlen: .62, umgebungHelle: 1,
+    dunst: 1.05, strahlen: .62, umgebungHelle: 1, nachtsicht: 0,
     himmelBild: 'himmel_abend', himmelDrehung: 4.200, himmelNeigung: -.05, himmelHoehe: 1.2, himmelKontrast: 1.05, himmelHelle: 1.5
   },
   morgen: {
     kuehl: [.46, .54, .68], warm: [1.05, .80, .62], glut: [1.2, .82, .55], glutStaerke: .4,
-    dunst: 1.15, strahlen: .7, umgebungHelle: 1,
+    dunst: 1.15, strahlen: .22, umgebungHelle: 1, nachtsicht: 0,
     himmelBild: 'himmel_morgen', himmelDrehung: .149, himmelNeigung: -.06, himmelHoehe: 1.1, himmelKontrast: 1.05, himmelHelle: 1.25
   },
   nacht: {
     kuehl: [.035, .05, .095], warm: [.07, .09, .14], glut: [.25, .32, .5], glutStaerke: .2,
-    dunst: .9, strahlen: .12, umgebungHelle: .22,
+    dunst: .9, strahlen: .12, umgebungHelle: .22, nachtsicht: 1,
     himmelBild: 'himmel_nacht', himmelDrehung: 1.525, himmelNeigung: -.06, himmelHoehe: 1, himmelKontrast: 1.2, himmelHelle: .22
   }
 };

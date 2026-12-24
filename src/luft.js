@@ -12,13 +12,13 @@ let setzeLuft,LUFTWERT,LUFTFARBE;
  setzeLuft=(w,s)=>{
   const l=Math.hypot(...s);
   setze(luft.luftSonne,s.map(n=>n/l));setze(luft.luftKuehl,w.kuehl);setze(luft.luftWarm,w.warm);
-  setze(luft.luftGlut,w.glut.map(n=>n*w.glutStaerke));luft.luftStufen.x=w.dunst
+  setze(luft.luftGlut,w.glut.map(n=>n*w.glutStaerke));luft.luftStufen.x=w.dunst;luft.luftStufen.y=w.nachtsicht
  };
  setzeLuft(LUFTWERTE[stimmungAus(location.search)],STIMMUNGEN[stimmungAus(location.search)].sonneVersatz);
  LUFTWERT=Object.fromEntries(Object.entries(luft).map(([k,value])=>[k,{value}]));
  for(const lib of Object.values(THREE.ShaderLib))Object.assign(lib.uniforms,LUFTWERT);
  // r = Blickrichtung in Weltachsen. Kühl von der Sonne weg, warm und hell zur Sonne hin, rund um die Sonne ein Schein.
- // luftStufen.x: Dichte des Dunstes.
+ // luftStufen.x: Dichte des Dunstes, y: Nachtsicht.
  // wetterwerte: x Nässe, y Licht in den Fenstern, z Stärke des Regens, w Kraft von Sonne oder Mond (1 am Tag). Steht in jedem Stoff bereit.
  LUFTFARBE=`
  uniform vec3 luftSonne,luftKuehl,luftWarm,luftGlut,luftStufen;
@@ -33,13 +33,18 @@ let setzeLuft,LUFTWERT,LUFTFARBE;
  c.lights_physical_fragment=`
  #ifndef TROCKEN
  {float oben=clamp(dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz),0.,1.),nass=wetterwerte.x*mix(.4,1.,oben);
-  diffuseColor.rgb*=mix(1.,.62,nass);roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.3),nass*.8);}
+  diffuseColor.rgb*=mix(1.,.52,nass);roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.3),nass*.8);}
  #endif
  `+c.lights_physical_fragment;
  c.fog_pars_vertex='#ifdef USE_FOG\n varying vec3 vLuft;\n#endif';
  c.fog_vertex='#ifdef USE_FOG\n vLuft=(vec4(mvPosition.xyz,0.)*viewMatrix).xyz;\n#endif';
  c.fog_pars_fragment='#ifdef USE_FOG\n uniform vec3 fogColor;uniform float fogDensity;varying vec3 vLuft;'+LUFTFARBE+'\n#endif';
  c.fog_fragment=`#ifdef USE_FOG
+  // Im Mondlicht sieht das Auge kaum Farbe: Dunkles wird graublau, was warm im Laternenschein liegt, behält sie.
+  if(luftStufen.y>0.){
+   float mond=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
+   gl_FragColor.rgb=mix(gl_FragColor.rgb,mond*vec3(.84,.98,1.22),luftStufen.y*.72*(1.-smoothstep(.3,.6,mond))*(1.-smoothstep(1.5,2.4,gl_FragColor.r/max(gl_FragColor.g,.001))));
+  }
   float weit=max(length(vLuft)-14.,0.);
   // Der Dunst liegt am Boden: Ein Blick nach oben verlässt ihn, ein Blick hinab taucht tiefer ein.
   float steigt=clamp(vLuft.y*.04,-1.,8.);

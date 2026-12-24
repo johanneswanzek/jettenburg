@@ -2,7 +2,7 @@
 // Uhr, Übergänge des Lichts und Licht in den Fenstern. Dieselbe Datei läuft im Browser.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { UHR, rueckeUhr, lichtZur, tageszeitName, mischeWerte, fensterlicht, fensterwert } = require('../../src/tageszeit.js');
+const { UHR, rueckeUhr, lichtZur, tageszeitName, mischeWerte, fensterlicht, fensterwert, zeigerwinkel } = require('../../src/tageszeit.js');
 const { STIMMUNGEN, LUFTWERTE } = require('../../src/lichtstimmung.js');
 
 const nah = (a, b, toleranz = 1e-6) => Math.abs(a - b) <= toleranz;
@@ -81,8 +81,13 @@ test('an den Enden gelten genau die Werte der Stimmungen', () => {
     assert.equal(licht.belichtung, STIMMUNGEN[name].belichtung);
     const [r, g, b] = licht.sonneFarbe.map(v => Math.round(v * 255));
     assert.equal(r << 16 | g << 8 | b, STIMMUNGEN[name].sonneFarbe);
-    for (const k of ['kuehl', 'warm', 'glut', 'glutStaerke', 'dunst', 'strahlen', 'umgebungHelle']) assert.deepEqual(luft[k], LUFTWERTE[name][k], name + '.' + k);
+    for (const k of ['kuehl', 'warm', 'glut', 'glutStaerke', 'dunst', 'strahlen', 'umgebungHelle', 'nachtsicht']) assert.deepEqual(luft[k], LUFTWERTE[name][k], name + '.' + k);
   }
+});
+
+test('die Zeiger der Turmuhr stehen zur Stunde richtig', () => {
+  const grad = stunde => zeigerwinkel(stunde).map(w => Math.round(w * 180 / Math.PI));
+  assert.deepEqual([0, 3, 10.5, 12, 18.25].map(grad), [[0, 0], [90, 0], [315, 180], [0, 0], [188, 90]]);
 });
 
 test('Fensterlicht über den Tag', () => {

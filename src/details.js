@@ -206,7 +206,7 @@ function atmosphere(){
  const dust=new T.Points(buf,staub);dust.frustumCulled=false;scene.add(dust);
  baueStrahlen(kronen);
  // Die Lichter bleiben immer in der Szene. Käme eines dazu, übersetzte three.js jeden Shader neu.
- if(!small)for(let i=0;i<4;i++){const l=new T.PointLight(0xff9a4a,0,9);laternenLichter.push(l);scene.add(l)}
+ if(!small)for(let i=0;i<4;i++){const l=new T.PointLight(0xffb469,0,14);laternenLichter.push(l);scene.add(l)}
 }
 // Hellt die Flammen auf und stellt die Lichter an die vier nächsten Laternen. hell: Licht in den Fenstern, 0 bis 1.
 function leuchteLaternen(hell){
@@ -215,7 +215,7 @@ function leuchteLaternen(hell){
  if(!laternenLichter.length)return;
  const nah=laternen.map(o=>({o,d:o.distanceTo(cam.position)})).sort((a,b)=>a.d-b.d);
  // Je näher die fünfte Laterne kommt, desto schwächer die vierte. So springt beim Wechsel kein Licht.
- laternenLichter.forEach((l,i)=>{l.position.copy(nah[i].o);l.intensity=14*hell*clamp((nah[4].d-nah[i].d)/3,0,1)})
+ laternenLichter.forEach((l,i)=>{l.position.copy(nah[i].o);l.intensity=17*hell*clamp((nah[4].d-nah[i].d)/3,0,1)})
 }
 
 function finishing(){

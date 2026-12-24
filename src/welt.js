@@ -419,7 +419,7 @@ function ground(){
   roughnessFactor=mix(roughnessFactor,.06,pfuetze);
   `)
   // Halme und Erde verschatten einander, nur nasser Stein und Wasser spiegeln den Himmel. Sonst liegt Blau auf der Wiese.
-  .replace('#include <aomap_fragment>','#include <aomap_fragment>\n reflectedLight.indirectSpecular*=mix(.2,1.,max(max(pflaster*path*.6,wasser*path),pfuetze));')
+  .replace('#include <aomap_fragment>','#include <aomap_fragment>\n reflectedLight.indirectSpecular*=mix(.2,1.,max(max(pflaster*path*.6,wasser*path),pfuetze*.6));')
  };
  // Tiles outside the camera can be discarded before sending terrain to the GPU.
  for(let a=-4;a<4;a++)for(let b=-4;b<4;b++){
