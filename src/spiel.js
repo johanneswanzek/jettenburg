@@ -32,8 +32,9 @@ import {baueHandlungen,bewegeHandlung,brichHandlungAb,handle,handlungLaeuft,klop
 import {blicktempo,druecke,gamepad,gehwunsch,greifeSteuerkreis,imGehfeld,joy,joystick,kameraRuhig,liesGamepad,loseSteuerkreis,pruefeVorgemerkt,vergissDruck,vibriere} from './eingabe.js';
 import {GANG,beschleunige,federn,neueFeder,schrittlaenge,wippen,zieltempo} from './gang.js';
 import {MUSIKSPUREN,dorfklang,klangAn,klangVorab,musikTakt,tracks} from './klang.js';
-import {KLAENGE,RUFE,untergrund} from './klangplan.js';
+import {KLAENGE,untergrund} from './klangplan.js';
 import {zeigeMessung} from './messung.js';
+import {glockeVerklungen,mischeRuf,rempleAn,ruf,stopRuf,zurufTakt} from './zuruf.js';
 const anfang={x:-36,z:-14,yaw:-.88,pitch:0},player={...anfang},keys={},vel=new T.Vector2(),pad=new T.Vector2();
 let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,glockeNeu=false,nextTalk=0,tipEnd=0,silent=false;
 // Solange der Spieler am Wirtstisch sitzt: weg von 0 (steht) bis 1 (sitzt), auf (steht gerade auf), gehoert (Bank hat geknarrt).
@@ -59,35 +60,6 @@ function smooth(p,v,s=.055){
  if(!p||Math.abs((p.goal??-1)-v)<.001)return;
  p.goal=v;p.setTargetAtTime(v,context.currentTime,s)
 }
-let ruf=null;
-const stimmprobe=new Float32Array(512);
-function stopRuf(){
- if(!ruf)return;
- const v=ruf;ruf=null;v.o.mund=0;
- if(notice===v.subtitle)tipEnd=t;
- if(v.node){
-  v.gain.gain.cancelScheduledValues(context.currentTime);
-  v.gain.gain.setTargetAtTime(0,context.currentTime,.017);
-  v.node.stop(context.currentTime+.088)
- }
-}
-async function gruesse(o){
- if(!context||ruf||activeLine>=0||!playing||film||t<6||$('questScroll'))return;
- const id=o.ruf,v=ruf={o,id};
- const buf=await samples['ruf'+id];
- if(ruf!==v)return;
- if(activeLine>=0||!playing||dist(o.x-player.x,o.z-player.z)>4){ruf=null;return}
- v.subtitle=o.name+' · „'+RUFE[id]+'“';hint(v.subtitle,(buf?.duration||2.6)+.28);
- o.wieder=t+42;
- if(!buf){ruf=null;return}
- v.node=context.createBufferSource();v.node.buffer=buf;
- v.gain=context.createGain();v.gain.gain.value=0;
- v.pan=context.createStereoPanner?.();
- v.an=context.createAnalyser();v.an.fftSize=512;
- v.node.connect(v.an);v.an.connect(v.gain);
- if(v.pan){v.gain.connect(v.pan);v.pan.connect(bus)}else v.gain.connect(bus);
- v.node.onended=()=>{o.mund=0;if(ruf===v)ruf=null};v.node.start()
-}
 // Klang der laufenden Gesprächszeile: Pegel, Richtung und Grenzfrequenz. Hinter einer Hauswand klingt ein fremdes Zwiegespräch leise und dumpf.
 function stimmziel(){
  const vol=$('voice').value/100;
@@ -99,14 +71,7 @@ function volume(){
  if(!context)return;
  const amb=$('ambient').value/100,vol=$('voice').value/100,mel=$('music').value/100;
  smooth(bus.gain,silent?0:1,.018);
- if(ruf?.node){
-  const {o,gain,pan,an}=ruf,d=dist(o.x-player.x,o.z-player.z);
-  smooth(gain.gain,vol*.94*clamp((8-d)/6.7,0,1),.027);
-  smooth(pan?.pan,anglePan(o.x,o.z)*.81);
-  an.getFloatTimeDomainData(stimmprobe);
-  let p=0;for(let x of stimmprobe)p+=x*x;
-  o.mund=.45*(o.mund||0)+.55*clamp(Math.sqrt(p/512)*6.8,0,1)
- }
+ mischeRuf(vol);
  const speaking=activeLine>=0||!!ruf,source=waterAt(player.x,player.z),well=source[2];
  // waterAt nennt auch die beiden Brunnen. Bachmusik und Frösche gehören nur an den Hollbach.
  const bach=player.x<-80?well:Infinity;
@@ -159,7 +124,7 @@ function unlock(){
    if(context.createStereoPanner&&n==='Wasser'){let p=scenes[n]=context.createStereoPanner();f.connect(p);p.connect(bus)}else f.connect(bus)
   }
   meter=context.createAnalyser();meter.fftSize=512;
-  for(let n of [...Array.from({length:12},(_,i)=>'Schritt'+i),'Glocke','Holz',...RUFE.map((_,i)=>'ruf'+i),...klangVorab()])hole(n);
+  for(let n of [...Array.from({length:12},(_,i)=>'Schritt'+i),'Glocke','Holz',...klangVorab()])hole(n);
   ladeAuftragsstimme()
  }
  context.resume().catch(()=>{});volume();
@@ -270,6 +235,14 @@ function use(){
 const inHoerweite=v=>Math.min(v.distance,villagers[v.i+1].distance)<=10;
 // Sekunden seit Beginn der ersten Zeile eines Treffens. Agnes und Jakob warten beim ersten Mal, bis der Spieler angekommen ist.
 const treffenSeit=v=>v.phase-32-(v.i===0&&v.round===0?5:0);
+// Ob in Hörweite gerade ein Treffen seine Zeilen spricht oder gleich beginnt. Ein Ruf dazwischen kostete eine davon.
+function zwiegespraechNah(){
+ return villagers.some(v=>{
+  if(v.i%2||!inHoerweite(v))return false;
+  const dt=treffenSeit(v);
+  return dt>-6&&dt<D.talks[v.i>>1][v.round%2].reduce((summe,id)=>summe+D.durations[id]+.459,0)
+ })
+}
 // Käme eine Stimme erst beim Sprechen, verlängerte sie ihre Zeile und die nächste fiele aus. Vor dem Treffen lädt deshalb die erste Zeile,
 // mit seinem Beginn der Rest der Runde, auch wenn der Spieler die erste verpasst.
 function ladeTreffenVor(){
@@ -284,7 +257,7 @@ function dialogue(){
  if(displayStage!==null&&!direct&&t>=questAt){questNotice(displayStage);setzeRegie.displayStage(null)}
  if(activeLine>=0&&(t>=until||!direct&&sprecher(D.lines[activeLine][0]).distance>14)){if(!redeWeiter())hush()}
  reihenRolle();
- if(ringCount&&t>=ringAt){effect('Glocke',$('ambient').value*.009*clamp(1.27-dist(player.x+3.7,player.z+6.6)/48,.14,1),false,anglePan(-3.7,-6.6)*.62);if(glockeNeu){glockeNeu=false;schwalbenSchreck()}ringAt=t+1.79;ringCount--}
+ if(ringCount&&t>=ringAt){effect('Glocke',$('ambient').value*.009*clamp(1.27-dist(player.x+3.7,player.z+6.6)/48,.14,1),false,anglePan(-3.7,-6.6)*.62);if(glockeNeu){glockeNeu=false;schwalbenSchreck()}ringAt=t+1.79;if(!--ringCount)glockeVerklungen()}
  if(activeLine<0&&!ruf&&t>nextTalk&&!$('questScroll')&&!film){
   for(let v of villagers){
    if(v.i%2||!v.meeting||!inHoerweite(v))continue;
@@ -473,6 +446,8 @@ function move(dt){
    if(wunsch>3&&echt<wunsch*.4&&g.gestossen<=0){
     g.gestossen=.7;klangAn('Anstoss');vibriere(24);stosseKopf(-.12,-.22)
    }
+   // Menschen weichen aus oder lassen einen durch (walkStep). Wer im Lauf in sie hineinrennt, bekommt es zu hören.
+   if(echt>2.9&&rempleAn(vel.x,vel.y)){klangAn('Anstoss',{staerke:.6});vibriere(24);stosseKopf(-.08,-.12)}
    // Aus vollem Lauf angehalten: Die Sohlen scharren, der Kopf nickt nach.
    if(g.schwung>3.6&&!ziel.tempo&&g.gestossen<=0){g.gestossen=.7;klangAn('Scharren');stosseKopf(-.07,-.12)}
   }
@@ -508,7 +483,7 @@ function play(){
  unlock();suppressLock=false;ladeAusruestung();
  if(!mobile&&renderer.domElement.requestPointerLock&&!document.pointerLockElement){
   lockRequested=true;
-  try{const req=renderer.domElement.requestPointerLock();req?.catch(()=>{lockRequested=false})}catch{lockRequested=false}
+  try{const req=renderer.domElement.requestPointerLock(),fertig=()=>{lockRequested=false};req?.then(fertig,fertig)}catch{lockRequested=false}
  }
  move(0);hud()
 }
@@ -551,6 +526,8 @@ for(let id of ['music','voice','ambient'])$(id).oninput=volume;
 // Die neue Auflösung leert die Zeichenfläche. In der Pause malt sonst niemand mehr.
 $('quality').onchange=()=>{resize();maleStandbild()};$('stueck').onchange=volume;
 $('licht').onchange=()=>{
+ // Wer mitten im Übergang zum Abend selbst wählt, beendet ihn.
+ blende=null;$('abenddunkel').style.opacity=0;
  lichtAusAdresse=null;stelleLicht();
  maleStandbild()
 };
@@ -606,7 +583,7 @@ function loop(now){
   if(gegenueber()>=0&&gegenueber()<6)wartezeit[gegenueber()>>1]+=dt;
   articulation(dt);for(let o of villagers)duty(o,started?t:sceneTime,dt);belebeDorf(sceneTime,dt);
   for(let fn of animated)fn(sceneTime);
-  if(playing){move(dt);blendet(dt);dialogue();shoot();bewegeHaende(dt);bewegeHandlung(dt);hud();trageLaib(dt);pruefeVorgemerkt();miniKarte();volume();if(t>=merkenAb)sichern()}
+  if(playing){move(dt);blendet(dt);dialogue();shoot();bewegeHaende(dt);bewegeHandlung(dt);hud();trageLaib(dt);pruefeVorgemerkt();miniKarte();zurufTakt();volume();if(t>=merkenAb)sichern()}
   else if(!started){waermeHandlungenVor();cam.rotation.y+=sin(sceneTime*.43)*dt*.004}
   paint();zeigeMessung(raw,{renderer,factor,knapp,small})
  }
@@ -711,4 +688,4 @@ ladeStand();
 resize();home();himmelslicht();requestAnimationFrame(loop);
 // Andere Module ändern diese Werte nur hierüber, eine importierte Bindung lässt sich nicht beschreiben.
 const setzeSpiel={glockeNeu:w=>glockeNeu=w,nextTalk:w=>nextTalk=w,ringAt:w=>ringAt=w,ringCount:w=>ringCount=w,sceneTime:w=>sceneTime=w,sitz:w=>sitz=w,stage:w=>stage=w,t:w=>t=w,tipEnd:w=>tipEnd=w};
-export {activeLine,adapt,amZiel,anfang,anglePan,aufstehen,bankToene,bus,cleanView,clearInput,closeDialog,context,direct,direction,effect,factor,faders,gangbild,gruesse,hint,hole,hush,jaw,keys,knapp,ladeStimmenVor,line,maleStandbild,mausfund,near,nextTalk,notice,openDialog,pad,pause,photograph,player,playing,roundSound,ruf,sanft,sceneTime,schweig,setzeSpiel,sichern,silent,sitz,smooth,sprich,stage,standWelt,started,stepClock,stimmziel,stosseKopf,t,target,tipEnd,turn,until,use,vel,visit,webklang};
+export {activeLine,adapt,amZiel,anfang,anglePan,aufstehen,bankToene,bus,cleanView,clearInput,closeDialog,context,direct,direction,effect,factor,faders,gangbild,hint,hole,hush,jaw,keys,knapp,ladeStimmenVor,line,maleStandbild,mausfund,near,nextTalk,notice,openDialog,pad,pause,photograph,player,playing,ringCount,roundSound,samples,sanft,sceneTime,schweig,setzeSpiel,sichern,silent,sitz,smooth,sprich,stage,standWelt,started,stepClock,stimmziel,stosseKopf,t,target,tipEnd,turn,until,use,vel,visit,webklang,zwiegespraechNah};

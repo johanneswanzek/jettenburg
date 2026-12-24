@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { namensMaengel } = require('../../tools/referenzliste.js');
 
 const ansichten = JSON.parse(fs.readFileSync(path.join(__dirname, '../../tools/referenzansichten.json'), 'utf8'));
 const ganz = (n, von, bis) => Number.isInteger(n) && n >= von && n <= bis;
@@ -15,9 +16,16 @@ test('Referenzansichten: Liste mit mindestens acht Einträgen', () => {
 });
 
 test('Referenzansichten: Namen sind eindeutig und als Dateiname brauchbar', () => {
-  const namen = ansichten.map(a => a.name);
-  for (const n of namen) assert.match(String(n), /^[a-z0-9-]+$/, 'Name „' + n + '“');
-  assert.equal(new Set(namen).size, namen.length, 'doppelter Name');
+  assert.deepEqual(namensMaengel(ansichten), []);
+});
+
+test('Referenzansichten: fehlende, falsche und doppelte Namen fallen auf', () => {
+  for (const name of [undefined, null, 1, '', 'Kirche', 'a/b', '../a']) assert.equal(namensMaengel([{ name }]).length, 1, JSON.stringify(name));
+  assert.equal(namensMaengel([{ name: 1 }, { name: '1' }]).length, 1, 'die Zahl ist der Mangel, nicht der Text');
+  assert.match(namensMaengel([{ name: 'kirche' }, { name: 'rathaus' }, { name: 'kirche' }])[0], /Eintrag 2.*doppelt/);
+  assert.equal(namensMaengel([null]).length, 1);
+  assert.equal(namensMaengel({}).length, 1);
+  assert.deepEqual(namensMaengel([{ name: 'kirche' }, { name: 'dorfstrasse-4' }]), []);
 });
 
 test('Referenzansichten: jeder Eintrag hat genau eine Ortsangabe', () => {

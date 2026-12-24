@@ -227,7 +227,7 @@ function duty(o,t,dt){
  nahe(MIM.laecheln,engage?.2+.17*g+.06*breath-.1*tilt:.05,8);
  // Die Lautstärke öffnet den Mund, der Text formt ihn. Bei Stille bleibt er zu.
  const spricht=talking?Math.min(1,jaw*3):0;
- nahe(MIM.auf,talking?jaw*(laut?.45+.95*laut.auf-.4*laut.presse:1):0,26);
+ nahe(MIM.auf,talking?jaw*(laut?.45+.95*laut.auf-.4*laut.presse:1):.7*(o.mund||0),26);
  nahe(MIM.rund,talking?clamp(.5*roundSound+(laut?laut.rund*.6*spricht:0),0,1):0,17);
  nahe(MIM.breit,laut?laut.breit*.45*spricht:0,17);
  nahe(MIM.presse,laut?laut.presse*.7*spricht:0,24);
