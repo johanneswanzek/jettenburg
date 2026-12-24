@@ -20,6 +20,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { oeffneSpiel } = require('../tests/e2e/harness.js');
+const { namensMaengel } = require('./referenzliste.js');
 
 const opt = {};
 for (let i = 2; i < process.argv.length; i++) {
@@ -109,7 +110,9 @@ if (opt.referenz !== undefined) {
   if (typeof opt.referenz !== 'string') scheitere('--referenz braucht einen Ordner, zum Beispiel --referenz ../referenz.');
   referenz = zielordner(opt.referenz);
   // Jede Ansicht hat ihre feste Uhrzeit. So stehen die Bewohner in jedem Lauf gleich, auch mit --nur.
-  ansichten = JSON.parse(fs.readFileSync(path.join(__dirname, 'referenzansichten.json'), 'utf8')).map((a, i) => ({ ...a, zeit: 60 + i * 30 }));
+  const liste = JSON.parse(fs.readFileSync(path.join(__dirname, 'referenzansichten.json'), 'utf8')), maengel = namensMaengel(liste);
+  if (maengel.length) scheitere('tools/referenzansichten.json: ' + maengel.join('. '));
+  ansichten = liste.map((a, i) => ({ ...a, zeit: 60 + i * 30 }));
   if (opt.nur !== undefined) {
     const namen = String(opt.nur).split(',').filter(Boolean);
     const unbekannt = namen.filter(n => !ansichten.some(a => a.name === n));
