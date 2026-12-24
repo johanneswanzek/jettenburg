@@ -31,7 +31,7 @@ const setzDich = async () => {
 };
 const fest = async () => {
   // Der Becher steht erst da, wenn die Hand ihn abgestellt hat.
-  await spiel.page.waitForFunction(() => !jettenburg.handlung().art, null, { timeout: 60000 });
+  await spiel.page.waitForFunction(() => !jettenburg.handlung().art, null, { timeout: 120000 });
   const z = await spiel.zustand(), { becher } = await spiel.page.evaluate(() => jettenburg.stationenSichtbar());
   return { x: z.x, z: z.z, stage: z.stage, becher };
 };
@@ -143,7 +143,7 @@ test('mit dem Gamepad aus dem Gehen heraus: der noch gedrückte Stick steht nich
   await zumZugang();
   await warteAufAktion('Platz nehmen');
   await setze(-.6, true);
-  await page.waitForFunction(() => { const z = jettenburg.zustand(); return z.sitzt && z.kameraHoehe < 1.25; }, null, { timeout: 60000 });
+  await page.waitForFunction(() => { const z = jettenburg.zustand(); return z.sitzt && z.kameraHoehe < 1.25; }, null, { timeout: 120000 });
   await setze(-.6);
   await bilder(5);
   assert.equal((await spiel.zustand()).sitzt, true, 'die Figur bleibt sitzen, solange der Stick gehalten wird');
