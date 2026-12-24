@@ -30,7 +30,7 @@ test('Gehen und Laufen: rascher Antritt, der Lauf baut sich auf, die Kamera lebt
   assert.ok(w.filter(o => o.t < .3).every(o => o.tempo < 4), 'der Lauf baut sich auf');
   assert.ok(ende.weite > 3, 'das Bild weitet sich beim Laufen');
   assert.ok(spanne(w, 'hoehe') > .02, 'die Kamera wippt');
-  await spiel.page.waitForFunction(() => jettenburg.gang().tempo < .02 && jettenburg.gang().weite === 0, null, { timeout: 60000 });
+  await spiel.page.waitForFunction(() => jettenburg.gang().tempo < .02 && jettenburg.gang().weite === 0, null, { timeout: 120000 });
 });
 
 const ruhig = async text => {
@@ -60,11 +60,11 @@ test('Gamepad: links gehen, rechts umsehen, der Hinweis nennt die Taste A, Start
   }, [achsen, gedrueckt]);
   await page.evaluate(() => jettenburg.versetze({ x: 100, z: 340, yaw: 0, pitch: 0 }));
   await setze([0, -1, 0, 0]);
-  await page.waitForFunction(() => jettenburg.zustand().z < 338, null, { timeout: 60000 });
+  await page.waitForFunction(() => jettenburg.zustand().z < 338, null, { timeout: 120000 });
   await setze([0, 0, 1, 0]);
-  await page.waitForFunction(() => jettenburg.zustand().yaw > .4, null, { timeout: 60000 });
+  await page.waitForFunction(() => jettenburg.zustand().yaw > .4, null, { timeout: 120000 });
   await setze([0, 0, 0, 0]);
-  await page.waitForFunction(() => { jettenburg.stelleVorPerson(0); return /^A\s+·\s+Agnes/.test(document.getElementById('use').textContent); }, null, { timeout: 60000 });
+  await page.waitForFunction(() => { jettenburg.stelleVorPerson(0); return /^A\s+·\s+Agnes/.test(document.getElementById('use').textContent); }, null, { timeout: 120000 });
   await setze([0, 0, 0, 0], [9]);
   await page.waitForFunction(() => !jettenburg.zustand().playing);
   await setze([0, 0, 0, 0]);

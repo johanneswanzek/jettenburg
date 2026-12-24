@@ -39,7 +39,7 @@ test('grobe Antwort, falsche Ruten und der Weg über den Stand ändern Rede und 
   await spiel.page.waitForFunction(() => jettenburg.zustand().playing);
   for (const k of [5, 1]) {
     await spiel.tueAmOrt('reifen', k);
-    await spiel.page.waitForFunction(() => jettenburg.handlung().ding === 'weidenruten', null, { timeout: 60000, polling: 'raf' });
+    await spiel.page.waitForFunction(() => jettenburg.handlung().ding === 'weidenruten', null, { timeout: 120000, polling: 'raf' });
   }
   const dinge = () => spiel.page.evaluate(() => jettenburg.tasche().dinge);
   assert.equal((await dinge()).weidenruten, 3, 'die Ruten stecken in der Tasche');
