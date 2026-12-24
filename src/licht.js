@@ -137,7 +137,7 @@ function cull(){
   prevOrigin.copy(cam.position);qualityLevel=stufe;
   for(let m of rangeObjects){
    let count=0,b=m.userData;
-   const teil=!low?1:stufe===2&&b.r<70?.5:.643,radius=b.r*teil,ab=(b.ab*teil)**2;   // Bäume und Fachwerk springen auch knapp nicht auf.
+   const teil=!low?1:stufe===2&&b.weit<70?.5:.643,radius=b.r*teil,ab=(b.ab*teil)**2;   // Bäume und Fachwerk springen auch knapp nicht auf. weit: Sichtweite samt Fernform, damit beide am selben Kreis wechseln.
    for(let block of b.blocks){
     if((block.x-cam.position.x)**2+(block.z-cam.position.z)**2>(radius+20)**2)continue;
     for(let [matrix,c] of block.items){

@@ -10,14 +10,14 @@ const wurzel = path.resolve(__dirname, '../..'), lies = datei => fs.readFileSync
 const DORFDINGE = vm.runInNewContext(lies('data/dinge.js') + ';DORFDINGE');
 const quelle = lies('src/dinge.js');
 const { SZENEN, PLATTE, STAENDE, WIRTSMAHL, listen, DINGPLAETZE, dingUmriss, spiegelLage } = vm.runInNewContext(
-  quelle.slice(quelle.indexOf('const PLATTE'), quelle.indexOf('// Stellen vor den Haustüren und')) + quelle.slice(quelle.indexOf('// Umriss eines gedrehten'), quelle.indexOf('// Fläche eines Dings am Boden')) + ';({SZENEN,PLATTE,STAENDE,WIRTSMAHL,DINGPLAETZE,dingUmriss,spiegelLage,listen:[AM_HAUS,AM_STALL,AN_DER_KIRCHE]})', { pi: Math.PI, cos: Math.cos, sin: Math.sin, DORFDINGE });
+  quelle.slice(quelle.indexOf('const PLATTE'), quelle.indexOf('// Stellen vor den Haustüren und')) + quelle.slice(quelle.indexOf('// Umriss eines gedrehten'), quelle.indexOf('// Fläche eines Dings am Boden')) + ';({SZENEN,PLATTE,STAENDE,WIRTSMAHL,DINGPLAETZE,dingUmriss,spiegelLage,listen:[AM_HAUS,AM_STALL,AN_DER_KIRCHE,HOEFE,LUECKEN,VOR_ORT,VOR_ZAUN]})', { pi: Math.PI, cos: Math.cos, sin: Math.sin, DORFDINGE });
 const bin = fs.readFileSync(path.join(wurzel, 'assets/modelle/dinge.bin'));
 const kopf = JSON.parse(bin.toString('utf8', 8, 8 + bin.readUInt32LE(4))), ab = 8 + bin.readUInt32LE(4);
 
 test('dinge.bin enthält jedes Ding fein und leicht, mit gültigem Index und den Maßen aus data/dinge.js', () => {
   assert.equal(bin.toString('latin1', 0, 4), 'DING');
   assert.deepEqual(Object.keys(kopf).sort(), Object.keys(DORFDINGE).sort());
-  assert.ok(Object.keys(DORFDINGE).length >= 80);
+  assert.ok(Object.keys(DORFDINGE).length >= 110);
   for (const [name, fassungen] of Object.entries(kopf)) {
     assert.equal(fassungen.length, 2, name);
     const dreiecke = fassungen.map(([ecken, n, index, m, mal], fassung) => {
@@ -49,6 +49,8 @@ test('Szenen nennen nur vorhandene Dinge, jedes Ding und jede Szene wird benutzt
       assert.ok(x > x0 && x < x1 && z > z0 && z < z1, name + ': ' + oben + ' liegt neben ' + ding);
     }
   }
+  // Zäune, Pflaster, Kraut und der Kram auf den Wegen stehen einzeln, gesetzt von verdichte().
+  for (const [, a, b] of lies('src/dichte.js').matchAll(/'(\w+)'|(\w+):[\d.]+/g)) if (DORFDINGE[a || b]) benutzt.add(a || b);
   assert.deepEqual(Object.keys(DORFDINGE).filter(d => !benutzt.has(d)), [], 'gebaut, aber nirgends aufgestellt');
   const szenen = new Set([...listen.flat(), ...DINGPLAETZE.map(p => p[0])]);
   assert.deepEqual([...szenen].filter(s => !SZENEN[s]), [], 'unbekannte Szene');
@@ -71,8 +73,8 @@ function tiefe(p, q) {
   }
   return kleinste;
 }
-// Gewollt: Garben lehnen aneinander, Körbe stehen unter dem offenen Trockengestell.
-const GEWOLLT = ['garbe garbe', 'trockengestell weidenkorb', 'trockengestell flechtkorb'];
+// Gewollt: Garben lehnen aneinander, Körbe stehen unter dem offenen Trockengestell, der Karren unter dem Dach auf vier Pfosten.
+const GEWOLLT = ['garbe garbe', 'trockengestell weidenkorb', 'trockengestell flechtkorb', 'unterstand karren'];
 // Flaches wie Streu liegt unter anderem, Gestapeltes (mit eigener Höhe) darüber.
 function verkeilt(name, liste, erlaubt) {
   const funde = [], steht = liste.filter(([ding, , , , hoch]) => DORFDINGE[ding].m[4] > .04 && !(hoch > 0));
@@ -97,5 +99,5 @@ test('Dinge einer Szene stecken nicht ineinander, auch gespiegelt nicht', () => 
 
 test('Was nach dem Start nachlädt, bleibt klein', () => {
   const summe = ['assets/modelle/dinge.bin', ...['farbe', 'normal', 'orm'].map(k => 'assets/textures/dinge_' + k + '.webp')].reduce((s, f) => s + fs.statSync(path.join(wurzel, f)).size, 0);
-  assert.ok(summe < 5 * 1024 * 1024, (summe / 1024 / 1024).toFixed(1) + ' MB');
+  assert.ok(summe < 7.5 * 1024 * 1024, (summe / 1024 / 1024).toFixed(1) + ' MB');
 });

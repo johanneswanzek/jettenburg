@@ -10,7 +10,7 @@ import {activeLine,anglePan,bus,context,direct,hint,hole,notice,player,playing,r
 import {film,laeute} from './regie.js';
 import {gegenueber,reihenlauf,sprecher} from './reihenspiel.js';
 // Bis zu welchem Abstand jemand ruft. vorbei ist der Gruß von selbst, gruss der auf die Taste.
-const WEIT={gruss:4,vorbei:4,stoss:2,arbeit:5,glocke:6.5,ereignis:6.5};
+const RUFWEITE={gruss:4,vorbei:4,stoss:2,arbeit:5,glocke:6.5,ereignis:6.5};
 const VORRAT=24,GEDULD=1500; // GEDULD: So viele Millisekunden wartet ein Ruf auf seine Aufnahme, dann bleibt es beim Text.
 let ruf=null,ruheBis=0,naechsterBlick=0,antwortBis=0,antwortAb=0,laeutenAb=0;
 const stimmprobe=new Float32Array(512),vorrat=new Set();
@@ -41,11 +41,11 @@ async function gruesse(o,anlass='gruss',detail){
  if(stumm()||ruf&&anlass!=='stoss'||anlass!=='gruss'&&!passtVonSelbst())return;
  if(anlass==='arbeit'&&t<Math.max(ruheBis,o.arbeitAb||0))return;
  const a=ausruf(o.name,anlass==='vorbei'?'gruss':anlass,{detail,lauf:reihenlauf,tatGesagt:o.tatGesagt});
- if(!a||weitWeg(o)>WEIT[anlass])return;
+ if(!a||weitWeg(o)>RUFWEITE[anlass])return;
  stopRuf();
  const v=ruf={o,...a},buf=await Promise.race([holeRuf(a.datei),new Promise(fertig=>setTimeout(fertig,GEDULD))]);
  if(ruf!==v)return;
- if(stumm()||weitWeg(o)>WEIT[anlass]+1||anlass!=='gruss'&&hinweisSteht()){ruf=null;return}
+ if(stumm()||weitWeg(o)>RUFWEITE[anlass]+1||anlass!=='gruss'&&hinweisSteht()){ruf=null;return}
  const sek=(buf?.duration||2.6)+.28;
  v.subtitle=o.name+' · „'+a.text+'“';hint(v.subtitle,sek);
  ruheBis=t+sek+6;
@@ -104,7 +104,7 @@ function zurufTakt(){
  }
  if(ruf||!passtVonSelbst())return;
  if(antwortBis&&t>=antwortAb){
-  const wer=t<antwortBis&&nah.find(([d,o])=>d<WEIT.glocke&&ausruf(o.name,'glocke',{lauf:reihenlauf}));
+  const wer=t<antwortBis&&nah.find(([d,o])=>d<RUFWEITE.glocke&&ausruf(o.name,'glocke',{lauf:reihenlauf}));
   if(t>=antwortBis||wer)antwortBis=0;
   if(wer){gruesse(wer[1],'glocke');return}
  }
