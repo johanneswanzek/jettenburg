@@ -193,11 +193,11 @@ function himmelslicht(){
  const alt=umgebung;umgebung=pm.fromScene(s,.03,.1,120);alt?.dispose();scene.environment=umgebung.texture;umgebungMitHimmel=!!sky.material.map.image;
  umgebungskarten++;kartenDecke=himmelDecke;kartenGrau=g.w;kartenAlter=0
 }
-// Rechnet die Karte neu, wenn sich genug geändert hat oder etwas zur Ruhe gekommen ist, höchstens alle 10 Sekunden.
+// Rechnet die Karte neu, wenn sich genug geändert hat oder etwas zur Ruhe gekommen ist, höchstens alle 5 Sekunden.
 function frischeKarte(dt){
  kartenAlter+=dt;
  const decke=Math.abs(himmelDecke-kartenDecke),grau=Math.abs(himmelGrau.value.w-kartenGrau),ruht=himmelNach===null;
- if(kartenAlter>=10&&(decke>=1/16||ruht&&decke>1e-4||grau>=.1||grau>1e-4&&(himmelGrau.value.w===0||himmelGrau.value.w===.8)))himmelslicht()
+ if(kartenAlter>=5&&(decke>=1/32||ruht&&decke>1e-4||grau>=.1||grau>1e-4&&(himmelGrau.value.w===0||himmelGrau.value.w===.8)))himmelslicht()
 }
 // Handys verlieren im Hintergrund gelegentlich den WebGL-Kontext und damit den Inhalt der Umgebungskarte.
 renderer.domElement.addEventListener('webglcontextrestored',()=>{kartenbau=null;himmelslicht()});

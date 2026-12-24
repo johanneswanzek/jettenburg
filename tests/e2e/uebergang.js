@@ -18,7 +18,7 @@ async function messe(page, stunde) {
   await page.waitForFunction(() => jettenburg.himmelBereit(), null, { timeout: 90000 });
   return page.evaluate(() => new Promise((fertig, fehler) => {
     const probe = Object.assign(document.createElement('canvas'), { width: 320, height: 180 }).getContext('2d', { willReadFrequently: true });
-    const bilder = [], vorher = jettenburg.uhr().karten;
+    const bilder = [], { karten: vorher, stunde: anfang } = jettenburg.uhr();
     // Der Rückruf hängt hinter der Schleife des Spiels und liest deshalb das Bild, das sie gerade gemalt hat.
     const schritt = () => {
       try {
@@ -27,7 +27,8 @@ async function messe(page, stunde) {
         for (let i = 0; i < data.length; i += 4) { const n = i / 4, x = n % 320, y = (n - x) / 320; kacheln[(y / 20 | 0) * 16 + (x / 20 | 0)] += (data[i] + data[i + 1] + data[i + 2]) / 1200; }
         bilder.push(kacheln);
         if (bilder.length === 25) return fertig({ bilder: bilder.slice(1), karten: jettenburg.uhr().karten - vorher });
-        jettenburg.rechne(1);
+        // Die Schleife des Spiels rückt die Uhr je Bild selbst ein Stück. Gerechnet wird nur der Rest bis zur vollen Sekunde, sonst hinge die Messung an der Bildrate.
+        jettenburg.rechne(Math.max(0, bilder.length - (jettenburg.uhr().stunde - anfang) * 120));
         requestAnimationFrame(schritt);
       } catch (grund) { fehler(grund); }
     };
