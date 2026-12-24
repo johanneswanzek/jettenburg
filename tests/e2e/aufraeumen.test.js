@@ -76,13 +76,13 @@ test('schliessen stoppt den Server auch bei Fehler in browser.close', async () =
   assert.deepEqual(aufrufe, ['close', 'stop']);
 });
 
-test('zeitlimit gilt für den ganzen Kontext, ohne Angabe bleibt die Vorgabe', async () => {
+test('zeitlimit gilt für den ganzen Kontext, ohne Angabe sind es zwei Minuten', async () => {
   const mit = attrappen();
   await mit.oeffnen({ zeitlimit: 240000 });
   assert.deepEqual(mit.zeitlimits, [{ ms: 240000, vorDerSeite: true }]);
   const ohne = attrappen();
   await ohne.oeffnen();
-  assert.deepEqual(ohne.zeitlimits, []);
+  assert.deepEqual(ohne.zeitlimits, [{ ms: 120000, vorDerSeite: true }]);
 });
 
 test('ohne Bild kommt kein Zeichenaufruf an, das Auslesen wirft, maleWieder stellt beides her', async t => {

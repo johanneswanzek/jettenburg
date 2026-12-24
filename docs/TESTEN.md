@@ -16,7 +16,7 @@ Die Dauer der Browser-Tests ist am 22.12.2026 im CI gemessen (Stand #298: 34 bis
 node tools/e2e-teil.js 1/5   # danach 2/5 bis 5/5
 ```
 
-Das Skript verteilt ganze Dateien so, dass alle Teile ähnlich lange dauern. Grundlage ist die Tabelle `DAUER` darin.
+Das Skript verteilt ganze Dateien so, dass alle Teile ähnlich lange dauern. Grundlage ist die Tabelle `DAUER` darin. Jeder Teil führt zwei Dateien zugleich aus. `npm run test:e2e` läuft weiter nacheinander, das ist der ruhige Weg zum Nachstellen.
 
 Die schnellen Tests brauchen nur Node 22. Git-Tests laufen mit einer leeren Konfigurationsdatei aus `tests/unit/git-umgebung.js`, das CI führt `npm test` zusätzlich unter Windows aus, mit Node 22 und mit Node 24. Ob `tools/agent.js` dort geordnet abbricht (richtiger Exitcode, eine Meldung, kein Absturz), zeigt der kurze Aufruf:
 
@@ -121,7 +121,7 @@ await spiel.schliessen();
 
 **Damit es auch im CI grün ist.** Erfahrungen vom 22. und 23.12.2026:
 
-- Die Rechner im CI brauchen bis zum Vierfachen der örtlichen Zeit. `--test-timeout=600000` gilt je Testdatei, nicht nur je Test. Umfangreiches kommt in eine eigene Datei, Fälle der vollen Fassung (`kerne: 8`) erst recht.
+- Die Rechner im CI brauchen bis zum Vierfachen der örtlichen Zeit. `ZEITLIMIT` (1500 s) in `tools/e2e-teil.js` gilt je Testdatei. Neue eigene Zeitlimits in Tests liegen bei mindestens 120 s, weil sich zwei Dateien den Rechner teilen. Umfangreiches kommt in eine eigene Datei, Fälle der vollen Fassung (`kerne: 8`) erst recht.
 - Neue Fälle nicht ans Ende von `tests/e2e/laden.test.js` hängen: Dort stoßen parallele PRs zusammen. Besser eine eigene Datei.
 - Wer Spielzeit braucht, rechnet sie mit `jettenburg.rechne(s)` vor, statt auf Bilder zu warten.
 - Eine Gesprächszeile endet mit ihrem Ton in Echtzeit. Stört das, liefert der Test die Tondatei mit `page.route` leer aus.
