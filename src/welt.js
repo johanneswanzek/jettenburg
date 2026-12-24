@@ -8,7 +8,7 @@ import {spanneMarkttuch} from './markttuch.js';
 import {rangeObjects} from './licht.js';
 import {oak,ortskern} from './ort.js';
 import {hausTest} from './siedlung.js';
-import {wiese,wiesenton} from './wiese.js';
+import {bueschelstoff,wiese,wiesenton} from './wiese.js';
 import {wiesenblume} from './blumen.js';
 import {brotAuslage} from './brotstand.js';
 import {PFLASTER_GLSL,PFLASTER_MASS} from './pflaster.js';
@@ -240,7 +240,7 @@ function ground(){
   rock=pow(rock/.24,vec3(1.55))*.24;
   rock=mix(rock,vec3(dot(rock,vec3(.3,.55,.15))),.22);
   
-  float path=smoothstep(.15,.83,texture2D(mask,vec2(.5,.36666667)+p/600.+(meadow.rg-.13)*.002).r+.55*(rock.r-.28));
+  float path=smoothstep(.15,.83,wegrand(p,texture2D(mask,vec2(.5,.36666667)+p/600.+(meadow.rg-.13)*.002).r)+.55*(rock.r-.28));
   float brunnen=length(p-vec2(-41.,-21.)),plaza=1.-smoothstep(7.,12.5,brunnen+meadow.g*3.+noise*3.);
   float nearDoor=vorplatz(p);
   float apron=1.-smoothstep(.8,2.45,nearDoor+meadow.g*.38);
@@ -285,7 +285,15 @@ function ground(){
   meadow=mix(meadow,meadow*vec3(1.36,1.03,.82),debris);
   soil*=.94+.28*texture2D(earth,p/1.76).r;
   float korn=.6+1.6*texture2D(map,p/1.7).g;
-  vec3 gras=wiesenton(p)*korn;
+  // Unter den Halmen liegt dunkler, warmer Grund. In der Ferne steht der Boden für die Halme selbst, mit Büscheln als Flecken.
+  float weite=smoothstep(9.,30.,fern),flecken=wn(p*2.1)*.6+wn(p*5.3)*.4;
+  float krume=clamp(dot(rock,vec3(.3,.55,.15))/.17,.15,2.2);
+  vec3 ton=wiesenton(p),grund=mix(ton*vec3(.72,.70,.50),rock*vec3(.36,.35,.24),smoothstep(.35,.75,flecken)*.6+.15)*krume;
+  #ifndef SPARSAM
+  if(weite<.6)grund=mix(grund,ton*vec3(1.9,1.55,1.5),.28*stroh(p*1.7)*(1.-smoothstep(.004,.02,fwidth(p.x)+fwidth(p.y))));
+  #endif
+  vec3 gras=mix(grund,ton*1.12*(.62+.40*korn)*(.70+.60*flecken),weite);
+
   diffuseColor.rgb*=mix(gras,soil*(.675+noise*1.72)*.92,path)*texture2D(contact,vec2(.5,.36666667)+p/600.).r;
   `).replace('#include <normal_fragment_maps>',`
   vec3 rinnenN=vec3(.5,.5,1.);
@@ -443,24 +451,26 @@ function flora(){
   draw(rock,plain,pick([0x4a5426,0x576534,0x394524,0x797132]),x,H(x,z)+3,z,range(6,16),range(3,10),range(6,16))
  }
  region='meadow';
- let grassTex=canvas(256,128,g=>{
-  for(let i=0;i<112;i++){
-   let x=range(0,256),h=range(31,124)*(.35+.65*sin(x*pi/256)),b=range(-39,38);
-   g.fillStyle=pick(['#96a144','#caba66','#506827','#969b33','#d3c473','#a5ad53']);
-   g.beginPath();g.moveTo(x,128);g.quadraticCurveTo(x+b*.04,128-h*.49,x+b,128-h);g.quadraticCurveTo(x+b*.03,125-h*.58,x+range(2,7),128);g.fill()
-  }
- });grassTex.colorSpace=T.SRGBColorSpace;
- const grass=new T.MeshLambertMaterial({side:T.DoubleSide,map:grassTex,alphaTest:.47});winds(grass,'0.063');
+ // Die Büschel malte früher eine Zeichenfläche. Ihre Würfe bleiben, sonst verschöbe sich alles Folgende.
+ for(let i=0;i<112*5;i++)rand();
+ const grass=bueschelstoff();
  const pixels=maskCtx.getImageData(0,0,2048,2048).data;wiese();
  for(let i=0;i<(small?22500:42500);i++){
   let x=i%3?range(-96,85):range(-237,242),z=i%3?range(-80,84):range(-192,350);
   const road=pixels[4*(Math.floor((z+220)*2048/600)*2048+Math.floor((x+300)*2048/600))];
   if(road>125||hausTest(x,z,.02)||dist(x+18,z)<64&&intersects(x,z,.026))continue;
   const h=range(.19,.62)*(.93+sin(x*.48)*cos(z*.36)*.48),y=H(x,z);
-  draw(plane,grass,pick([0xabb673,0xf6da85,0xc3ca84,0xa0bc74]),x,y+h*.34,z,h*2.1,h*.91,1,0,range(0,pi));
-  if(i%3===0)draw(plane,grass,0xc0ba84,x+.061,y+h*.367,z+.042,h*1.73,h*.96,1,.08,range(0,pi));
+  draw(plane,grass,pick([0xffffff,0xfff0cf,0xf1f6da,0xe6f2d8]),x,y+h*.34,z,h*2.1,h*.91,1,0,range(0,pi));
+  if(i%3===0)draw(plane,grass,0xf2eed2,x+.061,y+h*.367,z+.042,h*1.73,h*.96,1,.08,range(0,pi));
   if(i%11===0&&dist(x+27,z)<56)for(let j=0;j<5;j++)wiesenblume(pick([0,1,2]),x+range(-.42,.42),h*.76+range(-.06,.086),z+range(-.38,.38))
  }
+ // Im Dorf stehen niedrige Büschel dichter. Eigene Zufallsfolge, damit sich nichts anderes verschiebt.
+ const folge=seed;seed=4711;
+ for(let i=0;i<(small?17000:44000);i++){
+  const x=range(-75,62),z=range(-62,72),h=range(.16,.34),a=range(0,pi),ton=.85+.3*rand();
+  if(pixels[4*(Math.floor((z+220)*2048/600)*2048+Math.floor((x+300)*2048/600))]<125&&!hausTest(x,z,.02))draw(plane,grass,C(0xffffff).multiplyScalar(ton),x,H(x,z)+h*.42,z,h*2.6,h*1.1,1,0,a)
+ }
+ seed=folge;
  for(let i=0;i<4200;i++){
   let x=range(-68,40),z=range(-54,50);
   let n=pixels[4*(Math.floor((z+220)*2048/600)*2048+Math.floor((x+300)*2048/600))];if(n<32||n>250&&rand()>.21)continue;
