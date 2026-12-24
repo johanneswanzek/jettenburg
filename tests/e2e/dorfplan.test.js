@@ -67,6 +67,7 @@ test('Folgen per Liste und Marke', async () => {
   await beginneBei(4, lauf({ reifen: REIFEN, sack: SACK }, 'reifen'));
   const ort = ({ x, z }) => ({ x, z }), vorher = ort(await spiel.zustand());
   await oeffnePlan();
+  assert.equal((await plan()).breite, await page.evaluate(() => document.getElementById('plan').clientWidth), 'gleich beim Öffnen so breit wie das Blatt');
   await page.locator('#planAuftraege button').nth(2).click();
   assert.equal(await page.evaluate(() => document.activeElement.closest('li') === document.getElementById('planAuftraege').children[2]), true, 'der Fokus bleibt auf der Zeile');
   assert.equal(await page.evaluate(() => jettenburg.reihen().lauf.verfolgt), 'sack');
