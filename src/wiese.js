@@ -1,7 +1,7 @@
 'use strict';
 // Grasfläche um die Kamera in einem Zeichenaufruf, gemeinsame Wiesenfarbe für Halme und Boden. Wichtige Namen: wiese, wiesenton.
 // Gerechnet auf der Grafikkarte: ein Ausschnitt um die Kamera, jeder Halm steht fest in der Welt. Kein Neuaufbau beim Gehen.
-import './auftrag.js';
+import './handlung.js';
 import {T,animated,cam,canvas,cos,mask,obstacles,range,scene,seed,setzeWelt,sin,small,tau,tickUniform} from './welt.js';
 import {waterAt} from './alltag.js';
 const wiesenton=`

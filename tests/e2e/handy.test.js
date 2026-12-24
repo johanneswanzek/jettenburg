@@ -87,6 +87,28 @@ test('am Handy: betreten, laufen, umsehen, ansprechen', async () => {
   await spielzeit(.5);
   assert.ok(weg(steht, await ort()) < .05, 'nach dem Loslassen bleibt die Figur stehen');
 
+  // Der Daumen darf neben dem Kreis aufsetzen, der Kreis kommt zu ihm. Wer weiter hinausschiebt, läuft.
+  const daneben = { x: 120, y: 560 };
+  await ziehe(daneben, { x: daneben.x, y: daneben.y - 40 }, {
+    halten: async () => {
+      await page.waitForFunction(() => jettenburg.gang().tempo > 4, null, { timeout: 60000 });
+      const k = await page.locator('#pad').boundingBox();
+      assert.ok(Math.hypot(k.x + k.width / 2 - daneben.x, k.y + k.height / 2 - daneben.y) < 3, 'der Steuerkreis steht unter dem Daumen');
+    }
+  });
+  assert.equal((await ort()).yaw, steht.yaw, 'der Blick dreht sich dabei nicht');
+  // Rasch neu aufsetzen, während der Kreis noch zurückgleitet: Er steht wieder unter dem Daumen.
+  const zweites = await page.evaluate(({ x, y }) => {
+    const feld = document.getElementById('game'), zeiger = art => feld.dispatchEvent(new PointerEvent(art, { pointerId: 1, pointerType: 'touch', clientX: x, clientY: y, bubbles: true }));
+    feld.setPointerCapture = () => {};
+    for (const art of ['pointerdown', 'pointerup', 'pointerdown']) zeiger(art);
+    const k = document.getElementById('pad').getBoundingClientRect();
+    zeiger('pointerup'); delete feld.setPointerCapture;
+    return [k.x + k.width / 2, k.y + k.height / 2];
+  }, daneben);
+  assert.ok(Math.hypot(zweites[0] - daneben.x, zweites[1] - daneben.y) < 3, 'der Steuerkreis springt nicht weg: ' + zweites);
+  await spielzeit(1);
+
   await ziehe({ x: 330, y: 450 }, { x: 210, y: 450 });
   assert.ok((await ort()).yaw - steht.yaw < -.2, 'Wischen nach links dreht den Blick nach links');
 
@@ -221,6 +243,7 @@ test('am Handy: am Wirtstisch per Tipp hinsetzen und aufstehen', async () => {
   await page.tap('#use');
   await page.waitForFunction(() => jettenburg.zustand().sitzt);
   await knopf('Aufstehen');
+  assert.ok(await page.evaluate(() => { jettenburg.spieleHandlung('schoepfen', 'minzkrug', .7); return new Promise(f => requestAnimationFrame(() => requestAnimationFrame(() => f(!!jettenburg.handlung().art && !document.getElementById('use').hidden)))); }), 'nach dem Griff ist der Knopf wieder da, auch wenn die Hand noch arbeitet');
   await page.tap('#use');
   await page.waitForFunction(() => { const z = jettenburg.zustand(); return !z.sitzt && z.kameraHoehe > 1.6; });
   assert.deepEqual(spiel.protokoll.fehler, []);

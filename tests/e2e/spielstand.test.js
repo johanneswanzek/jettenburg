@@ -59,7 +59,7 @@ test('ein beschädigter Eintrag führt zu einem sauberen Neustart', async () => 
   assert.equal(await knopf('error'), false);
   assert.equal(await kapitel(), 'Der erste Laib', 'das Titelbild nennt das erste Kapitel');
   // Was das Spiel über seine Welt weiß, muss zu dem passen, womit tests/unit/spielstand.test.js rechnet.
-  assert.deepEqual(await page.evaluate(() => jettenburg.standWelt()), { finale: 10, stationen: { 4: 3, 8: 1, 9: 3 }, grenzen: [-224, 228, -184, 347], wahl: { stueck: ['auto', 'Ruf', 'Markt', 'Feld', 'Kirche', 'Ochsen', 'Bach', 'Burg', 'Morgen', 'Abend', 'Nacht', 'Haerten', 'Laute'], quality: ['auto', 'high', 'low'], licht: ['geschichte', 'nachmittag', 'abend'] } });
+  assert.deepEqual(await page.evaluate(() => jettenburg.standWelt()), { finale: 10, stationen: { 4: 3, 8: 1, 9: 3 }, grenzen: [-224, 228, -184, 347], wahl: { stueck: ['auto', 'Ruf', 'Markt', 'Feld', 'Kirche', 'Ochsen', 'Bach', 'Burg', 'Morgen', 'Abend', 'Nacht', 'Haerten', 'Laute'], quality: ['auto', 'high', 'low'], licht: ['geschichte', 'nachmittag', 'abend'], bewegung: ['an', 'aus'], vibration: ['an', 'aus'] } });
   await zaehleSchreiben();
   await beobachteRolle();
   await spiel.betreten();

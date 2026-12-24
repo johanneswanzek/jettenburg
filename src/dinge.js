@@ -3,7 +3,7 @@
 // Der Platz jedes Dings steht vor dem Start fest (Kollision, Bodenschatten, Wiese). Die Formen kommen erst nach dem Startknopf.
 // Eine Zeile einer Szene: [Ding, u, v, Drehung, Inhalt]. u läuft an der Wand entlang, v ist der Abstand der Rückseite von der Wand.
 // Der Inhalt steht in den Maßen des Dings auf seiner Platte: [Ding, x, z, Drehung, Höhe über der Platte].
-import {H,T,V,batches,clamp,cos,dist,draw,file,flush,frame,frameAt,obstacles,pi,region,roads,scene,setzeWelt,sin,small,sun,tex,tueren,up,wagenplaetze} from './welt.js';
+import {H,T,V,batches,clamp,cos,dist,draw,file,flush,frame,frameAt,obstacles,pi,region,roads,scene,setzeWelt,sin,small,sun,tex,tuerPlaetze,up,wagenplaetze} from './welt.js';
 import {assets,dunkleBoden,holeDaten} from './details.js';
 import {legeKleinkram} from './kleinkram.js';
 import {errands} from './auftrag.js';
@@ -130,7 +130,7 @@ function stelleDinge(){
  const lege=(raster,x,z,w,was)=>{for(const k of felder(x,z,w)){if(!raster.has(k))raster.set(k,[]);raster.get(k).push(was)}};
  const suche=(raster,x,z,w)=>[...new Set(felder(x,z,w).flatMap(k=>raster.get(k)||[]))];
  // Kreise [x, z, Radius] ohne Dinge: Türen, die Hecke an der Kirche (sie hat keine Kollision) die Höfe der Hühner und die Fundstücke.
- const freiKreise=[...tueren,...scene.getObjectByName('kirchhecke').userData.stoecke,...HUEHNERHOEFE,...Object.values(FUNDORTE).map(({x,z})=>[x,z,1.2])];
+ const freiKreise=[...tuerPlaetze,...scene.getObjectByName('kirchhecke').userData.stoecke,...HUEHNERHOEFE,...Object.values(FUNDORTE).map(({x,z})=>[x,z,1.2])];
  const flaechen=[],hindernisse=new Map(),strassen=new Map(),raster=new Map();
  for(const o of obstacles)lege(hindernisse,o.x,o.z,Math.hypot(o.r,o.t),o);
  // Neben dem Weg bleibt so viel frei, wie routes() (bewohner.js) für die Spuren der Passanten verlangt. Sonst liefen sie andere Strecken.
@@ -280,7 +280,7 @@ function meldeDingeAn(){
  spaeter(()=>0,async()=>{
   try{
    // Hängt die Verbindung, gilt der Versuch als gescheitert: der erste nach einer Minute, jeder weitere eine Minute später.
-   const formen=dingFormen(await holeDaten(file('dinge.bin'),AbortSignal.timeout(6e4*++minuten)));
+   const formen=dingFormen(await holeDaten(file('dinge.bin'),AbortSignal.timeout(6e4*(minuten=Math.min(5,minuten+1)))));
    return ()=>stelleFormenAuf(formen)
   }catch(fehler){
    if(dingeStand==='wartet'){for(const f of [...dingHindernisse,...wagenplaetze]){const i=obstacles.indexOf(f);if(i>=0)obstacles.splice(i,1)}dingeStand='fehlt'}

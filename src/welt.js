@@ -437,9 +437,9 @@ function flora(){
  region='core';
 }
 // Stellen vor den Haustüren [x, z, Radius], simpleDoor() und arch() tragen sie ein. Dazu die Hindernisse der drei Marktwagen. dinge.js liest beides.
-const tueren=[],wagenplaetze=[];
-function merkeTuer(x,w){const p=V(x,0,.9).applyMatrix4(frame);tueren.push([p.x,p.z,w/2+.3])}
+const tuerPlaetze=[],wagenplaetze=[];
+function merkeTuer(x,w){const p=V(x,0,.9).applyMatrix4(frame);tuerPlaetze.push([p.x,p.z,w/2+.3])}
 // Andere Module ändern diese Werte nur hierüber, eine importierte Bindung lässt sich nicht beschreiben.
 const setzeWelt={frame:w=>frame=w,himmelGeladen:w=>himmelGeladen=w,region:w=>region=w,seed:w=>seed=w};
 const setzeKartenNaehe=weit=>{kartenNaehe=weit};
-export {$,C,H,T,V,animated,bark,barrel,batches,beam,beamCol,block,boards,box,cam,canvas,clamp,cos,cube,cyl,dist,draw,file,flora,flush,frame,frameAt,gableGeo,ground,hemi,here,himmelBilder,himmelKarte,himmelVersatz,himmelslicht,houses,intersects,iron,jobs,karten,kartenFormat,laubSchatten,laubstoff,leaf,leaves,loaded,loader,market,mask,maskCtx,merkeTuer,metal,mobile,obstacles,onRoad,orb,pi,pick,plain,plane,pole,rand,range,rauchStoffe,region,renderer,roads,rock,round,scene,seed,setzeKartenNaehe,setzeStimmung,setzeWelt,sin,sky,small,smoke,sonneRichtung,sonneVersatz,spiegelToenung,stelleHimmel,stelleSonne,stimmungName,stone,strahlenKraft,sun,tau,tex,tickUniform,tile,tueren,umgebungMitHimmel,up,village,wagenplaetze,winds,wood};
+export {$,C,H,T,V,animated,bark,barrel,batches,beam,beamCol,block,boards,box,cam,canvas,clamp,cos,cube,cyl,dist,draw,file,flora,flush,frame,frameAt,gableGeo,ground,hemi,here,himmelBilder,himmelKarte,himmelVersatz,himmelslicht,houses,intersects,iron,jobs,karten,kartenFormat,laubSchatten,laubstoff,leaf,leaves,loaded,loader,market,mask,maskCtx,merkeTuer,metal,mobile,obstacles,onRoad,orb,pi,pick,plain,plane,pole,rand,range,rauchStoffe,region,renderer,roads,rock,round,scene,seed,setzeKartenNaehe,setzeStimmung,setzeWelt,sin,sky,small,smoke,sonneRichtung,sonneVersatz,spiegelToenung,stelleHimmel,stelleSonne,stimmungName,stone,strahlenKraft,sun,tau,tex,tickUniform,tile,tuerPlaetze,umgebungMitHimmel,up,village,wagenplaetze,winds,wood};
