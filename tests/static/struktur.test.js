@@ -199,8 +199,8 @@ test('Auslieferung bleibt im Größenbudget', () => {
   }, 0);
   const gesamt = ['src', 'data', 'assets', 'vendor'].reduce((s, o) => s + groesse(o), 0) + fs.statSync(path.join(wurzel, 'index.html')).size;
   assert.ok(gesamt < 150 * MB, 'Auslieferung ' + (gesamt / MB).toFixed(1) + ' MB überschreitet 150 MB');
-  // 0,8 MB seit Dezember 2026 (Entscheidung des Eigentümers, PR #378): Quests, Tasche und Spielgefühl sind handgeschriebener Code. Erzeugte Daten verrät die Grenze je Datei.
-  assert.ok(groesse('src') < 0.8 * MB, 'src/ ist unerwartet groß. Erzeugte Daten gehören nach data/');
+  // 1,2 MB seit Dezember 2026 (Entscheidung des Eigentümers, #413): Quests, Bewohner und Stimmen sind handgeschriebener Code. Erzeugte Daten verrät die Grenze je Datei.
+  assert.ok(groesse('src') < 1.2 * MB, 'src/ ist unerwartet groß. Erzeugte Daten gehören nach data/');
   assert.deepEqual(liste('src').filter(name => fs.statSync(path.join(wurzel, 'src', name)).size > 100 * 1024), [], 'Dateien über 100 KB in src/. Erzeugte Daten gehören nach data/');
 });
 
