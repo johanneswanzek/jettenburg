@@ -3,9 +3,9 @@
 // Jede Funktion ist ein dünner Durchgriff. Die Namen des Spiels werden erst beim Aufruf gelesen, nie beim Laden.
 // Rückgaben sind einfache Daten. Das Spiel selbst ruft nichts hiervon auf.
 import './reihenspiel.js';
-import {cameraFocus,endFilm,film,laufWeite} from './regie.js';
+import {cameraFocus,endFilm,film,laufWeite,walkStep} from './regie.js';
 import {GRENZEN,hindernisRaster,inDerWelt,trifft,trifftRechteck} from './kollision.js';
-import {$,H,T,V,cam,cos,dist,gableGeo,intersects,karten,kartenFormat,laubSchatten,leaf,leaves,obstacles,onRoad,pi,renderer,scene,setzeStimmung,sin,sky,small,sonneRichtung,stimmungName,strahlenKraft,sun,tuerPlaetze,umgebungMitHimmel} from './welt.js';
+import {$,H,T,V,cam,cos,dist,gableGeo,intersects,karten,kartenFormat,laubSchatten,leaf,leaves,obstacles,onRoad,pi,renderer,scene,setzeStimmung,sin,sky,small,sonneRichtung,stimmungName,strahlenKraft,sun,tau,tuerPlaetze,umgebungMitHimmel} from './welt.js';
 import './eingabe.js';
 import {rauch} from './rauch.js';
 import {assets,kronen} from './details.js';
@@ -16,10 +16,10 @@ import {landmarks} from './ort.js';
 import {bachsteine,kiesel,laufwasser,schwalbenBeginn,schwalbenSchrecks,wasserGlanz} from './alltag.js';
 import {belebt,puppen} from './schritte.js';
 import {HALTUNGEN} from './bewegung.js';
-import {belebeDorf,belebteFigur,dorfStatistik,gaeste,kinderInfo,leute,passantImWeg,passanten,stelleHuhn} from './bewohner.js';
+import {belebeDorf,belebteFigur,dorfStatistik,dorfleute,gaeste,kinderInfo,passantImWeg,passanten,stelleHuhn} from './bewohner.js';
 import {STUFEN,folgeErreicht} from './auftragsdaten.js';
 import {chapter,chapters,errands,finale,questPeople} from './auftrag.js';
-import {wiesenhalme} from './wiese.js';
+import {wiesenhalme,wiesenkarten} from './wiese.js';
 import {brotLage} from './brotstand.js';
 import {STAND_SCHLUESSEL} from './spielstand.js';
 import {activeLine,adapt,anfang,bankToene,direct,factor,gangbild,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,use,vel,visit} from './spiel.js';
@@ -38,6 +38,7 @@ import {GEGENSTUECK,dingHindernisse,dinge,dingeAusgelassen,dingeStand} from './d
 import {bewegeHandlung,buehne,handle,handlung,handlungsReihe} from './handlung.js';
 import {zeigeMessung} from './messung.js';
 import {klangAn,musikAusblick,tracks} from './klang.js';
+import {belebeRegie,regieStand,starteEreignis} from './dorfregie.js';
 import {gruesse,ruf} from './zuruf.js';
 window.jettenburg={
   // Die Antworten, die gerade zur Wahl stehen, oder null.
@@ -104,6 +105,8 @@ window.jettenburg={
   },
   // Jedes Dorfding, das die volle Fassung gerade zeichnet, nah oder in der leichten Fernform: [Art, x, z].
   dingeGezeichnet:()=>scene.children.filter(m=>m.isInstancedMesh&&m.visible&&m.geometry.name.startsWith('ding_')).flatMap(m=>Array.from({length:m.count},(_,i)=>[m.geometry.name.slice(5),m.instanceMatrix.array[i*16+12],m.instanceMatrix.array[i*16+14]])),
+  // Beginnt ein Ereignis sofort. Falsch, wenn es hier gerade nicht geht.
+  ereignis:id=>starteEreignis(id),
   // Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.
   // Flutfüllung über ein Raster von 0,75 m vom Startpunkt aus, vier Nachbarn je Zelle. `abstand` ist der Weg in Luftlinie
   // von einem Ziel zur nächsten erreichten Zelle, ohne jede erreichte Zelle Infinity.
@@ -167,7 +170,7 @@ window.jettenburg={
   gibDing:(id,n)=>erhalte(id,n),
   // Lässt einen Passanten grüßen und liefert die Höhe seiner rechten Hand über dem Boden vorher und mitten im Gruß, in Metern.
   grussHand:name=>{const o=belebteFigur(name),blick=cam.position.clone(),hoehe=()=>{belebeDorf(sceneTime,.02);o.root.updateMatrixWorld(true);return o.puppe.by.RightHand.getWorldPosition(V()).y-o.root.position.y};
-    cam.position.copy(o.root.position).x+=3;o.wave=o.wait=0;o.tut=null;const ruhig=hoehe();o.wave=1.2;const gruss=hoehe();o.wave=0;cam.position.copy(blick);return {ruhig,gruss}},
+    cam.position.copy(o.root.position).x+=3;o.arbeit=o.staunt=null;o.wave=o.wait=0;o.tut=null;const ruhig=hoehe();o.wave=1.2;const gruss=hoehe();o.wave=0;cam.position.copy(blick);return {ruhig,gruss}},
   // Die eigenen Hände, wie sie zuletzt gezeichnet wurden: was sie halten, ob sie zu sehen sind, die Lage der rechten Faust im Bild (-1 bis 1) und wie weit das Ding darin höchstens vor das Auge ragt (Meter).
   haende:()=>haende?{sichtbar:haende.gruppe.visible,rechts:haende.rechts.wurzel.visible?haende.rechts.ding:null,links:haende.links.wurzel.visible?haende.links.ding:null,hut:haende.hut.visible,gehoben:haende.rechts.hoch===1,
     faust:haende.rechts.wurzel.getWorldPosition(V()).project(cam).toArray().slice(0,2),licht:!!kerze?.licht.visible,hell:kerze?.licht.intensity??0,
@@ -220,7 +223,7 @@ window.jettenburg={
         naechstesV=Math.max(naechstesV,v);if(Math.abs(u)<5.49&&Math.abs(v)<3.715)imSockel++;
         ueberstand=Math.max(ueberstand,Math.min(...stoecke.map(([a,b,r])=>dist(x-a,z-b)-r)))}}
     const holz=gruppen[0].getObjectByName('holz').geometry.attributes.position;
-    const nachbar=rangeObjects.filter(m=>m.geometry.name==='strauch').flatMap(m=>m.userData.blocks.flatMap(b=>b.items.map(([q])=>q.elements.slice(12,15)))).filter(([x,,z])=>dist(x+10.22,z-8.29)<.819).slice(0,3);
+    const nachbar=rangeObjects.filter(m=>m.geometry.name==='strauch').flatMap(m=>m.userData.blocks.flatMap(b=>b.items.map(([q])=>q.elements))).filter(e=>dist(e[12]+10.22,e[14]-8.29)<.01).map(e=>(Math.atan2(e[8],e[10])+tau)%tau);
     return {gruppen:gruppen.length,netze:netze.length,schatten:netze.every(m=>m.castShadow&&m.receiveShadow),
       dreiecke:Object.fromEntries(netze.map(m=>[m.name,m.geometry.index.count/3])),naechstesV,imSockel,ueberstand,
       fuesse:fuesse.map(i=>holz.getY(i)-H(holz.getX(i),holz.getZ(i))),nachbar,hindernisse:obstacles.filter(o=>stoecke.some(([a,b,r])=>dist(o.x-a,o.z-b)<r)).length}},
@@ -265,7 +268,7 @@ window.jettenburg={
     return {sceneTime,muendung:{x,y,z},auftreffpunkt:{x:mitte.x,y:spiegel.position.y,z:mitte.y},radius:wellen[0].x,staerke:wellen[0].y};
   },
   // Name und Ort aller Leute: Bewohner, Auftraggeber, Passanten und Kinder.
-  leute:()=>[...villagers,...leute()].map(o=>({name:o.name,x:o.root.position.x,z:o.root.position.z})),
+  leute:()=>[...villagers,...dorfleute()].map(o=>({name:o.name,x:o.root.position.x,z:o.root.position.z})),
   // Name und Werte der geltenden Lichtstimmung.
   licht:()=>({name:stimmungName,sonneFarbe:sun.color.getHex(),sonneStaerke:sun.intensity,sonne:sun.position.toArray().map((v,i)=>v-[sun.target.position.x,0,sun.target.position.z][i]),belichtung:renderer.toneMappingExposure,nebelDichte:scene.fog.density,umgebung:!!scene.environment&&umgebungMitHimmel,sonneRichtung:sonneRichtung.value.toArray()}),
   // Luft und Himmel, wie der Himmel sie zuletzt gelesen hat, dazu die Lichtstrahlen.
@@ -304,7 +307,9 @@ window.jettenburg={
     return {quellen:quellen.map(({id,x,y,z})=>({id,x,y,z})),partikel:anzahl,
       proben:anzahl?[reihe[0],reihe[anzahl-1]].map(({quelle,alter,x,y,z,radius,alpha,abstand})=>({id:quelle.id,alter,x,y,z,radius,alpha,abstand})):[]}},
   // Wie `belebe`, samt Spieluhr und Bewohnern: `s` Sekunden ganze Spielzeit in Schritten von .05 s, ohne Bilder.
-  rechne:s=>{for(let k=0;k<s*20;k++){setzeSpiel.t(t+(.05));setzeSpiel.sceneTime(sceneTime+(.05));for(const o of villagers)duty(o,t,.05);belebeDorf(sceneTime,.05)}},
+  rechne:s=>{for(let k=0;k<s*20;k++){setzeSpiel.t(t+(.05));setzeSpiel.sceneTime(sceneTime+(.05));for(const o of villagers)duty(o,t,.05);belebeDorf(sceneTime,.05);belebeRegie(.05)}},
+  // Tiere mit Ort und wie oft jedes Ereignis schon lief.
+  regie:()=>regieStand(),
   // Stand der Questreihen: der gespeicherte Lauf, offene Angebote, laufende Aufträge mit Buchtext und die offenen Orte.
   reihen:()=>({lauf:structuredClone(reihenlauf),angebote:stage<REIHEN_AB?[]:angebote(reihenlauf),laufende:laufende(reihenlauf).map(id=>({id,stufe:stufeVon(reihenlauf,id),aufgabe:aufgabeVon(reihenlauf,id)})),
     ziel:reihenZiel()?.name??null,orte:reihenOrte().map(({id,k,name,action,root:{position:p},prop})=>({id,k,name,aktion:action,x:p.x,z:p.z,sichtbar:prop?prop.visible:null})),
@@ -346,7 +351,7 @@ window.jettenburg={
     const {farben,teile}=trachtFuer(o,o.puppe.id,false,o.puppe.extra);
     return {name:o.name,vorn:geht[0]-steht[0],hinten:steht[1]-geht[1],einfarbig:teile.includes('schuerze')&&[farben.rock,farben.schuerze].every(f=>new T.Color(f).getHSL({}).l>.25)}}),
   // Lässt `name` etwas rufen, Anlass und Einzelheit wie bei gruesse() in src/zuruf.js.
-  rufe:(name,anlass,detail)=>{gruesse([...villagers,...leute()].find(o=>o.name===name),anlass,detail)},
+  rufe:(name,anlass,detail)=>{gruesse([...villagers,...dorfleute()].find(o=>o.name===name),anlass,detail)},
   // Nachlauf des Rocksaums von Person i: Gewichte der beiden Formziele, Offenheit der Naht, Richtung, Ort und Abstand. Ohne eigenen Rock null.
   saum:i=>{
     const o=villagers[i],rock=o?.puppe.rock;if(!rock)return null;
@@ -378,6 +383,8 @@ window.jettenburg={
       strahl.set(head.localToWorld(V(x*.01,.4,z*.01)),V(0,-1,0));alle++;if(strahl.intersectObject(haar,false).some(o=>o.uv.x>=.75))zu++
     }
     return zu/alle},
+  // Ein Schritt des Spielers mit allen Hindernissen, wie beim Gehen. Antwortet mit dem neuen Ort.
+  schritt:(dx,dz)=>{walkStep(dx,dz);return {x:player.x,z:player.z}},
   // Zahl der Schrecken durch die Glocke und Beginn des letzten.
   schwalben:()=>({schrecks:schwalbenSchrecks,beginn:schwalbenBeginn}),
   // Stellt Huhn `i` ruhig an eine Stelle.
@@ -429,13 +436,14 @@ window.jettenburg={
   stelleVorStation:()=>{const ziel=errands[stage].find(o=>!o.done).root.position;player.x=ziel.x+.6;player.z=ziel.z+.6},
   // Zielwerte der laufenden Gesprächszeile, ohne laufende Zeile null.
   stimme:()=>activeLine < 0?null:{zeile:activeLine,...stimmziel()},
-  // Wie sehr die Zweige des Strauchs hinter der Kirche nach außen zeigen: 1 ganz, um 0 zufällig gedreht.
+  // Jede Form eines Strauchs: Karten, wie sehr sie vom Fuß nach außen zeigen (1 ganz, um 0 zufällig gedreht), Abstand der Triebe vom Fuß, dazu alle Standorte mit Höhe über dem Boden.
   strauch:()=>{
-    const fuss=V(-10.22,H(-10.22,8.29),8.29),hoch=V(0,0,0),ort=V(0,0,0);let n=0,summe=0;
-    for(const m of rangeObjects)if(m.geometry.name==='strauch')for(const b of m.userData.blocks)for(const [q] of b.items){
-      ort.setFromMatrixPosition(q);if(dist(ort.x-fuss.x,ort.z-fuss.z)>.82)continue;
-      n++;summe+=hoch.setFromMatrixColumn(q,1).normalize().dot(ort.sub(fuss).normalize())}
-    return {zweige:n,auswaerts:n?summe/n:0}},
+    const netze=rangeObjects.filter(m=>m.geometry.name==='strauch'),formen=[...new Set(netze.map(m=>m.geometry))].map(g=>{
+      const {glieder,falten}=g.userData,p=g.attributes.position,reihe=falten+1,karte=reihe*(glieder+1),a=V(0,0,0),b=V(0,0,0),mitte=(n,o)=>o.fromBufferAttribute(p,n).add(V(0,0,0).fromBufferAttribute(p,n+falten)).multiplyScalar(.5);
+      let aussen=0,trieb=0;const karten=p.count/karte;
+      for(let k=0;k<karten;k++){mitte(k*karte,a);mitte((k+1)*karte-reihe,b);if(k%4===0)trieb=Math.max(trieb,Math.hypot(a.x,a.y,a.z));aussen+=b.clone().sub(a).normalize().dot(b.normalize())}
+      return {karten,dreiecke:g.index.count/3,auswaerts:aussen/karten,trieb}});
+    return {formen,orte:netze.flatMap(m=>m.userData.blocks.flatMap(b=>b.items.map(([q])=>[q.elements[12],q.elements[14],q.elements[13]-H(q.elements[12],q.elements[14])])))}},
   // Eine Kopie der Tasche und der Faktor auf die Gehgeschwindigkeit.
   tasche:()=>({...JSON.parse(JSON.stringify(tasche)),tempo:tempo()}),
   // Die Audioelemente. Verweise für Aufrufe in der Seite, keine einfachen Daten.
@@ -487,7 +495,7 @@ window.jettenburg={
   werkstuecke:()=>Object.keys(WERKSTUECKE).map(name=>({name,teile:(assets[name]||[]).length,
     karten:(assets[name]||[]).reduce((n,[,m])=>n+[m.map,m.normalMap,m.aoMap,m.roughnessMap].filter(Boolean).length,0)})),
   // Gezeichnete Grasbüschel und Büschel des ganzen Felds.
-  wiese:()=>({bueschel:wiesenhalme.instanceCount,gesamt:wiesenhalme.attributes.zelle.count}),
+  wiese:()=>({bueschel:wiesenhalme.instanceCount,gesamt:wiesenhalme.attributes.zelle.count,karten:wiesenkarten.instanceCount/wiesenkarten.attributes.zelle.count}),
   // Liest die gebaute Szene: Zahl der Wiesenblumen je Art, Dreiecke je Blume, größter Abstand eines Stielfußes vom Boden, Höhen der Köpfe, tiefster Punkt je Art.
   wiesenblumen:()=>{
     const arten=[];let fuss=0,tief=Infinity,hoch=0;

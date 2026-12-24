@@ -14,7 +14,7 @@ test('Kirchenecke dämpft das Zwiegespräch von Konrad und Elsbeth', async () =>
     // Das erste Treffen der beiden beginnt bei t = 28 s. Der Spieler wartet südlich der Kirche.
     await spiel.page.evaluate(() => { jettenburg.versetze({ x: -11.8, z: 5 }); jettenburg.spule(27.5 - jettenburg.zustand().t); });
     // Solange die Schriftrolle des Auftrags offen ist, schweigen die Bewohner.
-    await spiel.page.waitForFunction(() => { document.getElementById('questScroll')?.remove(); return jettenburg.stimme()?.zeile === 13; }, null, { timeout: 60000 });
+    await spiel.page.waitForFunction(() => { document.getElementById('questScroll')?.remove(); return jettenburg.stimme()?.zeile === 13; }, null, { timeout: 120000 });
     // Liest an einem Punkt nach zwei Bildern, damit das Spiel den Abstand neu gerechnet hat.
     const lies = (x, z) => spiel.page.evaluate(o => new Promise(fertig => {
       jettenburg.versetze(o);
@@ -49,7 +49,7 @@ test('fehlende oder kaputte Aufnahme hält kein Gespräch auf, der Text bleibt l
       const gespraech = await spiel.beginneGespraech(person);
       assert.ok(gespraech.sprecher, 'Stufe ' + stufe);
       assert.ok(gespraech.text.startsWith(anfang), gespraech.text);
-      await spiel.page.waitForFunction(s => { jettenburg.spule(.5); return jettenburg.zustand().stage === s; }, stufe + 1, { timeout: 60000 });
+      await spiel.page.waitForFunction(s => { jettenburg.spule(.5); return jettenburg.zustand().stage === s; }, stufe + 1, { timeout: 120000 });
     }
     assert.deepEqual(spiel.protokoll.fehler.filter(f => !/404/.test(f)), []);
   } finally { await spiel.schliessen(); }

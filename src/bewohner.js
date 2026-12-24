@@ -1,9 +1,9 @@
 'use strict';
 // Passanten, Kinder und Hühner ohne Sprechrolle, Ballspiel mit dem Spieler. Wichtige Namen: mehrLeben, belebeDorf, passantImWeg, ballAngebot, ballspielAus.
 // Separate Statisten. Die Gelenke bleiben außerhalb der Szene.
-import {anziehen,belebt,gelenkOrt} from './schritte.js';
+import {anziehen,belebt,gelenkOrt,macheFaust} from './schritte.js';
 import {trifftRechteck} from './kollision.js';
-import {$,C,H,T,V,cam,clamp,cos,dist,intersects,obstacles,onRoad,pi,roads,scene,sin,small,tau,tex} from './welt.js';
+import {$,C,H,T,V,cam,clamp,cos,dist,intersects,obstacles,onRoad,pi,scene,sin,small,tau,tex} from './welt.js';
 import {BARETT,KREMPE,kopfputz,standflecken} from './figurstoff.js';
 import {IRIS,MIM,augenstoff,hautstoff,koepfe} from './mimik.js';
 import {villagers,wool,woolN} from './leben.js';
@@ -21,9 +21,13 @@ import {gruesse,ruf} from './zuruf.js';
 import {HALTUNGEN,waehleHaltung} from './bewegung.js';
 import {assets} from './details.js';
 import {handle} from './handlung.js';
+import {gangSchritt,gesellt,weicheAus,werkelt} from './tageslauf.js';
+import {ARBEITEN} from './tagesplan.js';
+import {beginneGeraete,haltGeraet} from './geraete.js';
+import {schlaegt} from './arbeitshaltung.js';
 import {FRISUREN,frisur,gesichtshaar,haarstoff,stirnband} from './haare.js';
-const {belebteFigur,gaeste,leute,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,kinderInfo,ballAngebot,ballspielAus,passanten,grussAngebot}=(()=>{
- const names=['Ursula Schmid','Jörg Karrer','Greta Haug','Lienhart Renz','Anna Sauter','Michel Beck','Barbara Küfer','Hans Binder','Ottilie Reiff','Ulrich Schütz','Margreth Kurz','Balthasar Maier','Katharina Bühler','Klaus Gerber','Verena Braun','Endres Dietrich','Dorothea Schlayer','Martin Weiß','Agatha Lutz','Dietrich Schmid','Klara Bader','Heinz Seiler','Ursula Bühler','Hans Vischer','Elsa Kraus','Wendel Braun','Regina Wolf','Caspar Koch','Lisbeth Lutz','Peter Haug','Gertrud Roth','Heinrich Wagner','Walpurga Ott','Matthias Kern'];
+const {belebteFigur,blockiert,dorfleute,gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,kinderInfo,ballAngebot,ballspielAus,passanten,grussAngebot}=(()=>{
+ const names=['Ursula Schmid','Jörg Karrer','Greta Haug','Lienhart Renz','Anna Sauter','Michel Beck','Barbara Küfer','Hans Binder','Ottilie Reiff','Ulrich Schütz','Margreth Kurz','Balthasar Maier','Katharina Bühler','Klaus Gerber','Verena Braun','Endres Dietrich','Dorothea Schlayer','Martin Weiß','Agatha Lutz','Dietrich Schmid','Klara Bader','Heinz Seiler','Ursula Bühler','Hans Vischer','Elsa Kraus','Wendel Braun','Regina Wolf','Caspar Koch','Lisbeth Lutz','Peter Haug','Gertrud Roth','Heinrich Wagner','Walpurga Ott','Matthias Kern','Christina Epple','Bastian Hauser','Magdalena Fritz','Jerg Rein','Sibylla Hahn','Blasius Knapp'];
  const folk=[],palette=[0x693936,0x405450,0x865126,0x414868,0x657040,0x653f2d,0x315965];
  const linen=0xe0d3b5,hide=0x42291e,straw=0xb4894c;
  let seed=1520;
@@ -37,6 +41,8 @@ const {belebteFigur,gaeste,leute,mehrLeben,belebeDorf,passantenName,passantImWeg
   mann:[['jakob','veit',.45],['veltin','konrad',.4],['caspar','jakob',.45],['veit','jodok',.35],['utz','caspar',.4],['jodok','veltin',.3]],
   maedchen:[['maedchen','lene',.12],['maedchen','bub',.45]],bub:[['bub','maedchen',.3],['bub','veit',.15]]
  };
+ // Welches Gesicht seiner Reihe jeder Bewohner trägt. So passt das Alter zu seiner Stimme (Zurufe).
+ const KOPF_VON=[0,0,1,1,1,0,2,0,3,3,0,5,1,2,1,1,2,0,3,3,0,2,2,3,1,0,2,4,0,2,3,4,3,1,0,2,1,5,2,4];
  const saetze=new Map();
  // Vier Netze je Gesicht: Haut, Augen, Haar und feines Haar. `art` überschreibt die Frisur.
  function kopfsatz([name,zweiter=name,teil=0,art=FRISUREN[name].art],bedeckt){
@@ -84,7 +90,7 @@ const {belebteFigur,gaeste,leute,mehrLeben,belebeDorf,passantenName,passantImWeg
   const hooded=dress&&!o.child&&i%8!==2,hat=!dress&&!o.child&&i%8!==5||o.child&&!dress&&i===3;
   const reihe=GESICHTER[o.child?dress?'maedchen':'bub':dress?'frau':'mann'],eigen=o.gast&&o.name.split(' ')[0].toLowerCase();
   // Personen der Questreihen tragen ihr eigenes Gesicht, sofern es eines gibt.
-  const [name,zweiter,teil,frei]=FRISUREN[eigen]?[eigen]:reihe[o.child?Number(i>3):(i>>1)%reihe.length],k=kopfsatz([name,zweiter,teil,hooded?'zurück':frei],hat);
+  const [name,zweiter,teil,frei]=FRISUREN[eigen]?[eigen]:reihe[o.child?Number(i>3):o.gast?(i>>1)%reihe.length:KOPF_VON[i]],k=kopfsatz([name,zweiter,teil,hooded?'zurück':frei],hat);
   o.tuch=hooded;o.frisur=k.art;o.gesicht=name;
   piece(h,k.haut,[0xffffff,0xfff6ee,0xf3e2d6,0xfff0e6,0xf8ece0][i%5],0,0,0,1,1,1,1);
   o.eye=piece(h,k.augen,[k.iris,0x6f4a30,0x6f8a98,k.iris][i%4],0,0,0,1,1,1,1);
@@ -135,29 +141,33 @@ const {belebteFigur,gaeste,leute,mehrLeben,belebeDorf,passantenName,passantImWeg
  const lastOrt=V();
  function haengeLast(o){
   const {art}=o.last,knoten=o.lastKnoten,schwung=sin(2*o.step)*o.walk;
+  // Bei der Arbeit steht die Last neben den Füßen.
+  if(o.arbeit){knoten.position.set(.62,art==='sack'?.10:art==='eimer'?.51:.17,-.12);knoten.rotation.set(0,.6,0);return}
   if(art==='sack'){gelenkOrt(o,'LeftArm',lastOrt);knoten.position.copy(lastOrt).add(lagePlus.set(-.035,.137,-.06));knoten.rotation.set(-.1+.02*schwung,-.12,.1);return}
   gelenkOrt(o,'LeftHand',lastOrt);
   if(art==='korb'){lastOrt.x=0;lastOrt.y+=.015;lastOrt.z+=.075}else lastOrt.y-=.075;
   knoten.position.copy(lastOrt);knoten.rotation.set(.05*schwung,0,.03*sin(o.step)*o.walk)
  }
- const lagePlus=V();
+ const lagePlus=V(),GREIFT=new Set(['holz','wasser','fegen','harken','flicken','trinken','spinnen']);
  // Haltungen aus bewegung.js: Was jemand beim Warten, im Gespräch oder beim Spiel tut. Der Zähler ersetzt den Zufall.
  function regeHaltung(o,t,dt){
   const redet=o.redet||o.partner&&sin(o.talk*1.35+(o.speaks||0))>0;
-  const anlass=o.wave||o.kick||o.walk>.3?null:o.child?t<o.freude?'spielen':null:redet?'reden':o.partner?'hoeren':o.gast?gegenueber()===o.i?'hoeren':o.distance<3.6?null:'warten':o.wait>0&&!o.wich?'warten':null;
+  const plausch=o.arbeit&&!werkelt(o)?gesellt(o):null;
+  const anlass=werkelt(o)&&o.walk<.3?'arbeit':o.staunt&&o.walk<.3?'staunen':plausch&&!o.wave?plausch.spricht===o?'reden':'hoeren':o.arbeit&&!o.wave?'warten':o.wave||o.kick||o.walk>.3?null:o.child?t<o.freude?'spielen':null:redet?'reden':o.partner?'hoeren':o.gast?gegenueber()===o.i?'hoeren':o.distance<3.6?null:'warten':o.wait>0&&!o.wich?'warten':null;
   if(o.tut){
    const lief=t-o.tut.seit,passt=o.tut.anlass===anlass||o.tut.anlass==='gruss'&&o.partner;
    o.tut.anteil+=(Number(!!passt)-o.tut.anteil)*(1-Math.exp(-dt*6));
    if(lief<0||lief>HALTUNGEN[o.tut.art].dauer||!passt&&o.tut.anteil<.02){o.ruht=t+(anlass==='reden'?.2:anlass==='hoeren'?1.4:o.gast?5+o.zaehler%3*2:.6);o.tut=null}
    return
   }
-  if(!anlass||t<o.ruht&&o.ruht-t<20||o.last&&(anlass==='warten'||o.last.art==='korb'))return;
+  if(!anlass||t<o.ruht&&o.ruht-t<20||o.last&&!o.arbeit&&(anlass==='warten'||o.last.art==='korb'))return;
+  if(anlass==='arbeit'||anlass==='staunen'){o.tut={art:anlass==='arbeit'?ARBEITEN[o.arbeit.art].haltung:o.staunt.art,anlass,seit:t,anteil:1,links:false};return}
   o.zaehler=(o.zaehler||0)+1;
   const gruss=o.partner&&o.gruesst;o.gruesst=false;
-  const art=gruss?'gruss':waehleHaltung(anlass,o.nummer,o.zaehler,{bartlos:o.nummer%2===0,nurRechts:!!o.last,talar:!!o.talar});
+  const art=gruss?'gruss':waehleHaltung(anlass,o.nummer,o.zaehler,{bartlos:o.nummer%2===0,nurRechts:!!o.last&&!o.arbeit,talar:!!o.talar});
   if(!art)return;
-  o.tut={art,anlass:gruss?'gruss':anlass,seit:t,anteil:1,links:!o.last&&!gruss&&(o.nummer+o.zaehler)%3===0};
-  if(anlass==='warten'&&!o.gast)o.wait=Math.max(o.wait,HALTUNGEN[art].dauer)
+  o.tut={art,anlass:gruss?'gruss':anlass,seit:t,anteil:1,links:(!o.last||!!o.arbeit)&&!gruss&&(o.nummer+o.zaehler)%3===0};
+  if(anlass==='warten'&&!o.gast&&!o.arbeit)o.wait=Math.max(o.wait,HALTUNGEN[art].dauer)
  }
  function hen(o,i){
   const b=o.body=joint(o.root,0,.219),h=o.head=joint(b,0,.03,.118);
@@ -181,64 +191,30 @@ const {belebteFigur,gaeste,leute,mehrLeben,belebeDorf,passantenName,passantImWeg
    o.limbs.push({leg,j})
   }
  }
- // Auf beiden Straßenseiten zusammenhängende, freie Abschnitte suchen.
- function routes(){
-  let list=[];
-  for(let [,w,points] of roads)for(let k=1;k<points.length;k++){
-   let [x,z]=points[k-1],[u,v]=points[k],len=dist(u-x,v-z);
-   if(len<3||Math.min(dist(x,z),dist(u,v))>390)continue;
-   let dx=(u-x)/len,dz=(v-z)/len;
-   for(let shift of [-w*.235,w*.235]){
-    let start=null;
-    for(let s=0;s<len+.26;s+=.25){
-     let a=x+s*dx+shift*dz,b=z+s*dz-shift*dx;
-     if(s<len&&a>-220&&a<224&&b>-180&&b<341&&!intersects(a,b,.56)){
-      if(!start)start={x:a,z:b,s};
-     }else if(start){
-      if(s-start.s>=3)list.push({start,end:{x:a-.25*dx,z:b-.25*dz},length:s-start.s-.25});
-      start=null
-     }
-    }
-   }
-  }
-  return list
- }
  function blocked(x,z,r,self,ohne){
   if(dist(player.x-x,player.z-z)<r+.49)return true;
   for(let v of villagers){
    let p=v.root.position;if(dist(p.x-x,p.z-z)<r+.44)return true
   }
-  return folk.some(o=>o!==self&&o!==ohne&&dist(o.x-x,o.z-z)<r+o.r+.08)
+  // Voneinander weg darf man immer. Wer im Gedränge feststeckt, schiebt sich Schulter an Schulter vorbei.
+  const geht=self?.strecke&&!self.child,eng=geht&&self.draengt>t;
+  return folk.some(o=>{const d=dist(o.x-x,o.z-z);return o!==self&&o!==ohne&&d<(eng&&!o.bird?.42:r+o.r+.08)&&!(geht&&d>dist(o.x-self.x,o.z-self.z))})
  }
  function init(){
-  const all=routes(),paths=all.filter(p=>dist(p.start.x+22,p.start.z+5)<68);
-  const centers=[[-29,62],[-24,50],[55,36],[44,56],[139,66],[155,56],[105,86],[23,154],[100,303],[-95,4],[-115,81],[-48,-72],[6,-49],[19,49],[72,28],[-29,73]];
-  if(!paths.length)return;
-  for(let i=0;i<names.length+7;i++){
-   let bird=i>=names.length,r=bird?.19:.4;
-   let best=null,score=-Infinity;
-   const center=bird||i<18?null:centers[i-18];
-   let choices=center?all.filter(p=>dist(p.start.x-center[0],p.start.z-center[1])<36):paths;
-   if(!choices.length)choices=paths;
-   for(let n=0;n<160;n++){
-    let path=choices[Math.floor(rand()*choices.length)],{start:a,end:b}=path,f=.1+.8*rand();
-    let x=a.x+(b.x-a.x)*f,z=a.z+(b.z-a.z)*f;
-    if(blocked(x,z,r))continue;
-    let gap=bird?4:9;
-    for(let other of folk)gap=Math.min(gap,dist(other.x-x,other.z-z));
-    let rank=gap-(center?.41*dist(x-center[0],z-center[1]):.096*dist(x+22,z+5))+Math.min(path.length,15)*.123+rand();
-    if(rank>score){best={path,x,z,goal:f>.5?a:b};score=rank}
-   }
-   if(!best)continue;
-   const o={...best,r,bird,partner:null,talk:0,cool:rand()*8,hand:i%2,name:names[i],root:joint(),limbs:[],parts:[],fluegel:[],speed:bird?.32+rand()*.22:.77+rand()*.43,step:rand()*tau,wait:i%4===0?rand()*5:0,walk:0};
-   o.root.scale.setScalar(.91+.14*rand());o.root.rotation.y=Math.atan2(o.goal.x-o.x,o.goal.z-o.z);
-   if(bird)hen(o,i);else person(o,i);
-   folk.push(o)
+  for(let i=0;i<names.length;i++){
+   // Wo jeder den Tag beginnt, bestimmt beginneTag() in tageslauf.js, sobald das Wegenetz steht.
+   const o={x:1e4,z:1e4,goal:{x:0,z:0},strecke:[],r:.4,partner:null,talk:0,cool:rand()*8,hand:i%2,name:names[i],root:joint(),limbs:[],parts:[],speed:.95+rand()*.32,step:rand()*tau,wait:0,walk:0};
+   o.root.scale.setScalar(.91+.14*rand());person(o,i);folk.push(o)
   }
   playground('Dorfbrunnen',-39,-16.5,false);
   playground('Friedrichsplatz',-26,58,true);
   GAESTE.forEach(stelleGast);
-  // Erst jetzt, damit Zufall und Plätze der Menschen und Kinder unberührt bleiben.
+  // Sieben Hühner auf zwei Höfen. Die Dorfdinge (dinge.js, HUEHNERHOEFE) lassen dort Platz.
+  for(let i=0;i<7;i++){
+   const [x,z]=[[-18.55,-6.4],[-41.58,-5.24]][i%2];
+   const o={x,z,r:.19,bird:true,root:joint(),limbs:[],parts:[],fluegel:[],speed:.32+rand()*.22,step:rand()*tau,wait:0,walk:0};
+   o.root.scale.setScalar(.91+.14*rand());hen(o,i);folk.push(o)
+  }
   hoefe(folk.filter(o=>o.bird));
   for(let batch of batches.values()){
 
@@ -438,6 +414,8 @@ const {belebteFigur,gaeste,leute,mehrLeben,belebeDorf,passantenName,passantImWeg
  }
  function playGame(game,dt){
   let a=game.kids[game.turn],b=game.kids[1-game.turn];
+  // Die beiden Fänger sind gerade für ein Ereignis unterwegs.
+  if(game.kids.some(o=>o.dienst))return;
   if(game.chase){
    // Der Fänger wird zum Läufer und flitzt zum anderen Ende zurück.
    if(closeTo(a,b)<.83&&game.timer<=0&&(closeTo(b,b.goal)<1.1||game.timer< -5)){
@@ -595,15 +573,15 @@ const {belebteFigur,gaeste,leute,mehrLeben,belebeDorf,passantenName,passantImWeg
  }
  function kinderInfo(){
   return games.map(g=>({ort:g.place,spiel:g.chase?'Fangen':'Ball',runden:g.rounds,mit:g.mit,zusammen:g.zusammen,
-   ball:g.ball?.root.position.toArray(),boden:g.ball&&H(g.ball.root.position.x,g.ball.root.position.z),kinder:g.kids.map(o=>({name:o.name,x:o.x,z:o.z,winkt:o.wave>0,läuft:o.walk>.25}))}))
+   ball:g.ball?.root.position.toArray(),boden:g.ball&&H(g.ball.root.position.x,g.ball.root.position.z),kinder:g.kids.map(o=>({name:o.name,x:o.x,z:o.z,dienst:!!o.dienst,winkt:o.wave>0,läuft:o.walk>.25}))}))
  }
  function greeting(o,dt){
   o.cool-=dt;
   if(o.partner){
    o.talk-=dt;
    if(o.talk<=0){o.cool=14+rand()*11;o.partner=null}
-  }else if(o.cool<0&&o.walk>.4&&!o.wave){
-   let other=folk.find(q=>q!==o&&!q.gast&&!q.bird&&!q.child&&!q.wave&&q.cool<0&&!q.partner&&closeTo(o,q)<2.33&&closeTo(o,q)>1.24&&
+  }else if(o.cool<0&&o.walk>.4&&!o.wave&&!o.dienst){
+   let other=folk.find(q=>q!==o&&!q.gast&&!q.bird&&!q.child&&!q.wave&&q.cool<0&&!q.partner&&!q.dienst&&!q.arbeit&&closeTo(o,q)<2.33&&closeTo(o,q)>1.24&&
     !intersects((o.x+q.x)/2,(o.z+q.z)/2,.32));
    if(other){
     o.partner=other;other.partner=o;
@@ -614,44 +592,41 @@ const {belebteFigur,gaeste,leute,mehrLeben,belebeDorf,passantenName,passantImWeg
  function advance(o,dt){
   if(!o.child)greeting(o,dt);
   if(o.child)o.kick=Math.max(0,o.kick-dt);
+  if(o.staunt&&t>o.staunt.bis)o.staunt=null;
+  const amWerk=!o.child&&werkelt(o),steht=o.child&&!o.dienst||o.partner||o.wave&&!amWerk||o.staunt&&!amWerk||o.wait>0&&!o.arbeit?null:gangSchritt(o,dt);
   const zu=o.lauf||o.goal;
   let dx=zu.x-o.x,dz=zu.z-o.z,d=dist(dx,dz),a=o.root.rotation.y;
   if(o.lauf)[dx,dz]=umKind(o,dx,dz,dt);
   let turn=Math.atan2(sin(Math.atan2(dx,dz)-a),cos(Math.atan2(dx,dz)-a));
   let stride=0;
-  if(o.wave)turnTo(o,player,dt);
+  if(steht)turnTo(o,steht,dt*.6);
+  else if(o.wave||o.staunt)turnTo(o,player,dt);
   else if(o.partner)turnTo(o,o.partner,dt*.63);
-  else if(o.child&&!o.game.chase&&!o.lauf)turnTo(o,o.blick||o.game.kids.find(q=>q!==o),dt);
+  else if(o.child&&!o.game.chase&&!o.lauf&&!o.dienst)turnTo(o,o.blick||o.game.kids.find(q=>q!==o),dt);
   else if(o.wait>0){
-   o.wait-=dt;
-   // Einem flüchtenden Huhn folgt der Blick nicht, sonst dreht sich die Person hektisch mit.
-   if(o.observe&&!(o.observe.flucht>0))turnTo(o,o.observe,dt*.44)
+   o.wait-=dt
   }
-  else if(o.child&&d<.12)turnTo(o,o.blick||o.game.kids.find(q=>q!==o),dt);
-  else if(d<.08){
-   o.goal=o.goal===o.path.start?o.path.end:o.path.start;o.wait=.8+rand()*4;o.wich=false;
-   o.observe=folk.find(q=>(q.child||q.bird)&&closeTo(o,q)<5);
-   if(o.observe)o.wait+=2;
-   o.rest=rand()>.51?1:-1
-  }else{
+  else if(o.child&&!o.dienst&&d<.12)turnTo(o,o.blick||o.game.kids.find(q=>q!==o),dt);
+  else if(d>.01){
    o.root.rotation.y+=clamp(turn,-dt*3,dt*3);
    if(Math.abs(turn)<.54){
-    let s=Math.min(d,o.speed*dt),x=o.x+s*dx/d,z=o.z+s*dz/d;
-    if(o.lauf?!blocked(x,z,o.r,o,o.game.kids.find(q=>q!==o))&&nebenKind(o,x,z)&&!intersects(x,z,.15):!blocked(x,z,o.r,o)&&!intersects(x,z,o.r)){
+    let s=Math.min(d,(o.tempo||o.speed)*dt),x=o.x+s*dx/d,z=o.z+s*dz/d;
+    if(o.lauf?!blocked(x,z,o.r,o,o.game.kids.find(q=>q!==o))&&nebenKind(o,x,z)&&!intersects(x,z,.15):!blocked(x,z,o.r,o)&&!intersects(x,z,o.draengt>t?.3:o.r)){
      o.x=x;o.z=z;stride=s;o.stuck=0
     }else if((o.stuck=(o.stuck||0)+dt)>(o.child?2.3:.65)&&!o.lauf){
-     o.goal=o.goal===o.path.start?o.path.end:o.path.start;o.stuck=0;o.wait=rand();
-     if(o.child){
+     o.stuck=0;
+     if(o.child&&!o.dienst){
+      o.goal=o.goal===o.path.start?o.path.end:o.path.start;o.wait=rand();
       for(let q of o.game.kids)q.goal=o.goal;
       o.game.timer=1
-     }
+     }else weicheAus(o)
     }
    }
   }
   o.walk+=(Number(stride>0)-o.walk)*(1-Math.exp(-dt*12));
   // Yield the walking line to an approaching player, then return to the next waypoint.
   const X=o.x-player.x,Z=o.z-player.z,D=dist(X,Z),v=vel.length();
-  if(v>.12&&D>0&&D<1.46&&X*vel.x+Z*vel.y>0){
+  if(!amWerk&&v>.12&&D>0&&D<1.46&&X*vel.x+Z*vel.y>0){
    const mx=vel.x/v,mz=vel.y/v;
    let side=(mx*Z-mz*X)>=0?1:-1;
    let r=Math.min(1.33,v)*dt;
@@ -672,7 +647,7 @@ const {belebteFigur,gaeste,leute,mehrLeben,belebeDorf,passantenName,passantImWeg
   o.root.position.set(o.x,H(o.x,o.z),o.z)
  }
  function animate(t,dt){
-  standflecken.beginne();
+  standflecken.beginne();beginneGeraete();
   for(const v of villagers)if(v.root.visible){const p=v.root.position;standflecken.setze(p.x,p.z,.92*v.root.scale.x,v.root.rotation.y)}
   for(let b of batches.values())b.mesh.count=0;
   for(let game of games){
@@ -688,9 +663,8 @@ const {belebteFigur,gaeste,leute,mehrLeben,belebeDorf,passantenName,passantImWeg
    if(d>(o.bird?34:qualityLevel?44:73))continue;
    standflecken.setze(o.x,o.z,(o.bird?.5:.92)*o.root.scale.x*(1-.6*(o.flattern||0)),o.root.rotation.y);
    let w=o.walk,s=o.step,p=t+o.speed*43;
-   const gruesst=o.wave?clamp(Math.min(o.wave,2.35-o.wave)*3,0,1):0,wave=o.last?.art==='korb'?0:gruesst,kick=o.kick?sin(pi*o.kick/.48):0;
+   const gruesst=o.wave?clamp(Math.min(o.wave,2.35-o.wave)*3,0,1):0,wave=o.last?.art==='korb'||o.arbeit&&werkelt(o)?0:gruesst,kick=o.kick?sin(pi*o.kick/.48):0;
    if(!o.bird){o.winkt=wave;regeHaltung(o,t,dt)}
-   const rest=o.rest&&o.wait>0&&!o.wave&&!o.partner&&!o.tut&&!o.last?Math.min(1,o.wait)*(.5+.5*cos(p*1.6)):0;
    o.body.position.y=(o.bird?.219:o.child?.78:.88)+.004*sin(p*2)+w*(o.child?.042:.025)*cos(s*2);
    const g=Number(!!(o.partner||o.redet)),gesture=g?Math.max(0,sin(o.talk*1.35+(o.speaks||0))):0;
    o.body.rotation.y=.105*w*sin(s)+.05*sin(p*1.5);
@@ -706,7 +680,7 @@ const {belebteFigur,gaeste,leute,mehrLeben,belebeDorf,passantenName,passantImWeg
    o.head.rotation.y=(.147-.087*g)*sin(p*1.12)+.043*sin(p*2.25)+attention*clamp(Math.atan2(sin(da),cos(da)),-.84,.84);
    o.head.rotation.x=o.bird?(1-w)*(1-o.flattern)*1.99*Math.pow(Math.max(0,sin(p*4)),3)+w*.17*sin(2*s):.05*sin(p*1.7)+g*(.064+.079*sin(p*5.3));
    if(o.child)o.head.rotation.x+=(o.game.chase?0:.32)*(1-wave)-wave*.3;
-   else if(!o.bird)o.head.rotation.x+=.12*rest+.14*gruesst*sin(6*o.wave);
+   else if(!o.bird)o.head.rotation.x+=.14*gruesst*sin(6*o.wave);
    for(let l of o.limbs){
     let swing=l.j*sin(s)*w;
     l.leg.rotation.x=-swing*(o.bird?.47:o.child?.55:.345)-(l.j===1?.83*kick:0);
@@ -719,14 +693,23 @@ const {belebteFigur,gaeste,leute,mehrLeben,belebeDorf,passantenName,passantImWeg
     l.arm.rotation.x=l.loaf?-.39:.36*swing-.137+.09*v+.047*sin(p)-.42*talk;
     l.elbow.rotation.x=l.loaf?-1.24:-.27-.19*swing-.11*v*(1+sin(p*.78+l.j))-.65*talk;
     l.elbow.rotation.z=l.j*(-.18*v+.079*sin(p*2));
-    if(!l.loaf&&l.j===o.rest){l.arm.rotation.z+=l.j*.51*rest;l.elbow.rotation.z-=l.j*1.36*rest}
     if(l.j===-1){
      l.arm.rotation.z-=wave*1.24;l.arm.rotation.x*=1-wave;
      l.elbow.rotation.x*=1-wave;l.elbow.rotation.z-=wave*(1.18+.31*sin(10*o.wave+.34*sin(4*o.wave)))
     }
    }
-   if(!o.bird)belebt(o,t,dt,d,w,s/tau,!!o.child);
+   if(!o.bird)belebt(o,t,dt,d,w,s/tau,!!o.child||!!o.rennt);
    if(o.last)haengeLast(o);
+   if(!o.bird&&!o.child&&!o.gast){
+    // Das Gerät liegt in der Hand, solange die Haltung der Arbeit gilt.
+    const schafft=o.tut?.anlass==='arbeit'&&o.tut.anteil>.5&&o.arbeit;
+    if(d<14)macheFaust(o,o.last?.art==='eimer'&&!o.arbeit||!!schafft&&GREIFT.has(o.arbeit.art));
+    if(schafft&&d<56){
+     o.root.updateMatrixWorld(true);haltGeraet(o,o.arbeit.art,t-o.tut.seit);
+     const {klang}=ARBEITEN[o.arbeit.art];
+     if(klang&&playing&&d<20&&schlaegt(o.tut.art,t-o.tut.seit,dt))klangAn(klang,{x:o.x,z:o.z,umgebung:true,staerke:.6})
+    }
+   }
    draw(o,d)
   }
   standflecken.fertig();
@@ -770,7 +753,7 @@ const {belebteFigur,gaeste,leute,mehrLeben,belebeDorf,passantenName,passantImWeg
   if(!o||o.wave||o.kick||o.partner||o.game?.mit)return null;
   return {action:'Grüßen',gruss:true,tue(){handle('gruessen');o.wave=2.35;gruesse(o)}}
  }
- return {gaeste,leute:()=>folk.filter(o=>!o.bird),grussAngebot,ballAngebot,ballspielAus,kinderInfo,passanten:()=>folk.filter(o=>!o.bird).map(({name,frisur,tuch,gesicht,tut,last,child,x,z,wait})=>({name,frisur,tuch,gesicht,haltung:tut?.art??null,last:last?.art??null,kind:!!child,x,z,wait})),dorfStatistik:()=>folk.filter(o=>!o.child&&!o.gast).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner,o.hof?[o.hof.x,o.hof.z]:null,o.flattern>.5]),stelleHuhn,mehrLeben:init,belebeDorf:animate,belebteFigur:name=>folk.find(o=>o.name===name),passantenName:()=>gemeint()?.name||'',passantImWeg:(x,z,ohne)=>folk.some(o=>!o.bird&&o!==ohne&&dist(o.x-x,o.z-z)<o.r+.23)}
+ return {gaeste,dorfleute:()=>folk.filter(o=>!o.bird),blockiert:blocked,grussAngebot,ballAngebot,ballspielAus,kinderInfo,passanten:()=>folk.filter(o=>!o.bird).map(({name,frisur,tuch,gesicht,tut,last,arbeit,child,x,z,wait})=>({name,frisur,tuch,gesicht,haltung:tut?.art??null,last:last?.art??null,arbeit:arbeit?.art??null,kind:!!child,x,z,wait})),dorfStatistik:()=>folk.filter(o=>!o.child&&!o.gast).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner,o.hof?[o.hof.x,o.hof.z]:null,o.flattern>.5]),stelleHuhn,mehrLeben:init,belebeDorf:animate,belebteFigur:name=>folk.find(o=>o.name===name),passantenName:()=>gemeint()?.name||'',passantImWeg:(x,z,ohne)=>folk.some(o=>!o.bird&&o!==ohne&&dist(o.x-x,o.z-z)<o.r+.23)}
 })();
 
-export {ballAngebot,ballspielAus,belebeDorf,belebteFigur,dorfStatistik,gaeste,grussAngebot,kinderInfo,leute,mehrLeben,passantImWeg,passanten,passantenName,stelleHuhn};
+export {ballAngebot,ballspielAus,belebeDorf,belebteFigur,blockiert,dorfStatistik,dorfleute,gaeste,grussAngebot,kinderInfo,mehrLeben,passantImWeg,passanten,passantenName,stelleHuhn};

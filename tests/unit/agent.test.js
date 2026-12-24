@@ -58,7 +58,8 @@ async function mitWelt(pruefe, { baue = melde => baueKopie(melde) } = {}) {
     assert.deepEqual(a.defekt, [], 'Die Attrappe ist an einer Anfrage gescheitert');
   } finally {
     await a.schliesse();
-    for (const w of ordner) fs.rmSync(w, { recursive: true, force: true });
+    // Unter Windows hält ein Wachprozess, der gerade ausläuft, seinen Ordner noch kurz fest (EPERM).
+    for (const w of ordner) fs.rmSync(w, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 }
 function erwarte(r, status, muster) {

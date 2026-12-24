@@ -86,7 +86,7 @@ const KLAENGE={
  Amboss:{fassungen:3,pegel:.7},Fass:{fassungen:4,pegel:.55},Saege:{fassungen:3,pegel:.7},Holzhacken:{fassungen:3,pegel:.8},Besen:{fassungen:3,pegel:.8},
  Kuckuck:{fassungen:2,pegel:.7,rein:true},Eule:{fassungen:2,pegel:.7,rein:true},Specht:{fassungen:2,pegel:.7},Frosch:{fassungen:3,pegel:.7},
  Wankheim:{fassungen:1,pegel:.8,rein:true},Kuhglocke:{fassungen:3,pegel:.6,rein:true},Lammglocke:{fassungen:2,pegel:.7},
- Schaf:{fassungen:2,pegel:.6},Lamm:{fassungen:2,pegel:.8},Huhn:{fassungen:4,pegel:.7}, // Huhn 0 und 1 gackern ruhig, 2 und 3 aufgeschreckt
+ Schaf:{fassungen:2,pegel:.6},Lamm:{fassungen:2,pegel:.8},Huhn:{fassungen:4,pegel:.7},Hund:{fassungen:3,pegel:.7},Gans:{fassungen:3,pegel:.65},Schwein:{fassungen:3,pegel:.6}, // Huhn 0 und 1 gackern ruhig, 2 und 3 aufgeschreckt
  Eimer:{fassungen:2,pegel:.8},Aufheben:{fassungen:3,pegel:.9},Ablegen:{fassungen:3,pegel:.8},Blatt:{fassungen:3,pegel:.9,vorab:true},Karte:{fassungen:2,pegel:.9,vorab:true},
  Antwort:{fassungen:2,pegel:.9},Rute:{fassungen:3,pegel:.9},Stein:{fassungen:2,pegel:.9},Steinwasser:{fassungen:1,pegel:.9},Schnalle:{fassungen:2,pegel:.8},
  Kerze:{fassungen:1,pegel:.9},Balken:{fassungen:3,pegel:.9},Graben:{fassungen:3,pegel:.9},Muenzen:{fassungen:2,pegel:.8},
