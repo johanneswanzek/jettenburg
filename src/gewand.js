@@ -158,8 +158,8 @@ function trachtnetz(art,teile,stufe,faust=false){
   if(teile[i]==='rock'&&teile.includes('schuerze'))for(let q=von*3;q<(von+n)*3;q+=3)if(pos[q+2]>.05)pos[q+2]-=(.02+.02*T.MathUtils.smoothstep(pos[q+1],.95,.7))*(1-T.MathUtils.smoothstep(Math.abs(pos[q]),.13,.21));
   // Die Innenseite der Schürze rückt nach hinten, sonst schneidet sie sich in den Falten mit der Außenseite.
   if(teile[i]==='schuerze')for(let q=0;q<n*3;q+=3)if(k.n[q+2]<0&&k.p[q+1]/12000<.93)pos[von*3+q+2]+=.026*k.n[q+2]/127;
-  // Mieder und Hemd stecken unten im Bund der Schürze oder unter dem Gürtel. Weiter außen liegen auf dieser Höhe die Handgelenke.
-  if(['mieder','hemd','aermel'].includes(teile[i])&&teile.includes('mieder'))for(let q=von*3;q<(von+n)*3;q+=3){if(Math.abs(pos[q])>.18)continue;const eng=1-(teile[i]==='mieder'?.13:.18)*(1-T.MathUtils.smoothstep(pos[q+1],1.005,1.04));pos[q]*=eng;pos[q+2]=.02+(pos[q+2]-.02)*eng}
+  // Mieder und Hemd stecken unten im Bund der Schürze. Der Gürtel liegt weiter, unter ihm rückt der Stoff kaum ein, sonst klafft ein Spalt. Weiter außen liegen auf dieser Höhe die Handgelenke.
+  if(['mieder','schnur','hemd','aermel'].includes(teile[i])&&teile.includes('mieder'))for(let q=von*3;q<(von+n)*3;q+=3){if(Math.abs(pos[q])>.18)continue;const eng=1-(['mieder','schnur'].includes(teile[i])?.13:.18)*(teile.includes('guertel')?.4:1)*(1-T.MathUtils.smoothstep(pos[q+1],1.005,1.04));pos[q]*=eng;pos[q+2]=.02+(pos[q+2]-.02)*eng}
   if(teile.includes('schaube')&&(teile[i]==='beine'||teile[i]==='wams'))unterSchaube(pos,von,von+n,teile[i],GEWAND[art]);
   if(teile[i]==='schaube')kuerzeAermel(pos,von,k.j,GEWAND[art]);
   nor.set(k.n,von*3);gelenk.set(teile[i]==='kopftuch'?k.j.map(j=>j===KOPF?HAUPT:j):k.j,von*4);last.set(k.w,von*4);

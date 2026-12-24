@@ -66,10 +66,10 @@ const koepfe=(()=>{
   let mx=0,mz=0,n=0;for(let i=0;i<ort.length;i+=3)if(ort[i+1]<tief+.03){mx+=ort[i];mz+=ort[i+2];n++}
   for(let i=0;i<ort.length;i+=3){const eng=.24*(1-T.MathUtils.smoothstep(ort[i+1],tief,tief+.085));ort[i]-=(ort[i]-mx/n)*eng;ort[i+2]-=(ort[i+2]-mz/n)*eng}
   const f={name,ort,mass,normale:normalen(ort),grund,haut,lidrand:MH.lidrand,auge:a.auge.map((w,i)=>misch(w,b.auge[i])),
-   mimik:Object.keys(MH.mimik).map((name,k)=>({name,weg:wege[k].map(name==='lid'?(w,i)=>{
+   mimik:Object.keys(MH.mimik).map((name,k)=>({name,weg:name==='lid'?wege[k].map((w,i)=>{
     // Der Weg des Lids ist um das kürzer, was es schon geschlossen ist.
     const seite=clamp(.5-grund[i-i%3]/24,0,1);return w*mass*(1-ruhig.lid*(1-Math.abs(ruhig.schief)*(ruhig.schief>0?seite:1-seite)))
-   }:w=>w*mass)}))};
+   }):mass===1?wege[k]:wege[k].map(w=>w*mass)}))};
   fertig.set(schluessel,f);return f
  }
  function netz(f){

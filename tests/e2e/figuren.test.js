@@ -144,3 +144,23 @@ test('unter dem Mieder bleiben die Bündchen am Handgelenk, der Bund rückt nach
   assert.equal(arm, 0);
   assert.ok(bund > .01, 'Einzug ' + (bund * 1000).toFixed(0) + ' mm');
 });
+
+test('Gürtel und Mieder liegen in der nahen Fassung aneinander, kein Spalt am Bund', async () => {
+  const spalt = await spiel.page.evaluate(async () => {
+    const { trachtnetz, FEIN } = await import('/src/gewand.js');
+    // Je Winkel um die Taille: innerster Punkt des Gürtels gegen äußersten Punkt des Mieders auf gleicher Höhe.
+    const teile = ['mieder', 'guertel'], ganz = trachtnetz('frau', teile, FEIN).attributes.position;
+    const bis = trachtnetz('frau', ['mieder'], FEIN).attributes.position.count, FELDER = 20;
+    const innen = Array(FELDER).fill(9), aussen = Array(FELDER).fill(0);
+    let unten = 9, oben = -9;
+    for (let i = bis; i < ganz.count; i++) { if (ganz.getZ(i) < .1) { unten = Math.min(unten, ganz.getY(i)); oben = Math.max(oben, ganz.getY(i)); } }
+    for (let i = 0; i < ganz.count; i++) {
+      const [x, y, z] = [ganz.getX(i), ganz.getY(i), ganz.getZ(i) - .02];
+      if (y < unten - .02 || y > oben + .02) continue;
+      const feld = Math.floor((Math.atan2(z, x) / Math.PI + 1) / 2 * FELDER) % FELDER, r = Math.hypot(x, z);
+      if (i < bis) aussen[feld] = Math.max(aussen[feld], r); else innen[feld] = Math.min(innen[feld], r);
+    }
+    return innen.map((r, i) => Math.round((r - aussen[i]) * 1000));
+  });
+  assert.ok(Math.max(...spalt) < 10, 'Spalt in mm: ' + spalt);
+});
