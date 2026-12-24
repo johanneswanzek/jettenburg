@@ -254,7 +254,7 @@ function frisur(kopf,stil){
  const nachAussen=p=>V().subVectors(p,form.mitte).normalize(),heller=stil.farbe.map(w=>w*1.12);
  if(art==='krone'){
   const punkte=[];
-  for(let j=0;j<16;j++){const w=j/16*tau;punkte.push(form.schiebe(V(.05*sin(w),.082+.022*cos(w),-.012+.06*cos(w)).multiplyScalar(k),.0075))}
+  for(let j=0;j<16;j++){const w=j/16*tau;punkte.push(form.schiebe(V(.05*sin(w),.082+.022*cos(w),-.012+.06*cos(w)).multiplyScalar(k),.0035))}
   zopf(netz,new T.CatmullRomCurve3(punkte,true),.0135*k,heller,nachAussen)
  }
  if(art==='zoepfe'){

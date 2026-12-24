@@ -58,7 +58,7 @@ test('wer betrogen und bloßgestellt wurde, redet danach', () => {
   for (const name of ['Ursula Schmid', 'Michel Beck', 'Agatha Lutz', 'Matthias Kern']) assert.deepEqual([art(name, ['sack'], []), art(name, ['sack', 'probe'], [])], ['gruss', 'tat'], name);
   // Wer Veltin Stillschweigen zusagt, hört es nicht im Dorf wieder.
   for (const name of ['Endres Dietrich', 'Ulrich Schütz', 'Dietrich Schmid', 'Elsa Kraus']) assert.deepEqual([art(name, ['probe'], ['veltin-still']), art(name, ['probe'], ['veltin-laut'])], ['gruss', 'tat'], name);
-  assert.deepEqual([[], ['veltin-still'], ['veltin-gewarnt'], ['veltin-laut']].map(s => art('Veltin Kremer', ['sack'], s)), ['gruss', 'gruss', null, null], 'Veltin grollt');
+  assert.deepEqual([[], ['veltin-still'], ['veltin-gewarnt'], ['veltin-laut'], ['veltin-laut', 'gans-alle']].map(s => art('Veltin Kremer', ['sack'], s)), ['gruss', 'gruss', null, null, 'gruss'], 'Veltin grollt');
   assert.equal(art('Veltin Kremer', ['sack', 'probe'], ['veltin-gewarnt', 'veltin-still']), 'gruss', 'wieder versöhnt');
   // Den Altar mit Talglichtern lobt niemand.
   for (const name of ['Dorothea Schlayer', 'Regina Wolf']) assert.deepEqual([art(name, ['besuch'], ['talg']), art(name, ['besuch'], [])], ['gruss', 'tat'], name);

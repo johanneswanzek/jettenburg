@@ -9,7 +9,7 @@ import {koerper,obj} from './details.js';
 import {hautlicht} from './figurstoff.js';
 import {fingers} from './griffe.js';
 import {wool,woolN} from './leben.js';
-import {cleanView,direct,player,sanft,sitz,stepClock,t,vel} from './spiel.js';
+import {cleanView,direct,player,sanft,sitz,stage,stepClock,t,vel} from './spiel.js';
 import {DINGE,FUNDORTE,dingName,wirkung} from './gegenstaende.js';
 import {film,still} from './regie.js';
 import {handlung} from './handlung.js';
@@ -83,15 +83,19 @@ function baueHand(seite){
  const arm=new T.Mesh(form,stoff);stoff.side=T.DoubleSide;
  wurzel.add(griff,arm);wurzel.visible=false;
  wurzel.traverse(o=>{o.frustumCulled=false;if(o.isMesh)o.receiveShadow=true});
- return {seite,wurzel,griff,gelenk,arm,stoff,ding:null,netz:null,hoch:0}
+ return {seite,wurzel,griff,hand,gelenk,arm,stoff,ding:null,netz:null,hoch:0}
 }
+// Der Ärmel zeigt das Gewand, das man anhat.
+function faerbeAermel(stoff){stoff.color.set(DINGE[tasche.an.leib]?.aermel??0xcabfa4).multiplyScalar(1.7)}
+// Konrads Laib braucht beide Hände, bis er übergeben ist.
+const haendeVoll=()=>!!sitz||stage===1;
 function baueHaende(){
  const gruppe=new T.Group(),rechts=baueHand(1),links=baueHand(-1),hut=ausruestungsNetz('strohhut');
  gruppe.name='haende';gruppe.scale.setScalar(NAH);hut.position.set(0,.135,.02);hut.rotation.x=.10;hut.visible=false;
  // Von unten liegt die Krempe im eigenen Schatten.
  hut.material=ausruestungStoff.clone();hut.material.color.setScalar(.42);hut.frustumCulled=false;
  gruppe.add(rechts.wurzel,links.wurzel,hut);scene.add(gruppe);
- return {gruppe,rechts,links,hut,schwung:0,blick:player.yaw,gesenkt:0}
+ return {gruppe,rechts,links,hut,schwung:0,blick:player.yaw,gesenkt:+haendeVoll(),dunkel:+(stage===1)}
 }
 // Kerzenlicht. Es kommt erst in die Szene, wenn die Stoffe dafür übersetzt sind, sonst stockt das Bild beim Anlegen.
 let kerze=null;
@@ -106,11 +110,11 @@ function stelleKerze(an){
 }
 // Überträgt die angelegten Dinge auf Hände, Ärmel, Hut und Licht.
 function zeigeAusruestung(){
- const {rechts,links,kopf,leib}=tasche.an;
+ const {rechts,links,kopf}=tasche.an;
  if(!AUSRUESTUNG||!haende&&!rechts&&!links&&kopf!=='strohhut')return;
  haende||=baueHaende();
  for(const [h,id] of [[haende.rechts,rechts],[haende.links,links]]){
-  h.stoff.color.set(DINGE[leib]?.aermel??0xcabfa4).multiplyScalar(1.7);
+  faerbeAermel(h.stoff);
   if(h.ding===(id||null))continue;
   if(h.netz)h.griff.remove(h.netz);
   h.ding=id||null;h.netz=null;h.hoch=0;
@@ -123,13 +127,17 @@ function zeigeAusruestung(){
  haende.hut.visible=kopf==='strohhut';
  stelleKerze(wirkung(tasche).licht)
 }
+// Für das Bild der Pause: ohne Übergang dorthin, wo die Hände hingehören.
+function ruheHaende(){if(haende){haende.gesenkt=+haendeVoll();haende.dunkel=+(stage===1);bewegeHaende(0)}}
 // Je Bild nach der Kamera: Hände folgen dem Blick, wippen im Schritt und sinken weg, wenn beide zu etwas anderem gebraucht werden.
 function bewegeHaende(dt){
  if(!haende)return;
  const h=haende,ruhig=still.matches,weit=Math.tan(cam.fov*pi/360)*cam.aspect;
  h.gruppe.visible=!film&&!cleanView;
  h.gruppe.position.copy(cam.position);h.gruppe.quaternion.copy(cam.quaternion);
- const weg=+!!(sitz||handlung);
+ // Nur für den Laib geht die Laterne aus. Im Sitzen und beim Grüßen leuchtet sie weiter.
+ const dunkel=+(stage===1),weg=+!!(haendeVoll()||handlung);
+ h.dunkel=ruhig?dunkel:h.dunkel+(dunkel-h.dunkel)*(1-Math.exp(-dt*7));
  h.gesenkt=ruhig?weg:h.gesenkt+(weg-h.gesenkt)*(1-Math.exp(-dt*(handlung?16:7)));
  const gedreht=clamp((player.yaw-h.blick)/Math.max(dt,.001),-3,3);h.blick=player.yaw;
  h.schwung+=((ruhig?0:gedreht*.012)-h.schwung)*(1-Math.exp(-dt*9));
@@ -151,7 +159,7 @@ function bewegeHaende(dt){
  if(kerze?.an){
   kerze.licht.position.set(-.33,-.46,-.66).applyQuaternion(cam.quaternion).add(cam.position);
   const flackern=ruhig?1:.93+.05*sin(t*11.3)+.04*sin(t*17.9+1);
-  kerze.licht.intensity=2.6*flackern;hornStoff.emissiveIntensity=1.5*flackern
+  kerze.licht.intensity=2.6*flackern*(1-h.dunkel);hornStoff.emissiveIntensity=1.5*flackern
  }
 }
 
@@ -201,4 +209,4 @@ function fundAnbieten(){
  }
  return beste
 }
-export {ARMLAENGE,AUSRUESTUNG,UNTERLAGE,ausruestungsNetz,baueHand,bewegeHaende,fundAnbieten,fundNetze,fundstellen,haende,kerze,ladeAusruestung,zeigeAusruestung,zeigeFunde};
+export {ARMLAENGE,AUSRUESTUNG,UNTERLAGE,ausruestungsNetz,baueHand,bewegeHaende,faerbeAermel,fundAnbieten,fundNetze,fundstellen,haende,kerze,ladeAusruestung,ruheHaende,zeigeAusruestung,zeigeFunde};

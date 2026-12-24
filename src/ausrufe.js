@@ -210,7 +210,7 @@ const AUSRUFE={
  'Apollonia Renz':{gruss:'Rein oder raus, aber steh nicht in der Tür!',
   stoss:'He! Wer hier rempelt, zahlt die Runde.',
   ereignis:{bote:'Ein Bote! Und durstig sieht er aus.'}},
- 'Veltin Kremer':{gruss:'Nur schauen kostet nichts. Kaufen auch fast nichts.',grollt:[{schalter:['veltin-laut']},{schalter:['veltin-gewarnt'],ohne:['veltin-still']}],
+ 'Veltin Kremer':{gruss:'Nur schauen kostet nichts. Kaufen auch fast nichts.',grollt:[{schalter:['veltin-laut'],ohne:['gans-alle']},{schalter:['veltin-gewarnt'],ohne:['veltin-still']}],
   stoss:'Finger weg von der Waage!',
   ereignis:{schwein:'Das Schwein! Haltet es von den Tüchern weg!'}},
  'Jodok Haug':{gruss:'Friede sei mit dir.',

@@ -80,7 +80,7 @@ test('Fensterbau: Baustein vor den Nutzern, alte Zufallsfolge, Karte der Kastenb
   const skripte = reihenfolge(wurzel, 'src/spiel.js'), platz = name => skripte.indexOf(name);
   assert.ok(platz('src/fassade.js') < platz('src/fenster.js') && platz('src/fenster.js') < platz('src/ort.js'), 'fassade.js, fenster.js, ort.js in dieser Folge');
   const { zaehle, folge } = vm.runInNewContext(`let seed=1,n=0;const rand=()=>{n++;return .5},range=(a,b)=>a+(b-a)*rand(),T={},V=()=>({applyMatrix4:()=>({x:1,z:2})}),frame=0;
-    const here=(x,y,z,a,fn)=>fn(),plank=()=>{},bluete=()=>{},fenster=()=>{};
+    const here=(x,y,z,a,fn)=>fn(),plank=()=>{},bluete=()=>{},fenster=()=>{},sohlspur=()=>{};
     ${/^function pane\([\s\S]*?^}/m.exec(lies('src/ort.js'))[0]}
     ${/^function windowGarden\([\s\S]*?^}/m.exec(lies('src/ort.js'))[0]}
     ;({zaehle:f=>{n=0;f();return n},folge:{klein:()=>pane(0,0,.5,.5),hoch:()=>pane(0,0,1,3.451,0,2,0,3),kasten:()=>windowGarden(0,0)}})`, {});
@@ -89,6 +89,40 @@ test('Fensterbau: Baustein vor den Nutzern, alte Zufallsfolge, Karte der Kastenb
   assert.equal(zaehle(folge.hoch), 72);
   assert.equal(zaehle(folge.kasten), 103);
   assert.ok(fs.statSync(path.join(wurzel, 'assets/textures/kastenblumen.webp')).size < 80000);
+});
+
+test('Laufspuren an Rathaus und Dorfstraße 2, 4, 6 liegen auf dem Putz, nicht dahinter oder davor', () => {
+  const ort = lies('src/ort.js'), teil = name => new RegExp('^function ' + name + '\\([\\s\\S]*?^}', 'm').exec(ort)[0];
+  const { putz, spuren } = vm.runInNewContext(`
+    const {sin,cos,PI:pi}=Math,front=pi/2,putz=[],spuren=[],frame=0,rand=()=>.5;
+    const [lime,quarry,oak,terra,plane,ashlar,whitewash,signRathaus,wheat,metal,iron]='lime quarry oak terra plane ashlar whitewash schild aehre metall eisen'.split(' ');
+    let ort={x:0,y:0,z:0,a:0};
+    const welt=(x,y,z)=>({x:ort.x+x*cos(ort.a)+z*sin(ort.a),y:ort.y+y,z:ort.z-x*sin(ort.a)+z*cos(ort.a),a:ort.a});
+    const here=(x,y,z,a,fn)=>{const alt=ort;ort={...welt(x,y,z),a:alt.a+a};fn();ort=alt},place=(i,a,w,d,fn)=>here(i*100,0,0,0,fn),facade=(x,z,a,fn)=>here(x,0,z,a,fn);
+    const box=(stoff,farbe,x,y,z,w,h,d)=>{if(stoff===lime)putz.push({...welt(x,y,z),w,h,d})};
+    // sohlspur() selbst setzt noch 4 mm davor.
+    const sohlspur=(x,y,w,h,ebene)=>spuren.push({...welt(x,y-h/2-.12,ebene),oben:ort.y});
+    const mossRoof=0,clay=0,oxblood=0,boards=0,rubble=0,grey=0,slate=0,walnut=0,bottle=0;
+    const fenster=()=>{},draw=fenster,block=fenster,crossGable=fenster,cutStone=fenster,joists=fenster,sign=fenster,simpleDoor=fenster,stoop=fenster,hip=fenster,arch=fenster,framework=fenster,rail=fenster,brace=fenster,stud=fenster,plank=fenster,windowGarden=fenster,frameAt=fenster,ritzTafel={multiplyMatrices(){}};
+    // Giebel laufen nach oben spitz zu.
+    const eave=(w,d,y,h)=>putz.push({...welt(0,y+h/2,0),w,h,d,giebel:true});
+    ${teil('pane')}
+    ${teil('dormer')}
+    ${['rathaus', 'numberTwo', 'numberFour', 'numberSix'].map(teil).join('\n')}
+    rathaus();numberTwo();numberFour();numberSix();({putz,spuren})`, {});
+  assert.ok(spuren.length > 80, 'alle Fenster der vier Häuser sind erfasst: ' + spuren.length);
+  for (const s of spuren) {
+    // Abstand der Spur vor der vordersten Putzfläche an dieser Stelle, gemessen in Blickrichtung des Fensters.
+    let vorn = -Infinity;
+    for (const p of putz) {
+      const dx = s.x - p.x, dz = s.z - p.z, c = Math.cos(p.a), n = Math.sin(p.a), lx = dx * c - dz * n, lz = dx * n + dz * c;
+      const w = s.a - p.a, quer = Math.abs(Math.sin(w)) > .5, tief = quer ? lx * Math.sin(w) : lz * Math.cos(w), seite = quer ? lz : lx;
+      if (p.giebel && Math.abs(lx) > p.w / 2 * (.5 - (s.y - p.y) / p.h)) continue;
+      if (Math.abs(s.y - p.y) < p.h / 2 && Math.abs(seite) < (quer ? p.d : p.w) / 2 && Math.abs(tief) < (quer ? p.w : p.d) / 2 + .2) vorn = Math.max(vorn, (quer ? p.w : p.d) / 2 - tief);
+    }
+    assert.ok(Math.abs(vorn) < .001, `Fenster in ${s.oben.toFixed(2)} m Höhe: Spur liegt ${(-vorn * 1000).toFixed(1)} mm vor dem Putz`);
+  }
+  assert.match(lies('src/fenster.js'), /polygonOffsetFactor:0,/, 'ein Versatz nach Blickwinkel lässt die Spur aus der Ferne durch Balken scheinen');
 });
 
 test('Jede Datendatei hat einen dokumentierten Erzeuger in der Werkstatt', () => {
@@ -165,8 +199,8 @@ test('Auslieferung bleibt im Größenbudget', () => {
   }, 0);
   const gesamt = ['src', 'data', 'assets', 'vendor'].reduce((s, o) => s + groesse(o), 0) + fs.statSync(path.join(wurzel, 'index.html')).size;
   assert.ok(gesamt < 150 * MB, 'Auslieferung ' + (gesamt / MB).toFixed(1) + ' MB überschreitet 150 MB');
-  // 0,8 MB seit Dezember 2026 (Entscheidung des Eigentümers, PR #378): Quests, Tasche und Spielgefühl sind handgeschriebener Code. Erzeugte Daten verrät die Grenze je Datei.
-  assert.ok(groesse('src') < 0.8 * MB, 'src/ ist unerwartet groß. Erzeugte Daten gehören nach data/');
+  // 1,2 MB seit Dezember 2026 (Entscheidung des Eigentümers, #413): Quests, Bewohner und Stimmen sind handgeschriebener Code. Erzeugte Daten verrät die Grenze je Datei.
+  assert.ok(groesse('src') < 1.2 * MB, 'src/ ist unerwartet groß. Erzeugte Daten gehören nach data/');
   assert.deepEqual(liste('src').filter(name => fs.statSync(path.join(wurzel, 'src', name)).size > 100 * 1024), [], 'Dateien über 100 KB in src/. Erzeugte Daten gehören nach data/');
 });
 
