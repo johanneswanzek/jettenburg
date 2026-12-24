@@ -11,17 +11,17 @@ function baueHausTest(gebaeude,auslassen){
  function raster(x,z){return Math.floor(x/16)*1024+Math.floor(z/16)}
  for(const [id,,,p] of gebaeude){
   if(auslassen.has(id))continue;
-  const xs=p.map(a=>a[0]),zs=p.map(a=>a[1]);
+  const xs=p.map(a=>a[0]),zs=p.map(a=>a[1]),haus={p,x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)};
   for(let x=Math.min(...xs)-4;x<=Math.max(...xs)+20;x+=16)
    for(let z=Math.min(...zs)-4;z<=Math.max(...zs)+20;z+=16){
     let key=raster(x,z);if(!grundrisse.has(key))grundrisse.set(key,[]);
-    grundrisse.get(key).push(p)
+    grundrisse.get(key).push(haus)
    }
  }
  return (x,z,r=.3,ignore=null)=>{
   let list=grundrisse.get(raster(x,z));if(!list)return false;
-  for(const p of list){
-   if(p===ignore)continue;
+  for(const {p,x0,x1,z0,z1} of list){
+   if(p===ignore||x<x0-r||x>x1+r||z<z0-r||z>z1+r)continue;
    let inside=false;
    for(let i=0,j=p.length-1;i<p.length;j=i++){
     let a=p[j][0],b=p[j][1],u=p[i][0],v=p[i][1],dx=u-a,dz=v-b;

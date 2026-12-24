@@ -275,9 +275,10 @@ function ground(){
 function onRoad(x,z,r){
  for(let [,w,pts] of roads){
   for(let i=1;i<pts.length;i++){
-   let [a,b]=pts[i-1],[u,v]=pts[i],dx=u-a,dz=v-b;
-   let t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1);
-   if((x-a-t*dx)**2+(z-b-t*dz)**2<(w*.5+r)**2)return true
+   const p=pts[i-1],q=pts[i],a=p[0],b=p[1],u=q[0],v=q[1],m=w*.5+r;
+   if(x<Math.min(a,u)-m||x>Math.max(a,u)+m||z<Math.min(b,v)-m||z>Math.max(b,v)+m)continue;
+   const dx=u-a,dz=v-b,t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1);
+   if((x-a-t*dx)**2+(z-b-t*dz)**2<m**2)return true
   }
  }return ((x+41)/(10+r))**2+((z+21)/(7+r))**2<1
 }

@@ -4,7 +4,7 @@
 // Eine Zeile einer Szene: [Ding, u, v, Drehung, Inhalt]. u läuft an der Wand entlang, v ist der Abstand der Rückseite von der Wand.
 // Der Inhalt steht in den Maßen des Dings auf seiner Platte: [Ding, x, z, Drehung, Höhe über der Platte].
 import {H,T,V,batches,clamp,cos,dist,draw,file,flush,frame,frameAt,intersects,obstacles,pi,region,roads,scene,setzeWelt,sin,small,sun,tex,tuerPlaetze,up,wagenplaetze} from './welt.js';
-import {assets,dunkleBoden,holeDaten} from './details.js';
+import {assets,holeDaten,stempleBoden} from './details.js';
 import {legeKleinkram} from './kleinkram.js';
 import {errands} from './auftrag.js';
 import {GAESTE} from './reihen.js';
@@ -170,7 +170,9 @@ function stelleDinge(questOrte=[],festes=[]){
  const lege=(raster,x,z,w,was)=>{for(const k of felder(x,z,w)){if(!raster.has(k))raster.set(k,[]);raster.get(k).push(was)}};
  const suche=(raster,x,z,w)=>[...new Set(felder(x,z,w).flatMap(k=>raster.get(k)||[]))];
  // Kreise [x, z, Radius] ohne Dinge: Türen, die Hecke an der Kirche (sie hat keine Kollision), Höfe der Hühner, Fundstücke, Orte der Questreihen und der Platz vor Lenes Fenster, wo man den Webstuhl hört.
- const freiKreise=[...tuerPlaetze,...scene.getObjectByName('kirchhecke').userData.stoecke,...HUEHNERHOEFE,...Object.values(FUNDORTE).map(({x,z})=>[x,z,1.2]),...questOrte.map(([x,z])=>[x,z,1.5]),...festes.map(({x,z})=>[x,z,1.5]),[-22.6,-31.6,1]];
+ const kreise=new Map(),halteFrei=(x,z,r)=>lege(kreise,x,z,r*1.42,[x,z,r]);
+ for(const [x,z,r] of [...tuerPlaetze,...scene.getObjectByName('kirchhecke').userData.stoecke,...HUEHNERHOEFE,...Object.values(FUNDORTE).map(({x,z})=>[x,z,1.2]),...questOrte.map(([x,z])=>[x,z,1.5]),...festes.map(({x,z})=>[x,z,1.5]),[-22.6,-31.6,1]])halteFrei(x,z,r);
+ for(const [x,z] of ziele)halteFrei(x,z,1.15);
  const flaechen=[],hindernisse=new Map(),strassen=new Map(),raster=new Map();
  for(const o of obstacles)lege(hindernisse,o.x,o.z,Math.hypot(o.r,o.t),o);
  // Neben dem Weg bleibt so viel frei, wie routes() (bewohner.js) für die Spuren der Passanten verlangt. Sonst liefen sie andere Strecken.
@@ -187,8 +189,7 @@ function stelleDinge(questOrte=[],festes=[]){
  haustuerWege({ziele:[...Object.values(FUNDORTE).map(({x,z})=>[x,z]),...questOrte],zumWeg,belegt:verstellt,sperreStreifen});
  function frei(f,rand){
   const R=f.r+rand,S=f.t+rand,w=Math.hypot(R,S),nu=Math.max(1,Math.ceil(2*R/.28)),nv=Math.max(1,Math.ceil(2*S/.28));
-  for(const [x,z] of ziele)if(trifftRechteck(f,x,z,1.15))return false;
-  for(const [x,z,r] of freiKreise)if(trifftRechteck(f,x,z,r))return false;
+  for(const k of felder(f.x,f.z,Math.hypot(f.r,f.t)))for(const [x,z,r] of kreise.get(k)||[])if(trifftRechteck(f,x,z,r))return false;
   for(let x=Math.floor(f.x-w);x<=f.x+w;x++)for(let z=Math.floor(f.z-w);z<=f.z+w;z++)
    for(const [a,b] of belegt.get(x*4096+z)||[])if(trifftRechteck(f,a,b,.12))return false;
   const steht=suche(hindernisse,f.x,f.z,w),wege=suche(strassen,f.x,f.z,w),bach=f.x<-90&&f.z>70;
@@ -279,13 +280,13 @@ function stelleDinge(questOrte=[],festes=[]){
    if(steht)n++
   }
  }
- verdichte({szene,setze,frei,belegt:verstellt,zumWeg,dingFlaeche,footprints,freiKreise});
+ verdichte({szene,setze,frei,belegt:verstellt,zumWeg,dingFlaeche,footprints,halteFrei});
  // Gras, Kiesel und Wiesenblumen unter den Dingen verschwinden, Wiese und Bodenschatten kennen sie.
  for(const f of flaechen)lege(raster,f.x,f.z,Math.hypot(f.r,f.t)+.1,f);
  for(const b of batches.values())if(b.region==='meadow'||halme.has(b.geo))
   b.data=b.data.filter(([m])=>{const e=m.elements;return !raster.get(Math.floor(e[12]/8)*4096+Math.floor(e[14]/8))?.some(f=>trifftRechteck(f,e[12],e[14],.03))});
  for(const [k,b] of batches)if(!b.data.length)batches.delete(k);
- for(const f of dingHindernisse){dunkleBoden(f);sperreWiese(f)}
+ for(const f of dingHindernisse){stempleBoden(f);sperreWiese(f)}
  obstacles.push(...dingHindernisse);
  meldeDingeAn()
 }

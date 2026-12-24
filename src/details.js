@@ -159,6 +159,17 @@ function dunkleBoden(o){
   g.beginPath();g.roundRect(-o.r-b,-o.t-b,2*(o.r+b),2*(o.t+b),b);g.fill()
  }g.restore()
 }
+// Derselbe Schatten für Tausende Dinge: Je Größe einmal gemalt, dann nur noch gestempelt.
+const stempel=new Map();
+function stempleBoden(o){
+ const k=o.r.toFixed(2)+' '+o.t.toFixed(2),b=2,w=2*(o.r+b),h=2*(o.t+b);
+ if(!stempel.has(k)){
+  const c=document.createElement('canvas'),g=c.getContext('2d'),karte=bodenschatten;
+  c.width=Math.ceil(w*8);c.height=Math.ceil(h*8);g.scale(c.width/w,c.height/h);
+  bodenschatten=g;dunkleBoden({x:w/2,z:h/2,a:0,r:o.r,t:o.t});bodenschatten=karte;stempel.set(k,c)
+ }
+ const g=bodenschatten;g.save();g.translate(o.x,o.z);g.rotate(-o.a);g.drawImage(stempel.get(k),-w/2,-h/2,w,h);g.restore()
+}
 // Wagenspuren: zwei dunkle Rinnen längs eines Wegs, mal tief, mal kaum zu sehen.
 function spurBoden(a,b,u,v,kraft){
  const g=bodenschatten,l=Math.hypot(u-a,v-b),nx=-(v-b)/l*.68,nz=(u-a)/l*.68,s=a*.13+b*.17;
@@ -254,4 +265,4 @@ function finishing(){
  });
  setzeWelt.seed(saved)
 }
-export {assets,atmosphere,contactMap,decode,details,dunkleBoden,finishing,greenery,holeDaten,koerper,kronen,obj,objects,pflanze,spurBoden,werkstueck};
+export {assets,atmosphere,contactMap,decode,details,dunkleBoden,finishing,greenery,holeDaten,koerper,kronen,obj,objects,pflanze,spurBoden,stempleBoden,werkstueck};

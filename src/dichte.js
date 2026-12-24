@@ -73,9 +73,9 @@ function haustuerWege({ziele,zumWeg,belegt,sperreStreifen}){
   }
  }
 }
-function verdichte({szene,setze,frei,belegt,zumWeg,dingFlaeche,footprints,freiKreise}){
+function verdichte({szene,setze,frei,belegt,zumWeg,dingFlaeche,footprints,halteFrei}){
  // Um die Höfe der Hühner bleibt es weiter frei: Sie suchen sich ihren Platz selbst (hofraum() in bewohner.js).
- freiKreise.push(...HUEHNERHOEFE.map(([x,z,r])=>[x,z,r+3.5]));
+ for(const [x,z,r] of HUEHNERHOEFE)halteFrei(x,z,r+3.5);
  const {zufall,von}=wuerfel(15200),nimm=l=>l[Math.floor(zufall()*l.length)];
  // Alle Hauswände [x, z, Richtung nach außen, Länge].
  const waende=[];
