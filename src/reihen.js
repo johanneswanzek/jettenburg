@@ -7,7 +7,7 @@ const GAESTE=[
  {name:'Apollonia Renz',trade:'Ochsenwirtin',x:149.6,z:53.6,blick:20,figur:8},
  {name:'Veltin Kremer',trade:'Händler',x:-36.65,z:66.5,blick:90,figur:15},
  {name:'Jodok Haug',trade:'Pfarrer',x:-4.4,z:4.6,blick:-60,figur:21,stoff:0x232127,talar:true},
- {name:'Utz Schäfer',trade:'Schäfer',x:-92,z:76,blick:60,figur:3},
+ {name:'Utz Schäfer',trade:'Schäfer',x:-92,z:76,blick:60,figur:3,stoff:0x5f5443},
  {name:'Caspar Rilling',trade:'Schultheiß',x:-17.6,z:-21.4,blick:-90,figur:13}
 ];
 // Jede Zeile: [Person, Text, Dauer der Aufnahme in Sekunden]. Der Schlüssel ist der Dateiname der Stimme: assets/audio/r-<schlüssel>.mp3.
