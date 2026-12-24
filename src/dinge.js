@@ -121,7 +121,7 @@ function stelleDinge(){
   for(const [m] of b.data){
    const e=m.elements,h=e[13]-H(e[12],e[14]),merke=(x,z)=>{const k=fach(x,z);if(!belegt.has(k))belegt.set(k,[]);belegt.get(k).push([x,z])};
    // Ein Strauch ist eine einzige Form mit dem Ursprung am Fuß. Er belegt seine ganze Fläche.
-   if(b.geo.name==='strauch')for(let i=0;i<24;i++){const a=i*2.4,r=.7*Math.sqrt(i/23),u=r*cos(a),v=r*sin(a);merke(e[12]+e[0]*u+e[8]*v,e[14]+e[2]*u+e[10]*v)}
+   if(b.geo.name==='strauch')for(let i=0;i<24;i++){const a=i*2.4,r=.6*Math.sqrt(i/23),u=r*cos(a),v=r*sin(a);merke(e[12]+e[0]*u+e[8]*v,e[14]+e[2]*u+e[10]*v)}
    if(h<.05||h>1.5)continue;
    merke(e[12],e[14])
   }

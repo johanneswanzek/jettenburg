@@ -593,7 +593,7 @@ function streetscape(){
   const base=V(x,0,z).applyMatrix4(frame);let dreh=0;
   // Je Strauch 42 mal fünf Würfe wie zu Zeiten einzelner Zweige, sonst verschöbe sich alles Folgende. Der erste dreht den Strauch.
   for(let i=0;i<210;i++){const w=rand();if(!i)dreh=w*tau}
-  if(zeichnen)strauch(x,z,r*1.12,h*1.15,{dreh,y:H(base.x,base.z)-base.y,tiefe:wall?.4:1})
+  if(zeichnen)strauch(x,z,r*1.3,h*1.15,{dreh,y:H(base.x,base.z)-base.y,tiefe:wall?.4:1})
  }
  function vine(x,top,sign){
   let a=x,b=.055;

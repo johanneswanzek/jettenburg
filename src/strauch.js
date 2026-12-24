@@ -36,7 +36,6 @@ let straeucher=null;
 function strauchteile(){
  if(straeucher)return straeucher;
  const stoff=new T.MeshLambertMaterial({map:tex('bewuchs'),vertexColors:true,side:T.DoubleSide,alphaTest:.42});
- if(!small){stoff.normalMap=tex('bewuchs_n',true);stoff.normalScale.set(.7,.7)}
  stoff.onBeforeCompile=s=>{
   s.uniforms.seconds=tickUniform;
   s.vertexShader='uniform float seconds;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -53,6 +52,6 @@ function strauchteile(){
 // Setzt einen Strauch in das laufende Bezugssystem (here(), facade()). Der Fuß folgt H(). `tiefe` drückt ihn an eine Wand, `leicht` nimmt die Form mit wenigen Karten.
 function strauch(x,z,r,h,{dreh=0,ton=0xffffff,tiefe=1,y=H(x,z),leicht=false}={}){
  const {stoff,gross,klein}=strauchteile(),wurf=Math.abs(sin(x*12.9898+z*78.233)*437.585)%1;
- draw((leicht?klein:gross)[wurf<.55?0:1],stoff,C(ton).multiply(C(wurf<.55?0xd2eebc:0xb8dc9c)).multiplyScalar(.85+.35*wurf),x,y,z,r,h,r*tiefe,0,tiefe<1?(dreh%tau>tau/2?tau/2:0):dreh)
+ draw((leicht?klein:gross)[wurf<.55?0:1],stoff,C(ton).multiply(C(wurf<.55?0xd2eebc:0xb8dc9c)).multiplyScalar(1.05+.4*wurf),x,y,z,r,h,r*tiefe,0,tiefe<1?(dreh%tau>tau/2?tau/2:0):dreh)
 }
 export {strauch};

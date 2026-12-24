@@ -2,7 +2,7 @@
 
 Aufruf: python werkstatt/blender/bewuchs.py QUELLE ZIEL
 QUELLE enthält shrub_01, shrub_04, grass_medium_01 und grass_bermuda_01 von Poly Haven (CC0) als glTF, dazu je Ordner diff.jpg und alpha.jpg in 2k.
-ZIEL bekommt bewuchs.webp (Farbe mit Verschattung, Deckkraft) und bewuchs_n.webp (Normalen in der Ebene der Karte).
+ZIEL bekommt bewuchs.webp: Farbe mit Verschattung und Deckkraft. Jedes Blatt ist dabei schon nach seiner Neigung schattiert, eine Normalkarte braucht das Spiel nicht.
 Die Farbe unter den Löchern ist aufgefüllt, sonst säumt Schwarz die Blätter in der Ferne.
 """
 import math, random, sys
@@ -178,7 +178,10 @@ def nimm(pass_):
 
 
 farbe, normal = nimm('farbe'), nimm('normal')
-np.savez_compressed('/tmp/bewuchs.npz', farbe=farbe.astype(np.float16), normal=normal.astype(np.float16))
+# Weiches Licht von oben und vorn. Rückseiten zeigen von der Kamera weg und werden vorher gewendet.
+richtung = normal[..., :3] * 2 - 1
+richtung *= np.where(richtung[..., 2:] < 0, -1, 1)
+farbe[..., :3] *= .62 + .6 * np.clip(richtung @ np.array([.25, .75, .61], np.float32), 0, 1)[..., None]
 
 
 def fuelle(bild, a):
@@ -196,4 +199,3 @@ from PIL import Image
 a = farbe[..., 3:]
 c = np.clip(fuelle(farbe[..., :3], a), 0, 1); c = np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055)
 Image.fromarray((np.concatenate([c, a], 2) * 255 + .5).astype(np.uint8)).save(ZIEL / 'bewuchs.webp', quality=88, method=6, exact=True)
-Image.fromarray((np.clip(fuelle(normal[..., :3], a), 0, 1) * 255 + .5).astype(np.uint8)).save(ZIEL / 'bewuchs_n.webp', quality=88, method=6)
