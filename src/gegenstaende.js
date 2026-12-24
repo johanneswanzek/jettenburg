@@ -47,7 +47,15 @@ const DINGE={
  hirtenstab:{name:'Hirtenstab',art:'werkzeug',platz:'rechts',tempo:1.12,text:'Mit eiserner Schaufel am Ende und einem Haken für Lämmerbeine.'},
  leinen:{name:'Blaues Leinen',art:'habe',text:'Mit Waid gefärbt, von Lene gewebt. Zu schade zum Zerschneiden.'},
  fladen:{name:'Zwetschgenfladen',art:'speise',staerkt:90,text:'Noch warm. Wer ihn isst, geht eine Weile leichter.'},
- apfel:{name:'Apfel',mehrzahl:'Äpfel',art:'speise',staerkt:30,text:'Klein, fest und sauer. Vom letzten Herbst.'}
+ apfel:{name:'Apfel',mehrzahl:'Äpfel',art:'speise',staerkt:30,text:'Klein, fest und sauer. Vom letzten Herbst.'},
+ lamm:{name:'Lamm',mehrzahl:'Lämmer',art:'auftrag',text:'Ein müdes Tier mit schwarzem Ohr. Es zappelt auf dem Arm.'},
+ floete:{name:'Geschnitzte Flöte',art:'habe',text:'Holunder, im Winter geschnitzt. Leise blasen, sonst laufen dir die Schafe nach.'},
+ hirschriemen:{name:'Riemen aus Hirschleder',art:'auftrag',text:'Breit und weich. Er hielt einmal den Klöppel von St. Ulrich.'},
+ kraut:{name:'Handvoll Kräuter',mehrzahl:'Handvoll Kräuter',art:'auftrag',text:'Eichenrinde und Blüten vom Hollbach, für Elsbeths Sud.'},
+ sud:{name:'Topf mit Sud',mehrzahl:'Töpfe mit Sud',art:'auftrag',text:'Noch warm und bitter. Für die Klauen der Schafe.'},
+ wolle:{name:'Säckchen Wolle',mehrzahl:'Säckchen Wolle',art:'habe',text:'Die feinste, vom Hals. Für ein Kissen reicht es.'},
+ grenzstein:{name:'Grenzstein',mehrzahl:'Grenzsteine',art:'auftrag',text:'Schwer, mit eingehauenem Kreuz. Er gehört auf seine drei Scherben.'},
+ heller:{name:'Heller',mehrzahl:'Heller',art:'habe',text:'Kleine Münze mit einer Hand darauf, geprägt in Schwäbisch Hall.'}
 };
 // Was im Dorf liegt und sich aufheben lässt, je Schlüssel ein Fund. auf: Unterlage (boden, fass, kiste, klotz). neben: Fass, an dem etwas lehnt, als Abstand in Blickrichtung des Funds.
 // hoehe hebt den Griffpunkt des Netzes über die Unterlage. dreh, kipp, roll drehen um Hochachse, Quer- und Längsachse. Der Schlüssel steht im Spielstand und bleibt deshalb.

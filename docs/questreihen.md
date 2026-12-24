@@ -19,7 +19,7 @@ Abend wird es am Wirtstisch erst, wenn die alte Kette fertig ist und kein Auftra
 
 1. Zeilen in `REDE` eintragen, höchstens 88 Zeichen, dazu Aufnahme und Dauer.
 2. Den Auftrag in `NEBEN` anlegen und in `REIHEN` einordnen. Die Stufe `angebot` ist das erste Gespräch.
-3. Braucht ein Ort einen sichtbaren Gegenstand, eine Funktion in `REQUISITEN` ergänzen und mit `ding` nennen.
+3. Braucht ein Ort einen sichtbaren Gegenstand, eine Funktion in `REQUISITEN` ergänzen und mit `ding` nennen. Jeder Ort nennt mit `handlung` eine Bewegung aus `src/handpose.js` und mit `klang` einen Klang. Was dabei in der Hand liegt (`gibt`, `nimmt` oder `greift`), braucht eine Form in `DINGFORM` (`src/handlung.js`).
 4. Folgen über Schalter erzählen: `setzt` merkt eine Entscheidung, `wenn` fragt sie ab, auch im Geplauder.
 5. `tests/static/reihen.test.js` geht jeden Weg durch und meldet Sackgassen, stumme Zeilen und fehlende Aufnahmen. Den Weg im Browser ergänzen (`tests/e2e/reihen.test.js`).
 
@@ -52,3 +52,17 @@ Der Riemen am Klöppel fehlt, die Mittagsglocke bleibt stumm. Lene hat ihn für 
 Nach dem ersten Auftrag laufen die beiden anderen nebeneinander. Hat Veltin aus Reihe 1 seinen Ruf verloren, verkauft er weder Leder noch Kerzen, der zweite Weg bleibt offen.
 
 **Glaubwürdigkeit.** Jettenburg war Filial der Pfarrei Mähringen, die Kapelle ist St. Ulrich und St. Pankratius geweiht und schon 1324 erwähnt. Mitten im Dorf stand auf einem Hügelchen eine Burg, von der man im 19. Jahrhundert noch Mauern sah (Beschreibung des Oberamts Tübingen). Der Pfarrer, der Balken und das Zeichen sind erfunden.
+
+## Reihe 3: Fremde Herde
+
+Schäfer Utz weidet am Hollbach, und das Dorf traut ihm nicht. Den alten Glockenriemen aus Reihe 2 trägt jetzt sein Lamm. Die Reihe beginnt deshalb nach „Der fehlende Riemen“.
+
+| Auftrag | Auftraggeber | Freiheit | Folge |
+|---|---|---|---|
+| Das verlorene Lamm | Utz Schäfer | Zwei von drei Spuren, den Riemen zurückbringen oder verschweigen | Konrad bekommt seinen Riemen wieder und das Lamm trägt einen Strick, oder es behält den Riemen. Danach steht es bei der Herde |
+| Kranke Klauen | Utz Schäfer | Weiße oder gelbe Blüten, bei falschen Blüten noch einmal suchen oder den scharfen Sud nehmen | Die Schafe heben wieder den Kopf. Utz dankt oder brummt |
+| Der versetzte Stein | Schultheiß Caspar Rilling | Drei von fünf Hinweisen, dann Veit belasten, den Schäfer oder niemanden | Der Stein steht wieder auf seinen Scherben. Veit zahlt den Umtrunk oder schläft schlecht, Utz ist verbittert, oder das Dorf schimpft. Wer Veit nicht gefragt hat, kann seinen Wagen nicht nennen |
+
+Nach dem Lamm laufen die beiden anderen nebeneinander.
+
+**Glaubwürdigkeit.** Die Weide war an einen fremden Schäfer mit 200 Schafen verpachtet (Beschreibung des Oberamts Tübingen, 19. Jahrhundert, hier auf 1520 übertragen). Unter Grenzsteine legte man Zeugen, etwa Scherben oder Ziegelstücke, und das Verrücken wurde bestraft. Die Zeugen legte eigentlich der Untergänger allein, das Spiel lässt der Kürze halber den Schultheiß entscheiden. Dass Hahnenfuß die Haut reizt, stimmt. Sud, Strafmaß und alle Personen sind erfunden.
