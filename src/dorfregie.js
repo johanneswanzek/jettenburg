@@ -43,9 +43,10 @@ function richteEin(p){
    const a=p.blick+w,s=Math.sin(a),c=Math.cos(a),x=px+u*c+v*s,z=pz-u*s+v*c;let offen=true;
    for(const q of [-1,0,1]){const X=x+q*d.weit*c,Z=z-q*d.weit*s;offen&&=!intersects(X,Z,.3)&&!onRoad(X,Z,.35)&&![...arbeitsorte.values()].some(o=>o!==p&&dist(o.x-X,o.z-Z)<1.2)}
    if(!offen)continue;
-   Object.assign(p,{x:px,z:pz,blick:a,gebaut:true});
-   // Wer davorsteht, braucht .4 m Platz, so weit rückt das Hindernis ab.
-   obstacles.push({x,z,r:d.weit,t:Math.min(.3,v-.46),s,c,a});return
+   // Wer davorsteht, braucht .4 m Platz, so weit rückt das Hindernis ab. Danach muss man hier und nebenan noch wegkommen.
+   obstacles.push({x,z,r:d.weit,t:Math.min(.3,v-.46),s,c,a});
+   if([{x:px,z:pz},...[...arbeitsorte.values()].filter(o=>o!==p&&dist(o.x-x,o.z-z)<6)].some(o=>naechsterKnoten(wegenetz,o.x,o.z)<0)){obstacles.pop();continue}
+   Object.assign(p,{x:px,z:pz,blick:a,gebaut:true});return
   }
  }
 }

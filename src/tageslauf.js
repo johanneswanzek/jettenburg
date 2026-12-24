@@ -27,7 +27,7 @@ function fleck(platz,belegt,mehr=JE_PLATZ){
   if(belegt.some(o=>o.zweck.fleck===k))continue;
   // Neben dem Arbeitenden, nicht dort, wo Hackklotz oder Zuber stehen.
   const w=platz.blick+[0,1.75,-1.75,2.7,-2.7,3.5,1.1,-1.1,4.2][k],r=k>5?2.1:1.45,x=platz.x+r*Math.sin(w),z=platz.z+r*Math.cos(w);
-  if(!intersects(x,z,.42)&&!verdeckt(platz,{x,z},(a,b)=>intersects(a,b,.3)))return {x,z,fleck:k}
+  if(!intersects(x,z,.42)&&!verdeckt(platz,{x,z},(a,b)=>intersects(a,b,.3))&&naechsterKnoten(dorfnetz,x,z)>=0)return {x,z,fleck:k}
  }
  return null
 }
@@ -37,6 +37,11 @@ function weise(o,platz,von=o,mehr,hoechstens=Infinity){
  const weg=wegZu(von,ziel);if(!weg||hoechstens<Infinity&&weg.reduce((s,p,i)=>i?s+weitVon(p,weg[i-1]):0,0)>hoechstens)return false;
  o.zweck={platz,...ziel};o.strecke=weg.slice(1);o.goal=o.strecke[0];o.irrt=0;return true
 }
+// Kein Weg von hier: denselben Weg zurück, den man kam.
+function kehrtUm(o){
+ const p=o.zurueck;if(!p||weitVon(o,p)<.3)return false;
+ o.zurueck=null;o.strecke=[{...p}];o.goal=o.strecke[0];o.draengt=t+6;o.irrt=0;return true
+}
 // Der nächste Gang nach Plan. Ist ein Platz voll, kommt der übernächste an die Reihe.
 function naechsterGang(o){
  o.zweck=o.arbeit=o.ruft=null;o.tempo=0;o.rennt=false;
@@ -44,6 +49,7 @@ function naechsterGang(o){
   const platz=orte.get(vorhaben(BEWOHNER[o.nummer],tageszeit(),o.gang++));
   if(platz&&weitVon(platz,o)>6&&weise(o,platz))return true
  }
+ if(kehrtUm(o))return true;
  o.strecke=[];o.goal={x:o.x,z:o.z};o.wait=4+4*tagZufall();return false
 }
 function beginneArbeit(o){
@@ -78,6 +84,8 @@ function gangSchritt(o,dt){
  if(!o.strecke.length)return o.wait>0?null:(naechsterGang(o),null);
  // Unterwegs reicht es, einem Wegpunkt nahe zu kommen. Der letzte wird genau erreicht.
  if(weitVon(o,o.goal)<(o.strecke.length>1?.4:.1)){
+  // Von hier kommt man weg, falls es am Ziel eng wird.
+  if(o.strecke.length>1)o.zurueck=o.goal;
   o.strecke.shift();o.irrt=0;o.wich=false;
   if(o.strecke.length)o.goal=o.strecke[0];
   else if(o.dienst)entlasse(o)
@@ -108,6 +116,7 @@ function weicheAus(o){
  if(o.irrt>5){
   const ziel=o.strecke.at(-1),weg=ziel&&wegZu(o,ziel);o.irrt=0;
   if(weg){o.strecke=weg.slice(1);o.goal=o.strecke[0]}
+  else if(!o.dienst&&kehrtUm(o))o.zweck=null;
   else if(unbeobachtet(o)&&naechsterKnoten(dorfnetz,o.x,o.z)<0){const k=dorfnetz.knoten.findIndex((q,i)=>dorfnetz.imNetz(i)&&unbeobachtet(q)&&weitVon(q,o)<30&&!sperre(q.x,q.z,o.r,o));if(k>=0){o.x=dorfnetz.knoten[k].x;o.z=dorfnetz.knoten[k].z}naechsterGang(o)}
  }
 }

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const { GRENZEN, inDerWelt, baueHausTest, trifftRechteck, trifft, verdeckt, schritt } = require('../../src/kollision.js');
+const { GRENZEN, inDerWelt, baueHausTest, trifftRechteck, trifft, verdeckt, schritt, hindernisRaster, eingeschlossen } = require('../../src/kollision.js');
 
 const wurzel = path.resolve(__dirname, '../..');
 function lade(datei, name) {
@@ -205,4 +205,28 @@ test('verdeckt: Wand zwischen zwei Punkten, Lücke daneben, gedrehtes Haus, Rand
   assert.equal(verdeckt(a, a, () => true), false, 'gleicher Ort');
   assert.equal(verdeckt(a, { x: NaN, z: 0 }, () => true), false, 'ungültiger Ort');
   assert.equal(verdeckt(a, { x: .2, z: 0 }, () => true), false, 'dicht beieinander, kein Punkt dazwischen');
+});
+
+test('Das Raster der Hindernisse antwortet wie die ganze Liste, auch nach Zuwachs und Abbau', () => {
+  const wuerfel = zufall(41), liste = [], raster = hindernisRaster(liste), niemand = () => false;
+  const neu = () => { const a = wuerfel() * 6.3; liste.push({ x: wuerfel() * 120 - 60, z: wuerfel() * 120 - 60, r: .1 + wuerfel() * 6, t: .1 + wuerfel() * 3, s: Math.sin(a), c: Math.cos(a), a }); };
+  const vergleiche = () => { for (let i = 0; i < 4000; i++) { const x = wuerfel() * 130 - 65, z = wuerfel() * 130 - 65, rad = i % 9 ? wuerfel() : 2.5; assert.equal(trifft(x, z, rad, niemand, raster(x, z, rad)), trifft(x, z, rad, niemand, liste)); } };
+  assert.equal(raster(0, 0, .3).length, 0);
+  for (let i = 0; i < 300; i++) neu();
+  vergleiche();
+  for (let i = 0; i < 80; i++) neu();
+  vergleiche();
+  // Weg und wieder dazu, die Länge bleibt gleich (ladeDinge() ohne Netz).
+  for (let i = 0; i < 50; i++) liste.splice(i * 3, 1);
+  for (let i = 0; i < 50; i++) neu();
+  vergleiche();
+  liste.length = 0;
+  vergleiche();
+});
+
+test('Eingeschlossen ist, wer aus einem umzäunten Fleck nicht herauskommt', () => {
+  const zaun = luecke => (x, z) => !(Math.max(Math.abs(x), Math.abs(z)) > 3 && Math.max(Math.abs(x), Math.abs(z)) < 3.6 && !(luecke && Math.abs(x) < .6));
+  assert.equal(eingeschlossen(1, 1, zaun(false)), true);
+  assert.equal(eingeschlossen(1, 1, zaun(true)), false, 'durch die Lücke geht es hinaus');
+  assert.equal(eingeschlossen(9, 9, zaun(false)), false, 'draußen');
 });

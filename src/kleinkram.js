@@ -2,15 +2,15 @@
 // Dorfdinge der sparsamen Fassung, je Feld zu einem Netz verschmolzen: ein Zeichenaufruf statt einem je Art. Wichtige Namen: legeKleinkram, zeigeKleinkram.
 // Ein Feld wird gebaut, wenn man ihm nahe kommt, und weggeräumt, wenn man es verlässt. So bleibt der Speicher klein.
 import {T,scene} from './welt.js';
-const GRENZE=60,felder=new Map();
+const felder=new Map();
 let stoff;
-// Nimmt ein Ding [Form, Lage] auf. Weiter als GRENZE ist in dieser Fassung keines zu sehen.
+// Nimmt ein Ding [Form, Lage] auf. Schuppen, Karren, Zäune und Mauern sieht man bis 48 m, alles Kleinere nur bis 26 m. Nur die großen werfen Schatten.
 function legeKleinkram(form,lage,material){
- const weit=Math.min(form.userData.range,GRENZE);
+ const gross=form.userData.range>=72||/zaun|mauer/.test(form.name),weit=Math.min(form.userData.range,gross?48:26);
  stoff=material;
- // Zwei Lagen: Äpfel, Eimer und Körbe verschwinden früher als Tische und Karren. Nur die großen werfen Schatten.
- const lagen=weit<40?0:1,kante=36,e=lage.elements,i=Math.floor(e[12]/kante),j=Math.floor(e[14]/kante),k=i+','+j+','+lagen;
- if(!felder.has(k))felder.set(k,{x:(i+.5)*kante,z:(j+.5)*kante,kante,schatten:lagen>0,weit:0,liste:[],netz:null});
+ // Kantenlängen gemessen: So liegen Dreiecke und Zeichenaufrufe an Kirche, Dorfbrunnen und Ochsen zusammen am niedrigsten.
+ const kante=gross?32:20,e=lage.elements,i=Math.floor(e[12]/kante),j=Math.floor(e[14]/kante),k=i+','+j+','+gross;
+ if(!felder.has(k))felder.set(k,{x:(i+.5)*kante,z:(j+.5)*kante,kante,weit:0,liste:[],netz:null,gross});
  const f=felder.get(k);f.liste.push([form,lage]);f.weit=Math.max(f.weit,weit)
 }
 function verschmilz(liste){
@@ -41,7 +41,7 @@ function zeigeKleinkram(x,z,teil){
   if(da&&!f.netz){f.netz=new T.Mesh(verschmilz(f.liste),stoff);f.netz.receiveShadow=true;scene.add(f.netz)}
   else if(f.netz&&d>f.weit+16){scene.remove(f.netz);f.netz.geometry.dispose();f.netz=null}
   // Schatten wirft nur, was nah genug ist, dass man sie sieht.
-  if(f.netz){f.netz.visible=da;f.netz.castShadow=f.schatten&&d<3}
+  if(f.netz){f.netz.visible=da;f.netz.castShadow=f.gross&&d<3}
  }
 }
 export {legeKleinkram,zeigeKleinkram};

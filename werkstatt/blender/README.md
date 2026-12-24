@@ -93,7 +93,7 @@ Die Ecken sind Int16 in Base64, acht Werte je Ecke wie in `MODELS`: Ort, Normale
 
 ## Dorfdinge
 
-`dinge.py` baut die 87 Dinge, die das Dorf füllen, vom Apfel bis zum Leiterwagen. Anders als ein Werkstück bekommt nicht jedes Ding eigene Karten: Alle teilen sich eine Tafel aus drei Karten und einen Stoff. Ton, Schatten in den Winkeln und Erde vom Boden stecken in den Farben der Ecken. So kosten 87 Dinge weniger als zwei Werkstücke.
+`dinge.py` baut die 116 Dinge, die das Dorf füllen, vom Apfel bis zum Leiterwagen. Anders als ein Werkstück bekommt nicht jedes Ding eigene Karten: Alle teilen sich eine Tafel aus drei Karten und einen Stoff. Ton, Schatten in den Winkeln und Erde vom Boden stecken in den Farben der Ecken. So kosten 116 Dinge weniger als zwei Werkstücke.
 
 ```sh
 ../blender-venv/bin/python werkstatt/blender/dinge.py QUELLE ../dinge
@@ -106,6 +106,7 @@ Die Ecken sind Int16 in Base64, acht Werte je Ecke wie in `MODELS`: Ort, Normale
 | `dinge/atlas.py` | Tafel mit 27 Feldern (`FELDER`), aus Fotokarten und gerechneten Mustern |
 | `dinge/bau.py` | Bausteine: Brett, Rohr, Drehteil, Fläche, Knolle, Halm |
 | `dinge/formen.py` | je Ding eine Funktion, am Ende `DINGE` mit Sichtweite und Kollision |
+| `dinge/raum.py` | die größeren Dinge, die Höfe und Wege fassen: Zäune, Mauern, Schuppen, Beete, Traufpflaster, Kraut (`RAUM`) |
 | `dinge.py` | baut jedes Ding fein und leicht (sparsame Fassung), bäckt die Verdeckung, schreibt `dinge.bin` und `dinge.js` |
 
 Die Vorderseite zeigt in Blender nach −y, was an einer Wand lehnt, lehnt nach +y. `dinge.bin` beginnt mit `DING`, der Länge des Kopfs und dem Kopf als JSON: je Ding zwei Fassungen `[Ort der Ecken, Zahl, Ort des Index, Zahl, Maßstab]`. Eine Ecke hat 16 Bytes, Aufbau in `packe()`. Übernimm alle fünf Dateien immer gemeinsam aus einem Lauf.
