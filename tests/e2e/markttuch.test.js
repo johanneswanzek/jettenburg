@@ -25,7 +25,7 @@ test('Ein Tuch über dem Brot: der Saum weht, die Bindungen halten, reduzierte B
     // Erst zwei Bilder am neuen Ort, damit die Böe nach der Entfernung wirkt.
     await schreibeMit(.2);
     const reihe = await schreibeMit(7);
-    assert.equal(reihe[0].tuecher, 1, 'nur der Brotstand hat das neue Tuch');
+    assert.equal(reihe[0].tuecher, 3, 'über jedem der drei Stände hängt ein Tuch, gemessen wird das erste am Brotstand');
     assert.equal(reihe[0].dreiecke, (await page.evaluate(() => jettenburg.fassung().sparsam)) ? 924 : 2904);
     assert.ok(weite(reihe.map(r => r.saum)) >= .05, 'die Saummitte bewegt sich: ' + weite(reihe.map(r => r.saum)));
     for (const i of [0, 1]) assert.ok(weite(reihe.map(r => r.bindungen[i])) < .001, 'Bindung ' + i + ' hält');

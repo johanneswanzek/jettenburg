@@ -2,6 +2,7 @@
 // Rauchfahnen über den Dächern: Bahn eines Partikels als reine Funktion (auch im Unit-Test geladen), Darstellung aller Quellen in einem Stapel. atmosphere() baut sie, paint() richtet sie nach cull() aus. Die sparsame Fassung zeigt höchstens sechs Fahnen. Wichtige Namen: rauchProbe, baueRauch, richteRauch.
 // Rauchfahnen über den Dächern. rauchProbe() ist reine Rechnung ohne DOM und three.js: tests/unit/rauch.test.js lädt dieselbe Datei in Node.
 // Ein Partikel lebt 8 s. Aus Quelle, Alter und Zeit folgt alles, nichts wird über Bilder hinweg aufsummiert.
+import './brunnen.js';
 import {$,T,V,cam,canvas,rauchStoffe,scene,small,sonneRichtung,stimmungName,up} from './welt.js';
 import {STIMMUNGEN} from './lichtstimmung.js';
 import {still} from './regie.js';

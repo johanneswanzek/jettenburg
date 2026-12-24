@@ -22,7 +22,7 @@ import {zeigeLaib} from './brotstand.js';
 import {displayStage,endFilm,film,flatFov,fulfill,journal,laufWeite,questAt,setzeRegie,shoot,startFilm,still,walkStep} from './regie.js';
 import {STAND_SCHLUESSEL,leseStand,packeStand} from './spielstand.js';
 import {naehe,spaeter,starteNachladen} from './nachladen.js';
-import {brichRedeAb,gegenueber,haendlerstand,pruefeSperren,redeVor,redeWeiter,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehleTaste,zeilenFuer} from './reihenspiel.js';
+import {brichRedeAb,gansAngebot,gegenueber,haendlerstand,pruefeSperren,redeVor,redeWeiter,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehleTaste,zeilenFuer} from './reihenspiel.js';
 import {NEBEN} from './reihen.js';
 import {aufgabeVon,laufende,liesLauf} from './reihenlauf.js';
 import {stelleDinge} from './dinge.js';
@@ -333,7 +333,10 @@ function hud(){
   const score=v=>v.distance*.46-3.1*Math.cos(Math.atan2(v.root.position.x-player.x,player.z-v.root.position.z)-player.yaw)-(v===o&&!amZiel()?.43:0);
   return score(a)-score(b)
  })[0];
- if(sitz)near={action:'Aufstehen',tue:aufstehen};else if(!near)near=platzAnbieten()||ritzungAnbieten()||fundAnbieten();
+ // Wer den Ring der Gans genau ansieht, meint ihn, auch wenn Lene danebensteht.
+ const ring=gansAngebot();
+ if(ring?.blick>.97&&near&&!near.action&&Math.cos(Math.atan2(near.root.position.x-player.x,player.z-near.root.position.z)-player.yaw)<ring.blick)near=ring;
+ if(sitz)near={action:'Aufstehen',tue:aufstehen};else if(!near)near=ring||platzAnbieten()||ritzungAnbieten()||fundAnbieten();
  // Der Ball am Fuß geht vor, wenn niemand sonst gemeint ist: Das Auftragsziel weicht ihm nur am Rand des Blicks, Stationen und Sitzplatz nie.
  if(!near?.action&&(near!==o||cos(angle)<cos(25*pi/180)))near=ballAngebot()||near;
  // Klopfen, grüßen und werfen gehen immer, deshalb stehen sie hinter allem anderen zurück.

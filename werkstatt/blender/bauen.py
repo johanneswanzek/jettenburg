@@ -280,6 +280,8 @@ def baue_werkstueck(bpy, np, skript, ziel, groesse):
 
     name = "werk_" + key
     eintrag, ecken, dreiecke = packe(bpy, np, grob, name)
+    # Kleine Stücke begnügen sich mit weniger Bildpunkten.
+    groesse = min(groesse, getattr(modell, "GROESSE", groesse))
     bilder = backe(bpy, np, fein, grob, groesse)
     pfade = speichere_karten(bpy, np, bilder, ziel, name)
 
