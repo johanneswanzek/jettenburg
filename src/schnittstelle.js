@@ -15,7 +15,8 @@ import {ao,cull,framebuffer,nachbearbeitet,paint,post,qualityLevel,rangeObjects,
 import {landmarks} from './ort.js';
 import {bachsteine,kiesel,laufwasser,schwalbenBeginn,schwalbenSchrecks,wasserGlanz} from './alltag.js';
 import {belebt,puppen} from './schritte.js';
-import {belebeDorf,dorfStatistik,gaeste,kinderInfo,passantImWeg,passanten,stelleHuhn} from './bewohner.js';
+import {HALTUNGEN} from './bewegung.js';
+import {belebeDorf,belebteFigur,dorfStatistik,gaeste,kinderInfo,passantImWeg,passanten,stelleHuhn} from './bewohner.js';
 import {STUFEN,folgeErreicht} from './auftragsdaten.js';
 import {chapter,chapters,errands,finale,questPeople} from './auftrag.js';
 import {wiesenhalme} from './wiese.js';
@@ -29,7 +30,7 @@ import {angebote,aufgabeVon,laufende,stufeVon} from './reihenlauf.js';
 import {tragelaib} from './tagwerk.js';
 import {firste} from './dach.js';
 import {MIM} from './mimik.js';
-import {FACH,FERN,teilnetz} from './gewand.js';
+import {FACH,FERN,teilnetz,trachtFuer} from './gewand.js';
 import {FUNDORTE} from './gegenstaende.js';
 import {AUSRUESTUNG,UNTERLAGE,fundNetze,haende,kerze} from './ausruestung.js';
 import {erhalte,gibAb,tasche,tempo} from './inventar.js';
@@ -156,10 +157,25 @@ window.jettenburg={
   gezeichnet:()=>renderer.info.render.frame,
   // Gibt einen Gegenstand wie ein Auftrag.
   gibDing:(id,n)=>erhalte(id,n),
+  // Lässt einen Passanten grüßen und liefert die Höhe seiner rechten Hand über dem Boden vorher und mitten im Gruß, in Metern.
+  grussHand:name=>{const o=belebteFigur(name),blick=cam.position.clone(),hoehe=()=>{belebeDorf(sceneTime,.02);o.root.updateMatrixWorld(true);return o.puppe.by.RightHand.getWorldPosition(V()).y-o.root.position.y};
+    cam.position.copy(o.root.position).x+=3;o.wave=o.wait=0;o.tut=null;const ruhig=hoehe();o.wave=1.2;const gruss=hoehe();o.wave=0;cam.position.copy(blick);return {ruhig,gruss}},
   // Die eigenen Hände, wie sie zuletzt gezeichnet wurden: was sie halten, ob sie zu sehen sind, die Lage der rechten Faust im Bild (-1 bis 1) und wie weit das Ding darin höchstens vor das Auge ragt (Meter).
   haende:()=>haende?{sichtbar:haende.gruppe.visible,rechts:haende.rechts.wurzel.visible?haende.rechts.ding:null,links:haende.links.wurzel.visible?haende.links.ding:null,hut:haende.hut.visible,gehoben:haende.rechts.hoch===1,
     faust:haende.rechts.wurzel.getWorldPosition(V()).project(cam).toArray().slice(0,2),licht:!!kerze?.licht.visible,hell:kerze?.licht.intensity??0,
     vor:haende.rechts.netz?-new T.Box3().setFromObject(haende.rechts.netz,true).applyMatrix4(cam.matrixWorldInverse).min.z:0}:null,
+  // Jede Haltung an einer Korbträgerin, einem Mann und einem Sackträger: Höhe der rechten Hand und ihr Abstand von der Körperachse, dazu die größte Abweichung der Füße von ihrem Platz und ihr weitester Weg in einem Dreißigstel einer Sekunde, alles in Metern der Figur.
+  haltungen:()=>['Greta Haug','Jörg Karrer','Hans Binder'].flatMap(name=>{const o=belebteFigur(name),{puppet,by,data}=o.puppe,vorher=o.tut;
+    const ort=knochen=>{const v=V();for(let b=by[knochen];b!==puppet;b=b.parent)v.applyQuaternion(b.quaternion).add(b.position);return v};
+    const liste=Object.entries(HALTUNGEN).map(([art,{dauer}])=>{const t=Math.min(dauer,4)*.45;
+      o.head.rotation.set(0,0,0);o.tut={art,seit:0,anteil:1};belebt(o,t,0,1,0,0);
+      const hand=ort('RightHand'),links=ort('LeftHand');
+      return {name,art,hoehe:hand.y,seite:Math.hypot(hand.x,hand.z),linksHoehe:links.y,auge:data.auge[1],
+        fuss:Math.max(...['Left','Right'].map((s,k)=>{return ort(s+'Foot').distanceTo(o.puppe.fussziel[k])}))}});
+    for(const eintrag of liste){const {dauer}=HALTUNGEN[eintrag.art],bilder=Math.min(dauer,8)*30;let alt=null;eintrag.sprung=0;
+      for(let n=0;n<=bilder+2;n++){const t=n/30;o.tut=t>dauer?null:{art:eintrag.art,seit:0,anteil:1};belebt(o,t,0,1,0,0);
+        const jetzt=['LeftFoot','RightFoot'].map(ort);if(alt)eintrag.sprung=Math.max(eintrag.sprung,...jetzt.map((p,k)=>Math.hypot(p.x-alt[k].x,p.z-alt[k].z)));alt=jetzt}}
+    o.tut=vorher;return liste}),
   // Kennungen aller Dinge, für die es eine Form in der Hand gibt. Ausrüstung kommt beim ersten Griff dazu.
   handformen:()=>[...new Set([...Object.keys(buehne.dinge),...Object.keys(AUSRUESTUNG?.netze||{})])],
   // Die laufende Handlung der Hand: Art, Zeit, ob der Kontakt geschehen ist, das sichtbare Ding, die Oberkante von Hand und Ding im Bild (-1 unterer Rand, 1 oberer), ob ein Stein fliegt, wie viele noch folgen, wie weit die Hand vor das Auge ragt (Meter) und wie weit der Strahl aus dem Krug den Becher im Bild verfehlt (halbe Bildhöhen, ohne Strahl null).
@@ -271,8 +287,8 @@ window.jettenburg={
   orte:()=>landmarks.map(([name,,,x,z])=>({name,x,z,fest:intersects(x,z,.285)})),
   // Passanten und Kinder mit Frisur und der Angabe, ob ein Kopftuch darüber liegt.
   passanten:()=>passanten(),
-  // Name und Ort der Bewohner.
-  personen:()=>villagers.map(v=>({i:v.i,name:v.name,x:v.root.position.x,z:v.root.position.z})),
+  // Name und Ort der Bewohner, dazu der Anlass ihrer Haltung: pause, reden oder keiner.
+  personen:()=>villagers.map(v=>({i:v.i,name:v.name,anlass:v.tut?.anlass??null,x:v.root.position.x,z:v.root.position.z})),
   // Mündungen, Zahl der gezeichneten Partikel und Werte des hintersten und vordersten, so wie das letzte Bild sie zeigt.
   rauchbild:()=>{const {quellen,anzahl,reihe}=rauch;
     return {quellen:quellen.map(({id,x,y,z})=>({id,x,y,z})),partikel:anzahl,
@@ -309,6 +325,14 @@ window.jettenburg={
       }
     }
     return {tief,proben}},
+  // Je Frau und Mädchen: wie weit der Saum in der Mitte vorn nach vorn und hinten nach hinten rückt, wenn sie ausschreitet (Meter, gegen den Stand), ob Rock und Schürze sich in der Farbe unterscheiden.
+  roecke:()=>[...villagers,...passanten().map(o=>belebteFigur(o.name))].filter(o=>o.gewand==='frau').map(o=>{
+    const netz=o.puppe.rock||o.puppe.mesh,rock=FACH.indexOf('rock'),lage=geht=>{belebt(o,1,.016,1,geht,.25);o.root.updateMatrixWorld(true);netz.skeleton.update();
+      const {position:p,stoff}=netz.geometry.attributes,z={vorn:[],hinten:[]};
+      for(let i=0;i<p.count;i++)if(stoff.getX(i)===rock&&p.getY(i)<.2&&Math.abs(p.getX(i))<.04)z[p.getZ(i)>0?'vorn':'hinten'].push(netz.getVertexPosition(i,V()).z);
+      return Object.values(z).map(l=>l.reduce((s,w)=>s+w,0)/l.length)},steht=lage(0),geht=lage(1);
+    const {farben,teile}=trachtFuer(o,o.puppe.id,false,o.puppe.extra);
+    return {name:o.name,vorn:geht[0]-steht[0],hinten:steht[1]-geht[1],einfarbig:teile.includes('schuerze')&&[farben.rock,farben.schuerze].every(f=>new T.Color(f).getHSL({}).l>.25)}}),
   // Nachlauf des Rocksaums von Person i: Gewichte der beiden Formziele, Offenheit der Naht, Richtung, Ort und Abstand. Ohne eigenen Rock null.
   saum:i=>{
     const o=villagers[i],rock=o?.puppe.rock;if(!rock)return null;

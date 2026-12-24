@@ -205,8 +205,8 @@ function besetzeKopf(head,i,eyes){
   else look.set(player.x,1.65+H(player.x,player.z),player.z);
   head.worldToLocal(look);look.y-=augeY;
   const weight=focus||partner?1:clamp(3.9-look.length(),0,1)*clamp(look.z*2,0,1);
-  gaze.value.set(weight*clamp(look.x/Math.max(.4,look.z)*11,-3.3,3.3)+.42*Math.tanh(6*sin(2.79*t+i)),
-    weight*clamp(look.y/Math.max(.4,look.z)*10,-2.25,2.25)+.24*sin(2*t+i))
+  gaze.value.set(weight*clamp(look.x/Math.max(.4,look.z)*11,-3.3,3.3)+.42*Math.tanh(6*(sin(1.93*t+i)+.7*sin(4.31*t+2.3*i)))+2.6*(head.userData.seitenblick||0),
+    weight*clamp(look.y/Math.max(.4,look.z)*10,-2.25,2.25)+.3*Math.tanh(5*(sin(1.37*t+i)+.6*sin(3.17*t+i))-2)-.5*Math.abs(head.userData.seitenblick||0))
  };
  const hair=piece(head,frisur(form,stil),haarstoff(),0,0,0);hair.userData.animated=true;hair.castShadow=!small;
  const fein=piece(head,gesichtshaar(form,stil,form.mimik),haarstoff(),0,0,0);
