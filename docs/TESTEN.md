@@ -78,7 +78,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Steuerung und Kamera | `tests/e2e/steuerung.test.js` | Laufen baut sich auf, „Bewegung verringern“ und „Ruhig“ nehmen jede Kamerabewegung heraus, Gamepad, neue Einstellungen überstehen das Neuladen |
 | Tasche und Ausrüstung | `tests/unit/gegenstaende.test.js`, `tests/e2e/tasche.test.js` | Regeln fürs Tragen und Anlegen, Bild und Netz je Gegenstand, Fundstücke aufheben, Waffe und Laterne in der Hand, Essen, Neuladen, alte Spielstände, Bedienung per Tipp |
 | Ballspiel am Dorfbrunnen | `tests/e2e/ballspiel.test.js` | Pass zu beiden Kindern, Doppeldruck, liegen lassen, weggehen, im Weg stehen, Vorrang des Auftragsziels, Kartensprung, kein Sprung und kein Schweben in jedem Bild |
-| Speichern und Fortsetzen | `tests/e2e/spielstand.test.js` | Beschädigter Eintrag, Schreiben bei Stufenwechsel und in Abständen, Fortsetzen nach dem Neuladen, zweiter Tab, Neuladen mitten im Gespräch, „Neu beginnen“ vom Titelbild und aus der Pause, voller und gesperrter Speicher |
+| Speichern und Fortsetzen | `tests/e2e/spielstand.test.js` | Beschädigter Eintrag, Schreiben bei Stufenwechsel und in Abständen, der getragene Laib zwischen Agnes und Konrad, Fortsetzen nach dem Neuladen, zweiter Tab, Neuladen mitten im Gespräch, „Neu beginnen“ vom Titelbild und aus der Pause, voller und gesperrter Speicher |
 | Die Maus am Rathaus | `tests/e2e/maus.test.js` | Angebot nur an der richtigen Stelle, Fund im Auftragsbuch und im Speicher, Neuladen, „Neu beginnen“ |
 | Lenes Webstuhl | `tests/e2e/webstuhl.test.js` | Nachschlag bis zur Übergabe, Abstand und Pause, Innehalten, Neuladen, „Neu beginnen“ |
 

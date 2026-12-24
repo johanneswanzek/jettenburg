@@ -102,7 +102,15 @@ test('im Fenster anlegen, ablegen und essen, mit Maus und Tastatur', async () =>
 
 test('Spieß braucht beide Hände, die Laterne leuchtet', async () => {
   await hebeAuf('laterne');
-  await spiel.page.waitForFunction(() => { const h = jettenburg.haende(); return h.links === 'laterne' && h.rechts === 'beil' && h.licht; }, null, { timeout: 90000 });
+  await spiel.page.waitForFunction(() => { const h = jettenburg.haende(); return h.links === 'laterne' && h.rechts === 'beil' && h.licht && h.hell > 1; }, null, { timeout: 90000 });
+  // Grüßen senkt die Laterne kurz, ihr Licht bleibt.
+  const dunkelste = await spiel.page.evaluate(() => new Promise(fertig => {
+    let hell = Infinity;
+    jettenburg.spieleHandlung('gruessen', null, .1);
+    const sieh = () => { hell = Math.min(hell, jettenburg.haende().hell); if (jettenburg.handlung().art) requestAnimationFrame(sieh); else fertig(hell); };
+    requestAnimationFrame(sieh);
+  }));
+  assert.ok(dunkelste > 1, 'beim Grüßen leuchtet die Laterne weiter: ' + dunkelste);
   await hebeAuf('spiess');
   assert.deepEqual([(await tasche()).an.rechts, (await tasche()).an.links], ['beil', 'laterne'], 'das Fundstück räumt keine volle Hand');
   await spiel.page.keyboard.press('i');
@@ -130,8 +138,25 @@ test('nach dem Neuladen ist alles noch da, und der Auftrag nimmt seinen Gegensta
   await spiel.neuLaden();
   await spiel.betreten(); await geladen();
   assert.deepEqual({ ...await tasche(), tempo: 1 }, { ...vorher, tempo: 1 });
-  await spiel.page.waitForFunction(() => jettenburg.haende()?.rechts === 'spiess');
+  // Konrads Laib braucht beide Arme: Der angelegte Spieß bleibt weg, bis der Laib übergeben ist.
+  await spiel.page.waitForFunction(() => jettenburg.tragelaib()?.sichtbar && jettenburg.haende()?.sichtbar && jettenburg.haende().rechts === null);
+  assert.equal((await tasche()).an.rechts, 'spiess', 'angelegt bleibt er trotzdem');
+  // Auch das Bild der Pause zeigt ihn nicht neben dem Laib.
+  assert.equal(await spiel.page.evaluate(() => { document.getElementById('stop').click(); return jettenburg.haende().rechts; }), null);
+  await spiel.page.evaluate(() => document.getElementById('start').click());
+  // Ebenso die Laterne samt ihrem Licht.
+  const lege = async id => {
+    await spiel.page.keyboard.press('i');
+    await spiel.page.click(inFach(id)); await spiel.page.click('#dingTat');
+    await spiel.page.keyboard.press('i');
+  };
+  await lege('laterne');
+  assert.equal((await tasche()).an.links, 'laterne');
+  // `licht` meldet, dass die Lampe bereitsteht. Trotzdem ist sie dunkel.
+  await spiel.page.waitForFunction(() => { const h = jettenburg.haende(); return h.licht && h.hell < .05 && h.links === null; }, null, { timeout: 90000 });
+  await lege('spiess');
   await spiel.spieleBis(3);
+  await spiel.page.waitForFunction(() => jettenburg.haende().rechts === 'spiess' && !jettenburg.tragelaib().sichtbar);
   const { dinge } = await tasche();
   assert.equal('brotlaib' in dinge, false);
   assert.equal(dinge.fladen, 1);
