@@ -90,7 +90,9 @@ function entlasse(o,zuSpaet=false){const fertig=o.dienst;o.dienst=o.ruft=null;o.
 function loeseHaenger(alle){for(const o of alle)if(o.dienst&&t>o.dienstBis&&unbeobachtet(o))entlasse(o,true)}
 // Der Weg ist versperrt: erst seitlich vorbei, dann neu suchen.
 function weicheAus(o){
- o.irrt=(o.irrt||0)+1;
+ o.irrt=(o.irrt||0)+1;o.wich=true;if(o.irrt>1)o.draengt=t+6;
+ // Steht der Spieler auf dem nächsten Wegpunkt, zählt der übernächste.
+ if(o.strecke.length>1&&weitVon(o.goal,player)<.95){o.strecke.shift();o.goal=o.strecke[0]}
  // Fast da, und jemand steht im Weg: Dann eben hier.
  if(o.dienst&&o.strecke.length<8&&weitVon(o,o.strecke.at(-1)||o)<1.7){o.strecke=[];entlasse(o);return}
  if(o.zweck?.fleck&&weitVon(o,o.zweck)<1.7){o.strecke=[];o.goal={x:o.x,z:o.z};beginneArbeit(o);return}

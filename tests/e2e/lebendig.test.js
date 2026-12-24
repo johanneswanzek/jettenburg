@@ -37,7 +37,7 @@ test('die 40 Bewohner gehen ihrem Tagwerk nach, ohne festzustecken oder vor alle
         const v = vorher[i], d = Math.hypot(o.x - v.x, o.z - v.z);
         if (d > 2.5 && (v.sichtbar || o.sichtbar)) spruenge.push([o.name, k]);
         if (o.arbeit) arbeiten.add(o.arbeit);
-        o.still = !o.arbeit && d < .02 ? (v.still || 0) + .5 : 0;
+        o.still = !o.arbeit && !o.redet && d < .02 ? (v.still || 0) + .5 : 0;
         still[o.name] = Math.max(still[o.name] || 0, o.still);
         weg[o.name] = Math.max(weg[o.name] || 0, Math.hypot(o.x - start[i].x, o.z - start[i].z));
       });

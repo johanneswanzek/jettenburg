@@ -195,7 +195,9 @@ const {belebteFigur,blockiert,dorfleute,gaeste,mehrLeben,belebeDorf,passantenNam
   for(let v of villagers){
    let p=v.root.position;if(dist(p.x-x,p.z-z)<r+.44)return true
   }
-  return folk.some(o=>o!==self&&o!==ohne&&dist(o.x-x,o.z-z)<r+o.r+.08)
+  // Voneinander weg darf man immer. Wer im Gedränge feststeckt, schiebt sich Schulter an Schulter vorbei.
+  const geht=self?.strecke&&!self.child,eng=geht&&self.draengt>t;
+  return folk.some(o=>{const d=dist(o.x-x,o.z-z);return o!==self&&o!==ohne&&d<(eng&&!o.bird?.42:r+o.r+.08)&&!(geht&&d>dist(o.x-self.x,o.z-self.z))})
  }
  function init(){
   for(let i=0;i<names.length;i++){

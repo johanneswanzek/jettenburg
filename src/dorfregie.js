@@ -201,6 +201,6 @@ function beginne(e){
 const starteEreignis=id=>beginne(EREIGNISSE.find(e=>e.id===id));
 // fest: steckt in einem Hindernis. sichtbar: Der Spieler könnte es sehen, wenn er sich dorthin dreht.
 const regieStand=()=>({laeuft:laeuftGerade?.id??null,plaetze:[...arbeitsorte.values()],ereignisse:{...gezaehlt},arten:EREIGNISSE.map(e=>e.id),wagen:wagen&&{x:wagen.x,z:wagen.z,weg:wagen.weg,sichtbar:!unbeobachtet(wagen)},
- leute:bewohner.map(o=>({name:o.name,x:o.x,z:o.z,platz:o.zweck?.platz.id??null,arbeit:o.arbeit?.art??null,fleck:o.zweck?.fleck??0,dienst:!!o.dienst,geht:o.walk>.3,fest:intersects(o.x,o.z,.2),sichtbar:!unbeobachtet(o)})),
+ leute:bewohner.map(o=>({name:o.name,x:o.x,z:o.z,platz:o.zweck?.platz.id??null,arbeit:o.arbeit?.art??null,fleck:o.zweck?.fleck??0,dienst:!!o.dienst,redet:!!o.partner,geht:o.walk>.3,fest:intersects(o.x,o.z,.2),sichtbar:!unbeobachtet(o)})),
  tiere:tiere.filter(o=>o.da).map(o=>({nr:tiere.indexOf(o),...o})).map(({nr,art,x,z,zug,k})=>({nr,art,x,z,unterwegs:!!zug,k,fest:intersects(x,z,.12),sichtbar:!unbeobachtet({x,z})}))});
 export {baueDorfregie,belebeRegie,gespannImWeg,regieStand,starteEreignis};
