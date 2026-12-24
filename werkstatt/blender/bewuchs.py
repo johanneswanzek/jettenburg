@@ -100,8 +100,8 @@ def ast(zelle, arten, gross, zahl, bogen):
 
 ast((0, 0), strauch1, 3.7, 8, .10)
 ast((1, 0), strauch1, 3.5, 7, -.12)
-ast((2, 0), strauch4, 7.6, 9, .08)
-ast((3, 0), strauch4, 7.2, 8, -.10)
+ast((2, 0), strauch4, 6.2, 11, .08)
+ast((3, 0), strauch4, 5.9, 10, -.10)
 
 
 def bueschel(zelle, namen, zahl, gross, breite, hoch=()):
@@ -117,10 +117,10 @@ mittel = [M.format(k) for k in ('mid_a', 'mid_b', 'mid_c', 'small_a', 'small_b')
 gross_ = [M.format(k) for k in ('large_a', 'large_b', 'large_c')]
 halme = [M.format('tall_' + k) for k in 'abc']
 rispen = [B.format('seedling_' + k) for k in 'abcd']
-bueschel((0, 1), mittel, 13, 7.0, .62)
-bueschel((1, 1), gross_ + mittel, 11, 6.2, .6, [(halme[0], -.2, 5.2), (halme[1], .25, 5.6)])
-bueschel((2, 1), mittel, 11, 6.4, .6, [(halme[2], .1, 6.4), (rispen[0], -.35, 8.5), (rispen[3], .4, 8), (rispen[1], .05, 9.5), (rispen[2], -.1, 11)])
-bueschel((3, 1), gross_, 9, 5.4, .66)
+bueschel((0, 1), mittel, 13, 6.6, .5)
+bueschel((1, 1), gross_ + mittel, 11, 6.0, .48, [(halme[0], -.2, 5.2), (halme[1], .25, 5.6)])
+bueschel((2, 1), mittel, 11, 6.0, .48, [(halme[2], .1, 6.4), (rispen[0], -.35, 8.5), (rispen[3], .4, 8), (rispen[1], .05, 9.5), (rispen[2], -.1, 11)])
+bueschel((3, 1), gross_, 9, 5.2, .52)
 
 # Alles über den Zellrand hinaus liefe in die Nachbarzelle: Die Kamera nimmt jede Zelle für sich auf.
 szene.render.engine = 'CYCLES'; szene.cycles.device = 'CPU'; szene.cycles.samples = PROBEN; szene.cycles.use_denoising = False

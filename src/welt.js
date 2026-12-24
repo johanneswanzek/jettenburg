@@ -421,7 +421,7 @@ function laubkarte(s){
 // So hat die Krone eine Licht- und eine Schattenseite. Karten, die man von der Kante sieht, lösen sich auf, sonst stehen sie als Spieße im Bild.
 const LAUBKANTE='{vec3 kante=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));diffuseColor.a*=smoothstep(.08,.38,abs(dot(kante,normalize(vViewPosition))));}\n';
 const laubzweige=tex('laub_zweige');laubzweige.wrapS=laubzweige.wrapT=T.ClampToEdgeWrapping;
-// Kronen, Sträucher und Ranken teilen sich die Zweigkarte. wind: Ausschlag in Metern.
+// Kronen, Ranken und Auengehölz teilen sich die Zweigkarte. wind: Ausschlag in Metern.
 function laubstoff(wind){
  const m=new T.MeshLambertMaterial({map:laubzweige,side:T.DoubleSide,alphaTest:.4});m.color.setRGB(1.55,1.62,1.75);m.userData.laub=true;
  winds(m,wind);const weht=m.onBeforeCompile;
@@ -464,13 +464,6 @@ function flora(){
   if(i%3===0)draw(plane,grass,0xf2eed2,x+.061,y+h*.367,z+.042,h*1.73,h*.96,1,.08,range(0,pi));
   if(i%11===0&&dist(x+27,z)<56)for(let j=0;j<5;j++)wiesenblume(pick([0,1,2]),x+range(-.42,.42),h*.76+range(-.06,.086),z+range(-.38,.38))
  }
- // Im Dorf stehen niedrige Büschel dichter. Eigene Zufallsfolge, damit sich nichts anderes verschiebt.
- const folge=seed;seed=4711;
- for(let i=0;i<(small?17000:44000);i++){
-  const x=range(-75,62),z=range(-62,72),h=range(.16,.34),a=range(0,pi),ton=.85+.3*rand();
-  if(pixels[4*(Math.floor((z+220)*2048/600)*2048+Math.floor((x+300)*2048/600))]<125&&!hausTest(x,z,.02))draw(plane,grass,C(0xffffff).multiplyScalar(ton),x,H(x,z)+h*.42,z,h*2.6,h*1.1,1,0,a)
- }
- seed=folge;
  for(let i=0;i<4200;i++){
   let x=range(-68,40),z=range(-54,50);
   let n=pixels[4*(Math.floor((z+220)*2048/600)*2048+Math.floor((x+300)*2048/600))];if(n<32||n>250&&rand()>.21)continue;

@@ -301,7 +301,7 @@ test('Sträucher: Äste wachsen vom Fuß nach außen, jeder Strauch steht im Bod
   assert.equal(formen.length, 4, 'zwei Arten, je groß und leicht');
   for (const f of formen) {
     assert.ok(f.karten >= 10 && f.dreiecke <= 480, 'Karten und Dreiecke: ' + JSON.stringify(f));
-    assert.ok(f.auswaerts > .5, 'Äste zeigen nach außen: ' + f.auswaerts);
+    assert.ok(f.auswaerts > .8, 'Äste zeigen nach außen: ' + f.auswaerts);
     assert.ok(f.trieb < .16, 'Triebe entspringen am Fuß: ' + f.trieb);
   }
   assert.ok(orte.length > 100, 'Sträucher im Dorf: ' + orte.length);
