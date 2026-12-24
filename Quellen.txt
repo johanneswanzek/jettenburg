@@ -115,7 +115,8 @@ Arbeitsanweisung „Ponytail“ für die Umsetzer (kein Bestandteil des Spiels),
 https://github.com/DietrichGebert/ponytail
 Schriften Cinzel und Alegreya, SIL Open Font License. Siehe assets/fonts/cinzel-OFL.txt und assets/fonts/alegreya-OFL.txt.
 
-Vier Kinderrollen und sechs Begrüßungen für die Passanten wurden mit ElevenLabs v4 aus eigens geschriebenen Texten erzeugt, lokal bearbeitet und im Spiel räumlich abgemischt. Für Hänschen Beck wurde die Stimme Manni verwendet.
+Ausrufe von 55 Leuten im Dorf (src/ausrufe.js, assets/audio/a-*.mp3)
+Eigene Texte. 218 Ausrufe mit ElevenLabs v4 (Starter-Tarif) erzeugt, lokal geschnitten und auf gleiche Lautheit gebracht, im Spiel räumlich abgemischt. Die elf Hauptpersonen sprechen mit ihrer bisherigen Stimme, neu sind: Trine Haug Milly Maple, Hänschen Beck Manni, Elslin Schmid Lucy Fennek, Fritz Karrer Emmy, Ursula Schmid Kerstin, Jörg Karrer Schorsch, Greta Haug Kimi, Lienhart Renz Stefan, Anna Sauter Lena, Michel Beck Thomas, Barbara Küfer Annika, Hans Binder Luca, Ottilie Reiff Bärbel, Ulrich Schütz Christian, Margreth Kurz Maria, Balthasar Maier Oswald, Katharina Bühler Merle, Klaus Gerber Rumble Rufus, Verena Braun Emily, Endres Dietrich Vincent Berg, Dorothea Schlayer Soraya, Martin Weiß Andy, Agatha Lutz Carlotta, Dietrich Schmid Helmut, Klara Bader Carmen, Heinz Seiler Benni, Ursula Bühler Mila, Hans Vischer Hannes, Elsa Kraus Trixi, Wendel Braun Andrei, Regina Wolf Katrin, Caspar Koch Nicholas, Lisbeth Lutz Svenja, Peter Haug Daniel, Gertrud Roth Teresa X, Heinrich Wagner Matthias Sommer, Walpurga Ott Frau Dr. Hansen, Matthias Kern Enno, Christina Epple Emily E., Bastian Hauser Kai, Magdalena Fritz Viktoria, Jerg Rein Lorenz Beck, Sibylla Hahn Eva Noir, Blasius Knapp Tom. Kennungen in werkstatt/stimmen/besetzung.json.
 
 
 Reifen für das Fass (docs/auftraege/05-reifen-fuer-das-fass.md)

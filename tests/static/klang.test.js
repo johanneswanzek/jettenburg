@@ -15,7 +15,7 @@ const quellen = fs.readFileSync(path.join(wurzel, 'Quellen.txt'), 'utf8');
 test('jede Musik- und Klangdatei steht im Klangplan und umgekehrt', () => {
   const soll = [...Object.keys(MUSIK), ...Object.entries(KLAENGE).flatMap(([n, k]) => Array.from({ length: k.fassungen }, (_, i) => 'K_' + n + i))];
   assert.deepEqual(soll.filter(n => !dateien.includes(n)), [], 'fehlende Dateien');
-  const ander = /^(v\d+|r-[\w-]+|ruf\d+|Schritt\d+|Glocke|Holz|Wiese|Wasser)$/;
+  const ander = /^(v\d+|r-[\w-]+|a-[\w-]+|Schritt\d+|Glocke|Holz|Wiese|Wasser)$/;
   assert.deepEqual(dateien.filter(n => !ander.test(n) && !soll.includes(n)), [], 'Dateien ohne Eintrag');
 });
 
