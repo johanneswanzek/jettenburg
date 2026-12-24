@@ -19,18 +19,18 @@ git rev-parse HEAD:data/dorf.js
 | Datei | Befehl | Eingaben | Laufzeit |
 |---|---|---|---|
 | `data/dorf.js` | `python werkstatt/dorf.py dorf ../nachbau` | Textbuch, Sprachdauern | ca. 1 s |
-| `data/hand.js` | `python werkstatt/dorf.py hand ../nachbau` | hm08, NumPy | ca. 1 s |
+| `data/hand.js` | `python werkstatt/figuren/haende.py MAKEHUMAN/makehuman/data ../hand` (dazu `hand_*.webp`) | hm08, [MakeHuman-Daten](figuren/README.md#hände), bpy 5.3.1 | ca. 1 min |
 | `data/kataster.js` | `python werkstatt/dorf.py kataster ../nachbau` | OSM-Auszug | ca. 1 s |
 | `data/formen.js` | `python werkstatt/modelle/formen.py QUELLE ../nachbau` | elf [Poly-Haven-Modelle](modelle/README.md) | ca. 4 s |
 | `data/pflanzen.js` | `python werkstatt/modelle/pflanzen.py QUELLE` (schreibt direkt ins Repo, dazu `pfl_*.webp`) | sieben [Poly-Haven-Pflanzen](modelle/README.md) | ca. 10 s |
 | `data/koepfe.js` | `python werkstatt/figuren/koepfe.py TARGETS ../koepfe` (dazu `kopf_*.webp`) | hm08, [MakeHuman-Targets](figuren/README.md), bpy 5.3.1 | ca. 4 min |
-| `data/gewand.js` | `python werkstatt/gewand/bauen.py MAKEHUMAN/makehuman/data ../gewand` (dazu `assets/modelle/gewand_*.bin`) | hm08, [MakeHuman-Daten](gewand/README.md), bpy 5.3.1 | ca. 11 min |
+| `data/gewand.js` | `python werkstatt/gewand/bauen.py MAKEHUMAN/makehuman/data ../gewand` (dazu `assets/modelle/gewand_*.bin`) | hm08, [MakeHuman-Daten](gewand/README.md), bpy 5.3.1 | ca. 25 min |
 | `data/werkstuecke.js` | `python werkstatt/blender/bauen.py ../werkstuecke` | [Blender-Skripte](blender/README.md), bpy 5.3.1 | ca. 11 min |
 | `data/dinge.js` | `python werkstatt/blender/dinge.py QUELLE ../dinge` (dazu `dinge.bin` nach `assets/modelle/`, `dinge_*.webp` nach `assets/textures/`) | zehn [Poly-Haven-Karten](blender/README.md#dorfdinge), bpy 5.3.1 | ca. 0,5 min |
 | `data/ausruestung.json` | `python werkstatt/blender/ausruestung.py ../ausruestung` | [Gegenstände der Tasche](blender/README.md), bpy 5.3.1 | ca. 1 min |
 | `assets/audio/K_*.mp3` | `python werkstatt/klang/geraeusche.py --quelle VSCO` | [Klangwerkstatt](klang/README.md), VSCO 2 CE | unter 1 min |
 
-`data/werkstuecke.js`, `data/koepfe.js` und ihre Karten entstehen auf derselben Maschine wiederholbar. Bei `data/gewand.js` ist das nicht geprüft, der Stofffall kann von Lauf zu Lauf leicht abweichen. Die Zeiten dafür stammen von einem Linux-Rechner mit vier Kernen ohne Grafikkarte. Die übrigen Dateien stimmten beim Nachbau aus den Originaleingaben bytegenau mit dem Git-Stand überein. Für die externe Werkstatt gelten die Pfade in den beiden Bauanleitungen. Die großen GLBs, glTF-Pakete und das MakeHuman-Archiv bleiben außerhalb des Repos. Spätere Änderungen an den Downloadquellen können zu Abweichungen führen. Für das Grundmodell lässt sich `quellen/form.obj` auch als `QUELLE/form.obj` verwenden. Für die Hand genügt `python -m pip install numpy==2.2.5`.
+`data/werkstuecke.js`, `data/koepfe.js` und ihre Karten entstehen auf derselben Maschine wiederholbar. Bei `data/gewand.js` ist das nicht geprüft, der Stofffall kann von Lauf zu Lauf leicht abweichen. Die Zeiten dafür stammen von einem Linux-Rechner mit vier Kernen ohne Grafikkarte. Die übrigen Dateien stimmten beim Nachbau aus den Originaleingaben bytegenau mit dem Git-Stand überein. Für die externe Werkstatt gelten die Pfade in den beiden Bauanleitungen. Die großen GLBs, glTF-Pakete und das MakeHuman-Archiv bleiben außerhalb des Repos. Spätere Änderungen an den Downloadquellen können zu Abweichungen führen. Für das Grundmodell lässt sich `quellen/form.obj` auch als `QUELLE/form.obj` verwenden.
 
 Zwei Skripte rechnen Texturen und brauchen nur `numpy` und `Pillow`: `python werkstatt/texturen/dachziegel.py ZIEL` erzeugt die Biberschwänze (`ziegel*.webp`) ohne Eingaben, `python werkstatt/texturen/pflaster.py QUELLE ZIEL` bereitet das Pflaster (`ph_dorfpflaster*.webp`) aus `cobblestone_large_01` auf.
 

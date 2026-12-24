@@ -19,3 +19,13 @@ Die Targets (CC0) liegen im [MakeHuman-Repo](https://github.com/makehumancommuni
 **Neue Figur:** Eintrag in `KOEPFE` (`form.py`) und `HAUT` (`haut.py`), Lauf starten, dann in `src/mimik.js` `KOPFFOLGE` und `IRIS` und in `src/haare.js` `FRISUREN` ergänzen. Der Haaransatz steht an zwei Stellen (`ansatz` in `haut.py` und in `FRISUREN`) und muss übereinstimmen.
 
 Haare, Brauen, Wimpern und Bärte rechnet das Spiel beim Laden. Sie brauchen keine Datei.
+
+## Hände
+
+`haende.py` erzeugt `data/hand.js` (eine linke Hand, drei Haltungen, die rechte spiegelt das Spiel) und die Karten `hand_farbe`, `hand_normal` und `hand_orm`.
+
+```sh
+python werkstatt/figuren/haende.py MAKEHUMAN/makehuman/data ../hand
+```
+
+`hand.py` beugt die 15 Fingergelenke von hm08. Die Winkel stehen in `HALTUNGEN`, auch die Hände der Passanten (`werkstatt/gewand`) kommen von dort. Die Farbkarte ist auf einen mittleren Ton gelegt, den Hautton gibt `handstoff()` in `src/griffe.js` dazu.

@@ -66,7 +66,7 @@ Blätter und Blüten der Fensterkästen (kastenblumen.webp), ausgeschnitten und 
 Gemeinsame Karten der Dorfdinge (dinge_farbe.webp, dinge_normal.webp, dinge_orm.webp), zusammengesetzt mit werkstatt/blender/dinge/atlas.py aus rough_wood, white_oak_veneer, tree_bark_03, thatch_roof_angled, hessian_230, rough_linen, brown_leather, rust_coarse_01, clay_plaster und brown_mud_03 (Poly Haven, CC0). Die übrigen Felder der Karten und alle Formen in assets/modelle/dinge.bin sind für Jettenburg geschrieben.
 Jedes Asset ist über https://polyhaven.com/a/ und den jeweiligen Namen zu finden.
 
-MakeHuman Community, CC0. Aus dem Grundmodell hm08 und den Formparametern (targets) sind die Köpfe aller Bewohner und die Handgeometrie abgeleitet. Hautkarten (kopf_<name>_farbe, _normal, _orm), Hautschnitt, Augen, Haare, Bärte und Lippenbewegung sind für Jettenburg geschriebene Programme in werkstatt/figuren, src/haare.js und src/mimik.js, ohne fremde Bilder. Gesten, Fingerbewegungen und Handwerksgegenstände wurden für das Spiel gestaltet.
+MakeHuman Community, CC0. Aus dem Grundmodell hm08 und den Formparametern (targets) sind die Köpfe aller Bewohner und die Handgeometrie abgeleitet. Hautkarten (kopf_<name>_farbe, _normal, _orm und hand_farbe, hand_normal, hand_orm), Hautschnitt, Augen, Haare, Bärte und Lippenbewegung sind für Jettenburg geschriebene Programme in werkstatt/figuren, src/haare.js und src/mimik.js, ohne fremde Bilder. Gesten, Fingerbewegungen und Handwerksgegenstände wurden für das Spiel gestaltet.
 https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data/targets
 https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md
 

@@ -16,8 +16,6 @@ import {landmarks} from './ort.js';
 import {lautform} from './lautform.js';
 import {HALTUNGEN} from './bewegung.js';
 const villagers=[];
-const handShape=new T.BufferGeometry();
-handShape.setAttribute('position',new T.Float32BufferAttribute(HAND[0].map(x=>x*.000102),3));handShape.setIndex(HAND[1]);handShape.computeVertexNormals();
 function group(parent,x=0,y=0,z=0){let obj=new T.Group();obj.position.set(x,y,z);parent.add(obj);return obj}
 const fabrics=new Map(),linen=tex('rough_linen_n',true),wool=tex('poly_wool_herringbone'),woolN=tex('poly_wool_herringbone_n',true),hide=tex('brown_leather');
 const cloth=new T.MeshStandardMaterial({map:wool,normalMap:woolN,color:C(0xffffff).multiplyScalar(1.72),roughness:.99,normalScale:new T.Vector2(.47,.47)});
@@ -287,4 +285,4 @@ function duty(o,t,dt){
  }
  o.phase=phase;o.round=Math.floor(clock/92);o.walking=walking;o.meeting=meeting;o.distance=dist(player.x-x,player.z-z)
 }
-export {anschlaege,cloth,duty,group,handShape,hide,joinTrim,linen,nachschlaege,piece,resident,stitched,villagers,wool,woolN};
+export {anschlaege,cloth,duty,group,hide,joinTrim,linen,nachschlaege,piece,resident,stitched,villagers,wool,woolN};
