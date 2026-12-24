@@ -159,6 +159,14 @@ function dunkleBoden(o){
   g.beginPath();g.roundRect(-o.r-b,-o.t-b,2*(o.r+b),2*(o.t+b),b);g.fill()
  }g.restore()
 }
+// Wagenspuren: zwei dunkle Rinnen längs eines Wegs, mal tief, mal kaum zu sehen.
+function spurBoden(a,b,u,v,kraft){
+ const g=bodenschatten,l=Math.hypot(u-a,v-b),nx=-(v-b)/l*.68,nz=(u-a)/l*.68,s=a*.13+b*.17;
+ for(let d=0;d<l;d+=.6){
+  const t=d/l,q=Math.sin(d*.21+s)*.32,x=a+(u-a)*t+nx*q,z=b+(v-b)*t+nz*q,k=kraft*(.55+.45*Math.sin(d*.37+s*3));
+  for(const e of [-1,1]){g.fillStyle=`rgba(0,0,0,${k})`;g.beginPath();g.arc(x+nx*e,z+nz*e,.24,0,7);g.fill();g.fillStyle=`rgba(0,0,0,${k*.35})`;g.beginPath();g.arc(x+nx*e,z+nz*e,.5,0,7);g.fill()}
+ }
+}
 function atmosphere(){
  let png=canvas(128,128,g=>{let grad=g.createRadialGradient(64,64,0,64,64,63);grad.addColorStop(0,'#fff');grad.addColorStop(.4,'#ffffff90');grad.addColorStop(1,'#ffffff00');g.fillStyle=grad;g.fillRect(0,0,128,128)});
  baueRauch(smoke.sort((a,b)=>a.ort.lengthSq()-b.ort.lengthSq()).slice(0,9).map(({id,auslass:{x,y,z}})=>({id,x,y,z})));
@@ -246,4 +254,4 @@ function finishing(){
  });
  setzeWelt.seed(saved)
 }
-export {assets,atmosphere,contactMap,decode,details,dunkleBoden,finishing,greenery,holeDaten,koerper,kronen,obj,objects,pflanze,werkstueck};
+export {assets,atmosphere,contactMap,decode,details,dunkleBoden,finishing,greenery,holeDaten,koerper,kronen,obj,objects,pflanze,spurBoden,werkstueck};

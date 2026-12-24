@@ -1,7 +1,7 @@
 'use strict';
 // Fundament: Kurzformen, Zufall, Szene, Licht, Texturen, Instanz-Zeichnen, Kollision, Gelände, Boden, Markt, Bewuchs. Wichtige Namen: T, $, V, C, rand, tex, file, draw, box, here, flush, block, intersects, H, onRoad.
 import {LUFTFARBE,setzeLuft} from './luft.js';
-import {trifft} from './kollision.js';
+import {hindernisRaster,trifft} from './kollision.js';
 import {LUFTWERTE,STIMMUNGEN,stimmungAus} from './lichtstimmung.js';
 import {contactMap,greenery,obj,werkstueck} from './details.js';
 import {spanneMarkttuch} from './markttuch.js';
@@ -179,7 +179,8 @@ function block(x,z,w,d,a=0){
  const p=V(x,0,z).applyMatrix4(frame),rot=a+Math.atan2(frame.elements[8],frame.elements[10]);
  obstacles.push({x:p.x,z:p.z,r:w/2,t:d/2,s:sin(rot),c:cos(rot),a:rot});
 }
-function intersects(x,z,rad){return trifft(x,z,rad,hausTest,obstacles)}
+const inDerNaehe=hindernisRaster(obstacles);
+function intersects(x,z,rad){return trifft(x,z,rad,hausTest,inDerNaehe(x,z,rad))}
 function flush(){
  for(let {geo,mat,data,region} of batches.values()){
   let m=new T.InstancedMesh(geo,mat,data.length);
@@ -194,7 +195,7 @@ function flush(){
     if(!blocks.has(k))blocks.set(k,{x:u*28+14,z:v*28+14,items:[]});
     blocks.get(k).items.push(entry)
    }
-   rangeObjects.push(m);m.userData.blocks=Array.from(blocks.values());m.userData.r=cutoff;m.userData.ab=region==='fernkrone'?89:0
+   rangeObjects.push(m);m.userData.blocks=Array.from(blocks.values());m.userData.r=cutoff;m.userData.weit=geo.userData.weit||cutoff;m.userData.ab=geo.userData.ab||(region==='fernkrone'?89:0)
   }
   if(region==='leaf')leaves.push(m);
  }

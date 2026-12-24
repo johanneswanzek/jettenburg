@@ -12,19 +12,25 @@ test('Dorfdinge stehen im ganzen Dorf, auf dem Boden und frei von Häusern, Tür
     const { page, protokoll } = spiel;
     await spiel.betreten();
     await warte(page, 'da');
-    const { stand, orte } = await page.evaluate(() => ({ stand: jettenburg.dinge(), orte: jettenburg.orte() }));
-    assert.ok(stand.anzahl > 2000, stand.anzahl + ' Dinge');
-    assert.ok(Object.keys(stand.arten).length >= 80, 'viele verschiedene Dinge: ' + Object.keys(stand.arten).length);
+    const { stand, orte, questorte, festes, gaeste } = await page.evaluate(() => ({ stand: jettenburg.dinge(), orte: jettenburg.orte(), questorte: jettenburg.erreichbar().ziele.filter(z => z.art === 'reihenort'), festes: jettenburg.reihenFestes(), gaeste: jettenburg.gaeste() }));
+    assert.ok(stand.anzahl > 20000, stand.anzahl + ' Dinge');
+    assert.ok(Object.keys(stand.arten).length >= 110, 'viele verschiedene Dinge: ' + Object.keys(stand.arten).length);
     assert.equal(stand.feste, stand.hindernisse, 'jedes feste Ding ist ein Hindernis');
     assert.deepEqual(stand.ausgelassen, [], 'von Hand gesetzte Szenen ohne freien Platz. Stelle in DINGPLAETZE ändern');
     for (const o of orte) {
       const nah = stand.szenen.filter(d => Math.hypot(d.x - o.x, d.z - o.z) < 25).length;
-      assert.ok(nah >= 8, o.name + ': nur ' + nah + ' Dinge im Umkreis von 25 m');
+      assert.ok(nah >= 40, o.name + ': nur ' + nah + ' Dinge im Umkreis von 25 m');
     }
     assert.deepEqual(stand.szenen.filter(d => !d.auf && Math.abs(d.y - d.boden) > .02).map(d => d.ding), [], 'schwebt oder versinkt');
-    assert.deepEqual(stand.szenen.filter(d => !d.auf && d.szene !== 'marktwagen' && (d.imHaus || d.aufWeg)).map(d => d.szene + ' ' + d.ding), [], 'steht im Haus oder auf dem Weg');
+    assert.deepEqual(stand.szenen.filter(d => !d.auf && d.szene !== 'marktwagen' && (d.imHaus || d.aufWeg && d.szene !== 'wegkram')).map(d => d.szene + ' ' + d.ding), [], 'steht im Haus oder auf dem Weg');
     assert.deepEqual(stand.vorTuer, [], 'versperrt eine Tür');
+    assert.ok(questorte.length >= 8, 'Orte der Questreihen');
+    assert.deepEqual(questorte.flatMap(o => stand.szenen.filter(d => !['traufe', 'saum'].includes(d.szene) && Math.hypot(d.x - o.x, d.z - o.z) < 1).map(d => o.name + ': ' + d.ding)), [], 'liegt auf einem Ort einer Questreihe');
+    assert.ok(festes.length >= 8 && gaeste.length >= 5, 'Schafe und Auftraggeber');
+    assert.deepEqual([...festes, ...gaeste].flatMap(o => stand.szenen.filter(d => Math.hypot(d.x - o.x, d.z - o.z) < .7).map(d => (o.name || 'Fest') + ' ' + o.x + '/' + o.z + ': ' + d.szene + ' ' + d.ding)), [], 'steht in einem Schaf, Grenzstein oder Auftraggeber');
     assert.ok(stand.aufrufe > 5 && stand.dreiecke > 5000, 'am Startplatz sind Dinge zu sehen');
+    // Harness-Vorgabe ist die sparsame Fassung: Kleines steckt in verschmolzenen Netzen (kleinkram.js).
+    assert.ok(stand.verschmolzen > 5000, 'verschmolzene Dreiecke am Startplatz: ' + stand.verschmolzen);
     assert.equal(stand.alte, 0, 'alte Fässer, Kisten, Körbe, Krüge und Eimer tragen die neuen Formen');
     assert.deepEqual(protokoll.fehler, []);
   } finally { await spiel.schliessen(); }

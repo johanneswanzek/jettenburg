@@ -4,7 +4,7 @@
 // Rückgaben sind einfache Daten. Das Spiel selbst ruft nichts hiervon auf.
 import './reihenspiel.js';
 import {cameraFocus,endFilm,film,laufWeite} from './regie.js';
-import {GRENZEN,inDerWelt,trifftRechteck} from './kollision.js';
+import {GRENZEN,hindernisRaster,inDerWelt,trifft,trifftRechteck} from './kollision.js';
 import {$,H,T,V,cam,cos,dist,gableGeo,intersects,karten,kartenFormat,laubSchatten,leaf,leaves,obstacles,onRoad,pi,renderer,scene,setzeStimmung,sin,sky,small,sonneRichtung,stimmungName,strahlenKraft,sun,tuerPlaetze,umgebungMitHimmel} from './welt.js';
 import './eingabe.js';
 import {rauch} from './rauch.js';
@@ -22,9 +22,9 @@ import {wiesenhalme} from './wiese.js';
 import {brotLage} from './brotstand.js';
 import {STAND_SCHLUESSEL} from './spielstand.js';
 import {activeLine,adapt,anfang,bankToene,direct,factor,gangbild,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,use,vel,visit} from './spiel.js';
-import {bauteile,inHauswand} from './siedlung.js';
+import {bauteile,hausTest,inHauswand} from './siedlung.js';
 import {nachladen} from './nachladen.js';
-import {REIHEN_AB,heimlamm,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
+import {REIHEN_AB,heimlamm,redeWeiter,reihenFestes,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
 import {angebote,aufgabeVon,laufende,stufeVon} from './reihenlauf.js';
 import {MIM} from './mimik.js';
 import {FACH,FERN,teilnetz} from './gewand.js';
@@ -68,7 +68,7 @@ window.jettenburg={
       if(m.material.userData.laub&&m.customDepthMaterial!==laubSchatten)schattenPasst=false;
       if(m.material!==leaf)return;
       for(let i=0;i<n;i++){m.getMatrixAt(i,m4);const e=m4.elements;kartenTiefe=Math.max(kartenTiefe,Math.abs(Math.hypot(e[4],e[5],e[6])-Math.hypot(e[8],e[9],e[10])))}
-      if(m.userData.ab)fernkrone+=n;
+      if(m.userData.ab&&!m.geometry.userData.ab)fernkrone+=n;
       if(!leaves.includes(m)){fern+=n;return}
       nah+=n;for(let i=0;i<n;i++){m.getMatrixAt(i,m4);ort.setFromMatrixPosition(m4);hoch.setFromMatrixColumn(m4,1).normalize();
         if(dist(ort.x-160.4,ort.z-57.5)<45)amOchsen++;
@@ -96,18 +96,21 @@ window.jettenburg={
     return {stand:dingeStand,anzahl:dinge.length,hindernisse:dingHindernisse.length,feste:obstacles.filter(o=>dingHindernisse.includes(o)).length,arten,szenen:dinge.map(({ding,szene,auf,lage})=>{const [x,y,z]=lage.elements.slice(12,15);return {ding,szene,auf,x,y,z,boden:H(x,z),imHaus:inHauswand(x,z),aufWeg:onRoad(x,z,-.2)}}),
       vorTuer:dingHindernisse.filter(f=>tuerPlaetze.some(([x,z])=>trifftRechteck(f,x,z,.3))).map(f=>f.x.toFixed(1)+' '+f.z.toFixed(1)),
       alte:scene.children.filter(m=>m.isInstancedMesh&&Object.keys(GEGENSTUECK).some(k=>assets[k].some(([g])=>g===m.geometry))).length,
-      ausgelassen:dingeAusgelassen.slice(),aufrufe:netze.filter(m=>m.visible).length,dreiecke:netze.reduce((s,m)=>s+(m.visible?(m.count??1)*m.geometry.index.count/3:0),0)}
+      ausgelassen:dingeAusgelassen.slice(),verschmolzen:netze.filter(m=>m.visible&&!m.isInstancedMesh).reduce((s,m)=>s+m.geometry.index.count/3,0),aufrufe:netze.filter(m=>m.visible).length,dreiecke:netze.reduce((s,m)=>s+(m.visible?(m.count??1)*m.geometry.index.count/3:0),0)}
   },
+  // Jedes Dorfding, das die volle Fassung gerade zeichnet, nah oder in der leichten Fernform: [Art, x, z].
+  dingeGezeichnet:()=>scene.children.filter(m=>m.isInstancedMesh&&m.visible&&m.geometry.name.startsWith('ding_')).flatMap(m=>Array.from({length:m.count},(_,i)=>[m.geometry.name.slice(5),m.instanceMatrix.array[i*16+12],m.instanceMatrix.array[i*16+14]])),
   // Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.
   // Flutfüllung über ein Raster von 0,75 m vom Startpunkt aus, vier Nachbarn je Zelle. `abstand` ist der Weg in Luftlinie
   // von einem Ziel zur nächsten erreichten Zelle, ohne jede erreichte Zelle Infinity.
   // `fest` prüft Figuren mit 0,19 m, dem kleinsten Abstand, den das Spiel ihnen zu Wänden lässt (Hühner).
-  erreichbar:()=>{
+  erreichbar:(ohneDinge=false)=>{
     const h=.75,[west,ost,nord,sued]=GRENZEN,start=[Math.ceil((anfang.x-west)/h),Math.ceil((anfang.z-nord)/h)];
     const x0=anfang.x-start[0]*h,z0=anfang.z-start[1]*h,breite=Math.floor((ost-x0)/h)+2,tiefe=Math.floor((sued-z0)/h)+2;
     // Die Randzellen liegen außerhalb der Welt und sperren. Die Füllung verlässt das Feld deshalb nie. 1 heißt erreicht, 2 gesperrt.
     const feld=new Uint8Array(breite*tiefe),offen=[];
-    const frei=(x,z)=>inDerWelt(x,z)&&!intersects(x,z,.285);
+    const nur=ohneDinge&&new Set(dingHindernisse),raster=nur&&hindernisRaster(obstacles.filter(o=>!nur.has(o)));
+    const frei=(x,z)=>inDerWelt(x,z)&&!(raster?trifft(x,z,.285,hausTest,raster(x,z,.285)):intersects(x,z,.285));
     // `d` ist der Schritt, der zur Zelle führt. Auch seine Mitte muss frei sein, sonst übersprünge die Füllung einen dünnen Zaun zwischen zwei Zellen.
     const betritt=(k,d)=>{
       if(feld[k])return;
@@ -120,7 +123,7 @@ window.jettenburg={
     betritt(start[1]*breite+start[0],0);
     while(offen.length){const k=offen.pop();for(const d of [1,-1,breite,-breite])betritt(k+d,d)}
     const ziel=(art,name,x,z)=>({art,name,x,z,abstand:Infinity}),personen=jettenburg.personen();
-    const ziele=[...Object.values(errands).flat().map(o=>ziel('station',o.name,o.root.position.x,o.root.position.z)),
+    const ziele=[...tuerPlaetze.map(([x,z])=>ziel('tuer','Tür',x,z)),...Object.values(errands).flat().map(o=>ziel('station',o.name,o.root.position.x,o.root.position.z)),
       ...Object.entries(FUNDORTE).map(([k,o])=>ziel('fund',k,o.x,o.z)),...reihenPlaetze.map(o=>ziel('reihenort',o.name,o.root.position.x,o.root.position.z)),...[...personen,...gaeste].map(o=>ziel('person',o.name,o.x,o.z)),...landmarks.map(([name,,,x,z])=>ziel('ort',name,x,z))];
     let erreicht=0;
     for(let k=0;k<feld.length;k++)if(feld[k]===1){
@@ -129,7 +132,7 @@ window.jettenburg={
       for(const o of ziele)o.abstand=Math.min(o.abstand,Math.hypot(x-o.x,z-o.z));
     }
     const figuren=[...personen,...dorfStatistik().map(([name,x,z])=>({name,x,z})),...kinderInfo().flatMap(g=>g.kinder)].map(({name,x,z})=>({name,x,z,fest:intersects(x,z,.19)}));
-    return {erreicht,ziele,figuren};
+    return {erreicht,ziele:ziele.filter(o=>o.art!=='tuer'),tueren:ziele.filter(o=>o.art==='tuer'),figuren};
   },
   // Ob das Spiel die sparsame Fassung gebaut hat, ob die Zeichenfläche Kanten glättet, und die Größe der Schattenkarte.
   fassung:()=>({sparsam:small,kantenglaettung:renderer.getContext().getContextAttributes().antialias,schattenkarte:sun.shadow.mapSize.x}),
@@ -279,6 +282,8 @@ window.jettenburg={
     gegenstaende:reihenPlaetze.filter(o=>o.prop).map(({id,stufe,k,prop})=>({id,stufe,k,sichtbar:prop.visible})),
     // Was das heimgebrachte Lamm am Hals trägt, null solange es nicht bei der Herde steht.
     lamm:!heimlamm.prop.visible?null:heimlamm.riemen.visible?'riemen':'strick'}),
+  // Orte der Schafe, Grenzsteine und anderer fester Dinge der Questreihen.
+  reihenFestes:()=>reihenFestes().map(({x,z})=>({x,z})),
   // Zeichnet das obere Drittel des Grasmodells allein vor Magenta und zählt die Bildpunkte: `gras` alle des Modells, `schwarz` davon die fast schwarzen.
   rispen:()=>{
     const n=128,ziel=new T.WebGLRenderTarget(n,n),buehne=new T.Scene(),auge=new T.OrthographicCamera(-.25,.25,1.02,.62,0,4),bild=new Uint8Array(4*n*n);

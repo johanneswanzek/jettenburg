@@ -2,14 +2,14 @@
 // Dorfdinge der sparsamen Fassung, je Feld zu einem Netz verschmolzen: ein Zeichenaufruf statt einem je Art. Wichtige Namen: legeKleinkram, zeigeKleinkram.
 // Ein Feld wird gebaut, wenn man ihm nahe kommt, und weggeräumt, wenn man es verlässt. So bleibt der Speicher klein.
 import {T,scene} from './welt.js';
-const GRENZE=60,felder=new Map();
+const GRENZE=44,felder=new Map();
 let stoff;
 // Nimmt ein Ding [Form, Lage] auf. Weiter als GRENZE ist in dieser Fassung keines zu sehen.
 function legeKleinkram(form,lage,material){
  const weit=Math.min(form.userData.range,GRENZE);
  stoff=material;
  // Zwei Lagen: Äpfel, Eimer und Körbe verschwinden früher als Tische und Karren. Nur die großen werfen Schatten.
- const lagen=weit<40?0:1,kante=36,e=lage.elements,i=Math.floor(e[12]/kante),j=Math.floor(e[14]/kante),k=i+','+j+','+lagen;
+ const lagen=weit<40?0:1,kante=[32,26][lagen],e=lage.elements,i=Math.floor(e[12]/kante),j=Math.floor(e[14]/kante),k=i+','+j+','+lagen;
  if(!felder.has(k))felder.set(k,{x:(i+.5)*kante,z:(j+.5)*kante,kante,schatten:lagen>0,weit:0,liste:[],netz:null});
  const f=felder.get(k);f.liste.push([form,lage]);f.weit=Math.max(f.weit,weit)
 }

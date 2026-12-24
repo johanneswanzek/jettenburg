@@ -45,6 +45,23 @@ function trifft(x,z,rad,hausTest,hindernisse){
  for(let o of hindernisse)if(trifftRechteck(o,x,z,rad))return true;
  return false
 }
+// Hindernisse in Feldern von 8 m: Bei über zehntausend Stück fragt jede Probe nur ihre Nachbarn. Die Liste darf wachsen und schrumpfen, Einträge bleiben an ihrem Ort.
+// Antwortet mit einer Funktion (x, z, rad), die alle nennt, die einen Kreis dort berühren können.
+function hindernisRaster(liste){
+ let felder=new Map(),stand=0,letzt;
+ return (x,z,rad)=>{
+  if(liste.length!==stand||liste[stand-1]!==letzt){
+   // Kamen nur neue dazu, bleibt das Alte stehen.
+   if(liste.length<stand||stand&&liste[stand-1]!==letzt){felder=new Map();stand=0}
+   for(;stand<liste.length;stand++){
+    const o=liste[stand],w=Math.hypot(o.r,o.t)+1;
+    for(let i=Math.floor((o.x-w)/8);i<=(o.x+w)/8;i++)for(let j=Math.floor((o.z-w)/8);j<=(o.z+w)/8;j++){const k=i*4096+j;if(!felder.has(k))felder.set(k,[]);felder.get(k).push(o)}
+   }
+   letzt=liste[stand-1]
+  }
+  return rad>1?liste:felder.get(Math.floor(x/8)*4096+Math.floor(z/8))||[]
+ }
+}
 // Steht zwischen zwei Punkten {x,z} eine Wand? `belegt(x,z)` fragt eine Stelle ab, geprüft wird alle 0,25 m. Die Endpunkte zählen nicht.
 function verdeckt(a,b,belegt){
  const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.25);
@@ -79,4 +96,14 @@ function schritt(x,z,dx,dz,open,free){
  }
  return [tx,tz]
 }
-export {GRENZEN,baueHausTest,inDerWelt,schritt,trifft,trifftRechteck,verdeckt};
+// Ist die Stelle ringsum zugebaut? `frei(x,z)` fragt eine Stelle ab. Wer von dort 6000 Felder zu 20 cm erreicht, kommt heraus.
+function eingeschlossen(x,z,frei){
+ const gesehen=new Set(['0,0']),offen=[[0,0]];
+ while(offen.length){
+  if(gesehen.size>6000)return false;
+  const [i,j]=offen.pop();
+  for(const [p,q] of [[1,0],[-1,0],[0,1],[0,-1]]){const k=(i+p)+','+(j+q);if(!gesehen.has(k)&&frei(x+(i+p)*.2,z+(j+q)*.2)){gesehen.add(k);offen.push([i+p,j+q])}}
+ }
+ return true
+}
+export {GRENZEN,baueHausTest,eingeschlossen,hindernisRaster,inDerWelt,schritt,trifft,trifftRechteck,verdeckt};
