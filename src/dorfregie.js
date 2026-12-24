@@ -6,7 +6,7 @@ import {stellePlaetze} from './tagesplan.js';
 import {EREIGNISSE,durchzug,waehleEreignis} from './umfeld.js';
 import {baueTiere,belebeTiere,tiere,treibe} from './tiere.js';
 import {blockiert,dorfleute,passantImWeg} from './bewohner.js';
-import {beginneTag,freieLeute,gehtVorbei,holeHerbei,schicke,staune,unbeobachtet,weise} from './tageslauf.js';
+import {beginneTag,freieLeute,gehtVorbei,holeHerbei,loeseHaenger,schicke,staune,unbeobachtet,weise} from './tageslauf.js';
 import {PLATZDING,baueGeraete,fertigGeraete,zeigeKarren,zeigePlatz} from './geraete.js';
 import {villagers} from './leben.js';
 import {film} from './regie.js';
@@ -49,12 +49,15 @@ function richteEin(p){
   }
  }
 }
+// Ochse und Wagen stehen hinter dem ersten Punkt: Auch dort darf niemand hinsehen und nichts im Weg sein.
+function platzHinten([a,b],d){const l=dist(b.x-a.x,b.z-a.z)||1,p={x:a.x-d*(b.x-a.x)/l,z:a.z-d*(b.z-a.z)/l};return unbeobachtet(p)&&!intersects(p.x,p.z,.6)}
 function fuehreVorbei(breit=0){
  for(let n=0;n<5;n++){
   const z=durchzug({spieler:player,knoten:wegenetz.knoten,imNetz:wegenetz.imNetz,verdeckt:unbeobachtet,zufall:regieZufall});if(!z)return null;
   const hin=sucheWeg(wegenetz,z.start,z.mitte),weiter=sucheWeg(wegenetz,z.mitte,z.ende),weg=hin&&weiter&&[...hin.slice(1),...weiter.slice(2)];
   // Am Anfang darf niemand stehen, sonst stecken beide ineinander fest. Ein Gespann braucht Platz für Ochse und Wagen.
   if(weg&&dorfleute().some(o=>dist(o.x-weg[0].x,o.z-weg[0].z)<(breit?4.5:1.3)))continue;
+  if(weg&&breit&&![1.9,1.9+DEICHSEL].every(d=>platzHinten(weg,d)))continue;
   if(weg&&(!breit||weg.every((p,i)=>!intersects(p.x,p.z,breit)&&(!i||!intersects((p.x+weg[i-1].x)/2,(p.z+weg[i-1].z)/2,breit)))))return weg
  }
  return null
@@ -74,8 +77,17 @@ const mitNummer=n=>bewohner.find(o=>o.nummer===n);
 const imZug=rudel=>rudel&&{dauert:()=>rudel.some(o=>o.zug)};
 // Wen es braucht, damit das Ereignis stattfinden kann.
 const kannSein={ochsenkarren:()=>gehtVorbei(mitNummer(39)),bote:()=>gehtVorbei(mitNummer(35)),plausch:()=>freieLeute(player,45).length>2,kirchgang:()=>freieLeute(arbeitsorte.get('kirche'),80).length>4,
- wettlauf:()=>{const k=laeufer();return k.length>1&&k.every(o=>!o.wave&&!o.dienst&&abstandZu(o)>5&&abstandZu(o)<75)}};
+ wettlauf:()=>{const k=laeufer();return k.length>1&&k.every(o=>!o.wave&&!o.dienst&&abstandZu(o)>5&&abstandZu(o)<45)}};
 const laeufer=()=>dorfleute().filter(o=>o.child&&o.game.chase);
+// Jedes Kind wartet an seinem Ende der Spielbahn, bis das andere auch da ist. Wer nicht heimfindet, ist wieder dort, sobald es keiner sieht.
+function kindHeim(o,zuSpaet){
+ const platz=o===o.game.kids[0]?o.path.start:o.path.end;
+ if(zuSpaet){if(!unbeobachtet(platz)){o.dienst=kindHeim;return true}o.x=platz.x;o.z=platz.z}
+ o.goal=platz;o.strecke=null;
+ // Sind beide da, geht das Fangen weiter: Beide wollen ans selbe Ende.
+ if(!o.game.kids.some(q=>q.dienst))for(const q of o.game.kids)q.goal=q.path.end;
+ return true
+}
 // Jeder Ablauf liefert {dauert()} oder null, wenn er doch nicht geht.
 const ABLAUF={
  gaensezug(p){
@@ -88,10 +100,10 @@ const ABLAUF={
  hundkatze(p){const k=schickeRudel('katze',p,4.1),h=k&&schickeRudel('hund',p,4);if(h)h[0].zug.halt=.9;return imZug(h?[...k,...h]:k)},
  bote(p){const o=mitNummer(35);schicke(o,p,{ab:true,tempo:2.7,rennt:true});o.ruft='bote';return {dauert:()=>!!o.dienst}},
  wettlauf(){
-  const kinder=laeufer(),platz=kinder.map(o=>({x:o.x,z:o.z})),hin=durchzug({spieler:player,knoten:wegenetz.knoten,imNetz:wegenetz.imNetz,verdeckt:()=>true,zufall:regieZufall});
+  const kinder=laeufer(),platz=kinder.map(o=>o===o.game.kids[0]?o.path.start:o.path.end),hin=durchzug({spieler:player,knoten:wegenetz.knoten,imNetz:wegenetz.imNetz,verdeckt:()=>true,zufall:regieZufall});
   // Ihr Spielplatz ist für alle anderen gesperrt, für sie selbst nicht.
-  const offen={...wegenetz,begehbar:(x,z)=>!intersects(x,z,.3)},weg=hin&&sucheWeg(offen,platz[0],hin.mitte),heim=hin&&sucheWeg(offen,hin.mitte,platz[0]);if(!weg||!heim)return null;
-  kinder.forEach((o,k)=>{o.lauf=null;schicke(o,[...weg.slice(1),...heim.slice(1,-1),platz[k]],{tempo:2.5-.12*k,fertig:q=>{q.goal=q.path.end;q.strecke=null;return true}});o.wait=.9*k;o.ruft='wettlauf'});
+  const offen={...wegenetz,begehbar:(x,z)=>!intersects(x,z,.3)},weg=hin&&sucheWeg(offen,kinder[0],hin.mitte),heim=hin&&sucheWeg(offen,hin.mitte,platz[0]);if(!weg||!heim)return null;
+  kinder.forEach((o,k)=>{o.lauf=null;schicke(o,[...weg.slice(1),...heim.slice(1,-1),{...platz[k]}],{tempo:2.5-.12*k,fertig:kindHeim});o.wait=.9*k;o.ruft='wettlauf'});
   return {dauert:()=>kinder.some(o=>o.dienst)}
  },
  ochsenkarren(p){
@@ -105,8 +117,8 @@ const ABLAUF={
  plausch(){
   const nahe=freieLeute(player,45).filter(o=>o.arbeit?.art!=='beten').slice(0,8),mitte=ortFuerRunde(),gruppe=[];
   if(mitte)for(const o of nahe)if(gruppe.length<3&&weise(o,mitte,o,4,65))gruppe.push(o);
-  if(gruppe.length<2)return null;
   for(const o of gruppe)o.arbeit=null;
+  if(gruppe.length<2)return null;
   return beisammen(gruppe,mitte)
  },
  kirchgang(){
@@ -151,6 +163,8 @@ function fahre(dt){
  wagen.weg+=((x-wagen.x)*dx+(Z-wagen.z)*dz)/l;wagen.x=x;wagen.z=Z;wagen.blick=Math.atan2(dx,dz);
  if(abstandZu(wagen)<100)zeigeKarren(wagen)
 }
+// Der Spieler läuft nicht durch Ochse und Wagen.
+const gespannImWeg=(x,z)=>!!wagen&&(dist(x-wagen.x,z-wagen.z)<1||[-.55,.55].some(d=>dist(x-wagen.ochse.x-d*Math.sin(wagen.ochse.blick),z-wagen.ochse.z-d*Math.cos(wagen.ochse.blick))<.62));
 function belebeRegie(dt){
  for(const o of tiere)if(o.zug?.voll){o.zug.halt-=dt;o.zug.tempo=o.zug.halt>0?0:o.zug.voll}
  if(wagen)fahre(dt);
@@ -158,8 +172,10 @@ function belebeRegie(dt){
  for(const p of arbeitsorte.values())if(abstandZu(p)<58)zeigePlatz(p,bewohner.some(o=>o.arbeit&&o.zweck?.platz===p&&!o.zweck.fleck));
  fertigGeraete();
  // Wer nach einem Zug weit weg von daheim und ungesehen ist, ist wieder zu Hause.
- for(const o of tiere)if(o.heimweg&&!o.zug&&unbeobachtet(o)&&abstandZu(o.heim)>30){o.heimweg=false;o.x=o.heim.x+.55*Math.sqrt(o.k)*Math.sin(o.k*2.4);o.z=o.heim.z+.55*Math.sqrt(o.k)*Math.cos(o.k*2.4);o.ziel=null}
- if(laeuftGerade&&!laeuftGerade.dauert())laeuftGerade=null;
+ for(const o of tiere)if(o.heimweg&&!o.zug&&unbeobachtet(o)&&unbeobachtet(o.heim)&&abstandZu(o.heim)>30){o.heimweg=false;o.x=o.heim.x+.55*Math.sqrt(o.k)*Math.sin(o.k*2.4);o.z=o.heim.z+.55*Math.sqrt(o.k)*Math.cos(o.k*2.4);o.ziel=null}
+ loeseHaenger(dorfleute());
+ // Zieht sich ein Ereignis hin, dürfen trotzdem andere beginnen.
+ if(laeuftGerade&&(!laeuftGerade.dauert()||t>laeuftGerade.bis))laeuftGerade=null;
  if(!playing||direct||film)return;
  // Wer an jemandem vorbeirennt, dem schaut man nach.
  if(vel.length()>3.4)staune(['achseln','hueften','ausschau'],3.2);
@@ -174,12 +190,12 @@ function beginne(e){
  const ablauf=punkte&&ABLAUF[e.id](punkte);
  // Was gerade nicht geht, kommt erst nach den anderen wieder an die Reihe.
  if(!ablauf){zuletzt[e.id]=t-e.pause+30;return false}
- laeuftGerade=ablauf;zuletzt[e.id]=t;gezaehlt[e.id]=(gezaehlt[e.id]||0)+1;naechstes=t+30+regieZufall()*30;return true
+ laeuftGerade=Object.assign(ablauf,{id:e.id,bis:t+200});zuletzt[e.id]=t;gezaehlt[e.id]=(gezaehlt[e.id]||0)+1;naechstes=t+30+regieZufall()*30;return true
 }
 // Für die Browser-Tests und Bilder: beginnt dieses Ereignis sofort.
 const starteEreignis=id=>beginne(EREIGNISSE.find(e=>e.id===id));
 // fest: steckt in einem Hindernis. sichtbar: Der Spieler könnte es sehen, wenn er sich dorthin dreht.
-const regieStand=()=>({plaetze:[...arbeitsorte.values()],ereignisse:{...gezaehlt},arten:EREIGNISSE.map(e=>e.id),wagen:wagen&&{x:wagen.x,z:wagen.z,weg:wagen.weg},
+const regieStand=()=>({laeuft:laeuftGerade?.id??null,plaetze:[...arbeitsorte.values()],ereignisse:{...gezaehlt},arten:EREIGNISSE.map(e=>e.id),wagen:wagen&&{x:wagen.x,z:wagen.z,weg:wagen.weg},
  leute:bewohner.map(o=>({name:o.name,x:o.x,z:o.z,platz:o.zweck?.platz.id??null,arbeit:o.arbeit?.art??null,fleck:o.zweck?.fleck??0,dienst:!!o.dienst,geht:o.walk>.3,fest:intersects(o.x,o.z,.2),sichtbar:!unbeobachtet(o)})),
- tiere:tiere.filter(o=>o.da).map(({art,x,z,zug,k})=>({art,x,z,unterwegs:!!zug,k,fest:intersects(x,z,.12),sichtbar:!unbeobachtet({x,z})}))});
-export {baueDorfregie,belebeRegie,regieStand,starteEreignis};
+ tiere:tiere.filter(o=>o.da).map(o=>({nr:tiere.indexOf(o),...o})).map(({nr,art,x,z,zug,k})=>({nr,art,x,z,unterwegs:!!zug,k,fest:intersects(x,z,.12),sichtbar:!unbeobachtet({x,z})}))});
+export {baueDorfregie,belebeRegie,gespannImWeg,regieStand,starteEreignis};

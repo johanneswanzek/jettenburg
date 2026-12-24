@@ -571,7 +571,7 @@ const {belebteFigur,blockiert,dorfleute,gaeste,mehrLeben,belebeDorf,passantenNam
  }
  function kinderInfo(){
   return games.map(g=>({ort:g.place,spiel:g.chase?'Fangen':'Ball',runden:g.rounds,mit:g.mit,zusammen:g.zusammen,
-   ball:g.ball?.root.position.toArray(),boden:g.ball&&H(g.ball.root.position.x,g.ball.root.position.z),kinder:g.kids.map(o=>({name:o.name,x:o.x,z:o.z,winkt:o.wave>0,läuft:o.walk>.25}))}))
+   ball:g.ball?.root.position.toArray(),boden:g.ball&&H(g.ball.root.position.x,g.ball.root.position.z),kinder:g.kids.map(o=>({name:o.name,x:o.x,z:o.z,dienst:!!o.dienst,winkt:o.wave>0,läuft:o.walk>.25}))}))
  }
  function greeting(o,dt){
   o.cool-=dt;

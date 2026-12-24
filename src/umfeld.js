@@ -47,14 +47,14 @@ function durchzug({spieler,knoten,imNetz,verdeckt,zufall}){
 // Kleine Ereignisse, die am Spieler vorbeiziehen. pause: Sekunden, bis es wieder vorkommen darf. zeiten: ohne Angabe immer außer nachts.
 // weg: Es zieht auf einem Weg vorbei. ort: Es geschieht nur im Umkreis von `radius` um diesen Punkt.
 const EREIGNISSE=[
- {id:'ochsenkarren',pause:420,weg:true,zeiten:['morgen','nachmittag'],text:'Ein Ochsenkarren rumpelt durchs Dorf.'},
- {id:'gaensezug',pause:300,weg:true,text:'Eine Magd treibt ihre Gänse heim.'},
- {id:'hundkatze',pause:240,weg:true,text:'Ein Hund jagt eine Katze.'},
- {id:'wettlauf',pause:260,weg:true,text:'Kinder rennen um die Wette.'},
- {id:'bote',pause:360,weg:true,text:'Ein Bote hat es eilig.'},
- {id:'schwein',pause:380,weg:true,zeiten:['morgen','nachmittag'],text:'Ein Schwein ist ausgebüxt.'},
- {id:'plausch',pause:200,text:'Nachbarn stecken die Köpfe zusammen.'},
- {id:'kirchgang',pause:600,ort:{x:-13,z:-14},radius:90,text:'Die Leute gehen zur Kirche.'}
+ {id:'ochsenkarren',pause:420,weg:true,zeiten:['morgen','nachmittag']},
+ {id:'gaensezug',pause:300,weg:true},
+ {id:'hundkatze',pause:240,weg:true},
+ {id:'wettlauf',pause:260,weg:true},
+ {id:'bote',pause:360,weg:true},
+ {id:'schwein',pause:380,weg:true,zeiten:['morgen','nachmittag']},
+ {id:'plausch',pause:200},
+ {id:'kirchgang',pause:600,ort:{x:-13,z:-14},radius:90}
 ];
 // `zuletzt` nennt je Kennung, wann das Ereignis zuletzt begann. Es gewinnt das, dessen Pause am längsten vorbei ist, bei Gleichstand der Zufall.
 function waehleEreignis({t,zeit,spieler,zuletzt,zufall,moeglich=()=>true}){

@@ -180,7 +180,7 @@ Der Fortschritt liegt im `localStorage` des Browsers unter dem Schlüssel `jette
 
 ## Bewohner, Tagwerk und Ereignisse
 
-Fünf Rechenmodule ohne Spielzustand: `wegenetz.js` (Netz und kürzeste Wege), `tagesplan.js` (40 Bewohner, zwölf Arbeiten, 53 Arbeitsplätze, Liste der Ereignisse), `umfeld.js` (wer ungesehen wohin darf), `arbeitshaltung.js` (Bewegungen der Arbeiten), `tierform.js` (Körper der Tiere). Darauf bauen `tageslauf.js` (schickt Leute auf Wege und an Plätze), `geraete.js` (Werkzeug in der Hand, Dinge am Platz, Ochsenkarren), `tiere.js` und `dorfregie.js` (Aufbau, Ereignisse, Nachschub).
+Fünf Rechenmodule ohne Spielzustand: `wegenetz.js` (Netz und kürzeste Wege), `tagesplan.js` (40 Bewohner, zwölf Arbeiten, 53 Arbeitsplätze), `umfeld.js` (wer ungesehen wohin darf, Liste der Ereignisse), `arbeitshaltung.js` (Bewegungen der Arbeiten), `tierform.js` (Körper der Tiere). Darauf bauen `tageslauf.js` (schickt Leute auf Wege und an Plätze), `geraete.js` (Werkzeug in der Hand, Dinge am Platz, Ochsenkarren), `tiere.js` und `dorfregie.js` (Aufbau, Ereignisse, Nachschub).
 
 - **Ablauf je Bewohner:** `o.zweck` ist der Platz, `o.strecke` der Weg dorthin, `o.arbeit` die laufende Arbeit, `o.dienst` gehört einem Ereignis. `gangSchritt()` schaltet weiter, `weicheAus()` hilft bei versperrtem Weg.
 - **Nie vor aller Augen:** Wer versetzt wird oder verschwindet, muss am alten und neuen Ort `unbeobachtet()` sein. `holeHerbei()` holt so den Entferntesten in die Nähe, wenn es um den Spieler leer ist.

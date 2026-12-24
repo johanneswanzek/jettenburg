@@ -7,13 +7,16 @@ import {ARBEITEN,BEWOHNER,vorhaben} from './tagesplan.js';
 import {ARBEITSHALTUNGEN} from './arbeitshaltung.js';
 import {naechsterKnoten,sucheWeg} from './wegenetz.js';
 import {UMFELD,versetze,wenigLos} from './umfeld.js';
+import {inHauswand} from './siedlung.js';
 let leute=[],dorfnetz=null,orte=new Map(),sperre=()=>false,saatTag=2611;
 const tagZufall=()=>((saatTag=Math.imul(saatTag,1664525)+1013904223>>>0)/4294967296);
 const weitVon=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const tageszeit=()=>stimmungName==='abend'?'abend':'nachmittag';
 const JE_PLATZ=4;
-// Niemand kann den Punkt sehen, auch nicht, wenn sich der Spieler umdreht. Weiter als UMFELD.weit wird keiner gezeichnet.
-const unbeobachtet=p=>weitVon(p,player)>UMFELD.weit||verdeckt(player,p,(x,z)=>intersects(x,z,.02));
+// So lange darf ein Dienst höchstens dauern, in Sekunden.
+const DIENST=240;
+// Niemand kann den Punkt sehen, auch nicht, wenn sich der Spieler umdreht. Weiter als UMFELD.weit wird keiner gezeichnet. Nur Hauswände verdecken, über Zäune und Fässer sieht man hinweg.
+const unbeobachtet=p=>weitVon(p,player)>UMFELD.weit||verdeckt(player,p,inHauswand);
 const anPlatz=(id,ohne)=>leute.filter(o=>o!==ohne&&o.zweck?.platz.id===id);
 // Wer dazukommt, stellt sich im Bogen um den ersten. Null, wenn dort kein Fleck frei ist.
 function fleck(platz,belegt,mehr=JE_PLATZ){
@@ -34,7 +37,7 @@ function weise(o,platz,von=o,mehr,hoechstens=Infinity){
 }
 // Der nächste Gang nach Plan. Ist ein Platz voll, kommt der übernächste an die Reihe.
 function naechsterGang(o){
- o.zweck=o.arbeit=null;o.tempo=0;o.rennt=false;
+ o.zweck=o.arbeit=o.ruft=null;o.tempo=0;o.rennt=false;
  for(let n=0;n<3;n++){
   const platz=orte.get(vorhaben(BEWOHNER[o.nummer],tageszeit(),o.gang++));
   if(platz&&weitVon(platz,o)>6&&weise(o,platz))return true
@@ -73,18 +76,23 @@ function gangSchritt(o,dt){
  if(!o.strecke.length)return o.wait>0?null:(naechsterGang(o),null);
  // Unterwegs reicht es, einem Wegpunkt nahe zu kommen. Der letzte wird genau erreicht.
  if(weitVon(o,o.goal)<(o.strecke.length>1?.4:.1)){
-  o.strecke.shift();o.irrt=0;
+  o.strecke.shift();o.irrt=0;o.wich=false;
   if(o.strecke.length)o.goal=o.strecke[0];
-  else if(o.dienst){const d=o.dienst;o.dienst=null;o.tempo=0;o.rennt=false;if(!d(o))naechsterGang(o)}
+  else if(o.dienst)entlasse(o)
   else if(o.zweck)beginneArbeit(o);
   else naechsterGang(o)
  }
  return null
 }
+// Der Dienst ist vorbei. `zuSpaet`: Die Person kam nicht an.
+function entlasse(o,zuSpaet=false){const fertig=o.dienst;o.dienst=o.ruft=null;o.tempo=0;o.rennt=false;if(!fertig(o,zuSpaet))naechsterGang(o)}
+// Wer für ein Ereignis viel zu lange braucht, steckt irgendwo fest. Er kommt frei, sobald es niemand sieht.
+function loeseHaenger(alle){for(const o of alle)if(o.dienst&&t>o.dienstBis&&unbeobachtet(o))entlasse(o,true)}
 // Der Weg ist versperrt: erst seitlich vorbei, dann neu suchen.
 function weicheAus(o){
  o.irrt=(o.irrt||0)+1;
  // Fast da, und jemand steht im Weg: Dann eben hier.
+ if(o.dienst&&o.strecke.length<3&&weitVon(o,o.strecke.at(-1)||o)<1.7){o.strecke=[];entlasse(o);return}
  if(o.zweck?.fleck&&weitVon(o,o.zweck)<1.7){o.strecke=[];o.goal={x:o.x,z:o.z};beginneArbeit(o);return}
  const w=Math.atan2(o.goal.x-o.x,o.goal.z-o.z);
  if(o.irrt%5!==4)for(const [k,r] of [[-.8,1.2],[.8,1.2],[-1.4,1.1],[1.4,1.1],[-2.3,1.2],[2.3,1.2]]){
@@ -137,11 +145,11 @@ function holeHerbei(){
  }
  o.x=v.start.x;o.z=v.start.z;o.goal=o.strecke[0];o.irrt=0;o.root.rotation.y=Math.atan2(o.goal.x-o.x,o.goal.z-o.z);return true
 }
-// Schickt jemanden für ein Ereignis auf einen Weg. `ab`: Er beginnt dort, das darf nur, wer ungesehen ist. `fertig(o)` liefert wahr, wenn danach nicht der Tagesplan weitergeht.
+// Schickt jemanden für ein Ereignis auf einen Weg. `ab`: Er beginnt dort, das darf nur, wer ungesehen ist. `fertig(o,zuSpaet)` liefert wahr, wenn danach nicht der Tagesplan weitergeht.
 function schicke(o,punkte,{tempo=0,rennt=false,ab=false,fertig=()=>false}={}){
  o.arbeit=o.zweck=null;o.partner=null;o.wait=0;o.irrt=0;
  if(ab){o.x=punkte[0].x;o.z=punkte[0].z;o.root.rotation.y=Math.atan2(punkte[1].x-o.x,punkte[1].z-o.z)}
- o.strecke=punkte.slice(ab?1:0);o.goal=o.strecke[0];o.tempo=tempo;o.rennt=rennt;o.dienst=fertig
+ o.strecke=punkte.slice(ab?1:0);o.goal=o.strecke[0];o.tempo=tempo;o.rennt=rennt;o.dienst=fertig;o.dienstBis=t+DIENST
 }
 // Leute, die Zeit haben, die nächsten zuerst.
 const freieLeute=(ort,weit)=>leute.filter(o=>hatZeit(o)&&weitVon(o,ort)<weit).sort((a,b)=>weitVon(a,ort)-weitVon(b,ort));
@@ -151,9 +159,9 @@ function staune(arten,weit,dauer=3.4){
  let n=0;
  for(const o of freieLeute(player,weit).filter(q=>!werkelt(q))){
   if(n>=4)break;
-  if(t<(o.staunteBis||0)+20||verdeckt(player,o,(x,z)=>intersects(x,z,.04)))continue;
+  if(t<(o.staunteBis||0)+20||verdeckt(player,o,inHauswand))continue;
   o.staunt={bis:t+dauer+.5*n,art:arten[(o.nummer+n)%arten.length]};o.staunteBis=o.staunt.bis;n++
  }
  return n
 }
-export {beginneTag,freieLeute,gangSchritt,gehtVorbei,gesellt,holeHerbei,schicke,staune,unbeobachtet,weicheAus,weise,werkelt};
+export {beginneTag,freieLeute,gangSchritt,gehtVorbei,gesellt,holeHerbei,loeseHaenger,schicke,staune,unbeobachtet,weicheAus,weise,werkelt};

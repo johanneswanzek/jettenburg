@@ -69,23 +69,60 @@ test('Ochsenkarren, Kirchgang und Schwätzchen bringen Leute zusammen', async ()
   assert.ok(r.kirchgang >= 3 && r.plausch >= 2, JSON.stringify(r));
 });
 
+test('Jedes der acht Ereignisse beginnt auf Zuruf und gibt den Platz wieder frei', async () => {
+  const r = await spiel.page.evaluate(() => {
+    const offen = [];
+    for (const id of jettenburg.regie().arten) {
+      const vorher = jettenburg.regie().ereignisse[id] || 0;
+      let ok = false;
+      for (const [x, z] of [[-16, 50], [-20, -5], [30, 60]]) {
+        jettenburg.versetze({ x, z, yaw: 0, pitch: 0 });
+        for (let n = 0; n < 60 && !ok; n++) { jettenburg.rechne(1); ok = jettenburg.ereignis(id); }
+        if (ok) break;
+      }
+      let dauer = 0;
+      while (ok && jettenburg.regie().laeuft === id && dauer < 260) { jettenburg.rechne(1); dauer++; }
+      if (!ok || dauer >= 260 || jettenburg.regie().ereignisse[id] <= vorher) offen.push([id, ok, dauer]);
+    }
+    return offen;
+  });
+  assert.deepEqual(r, []);
+});
+
+test('Nach jedem Wettlauf sind beide Kinder wieder daheim und spielen weiter', async () => {
+  const dauern = await spiel.page.evaluate(() => {
+    const dauern = [], fangen = () => jettenburg.kinder().find(o => o.spiel === 'Fangen'), laeufer = () => fangen().kinder;
+    jettenburg.versetze({ x: -16, z: 50, yaw: 0, pitch: 0 });
+    for (let n = 0; n < 5; n++) {
+      let ok = false, dauer = 0;
+      for (let k = 0; k < 300 && !ok; k++) { jettenburg.rechne(1); ok = !laeufer().some(o => o.dienst) && jettenburg.ereignis('wettlauf'); }
+      while (ok && dauer < 300 && laeufer().some(o => o.dienst)) { jettenburg.rechne(1); dauer++; }
+      const vorher = fangen().runden;
+      jettenburg.rechne(40);
+      dauern.push(ok && dauer < 300 && fangen().runden > vorher ? 'gut' : [ok, dauer]);
+    }
+    return dauern;
+  });
+  assert.deepEqual(dauern, Array(5).fill('gut'));
+});
+
 test('Ereignisse mit Tieren ziehen vorbei, und kein Tier taucht vor den Augen des Spielers auf', async () => {
-  const { ereignisse, spruenge } = await spiel.page.evaluate(() => {
-    const spruenge = [];
+  const { neue, spruenge } = await spiel.page.evaluate(() => {
+    const spruenge = [], tierzuege = () => ['gaensezug', 'schwein', 'hundkatze'].reduce((s, id) => s + (jettenburg.regie().ereignisse[id] || 0), 0), zuvor = tierzuege();
     let vorher = jettenburg.regie().tiere;
     for (let k = 0; k < 1500; k++) {
       jettenburg.rechne(.2);
       const { tiere } = jettenburg.regie();
-      tiere.forEach((o, i) => {
-        const v = vorher[i];
-        if (Math.hypot(o.x - v.x, o.z - v.z) < 2) return;
+      tiere.forEach(o => {
+        const v = vorher.find(q => q.nr === o.nr);
+        if (!v || Math.hypot(o.x - v.x, o.z - v.z) < 2) return;
         // Ein Sprung ist erlaubt, wenn der Spieler weder den alten noch den neuen Ort sieht.
         if (v.sichtbar || o.sichtbar) spruenge.push([o.art, k]);
       });
       vorher = tiere;
     }
-    return { ereignisse: jettenburg.regie().ereignisse, spruenge };
+    return { neue: tierzuege() - zuvor, spruenge };
   });
   assert.deepEqual(spruenge, []);
-  assert.ok(Object.keys(ereignisse).length >= 2, JSON.stringify(ereignisse));
+  assert.ok(neue >= 1, neue + ' Züge mit Tieren');
 });
