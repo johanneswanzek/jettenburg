@@ -203,7 +203,7 @@ const {belebteFigur,blockiert,dorfleute,gaeste,mehrLeben,belebeDorf,passantenNam
  function init(){
   for(let i=0;i<names.length;i++){
    // Wo jeder den Tag beginnt, bestimmt beginneTag() in tageslauf.js, sobald das Wegenetz steht.
-   const o={x:1e4,z:1e4,goal:{x:0,z:0},strecke:[],r:.4,partner:null,talk:0,cool:rand()*8,hand:i%2,name:names[i],ruf:4+i%6,root:joint(),limbs:[],parts:[],speed:.95+rand()*.32,step:rand()*tau,wait:0,walk:0};
+   const o={x:1e4,z:1e4,goal:{x:0,z:0},strecke:[],r:.4,partner:null,talk:0,cool:rand()*8,hand:i%2,name:names[i],root:joint(),limbs:[],parts:[],speed:.95+rand()*.32,step:rand()*tau,wait:0,walk:0};
    o.root.scale.setScalar(.91+.14*rand());person(o,i);folk.push(o)
   }
   playground('Dorfbrunnen',-39,-16.5,false);
