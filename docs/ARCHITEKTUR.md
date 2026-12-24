@@ -66,7 +66,7 @@ Die [Werkstatt](../werkstatt/README.md) beschreibt für jede Datei den Erzeuger.
 
 ## Ablauf eines Bildes
 
-`loop()` in `spiel.js`: Zeit fortschreiben → Bewohner (`duty`) und Passanten (`belebeDorf`) → Bewegung der Spielfigur (`move`, `walkStep`) → Dialoge (`dialogue`) → Kamera im Gespräch (`shoot`) → Anzeige (`hud`, `miniKarte`) → Lautstärken (`volume`) → Bild (`paint`) → Messanzeige (`zeigeMessung`).
+`loop()` in `spiel.js`: Zeit fortschreiben → Bewohner (`duty`) und Passanten (`belebeDorf`) → Bewegung der Spielfigur (`move`, `walkStep`) → Dialoge (`dialogue`) → Kamera im Gespräch (`shoot`) → Anzeige (`hud`) → getragener Laib (`trageLaib`, braucht die fertige Kamera und Anzeige, senkt sich während einer Handlung) → Minikarte (`miniKarte`) → Lautstärken (`volume`) → Bild (`paint`) → Messanzeige (`zeigeMessung`).
 
 ## Aufträge heute
 

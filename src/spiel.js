@@ -17,7 +17,7 @@ import {STUFEN,folgeErreicht,gespraechsSchritt} from './auftragsdaten.js';
 import {chapter,errands,finale,interactSite,miniKarte,questGoal,questNotice,questObjects,questPeople,zeigeStation} from './auftrag.js';
 import {begruenen} from './gruen.js';
 import {wegweiser} from './wegweiser.js';
-import {bereiteWege,wartezeit} from './tagwerk.js';
+import {bereiteWege,trageLaib,wartezeit} from './tagwerk.js';
 import {zeigeLaib} from './brotstand.js';
 import {displayStage,endFilm,film,flatFov,fulfill,journal,laufWeite,questAt,setzeRegie,shoot,startFilm,still,walkStep} from './regie.js';
 import {STAND_SCHLUESSEL,leseStand,packeStand} from './spielstand.js';
@@ -26,7 +26,7 @@ import {brichRedeAb,gansAngebot,gegenueber,haendlerstand,pruefeSperren,redeVor,r
 import {NEBEN} from './reihen.js';
 import {aufgabeVon,laufende,liesLauf} from './reihenlauf.js';
 import {stelleDinge} from './dinge.js';
-import {bewegeHaende,fundAnbieten,fundstellen,haende,ladeAusruestung} from './ausruestung.js';
+import {bewegeHaende,fundAnbieten,fundstellen,ladeAusruestung,ruheHaende} from './ausruestung.js';
 import {oeffneTasche,setzeTasche,tasche,tempo} from './inventar.js';
 import {baueHandlungen,bewegeHandlung,brichHandlungAb,handle,handlungLaeuft,klopfAngebot,waermeHandlungenVor,wurfAngebot} from './handlung.js';
 import {blicktempo,druecke,gamepad,gehwunsch,greifeSteuerkreis,imGehfeld,joy,joystick,kameraRuhig,liesGamepad,loseSteuerkreis,pruefeVorgemerkt,vergissDruck,vibriere} from './eingabe.js';
@@ -516,7 +516,7 @@ function play(){
 function clearInput(){vel.set(0,0);loseSteuerkreis();gamepad.gehen={x:0,y:0};vergissDruck();for(let k in keys)keys[k]=false}
 // klang: Ein kurzer Klang darf noch ausklingen, bevor der Ton anhält.
 function pause({klang}={}){
- if(!playing)return;photograph(false);playing=false;clearInput();brichHandlungAb();if(haende){haende.gesenkt=+!!sitz;bewegeHaende(0)}suppressLock=true;
+ if(!playing)return;photograph(false);playing=false;clearInput();brichHandlungAb();ruheHaende();suppressLock=true;
  if(document.pointerLockElement)document.exitPointerLock();
  for(let tr of Object.values(tracks))tr.pause();
  // Spricht gerade jemand, hält der Ton sofort an, sonst liefe die Zeile weiter.
@@ -597,7 +597,7 @@ function release(e){
 }
 for(let evt of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(evt,release);
 // In der Pause ruht die Schleife. Ohne ein eigenes Bild bliebe die Zeichenfläche nach dem Drehen des Handys schwarz.
-window.addEventListener('resize',()=>{resize();if(!started)home();else if(!playing)paint()});
+window.addEventListener('resize',()=>{resize();if(!started)home();else if(!playing){trageLaib(0);paint()}});
 function loop(now){
  const raw=last?(now-last)*.001:.016,dt=Math.min(.072,raw);last=now;
  liesGamepad(dt);
@@ -607,7 +607,7 @@ function loop(now){
   if(gegenueber()>=0&&gegenueber()<6)wartezeit[gegenueber()>>1]+=dt;
   articulation(dt);for(let o of villagers)duty(o,started?t:sceneTime,dt);belebeDorf(sceneTime,dt);belebeRegie(dt);
   for(let fn of animated)fn(sceneTime);
-  if(playing){move(dt);blendet(dt);dialogue();shoot();bewegeHaende(dt);bewegeHandlung(dt);hud();pruefeVorgemerkt();miniKarte();volume();if(t>=merkenAb)sichern()}
+  if(playing){move(dt);blendet(dt);dialogue();shoot();bewegeHaende(dt);bewegeHandlung(dt);hud();trageLaib(dt);pruefeVorgemerkt();miniKarte();volume();if(t>=merkenAb)sichern()}
   else if(!started){waermeHandlungenVor();cam.rotation.y+=sin(sceneTime*.43)*dt*.004}
   paint();zeigeMessung(raw,{renderer,factor,knapp,small})
  }
