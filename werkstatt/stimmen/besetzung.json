@@ -7,5 +7,7 @@
   "Lene Weber": {"stimme": "Lotte", "voice_id": "Hd5gIq4mVkoFXV4qmsRZ", "alter": "um 25", "sprechweise": "hell und schnell, fällt sich selbst ins Wort", "regie": ["lebhaft", "neugierig"]},
   "Apollonia Renz": {"stimme": "Klara", "voice_id": "vPFocGjG5CEBbSByU2UY", "alter": "um 50", "sprechweise": "rau und schlagfertig, gewohnt, eine volle Stube zu übertönen", "regie": ["resolut", "wachsam"]},
   "Veltin Kremer": {"stimme": "Rupert", "voice_id": "ePq0nhpHQHo8zKNrjiFX", "alter": "um 45", "sprechweise": "glatt und werbend, unter Druck gereizt", "regie": ["schmeichelnd", "ausweichend"]},
-  "Jodok Haug": {"stimme": "Waldfried", "voice_id": "qUshSPhEV0CeAvEdLFJq", "alter": "um 65", "sprechweise": "getragen und leise", "regie": ["mild", "gewissenhaft"]}
+  "Jodok Haug": {"stimme": "Waldfried", "voice_id": "qUshSPhEV0CeAvEdLFJq", "alter": "um 65", "sprechweise": "getragen und leise", "regie": ["mild", "gewissenhaft"]},
+  "Utz Schäfer": {"stimme": "Willy Lübke", "voice_id": "U2swAVvmpE98PJAkPUMP", "alter": "um 55", "sprechweise": "rau und langsam, viel allein mit den Tieren", "regie": ["wortkarg", "gutmütig"]},
+  "Caspar Rilling": {"stimme": "Erich Steiner", "voice_id": "FZI9WIiKSX4Tc340NLfq", "alter": "um 55", "sprechweise": "bestimmt und gemessen, gewohnt, dass man zuhört", "regie": ["würdevoll", "müde"]}
 }

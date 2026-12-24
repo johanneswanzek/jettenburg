@@ -114,6 +114,7 @@ const KLANGQUELLEN=[
  {klang:'Specht',ueberall:40,laut:.5,pause:[28,80],zeiten:HELL,feld:55},
  {klang:'Kuhglocke',ueberall:50,laut:.45,pause:[9,30],zeiten:['morgen','nachmittag','abend'],feld:60},
  {klang:'Schaf',ueberall:55,laut:.4,pause:[22,70],zeiten:['morgen','nachmittag','abend'],feld:60},
+ {klang:'Schaf',x:-88,z:75,ab:0,weit:48,pause:[6,18],zeiten:['morgen','nachmittag','abend']}, // Utz' Herde
  {klang:'Eule',ueberall:45,laut:.6,pause:[25,70],zeiten:['nacht']},
  {klang:'Frosch',ueberall:8,laut:.7,pause:[3,9],zeiten:DUNKEL,bach:14}
 ];

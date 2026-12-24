@@ -63,6 +63,7 @@ Für das Spiel bearbeitete Modelle
 island_tree_01 (Blattpositionen der Kronen), tree_small_02 (Stamm, einzelne Blätter in laub_zweige.webp), shrub_02, grass_medium_01, wooden_barrels_01, wooden_lantern_01, wooden_bucket_01, wicker_basket_01, wooden_ladder, wooden_crate_01, jug_01, ceramic_pot.
 Pflanzen in data/pflanzen.js, vereinfacht mit werkstatt/modelle/pflanzen.py: weed_plant_02, nettle_plant, dandelion_01, periwinkle_plant, flower_ursinia, shrub_sorrel_01, fern_02.
 Blätter und Blüten der Fensterkästen (kastenblumen.webp), ausgeschnitten und umgefärbt mit werkstatt/modelle/kastenblumen.py aus periwinkle_plant und flower_ursinia (Poly Haven, CC0).
+Gemeinsame Karten der Dorfdinge (dinge_farbe.webp, dinge_normal.webp, dinge_orm.webp), zusammengesetzt mit werkstatt/blender/dinge/atlas.py aus rough_wood, white_oak_veneer, tree_bark_03, thatch_roof_angled, hessian_230, rough_linen, brown_leather, rust_coarse_01, clay_plaster und brown_mud_03 (Poly Haven, CC0). Die übrigen Felder der Karten und alle Formen in assets/modelle/dinge.bin sind für Jettenburg geschrieben.
 Jedes Asset ist über https://polyhaven.com/a/ und den jeweiligen Namen zu finden.
 
 MakeHuman Community, CC0. Aus dem Grundmodell hm08 und den Formparametern (targets) sind die Köpfe aller Bewohner und die Handgeometrie abgeleitet. Hautkarten (kopf_<name>_farbe, _normal, _orm), Hautschnitt, Augen, Haare, Bärte und Lippenbewegung sind für Jettenburg geschriebene Programme in werkstatt/figuren, src/haare.js und src/mimik.js, ohne fremde Bilder. Gesten, Fingerbewegungen und Handwerksgegenstände wurden für das Spiel gestaltet.
@@ -131,3 +132,9 @@ Questreihe „Die stumme Glocke“ (src/reihen.js, assets/audio/r-riemen-*, r-be
 Eigene Texte. 46 Zeilen mit ElevenLabs v4 (Starter-Tarif) erzeugt, bearbeitet wie bei „Das leichte Pfund“. Neue Stimmen: Veit Marek (wie bisher), Pfarrer Jodok Haug Waldfried.
 Geschichtlicher Hintergrund: Filial von Mähringen, Kapelle St. Ulrich, Burg auf dem Hügelchen, https://de.wikisource.org/wiki/Beschreibung_des_Oberamts_T%C3%BCbingen/Kapitel_B_13
 Balken, Kräuterstrauß und Lichter: eigene Geometrie mit vorhandenen Texturen.
+
+Questreihe „Fremde Herde“ (src/reihen.js, assets/audio/r-lamm-*, r-klauen-*, r-stein-* und zugehörige r-plausch-*)
+Eigene Texte. 44 Zeilen mit ElevenLabs v4 (Starter-Tarif) erzeugt, bearbeitet wie bei „Das leichte Pfund“. Neue Stimmen: Utz Schäfer Willy Lübke, Caspar Rilling Erich Steiner.
+Geschichtlicher Hintergrund: Weide an einen fremden Schäfer verpachtet, https://de.wikisource.org/wiki/Beschreibung_des_Oberamts_T%C3%BCbingen/Kapitel_B_13
+Zeugen unter Grenzsteinen: https://www.bodenseekreis.de/fileadmin/06_bildung_kultur/kultur/kreisarchiv/kleindenkmale/fl_grenzsteine_bawue.pdf
+Schafe, Lamm, Kräuter, Eichenstamm und Grenzstein: eigene Geometrie mit vorhandenen Texturen.
