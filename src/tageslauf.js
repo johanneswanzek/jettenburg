@@ -5,7 +5,7 @@ import {verdeckt} from './kollision.js';
 import {player,t} from './spiel.js';
 import {ARBEITEN,BEWOHNER,vorhaben} from './tagesplan.js';
 import {ARBEITSHALTUNGEN} from './arbeitshaltung.js';
-import {naechsterKnoten,sucheWeg} from './wegenetz.js';
+import {naechsterKnoten,sucheWeg,tasteZumNetz} from './wegenetz.js';
 import {UMFELD,versetze,wenigLos} from './umfeld.js';
 import {inHauswand} from './siedlung.js';
 let leute=[],dorfnetz=null,orte=new Map(),sperre=()=>false,saatTag=2611;
@@ -17,8 +17,12 @@ const JE_PLATZ=4;
 const DIENST=240;
 // Niemand kann den Punkt sehen, auch nicht, wenn sich der Spieler umdreht. Weiter als UMFELD.weit wird keiner gezeichnet. Nur Hauswände verdecken, über Zäune und Fässer sieht man hinweg.
 const unbeobachtet=p=>weitVon(p,player)>UMFELD.weit||verdeckt(player,p,inHauswand);
-// Wer eine Ecke geschnitten hat, steht für das Wegenetz zu nah am Hindernis. Dann zählt ein schmalerer Abstand.
-const wegZu=(von,nach)=>sucheWeg(dorfnetz,von,nach)||sucheWeg({...dorfnetz,begehbar:(x,z)=>!intersects(x,z,.3)},von,nach);
+// Wer beim Ausweichen in eine Ecke geriet, von der kein Knoten geradeaus zu erreichen ist, tastet sich erst hinaus.
+function wegZu(von,nach){
+ if(naechsterKnoten(dorfnetz,von.x,von.z)>=0)return sucheWeg(dorfnetz,von,nach);
+ const hinaus=tasteZumNetz(dorfnetz,von.x,von.z,(x,z)=>!intersects(x,z,.31)),weiter=hinaus?.length&&sucheWeg(dorfnetz,hinaus.at(-1),nach);
+ return weiter?[{x:von.x,z:von.z},...hinaus,...weiter.slice(1)]:null
+}
 const anPlatz=(id,ohne)=>leute.filter(o=>o!==ohne&&o.zweck?.platz.id===id);
 // Wer dazukommt, stellt sich im Bogen um den ersten. Null, wenn dort kein Fleck frei ist.
 function fleck(platz,belegt,mehr=JE_PLATZ){
@@ -37,11 +41,6 @@ function weise(o,platz,von=o,mehr,hoechstens=Infinity){
  const weg=wegZu(von,ziel);if(!weg||hoechstens<Infinity&&weg.reduce((s,p,i)=>i?s+weitVon(p,weg[i-1]):0,0)>hoechstens)return false;
  o.zweck={platz,...ziel};o.strecke=weg.slice(1);o.goal=o.strecke[0];o.irrt=0;return true
 }
-// Kein Weg von hier: denselben Weg zurück, den man kam.
-function kehrtUm(o){
- const p=o.zurueck;if(!p||weitVon(o,p)<.3)return false;
- o.zurueck=null;o.strecke=[{...p}];o.goal=o.strecke[0];o.draengt=t+6;o.irrt=0;return true
-}
 // Der nächste Gang nach Plan. Ist ein Platz voll, kommt der übernächste an die Reihe.
 function naechsterGang(o){
  o.zweck=o.arbeit=o.ruft=null;o.tempo=0;o.rennt=false;
@@ -49,7 +48,11 @@ function naechsterGang(o){
   const platz=orte.get(vorhaben(BEWOHNER[o.nummer],tageszeit(),o.gang++));
   if(platz&&weitVon(platz,o)>6&&weise(o,platz))return true
  }
- if(kehrtUm(o))return true;
+ // Der Plan gibt nichts her, abends nennt er oft nur einen Platz: Dann schaut man bei jemand anderem vorbei. Zur Not geht es am eigenen weiter.
+ for(let n=0;n<4;n++){
+  const wen=n<3?BEWOHNER[Math.floor(tagZufall()*BEWOHNER.length)]:BEWOHNER[o.nummer],platz=orte.get(vorhaben(wen,tageszeit(),n));
+  if(platz&&(n===3||weitVon(platz,o)>6)&&weise(o,platz))return true
+ }
  o.strecke=[];o.goal={x:o.x,z:o.z};o.wait=4+4*tagZufall();return false
 }
 function beginneArbeit(o){
@@ -84,8 +87,6 @@ function gangSchritt(o,dt){
  if(!o.strecke.length)return o.wait>0?null:(naechsterGang(o),null);
  // Unterwegs reicht es, einem Wegpunkt nahe zu kommen. Der letzte wird genau erreicht.
  if(weitVon(o,o.goal)<(o.strecke.length>1?.4:.1)){
-  // Von hier kommt man weg, falls es am Ziel eng wird.
-  if(o.strecke.length>1)o.zurueck=o.goal;
   o.strecke.shift();o.irrt=0;o.wich=false;
   if(o.strecke.length)o.goal=o.strecke[0];
   else if(o.dienst)entlasse(o)
@@ -116,7 +117,6 @@ function weicheAus(o){
  if(o.irrt>5){
   const ziel=o.strecke.at(-1),weg=ziel&&wegZu(o,ziel);o.irrt=0;
   if(weg){o.strecke=weg.slice(1);o.goal=o.strecke[0]}
-  else if(!o.dienst&&kehrtUm(o))o.zweck=null;
   else if(unbeobachtet(o)&&naechsterKnoten(dorfnetz,o.x,o.z)<0){const k=dorfnetz.knoten.findIndex((q,i)=>dorfnetz.imNetz(i)&&unbeobachtet(q)&&weitVon(q,o)<30&&!sperre(q.x,q.z,o.r,o));if(k>=0){o.x=dorfnetz.knoten[k].x;o.z=dorfnetz.knoten[k].z}naechsterGang(o)}
  }
 }

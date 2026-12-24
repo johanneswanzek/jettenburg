@@ -51,21 +51,23 @@ test('die 40 Bewohner gehen ihrem Tagwerk nach, ohne festzustecken oder vor alle
   assert.ok(weg > 40, 'mittlere Reichweite ' + weg + ' m');
 });
 
-test('Auch am Friedrichsplatz, wo Hindernisse eng am Weg stehen, bleibt niemand hängen', async () => {
-  const haenger = await spiel.page.evaluate(() => {
-    const still = new Map(), haenger = new Set();
-    jettenburg.versetze({ x: -24, z: 50, yaw: 0, pitch: 0 });
-    for (let k = 0; k < 2400; k++) {
-      jettenburg.rechne(.5);
-      for (const o of jettenburg.regie().leute) {
-        const v = still.get(o.name), ruht = v && !o.arbeit && !o.redet && !o.dienst && Math.hypot(o.x - v.x, o.z - v.z) < .02;
-        still.set(o.name, { x: o.x, z: o.z, n: ruht ? v.n + .5 : 0 });
-        if (still.get(o.name).n > 40) haenger.add(o.name + ' ' + o.x.toFixed(1) + '/' + o.z.toFixed(1));
-      }
+// Wer steht länger als 40 s herum, ohne zu arbeiten oder zu reden, während der Spieler `sekunden` an diesem Ort ist?
+const steher = (x, z, sekunden) => spiel.page.evaluate(([x, z, sekunden]) => {
+  const still = new Map(), haenger = new Set();
+  jettenburg.versetze({ x, z, yaw: 0, pitch: 0 });
+  for (let k = 0; k < sekunden * 2; k++) {
+    jettenburg.rechne(.5);
+    for (const o of jettenburg.regie().leute) {
+      const v = still.get(o.name), ruht = v && !o.arbeit && !o.redet && !o.dienst && Math.hypot(o.x - v.x, o.z - v.z) < .02;
+      still.set(o.name, { x: o.x, z: o.z, n: ruht ? v.n + .5 : 0 });
+      if (still.get(o.name).n > 40) haenger.add(o.name + ' ' + o.x.toFixed(1) + '/' + o.z.toFixed(1));
     }
-    return [...haenger];
-  });
-  assert.deepEqual(haenger, []);
+  }
+  return [...haenger];
+}, [x, z, sekunden]);
+
+test('Auch am Friedrichsplatz und am Holzplatz, wo Hindernisse eng am Weg stehen, bleibt niemand hängen', async () => {
+  assert.deepEqual([...await steher(-24, 50, 1200), ...await steher(-79.7, -5, 600)], []);
 });
 
 test('Ochsenkarren, Kirchgang und Schwätzchen bringen Leute zusammen', async () => {
@@ -175,4 +177,13 @@ test('Ereignisse mit Tieren ziehen vorbei, und kein Tier taucht vor den Augen de
   });
   assert.deepEqual(spruenge, []);
   assert.ok(neue >= 1, neue + ' Züge mit Tieren');
+});
+
+test('Auch am Abend bleibt das Dorf in Bewegung', async () => {
+  await spiel.page.evaluate(() => jettenburg.setzeLicht('abend'));
+  try {
+    assert.deepEqual(await steher(150, 54, 900), []);
+    const taetig = await spiel.page.evaluate(() => jettenburg.regie().leute.filter(o => o.arbeit || o.geht || o.redet).length);
+    assert.ok(taetig >= 30, taetig + ' von 40 gehen, reden oder arbeiten nach einer Viertelstunde');
+  } finally { await spiel.page.evaluate(() => jettenburg.setzeLicht('nachmittag')); }
 });

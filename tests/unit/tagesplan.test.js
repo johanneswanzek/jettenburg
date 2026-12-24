@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { baueHausTest } = require('../../src/kollision.js');
-const { baueWegenetz, naechsterKnoten, sucheWeg } = require('../../src/wegenetz.js');
+const { baueWegenetz, naechsterKnoten, sucheWeg, tasteZumNetz } = require('../../src/wegenetz.js');
 const { ARBEITEN, BEWOHNER, ARBEITSPLAETZE, stellePlaetze, vorhaben } = require('../../src/tagesplan.js');
 const { EREIGNISSE, UMFELD, durchzug, versetze, waehleEreignis, wenigLos } = require('../../src/umfeld.js');
 
@@ -68,6 +68,16 @@ test('Wer zum Spieler geholt wird, startet nie in seiner Sicht', () => {
     assert.ok(abstand(v.ziel, k) < 26);
   }
   assert.ok(geholt > 25, geholt + ' Stellen');
+});
+
+test('Wer in einer Ecke steht, tastet sich hinaus, wer eingesperrt ist, nicht', () => {
+  // Ein Weg entlang z = 0, davor eine Mauer mit offenem Ende bei x = 3.
+  const mauer = (x, z) => Math.abs(z - 2) < .3 && x < 3 && x > -20, offen = (x, z) => !mauer(x, z);
+  const klein = baueWegenetz([['Weg', 4, [[-10, 0], [10, 0]]]], offen);
+  assert.equal(naechsterKnoten(klein, -8, 3, 3.2), -1);
+  const weg = tasteZumNetz(klein, -1, 2.8, offen);
+  assert.ok(weg.every(p => offen(p.x, p.z)) && naechsterKnoten(klein, weg.at(-1).x, weg.at(-1).z) >= 0);
+  assert.equal(tasteZumNetz(klein, 40, 40, (x, z) => Math.hypot(x - 40, z - 40) < 1), null);
 });
 
 test('Wo genug los ist, wird niemand geholt', () => {

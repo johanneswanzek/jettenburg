@@ -59,6 +59,23 @@ function naechsterKnoten(netz,x,z,weit=16){
  for(const [,i] of nah)if(streckeOffen({x,z},netz.knoten[i],netz.begehbar))return i;
  return -1
 }
+// Wer von keiner Stelle geradeaus zu einem Knoten kommt, tastet sich um die Hindernisse herum: Punkte bis zum ersten Knoten in Reichweite, null, wenn man ringsum eingesperrt ist.
+function tasteZumNetz(netz,x,z,begehbar,weit=14,feld=.4){
+ const woher=new Map([['0,0',null]]),offen=[[0,0]];
+ for(let n=0;n<offen.length;n++){
+  const [i,j]=offen[n],p={x:x+i*feld,z:z+j*feld};
+  if(n%4===0&&naechsterKnoten(netz,p.x,p.z,6)>=0){
+   const weg=[];for(let k=i+','+j;k;k=woher.get(k)){const [a,b]=k.split(',');weg.unshift({x:x+a*feld,z:z+b*feld})}
+   return weg.slice(1)
+  }
+  for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){
+   const u=i+a,v=j+b,k=u+','+v;
+   if(woher.has(k)||Math.hypot(u,v)*feld>weit||!begehbar(x+u*feld,z+v*feld))continue;
+   woher.set(k,i+','+j);offen.push([u,v])
+  }
+ }
+ return null
+}
 // Kürzester Weg als Liste von Punkten samt beiden Enden, null ohne Verbindung. Dijkstra mit Halde und Luftlinie als Schätzung.
 function sucheWeg(netz,von,nach){
  const a=naechsterKnoten(netz,von.x,von.z),b=naechsterKnoten(netz,nach.x,nach.z),{knoten}=netz;
@@ -82,4 +99,4 @@ function sucheWeg(netz,von,nach){
  weg.unshift({x:von.x,z:von.z});
  return weg
 }
-export {baueWegenetz,naechsterKnoten,sucheWeg};
+export {baueWegenetz,naechsterKnoten,sucheWeg,tasteZumNetz};
