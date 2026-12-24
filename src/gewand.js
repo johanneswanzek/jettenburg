@@ -45,7 +45,7 @@ function trachtFuer(o,id,man,extra){
 }
 const KOPF=17,HAUPT=24,OBERARM=[13,21],KRAGEN=.165;
 // Ein Teil besteht aus Punkten, Normalen, Knochen, Gewichten, Verdeckung, Nähe zum Saum (255 am Rand, 0 ab fünf Zentimetern) und Dreiecken.
-const NETZARTEN=[Int16Array,Int8Array,Uint8Array,Uint8Array,Uint8Array,Uint8Array,Uint16Array],FEIN=0,FERN=1,WEIT=2;
+const NETZARTEN=[Int16Array,Int8Array,Uint8Array,Uint8Array,Uint8Array,Uint8Array,Uint16Array],FEIN=0,FERN=1,GROB=2;
 const teilnetze=new Map(),trachtnetze=new Map();
 function teilnetz(art,teil,stufe){
  const wort=art+teil+stufe;
@@ -147,7 +147,7 @@ function vergroebert(nah,raster=RASTER){
 function trachtnetz(art,teile,stufe,faust=false){
  const wort=art+teile+stufe+faust;
  if(trachtnetze.has(wort))return trachtnetze.get(wort);
- if(stufe===WEIT){const g=vergroebert(trachtnetz(art,teile.filter(t=>!KLEINKRAM.includes(t)),FERN,faust));trachtnetze.set(wort,g);return g}
+ if(stufe===GROB){const g=vergroebert(trachtnetz(art,teile.filter(t=>!KLEINKRAM.includes(t)),FERN,faust));trachtnetze.set(wort,g);return g}
  const netze=teile.map(t=>teilnetz(art,faust&&t==='haende'?'griff':t,stufe)),zahl=netze.reduce((s,k)=>s+k.ao.length,0),g=new T.BufferGeometry();
  const pos=new Float32Array(zahl*3),nor=new Int8Array(zahl*3),gelenk=new Uint8Array(zahl*4),last=new Uint8Array(zahl*4),stoff=new Uint8Array(zahl*4),idx=[];
  let von=0;
@@ -366,4 +366,4 @@ ${SPUREN.map(([grenze,teil],i)=>(i?'else ':'if(spur>.5)')+'if('+grenze+'){'+teil
  };
  return m
 }
-export {FACH,FERN,FEIN,WEIT,HAENGT,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff,vergroebert};
+export {FACH,FERN,FEIN,GROB,HAENGT,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff,vergroebert};
