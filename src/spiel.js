@@ -483,7 +483,7 @@ function play(){
  unlock();suppressLock=false;ladeAusruestung();
  if(!mobile&&renderer.domElement.requestPointerLock&&!document.pointerLockElement){
   lockRequested=true;
-  try{const req=renderer.domElement.requestPointerLock();req?.catch(()=>{lockRequested=false})}catch{lockRequested=false}
+  try{const req=renderer.domElement.requestPointerLock(),fertig=()=>{lockRequested=false};req?.then(fertig,fertig)}catch{lockRequested=false}
  }
  move(0);hud()
 }
@@ -526,6 +526,8 @@ for(let id of ['music','voice','ambient'])$(id).oninput=volume;
 // Die neue Auflösung leert die Zeichenfläche. In der Pause malt sonst niemand mehr.
 $('quality').onchange=()=>{resize();maleStandbild()};$('stueck').onchange=volume;
 $('licht').onchange=()=>{
+ // Wer mitten im Übergang zum Abend selbst wählt, beendet ihn.
+ blende=null;$('abenddunkel').style.opacity=0;
  lichtAusAdresse=null;stelleLicht();
  maleStandbild()
 };
