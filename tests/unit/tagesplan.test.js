@@ -104,3 +104,8 @@ test('Ein Durchzug beginnt und endet außer Sicht und kommt nah am Spieler vorbe
   }
   assert.ok(zahl > 8, zahl + ' Stellen');
 });
+
+test('Jeder Arbeitsklang steht im Klangplan', () => {
+  const { KLAENGE } = require('../../src/klangplan.js');
+  assert.deepEqual(Object.values(ARBEITEN).filter(a => a.klang && !KLAENGE[a.klang]), []);
+});

@@ -1,22 +1,25 @@
 'use strict';
 // Lässt das Dorf ohne Zutun des Spielers leben: stellt die Tiere auf, kennt die Wege und schickt kleine Ereignisse am Spieler vorbei. Wichtige Namen: baueDorfregie, belebeRegie, regieStand.
-import {intersects,roads} from './welt.js';
+import {intersects,onRoad,roads} from './welt.js';
 import {verdeckt} from './kollision.js';
-import {baueWegenetz,sucheWeg} from './wegenetz.js';
+import {baueWegenetz,naechsterKnoten,sucheWeg} from './wegenetz.js';
+import {stellePlaetze} from './tagesplan.js';
 import {EREIGNISSE,durchzug,waehleEreignis} from './umfeld.js';
 import {baueTiere,belebeTiere,tiere,treibe} from './tiere.js';
 import {passantImWeg} from './bewohner.js';
 import {villagers} from './leben.js';
 import {film} from './regie.js';
 import {direct,player,playing,sceneTime,t,vel} from './spiel.js';
-let wegenetz=null,naechstes=25,ereignisTiere=null,saatRegie=815;
+let wegenetz=null,arbeitsorte=null,naechstes=25,ereignisTiere=null,saatRegie=815;
 const zuletzt={},gezaehlt={};
 const regieZufall=()=>((saatRegie=Math.imul(saatRegie,1664525)+1013904223>>>0)/4294967296);
 const siehtNicht=p=>verdeckt(player,p,(x,z)=>intersects(x,z,.02));
 const tierPlatz=(x,z,r)=>!intersects(x,z,r)&&!passantImWeg(x,z)&&!villagers.some(({root:{position:p}})=>Math.hypot(p.x-x,p.z-z)<r+.4);
 function baueDorfregie(){
  wegenetz=baueWegenetz(roads,(x,z)=>!intersects(x,z,.42));
- baueTiere({frei:tierPlatz})
+ baueTiere({frei:tierPlatz});
+ const knotenBei=(x,z)=>wegenetz.knoten[naechsterKnoten(wegenetz,x,z)];
+ arbeitsorte=stellePlaetze({frei:(x,z,r)=>!intersects(x,z,r),aufWeg:(x,z)=>onRoad(x,z,.2),erreichbar:(x,z)=>!!knotenBei(x,z),zumWeg:knotenBei})
 }
 function fuehreVorbei(){
  const z=durchzug({spieler:player,knoten:wegenetz.knoten,imNetz:wegenetz.imNetz,verdeckt:siehtNicht,zufall:regieZufall});if(!z)return null;
@@ -53,5 +56,6 @@ function belebeRegie(dt){
  ereignisTiere=ABLAUF[e.id](punkte);if(!ereignisTiere)return;
  zuletzt[e.id]=t;gezaehlt[e.id]=(gezaehlt[e.id]||0)+1;naechstes=t+35+regieZufall()*30
 }
-const regieStand=()=>({ereignisse:{...gezaehlt},arten:EREIGNISSE.map(e=>e.id),tiere:tiere.filter(o=>o.da).map(({art,x,z,zug,k})=>({art,x,z,unterwegs:!!zug,k}))});
+// fest: steckt in einem Hindernis. sichtbar: Der Spieler könnte es sehen, wenn er sich dorthin dreht.
+const regieStand=()=>({plaetze:[...arbeitsorte.values()],ereignisse:{...gezaehlt},arten:EREIGNISSE.map(e=>e.id),tiere:tiere.filter(o=>o.da).map(({art,x,z,zug,k})=>({art,x,z,unterwegs:!!zug,k,fest:intersects(x,z,.12),sichtbar:!ungesehen({x,z})}))});
 export {baueDorfregie,belebeRegie,regieStand};

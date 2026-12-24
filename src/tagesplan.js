@@ -3,14 +3,14 @@
 // haltung: Bewegung bei der Arbeit. ding: was die Hände halten oder was am Platz steht. klang: Eintrag aus KLAENGE im Takt der Arbeit. dauer: Sekunden am Platz, kürzeste und längste.
 // draussen: So weit weg vom Haus darf der Platz liegen, sonst sucht stellePlaetze nah am Haus. weg: Der Platz darf auf dem Weg liegen.
 const ARBEITEN={
- holz:{name:'hackt Holz',haltung:'hacken',ding:'axt',klang:'Holz',dauer:[40,80]},
- wasser:{name:'schöpft Wasser',haltung:'schoepfen',ding:'eimer',dauer:[14,24],weg:true},
- fegen:{name:'fegt vor der Tür',haltung:'fegen',ding:'besen',dauer:[30,60],weg:true},
+ holz:{name:'hackt Holz',haltung:'hacken',ding:'axt',klang:'Holzhacken',dauer:[40,80]},
+ wasser:{name:'schöpft Wasser',haltung:'schoepfen',ding:'eimer',klang:'Eimer',dauer:[14,24],weg:true},
+ fegen:{name:'fegt vor der Tür',haltung:'fegen',ding:'besen',klang:'Besen',dauer:[30,60],weg:true},
  harken:{name:'harkt das Beet',haltung:'harken',ding:'harke',dauer:[40,80]},
  waesche:{name:'hängt Wäsche auf',haltung:'aufhaengen',ding:'tuch',dauer:[25,50]},
  spinnen:{name:'spinnt Wolle',haltung:'spinnen',ding:'spindel',dauer:[60,120],weg:true},
  fuettern:{name:'streut Futter',haltung:'streuen',ding:'schuessel',dauer:[18,30]},
- flicken:{name:'flickt den Zaun',haltung:'klopfen',ding:'hammer',klang:'Holz',dauer:[35,70]},
+ flicken:{name:'flickt den Zaun',haltung:'klopfen',ding:'hammer',klang:'Holzhacken',dauer:[35,70]},
  laden:{name:'lädt Säcke um',haltung:'heben',ding:'sack',dauer:[30,50],weg:true},
  handeln:{name:'feilscht am Stand',haltung:'zeigen',ding:null,dauer:[25,45],weg:true},
  trinken:{name:'trinkt einen Krug',haltung:'trinken',ding:'krug',dauer:[60,140],weg:true},
