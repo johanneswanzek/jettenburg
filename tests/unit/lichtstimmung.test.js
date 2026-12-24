@@ -16,21 +16,22 @@ test('beide Stimmungen haben dieselben Felder', () => {
   }
 });
 
+// Abgestimmt auf das Zielbild „Klarer Nachmittag“ (#340). Wer die Werte ändert, vergleicht vorher Bilder.
 test('der Standard ist der Nachmittag mit genau diesen Werten', () => {
   assert.equal(STANDARD_STIMMUNG, 'nachmittag');
   const n = STIMMUNGEN.nachmittag;
-  assert.equal(n.belichtung, 1.62);
+  assert.equal(n.belichtung, 2.02);
   assert.equal(n.nebelFarbe, 0xe9dfc6);
   assert.equal(n.nebelDichte, .0071);
   assert.equal(n.sonneFarbe, 0xffe6bd);
-  assert.equal(n.sonneStaerke, 5.8);
+  assert.equal(n.sonneStaerke, 8.4);
   assert.deepEqual(n.sonneVersatz, [39, 43, -34]);
-  assert.equal(n.himmelOben, 0xd3e0ff);
+  assert.equal(n.himmelOben, 0xb8ceff);
   assert.equal(n.himmelUnten, 0xe8c39a);
-  assert.equal(n.himmelStaerke, .62);
+  assert.equal(n.himmelStaerke, .46);
   assert.equal(n.aufhellerFarbe, 0xffefd2);
   assert.equal(n.aufhellerStaerke, .16);
-  assert.equal(n.himmelToenung, 0xfff7ea, 'Farbe der Himmelskugel wie bisher');
+  assert.equal(n.himmelToenung, 0xe4efff, 'Klarer Nachmittag: blaues Himmelsbild wie im Zielbild');
   assert.equal(n.spiegelToenung, 0xffffff, 'Spiegelung unverändert');
   assert.equal(n.rauchFarbe, 0xdbd6c6);
   assert.equal(n.schattenWeite, 38);

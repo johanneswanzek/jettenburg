@@ -81,7 +81,7 @@ function tuchDaten(){
 }
 // Alles Aufgenähte wird in Metern des Tuchs gerechnet und mit seiner Breite im Bild gefiltert. tuchOrt.x zählt ab der linken Kante, .y ab der hinteren.
 const TUCH_SHADER=`
- varying vec2 tuchOrt;uniform vec3 sonneRichtung,sonnenfarbe;
+ varying vec2 tuchOrt;uniform vec3 sonneRichtung,sonnenfarbe,tuchTon;
  // Anteil eines Bildpunkts der Breite f, den ein Streifen der halben Breite h im Abstand d bedeckt.
  float tuchStreif(float d,float h,float f){f=max(f,1e-5);return clamp((min(d+f*.5,h)-max(d-f*.5,-h))/f,0.,1.);}
  float tuchRausch(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 h=fract(sin(vec4(0.,1.,57.,58.)+i.x+i.y*57.)*43.7585);return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);}
@@ -106,19 +106,19 @@ const TUCH_SHADER=`
   return vec3(max(naht,max(rand1*.9,riss*.8)),flicken,max(faden,stich));
  }
 `;
-function tuchStoff(){
+function tuchStoff(ton){
  const m=new T.MeshStandardMaterial({side:T.DoubleSide,map:wool,normalMap:linen,normalScale:new T.Vector2(1.1,1.1),roughness:1,metalness:0});
  m.aoMap=m.roughnessMap=tuchDaten();
  m.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{sonneRichtung,sonnenfarbe:{value:sun.color}});
+  Object.assign(s.uniforms,{sonneRichtung,sonnenfarbe:{value:sun.color},tuchTon:{value:ton}});
   s.vertexShader='varying vec2 tuchOrt;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n tuchOrt=uv*.36;');
   s.fragmentShader=TUCH_SHADER+s.fragmentShader.replace('#include <map_fragment>',`
   vec2 breit=fwidth(tuchOrt);
   vec3 arbeit=tuchArbeit(tuchOrt,breit);tuchNaht=arbeit.x;tuchFlicken=arbeit.y;
-  // Naturleinen und Krapp im Wechsel, die erste Bahn ist rot. Die Grenze liegt unter der Naht und wird wie sie gefiltert.
-  float reihe=tuchOrt.x/.34,seite=(.5-abs(fract(reihe)-.5))*.34/max(breit.x,1e-5);
-  float rot=.5+clamp(seite,0.,.5)*(mod(floor(reihe),2.)<.5?1.:-1.);
-  tuchGrund=mix(vec3(.41,.335,.215),vec3(.16,.025,.0105),rot);
+  // Ungefärbtes Leinen, jede Bahn aus einem anderen Ballen. Die Grenze liegt unter der Naht und wird wie sie gefiltert.
+  float reihe=tuchOrt.x/.34,links=fract(reihe)*.34/max(breit.x,1e-5);
+  vec2 ballen=fract(sin(vec2(floor(reihe),floor(reihe)-1.)*12.9898+4.1)*43758.5453);
+  tuchGrund=tuchTon*mix(vec3(.84,.80,.72),vec3(1.05),mix(ballen.y,ballen.x,clamp(.5+links,0.,1.)));
   // Wetter: ungleich gebleicht, zum Saum hin grau von Händen und Regen.
   float wolke=tuchRausch(tuchOrt*vec2(3.1,2.3))*.6+tuchRausch(tuchOrt*vec2(9.,5.)+7.)*.4;
   tuchGrund*=.86+.28*wolke;
@@ -150,8 +150,8 @@ function tuchStoff(){
   `)};
  m.customProgramCacheKey=()=>'markttuch';return m
 }
-// Baut das Tuch über dem Stand mit der Weltmatrix `matrix`. Ein einziges Netz: Licht und Schatten sehen dieselben bewegten Punkte.
-function spanneMarkttuch(matrix){
+// Baut das Tuch über einem Stand mit der Weltmatrix `matrix`. ton: Farbe des Leinens, linear. Ein einziges Netz: Licht und Schatten sehen dieselben bewegten Punkte.
+function spanneMarkttuch(matrix,ton=[.47,.40,.28]){
  const {us,vs}=tuchRaster(small),n=us.length,m=vs.length,ort=new Float32Array(n*m*3),uv=new Float32Array(n*m*2),index=[],p=[0,0,0];
  const setze=(j,zeit,ruhig)=>{for(let i=0,k=j*n*3;i<n;i++,k+=3){tuchPunkt(us[i],vs[j],zeit,ruhig,p);ort[k]=p[0];ort[k+1]=p[1];ort[k+2]=p[2]}};
  for(let j=0;j<m;j++){
@@ -167,7 +167,7 @@ function spanneMarkttuch(matrix){
  geo.setAttribute('position',position);geo.setAttribute('uv',new T.BufferAttribute(uv,2));geo.setIndex(index);geo.computeVertexNormals();
  // Reserve für jede Auslenkung. three.js rechnet die Kugel nicht nach.
  geo.boundingSphere=new T.Sphere(V(0,2.55,.1),2.65);geo.userData.markttuch={spalten:n,zeilen:m};
- const tuch=new T.Mesh(geo,tuchStoff());
+ const tuch=new T.Mesh(geo,tuchStoff(new T.Vector3(...ton)));
  tuch.matrixAutoUpdate=false;tuch.matrix.copy(matrix);tuch.matrixWorldNeedsUpdate=true;tuch.castShadow=tuch.receiveShadow=true;scene.add(tuch);
  const mitte=V(0,2.4,.4).applyMatrix4(matrix);
  let ruht=true,zuletzt=-1;
