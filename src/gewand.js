@@ -6,6 +6,7 @@ import {T,clamp,cos,file,sin,small} from './welt.js';
 import {decode,holeDaten} from './details.js';
 import {hide,wool} from './leben.js';
 import {hautlichtTeil} from './figurstoff.js';
+import {bahnGewichte} from './rockfall.js';
 import {SAUM_GRENZE} from './saum.js';
 // Reihenfolge der Farbfächer im Shader. `art`: 0 Wolle, 1 Leinen, 2 Leder, 3 Haut, 4 Metall.
 const FAECHER={hemd:1,aermel:0,mieder:0,rock:0,schuerze:1,guertel:2,beine:0,schuhe:2,wams:0,knoepfe:4,kittel:0,schaube:0,gugel:0,brusttuch:1,haende:3,kopftuch:1,talar:0};
@@ -113,6 +114,18 @@ function lockereHaende(pos,nor,von,bis,{names,pos:gelenke},faust){
   pos[q]=v.x*seite;pos[q+1]=v.y;pos[q+2]=v.z;nor[q]=n.x*seite;nor[q+1]=n.y;nor[q+2]=n.z
  }
 }
+// Was als Glocke um beide Beine hängt, folgt nicht den Beinen, sondern den Bahnen aus rockfall.js: je Bahn ein Gelenk für oben und eines ab dem Knie, sie folgen auf HAUPT.
+const HAENGT=['rock','schuerze','talar'],BEIN=[0,1,2,5,6];
+function anBahnen(gelenk,last,pos,von,bis,taille){
+ for(let i=von;i<bis;i++){
+  if([0,1,2,3].some(k=>last[i*4+k]&&!BEIN.includes(gelenk[i*4+k])))continue;
+  const {a,b,teil,frei,unten}=bahnGewichte(pos[i*3],pos[i*3+1],pos[i*3+2]-.02,taille);
+  // Hüfte und Unterteil kommen nie am selben Punkt vor, deshalb genügen vier Gewichte.
+  const an=[[0,1-frei],[HAUPT+1+a*2,frei*(1-unten)*(1-teil)],[HAUPT+1+b*2,frei*(1-unten)*teil],[HAUPT+2+a*2,unten*(1-teil)],[HAUPT+2+b*2,unten*teil]].sort((p,q)=>q[1]-p[1]);
+  let rest=255;for(let k=3;k>0;k--){gelenk[i*4+k]=an[k][0];rest-=last[i*4+k]=Math.round(an[k][1]*255)}
+  gelenk[i*4]=an[0][0];last[i*4]=rest
+ }
+}
 // Ein Netz für alle genannten Teile. Gleiche Trachten teilen es sich, die Farben stehen im Material.
 function trachtnetz(art,teile,stufe,faust=false){
  const wort=art+teile+stufe+faust;
@@ -128,6 +141,7 @@ function trachtnetz(art,teile,stufe,faust=false){
   if(teile.includes('schaube')&&(teile[i]==='beine'||teile[i]==='wams'))unterSchaube(pos,von,von+n,teile[i],GEWAND[art]);
   if(teile[i]==='schaube')kuerzeAermel(pos,von,k.j,GEWAND[art]);
   nor.set(k.n,von*3);if(teile[i]==='haende')lockereHaende(pos,nor,von,von+n,GEWAND[art],faust);gelenk.set(teile[i]==='kopftuch'?k.j.map(j=>j===KOPF?HAUPT:j):k.j,von*4);last.set(k.w,von*4);
+  if(HAENGT.includes(teile[i]))anBahnen(gelenk,last,pos,von,von+n,GEWAND[art].taille);
   for(let q=0;q<n;q++){stoff[(von+q)*2]=fach;stoff[(von+q)*2+1]=k.ao[q]}
   // Unter Kittel, Schoß und Rock bleibt die Hose weg, sonst sticht sie im Gang durch. Unter der Schaube nur in der Ferne, von nahem sieht man sie durch den Spalt.
   const bis=teile[i]==='beine'?teile.includes('kittel')?.62:teile.includes('schaube')&&stufe===FERN?.36:teile.includes('wams')?.93:teile.includes('mieder')?.24:9:9;
@@ -227,4 +241,4 @@ function trachtstoff(art,teile,farben,haut){
  };
  return m
 }
-export {FACH,FERN,FEIN,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff};
+export {FACH,FERN,FEIN,HAENGT,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff};

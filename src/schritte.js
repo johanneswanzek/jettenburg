@@ -3,7 +3,8 @@
 import {feineHaende,mitHaenden} from './griffe.js';
 import {T,V,cam,clamp,pi,scene,sin,small} from './welt.js';
 import {group} from './leben.js';
-import {FERN,FEIN,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff} from './gewand.js';
+import {FERN,FEIN,HAENGT,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff} from './gewand.js';
+import {BAHNEN,bahnRichtung,rockfall} from './rockfall.js';
 import {SAUM_GRENZE,saumSchritt} from './saum.js';
 import {still} from './regie.js';
 import {spaeter} from './nachladen.js';
@@ -38,7 +39,8 @@ function anziehen(o,id,man,extra){
  puppet.updateMatrixWorld(true);
  // Ein zusätzliches Gelenk trägt die eigene Drehung des Kopfes, damit das Kopftuch dem Blick folgt.
  const haupt=new T.Bone();haupt.position.set(0,data.auge[1]-data.pos[17][1],data.auge[2]-AUGE_IM_KOPF-data.pos[17][2]);by.Head.add(haupt);puppet.updateMatrixWorld(true);
- const skelett=new T.Skeleton([...joints,haupt]),naehe=geo=>{
+ const bahnen=teile.some(t=>HAENGT.includes(t))?haengeBahnen(data,joints[0]):[];puppet.updateMatrixWorld(true);
+ const skelett=new T.Skeleton([...joints,haupt,...bahnen]),naehe=geo=>{
   const m=new T.SkinnedMesh(geo,mat);puppet.add(m);m.bind(skelett,new T.Matrix4());
   m.boundingSphere=new T.Sphere(V(0,.88,0),1.2);m.castShadow=m.receiveShadow=true;return m
  };
@@ -69,7 +71,7 @@ function anziehen(o,id,man,extra){
  anchor.add(head);head.position.set(0,0,0);
  if(extra&&o.child)head.scale.set(1.19,1.14,1.2);
  o.root.add(puppet);
- o.puppe={art,faust,teile:rest0,rockteile,fein:false,haupt,mesh,rock,nah,fern,joints,by,rest,puppet,data,extra,man,id,age:0,schritt:[[0,0,0,0],[0,0,0,0]],fussziel:[V(),V()]};
+ o.puppe={art,faust,teile:rest0,rockteile,fein:false,haupt,mesh,rock,nah,fern,joints,by,rest,puppet,data,extra,man,id,bahnen,age:0,schritt:[[0,0,0,0],[0,0,0,0]],fussziel:[V(),V()]};
  puppen.push(o.puppe);if(fein.has(art))zieheFeinAn(o.puppe)
 }
 // Holzkreuz am Lederband auf der Brust eines Geistlichen und die beiden Enden des Stricks an der Hüfte.
@@ -170,7 +172,37 @@ function belebt(o,t,dt,d,walk,phase,run=false){
   by.LeftUpLeg.rotation.x-=.95*k;by.LeftLeg.rotation.x+=.38*k*k;by.LeftFoot.rotation.x-=.09*k
  }
  o.puppe.haupt.quaternion.copy(o.head.quaternion);
+ if(o.puppe.bahnen.length)legeRock(o.puppe);
  if(o.puppe.rock)saumFolgt(o,dt,d)
+}
+// Gelenke der Rockbahnen, je Bahn eines auf Hüfthöhe und eines am Knie. Sie sitzen im Stoff, nicht in der Achse, sonst höbe sich der Saum beim Ausgreifen.
+const BUNDWEITE=.15,KNIEWEITE=.18;
+function haengeBahnen(data,huefte){
+ const [,hueftY]=data.pos[1],[,knieY]=data.pos[2],[hx,hy,hz]=data.pos[0];
+ return Array.from({length:BAHNEN},(_,k)=>{
+  const [rx,rz]=bahnRichtung(k),oben=new T.Bone(),unten=new T.Bone();
+  oben.position.set(rx*BUNDWEITE-hx,hueftY-hy,rz*BUNDWEITE+.02-hz);unten.position.set(rx*(KNIEWEITE-BUNDWEITE),knieY-hueftY,rz*(KNIEWEITE-BUNDWEITE));
+  huefte.add(oben);oben.add(unten);return [oben,unten]
+ }).flat()
+}
+// Legt die Bahnen um beide Beine, sobald deren Haltung für dieses Bild feststeht.
+const beinWege=Array.from({length:4},()=>[0,0,0]),bahnVon=new T.Vector3(),bahnNach=new T.Vector3(),bahnLage=new T.Quaternion();
+function legeRock({by,bahnen}){
+ ['Left','Right'].forEach((seite,k)=>{
+  const oben=by[seite+'UpLeg'],knie=by[seite+'Leg'],fuss=by[seite+'Foot'];
+  bahnVon.copy(knie.position).applyQuaternion(oben.quaternion);bahnNach.copy(bahnVon).sub(knie.position).toArray(beinWege[k]);
+  bahnVon.add(bahnNach.copy(fuss.position).applyQuaternion(bahnLage.multiplyQuaternions(oben.quaternion,knie.quaternion)));
+  bahnVon.sub(knie.position).sub(fuss.position).toArray(beinWege[k+2])
+ });
+ for(let k=0;k<BAHNEN;k++){
+  const oben=bahnen[k*2],unten=bahnen[k*2+1],{knie,saum}=rockfall(k,...beinWege);
+  const ab=unten.position,lang=by.LeftFoot.position.y;
+  bahnVon.copy(ab).normalize();bahnNach.fromArray(knie).add(ab).normalize();oben.quaternion.setFromUnitVectors(bahnVon,bahnNach);
+  bahnVon.set(0,-1,0);bahnNach.fromArray(saum);bahnNach.x-=knie[0];bahnNach.y+=lang-knie[1];bahnNach.z-=knie[2];
+  // Wo ein Bein den Stoff hinausdrückt, gibt er aus den Falten etwas Länge her.
+  unten.scale.y=clamp(bahnNach.length()/-lang,1,1.2);
+  unten.quaternion.setFromUnitVectors(bahnVon,bahnNach.normalize()).premultiply(bahnLage.copy(oben.quaternion).invert())
+ }
 }
 // Lage eines Gelenks im Raum der Puppe, aus den Gelenken darüber. Schreibt Ort und Drehung.
 const kette=[];
