@@ -168,7 +168,7 @@ function cull(){
 renderer.info.autoReset=false;
 function paint(){
  himmel2.position.copy(sky.position);
- cull();fuehreRegen();renderer.info.reset();richteRauch();
+ cull();renderer.info.reset();fuehreRegen();richteRauch();
  const quality=$('quality').value;
  nachbearbeitet=post&&(quality==='high'||(!small&&quality==='auto'&&factor>.62));
  if(nachbearbeitet){

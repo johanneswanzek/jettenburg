@@ -158,7 +158,8 @@ function fuehreHimmel(von,nach,anteil,dt=Infinity){
   himmelNach=himmelWartet=null;himmelDecke=0;
   if(himmelVon!==von){if(himmelTextur(von))himmelVon=von;else himmelWartet=von}
   if(von!==nach&&!himmelWartet){if(himmelTextur(nach)){himmelNach=nach;himmelDecke=anteil}else himmelWartet=nach}
- }else if(!himmelWartet){
+ }else if(himmelWartet)ladeHimmel(himmelWartet);
+ else{
   if(himmelNach===null&&himmelVon!==nach&&himmelTextur(nach))himmelNach=nach;
   if(himmelNach!==null){
    const laeuft=himmelNach===nach&&von!==nach;

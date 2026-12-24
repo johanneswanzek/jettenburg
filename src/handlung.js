@@ -16,6 +16,7 @@ import {vibriere} from './eingabe.js';
 import {DINGE} from './gegenstaende.js';
 import {tasche} from './inventar.js';
 import {klangAn} from './klang.js';
+import {trocken} from './luft.js';
 // Form eines Dings in der Hand. lage und dreh gelten im Griff: Finger nach vorn (-z), Daumen nach oben (+y), Handfläche nach links (-x).
 const DINGFORM={
  bachminze:{form:()=>{
@@ -185,7 +186,7 @@ const BUEHNENMASS=.33;
 let buehne=null,handlung=null,steinflug=null,tuerantwort=null;
 const handlungsReihe=[],krumen=[],tueren=[];
 function baueSchuh(){
- const g=new T.Group(),leder=new T.MeshStandardMaterial({map:hide.map||hide,color:0x8a6647,roughness:.82});
+ const g=new T.Group(),leder=trocken(new T.MeshStandardMaterial({map:hide.map||hide,color:0x8a6647,roughness:.82}));
  // Bundschuh: über dem Spann hoch, zur Spitze flach, die Sohle eben.
  const form=new T.SphereGeometry(1,28,18),p=form.attributes.position;
  for(let i=0;i<p.count;i++){
@@ -193,7 +194,7 @@ function baueSchuh(){
   p.setXYZ(i,x*(.046+.008*sin(vorn*pi)),Math.max(y,-.55)*(.062-.026*vorn),z*.135)
  }
  form.computeVertexNormals();
- const bein=new T.Mesh(new T.CylinderGeometry(.068,.046,.62,20).translate(0,.31,0),new T.MeshStandardMaterial({map:wool,normalMap:woolN,color:0x8c7c63,roughness:.98}));
+ const bein=new T.Mesh(new T.CylinderGeometry(.068,.046,.62,20).translate(0,.31,0),trocken(new T.MeshStandardMaterial({map:wool,normalMap:woolN,color:0x8c7c63,roughness:.98})));
  bein.position.set(0,.02,.085);bein.rotation.x=1.12;
  g.add(new T.Mesh(form,leder),bein);return g
 }

@@ -80,6 +80,8 @@ function frageDach(){
  renderer.readRenderTargetPixelsAsync(regenHoehen.ziel,punkt(cam.position.x-regenMitte.value.x),punkt(cam.position.z-regenMitte.value.y),1,1,wert)
   .then(()=>{unterDach=(wert[0]+wert[1]/255)/255*REGENHOEHE+REGENGRUND>y+.15}).catch(()=>{}).finally(()=>{dachWartet=false})
 }
+// Mit dem WebGL-Kontext geht der Inhalt der Karte verloren, das nächste Bild baut sie neu.
+renderer.domElement.addEventListener('webglcontextrestored',()=>{regenMitte.value.set(1e6,1e6)});
 // Einmal je Bild, vor dem Malen. Bis zum ersten Bild bleibt das Netz sichtbar, damit sein Shader mit den anderen übersetzt.
 function fuehreRegen(){
  if(!regenNetz)baueRegen();

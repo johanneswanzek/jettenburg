@@ -531,7 +531,8 @@ for(let id of ['music','voice','ambient'])$(id).oninput=volume;
 // Die neue Auflösung leert die Zeichenfläche. In der Pause malt sonst niemand mehr.
 $('quality').onchange=()=>{resize();maleStandbild()};$('stueck').onchange=volume;
 $('licht').onchange=()=>{
- // Wer mitten im Übergang zum Abend selbst wählt, beendet ihn.
+ // Wer mitten im Übergang zum Abend selbst wählt, beendet ihn. Abend ist es dann trotzdem, sobald der Tag wieder vergeht.
+ if(blende&&!blende.auf)uhr.stunde=ABENDSTUNDE;
  blende=null;$('abenddunkel').style.opacity=0;
  lichtAusAdresse=lichtFest=null;stelleLicht();
  maleStandbild()

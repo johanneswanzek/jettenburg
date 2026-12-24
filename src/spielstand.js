@@ -16,7 +16,7 @@ function packeStand({fortschritt,einstellungen},version=STAND_UMZUEGE.length+1){
   // Centimetres are plenty. Rounding also keeps an idle player from producing a new record every time.
   satz.progress={stage,done,player:{x:rund(x,2),z:rund(z,2),yaw:rund(yaw,3),pitch:rund(pitch,3)}};
   if(mausfund===true)satz.progress.mausfund=true;
-  // Einmal Abend bleibt Abend, auch wenn danach noch ein Auftrag einer Reihe beginnt.
+  // Der Feierabend bleibt, auch wenn danach noch ein Auftrag einer Reihe beginnt.
   if(abend===true)satz.progress.abend=true;
   if(uhr)satz.progress.uhr={tag:uhr.tag,stunde:Math.min(23.99,rund(uhr.stunde,2))};
   if(reihen)satz.progress.reihen=reihen;

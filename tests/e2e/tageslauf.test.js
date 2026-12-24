@@ -72,5 +72,11 @@ test('lädt das Nachtbild nicht, läuft der Tag ohne Fehler weiter', async () =>
   assert.ok(folge.some(o => o.name === 'nacht') && folge.at(-1).name === 'morgen', folge.map(o => o.name).join());
   assert.ok(folge.every(o => o.bild && !o.bild.startsWith('himmel_nacht')), 'der alte Himmel bleibt stehen');
   assert.ok(spiel.protokoll.fehlgeschlagen.some(o => o.pfad.endsWith('himmel_nacht.webp')), 'das Bild wurde angefragt');
+  // Weg und zurück, solange das Bild als fehlend gilt. Ist das Netz wieder da, kommt der Nachthimmel von selbst nach.
+  await page.evaluate(() => jettenburg.setzeLicht('nacht'));
+  await page.waitForFunction(() => jettenburg.himmelBereit(), null, { timeout: 60000 });
+  await page.evaluate(() => { jettenburg.setzeLicht('nachmittag'); jettenburg.setzeLicht('nacht'); });
+  await page.unroute('**/himmel_nacht.webp');
+  await page.waitForFunction(() => jettenburg.himmelBereit() && jettenburg.luft().bild.startsWith('himmel_nacht'), null, { timeout: 90000 });
   assert.deepEqual(spiel.protokoll.fehler.filter(f => !f.includes('Failed to load resource')), []);
 });
