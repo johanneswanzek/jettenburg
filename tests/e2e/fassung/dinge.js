@@ -7,10 +7,12 @@ module.exports = {
   lies: async (spiel, qualitaet) => {
     if (qualitaet !== 'high') return null;
     await spiel.page.waitForFunction(() => jettenburg.dinge().stand === 'da', null, { timeout: 120000 });
-    // Erst im Dorf folgt die Kamera dem Spieler.
-    await spiel.betreten();
-    return spiel.page.evaluate(async () => {
-      const wahl = document.getElementById('quality'), vorher = wahl.value, ort = jettenburg.zustand(), funde = [], stufen = [];
+    // Erst im Dorf folgt die Kamera dem Spieler. In diesem kleinen Fenster liegt die Fußzeile über dem Knopf, ein Mausklick käme nicht immer an.
+    const vorher = await spiel.page.evaluate(() => { const alt = document.getElementById('quality').value; document.getElementById('start').click(); return alt; });
+    await spiel.stelle('quality', 'low');
+    await spiel.page.waitForFunction(() => jettenburg.zustand().playing, null, { timeout: 60000 });
+    return spiel.page.evaluate(async vorher => {
+      const wahl = document.getElementById('quality'), ort = jettenburg.zustand(), funde = [], stufen = [];
       const alle = {}, marke = (ding, x, z) => ding + Math.round(x * 100) + '/' + Math.round(z * 100), bekannt = new Set();
       for (const { ding, x, z } of jettenburg.dinge().szenen) { (alle[ding] ||= []).push([x, z]); bekannt.add(marke(ding, x, z)); }
       const bild = () => new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f)));
@@ -29,7 +31,7 @@ module.exports = {
       }
       wahl.value = vorher; wahl.onchange?.(); jettenburg.versetze(ort);
       return { funde, stufen };
-    });
+    }, vorher);
   },
   voll: w => { assert.deepEqual(w.stufen, [0, 2], 'geprüfte Sparstufen'); assert.deepEqual(w.funde, []); },
   sparsam: w => assert.equal(w, null)

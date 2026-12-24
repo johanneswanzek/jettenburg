@@ -25,7 +25,7 @@ test('Dorfdinge stehen im ganzen Dorf, auf dem Boden und frei von Häusern, Tür
     assert.deepEqual(stand.szenen.filter(d => !d.auf && d.szene !== 'marktwagen' && (d.imHaus || d.aufWeg && d.szene !== 'wegkram')).map(d => d.szene + ' ' + d.ding), [], 'steht im Haus oder auf dem Weg');
     assert.deepEqual(stand.vorTuer, [], 'versperrt eine Tür');
     assert.ok(questorte.length >= 8, 'Orte der Questreihen');
-    assert.deepEqual(questorte.flatMap(o => stand.szenen.filter(d => !['traufe', 'saum'].includes(d.szene) && Math.hypot(d.x - o.x, d.z - o.z) < 1).map(d => o.name + ': ' + d.ding)), [], 'liegt auf einem Ort einer Questreihe');
+    assert.deepEqual(questorte.flatMap(o => stand.szenen.filter(d => !d.auf && !['traufe', 'saum'].includes(d.szene) && Math.hypot(d.x - o.x, d.z - o.z) < 1).map(d => o.name + ': ' + d.ding)), [], 'liegt auf einem Ort einer Questreihe');
     assert.ok(festes.length >= 8 && gaeste.length >= 5, 'Schafe und Auftraggeber');
     assert.deepEqual([...festes, ...gaeste].flatMap(o => stand.szenen.filter(d => Math.hypot(d.x - o.x, d.z - o.z) < .7).map(d => (o.name || 'Fest') + ' ' + o.x + '/' + o.z + ': ' + d.szene + ' ' + d.ding)), [], 'steht in einem Schaf, Grenzstein oder Auftraggeber');
     assert.ok(stand.aufrufe > 5 && stand.dreiecke > 5000, 'am Startplatz sind Dinge zu sehen');

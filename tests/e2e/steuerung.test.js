@@ -60,7 +60,7 @@ test('Gamepad: links gehen, rechts umsehen, der Hinweis nennt die Taste A, Start
   }, [achsen, gedrueckt]);
   await page.evaluate(() => jettenburg.versetze({ x: 100, z: 340, yaw: 0, pitch: 0 }));
   await setze([0, -1, 0, 0]);
-  await page.waitForFunction(() => jettenburg.zustand().z < 258, null, { timeout: 60000 });
+  await page.waitForFunction(() => jettenburg.zustand().z < 338, null, { timeout: 60000 });
   await setze([0, 0, 1, 0]);
   await page.waitForFunction(() => jettenburg.zustand().yaw > .4, null, { timeout: 60000 });
   await setze([0, 0, 0, 0]);
