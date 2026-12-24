@@ -304,4 +304,4 @@ function beiseite(o,x,z,dt){
  if(intersects(x+o.shift.x,z+o.shift.y,.232))o.shift.set(0,0);
  return [x+o.shift.x,z+o.shift.y]
 }
-export {arbeitsgeraet,beiseite,bereiteWege,handstueck,wartezeit,weg};
+export {arbeitsgeraet,beiseite,bereiteWege,besuche,handstueck,wartezeit,weg};
