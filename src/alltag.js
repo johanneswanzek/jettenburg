@@ -450,4 +450,4 @@ function auen(){
 }
 // Andere Module ändern diese Werte nur hierüber, eine importierte Bindung lässt sich nicht beschreiben.
 const setzeAlltag={schwalbenBeginn:w=>schwalbenBeginn=w};
-export {alltag,auen,bachsteine,gaststube,handwerk,kiesel,laufwasser,plot,schwalben,schwalbenBeginn,schwalbenSchreck,schwalbenSchrecks,setzeAlltag,waschtag,waterAt,wirtschaft,wasserGlanz};
+export {alltag,auen,bachsteine,gaststube,handwerk,kiesel,laufwasser,plot,schwalben,schwalbenBeginn,schwalbenSchreck,schwalbenSchrecks,setzeAlltag,waschtag,wasserGlanz,waterAt,wirtschaft};

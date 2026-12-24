@@ -2,33 +2,36 @@
 // Testschnittstelle: der einzige Weg, auf dem Browser-Tests und tools/schnappschuss.js ins Spiel greifen.
 // Jede Funktion ist ein dünner Durchgriff. Die Namen des Spiels werden erst beim Aufruf gelesen, nie beim Laden.
 // Rückgaben sind einfache Daten. Das Spiel selbst ruft nichts hiervon auf.
-import './reihenspiel.js';
-import {cameraFocus,endFilm,film} from './regie.js';
+import './eingabe.js';
+import {cameraFocus,endFilm,film,laufWeite} from './regie.js';
 import {GRENZEN,inDerWelt} from './kollision.js';
 import {$,H,T,V,cam,cos,dist,gableGeo,intersects,karten,kartenFormat,laubSchatten,leaf,leaves,obstacles,pi,renderer,scene,setzeStimmung,sin,sky,small,sonneRichtung,stimmungName,strahlenKraft,sun,umgebungMitHimmel} from './welt.js';
 import {rauch} from './rauch.js';
 import {assets,kronen} from './details.js';
 import {standflecken} from './figurstoff.js';
 import {anschlaege,duty,nachschlaege,villagers} from './leben.js';
-import {ao,cull,framebuffer,nachbearbeitet,post,qualityLevel,rangeObjects,screenCam,screenScene} from './licht.js';
+import {ao,cull,framebuffer,nachbearbeitet,paint,post,qualityLevel,rangeObjects,screenCam,screenScene} from './licht.js';
 import {landmarks} from './ort.js';
 import {bachsteine,kiesel,laufwasser,schwalbenBeginn,schwalbenSchrecks,wasserGlanz} from './alltag.js';
-import {belebt,schneiderei} from './schritte.js';
-import {belebeDorf,dorfStatistik,gaeste,kinderInfo,passantImWeg,stelleHuhn} from './bewohner.js';
+import {belebt,puppen} from './schritte.js';
+import {belebeDorf,dorfStatistik,gaeste,kinderInfo,passantImWeg,passanten,stelleHuhn} from './bewohner.js';
 import {STUFEN,folgeErreicht} from './auftragsdaten.js';
 import {chapter,chapters,errands,finale,questPeople} from './auftrag.js';
 import {wiesenhalme} from './wiese.js';
 import {brotLage} from './brotstand.js';
 import {STAND_SCHLUESSEL} from './spielstand.js';
-import {activeLine,adapt,anfang,bankToene,direct,factor,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,use,visit} from './spiel.js';
+import {activeLine,adapt,anfang,bankToene,direct,factor,gangbild,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,use,vel,visit} from './spiel.js';
 import {bauteile} from './siedlung.js';
 import {nachladen} from './nachladen.js';
 import {REIHEN_AB,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
 import {angebote,aufgabeVon,laufende,stufeVon} from './reihenlauf.js';
 import {tragelaib} from './tagwerk.js';
+import {MIM} from './mimik.js';
+import {FACH,FERN,teilnetz} from './gewand.js';
 import {FUNDORTE} from './gegenstaende.js';
-import {UNTERLAGE,fundNetze,haende,kerze} from './ausruestung.js';
+import {AUSRUESTUNG,UNTERLAGE,fundNetze,haende,kerze} from './ausruestung.js';
 import {erhalte,gibAb,tasche,tempo} from './inventar.js';
+import {bewegeHandlung,buehne,handle,handlung,handlungsReihe} from './handlung.js';
 import {zeigeMessung} from './messung.js';
 import {klangAn,musikAusblick,tracks} from './klang.js';
 window.jettenburg={
@@ -127,6 +130,8 @@ window.jettenburg={
     return {schluessel,ding,menge,x,z,sichtbar:m.visible,gezeichnet:m.visible&&m.parent.visible,tiefe:new T.Box3().setFromObject(m,true).min.y-H(x,z)-UNTERLAGE[auf]}}),
   // Name, Nummer und Ort der Auftraggeber aus den Questreihen.
   gaeste:()=>gaeste.map(({i,name,x,z})=>({i,name,x,z})),
+  // Tempo in Metern je Sekunde, Federn der Kamera, Weitung des Bilds beim Laufen und Neigung des Kopfs zur Seite.
+  gang:()=>({tempo:vel.length(),federn:[gangbild.hoch.x,gangbild.nicken.x,gangbild.rollen.x],weite:laufWeite,rollen:cam.rotation.z,nicken:cam.rotation.x-player.pitch}),
   // Ob Person `i` das Gegenüber ist. Ab 6 zählen die Auftraggeber der Questreihen.
   gegenueber:i=>near===sprecher(i),
   // Gesprächsstand.
@@ -139,14 +144,21 @@ window.jettenburg={
   haende:()=>haende?{sichtbar:haende.gruppe.visible,rechts:haende.rechts.wurzel.visible?haende.rechts.ding:null,links:haende.links.wurzel.visible?haende.links.ding:null,hut:haende.hut.visible,gehoben:haende.rechts.hoch===1,
     faust:haende.rechts.wurzel.getWorldPosition(V()).project(cam).toArray().slice(0,2),licht:!!kerze?.licht.visible,hell:kerze?.licht.intensity??0,
     vor:haende.rechts.netz?-new T.Box3().setFromObject(haende.rechts.netz,true).applyMatrix4(cam.matrixWorldInverse).min.z:0}:null,
-  // Zahl der Hauben namens `baeckerhaube` bei Agnes und Elsbeth. Maße der von Agnes in Metern im Raum des Kopfes,
-  // `schutz` ist ihr tiefster Punkt über den Brauen. Ohne Haube bleiben die Maße weg.
+  // Kennungen aller Dinge, für die es eine Form in der Hand gibt. Ausrüstung kommt beim ersten Griff dazu.
+  handformen:()=>[...new Set([...Object.keys(buehne.dinge),...Object.keys(AUSRUESTUNG?.netze||{})])],
+  // Die laufende Handlung der Hand: Art, Zeit, ob der Kontakt geschehen ist, das sichtbare Ding, die Oberkante von Hand und Ding im Bild (-1 unterer Rand, 1 oberer), ob ein Stein fliegt, wie viele noch folgen, wie weit die Hand vor das Auge ragt (Meter) und wie weit der Strahl aus dem Krug den Becher im Bild verfehlt (halbe Bildhöhen, ohne Strahl null).
+  handlung:()=>{const b=buehne,sichtbar=b.gruppe.visible,teil=b.schuh.visible?b.schuh:b.hand.griff.children[0];b.gruppe.updateMatrixWorld(true);
+    return {art:handlung?.art||null,zeit:handlung?.zeit??0,kontakt:!!handlung?.schlag,sichtbar,ding:sichtbar&&Object.keys(b.dinge).find(id=>b.dinge[id].visible)||null,
+      oben:sichtbar?Math.max(...[teil,...Object.values(b.dinge).filter(o=>o.visible&&teil!==b.schuh)].map(o=>{const k=new T.Box3().setFromObject(o,true);return k.getCenter(V()).setY(k.max.y).project(cam).y})):null,stein:b.stein.visible,folgt:handlungsReihe.length,
+      vor:sichtbar?-new T.Box3().setFromObject(teil,true).applyMatrix4(cam.matrixWorldInverse).min.z:0,
+      daneben:sichtbar&&b.strahl.visible&&handlung?.ziel?(([p,q])=>Math.hypot((p.x-q.x)*cam.aspect,p.y-q.y))([b.strahl.localToWorld(V(0,-1,0)),handlung.ziel.localToWorld(V(0,.1,0))].map(v=>v.project(cam))):null}},
+  // Dreiecke des Kopftuchs je Hauptfigur, 0 ohne Tuch. Maße des Tuchs von Agnes in Metern: Breite und `schutz`, der tiefste Punkt über der Stirn, von der Augenhöhe gemessen.
   haube:()=>{
-    const [agnes,elsbeth]=[0,3].map(i=>villagers[i].head.getObjectsByProperty('name','baeckerhaube'));
-    const anzahl={agnes:agnes.length,elsbeth:elsbeth.length},g=agnes[0]?.geometry;if(!g)return anzahl;
-    const p=g.attributes.position,box=new T.Box3().setFromBufferAttribute(p);let schutz=Infinity;
-    for(let k=0;k<p.count;k++)if(Math.abs(p.getX(k))<=.048&&p.getZ(k)>.06)schutz=Math.min(schutz,p.getY(k));
-    return {...anzahl,dreiecke:g.index.count/3,breite:box.max.x-box.min.x,schutz};
+    const tuch=i=>{const g=villagers[i].puppe.nah,s=g.attributes.stoff,fach=FACH.indexOf('kopftuch');return [...new Set(g.index.array)].filter(k=>s.getX(k)===fach)};
+    const dreiecke=villagers.map((v,i)=>{const drin=new Set(tuch(i)),e=v.puppe.nah.index.array;let n=0;for(let k=0;k<e.length;k+=3)if(drin.has(e[k]))n++;return n});
+    const {nah,data}=villagers[0].puppe,p=nah.attributes.position,punkte=tuch(0),x=punkte.map(k=>p.getX(k));
+    const stirn=punkte.filter(k=>Math.abs(p.getX(k))<=.048&&p.getZ(k)>data.auge[2]-.02).map(k=>p.getY(k)-data.auge[1]);
+    return {dreiecke,breite:Math.max(...x)-Math.min(...x),schutz:Math.min(...stirn)};
   },
   // Je Huhn Ort, Hof, ob es flattert und ob an seiner Stelle ein Mensch den Weg sperrt.
   huehner:()=>dorfStatistik().filter(o=>o[0]==='Huhn').map(([,x,z,,,hof,flattert])=>({x,z,hof:{x:hof[0],z:hof[1]},flattert,imWeg:passantImWeg(x,z)})),
@@ -174,11 +186,13 @@ window.jettenburg={
       fuesse:fuesse.map(i=>holz.getY(i)-H(holz.getX(i),holz.getZ(i))),nachbar,hindernisse:obstacles.filter(o=>stoecke.some(([a,b,r])=>dist(o.x-a,o.z-b)<r)).length}},
   // Spielt einen Klang aus KLAENGE beim Spieler. Ein unbekannter Name wirft.
   klang:(name,wie)=>klangAn(name,wie),
-  // Je Kleid die Punkte des feinen und des groben Netzes, dazu wie viele Bewohner es tragen und wie viele davon schon das feine haben.
-  kleidernetze:()=>Object.values(schneiderei).map(s=>({nah:s.nah.attributes.position.count,fern:s.fern.attributes.position.count,puppen:s.puppen.length,passend:s.puppen.filter(p=>p.nah.attributes.position===s.nah.attributes.position).length})),
+  // Je Mann und Frau die Punkte der Netze, die von nahem und von fern zu sehen sind (Summe über alle), dazu wie viele Menschen es sind und wie viele davon schon das feine Netz tragen.
+  kleidernetze:()=>['frau','mann'].map(art=>{const p=puppen.filter(p=>p.art===art),summe=(teile,stufe)=>teile.reduce((s,t)=>s+teilnetz(art,t,stufe).ao.length,0);
+    return {art,nah:p.reduce((s,k)=>s+k.nah.attributes.position.count,0),fern:p.reduce((s,k)=>s+summe(k.teile,FERN),0),puppen:p.length,passend:p.filter(k=>k.fein).length}}),
   // Rechnet den Kontaktschatten auf einer Probe: zwei weiße Wände hintereinander, die vordere endet an einer schrägen Kante.
   // Liefert die Helligkeit aller Bildpunkte, die ganz auf der vorderen Wand liegen. Ohne Nachbearbeitung null.
   kontaktprobe:()=>{
+    // Zwei Meter entfernt: Dort wirkt die Absenkung schon, aber noch nicht voll.
     if(!post)return null;
     const n=64,probe=new T.Scene(),auge=new T.PerspectiveCamera(50,1,cam.near,cam.far),ziel=new T.WebGLRenderTarget(n,n);
     const weiss=new T.MeshBasicMaterial({color:0xffffff}),halb=2*Math.tan(25*pi/180),form=new T.Shape();
@@ -225,6 +239,8 @@ window.jettenburg={
     return {tuecher:tuecher.length,dreiecke:g.index.count/3,bindungen:[saum(-1.66),saum(1.66)],saum:saum(0)}},
   // Meldet der Messanzeige Bilder mit vorgegebener Bildzeit, damit Tests nicht am Tempo des Rechners hängen.
   messbilder:(dt,anzahl)=>{for(let i=0;i<anzahl;i++)zeigeMessung(dt,{renderer,factor,knapp,small})},
+  // Mimik eines Bewohners als Gewichte von 0 bis 1 (auf, laecheln, lid, rund, breit, presse, brauen, zorn).
+  mimik:i=>villagers[i]?Object.fromEntries(Object.entries(MIM).map(([name,k])=>[name,villagers[i].face.morphTargetInfluences[k]])):null,
   // Laufendes Stück, Ort der Musik, Anteile während einer Blende und kreisende Klangquellen.
   musik:()=>musikAusblick(),
   // Wie viele Dateien nach dem Startknopf noch fehlen (src/nachladen.js), und wie oft eine neu geholt werden musste.
@@ -237,6 +253,8 @@ window.jettenburg={
   offeneStationen:()=>(errands[stage]||[]).filter(o=>!o.done).length,
   // Sehenswürdigkeiten mit Ort und Hindernis-Prüfung.
   orte:()=>landmarks.map(([name,,,x,z])=>({name,x,z,fest:intersects(x,z,.285)})),
+  // Passanten und Kinder mit Frisur und der Angabe, ob ein Kopftuch darüber liegt.
+  passanten:()=>passanten(),
   // Name und Ort der Bewohner.
   personen:()=>villagers.map(v=>({i:v.i,name:v.name,x:v.root.position.x,z:v.root.position.z})),
   // Mündungen, Zahl der gezeichneten Partikel und Werte des hintersten und vordersten, so wie das letzte Bild sie zeigt.
@@ -259,30 +277,51 @@ window.jettenburg={
     for(let i=0;i<bild.length;i+=4){if(bild[i]>200&&bild[i+1]<40&&bild[i+2]>200)continue;gras++;if(Math.max(bild[i],bild[i+1],bild[i+2])<6)schwarz++}
     return {gras,schwarz};
   },
-  // Wie weit der Körper unter dem Rock (Schnitt „leinen“) im Gang höchstens durch den Stoff sticht, in Metern, über acht Phasen und beide Netze.
-  rockdurchstoss:()=>{const o=villagers.find(v=>v.gewand==='leinen'),{mesh,puppet}=o.puppe,v=V(),strahl=new T.Raycaster();
-    const rock=puppet.children.find(c=>c.isSkinnedMesh&&c!==mesh),lage=(m,i)=>m.getVertexPosition(i,V());let tief=0;
-    for(const abstand of [1,40])for(let k=0;k<8;k++){
-      belebt(o,1,.016,abstand,1,k/8);o.root.updateMatrixWorld(true);mesh.skeleton.update();
-      const {position:p}=mesh.geometry.attributes,achse=mesh.skeleton.bones[0].position;
+  // Wie weit die Strümpfe von Agnes, Elsbeth und Lene im Gang höchstens durch den Rock stechen, in Metern, über acht Phasen und beide Netze. `proben` zählt die geprüften Punkte.
+  rockdurchstoss:()=>{const v=V(),strahl=new T.Raycaster(),lage=(m,i)=>m.getVertexPosition(i,V()),fach=FACH.indexOf('beine');let tief=0,proben=0;
+    for(const o of villagers.filter(o=>o.puppe.rock))for(const abstand of [1,40])for(let k=0;k<8;k++){
+      const {mesh,rock}=o.puppe;belebt(o,1,.016,abstand,1,k/8);o.root.updateMatrixWorld(true);mesh.skeleton.update();
+      const {position:p,stoff}=mesh.geometry.attributes,achse=mesh.skeleton.bones[0].position;
       const huelle=new T.Mesh(new T.BufferGeometry().setFromPoints(Array.from({length:rock.geometry.attributes.position.count},(_,i)=>lage(rock,i))).setIndex(rock.geometry.index),new T.MeshBasicMaterial({side:T.DoubleSide}));
       for(const i of new Set(mesh.geometry.index.array)){
-        const y=p.getY(i);if(y<.5||y>1||Math.abs(p.getX(i))>.262)continue;
+        if(stoff.getX(i)!==fach||p.getY(i)<.2)continue;   // Tiefer schaut der Strumpf im Schritt unter dem Saum hervor.
         const q=lage(mesh,i),weit=q.distanceTo(v.set(achse.x,q.y,achse.z));
-        strahl.set(v,q.sub(v).normalize());const stoff=strahl.intersectObject(huelle).at(-1);
-        if(stoff)tief=Math.max(tief,weit-stoff.distance)
+        strahl.set(v,q.sub(v).normalize());const stoffe=strahl.intersectObject(huelle).at(-1);
+        if(stoffe){proben++;tief=Math.max(tief,weit-stoffe.distance)}
       }
     }
-    return tief},
+    return {tief,proben}},
   // Nachlauf des Rocksaums von Person i: Gewichte der beiden Formziele, Offenheit der Naht, Richtung, Ort und Abstand. Ohne eigenen Rock null.
   saum:i=>{
     const o=villagers[i],rock=o?.puppe.rock;if(!rock)return null;
     const {x,y,z}=o.root.position;
-    // Größter Abstand zwischen erstem und letztem Meridian, so wie gezeichnet: offen sieht man durch den Rock.
-    let naht=0;const a=new T.Vector3(),b=new T.Vector3();
-    for(let i=0,n=rock.geometry.attributes.position.count;i<17;i++)naht=Math.max(naht,rock.getVertexPosition(i,a).distanceTo(rock.getVertexPosition(n-17+i,b)));
+    // Länge der offenen Kanten des Rocks zwischen Bund und Saum: Dort sähe man hindurch. Die Schürze ist an den Seiten offen.
+    const g=rock.geometry,p=g.attributes.position,kanten=new Map(),wort=i=>[p.getX(i),p.getY(i),p.getZ(i)].map(q=>Math.round(q*12000)).join();
+    for(let k=0;k<g.index.count;k++){const a=g.index.getX(k),b=g.index.getX(k%3<2?k+1:k-2),w=[wort(a),wort(b)].sort().join('|');kanten.set(w,kanten.has(w)?0:V().fromBufferAttribute(p,a).distanceTo(V().fromBufferAttribute(p,b))*Number(p.getY(a)>.2&&p.getY(a)<.9&&g.attributes.stoff.getX(a)===FACH.indexOf('rock')))}
+    const naht=[...kanten.values()].reduce((s,l)=>s+l,0);
     return {naht,gewichte:[...rock.morphTargetInfluences],richtung:o.root.rotation.y,x,y,z,abstand:dist(player.x-x,player.z-z)};
   },
+  // Wie weit Hose und Wams von Konrad im Stehen und Gehen höchstens durch seine Schaube stechen, wie `rockdurchstoss`, vom Knie bis zur Hüfte. Die Innenseiten der Beine zählen nicht, zwischen ihnen klafft die Schaube beim Gehen.
+  schaubendurchstoss:()=>{const v=V(),strahl=new T.Raycaster(),o=villagers[2],mantel=FACH.indexOf('schaube'),darunter=[FACH.indexOf('beine'),FACH.indexOf('wams')];let tief=0,proben=0;
+    for(const abstand of [1,40])for(const [geht,k] of [[0,0],...Array.from({length:8},(_,k)=>[1,k/8])]){
+      const {mesh}=o.puppe;belebt(o,1,.016,abstand,geht,k);o.root.updateMatrixWorld(true);mesh.skeleton.update();
+      const {position:p,stoff}=mesh.geometry.attributes,idx=[...mesh.geometry.index.array],achse=mesh.skeleton.bones[0].position,orte=Array.from({length:p.count},(_,i)=>mesh.getVertexPosition(i,V()));
+      const huelle=new T.Mesh(new T.BufferGeometry().setFromPoints(orte).setIndex(idx.filter((_,n)=>stoff.getX(idx[n-n%3])===mantel)),new T.MeshBasicMaterial({side:T.DoubleSide}));
+      for(const i of new Set(idx)){
+        if(!darunter.includes(stoff.getX(i))||p.getY(i)<.5||p.getY(i)>.9||Math.abs(p.getX(i))>.3||Math.abs(p.getX(i))<.08&&p.getZ(i)>0)continue;
+        const q=orte[i],weit=q.distanceTo(v.set(achse.x,q.y,achse.z));
+        strahl.set(v,q.clone().sub(v).normalize());const stoffe=strahl.intersectObject(huelle).at(-1);
+        if(stoffe){proben++;tief=Math.max(tief,weit-stoffe.distance)}
+      }
+    }
+    return {tief,proben}},
+  // Anteil der Blicke von oben auf den Oberkopf einer Person, die auf geschlossenes Haar treffen. Lücken zwischen Strähnen zählen nicht als Haar.
+  scheitel:i=>{const {head}=villagers[i],haar=head.children.find(m=>m.geometry?.attributes.strich),strahl=new T.Raycaster();strahl.camera=cam;let zu=0,alle=0;
+    head.updateWorldMatrix(true,true);
+    for(let x=-4;x<=4;x++)for(let z=-6;z<=3;z++){
+      strahl.set(head.localToWorld(V(x*.01,.4,z*.01)),V(0,-1,0));alle++;if(strahl.intersectObject(haar,false).some(o=>o.uv.x>=.75))zu++
+    }
+    return zu/alle},
   // Zahl der Schrecken durch die Glocke und Beginn des letzten.
   schwalben:()=>({schrecks:schwalbenSchrecks,beginn:schwalbenBeginn}),
   // Stellt Huhn `i` ruhig an eine Stelle.
@@ -295,14 +334,16 @@ window.jettenburg={
       const hoehe=(gang,phase)=>{belebt(o,1,.016,3,gang,phase);o.root.updateMatrixWorld(true);mesh.skeleton.update();
         let tief=Infinity;for(const i of new Set(mesh.geometry.index.array))if(mesh.geometry.attributes.position.getY(i)<.3)tief=Math.min(tief,mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld).y-H(x,z));return tief};
       return {name:o.name,stand:hoehe(0,0),gang:Array.from({length:8},(_,k)=>hoehe(1,k/8))}})}},
+  // Beginnt eine Handlung, rechnet sie bis `zeit` vor und zeichnet ein Bild. Für Aufnahmen und Prüfungen an einer festen Stelle der Bewegung.
+  spieleHandlung:(art,ding,zeit)=>{handle(art,{ding});for(let k=0;k<Math.round(zeit*50);k++)bewegeHandlung(.02);paint()},
   // Lässt `s` Sekunden Spielzeit verstreichen.
   spule:s=>{setzeSpiel.t(t+(s))},
   // Schlüssel des Spielstands im Speicher.
   standSchluessel:()=>STAND_SCHLUESSEL,
   // Weltangaben zum Prüfen des Spielstands. Ein Verweis für Aufrufe in der Seite, keine einfachen Daten.
   standWelt:()=>standWelt,
-  // Ob das Gegenüber eine Aktion anbietet, die noch offen ist: eine Station oder der Platz am Wirtstisch.
-  stationBereit:()=>!!(near&&near.action&&!near.done),
+  // Ob das Gegenüber eine offene Station des Auftrags ist. Klopfen, Steinwurf und Sitzplatz zählen nicht.
+  stationBereit:()=>!!errands[stage]?.includes(near)&&!near.done,
   // Sichtbarkeit der Werkstücke an den Stationen.
   stationenSichtbar:()=>Object.fromEntries(['minze','becher'].map(g=>[g,errands[STUFEN.findIndex(s=>s.gegenstand===g)].map(o=>o.prop.visible)])),
   // Zahl der Hühner, der Passanten und der spielenden Kinder.

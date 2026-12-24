@@ -67,7 +67,7 @@ test('ein beschädigter Eintrag führt zu einem sauberen Neustart', async () => 
   assert.equal(await knopf('error'), false);
   assert.equal(await kapitel(), 'Der erste Laib', 'das Titelbild nennt das erste Kapitel');
   // Was das Spiel über seine Welt weiß, muss zu dem passen, womit tests/unit/spielstand.test.js rechnet.
-  assert.deepEqual(await page.evaluate(() => jettenburg.standWelt()), { finale: 10, stationen: { 4: 3, 8: 1, 9: 3 }, grenzen: [-224, 228, -184, 347], wahl: { stueck: ['auto', 'Ruf', 'Markt', 'Feld', 'Kirche', 'Ochsen', 'Bach', 'Burg', 'Morgen', 'Abend', 'Nacht', 'Haerten', 'Laute'], quality: ['auto', 'high', 'low'], licht: ['geschichte', 'nachmittag', 'abend'] } });
+  assert.deepEqual(await page.evaluate(() => jettenburg.standWelt()), { finale: 10, stationen: { 4: 3, 8: 1, 9: 3 }, grenzen: [-224, 228, -184, 347], wahl: { stueck: ['auto', 'Ruf', 'Markt', 'Feld', 'Kirche', 'Ochsen', 'Bach', 'Burg', 'Morgen', 'Abend', 'Nacht', 'Haerten', 'Laute'], quality: ['auto', 'high', 'low'], licht: ['geschichte', 'nachmittag', 'abend'], bewegung: ['an', 'aus'], vibration: ['an', 'aus'] } });
   await zaehleSchreiben();
   await beobachteRolle();
   await spiel.betreten();
@@ -119,6 +119,10 @@ test('gespeichert wird beim Stufenwechsel und in ruhigen Abständen, nicht in je
       await page.evaluate(() => jettenburg.foto(true));
       await laibWeg();
       await page.evaluate(() => jettenburg.foto(false));
+      await freierLaib();
+      // Grüßt die andere Hand, senkt sich der Laib und kommt danach zurück.
+      await page.evaluate(() => jettenburg.spieleHandlung('gruessen', null, .2));
+      await page.waitForFunction(() => jettenburg.handlung().sichtbar && jettenburg.tragelaib().lage === 1.16, null, { polling: 'raf' });
       await freierLaib();
       // Dreht jemand das Handy in der Pause, rückt der Laib im ruhenden Bild an seinen neuen Platz.
       const gezeichnet = await page.evaluate(() => { document.getElementById('stop').click(); return jettenburg.gezeichnet(); }), groesse = page.viewportSize();

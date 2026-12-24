@@ -9,6 +9,7 @@ import {cleanView,direct,player,sanft,stage,stepClock,vel} from './spiel.js';
 import {FASSADE} from './fassade.js';
 import {film,still} from './regie.js';
 import {baueHand,faerbeAermel} from './ausruestung.js';
+import {handlung,handlungsReihe} from './handlung.js';
 const wartezeit=[0,0,0],besuche=[
  [[-42.08,-19.35],[-39.5,-11.6],[-46,-19.65],[-29.2,-11.4]],
  [[-17.825,2],[-17.18,-10.51],[-10.46,8.36],[-23.94,-4.47]],
@@ -397,7 +398,8 @@ function trageLaib(dt){
  faerbeAermel(l.hand.stoff);
  l.root.visible=stage===1&&!direct&&!film&&!cleanView;
  if(!l.root.visible){l.q=1.16;l.ziel=null;return}
- const ziel=!$('words').hidden||$('tip').textContent?1.16:!$('use').hidden||$('questScroll')?.95:.9;
+ // Greift, klopft oder grüßt die andere Hand, senkt er sich. Von Agnes kommt er erst, wenn sie ihn genommen hat.
+ const ziel=!$('words').hidden||$('tip').textContent||handlung||handlungsReihe.length?1.16:!$('use').hidden||$('questScroll')?.95:.9;
  if(ziel!==l.ziel){l.dauer=l.ziel===null?.38:.18;l.von=l.q;l.ziel=ziel;l.zeit=0}
  l.zeit+=dt;l.q=still.matches?ziel:T.MathUtils.lerp(l.von,ziel,sanft(l.zeit/l.dauer));
  // Auf breiten Tastbildschirmen reicht die Aktionstaste bis an die Kruste.
@@ -527,4 +529,4 @@ function beiseite(o,x,z,dt){
  if(intersects(x+o.shift.x,z+o.shift.y,.232))o.shift.set(0,0);
  return [x+o.shift.x,z+o.shift.y]
 }
-export {arbeitsgeraet,beiseite,bereiteWege,trageLaib,tragelaib,wartezeit,weg};
+export {arbeitsgeraet,beiseite,bereiteWege,handstueck,trageLaib,tragelaib,wartezeit,weg};
