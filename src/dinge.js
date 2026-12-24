@@ -19,6 +19,7 @@ import {sperreWiese} from './wiese.js';
 import {prevOrigin} from './licht.js';
 import {FUNDORTE} from './gegenstaende.js';
 import {spaeter} from './nachladen.js';
+import {nimmFormen} from './geraete.js';
 const PLATTE={holztisch:.757,vorratsbank:.513,sitzbank:.457,stammbank:.434,bienenstand:.498,trockengestell:1.71,truhe:.462,weinfass:.85,arbeitstisch:.795,melkschemel:.278,karren:.68,brettstapel:.425};
 const MAHLZEIT=[['teller',-.45,.16],['loeffel',-.27,.17,.3],['brotlaib',-.5,-.14,.4],['bierkrug',-.12,.2,2.2],['steinkrug',.08,-.12,.8],['schale',.4,.12],['holzbecher',.62,.16],['apfel',.31,-.17,1],['apfel',.38,-.11,3],['kaese',.62,-.16,.5]];
 const SZENEN={
@@ -177,7 +178,7 @@ function stelleDinge(questOrte=[],festes=[]){
  for(const [x,z] of ziele)halteFrei(x,z,1.15);
  const flaechen=[],hindernisse=new Map(),strassen=new Map(),raster=new Map();
  for(const o of obstacles)lege(hindernisse,o.x,o.z,Math.hypot(o.r,o.t),o);
- // Neben dem Weg bleibt so viel frei, wie routes() (bewohner.js) für die Spuren der Passanten verlangt. Sonst liefen sie andere Strecken.
+ // Neben dem Weg bleibt so viel frei, wie die Bewohner auf ihren Wegen brauchen (bereiteWege in tagwerk.js).
  for(const [,breit,pts] of roads)for(let i=1;i<pts.length;i++){
   const [a,b]=pts[i-1],[u,v]=pts[i],n=Math.ceil(dist(u-a,v-b)/12)||1;
   for(let k=0;k<n;k++){const teil=[a+(u-a)*k/n,b+(v-b)*k/n,a+(u-a)*(k+1)/n,b+(v-b)*(k+1)/n,Math.max(breit*.5-.1,breit*.235+.82)];lege(strassen,(teil[0]+teil[2])/2,(teil[1]+teil[3])/2,6+breit/2,teil)}
@@ -361,7 +362,7 @@ function stelleFormenAuf(formen,leicht){
   setzeWelt.region('dinge');setzeWelt.frame(lage);
   draw(formen[ding],dingStoff,0xffffff,0,0,0,1,1,1);if(ferne[ding])draw(ferne[ding],dingStoff,0xffffff,0,0,0,1,1,1)
  }
- setzeWelt.region(alt);setzeWelt.frame(rahmen);flush();ersetzeAlte(formen);
+ setzeWelt.region(alt);setzeWelt.frame(rahmen);flush();ersetzeAlte(formen);nimmFormen(formen,dingStoff);
  // Nach einem Ausfall steht der Spieler vielleicht dort, wo eben noch nichts zu sehen war. Dieses eine Ding sperrt dann nicht, sonst säße er fest.
  if(dingeStand==='fehlt'){
   const fest=[...dingHindernisse,...wagenplaetze].filter(o=>!trifftRechteck(o,player.x,player.z,.3)),n=obstacles.length;

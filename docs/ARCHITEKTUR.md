@@ -182,6 +182,16 @@ Der Fortschritt liegt im `localStorage` des Browsers unter dem Schlüssel `jette
 - **Rock, Schürze und Talar** hängen nicht an den Beinen, sondern an zwölf Bahnen rundum (`src/rockfall.js`). Je Bahn gibt es zwei Gelenke, `legeRock()` in `schritte.js` stellt sie, sobald die Beine für das Bild feststehen. Ein neues bodenlanges Teil kommt in `HAENGT` in `gewand.js`. Prüfen mit `jettenburg.rockdurchstoss()` und `jettenburg.roecke()`.
 - `tests/unit/bewegung.test.js` prüft Übergänge, `jettenburg.haltungen()` im Browser, ob die Hände ankommen und die Füße stehen.
 
+## Bewohner, Tagwerk und Ereignisse
+
+Fünf Rechenmodule ohne Spielzustand: `wegenetz.js` (Netz und kürzeste Wege), `tagesplan.js` (40 Bewohner, zwölf Arbeiten, 53 Arbeitsplätze), `umfeld.js` (wer ungesehen wohin darf, Liste der Ereignisse), `arbeitshaltung.js` (Bewegungen der Arbeiten), `tierform.js` (Körper der Tiere). Darauf bauen `tageslauf.js` (schickt Leute auf Wege und an Plätze), `geraete.js` (Werkzeug in der Hand, Dinge am Platz, Ochsenkarren), `tiere.js` und `dorfregie.js` (Aufbau, Ereignisse, Nachschub).
+
+- **Ablauf je Bewohner:** `o.zweck` ist der Platz, `o.strecke` der Weg dorthin, `o.arbeit` die laufende Arbeit, `o.dienst` gehört einem Ereignis. `gangSchritt()` schaltet weiter, `weicheAus()` hilft bei versperrtem Weg.
+- **Nie vor aller Augen:** Wer versetzt wird oder verschwindet, muss am alten und neuen Ort `unbeobachtet()` sein. `holeHerbei()` holt so den Entferntesten in die Nähe, wenn es um den Spieler leer ist.
+- **Neue Arbeit:** Eintrag in `ARBEITEN`, Haltung in `ARBEITSHALTUNGEN`, Gerät in `geraete.js`, mindestens ein Platz in `ARBEITSPLAETZE`.
+- **Neues Ereignis:** Eintrag in `EREIGNISSE` und ein Ablauf in `ABLAUF`. Er liefert `{dauert()}` oder null, wenn es gerade nicht geht.
+- Prüfen: `tests/unit/tagesplan.test.js`, `tests/e2e/lebendig.test.js`, `jettenburg.regie()` und `jettenburg.ereignis(id)`.
+
 ## Hühner
 
 Jedes Huhn in `bewohner.js` hat ein Feld `hof` (x, z): einen freien Platz neben einem Haus, den sich nahe Hühner teilen. `dorfStatistik()` liefert ihn als sechstes Feld, das siebte sagt, ob das Huhn flattert. Im Umkreis von 6 m um `hof` läuft es zu wechselnden Zielen, pickt und wartet. Kommt der Spieler näher als 2,2 m, flieht es 1,2 Sekunden flatternd, höchstens 7,8 m weit vom Hof weg. `fluchtweg()` wählt dafür die gerade Strecke, an deren Ende der Spieler am weitesten weg ist, auch an ihm vorbei. Das Huhn behält sie, bis sie versperrt ist. In `passantImWeg` zählen Hühner nicht mit.

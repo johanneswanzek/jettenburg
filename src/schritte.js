@@ -183,8 +183,9 @@ function belebt(o,t,dt,d,walk,phase,run=false){
  }
  h.position.y+=STAND_TIEF*(1-amt);
  haltungHoch=0;for(const f of o.puppe.schritt)f.fill(0);
- if(o.last)setzeHaltung(o,o.last,t,walk);
- if(o.tut&&d<(small?14:26))setzeHaltung(o,o.tut,t,walk);
+ if(o.last&&!o.arbeit)setzeHaltung(o,o.last,t,walk);
+ // Eine Arbeit erkennt man von weitem, eine Geste nur von nahem.
+ if(o.tut&&d<(o.arbeit?46:small?14:26))setzeHaltung(o,o.tut,t,walk);
  // Im Stand bleiben die Füße, wo sie sind, was immer die Hüfte tut. Ein Schritt bei der Übergabe geht vor.
  const fest=(1-amt)*(1-clamp(advance*8,0,1))*(1-Number(!!o.kick));
  if(fest>.01&&d<(small?18:30))stelleFuesse(o.puppe,fest,o.tut||o.last?haltungHoch:0);
@@ -193,7 +194,8 @@ function belebt(o,t,dt,d,walk,phase,run=false){
   by.LeftUpLeg.rotation.x-=.95*k;by.LeftLeg.rotation.x+=.38*k*k;by.LeftFoot.rotation.x-=.09*k
  }
  o.puppe.haupt.quaternion.copy(o.head.quaternion);
- if(o.puppe.bahnen.length)legeRock(o.puppe);
+ // Von fern sieht niemand die Falten, der Stoff hängt dann einfach herab.
+ if(o.puppe.bahnen.length){if(d<50){legeRock(o.puppe);o.puppe.haengt=false}else if(!o.puppe.haengt){for(const b of o.puppe.bahnen){b.quaternion.identity();b.scale.y=1}o.puppe.haengt=true}}
  if(o.puppe.rock)saumFolgt(o,dt,d)
 }
 // Gelenke der Rockbahnen, je Bahn eines auf Hüfthöhe und eines am Knie. Sie sitzen im Stoff, nicht in der Achse, sonst höbe sich der Saum beim Ausgreifen.
@@ -311,6 +313,16 @@ function setzeHaltung(o,tut,t,walk){
 function gelenkOrt(o,name,ort){
  const {puppet,by}=o.puppe;lageVon(by[name],ort,ankerDreh,puppet);return ort.multiply(puppet.scale).add(puppet.position)
 }
+// Der Griffpunkt in der Faust, ein Stück vor dem Handgelenk.
+function griffOrt(o,name,ort){
+ const {puppet,by}=o.puppe,hand=by[name];lageVon(hand,ort,ankerDreh,puppet);
+ return ort.add(lagePunkt.copy(hand.position).normalize().multiplyScalar(.085).applyQuaternion(ankerDreh)).multiply(puppet.scale).add(puppet.position)
+}
+// Schließt oder öffnet die Hände. Beide Fassungen bleiben im Speicher, der Wechsel kostet nur beim ersten Mal.
+function macheFaust(o,zu){
+ const p=o.puppe;if(!!p.faust===zu)return;p.faust=zu;
+ p.nah=trachtnetz(p.art,p.teile,p.fein?FEIN:FERN,zu);p.fern=trachtnetz(p.art,p.teile,FERN,zu)
+}
 function saumFolgt(o,dt,d){
  const p=o.puppe,ort=o.root.position,[voll,aus]=small?[3.5,5.5]:[5,8];
  // Außer Sicht, bei reduzierter Bewegung und nach einem Sprung beginnt der Verlauf neu, ohne Impuls.
@@ -323,4 +335,4 @@ function saumFolgt(o,dt,d){
 const poseCVec=new T.Vector3();
 
 
-export {anziehen,belebt,gelenkOrt,puppen};
+export {anziehen,belebt,gelenkOrt,griffOrt,macheFaust,puppen};
