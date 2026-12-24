@@ -22,7 +22,8 @@ def druck(quelle, ziel):
     # Mittiger Zuschnitt auf 5:3.
     cb, ch = min(b, int(t * 5 / 3)), min(t, int(b * 3 / 5))
     x0, y0 = (b - cb) // 2, (t - ch) // 2
-    grau = np.asarray(bild.crop((x0, y0, x0 + cb, y0 + ch)).resize((w, h), Image.LANCZOS), float) / 255 @ [.3, .59, .11]
+    farbe = np.asarray(bild.crop((x0, y0, x0 + cb, y0 + ch)).resize((w, h), Image.LANCZOS), float) / 255
+    grau = farbe @ [.3, .59, .11]
     saat = np.random.default_rng(1520)
 
     def rauschen(r):
@@ -32,6 +33,9 @@ def druck(quelle, ziel):
     # Halb Rang, halb Helligkeit: Auch eine dunkle Ansicht behält helle Flächen.
     rang = np.argsort(np.argsort(weich(grau, 5).ravel())).reshape(h, w) / grau.size
     ton = .6 * rang + .4 * np.clip(weich(grau, 3) * 1.4, 0, 1)
+    # Gras und Laub bleiben auch im Schatten hell, sonst verschwinden Bach, Steine und Zäune in ihrer Schraffur.
+    rot, gruen, blau = (weich(farbe[..., i], 3) for i in range(3))
+    ton += (.95 - ton) * .55 * weich(((gruen > rot * .97) & (gruen > blau * 1.25)).astype(float), 4)
     # Umrisse: dunkler als die Umgebung. Einzelne Sprenkel (Wolken, Körnung) fallen weg.
     kante = weich(grau, 5) - weich(grau, 1.6) > .03
     kante &= weich(kante.astype(float), 6) > .14
