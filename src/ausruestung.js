@@ -95,7 +95,7 @@ function baueHaende(){
  // Von unten liegt die Krempe im eigenen Schatten.
  hut.material=ausruestungStoff.clone();hut.material.color.setScalar(.42);hut.frustumCulled=false;
  gruppe.add(rechts.wurzel,links.wurzel,hut);scene.add(gruppe);
- return {gruppe,rechts,links,hut,schwung:0,blick:player.yaw,gesenkt:+haendeVoll()}
+ return {gruppe,rechts,links,hut,schwung:0,blick:player.yaw,gesenkt:+haendeVoll(),dunkel:+haendeVoll()}
 }
 // Kerzenlicht. Es kommt erst in die Szene, wenn die Stoffe dafür übersetzt sind, sonst stockt das Bild beim Anlegen.
 let kerze=null;
@@ -127,13 +127,17 @@ function zeigeAusruestung(){
  haende.hut.visible=kopf==='strohhut';
  stelleKerze(wirkung(tasche).licht)
 }
+// Für das Bild der Pause: ohne Übergang dorthin, wo die Hände hingehören.
+function ruheHaende(){if(haende){haende.gesenkt=haende.dunkel=+haendeVoll();bewegeHaende(0)}}
 // Je Bild nach der Kamera: Hände folgen dem Blick, wippen im Schritt und sinken weg, wenn beide zu etwas anderem gebraucht werden.
 function bewegeHaende(dt){
  if(!haende)return;
  const h=haende,ruhig=still.matches,weit=Math.tan(cam.fov*pi/360)*cam.aspect;
  h.gruppe.visible=!film&&!cleanView;
  h.gruppe.position.copy(cam.position);h.gruppe.quaternion.copy(cam.quaternion);
- const weg=+!!(haendeVoll()||handlung);
+ // dunkel folgt nur dem, was länger dauert: Ein Gruß löscht die Laterne nicht.
+ const voll=+haendeVoll(),weg=+!!(voll||handlung);
+ h.dunkel=ruhig?voll:h.dunkel+(voll-h.dunkel)*(1-Math.exp(-dt*7));
  h.gesenkt=ruhig?weg:h.gesenkt+(weg-h.gesenkt)*(1-Math.exp(-dt*(handlung?16:7)));
  const gedreht=clamp((player.yaw-h.blick)/Math.max(dt,.001),-3,3);h.blick=player.yaw;
  h.schwung+=((ruhig?0:gedreht*.012)-h.schwung)*(1-Math.exp(-dt*9));
@@ -155,7 +159,7 @@ function bewegeHaende(dt){
  if(kerze?.an){
   kerze.licht.position.set(-.33,-.46,-.66).applyQuaternion(cam.quaternion).add(cam.position);
   const flackern=ruhig?1:.93+.05*sin(t*11.3)+.04*sin(t*17.9+1);
-  kerze.licht.intensity=2.6*flackern*(1-h.gesenkt);hornStoff.emissiveIntensity=1.5*flackern
+  kerze.licht.intensity=2.6*flackern*(1-h.dunkel);hornStoff.emissiveIntensity=1.5*flackern
  }
 }
 
@@ -205,4 +209,4 @@ function fundAnbieten(){
  }
  return beste
 }
-export {ARMLAENGE,AUSRUESTUNG,UNTERLAGE,ausruestungsNetz,baueHand,bewegeHaende,faerbeAermel,fundAnbieten,fundNetze,fundstellen,haende,kerze,ladeAusruestung,zeigeAusruestung,zeigeFunde};
+export {ARMLAENGE,AUSRUESTUNG,UNTERLAGE,ausruestungsNetz,baueHand,bewegeHaende,faerbeAermel,fundAnbieten,fundNetze,fundstellen,haende,kerze,ladeAusruestung,ruheHaende,zeigeAusruestung,zeigeFunde};

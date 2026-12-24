@@ -25,7 +25,7 @@ import {naehe,spaeter,starteNachladen} from './nachladen.js';
 import {brichRedeAb,gegenueber,haendlerstand,pruefeSperren,redeVor,redeWeiter,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehleTaste,zeilenFuer} from './reihenspiel.js';
 import {NEBEN} from './reihen.js';
 import {aufgabeVon,laufende,liesLauf} from './reihenlauf.js';
-import {bewegeHaende,fundAnbieten,fundstellen,haende,ladeAusruestung} from './ausruestung.js';
+import {bewegeHaende,fundAnbieten,fundstellen,ladeAusruestung,ruheHaende} from './ausruestung.js';
 import {oeffneTasche,setzeTasche,tasche,tempo} from './inventar.js';
 import {baueHandlungen,bewegeHandlung,brichHandlungAb,handle,handlungLaeuft,klopfAngebot,waermeHandlungenVor,wurfAngebot} from './handlung.js';
 import {blicktempo,druecke,gamepad,gehwunsch,greifeSteuerkreis,imGehfeld,joy,joystick,kameraRuhig,liesGamepad,loseSteuerkreis,pruefeVorgemerkt,vergissDruck,vibriere} from './eingabe.js';
@@ -511,7 +511,7 @@ function play(){
 function clearInput(){vel.set(0,0);loseSteuerkreis();gamepad.gehen={x:0,y:0};vergissDruck();for(let k in keys)keys[k]=false}
 // klang: Ein kurzer Klang darf noch ausklingen, bevor der Ton anhält.
 function pause({klang}={}){
- if(!playing)return;photograph(false);playing=false;clearInput();brichHandlungAb();if(haende){haende.gesenkt=+!!sitz;bewegeHaende(0)}suppressLock=true;
+ if(!playing)return;photograph(false);playing=false;clearInput();brichHandlungAb();ruheHaende();suppressLock=true;
  if(document.pointerLockElement)document.exitPointerLock();
  for(let tr of Object.values(tracks))tr.pause();
  // Spricht gerade jemand, hält der Ton sofort an, sonst liefe die Zeile weiter.

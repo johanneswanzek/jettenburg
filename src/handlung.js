@@ -315,4 +315,4 @@ function wurfAngebot(){
  }
  return null
 }
-export {baueHandlungen,bewegeHandlung,brichHandlungAb,buehne,handle,handlung,handlungLaeuft,handlungsReihe,klopfAngebot,reiheHandlung,tueren,waermeHandlungenVor,wurfAngebot};
+export {baueHandlungen,bewegeHandlung,brichHandlungAb,buehne,handle,handlung,handlungLaeuft,handlungsReihe,klopfAngebot,reiheHandlung,tuerantwort,tueren,waermeHandlungenVor,wurfAngebot};

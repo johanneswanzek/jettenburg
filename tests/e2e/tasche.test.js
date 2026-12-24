@@ -103,6 +103,14 @@ test('im Fenster anlegen, ablegen und essen, mit Maus und Tastatur', async () =>
 test('Spieß braucht beide Hände, die Laterne leuchtet', async () => {
   await hebeAuf('laterne');
   await spiel.page.waitForFunction(() => { const h = jettenburg.haende(); return h.links === 'laterne' && h.rechts === 'beil' && h.licht && h.hell > 1; }, null, { timeout: 90000 });
+  // Grüßen senkt die Laterne kurz, ihr Licht bleibt.
+  const dunkelste = await spiel.page.evaluate(() => new Promise(fertig => {
+    let hell = Infinity;
+    jettenburg.spieleHandlung('gruessen', null, .1);
+    const sieh = () => { hell = Math.min(hell, jettenburg.haende().hell); if (jettenburg.handlung().art) requestAnimationFrame(sieh); else fertig(hell); };
+    requestAnimationFrame(sieh);
+  }));
+  assert.ok(dunkelste > 1, 'beim Grüßen leuchtet die Laterne weiter: ' + dunkelste);
   await hebeAuf('spiess');
   assert.deepEqual([(await tasche()).an.rechts, (await tasche()).an.links], ['beil', 'laterne'], 'das Fundstück räumt keine volle Hand');
   await spiel.page.keyboard.press('i');
@@ -133,6 +141,9 @@ test('nach dem Neuladen ist alles noch da, und der Auftrag nimmt seinen Gegensta
   // Konrads Laib braucht beide Arme: Der angelegte Spieß bleibt weg, bis der Laib übergeben ist.
   await spiel.page.waitForFunction(() => jettenburg.tragelaib()?.sichtbar && jettenburg.haende()?.sichtbar && jettenburg.haende().rechts === null);
   assert.equal((await tasche()).an.rechts, 'spiess', 'angelegt bleibt er trotzdem');
+  // Auch das Bild der Pause zeigt ihn nicht neben dem Laib.
+  assert.equal(await spiel.page.evaluate(() => { document.getElementById('stop').click(); return jettenburg.haende().rechts; }), null);
+  await spiel.page.evaluate(() => document.getElementById('start').click());
   // Ebenso die Laterne samt ihrem Licht.
   const lege = async id => {
     await spiel.page.keyboard.press('i');
