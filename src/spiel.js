@@ -25,6 +25,7 @@ import {naehe,spaeter,starteNachladen} from './nachladen.js';
 import {brichRedeAb,gegenueber,haendlerstand,pruefeSperren,redeVor,redeWeiter,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehleTaste,zeilenFuer} from './reihenspiel.js';
 import {NEBEN} from './reihen.js';
 import {aufgabeVon,laufende,liesLauf} from './reihenlauf.js';
+import {stelleDinge} from './dinge.js';
 import {bewegeHaende,fundAnbieten,fundstellen,haende,ladeAusruestung} from './ausruestung.js';
 import {oeffneTasche,setzeTasche,tasche,tempo} from './inventar.js';
 import {baueHandlungen,bewegeHandlung,brichHandlungAb,handle,handlungLaeuft,klopfAngebot,waermeHandlungenVor,wurfAngebot} from './handlung.js';
@@ -610,7 +611,7 @@ function loop(now){
  if(loaded>=jobs.length&&$('start').disabled){himmelslicht();setzeKartenNaehe(naehe(scene,player.x,player.z));$('start').disabled=false;performance.mark('startknopf');starteNachladen();$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten';$('load').hidden=true}
  requestAnimationFrame(loop)
 }
-objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();haendlerstand();finishing();atmosphere();fundstellen();flush();sperreReihenOrte();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();baueDorfregie();baueHandlungen();
+objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();haendlerstand();finishing();atmosphere();fundstellen();stelleDinge();flush();sperreReihenOrte();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();baueDorfregie();baueHandlungen();
 // Saved game. Read once after the world stands, written on stage changes, on pause and at calm intervals.
 // Without localStorage (private window, policy) `speicher` stays empty and the game runs as before.
 const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:GRENZEN,wahl:{stueck:[...$('stueck').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value),licht:[...$('licht').options].map(o=>o.value),bewegung:['an','aus'],vibration:['an','aus']}};
@@ -708,4 +709,4 @@ ladeStand();
 resize();home();himmelslicht();requestAnimationFrame(loop);
 // Andere Module ändern diese Werte nur hierüber, eine importierte Bindung lässt sich nicht beschreiben.
 const setzeSpiel={glockeNeu:w=>glockeNeu=w,nextTalk:w=>nextTalk=w,ringAt:w=>ringAt=w,ringCount:w=>ringCount=w,sceneTime:w=>sceneTime=w,sitz:w=>sitz=w,stage:w=>stage=w,t:w=>t=w,tipEnd:w=>tipEnd=w};
-export {activeLine,adapt,amZiel,anfang,anglePan,aufstehen,bankToene,bus,cleanView,clearInput,closeDialog,context,direct,direction,effect,factor,faders,gangbild,gruesse,hint,hole,hush,jaw,keys,knapp,ladeStimmenVor,line,mausfund,near,nextTalk,notice,openDialog,pad,pause,photograph,player,playing,roundSound,ruf,sanft,sceneTime,schweig,setzeSpiel,sichern,silent,sitz,smooth,sprich,stage,standWelt,started,stepClock,stimmziel,stosseKopf,t,target,tipEnd,turn,until,use,vel,visit,webklang};
+export {activeLine,adapt,amZiel,anfang,anglePan,aufstehen,bankToene,bus,cleanView,clearInput,closeDialog,context,direct,direction,effect,factor,faders,gangbild,gruesse,hint,hole,hush,jaw,keys,knapp,ladeStimmenVor,line,maleStandbild,mausfund,near,nextTalk,notice,openDialog,pad,pause,photograph,player,playing,roundSound,ruf,sanft,sceneTime,schweig,setzeSpiel,sichern,silent,sitz,smooth,sprich,stage,standWelt,started,stepClock,stimmziel,stosseKopf,t,target,tipEnd,turn,until,use,vel,visit,webklang};

@@ -45,7 +45,7 @@ void bewege(inout vec3 p,inout vec3 n){
 }`;
 // SCHWUNG und BEUGE: Weite der Beine. HUEFTE: Drehpunkt beim Sitzen. SITZTIEF: So weit sinkt der Leib dabei.
 const MASSE={hund:[.52,.9,'.47,-.22',.235,.018],katze:[.6,1.,'.22,-.13',.115,.008],gans:[.5,.8,'.25,0.',0,.006],schwein:[.42,.8,'.44,-.36',0,.01],ochse:[.36,.7,'.92,-.62',0,.012]};
-function stoff(art,Bau,extra){
+function tierStoff(art,Bau,extra){
  const m=new Bau(extra),[schwung,beuge,huefte,tief,wippe]=MASSE[art];
  const kopf=`#define SCHWUNG ${schwung.toFixed(3)}\n#define BEUGE ${beuge.toFixed(3)}\n#define HUEFTE ${huefte}\n#define SITZTIEF ${tief.toFixed(3)}\n#define WIPPE ${wippe.toFixed(4)}\n#define ZWEIBEIN ${art==='gans'?'1.':'0.'}\n`+GELENKE;
  m.onBeforeCompile=s=>{
@@ -92,8 +92,8 @@ function baueTiere({frei}){
   g.setAttribute('position',new T.BufferAttribute(f.lage,3));g.setAttribute('color',new T.BufferAttribute(f.farbe.map(v=>Math.pow(v,2.2)),3));
   g.setAttribute('gelenk',new T.BufferAttribute(f.gelenk,3));g.setAttribute('knie',new T.BufferAttribute(f.knie,2));g.setIndex(new T.BufferAttribute(f.index,1));g.computeVertexNormals();
   g.setAttribute('regung',new T.InstancedBufferAttribute(new Float32Array(n*4),4));g.setAttribute('haltung',new T.InstancedBufferAttribute(new Float32Array(n*2),2));
-  const m=netze[art]=new T.InstancedMesh(g,stoff(art,T.MeshStandardMaterial,{vertexColors:true,roughness:.88}),n);
-  m.customDepthMaterial=stoff(art,T.MeshDepthMaterial,{depthPacking:T.RGBADepthPacking});m.name='tier-'+art;
+  const m=netze[art]=new T.InstancedMesh(g,tierStoff(art,T.MeshStandardMaterial,{vertexColors:true,roughness:.88}),n);
+  m.customDepthMaterial=tierStoff(art,T.MeshDepthMaterial,{depthPacking:T.RGBADepthPacking});m.name='tier-'+art;
   m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.instanceMatrix.setUsage(T.DynamicDrawUsage);m.visible=false;
   // Ein Eintrag vorab, sonst fehlt der Farbwert je Tier im ersten Programm und es wird später neu übersetzt.
   m.setColorAt(0,tiere.find(o=>o.art===art).ton);m.count=0;scene.add(m)

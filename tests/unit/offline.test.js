@@ -31,12 +31,13 @@ function probe(t) {
     'assets/textures/wand.webp': Buffer.from([0, 255]),
     'assets/modelle/rock.bin': Buffer.from([1, 2]),
     'assets/audio/Schritt.mp3': Buffer.from([255, 0]),
+    'assets/modelle/form.bin': Buffer.from([1, 2]),
     'vendor/three.min.js': 'window.folge.push("three");',
     'vendor/THREE-LICENSE.txt': 'Three-Lizenz',
     'data/dorf.js': skript,
     'data/netze.json': '{"a":1}',
     'src/welt.js': 'const wand = window.bundle["wand.webp"];\nexport {wand};\n',
-    'src/ende.js': "import {wand} from './welt.js';\nwindow.folge.push(wand); window.ende = '</body>';\n",
+    'src/ende.js': "import {wand} from './welt.js';\nwindow.folge.push(wand, window.bundle['form.bin']); window.ende = '</body>';\n",
     'Quellen.txt': quellen
   };
   for (const [name, inhalt] of Object.entries(dateien)) {
@@ -60,7 +61,7 @@ test('bettet Ressourcen und Module ein und erhält Reihenfolge und Lizenztexte',
   for (const [, base64, inline] of html.matchAll(/<script(?: src="data:text\/javascript;charset=utf-8;base64,([^"]+)")?>([\s\S]*?)<\/script>/g)) {
     vm.runInNewContext(base64 ? Buffer.from(base64, 'base64').toString('utf8') : inline, sandbox);
   }
-  assert.deepEqual(Array.from(sandbox.window.folge), ['inline', 'three', 'data:image/webp;base64,AP8=']);
+  assert.deepEqual(Array.from(sandbox.window.folge), ['inline', 'three', 'data:image/webp;base64,AP8=', 'data:application/octet-stream;base64,AQI=']);
   assert.equal(sandbox.window.buchstaben, '</ScRiPt> <!-- <script>');
   assert.equal(sandbox.window.ende, '</body>');
   assert.equal(sandbox.window.bundle['Schritt.mp3'], 'data:audio/mpeg;base64,/wA=');
