@@ -53,7 +53,7 @@ def schreibe(quelle, ziel, filter_davor='anull'):
 def schneiden(roh, namen):
     """Eine Erzeugung mit mehreren Zeilen: geteilt wird an den längsten Pausen."""
     lang = dauer(roh)
-    text = befehl('ffmpeg', '-i', roh, '-af', 'silencedetect=noise=-42dB:d=.12', '-f', 'null', '-').stderr
+    text = befehl('ffmpeg', '-i', roh, '-af', 'silencedetect=noise=-42dB:d=0.12', '-f', 'null', '-').stderr
     ab = [float(x) for x in re.findall(r'silence_start: (-?[\d.]+)', text)]
     bis = [float(x) for x in re.findall(r'silence_end: ([\d.]+)', text)] + [lang]
     innen = sorted((p for p in zip(ab, bis) if p[0] > .3 and p[1] < lang - .3), key=lambda p: p[0] - p[1])

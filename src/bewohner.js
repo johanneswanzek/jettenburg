@@ -13,13 +13,14 @@ import {hausTest} from './siedlung.js';
 import {waterAt} from './alltag.js';
 import {BALL_AM_FUSS,abstandZurStrecke,ballbahn,punktAuf,schussplatz,streckeFrei,waehleKind} from './ballspiel.js';
 import {film} from './regie.js';
-import {activeLine,anglePan,bus,cleanView,context,direct,effect,gruesse,jaw,player,playing,ruf,silent,sitz,t,tipEnd,vel} from './spiel.js';
+import {activeLine,anglePan,bus,cleanView,context,direct,effect,jaw,player,playing,silent,sitz,t,tipEnd,vel} from './spiel.js';
 import {GAESTE} from './reihen.js';
 import {gegenueber} from './reihenspiel.js';
 import {klangAn,klangzufall} from './klang.js';
+import {gruesse,ruf} from './zuruf.js';
 import {handle} from './handlung.js';
 import {FRISUREN,frisur,gesichtshaar,haarstoff,stirnband} from './haare.js';
-const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,kinderInfo,ballAngebot,ballspielAus,passanten,grussAngebot}=(()=>{
+const {gaeste,leute,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,kinderInfo,ballAngebot,ballspielAus,passanten,grussAngebot}=(()=>{
  const names=['Ursula Schmid','Jörg Karrer','Greta Haug','Lienhart Renz','Anna Sauter','Michel Beck','Barbara Küfer','Hans Binder','Ottilie Reiff','Ulrich Schütz','Margreth Kurz','Balthasar Maier','Katharina Bühler','Klaus Gerber','Verena Braun','Endres Dietrich','Dorothea Schlayer','Martin Weiß','Agatha Lutz','Dietrich Schmid','Klara Bader','Heinz Seiler','Ursula Bühler','Hans Vischer','Elsa Kraus','Wendel Braun','Regina Wolf','Caspar Koch','Lisbeth Lutz','Peter Haug','Gertrud Roth','Heinrich Wagner','Walpurga Ott','Matthias Kern'];
  const folk=[],palette=[0x693936,0x405450,0x865126,0x414868,0x657040,0x653f2d,0x315965];
  const linen=0xe0d3b5,hide=0x42291e,straw=0xb4894c;
@@ -176,7 +177,7 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
     if(rank>score){best={path,x,z,goal:f>.5?a:b};score=rank}
    }
    if(!best)continue;
-   const o={...best,r,bird,partner:null,talk:0,cool:rand()*8,hand:i%2,name:names[i],ruf:4+i%6,root:joint(),limbs:[],parts:[],fluegel:[],speed:bird?.32+rand()*.22:.77+rand()*.43,step:rand()*tau,wait:i%4===0?rand()*5:0,walk:0};
+   const o={...best,r,bird,partner:null,talk:0,cool:rand()*8,hand:i%2,name:names[i],root:joint(),limbs:[],parts:[],fluegel:[],speed:bird?.32+rand()*.22:.77+rand()*.43,step:rand()*tau,wait:i%4===0?rand()*5:0,walk:0};
    o.root.scale.setScalar(.91+.14*rand());o.root.rotation.y=Math.atan2(o.goal.x-o.x,o.goal.z-o.z);
    if(bird)hen(o,i);else person(o,i);
    folk.push(o)
@@ -210,7 +211,7 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
  function wendeGast(o,dt){
   o.distance=dist(o.x-player.x,o.z-player.z);
   o.redet=activeLine>=0&&D.lines[activeLine][0]===o.i;
-  o.mund=o.redet?jaw:0;if(o.redet)o.talk+=dt;
+  o.mund=o.redet?jaw:ruf?.o===o?o.mund:0;if(o.redet)o.talk+=dt;
   const a=o.ruhe+.25*sin(t*.21+o.i);
   turnTo(o,o.distance<3.6||gegenueber()===o.i?player:{x:o.x+sin(a),z:o.z+cos(a)},dt*.55)
  }
@@ -349,8 +350,7 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
   games.push(game);
   for(let k=0;k<2;k++){
    const i=(chase?2:0)+k,spot=k?lane.end:lane.start,goal=k?lane.start:lane.end;
-   const o={...spot,path:lane,goal,platz:spot,child:true,ruf:i,r:.27,game,name:['Trine Haug','Hänschen Beck','Elslin Schmid','Fritz Karrer'][i],
-    call:['Obacht, gleich kommt der Ball!','Spielst du mit uns?','Psst, verrat mich nicht!','So schnell fängst du mich nie!'][i],
+   const o={...spot,path:lane,goal,platz:spot,child:true,r:.27,game,name:['Trine Haug','Hänschen Beck','Elslin Schmid','Fritz Karrer'][i],
     root:joint(),parts:[],limbs:[],speed:1.88+.23*k,walk:0,step:k*pi,wait:0,wave:0,kick:0,cool:0};
    o.root.scale.setScalar([.738,.668,.708,.77][i]);person(o,[4,1,6,3][i]);
    o.root.rotation.y=Math.atan2(goal.x-o.x,goal.z-o.z);
@@ -538,7 +538,7 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
   if((o.x-player.x)*sin(player.yaw)-(o.z-player.z)*cos(player.yaw)<.35*d)return;
   for(let s=.2;s<d;s+=.2)if(intersects(player.x+(o.x-player.x)*s/d,player.z+(o.z-player.z)*s/d,.04))return;
   o.wave=2.35;quietUntil=t+(o.child?14:7);
-  gruesse(o)
+  gruesse(o,'vorbei')
  }
  function kinderInfo(){
   return games.map(g=>({ort:g.place,spiel:g.chase?'Fangen':'Ball',runden:g.rounds,mit:g.mit,zusammen:g.zusammen,
@@ -715,7 +715,7 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
   if(!o||o.wave||o.kick||o.partner||o.game?.mit)return null;
   return {action:'Grüßen',gruss:true,tue(){handle('gruessen');o.wave=2.35;gruesse(o)}}
  }
- return {gaeste,grussAngebot,ballAngebot,ballspielAus,kinderInfo,passanten:()=>folk.filter(o=>!o.bird).map(({name,frisur,tuch,gesicht})=>({name,frisur,tuch,gesicht})),dorfStatistik:()=>folk.filter(o=>!o.child&&!o.gast).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner,o.hof?[o.hof.x,o.hof.z]:null,o.flattern>.5]),stelleHuhn,mehrLeben:init,belebeDorf:animate,passantenName:()=>gemeint()?.name||'',passantImWeg:(x,z,ohne)=>folk.some(o=>!o.bird&&o!==ohne&&dist(o.x-x,o.z-z)<o.r+.23)}
+ return {gaeste,leute:()=>folk.filter(o=>!o.bird),grussAngebot,ballAngebot,ballspielAus,kinderInfo,passanten:()=>folk.filter(o=>!o.bird).map(({name,frisur,tuch,gesicht})=>({name,frisur,tuch,gesicht})),dorfStatistik:()=>folk.filter(o=>!o.child&&!o.gast).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner,o.hof?[o.hof.x,o.hof.z]:null,o.flattern>.5]),stelleHuhn,mehrLeben:init,belebeDorf:animate,passantenName:()=>gemeint()?.name||'',passantImWeg:(x,z,ohne)=>folk.some(o=>!o.bird&&o!==ohne&&dist(o.x-x,o.z-z)<o.r+.23)}
 })();
 
-export {ballAngebot,ballspielAus,belebeDorf,dorfStatistik,gaeste,grussAngebot,kinderInfo,mehrLeben,passantImWeg,passanten,passantenName,stelleHuhn};
+export {ballAngebot,ballspielAus,belebeDorf,dorfStatistik,gaeste,grussAngebot,kinderInfo,leute,mehrLeben,passantImWeg,passanten,passantenName,stelleHuhn};
