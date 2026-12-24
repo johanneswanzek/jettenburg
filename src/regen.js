@@ -21,7 +21,7 @@ function baueRegen(){
   attribute vec4 ort;uniform vec4 wetterwerte;uniform float seconds;uniform vec2 mitte;uniform sampler2D hoehenbild;uniform vec3 kasten;
   varying vec2 lage;varying float deckung,breit;flat varying float eigen;
   void main(){
-   // Jeder Schleier trägt sechs Tropfen, fällt mit eigenem Tempo, leicht mit dem Wind, und kommt am anderen Rand des Kastens wieder herein.
+   // Jeder Schleier trägt acht Tropfen, fällt mit eigenem Tempo, leicht mit dem Wind, und kommt am anderen Rand des Kastens wieder herein.
    vec3 zug=vec3(.9,-1.,-.25)*vec3(1.,8.5+2.5*fract(ort.w*37.7),1.)*seconds;
    vec3 ecke=cameraPosition-kasten*vec3(.5,.45,.5),p=mod(ort.xyz+zug-ecke,kasten)+ecke;
    vec2 k=(p.xz-mitte)/${REGENWEITE.toFixed(1)}+.5;vec2 h=texture2D(hoehenbild,k).rg;
@@ -29,17 +29,17 @@ function baueRegen(){
    bool frei=ort.w<wetterwerte.z&&(p.y-.6>dach||any(greaterThan(abs(k-.5),vec2(.5))));
    vec3 fall=normalize(vec3(.09,-1.,-.025)),blick=p-cameraPosition;float weit=length(blick);
    vec3 seite=normalize(cross(fall,blick));
-   deckung=smoothstep(.7,2.,weit)*(1.-smoothstep(6.5,9.,weit));lage=position.xy+.5;breit=.05+.012*weit;eigen=ort.w;
+   deckung=smoothstep(.7,2.,weit)*(1.-smoothstep(6.5,9.,weit));lage=position.xy+.5;breit=.03+.011*weit;eigen=ort.w;
    p+=seite*position.x*.7-fall*position.y*1.2;
    gl_Position=frei?projectionMatrix*viewMatrix*vec4(p,1.):vec4(2.,2.,2.,1.);
   }`,
   fragmentShader:`
   uniform vec3 luftKuehl;varying vec2 lage;varying float deckung,breit;flat varying float eigen;
   void main(){
-   float s=lage.x*6.,spalte=floor(s),h=fract(sin(spalte*12.99+eigen*4378.5)*437.58),x=abs(fract(s)-.5);
+   float s=lage.x*8.,spalte=floor(s),h=fract(sin(spalte*12.99+eigen*4378.5)*437.58),x=abs(fract(s)-.5);
    float y=(lage.y-h*.6)/.4;
    if(y<0.||y>1.)discard;
-   gl_FragColor=vec4(luftKuehl*1.8,deckung*.36*(1.-smoothstep(breit*.4,breit,x))*y*(1.-smoothstep(.85,1.,y)));
+   gl_FragColor=vec4(luftKuehl*1.8,deckung*.34*(1.-smoothstep(breit*.2,breit,x))*4.*y*(1.-y));
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
   }`}));
