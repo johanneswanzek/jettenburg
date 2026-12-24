@@ -14,18 +14,19 @@ import {anschlaege,duty,nachschlaege,villagers} from './leben.js';
 import {ao,cull,framebuffer,nachbearbeitet,paint,post,qualityLevel,rangeObjects,screenCam,screenScene} from './licht.js';
 import {landmarks} from './ort.js';
 import {bachsteine,kiesel,laufwasser,schwalbenBeginn,schwalbenSchrecks,wasserGlanz} from './alltag.js';
+import {planStand} from './dorfplan.js';
 import {belebt,puppen} from './schritte.js';
 import {HALTUNGEN} from './bewegung.js';
 import {belebeDorf,belebteFigur,dorfStatistik,dorfleute,gaeste,kinderInfo,passantImWeg,passanten,stelleHuhn} from './bewohner.js';
 import {STUFEN,folgeErreicht} from './auftragsdaten.js';
-import {chapter,chapters,errands,finale,questPeople} from './auftrag.js';
+import {chapter,chapters,errands,finale,miniStand,questPeople} from './auftrag.js';
 import {wiesenhalme,wiesenkarten} from './wiese.js';
 import {brotLage} from './brotstand.js';
 import {STAND_SCHLUESSEL} from './spielstand.js';
 import {activeLine,adapt,anfang,bankToene,direct,factor,gangbild,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,use,vel,visit} from './spiel.js';
 import {bauteile,hausTest,inHauswand} from './siedlung.js';
 import {nachladen} from './nachladen.js';
-import {REIHEN_AB,gans,heimlamm,redeWeiter,reihenFestes,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
+import {REIHEN_AB,gans,heimlamm,redeWeiter,reihenFestes,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sichtbareZeichen,sprecher,waehle} from './reihenspiel.js';
 import {angebote,aufgabeVon,laufende,stufeVon} from './reihenlauf.js';
 import {tragelaib} from './tagwerk.js';
 import {firste} from './dach.js';
@@ -105,6 +106,8 @@ window.jettenburg={
   },
   // Jedes Dorfding, das die volle Fassung gerade zeichnet, nah oder in der leichten Fernform: [Art, x, z].
   dingeGezeichnet:()=>scene.children.filter(m=>m.isInstancedMesh&&m.visible&&m.geometry.name.startsWith('ding_')).flatMap(m=>Array.from({length:m.count},(_,i)=>[m.geometry.name.slice(5),m.instanceMatrix.array[i*16+12],m.instanceMatrix.array[i*16+14]])),
+  // Der Dorfplan, wie er zuletzt gezeichnet wurde: Aufträge, Marken und Größe in CSS-Punkten, Holzschnitt und Satz. Dazu die Siegel (mini) und grünen Punkte der kleinen Karte, relativ zu ihrer Mitte, und die Zeichen über den Leuten.
+  dorfplan:()=>({...planStand,...miniStand,zeichen:sichtbareZeichen()}),
   // Beginnt ein Ereignis sofort. Falsch, wenn es hier gerade nicht geht.
   ereignis:id=>starteEreignis(id),
   // Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.

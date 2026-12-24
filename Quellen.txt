@@ -146,3 +146,5 @@ Schafe, Lamm, Kräuter, Eichenstamm und Grenzstein: eigene Geometrie mit vorhand
 Questreihe „Die Gans, die Jettenburg fraß“ (src/reihen.js, src/gans.js, assets/audio/r-gans-* und zugehörige r-plausch-*)
 Eigene Texte nach einer Idee von ChatGPT (#390). 34 Zeilen mit ElevenLabs v4 (Starter-Tarif) erzeugt, bearbeitet wie bei „Das leichte Pfund“. Stimmen wie bisher: Lene Lotte, Veit Marek, Elsbeth Sabine, Veltin Rupert.
 Bühnentuch, Gans und Häuser: eigene Geometrie mit der vorhandenen Textur rough_linen. Gänsefeder: eigener Entwurf aus werkstatt/blender/ausruestung.py.
+
+Holzschnitte des Dorfplans (plan_*.webp), aus eigenen Ansichten des Spiels gerechnet mit werkstatt/dorfplan.py
