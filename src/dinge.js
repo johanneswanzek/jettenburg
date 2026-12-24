@@ -169,8 +169,8 @@ function stelleDinge(questOrte=[],festes=[]){
  const felder=(x,z,w)=>{const l=[];for(let i=Math.floor((x-w)/8);i<=(x+w)/8;i++)for(let j=Math.floor((z-w)/8);j<=(z+w)/8;j++)l.push(i*4096+j);return l};
  const lege=(raster,x,z,w,was)=>{for(const k of felder(x,z,w)){if(!raster.has(k))raster.set(k,[]);raster.get(k).push(was)}};
  const suche=(raster,x,z,w)=>[...new Set(felder(x,z,w).flatMap(k=>raster.get(k)||[]))];
- // Kreise [x, z, Radius] ohne Dinge: Türen, die Hecke an der Kirche (sie hat keine Kollision), Höfe der Hühner, Fundstücke und Orte der Questreihen.
- const freiKreise=[...tuerPlaetze,...scene.getObjectByName('kirchhecke').userData.stoecke,...HUEHNERHOEFE,...Object.values(FUNDORTE).map(({x,z})=>[x,z,1.2]),...questOrte.map(([x,z])=>[x,z,1.5]),...festes.map(({x,z})=>[x,z,1.5])];
+ // Kreise [x, z, Radius] ohne Dinge: Türen, die Hecke an der Kirche (sie hat keine Kollision), Höfe der Hühner, Fundstücke, Orte der Questreihen und der Platz vor Lenes Fenster, wo man den Webstuhl hört.
+ const freiKreise=[...tuerPlaetze,...scene.getObjectByName('kirchhecke').userData.stoecke,...HUEHNERHOEFE,...Object.values(FUNDORTE).map(({x,z})=>[x,z,1.2]),...questOrte.map(([x,z])=>[x,z,1.5]),...festes.map(({x,z})=>[x,z,1.5]),[-22.6,-31.6,1]];
  const flaechen=[],hindernisse=new Map(),strassen=new Map(),raster=new Map();
  for(const o of obstacles)lege(hindernisse,o.x,o.z,Math.hypot(o.r,o.t),o);
  // Neben dem Weg bleibt so viel frei, wie routes() (bewohner.js) für die Spuren der Passanten verlangt. Sonst liefen sie andere Strecken.
