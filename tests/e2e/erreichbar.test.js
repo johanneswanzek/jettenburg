@@ -26,6 +26,11 @@ test('alle Ziele sind vom Startpunkt aus zu Fuß erreichbar', async () => {
   // Aufheben geht aus 1,9 m. Das Raster der Füllung ist 0,75 m weit.
   assert.deepEqual(stand.ziele.filter(o => o.art === 'fund' && !(o.abstand <= 1.4)).map(stelle), [], 'Fundstücke außer Reichweite');
 
+  // Haustüren: Was ohne die Dorfdinge offen war, bleibt offen.
+  const ohneDinge = await spiel.page.evaluate(() => jettenburg.erreichbar(true).tueren);
+  assert.ok(ohneDinge.filter(o => o.abstand <= 1.2).length > 300, 'Haustüren sind dabei');
+  assert.deepEqual(stand.tueren.filter((o, i) => ohneDinge[i].abstand <= 1.2 && !(o.abstand <= 1.2)).map(stelle), [], 'Haustüren, die Dorfdinge versperren');
+
   assert.equal(kinder.length, 4);
   assert.ok(stand.figuren.length > 6 + 20, 'sprechende Personen und Passanten sind dabei');
   for (const kind of kinder) assert.ok(stand.figuren.some(o => o.name === kind), kind + ' fehlt in der Prüfung');

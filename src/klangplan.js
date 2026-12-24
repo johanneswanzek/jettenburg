@@ -130,6 +130,4 @@ function quellenPegel(q,x,z,bach,zeit){
 // Klang eines Schritts: Stein auf den gepflasterten Plätzen, Erde auf den Wegen, sonst Gras.
 const PFLASTER=[[-41,-21,8.6],[-11,-3,8],[-20,26,10]];
 const untergrund=(x,z,weg)=>PFLASTER.some(([a,b,r])=>Math.hypot(x-a,z-b)<r)?'stein':weg?'erde':'gras';
-// Rufe im Vorbeigehen, Dateien ruf0 bis ruf9: 0 bis 3 die Kinder, danach die Passanten.
-const RUFE=["Obacht, gleich kommt der Ball!","Spielst du mit uns?","Psst, verrat mich nicht!","So schnell fängst du mich nie!","Grüß dich! Bist du auch auf dem Weg zum Markt?","Grüß Gott! Na, was treibt dich auf die Härten?","Hörst du's? Die Schwalben sind wieder da.","Guten Tag! Heut gibt's frisches Brot bei der Agnes.","Schönen guten Morgen! Hast du schon vom Most probiert?","Gott zum Gruße. Komm gut heim, gell?"];
-export {KLAENGE,KLANGQUELLEN,MUSIK,MUSIKAUFTAKT,MUSIKORTE,MUSIKPLAN,MUSIKWAHL,MUSIKZEITEN,RUFE,fuehreMusik,musikZuEnde,musikliste,musikort,musikpegel,neueMusik,quellenPegel,untergrund};
+export {KLAENGE,KLANGQUELLEN,MUSIK,MUSIKAUFTAKT,MUSIKORTE,MUSIKPLAN,MUSIKWAHL,MUSIKZEITEN,fuehreMusik,musikZuEnde,musikliste,musikort,musikpegel,neueMusik,quellenPegel,untergrund};

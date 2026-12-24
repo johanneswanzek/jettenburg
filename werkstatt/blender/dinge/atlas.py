@@ -78,6 +78,20 @@ def aus_foto(quelle, name, b, h, m_bild, m_feld, ziel, kontrast=1., saettigung=1
     return toene(f, ziel, kontrast, saettigung), n, tief, r
 
 
+def feldstein(quelle, rng, b, h):
+    """Rauer Lesestein: Korn aus der Fotokarte, dazu Flecken, Poren und helle Flechten."""
+    f, n, tief, r = aus_foto(quelle, "clay_plaster", b, h, 2., 1.2, (.50, .48, .43), 1.8, .45, .94)
+    fleck = rauschen(rng, b, h, [(5, 5, .5), (13, 13, .4), (40, 40, .3)])
+    fein = rauschen(rng, b, h, [(60, 60, .6), (150, 150, .6)])
+    flechte = np.clip(rauschen(rng, b, h, [(9, 9, .7), (30, 30, .6), (90, 90, .4)]) * 3 - 1.5, 0, 1)[..., None]
+    poren = np.clip(-fein * 2 - .7, 0, 1)
+    f = f * (1 + .26 * fleck + .16 * fein - .35 * poren)[..., None]
+    f = f * (1 - .5 * flechte) + np.array([.56, .57, .46]) * .5 * flechte
+    relief = normale(fleck * 9 + fein * 2.2 - poren * 2 + flechte[..., 0] * .8, .5)
+    n = n * 2 - 1 + (relief * 2 - 1) * [1.5, 1.5, 1]
+    return np.clip(f, .03, .95), n / np.linalg.norm(n, axis=-1, keepdims=True) * .5 + .5, np.clip(tief - .3 * poren, .3, 1), np.clip(r, .7, 1)
+
+
 def geflecht(rng, b, h):
     """Weidengeflecht: 8 Staken, 16 Ruten je Feld, die abwechselnd davor und dahinter laufen."""
     y, x = np.mgrid[0:h, 0:b].astype(np.float32)
@@ -215,7 +229,7 @@ def baue(quelle, ziel, seite=2048):
         "leinen": lambda b, h: aus_foto(quelle, "rough_linen", b, h, .27, .27, (.80, .75, .65), .6, .15, .92),
         "leder": lambda b, h: aus_foto(quelle, "brown_leather", b, h, .4, .4, (.36, .21, .12), 1., 1.1, .6),
         "eisen": lambda b, h: aus_foto(quelle, "rust_coarse_01", b, h, 2.2, 1.1, (.27, .21, .18), 1., .55, .58),
-        "stein": lambda b, h: aus_foto(quelle, "clay_plaster", b, h, 2., 1.2, (.60, .54, .43), 1.6, .7, .92),
+        "stein": lambda b, h: feldstein(quelle, np.random.default_rng(7), b, h),
         "erde": lambda b, h: aus_foto(quelle, "brown_mud_03", b, h, 1.3, 1.3, (.27, .20, .13), .9, 1., .8),
         "geflecht": lambda b, h: geflecht(rng, b, h),
         "kohl": lambda b, h: kohlblatt(rng, b, h),

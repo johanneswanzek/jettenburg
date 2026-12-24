@@ -1,6 +1,6 @@
 'use strict';
 // Nach dem letzten Auftrag wird es Abend: beim Platznehmen am Wirtstisch, beim Laden eines abgeschlossenen Spielstands,
-// nicht gegen die eigene Wahl im Menü. Ein Browser, zwei Neuladungen.
+// nicht gegen die eigene Wahl im Menü und nicht gegen eine Wahl mitten im Übergang. Ein Browser, drei Neuladungen.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { oeffneOhneBild } = require('./harness.js');
@@ -48,6 +48,30 @@ test('Feierabend: Platz nehmen bringt den Abend, Laden behält ihn, Neubeginn un
     await page.evaluate(() => new Promise(f => { let n = 5; const b = () => --n ? requestAnimationFrame(b) : f(); b(); }));
     assert.equal(await licht(), 'nachmittag');
     assert.equal(await dunkel(), 0);
+
+    // Wer mitten im Abdunkeln pausiert und den Nachmittag wählt, sieht weder Schwarzblende noch Hinweis.
+    await spiel.pausieren();
+    await page.evaluate(s => localStorage.setItem('jettenburg.v1', s), stand());
+    await spiel.neuLaden();
+    await spiel.betreten();
+    await spiel.erledigeStationen();
+    await setzDich();
+    // Prüfen und Pausieren im selben Aufruf, sonst liefe die Blende dazwischen weiter.
+    await page.waitForFunction(() => {
+      const q = +document.getElementById('abenddunkel').style.opacity;
+      if (!(q > 0 && q < 1) || jettenburg.licht().name !== 'nachmittag') return false;
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+      return !jettenburg.zustand().playing;
+    }, null, { timeout: 90000 });
+    await spiel.stelle('licht', 'nachmittag');
+    assert.equal(await dunkel(), 0, 'die Wahl beendet die Blende sofort');
+    await page.click('#start');
+    // 2 s Spielzeit: länger als die 1,3 s, nach denen der Wechsel käme.
+    await page.evaluate(() => { window.abendgemeldet = false; window.ab = jettenburg.zustand().t; });
+    await page.waitForFunction(() => { if (document.body.textContent.includes('Es wird Abend im Dorf')) window.abendgemeldet = true; return jettenburg.zustand().t > window.ab + 2; }, null, { timeout: 90000 });
+    assert.equal(await page.evaluate(() => window.abendgemeldet), false, 'kein Hinweis auf den Abend');
+    assert.equal(await dunkel(), 0);
+    assert.equal(await licht(), 'nachmittag');
     assert.deepEqual(spiel.protokoll.fehler, []);
   } finally { await spiel.schliessen(); }
 });

@@ -8,7 +8,7 @@ const { oeffneSpiel } = require('./harness.js');
 const { pruefeHaube } = require('./fassung/haube.js');
 
 const wurzel = path.resolve(__dirname, '../..');
-const STIMME = /assets\/audio\/(v\d+|r-[\w-]+)\.mp3$/;
+const STIMME = /assets\/audio\/(v\d+|[ra]-[\w-]+)\.mp3$/;
 const BEI_BEDARF = new RegExp('assets/audio/(K_\\w+|' + Object.keys(require('../../src/klangplan.js').MUSIK).join('|') + ')\\.mp3$|assets/textures/plan_[\\w-]+\\.webp$');
 
 let spiel;
@@ -56,8 +56,8 @@ test('Stimmen laden erst bei Bedarf', async () => {
   const { page, protokoll, warteAufDateien } = spiel;
   // Angehalten, bevor nach fünf Sekunden Spielzeit das erste Zwiegespräch beginnt und den Rest seiner Runde holt.
   await spiel.pausieren();
-  const sofort = fs.readdirSync(path.join(wurzel, 'assets/audio')).filter(name => /^(Schritt\d+|ruf\d+|Glocke|Holz)\.mp3$/.test(name)).map(name => 'assets/audio/' + name);
-  assert.equal(sofort.length, 24, 'zwölf Schritte, zehn Rufe, Glocke und Holz');
+  const sofort = fs.readdirSync(path.join(wurzel, 'assets/audio')).filter(name => /^(Schritt\d+|Glocke|Holz)\.mp3$/.test(name)).map(name => 'assets/audio/' + name);
+  assert.equal(sofort.length, 14, 'zwölf Schritte, Glocke und Holz');
   // v0 ist die erste Auftragszeile, v9 eröffnet das Zwiegespräch von Agnes und Jakob neben dem Startpunkt.
   await warteAufDateien([...sofort, 'assets/audio/v0.mp3', 'assets/audio/v9.mp3']);
   // Gezählt werden Anfragen. Antworten könnten auf einem langsamen Rechner noch fehlen.

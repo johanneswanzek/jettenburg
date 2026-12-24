@@ -406,7 +406,9 @@ const reihenPlaetze=Object.entries(NEBEN).flatMap(([id,{stufen}])=>Object.entrie
  return [site]
 })));
 // Erst wenn Boden, Gras und Schatten fertig sind: Was auftaucht und verschwindet, darf dort keinen Abdruck hinterlassen.
-const sperreReihenOrte=()=>obstacles.push(...festes,heimlamm.sperre,...reihenPlaetze.flatMap(o=>o.sperre??[]));
+// Schafe, Grenzsteine und was sonst fest steht. stelleDinge() hält den Platz schon vorher frei.
+const reihenFestes=()=>[...festes,heimlamm.sperre];
+const sperreReihenOrte=()=>obstacles.push(...reihenFestes(),...reihenPlaetze.flatMap(o=>o.sperre??[]));
 // Was nicht zu sehen ist, steht nicht im Weg. Was gerade erst erscheint, sperrt erst, wenn der Spieler nicht mehr darin steht.
 // Beim Laden gilt das mit `neu` auch für alles, was am gespeicherten `ort` schon liegt.
 function pruefeSperren(ort=player,neu=false){
@@ -573,4 +575,4 @@ function gansAngebot(){
  const x=-19.24-player.x,z=-31.6-player.z,blick=Math.cos(Math.atan2(x,-z)-player.yaw);
  return x>0&&dist(x,z)<3.1&&blick>.9?{blick,action:'Die Gans spielen',tue:()=>handle('klopfen',{klang:'Fass',beiKontakt(){gans.spiele('spiel')}})}:null
 }
-export {REIHEN_AB,angebotOrte,blumen,brichRedeAb,folgeAuftrag,folgeWeiter,gans,gansAngebot,gegenueber,gewicht,grenzstein,haendlerstand,heimlamm,lammTier,offeneAuftraege,pruefeSperren,redeVor,redeWeiter,reihenBuch,reihenOrte,reihenPlaetze,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sichtbareZeichen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehle,waehleTaste,wollballen,zeilenFuer};
+export {REIHEN_AB,angebotOrte,blumen,brichRedeAb,folgeAuftrag,folgeWeiter,gans,gansAngebot,gegenueber,gewicht,grenzstein,haendlerstand,heimlamm,lammTier,offeneAuftraege,pruefeSperren,redeVor,redeWeiter,reihenBuch,reihenFestes,reihenOrte,reihenPlaetze,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sichtbareZeichen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehle,waehleTaste,wollballen,zeilenFuer};
