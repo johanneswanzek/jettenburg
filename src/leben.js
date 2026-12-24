@@ -14,6 +14,7 @@ import {film,still} from './regie.js';
 import {wegweisung} from './wegweisung.js';
 import {landmarks} from './ort.js';
 import {lautform} from './lautform.js';
+import {HALTUNGEN} from './bewegung.js';
 const villagers=[];
 const handShape=new T.BufferGeometry();
 handShape.setAttribute('position',new T.Float32BufferAttribute(HAND[0].map(x=>x*.000102),3));handShape.setIndex(HAND[1]);handShape.computeVertexNormals();
@@ -102,6 +103,25 @@ const saetze=D.lines.map(([,text],id)=>{
 // Anschläge an Lenes Webstuhl und wie viele davon der lose Keil nachklappern ließ.
 let anschlaege=0,nachschlaege=0;
 const weisArm=new T.Quaternion(),weisWinkel=new T.Euler();
+// Haltungen aus bewegung.js: in der Arbeitspause reihum, im Gespräch eine je Satz und passend zu seinem Inhalt. Mit dem Päckchen in der rechten Hand spricht nur die linke.
+const PAUSEN=['stirn','hueften','strecken','nacken','ausschau','verschraenkt'];
+function gebaerde(o,t,dt,{ruht,part,stark,frei}){
+ const tut=o.tut;
+ if(part&&o.satz!==part){
+  o.satz=part;
+  const {text}=part,art=part.end-part.start<.9?null:part.question?'achseln':/dank|herz|lieb|gott|freu/i.test(text)?'herz':part.open?'offen':/dort|drüben|drunten|unten am|oben|hinten|beim? |zum |zur /i.test(text)?'zeigen':part.strong||part.side?'betonen':'offen';
+  o.naechste=art&&{art,anlass:'reden',links:!frei||!part.side,einer:!frei}
+ }
+ if(!part)o.satz=o.naechste=null;
+ if(!o.naechste&&!part&&ruht>.35&&!tut&&!(t<o.ruhtBis)){o.pausen=(o.pausen??o.i)+1;o.naechste={art:PAUSEN[o.pausen%PAUSEN.length],anlass:'pause'}}
+ // Eine laufende Geste klingt aus, bevor die nächste beginnt.
+ const bleibt=tut&&!(o.naechste&&o.naechste!==tut)&&(tut.anlass==='pause'?ruht>.15:!!part&&tut.satz===part&&(frei||tut.einer)),lief=tut?t-tut.seit:0;
+ if(tut){
+  tut.anteil+=((bleibt?tut.anlass==='pause'?1:.35+.65*stark:0)-tut.anteil)*(1-Math.exp(-dt*(bleibt?6:9)));
+  if(lief<0||!bleibt&&tut.anteil<.06||lief>HALTUNGEN[tut.art].dauer){o.tut=null;if(tut.anlass==='pause')o.ruhtBis=t+3}
+ }
+ if(!o.tut&&o.naechste){o.tut={...o.naechste,seit:t,anteil:.05,satz:part};o.naechste=null}
+}
 function duty(o,t,dt){
  const {person,path,lens,i,root,body,arms,head,tool}=o;
  const engaged=gegenueber()===i;
@@ -109,7 +129,7 @@ function duty(o,t,dt){
  const talking=activeLine>=0&&D.lines[activeLine][0]===i,engage=talking||meeting;
  let {x,z,a,pace,travel,walking}=weg(o,phase,Math.floor(clock/92));
  const smooth=q=>q*q*(3-2*q);
- [x,z]=beiseite(o,x,z,dt);
+ [x,z]=beiseite(o,x,z,dt,engaged);
  if(engaged){pace=0;walking=false;a=Math.atan2(player.x-x,player.z-z)}
  const partner=villagers[i^1],paired=meeting&&(!direct||gegenueber()<0||(gegenueber()>>1)!==(i>>1));
  head.userData.partner=paired?partner.head:null;
@@ -133,7 +153,7 @@ function duty(o,t,dt){
  const ease=1-Math.exp(-dt*8),breath=sin(t*(1.71+.082*i)+i+.22*sin(.62*t));
  const follow=(key,target,rate=8)=>o[key]=T.MathUtils.lerp(o[key]??0,target,1-Math.exp(-rate*dt));
  const pulse=(time,peak,rise,release)=>smooth(clamp(1-Math.abs(time-peak)/(time<peak?rise:release),0,1));
- let stroke=0,spread=0,side=0,ask=0,accent=0,answer=0,laut=null;
+ let stroke=0,spread=0,side=0,ask=0,accent=0,answer=0,laut=null,gesprochen=null;
  if(talking||listening){
   const elapsed=D.durations[activeLine]+.24+t-until;
   for(const part of saetze[activeLine]){
@@ -142,7 +162,7 @@ function duty(o,t,dt){
     answer=Math.max(answer,pulse(elapsed,part.end+.07,.19,.28)*(part.question?.65:1));
     continue
    }
-   if(elapsed>=part.start&&elapsed<part.end)laut=lautform(part.text,(elapsed-part.start)/span);
+   if(elapsed>=part.start&&elapsed<part.end){laut=lautform(part.text,(elapsed-part.start)/span);gesprochen=part}
    const shape=pulse(elapsed,peak,Math.min(.66,span*.55),Math.min(1.37,span*.86));
    const echo=span>2.16?.65*pulse(elapsed,part.end-.38,.69,.65):0;
    const weight=Math.max(shape,echo)*(part.strong?1:part.open?.94:.8);
@@ -160,7 +180,6 @@ function duty(o,t,dt){
  o.reach=reach;
  x+=reach*advance*sin(a);
  z+=reach*advance*cos(a);
- const pause=follow('pause',!walking&&!engage?rest:0,5);
  const cycle=t*2*pi/1.34+i,hammer=i===1||i===4;
  const impact=Math.floor(cycle/tau);
  if(hammer&&playing&&impact!==o.blow&&rest<.21&&!walking&&!engage&&o.distance<16)effect(i===1?'K_Fass'+impact%4:'Holz',$('ambient').value*.004*clamp(1-o.distance/17,0,1),false,anglePan(x,z));
@@ -181,6 +200,7 @@ function duty(o,t,dt){
   }
  }
  o.work=(o.work||0)+ease*(Number(work)*(1-rest)-(o.work||0));
+ gebaerde(o,t,dt,{ruht:!walking&&!engage?rest:0,part:talking&&!(i===0&&activeLine===0)?gesprochen:null,stark:stroke,frei:!(o.grip>.05)});
  o.gesture=(o.gesture||0)+ease*(Number(talking)- (o.gesture||0));
  const w=o.work,g=o.gesture,hip=.868-.043*step*step;
  const sway=sin(stride*tau)*pace,settle=Math.tanh(1.76*sin(.56*t+i*1.7+.44*sin(.79*t)))*(1-pace);
@@ -196,8 +216,10 @@ function duty(o,t,dt){
  const pitch=paired?Math.atan2(1.62*(scale-partner.root.scale.x),1.65):attention*Math.atan2(1.62*scale-1.65,Math.max(1,dist(x-player.x,z-player.z)));
  const look=attention*gaze+(1-attention)*clamp(turn*.52,-.53,.53);
  const glanceAway=.14*Math.sign(i-2.5)*pulse((t+i*2.31)%5.71,2,.41,.76)*(1-attention);
+ const sinnt=follow('sinnt',gesprochen&&gesprochen.side&&talking?pulse(D.durations[activeLine]+.24+t-until,gesprochen.start+.35,.3,.7):0,12);
+ head.userData.seitenblick=follow('seitenblick',sinnt>.02?(i%2?1:-1)*Math.min(1,sinnt*1.6):0,22);
  head.rotation.set(follow('pitch',pitch+nod-.56*body.rotation.x+.24*w+.21*offer+.014*breath,14),
-  follow('look',look+glanceAway-.81*body.rotation.y+.025*sin(t*1.21+i),12),
+  follow('look',look+glanceAway+(i%2?.12:-.12)*sinnt-.81*body.rotation.y+.025*sin(t*1.21+i),12),
   follow('roll',.019*settle+(giver?1:-1)*.091*tilt+.016*breath));
  const shut=Math.pow(Math.max(0,cos(t*(1.36+i*.077)+i*1.67+.55*sin(.93*t+i)+.47*sin(.41*t))),407);
  const m=o.face.morphTargetInfluences,nahe=(k,ziel,rate)=>m[k]+=(1-Math.exp(-dt*rate))*(ziel-m[k]);
@@ -240,10 +262,8 @@ function duty(o,t,dt){
    arm.rotation.x=T.MathUtils.lerp(arm.rotation.x,-.43-offer*(i===5?1.115:.89),grip);
    elbow.rotation.x=T.MathUtils.lerp(elbow.rotation.x,-1.03+offer*.72,grip);
    arm.rotation.y=T.MathUtils.lerp(arm.rotation.y,i===4?.76:.59,grip);
-   arm.rotation.z+=grip*.11;
-   arm.rotation.z-=pause*.053
+   arm.rotation.z+=grip*.11
   }else{
-   arm.rotation.z+=pause*.173;arm.rotation.x-=.29*pause;elbow.rotation.x-=pause*1.08;elbow.rotation.z-=.41*pause;
    // Die freie Hand ersetzt die Grundhaltung nach Stärke, sie kommt nicht obendrauf.
    if(weist?.staerke){
     const m=weist.staerke,misch=(teil,x,y,z)=>teil.rotation.set(T.MathUtils.lerp(teil.rotation.x,x,m),T.MathUtils.lerp(teil.rotation.y,y,m),T.MathUtils.lerp(teil.rotation.z,z,m));

@@ -2,7 +2,7 @@
 // Kleidung um 1520 aus Einzelteilen: stellt je Person eine Tracht zusammen, dazu Stoffe und Farben. Wichtige Namen: trachtFuer, trachtnetz, trachtstoff.
 // Die Teile kommen aus der Werkstatt (werkstatt/gewand): in Blender als Stoff gefallen, auf einem gemeinsamen Skelett je Mann und Frau.
 // data/gewand.js enthält die groben Netze für die Ferne. Die feinen folgen nach dem Startknopf aus assets/modelle/gewand_*.bin.
-import {T,cos,file,sin,small} from './welt.js';
+import {T,clamp,cos,file,sin,small} from './welt.js';
 import {decode,holeDaten} from './details.js';
 import {hide,wool} from './leben.js';
 import {hautlichtTeil} from './figurstoff.js';
@@ -77,6 +77,31 @@ function unterSchaube(pos,von,bis,teil,{names,pos:gelenke,taille}){
   }
  }
 }
+// Statisten haben ein Netz ohne Fingergelenke. Damit die Hände nicht gespreizt stehen, liegen die Finger schon im Netz leicht gekrümmt und beieinander.
+const FINGERGELENKE=[[.086,.24],[.116,.42],[.142,.34]];
+function lockereHaende(pos,nor,von,bis,{names,pos:gelenke}){
+ const hand=gelenke[names.indexOf('LeftHand')],arm=gelenke[names.indexOf('LeftForeArm')];
+ const lang=new T.Vector3(hand[0]-arm[0],hand[1]-arm[1],hand[2]-arm[2]).normalize(),innen=new T.Vector3(lang.y,-lang.x,0).normalize(),quer=lang.clone().cross(innen),v=new T.Vector3(),n=new T.Vector3();
+ for(let q=von*3;q<bis*3;q+=3){
+  const seite=Math.sign(pos[q])||1;
+  v.set(Math.abs(pos[q])-hand[0],pos[q+1]-hand[1],pos[q+2]-hand[2]);n.set(nor[q]*seite,nor[q+1],nor[q+2]);
+  let s=v.dot(lang),i=v.dot(innen),c=v.dot(quer),ns=n.dot(lang),ni=n.dot(innen);const nc=n.dot(quer);
+  if(c<-.045&&s<.105||s<.07)continue;
+  c=-.012+(c+.012)*(1-.3*T.MathUtils.smoothstep(s,.085,.17));
+  let ds=0,di=0,winkel=0;
+  // Jedes Gelenk dreht, was dahinter liegt. Zum kleinen Finger hin krümmt sich die Hand stärker.
+  let rest=s,ab=0;
+  for(const [ort,beuge] of FINGERGELENKE){
+   if(s<=ort)break;
+   ds+=(ort-ab)*cos(winkel);di+=(ort-ab)*sin(winkel);rest=s-ort;ab=ort;winkel+=beuge*(1+clamp(c/.04,-1,1)*.3)*clamp((s-ort)/.012,0,1)
+  }
+  const mitte=.014*T.MathUtils.smoothstep(s,.06,.12)+.02*T.MathUtils.smoothstep(s,.1,.17),h=i-mitte;
+  s=ds+rest*cos(winkel)-h*sin(winkel);i=mitte*.4+di+rest*sin(winkel)+h*cos(winkel);
+  [ns,ni]=[ns*cos(winkel)-ni*sin(winkel),ns*sin(winkel)+ni*cos(winkel)];
+  v.set(...hand).addScaledVector(lang,s).addScaledVector(innen,i).addScaledVector(quer,c);n.set(0,0,0).addScaledVector(lang,ns).addScaledVector(innen,ni).addScaledVector(quer,nc);
+  pos[q]=v.x*seite;pos[q+1]=v.y;pos[q+2]=v.z;nor[q]=n.x*seite;nor[q+1]=n.y;nor[q+2]=n.z
+ }
+}
 // Ein Netz für alle genannten Teile. Gleiche Trachten teilen es sich, die Farben stehen im Material.
 function trachtnetz(art,teile,stufe){
  const wort=art+teile+stufe;
@@ -90,7 +115,7 @@ function trachtnetz(art,teile,stufe){
   // Unter der Schürze liegt der Rock enger an, sonst stechen seine Falten durch das Leinen.
   if(teile[i]==='rock'&&teile.includes('schuerze'))for(let q=von*3;q<(von+n)*3;q+=3)if(pos[q+2]>.05)pos[q+2]-=.02*(1-T.MathUtils.smoothstep(Math.abs(pos[q]),.12,.2));
   if(teile.includes('schaube')&&(teile[i]==='beine'||teile[i]==='wams'))unterSchaube(pos,von,von+n,teile[i],GEWAND[art]);
-  nor.set(k.n,von*3);gelenk.set(teile[i]==='kopftuch'?k.j.map(j=>j===KOPF?HAUPT:j):k.j,von*4);last.set(k.w,von*4);
+  nor.set(k.n,von*3);if(teile[i]==='haende')lockereHaende(pos,nor,von,von+n,GEWAND[art]);gelenk.set(teile[i]==='kopftuch'?k.j.map(j=>j===KOPF?HAUPT:j):k.j,von*4);last.set(k.w,von*4);
   for(let q=0;q<n;q++){stoff[(von+q)*2]=fach;stoff[(von+q)*2+1]=k.ao[q]}
   // Unter Kittel, Schoß und Rock bleibt die Hose weg, sonst sticht sie im Gang durch. Unter der Schaube nur in der Ferne, von nahem sieht man sie durch den Spalt.
   const bis=teile[i]==='beine'?teile.includes('kittel')?.62:teile.includes('schaube')&&stufe===FERN?.36:teile.includes('wams')?.93:teile.includes('mieder')?.24:9:9;
@@ -129,7 +154,16 @@ function trachtstoff(art,teile,farben,haut){
   Object.assign(s.uniforms,{topf:{value:topf},
    // Über dem Halsloch von Kittel, Wams und Talar schaut der Kragen des Hemdes heraus, unter der Gugel ihr eigenes Futter.
    hals:{value:GEWAND[art].auge[1]-KRAGEN},kragen:{value:topf[FACH.indexOf(teile.includes('gugel')?'gugel':'hemd')]},wollkarte:{value:wool},lederkarte:{value:hide}});
-  s.vertexShader='attribute vec2 stoff;varying vec3 ruhe,wuchs;varying float dunkel;flat varying vec4 farbfach;flat varying float obergewand;uniform vec4 topf['+FACH.length+'];\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nruhe=position;wuchs=normal;dunkel=stoff.y/255.;int nr=int(stoff.x+.5);farbfach=topf[nr];obergewand=float('+['wams','kittel','talar'].map(t=>'nr=='+FACH.indexOf(t)).join('||')+');');
+  // Die Verdeckung ist mit hängenden Armen gerechnet. Hebt sich ein Arm, kommt Licht unter die Achsel.
+  const {names,pos}=GEWAND[art],wo=name=>names.indexOf(name),punkt=name=>'vec4('+pos[wo(name)].map(z=>z.toFixed(4))+',1.)';
+  const achsel=`
+  float offen=0.;
+  if(position.y>${GEWAND[art].taille.toFixed(3)}){
+   bool links=position.x>0.;vec4 ellbogen=bindMatrix*(links?${punkt('LeftForeArm')}:${punkt('RightForeArm')});vec3 gelenk=(links?${punkt('LeftArm')}:${punkt('RightArm')}).xyz;
+   float hebung=length(((getBoneMatrix(links?${wo('LeftArm')}.:${wo('RightArm')}.)-getBoneMatrix(${wo('Spine')}.))*ellbogen).xyz);
+   offen=smoothstep(.1,.36,hebung)*(1.-smoothstep(.16,.34,distance(position,gelenk)));
+  }`;
+  s.vertexShader='attribute vec2 stoff;varying vec3 ruhe,wuchs;varying float dunkel;flat varying vec4 farbfach;flat varying float obergewand;uniform vec4 topf['+FACH.length+'];\n'+s.vertexShader.replace('#include <begin_vertex>',achsel+'\n#include <begin_vertex>\nruhe=position;wuchs=normal;dunkel=mix(stoff.y/255.,1.,offen);int nr=int(stoff.x+.5);farbfach=topf[nr];obergewand=float('+['wams','kittel','talar'].map(t=>'nr=='+FACH.indexOf(t)).join('||')+');');
   s.fragmentShader=`varying vec3 ruhe,wuchs;varying float dunkel;flat varying vec4 farbfach;flat varying float obergewand;uniform vec4 kragen;uniform float hals;uniform sampler2D wollkarte,lederkarte;
   float stoffrauheit,stoffhoehe;
   float stoffwurf(vec2 q){return fract(sin(dot(q,vec2(12.98,78.23)))*43758.5);}

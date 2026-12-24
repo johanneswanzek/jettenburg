@@ -1,7 +1,7 @@
 'use strict';
 // Passanten, Kinder und Hühner ohne Sprechrolle, Ballspiel mit dem Spieler. Wichtige Namen: mehrLeben, belebeDorf, passantImWeg, ballAngebot, ballspielAus.
 // Separate Statisten. Die Gelenke bleiben außerhalb der Szene.
-import {anziehen,belebt} from './schritte.js';
+import {anziehen,belebt,gelenkOrt} from './schritte.js';
 import {trifftRechteck} from './kollision.js';
 import {$,C,H,T,V,cam,clamp,cos,dist,intersects,obstacles,onRoad,pi,roads,scene,sin,small,tau,tex} from './welt.js';
 import {BARETT,KREMPE,kopfputz,standflecken} from './figurstoff.js';
@@ -17,6 +17,8 @@ import {activeLine,anglePan,bus,context,direct,effect,gruesse,jaw,player,playing
 import {GAESTE} from './reihen.js';
 import {gegenueber} from './reihenspiel.js';
 import {klangAn,klangzufall} from './klang.js';
+import {HALTUNGEN,waehleHaltung} from './bewegung.js';
+import {assets} from './details.js';
 import {FRISUREN,frisur,gesichtshaar,haarstoff,stirnband} from './haare.js';
 const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,kinderInfo,ballAngebot,ballspielAus,passanten}=(()=>{
  const names=['Ursula Schmid','Jörg Karrer','Greta Haug','Lienhart Renz','Anna Sauter','Michel Beck','Barbara Küfer','Hans Binder','Ottilie Reiff','Ulrich Schütz','Margreth Kurz','Balthasar Maier','Katharina Bühler','Klaus Gerber','Verena Braun','Endres Dietrich','Dorothea Schlayer','Martin Weiß','Agatha Lutz','Dietrich Schmid','Klara Bader','Heinz Seiler','Ursula Bühler','Hans Vischer','Elsa Kraus','Wendel Braun','Regina Wolf','Caspar Koch','Lisbeth Lutz','Peter Haug','Gertrud Roth','Heinrich Wagner','Walpurga Ott','Matthias Kern'];
@@ -102,7 +104,55 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
    const loaf=false;
    o.limbs.push({leg,knee,foot,arm,elbow,j,loaf})
   }
-  anziehen(o,i,!dress,true);
+  anziehen(o,i,!dress,true);o.nummer=i;
+  const last=!o.child&&!o.gast&&TRAEGER[i];if(last)gibLast(o,last)
+ }
+ // Wer etwas trägt, mit der Nummer aus `names`. Korb und Eimer hängen senkrecht, der Sack liegt auf der linken Schulter.
+ const TRAEGER={2:'korb',6:'eimer',7:'sack',11:'eimer',16:'korb',22:'korb',25:'sack',27:'sack'};
+ const sackform=new T.SphereGeometry(1,small?9:16,small?7:12),dinge={};
+ {
+  const p=sackform.attributes.position;
+  // Ein halb voller Sack, der über der Schulter einknickt und in einem Zipfel endet.
+  for(let k=0;k<p.count;k++){
+   let x=p.getX(k),y=p.getY(k),z=p.getZ(k);const zipfel=T.MathUtils.smoothstep(z,.72,1),falte=1+.05*sin(5*Math.atan2(y,x)+3*z);
+   x*=.15*falte*(1-.55*zipfel);y=(y>0?.135:.10)*y*falte*(1-.5*zipfel)-.16*z*z+.02*sin(7*x);z*=.31;p.setXYZ(k,x,y,z)
+  }
+  sackform.computeVertexNormals();sackform.userData.stoff=()=>new T.MeshStandardMaterial({map:wool,normalMap:woolN,color:C(0x8d7350).multiplyScalar(3.6),roughness:.97})
+ }
+ function gibLast(o,ding){
+  const node=o.lastKnoten=joint(o.root);o.last={art:ding,seit:-9};
+  if(ding==='sack'){shape(o,node,sackform,0xffffff,0,0,0,1,1,1);return}
+  const teile=dinge[ding]||(dinge[ding]=assets[ding].map(([g,m])=>{const form=g.clone();form.computeBoundingBox();form.userData={stoff:()=>m};return form}));
+  const hoch=ding==='korb'?.165:.33;
+  for(const form of teile)shape(o,node,form,0xffffff,0,-hoch*form.boundingBox.max.y,0,hoch,hoch,hoch);
+  if(ding==='korb')for(let k=0;k<7;k++)shape(o,node,ball,[0xa8452a,0xb7862f,0x8f9a3c][(k+o.nummer)%3],.10*sin(k*2.4),-hoch*.32,.055*cos(k*2.4),.036,.034,.036)
+ }
+ const lastOrt=V();
+ function haengeLast(o){
+  const {art}=o.last,knoten=o.lastKnoten,schwung=sin(2*o.step)*o.walk;
+  if(art==='sack'){gelenkOrt(o,'LeftArm',lastOrt);knoten.position.copy(lastOrt).add(lagePlus.set(-.035,.155,-.06));knoten.rotation.set(-.1+.02*schwung,-.12,.1);return}
+  gelenkOrt(o,'LeftHand',lastOrt);
+  if(art==='korb'){lastOrt.x=0;lastOrt.y+=.035;lastOrt.z+=.03}else lastOrt.y-=.09;
+  knoten.position.copy(lastOrt);knoten.rotation.set(.05*schwung,0,.03*sin(o.step)*o.walk)
+ }
+ const lagePlus=V();
+ // Haltungen aus bewegung.js: Was jemand beim Warten, im Gespräch oder beim Spiel tut. Der Zähler ersetzt den Zufall.
+ function regeHaltung(o,t,dt){
+  const redet=o.redet||o.partner&&sin(o.talk*1.35+(o.speaks||0))>0;
+  const anlass=o.wave||o.kick||o.walk>.3?null:o.child?t<o.freude?'spielen':null:redet?'reden':o.partner?'hoeren':o.gast?gegenueber()===o.i?'hoeren':o.distance<3.6?null:'warten':o.wait>0?'warten':null;
+  if(o.tut){
+   const lief=t-o.tut.seit,passt=o.tut.anlass===anlass||o.tut.anlass==='gruss'&&o.partner;
+   o.tut.anteil+=(Number(!!passt)-o.tut.anteil)*(1-Math.exp(-dt*6));
+   if(lief<0||lief>HALTUNGEN[o.tut.art].dauer||!passt&&o.tut.anteil<.02){o.ruht=t+(anlass==='reden'?.2:anlass==='hoeren'?1.4:o.gast?5+o.zaehler%3*2:.6);o.tut=null}
+   return
+  }
+  if(!anlass||t<o.ruht&&o.ruht-t<20||o.last&&o.last.art!=='korb'&&anlass==='warten')return;
+  o.zaehler=(o.zaehler||0)+1;
+  const gruss=o.partner&&o.gruesst;o.gruesst=false;
+  const art=gruss?'gruss':waehleHaltung(anlass,o.nummer,o.zaehler,{bartlos:o.nummer%2===0,nurRechts:!!o.last});
+  if(!art)return;
+  o.tut={art,anlass:gruss?'gruss':anlass,seit:t,anteil:1,links:!o.last&&!gruss&&(o.nummer+o.zaehler)%3===0};
+  if(anlass==='warten'&&!o.gast)o.wait=Math.max(o.wait,HALTUNGEN[art].dauer)
  }
  function hen(o,i){
   const b=o.body=joint(o.root,0,.219),h=o.head=joint(b,0,.03,.118);
@@ -389,7 +439,7 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
    if(closeTo(a,b)<.83&&game.timer<=0&&(closeTo(b,b.goal)<1.1||game.timer< -5)){
     game.turn=1-game.turn;game.rounds++;game.timer=1;
     a.goal=b.goal=a.goal===a.path.start?a.path.end:a.path.start;
-    b.wait=1.13;a.wait=0
+    b.wait=1.13;a.wait=0;a.freude=t+1.1
    }
    game.timer-=dt;
    return
@@ -400,7 +450,7 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
    if(!a.wave&&!b.wave&&closeTo(player,a)>1&&closeTo(player,b)>1)game.timer-=dt;
    if(game.timer<=0){schiesse(game,a,b);a.kick=.48}
   }else game.timer=Math.max(0,game.timer-dt);
-  if(fliege(game,a,b)){game.turn=1-game.turn;game.rounds++;game.flight=0;game.timer=.63+rand()*.84}
+  if(fliege(game,a,b)){if(game.rounds%3===2)a.freude=t+1.6;game.turn=1-game.turn;game.rounds++;game.flight=0;game.timer=.63+rand()*.84}
  }
  function schiesse(game,von,nach){
   game.flight=clamp(closeTo(von,nach)/4,.72,1.5);game.timer=game.flight;game.prev=-1
@@ -553,7 +603,7 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
     !intersects((o.x+q.x)/2,(o.z+q.z)/2,.32));
    if(other){
     o.partner=other;other.partner=o;
-    o.talk=other.talk=4.8+rand()*3;o.speaks=0;other.speaks=pi
+    o.gruesst=other.gruesst=true;o.talk=other.talk=8.6+rand()*4;o.speaks=0;other.speaks=pi
    }
   }
  }
@@ -635,7 +685,8 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
    standflecken.setze(o.x,o.z,(o.bird?.5:.92)*o.root.scale.x*(1-.6*(o.flattern||0)),o.root.rotation.y);
    let w=o.walk,s=o.step,p=t+o.speed*43;
    const wave=o.wave?clamp(Math.min(o.wave,2.35-o.wave)*3,0,1):0,kick=o.kick?sin(pi*o.kick/.48):0;
-   const rest=o.rest&&o.wait>0&&!o.wave&&!o.partner?Math.min(1,o.wait)*(.5+.5*cos(p*1.6)):0;
+   if(!o.bird){o.winkt=wave;regeHaltung(o,t,dt)}
+   const rest=o.rest&&o.wait>0&&!o.wave&&!o.partner&&!o.tut&&!o.last?Math.min(1,o.wait)*(.5+.5*cos(p*1.6)):0;
    o.body.position.y=(o.bird?.219:o.child?.78:.88)+.004*sin(p*2)+w*(o.child?.042:.025)*cos(s*2);
    const g=Number(!!(o.partner||o.redet)),gesture=g?Math.max(0,sin(o.talk*1.35+(o.speaks||0))):0;
    o.body.rotation.y=.105*w*sin(s)+.05*sin(p*1.5);
@@ -661,8 +712,8 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
     l.foot.rotation.x=-l.leg.rotation.x-l.knee.rotation.x;
     let talk=gesture*(l.j===(o.hand?1:-1)?1:.32),v=1-w;
     l.arm.rotation.z=l.j*(.133+talk*.32+.046*sin(p*2.3)+v*.081);
-    l.arm.rotation.x=l.loaf?-.39:.36*swing-.137+.067*sin(p)-.42*talk;
-    l.elbow.rotation.x=l.loaf?-1.24:-.27-.19*swing-.48*v*(1+sin(p*.78+l.j))-.65*talk;
+    l.arm.rotation.x=l.loaf?-.39:.36*swing-.137+.09*v+.047*sin(p)-.42*talk;
+    l.elbow.rotation.x=l.loaf?-1.24:-.27-.19*swing-.11*v*(1+sin(p*.78+l.j))-.65*talk;
     l.elbow.rotation.z=l.j*(-.18*v+.079*sin(p*2));
     if(!l.loaf&&l.j===o.rest){l.arm.rotation.z+=l.j*.51*rest;l.elbow.rotation.z-=l.j*1.36*rest}
     if(l.j===-1){
@@ -671,6 +722,7 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
     }
    }
    if(!o.bird)belebt(o,t,dt,d,w,s/tau,!!o.child);
+   if(o.last)haengeLast(o);
    draw(o,d)
   }
   standflecken.fertig();

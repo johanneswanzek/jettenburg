@@ -288,9 +288,11 @@ function weg(o,phase,round){
  }
  return {x,z,a,walking,travel,pace}
 }
-function beiseite(o,x,z,dt){
+function beiseite(o,x,z,dt,spricht){
  // Do not move an actor's scripted route. Blend a sideways step around the player's space.
  o.shift??=new T.Vector2();
+ // Im Gespräch bleibt die Person, wo sie beim Ansprechen stand. Sonst rückt sie zurück und die Nahaufnahme zeigt ins Leere.
+ if(spricht)return [x+o.shift.x,z+o.shift.y];
  let dx=x-player.x,dz=z-player.z,d=dist(dx,dz),u=0,v=0;
  if(d<1.04&&!direct){
   let sign=Math.sign(dx*cos(o.angle)-dz*sin(o.angle))||1;

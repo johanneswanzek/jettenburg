@@ -7,6 +7,7 @@ import {FERN,FEIN,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,tracht
 import {SAUM_GRENZE,saumSchritt} from './saum.js';
 import {still} from './regie.js';
 import {spaeter} from './nachladen.js';
+import {haltung} from './bewegung.js';
 // Wuchs und Lage des Kopfes: Augenhöhe der Figuren wie bei Hüten, Kamera und Stationen erwartet.
 const AUGENHOEHE={mann:1.622,frau:1.607},KOPF_VOR=.026,AUGE_IM_KOPF=.0665,KREUZ_VOR=.185;
 const HAUTTON=[0xdba385,0xba795a,0xc1896c,0xd39872,0xc98d68,0xe5b29a];
@@ -102,14 +103,15 @@ function belebt(o,t,dt,d,walk,phase,run=false){
  mesh.castShadow=d<(small?10:21);
  if(!extra)mitHaenden(o,t,d);
  const a=data.gang[run?'run':'walk'],n=a.r.length-1,at=((phase%1)+1)%1*n,i=Math.floor(at),f=at-i;
- const h=b[0],s=sin(t*1.95+id),q=o.settle??sin(t*.76+id*2.7);
+ const h=b[0],s=sin(t*1.95+id),q=o.settle??Math.tanh(1.8*sin(t*.47+id*2.7+.5*sin(t*.31+id)));
  const set=(bone,x,y,z)=>bone.quaternion.setFromEuler(poseE.set(x,y,z,'XYZ'));
  for(let k=0;k<b.length;k++)b[k].quaternion.identity();
- h.position.copy(rest);h.position.x+=.016*q*(1-walk);h.position.y-=.005*(1-walk);
+ h.position.copy(rest);h.position.x+=.034*q*(1-walk);h.position.y-=.005*(1-walk);
  const advance=o.advance||0;
  h.position.y-=.022*advance;
- set(h,.015,.029*q,-.009*q);
- set(by.Spine02,.035*o.body.rotation.x,0,.01*q);
+ // Das Gewicht liegt mal auf dem einen, mal auf dem anderen Bein: Die Hüfte schiebt und hebt sich dorthin, der Rücken gleicht aus.
+ set(h,.015,.045*q,.042*q);
+ set(by.Spine02,.035*o.body.rotation.x,-.02*q,-.055*q);
  set(by.Spine01,.31*o.body.rotation.x,.42*o.body.rotation.y,.36*o.body.rotation.z);
  set(by.Spine,.56*o.body.rotation.x+.012*s,.46*o.body.rotation.y,.52*o.body.rotation.z);
  for(let k=0;k<2;k++){
@@ -157,12 +159,92 @@ function belebt(o,t,dt,d,walk,phase,run=false){
   h.position.y-=amt*(tief[i]+(tief[i+1]-tief[i])*f)
  }
  h.position.y+=STAND_TIEF*(1-amt);
+ haltungHoch=0;
+ if(o.last)setzeHaltung(o,o.last,t,walk);
+ if(o.tut&&d<(small?14:26))setzeHaltung(o,o.tut,t,walk);
+ // Im Stand bleiben die Füße, wo sie sind, was immer die Hüfte tut. Ein Schritt bei der Übergabe geht vor.
+ const fest=(1-amt)*(1-clamp(advance*8,0,1))*(1-Number(!!o.kick));
+ if(fest>.01&&d<(small?18:30))stelleFuesse(o.puppe,fest,o.tut||o.last?haltungHoch:0);
  if(o.kick){
   const k=sin(pi*o.kick/.48);
   by.LeftUpLeg.rotation.x-=.95*k;by.LeftLeg.rotation.x+=.38*k*k;by.LeftFoot.rotation.x-=.09*k
  }
  o.puppe.haupt.quaternion.copy(o.head.quaternion);
  if(o.puppe.rock)saumFolgt(o,dt,d)
+}
+// Lage eines Gelenks im Raum der Puppe, aus den Gelenken darüber. Schreibt Ort und Drehung.
+const kette=[];
+function lageVon(knochen,ort,drehung,puppet){
+ kette.length=0;for(let b=knochen;b!==puppet;b=b.parent)kette.push(b);
+ ort.set(0,0,0);drehung.identity();
+ for(let k=kette.length;k--;){ort.add(lagePunkt.copy(kette[k].position).applyQuaternion(drehung));drehung.multiply(kette[k].quaternion)}
+}
+const lagePunkt=V(),schulterOrt=V(),schulterDreh=new T.Quaternion(),ankerOrt=V(),ankerDreh=new T.Quaternion(),zielOrt=V(),richtung=V(),seitlich=V(),knick=V(),gelenkRuhe=V(),teilDreh=new T.Quaternion(),vorher=new T.Quaternion(),
+ handRuhe=new T.Matrix4(),handZiel=new T.Matrix4(),achseA=V(),achseB=V(),achseC=V(),vonOben=new T.Quaternion();
+// Beugt zwei Glieder so, dass das Ende des zweiten am Ziel liegt. `zur` ist die Richtung, in die das mittlere Gelenk zeigt. Mischt mit `staerke` zur bisherigen Drehung.
+function beuge(oben,unten,ende,ziel,zur,staerke,puppet){
+ lageVon(oben,schulterOrt,schulterDreh,puppet);
+ teilDreh.copy(oben.quaternion).invert();const eltern=vonOben.copy(schulterDreh).multiply(teilDreh);
+ const a=unten.position.length(),b=ende.position.length();
+ richtung.copy(ziel).sub(schulterOrt);const weit=clamp(richtung.length(),Math.abs(a-b)+.01,(a+b)*.995);richtung.normalize();
+ const vor=(a*a-b*b+weit*weit)/(2*weit),hoch=Math.sqrt(Math.max(0,a*a-vor*vor));
+ seitlich.copy(zur).addScaledVector(richtung,-zur.dot(richtung)).normalize();
+ // Mittleres Gelenk und Ende, von der Schulter aus gesehen.
+ knick.copy(richtung).multiplyScalar(vor).addScaledVector(seitlich,hoch);
+ const spitze=richtung.multiplyScalar(weit).sub(knick);
+ vorher.copy(oben.quaternion);
+ oben.quaternion.setFromUnitVectors(gelenkRuhe.copy(unten.position).normalize(),knick.applyQuaternion(teilDreh.copy(eltern).invert()).normalize());
+ eltern.multiply(oben.quaternion);oben.quaternion.slerp(vorher,1-staerke);
+ vorher.copy(unten.quaternion);
+ unten.quaternion.setFromUnitVectors(gelenkRuhe.copy(ende.position).normalize(),spitze.applyQuaternion(teilDreh.copy(eltern).invert()).normalize());
+ eltern.multiply(unten.quaternion);unten.quaternion.slerp(vorher,1-staerke);
+ return eltern
+}
+// Beugt beide Beine so, dass die Füße flach auf ihrem Platz stehen, `hoch` Meter über dem Boden.
+let haltungHoch=0;
+function stelleFuesse({by,puppet,data},staerke,hoch){
+ for(const [seite,i] of [['Left',3],['Right',7]]){
+  zielOrt.fromArray(data.pos[i]);zielOrt.y+=STAND_TIEF+hoch;
+  const unten=beuge(by[seite+'UpLeg'],by[seite+'Leg'],by[seite+'Foot'],zielOrt,achseA.set(seite==='Left'?.25:-.25,0,1),staerke,puppet);
+  by[seite+'Foot'].quaternion.slerp(unten.invert(),staerke)
+ }
+}
+// Legt eine Haltung aus bewegung.js über Stand und Gang: erst Rumpf und Hüfte, dann die Beine mit festen Füßen, zuletzt die Hände an ihre Ziele.
+function setzeHaltung(o,tut,t,walk){
+ const {by,puppet,data,joints}=o.puppe,h=haltung(tut.art,t-tut.seit,{geh:sin(2*o.step||0)*walk}),stark=h.staerke*(tut.anteil??1),w=stark,gross=data.auge[1]/1.595;
+ if(w<.002)return;
+ const [rx=0,ry=0,rz=0]=h.rumpf||[],[kx=0,ky=0,kz=0]=h.kopf||[],j=tut.links?-1:1;
+ const beugeUm=(b,x,y,z)=>b.quaternion.multiply(teilDreh.setFromEuler(poseE.set(x*w,y*w*j,z*w*j)));
+ beugeUm(by.Spine02,rx*.35,ry*.3,rz*.4);beugeUm(by.Spine01,rx*.35,ry*.35,rz*.3);beugeUm(by.Spine,rx*.3,ry*.35,rz*.3);
+ // Der Kopf hängt an der Figur und nicht am Skelett. Beim Bücken schaut er nicht so weit nach unten, wie der Rücken es vorgibt.
+ o.head.rotation.x+=(kx-Math.max(0,rx-.3)*.35)*w;o.head.rotation.y+=ky*w*j;o.head.rotation.z+=kz*w*j;
+ const tief=(h.tief||0)*gross*w;
+ if(tief||h.hoch){haltungHoch=(h.hoch||0)*w;joints[0].position.y+=haltungHoch-tief;joints[0].position.z-=tief*.42}
+ for(const [name,s] of [['rechts',-1],['links',1]]){
+  // Die winkende Hand lässt die Last los.
+  const z=h[name];if(!z)continue;const w=name==='rechts'?stark*(1-(o.winkt||0)):stark;
+  const seite=s*j>0?'Left':'Right',aussen=s*j,schulter=by[seite+'Shoulder'],oberarm=by[seite+'Arm'],unterarm=by[seite+'ForeArm'],hand=by[seite+'Hand'];
+  const kopfhoch=z.an==='kopf'?.13+.5*Math.max(0,z.ort[1]):0;
+  schulter.quaternion.multiply(teilDreh.setFromEuler(poseE.set(0,0,aussen*((h.schulter||0)+kopfhoch)*w)));
+  if(z.an==='fuss'){ankerOrt.fromArray(data.pos[seite==='Left'?3:7]);ankerOrt.y=0;ankerDreh.identity()}
+  else if(z.an==='kopf'){lageVon(by.Head,ankerOrt,ankerDreh,puppet);lagePunkt.copy(o.puppe.haupt.position).applyQuaternion(ankerDreh);ankerOrt.add(lagePunkt);ankerDreh.multiply(o.head.quaternion)}
+  else lageVon(z.an==='brust'?by.Spine:joints[0],ankerOrt,ankerDreh,puppet);
+  zielOrt.set(z.ort[0]*aussen,z.ort[1],z.ort[2]).multiplyScalar(gross);
+  if(z.an!=='fuss')zielOrt.applyQuaternion(ankerDreh);zielOrt.add(ankerOrt);
+  const pol=achseA.set(z.ellbogen[0]*aussen,z.ellbogen[1],z.ellbogen[2]).applyQuaternion(ankerDreh);
+  const unten=beuge(oberarm,unterarm,hand,zielOrt,pol,w,puppet);
+  // Handfläche und Finger: In der Ruhelage laufen die Finger in der Verlängerung des Unterarms, die Fläche schaut zum Körper.
+  achseA.copy(hand.position).normalize();achseB.set(achseA.y*aussen,-achseA.x*aussen,0).normalize();achseC.crossVectors(achseA,achseB).normalize();achseB.crossVectors(achseC,achseA);
+  handRuhe.makeBasis(achseA,achseB,achseC).transpose();
+  achseA.set(z.finger[0]*aussen,z.finger[1],z.finger[2]).normalize();achseB.set(z.flaeche[0]*aussen,z.flaeche[1],z.flaeche[2]);
+  achseC.crossVectors(achseA,achseB).normalize();achseB.crossVectors(achseC,achseA);
+  teilDreh.setFromRotationMatrix(handZiel.makeBasis(achseA,achseB,achseC).multiply(handRuhe));
+  hand.quaternion.slerp(unten.invert().multiply(ankerDreh).multiply(teilDreh),w)
+ }
+}
+// Ort eines Gelenks im Raum der Person, für Dinge, die daran hängen und dabei senkrecht bleiben.
+function gelenkOrt(o,name,ort){
+ const {puppet,by}=o.puppe;lageVon(by[name],ort,ankerDreh,puppet);return ort.multiply(puppet.scale).add(puppet.position)
 }
 function saumFolgt(o,dt,d){
  const p=o.puppe,ort=o.root.position,[voll,aus]=small?[3.5,5.5]:[5,8];
@@ -176,4 +258,4 @@ function saumFolgt(o,dt,d){
 const poseCVec=new T.Vector3();
 
 
-export {anziehen,belebt,puppen};
+export {anziehen,belebt,gelenkOrt,puppen};
