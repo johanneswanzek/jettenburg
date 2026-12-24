@@ -16,7 +16,7 @@ import {landmarks} from './ort.js';
 import {bachsteine,kiesel,laufwasser,schwalbenBeginn,schwalbenSchrecks,wasserGlanz} from './alltag.js';
 import {belebt,puppen} from './schritte.js';
 import {HALTUNGEN} from './bewegung.js';
-import {belebeDorf,belebteFigur,dorfStatistik,gaeste,kinderInfo,passantImWeg,passanten,stelleHuhn} from './bewohner.js';
+import {belebeDorf,belebteFigur,dorfStatistik,gaeste,kinderInfo,leute,passantImWeg,passanten,stelleHuhn} from './bewohner.js';
 import {STUFEN,folgeErreicht} from './auftragsdaten.js';
 import {chapter,chapters,errands,finale,questPeople} from './auftrag.js';
 import {wiesenhalme} from './wiese.js';
@@ -38,6 +38,7 @@ import {GEGENSTUECK,dingHindernisse,dinge,dingeAusgelassen,dingeStand} from './d
 import {bewegeHandlung,buehne,handle,handlung,handlungsReihe} from './handlung.js';
 import {zeigeMessung} from './messung.js';
 import {klangAn,musikAusblick,tracks} from './klang.js';
+import {gruesse,ruf} from './zuruf.js';
 window.jettenburg={
   // Die Antworten, die gerade zur Wahl stehen, oder null.
   antworten:()=>$('wahl')?[...$('wahl').children].map(b=>b.textContent.replace(/^\d+\s+·\s+/,'')):null,
@@ -136,6 +137,10 @@ window.jettenburg={
   },
   // Ob das Spiel die sparsame Fassung gebaut hat, ob die Zeichenfläche Kanten glättet, und die Größe der Schattenkarte.
   fassung:()=>({sparsam:small,kantenglaettung:renderer.getContext().getContextAttributes().antialias,schattenkarte:sun.shadow.mapSize.x}),
+  // Je Hauptfigur in dieser Entfernung: Dreiecke ohne Schatten, Zeichenaufrufe, Netze mit Schatten und sichtbare Teile an Werkzeug und Päckchen.
+  figurenlast:abstand=>villagers.map(o=>{belebt(o,1,.016,abstand,1,.25);let dreiecke=0,aufrufe=0,schatten=0,dinge=0;
+    for(const ding of [o.tool,o.gift])ding.traverseVisible(m=>{dinge+=Number(!!m.isMesh)});
+    o.root.traverseVisible(m=>{if(m.isMesh){dreiecke+=(m.geometry.index??m.geometry.attributes.position).count/3;aufrufe++;schatten+=Number(m.castShadow)}});return {name:o.name,dreiecke,aufrufe,schatten,dinge}}),
   // Zahl der Firstziegel auf den Häusern am Markt und der Stellen, die ohne Haus darunter frei blieben.
   firstziegel:()=>({...firste}),
   // Schaltet den Fotomodus.
@@ -256,6 +261,8 @@ window.jettenburg={
     const {strahl,spiegel,mitte,wellen}=laufwasser,{x,y,z}=strahl.position;
     return {sceneTime,muendung:{x,y,z},auftreffpunkt:{x:mitte.x,y:spiegel.position.y,z:mitte.y},radius:wellen[0].x,staerke:wellen[0].y};
   },
+  // Name und Ort aller Leute: Bewohner, Auftraggeber, Passanten und Kinder.
+  leute:()=>[...villagers,...leute()].map(o=>({name:o.name,x:o.root.position.x,z:o.root.position.z})),
   // Name und Werte der geltenden Lichtstimmung.
   licht:()=>({name:stimmungName,sonneFarbe:sun.color.getHex(),sonneStaerke:sun.intensity,sonne:sun.position.toArray().map((v,i)=>v-[sun.target.position.x,0,sun.target.position.z][i]),belichtung:renderer.toneMappingExposure,nebelDichte:scene.fog.density,umgebung:!!scene.environment&&umgebungMitHimmel,sonneRichtung:sonneRichtung.value.toArray()}),
   // Luft und Himmel, wie der Himmel sie zuletzt gelesen hat, dazu die Lichtstrahlen.
@@ -314,7 +321,7 @@ window.jettenburg={
   // Wie weit die Strümpfe von Agnes, Elsbeth und Lene im Gang höchstens durch den Rock stechen, in Metern, über acht Phasen und beide Netze. `proben` zählt die geprüften Punkte.
   rockdurchstoss:()=>{const v=V(),strahl=new T.Raycaster(),lage=(m,i)=>m.getVertexPosition(i,V()),fach=FACH.indexOf('beine');let tief=0,proben=0;
     for(const o of villagers.filter(o=>o.puppe.rock))for(const abstand of [1,40])for(let k=0;k<8;k++){
-      const {mesh,rock}=o.puppe;belebt(o,1,.016,abstand,1,k/8);o.root.updateMatrixWorld(true);mesh.skeleton.update();
+      const {mesh,rock,fern}=o.puppe;belebt(o,1,.016,abstand,1,k/8);if(abstand>1)mesh.geometry=fern;o.root.updateMatrixWorld(true);mesh.skeleton.update();
       const {position:p,stoff}=mesh.geometry.attributes,achse=mesh.skeleton.bones[0].position;
       const huelle=new T.Mesh(new T.BufferGeometry().setFromPoints(Array.from({length:rock.geometry.attributes.position.count},(_,i)=>lage(rock,i))).setIndex(rock.geometry.index),new T.MeshBasicMaterial({side:T.DoubleSide}));
       for(const i of new Set(mesh.geometry.index.array)){
@@ -333,6 +340,8 @@ window.jettenburg={
       return Object.values(z).map(l=>l.reduce((s,w)=>s+w,0)/l.length)},steht=lage(0),geht=lage(1);
     const {farben,teile}=trachtFuer(o,o.puppe.id,false,o.puppe.extra);
     return {name:o.name,vorn:geht[0]-steht[0],hinten:steht[1]-geht[1],einfarbig:teile.includes('schuerze')&&[farben.rock,farben.schuerze].every(f=>new T.Color(f).getHSL({}).l>.25)}}),
+  // Lässt `name` etwas rufen, Anlass und Einzelheit wie bei gruesse() in src/zuruf.js.
+  rufe:(name,anlass,detail)=>{gruesse([...villagers,...leute()].find(o=>o.name===name),anlass,detail)},
   // Nachlauf des Rocksaums von Person i: Gewichte der beiden Formziele, Offenheit der Naht, Richtung, Ort und Abstand. Ohne eigenen Rock null.
   saum:i=>{
     const o=villagers[i],rock=o?.puppe.rock;if(!rock)return null;
@@ -346,7 +355,7 @@ window.jettenburg={
   // Wie weit Hose und Wams von Konrad im Stehen und Gehen höchstens durch seine Schaube stechen, wie `rockdurchstoss`, vom Knie bis zur Hüfte. Die Innenseiten der Beine zählen nicht, zwischen ihnen klafft die Schaube beim Gehen.
   schaubendurchstoss:()=>{const v=V(),strahl=new T.Raycaster(),o=villagers[2],mantel=FACH.indexOf('schaube'),darunter=[FACH.indexOf('beine'),FACH.indexOf('wams')];let tief=0,proben=0;
     for(const abstand of [1,40])for(const [geht,k] of [[0,0],...Array.from({length:8},(_,k)=>[1,k/8])]){
-      const {mesh}=o.puppe;belebt(o,1,.016,abstand,geht,k);o.root.updateMatrixWorld(true);mesh.skeleton.update();
+      const {mesh,fern}=o.puppe;belebt(o,1,.016,abstand,geht,k);if(abstand>1)mesh.geometry=fern;o.root.updateMatrixWorld(true);mesh.skeleton.update();
       const {position:p,stoff}=mesh.geometry.attributes,idx=[...mesh.geometry.index.array],achse=mesh.skeleton.bones[0].position,orte=Array.from({length:p.count},(_,i)=>mesh.getVertexPosition(i,V()));
       const huelle=new T.Mesh(new T.BufferGeometry().setFromPoints(orte).setIndex(idx.filter((_,n)=>stoff.getX(idx[n-n%3])===mantel)),new T.MeshBasicMaterial({side:T.DoubleSide}));
       for(const i of new Set(idx)){
@@ -487,6 +496,8 @@ window.jettenburg={
   },
   // Zuletzt gezeichnete Dreiecke und Aufrufe aller Durchgänge, geladene Texturen und Stand der Qualitätsregelung.
   zeichenlast:()=>({dreiecke:renderer.info.render.triangles,aufrufe:renderer.info.render.calls,texturen:renderer.info.memory.textures,faktor:factor,knapp,sparsam:small}),
+  // Der laufende Ruf oder null. `ton`: Die Aufnahme spielt.
+  zuruf:()=>ruf&&{person:ruf.o.name,art:ruf.art,text:ruf.text,datei:ruf.datei,ton:!!ruf.node},
   // Flacher Überblick: Stufe, Gespräch, Kamerafahrt, Kapitel, Ort und Blick, Spielzeit, stumm, Hinweis, Stationen, Schlusstext, Platz am Wirtstisch, Höhe der Kamera über dem Boden.
   zustand:()=>({playing,started,stage,finale,direct,film:!!film,activeLine,silent,notice,mausfund,
     kapitel:chapter(Math.min(stage,finale-1))[1],x:player.x,z:player.z,yaw:player.yaw,pitch:player.pitch,sceneTime,t,
