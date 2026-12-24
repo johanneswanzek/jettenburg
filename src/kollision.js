@@ -11,17 +11,17 @@ function baueHausTest(gebaeude,auslassen){
  function raster(x,z){return Math.floor(x/16)*1024+Math.floor(z/16)}
  for(const [id,,,p] of gebaeude){
   if(auslassen.has(id))continue;
-  const xs=p.map(a=>a[0]),zs=p.map(a=>a[1]);
+  const xs=p.map(a=>a[0]),zs=p.map(a=>a[1]),haus={p,x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)};
   for(let x=Math.min(...xs)-4;x<=Math.max(...xs)+20;x+=16)
    for(let z=Math.min(...zs)-4;z<=Math.max(...zs)+20;z+=16){
     let key=raster(x,z);if(!grundrisse.has(key))grundrisse.set(key,[]);
-    grundrisse.get(key).push(p)
+    grundrisse.get(key).push(haus)
    }
  }
  return (x,z,r=.3,ignore=null)=>{
   let list=grundrisse.get(raster(x,z));if(!list)return false;
-  for(const p of list){
-   if(p===ignore)continue;
+  for(const {p,x0,x1,z0,z1} of list){
+   if(p===ignore||x<x0-r||x>x1+r||z<z0-r||z>z1+r)continue;
    let inside=false;
    for(let i=0,j=p.length-1;i<p.length;j=i++){
     let a=p[j][0],b=p[j][1],u=p[i][0],v=p[i][1],dx=u-a,dz=v-b;
@@ -44,6 +44,23 @@ function trifft(x,z,rad,hausTest,hindernisse){
  if(hausTest(x,z,rad))return true;
  for(let o of hindernisse)if(trifftRechteck(o,x,z,rad))return true;
  return false
+}
+// Hindernisse in Feldern von 8 m: Bei über zehntausend Stück fragt jede Probe nur ihre Nachbarn. Die Liste darf wachsen und schrumpfen, Einträge bleiben an ihrem Ort.
+// Antwortet mit einer Funktion (x, z, rad), die alle nennt, die einen Kreis dort berühren können.
+function hindernisRaster(liste){
+ let felder=new Map(),stand=0,letzt;
+ return (x,z,rad)=>{
+  if(liste.length!==stand||liste[stand-1]!==letzt){
+   // Kamen nur neue dazu, bleibt das Alte stehen.
+   if(liste.length<stand||stand&&liste[stand-1]!==letzt){felder=new Map();stand=0}
+   for(;stand<liste.length;stand++){
+    const o=liste[stand],w=Math.hypot(o.r,o.t)+1;
+    for(let i=Math.floor((o.x-w)/8);i<=(o.x+w)/8;i++)for(let j=Math.floor((o.z-w)/8);j<=(o.z+w)/8;j++){const k=i*4096+j;if(!felder.has(k))felder.set(k,[]);felder.get(k).push(o)}
+   }
+   letzt=liste[stand-1]
+  }
+  return rad>1?liste:felder.get(Math.floor(x/8)*4096+Math.floor(z/8))||[]
+ }
 }
 // Steht zwischen zwei Punkten {x,z} eine Wand? `belegt(x,z)` fragt eine Stelle ab, geprüft wird alle 0,25 m. Die Endpunkte zählen nicht.
 function verdeckt(a,b,belegt){
@@ -79,4 +96,14 @@ function schritt(x,z,dx,dz,open,free){
  }
  return [tx,tz]
 }
-export {GRENZEN,baueHausTest,inDerWelt,schritt,trifft,trifftRechteck,verdeckt};
+// Ist die Stelle ringsum zugebaut? `frei(x,z)` fragt eine Stelle ab. Wer von dort 6000 Felder zu 20 cm erreicht, kommt heraus.
+function eingeschlossen(x,z,frei){
+ const gesehen=new Set(['0,0']),offen=[[0,0]];
+ while(offen.length){
+  if(gesehen.size>6000)return false;
+  const [i,j]=offen.pop();
+  for(const [p,q] of [[1,0],[-1,0],[0,1],[0,-1]]){const k=(i+p)+','+(j+q);if(!gesehen.has(k)&&frei(x+(i+p)*.2,z+(j+q)*.2)){gesehen.add(k);offen.push([i+p,j+q])}}
+ }
+ return true
+}
+export {GRENZEN,baueHausTest,eingeschlossen,hindernisRaster,inDerWelt,schritt,trifft,trifftRechteck,verdeckt};

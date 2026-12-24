@@ -32,7 +32,7 @@ function startFilm(v){
  const p=v.root.position;
  let bearing=Math.atan2(player.x-p.x,player.z-p.z),side=(shots++%2?-1:1);
  let start=V(player.x,H(player.x,player.z)+1.653,player.z);
- const hoch=obstacles.filter(o=>!o.niedrig);
+ const hoch=obstacles.filter(o=>!o.niedrig&&dist(o.x-p.x,o.z-p.z)<5+dist(o.r,o.t));
  let frame=(detail)=>{
   let best=-Infinity,ans;
   for(let offset of (detail?[-side*.47,-side*.27,.17*side,0,.62*side]:[side*.35,side*.56,-side*.34,0,side*.71])){

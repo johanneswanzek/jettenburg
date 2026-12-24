@@ -181,14 +181,16 @@ def main():
     import atlas
     from bau import Bau
     from formen import DINGE
+    from raum import RAUM
+    dinge = {**DINGE, **RAUM}
 
     ziel.mkdir(parents=True, exist_ok=True)
     atlas.baue(args.quelle, ziel)
-    namen = args.nur.split(",") if args.nur else list(DINGE)
+    namen = args.nur.split(",") if args.nur else list(dinge)
     masse, kopf, rumpf = {}, {}, bytearray()
     for name in namen:
         beginn = time.monotonic()
-        form, sicht, fest = DINGE[name]
+        form, sicht, fest = dinge[name]
         start = 1520 + sum(ord(z) * (i + 7) for i, z in enumerate(name))
         haengt, teile, grenzen = name in ("zwiebelzopf", "kraeuterbund"), [], None
         for fein in (True, False):
