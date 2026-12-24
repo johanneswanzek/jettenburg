@@ -91,4 +91,4 @@ npm run test:e2e     # Browser-Tests samt Durchlauf aller Aufträge (braucht Pla
 
 ## Quellen und Lizenzen
 
-Eine freie Erzählung. Figuren, Namen und Handlung sind erfunden. Geodaten © OpenStreetMap-Mitwirkende (ODbL). Texturen und Modelle von Poly Haven, Körper von Grab3D, Köpfe nach MakeHuman (CC0). Stimmen und ein Musikstück mit ElevenLabs erzeugt. Alle Angaben mit Links stehen in [Quellen.txt](Quellen.txt).
+Eine freie Erzählung. Figuren, Namen und Handlung sind erfunden. Geodaten © OpenStreetMap-Mitwirkende (ODbL). Texturen und Modelle von Poly Haven, Gangbewegungen von Grab3D, Körper und Köpfe nach MakeHuman (CC0). Stimmen und ein Musikstück mit ElevenLabs erzeugt. Alle Angaben mit Links stehen in [Quellen.txt](Quellen.txt).

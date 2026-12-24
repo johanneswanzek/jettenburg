@@ -38,19 +38,24 @@ if(post){
  void main(){
   vec3 rgb=textureLod(picture,v,0.).rgb,raw=rgb;float contact=1.,soft=0.;
   vec3 p=pointAt(v);
-  vec3 norm=normalize(cross(flanke(p,vec2(1./size.x,0.)),flanke(p,vec2(0.,1./size.y))));
+  // Ganz nah sind Haare und Bart eine raue Fläche: Aus einem Bildpunkt Abstand kämen zufällige Normalen und schwarze Sprenkel. Dort zählt die grobe Form.
+  float ganznah=1.-smoothstep(1.2,3.,-p.z),schritt=1.+6.*ganznah;
+  vec3 norm=normalize(cross(flanke(p,vec2(schritt/size.x,0.)),flanke(p,vec2(0.,schritt/size.y))));
+  p*=1.+.007*ganznah/p.z;
   if(p.z> -55.){
    float radius=clamp(-p.z*.074,.16,.9);
    float pix=clamp(radius*size.y/(-2.*lens.y*p.z),3.,55.);
    float sum=0.;front=-p.z;
-   vec2 spin=vec2(.707,.707);
+   // Ganz nah zeigten feste Probenrichtungen Stufen je Probe, etwa am Hals über dem Kragen. Dort dreht jeder Bildpunkt den Stern etwas weiter.
+   float dreh=6.2832*fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))))*ganznah;
+   vec2 spin=vec2(cos(dreh+.7854),sin(dreh+.7854));
    for(int i=0;i<10;i++){
     float q=(float(i)+1.)*.095;
-    vec2 delta=spin*(1.+pix*q*q)/size;
+    vec2 delta=spin*(1.+5.*ganznah+pix*q*q)/size;
     sum+=horizon(p,norm,delta,radius)+horizon(p,norm,-delta,radius);
     spin=mat2(-.737,.676,-.676,-.737)*spin;
    }
-   contact=exp(-.30*sum*(1.-smoothstep(28.,55.,-p.z)));rgb*=contact;
+   contact=exp(-.30*sum*mix(1.,.7,ganznah)*(1.-smoothstep(28.,55.,-p.z)));rgb*=contact;
   }
   if(closeUp>0.){
    // Nahbild: zwölf feste Proben. Die scharfe Ebene gibt keine Farbe ab: An der Figur kommen Tiefe und Farbe vom selben Texel.
@@ -70,6 +75,13 @@ if(post){
     vec3 acc=near<limit?raw:textureLod(picture,v,level).rgb;
     for(int f=0;f<12;f++){
      vec3 c=textureLod(picture,near<limit?texel(here+floor(way[f]+.5)):v+way[f]/size,near<limit?0.:level).rgb;
+     // Neben der Figur: Ein Texel an ihrem Rand trägt durch die Kantenglättung schon ihre Farbe und zählt nicht mit, sonst stünde ihr Umriss zwölfmal schwach im Hintergrund.
+     // Wo ringsum frei ist, liest die Probe eine verkleinerte Stufe. Einzelne Texel vervielfachten jede Dachkante.
+     if(near<limit&&k[f]>0.){
+      vec2 ort=here+floor(way[f]+.5);
+      float rand=min(min(zAt(texel(ort+vec2(2.,0.))),zAt(texel(ort-vec2(2.,0.)))),min(zAt(texel(ort+vec2(0.,2.))),zAt(texel(ort-vec2(0.,2.))))),frei=smoothstep(.2,.5,rand-depthFocus);
+      k[f]*=frei+.002;c=mix(c,textureLod(picture,v+way[f]/size,min(level,1.2)).rgb,frei);
+     }
      acc+=c*k[f];total+=k[f];
     }
     // Die Kontaktabsenkung bleibt beim scharfen Anteil. Auf dem weichen Bild zöge sie harte dunkle Linien an jeder Kante nach.
@@ -84,6 +96,18 @@ if(post){
     acc+=textureLod(picture,pt,0.).rgb;
    }
    rgb=mix(rgb,acc/12.,blur*.96);
+  }
+  if(closeUp>0.&&front<depthFocus+.65){
+   // Umriss der Figur: Die Unschärfe ersetzt jeden Bildpunkt dahinter ganz, die Kantenglättung ginge verloren. Der Anteil der Figur in 3 mal 3 Punkten stellt sie wieder her.
+   vec2 here=floor(gl_FragCoord.xy),raus=vec2(0.);vec3 figur=vec3(0.);float anteil=0.,eigen=1.-smoothstep(.35,.65,-p.z-depthFocus);
+   for(int i=0;i<9;i++){
+    vec2 o=vec2(float(i%3)-1.,float(i/3)-1.);float w=(2.-abs(o.x))*(2.-abs(o.y))/16.,da=1.-smoothstep(.35,.65,zAt(texel(here+o))-depthFocus);
+    anteil+=w*da;figur+=w*da*textureLod(picture,texel(here+o),0.).rgb;raus+=o*(1.-da);
+   }
+   if(anteil>.01&&anteil<.99){
+    vec3 hinten=eigen<.5?rgb:textureLod(picture,v+normalize(raus+.001)*3.5/size,1.2).rgb;
+    rgb=mix(rgb,mix(hinten,eigen<.5?figur/anteil:rgb,anteil),closeUp);
+   }
   }
   float l=dot(rgb,vec3(.2126,.7152,.0722));
   rgb=mix(vec3(l),rgb,.97);
@@ -148,6 +172,8 @@ function paint(){
   const nah=small||quality==='auto'&&factor<.80?0:nahbildGewicht();
   let w=renderer.domElement.width,h=renderer.domElement.height;
   // Der Fokus bleibt nach dem Nahbild länger stehen. Ohne Gewicht gilt für den alten Filter weiter seine Schwelle.
+  // Der weiche Schattenrand ist aus der Nähe ein Korn aus Einzelproben.
+  sun.shadow.radius=2-1.2*nah;
   ao.uniforms.closeUp.value=nah;ao.uniforms.depthFocus.value=nah>0||kameraAnteil>.7?cameraFocus.value:0;
   framebuffer.setSize(w,h);ao.uniforms.size.value.set(w,h);
   ao.uniforms.lens.value.set(1/cam.projectionMatrix.elements[0],1/cam.projectionMatrix.elements[5]);
