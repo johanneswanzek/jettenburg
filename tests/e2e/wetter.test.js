@@ -8,7 +8,7 @@ const PLATZ = { x: -37.2, z: -17.6, yaw: -.841, pitch: -.02 }, BROTSTAND = { x: 
 
 test('unter dem Tuch des Brotstands regnet es nicht, auf dem Platz schon, dazu kommt höchstens ein Zeichenaufruf', async () => {
   const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne: 4 }), { page } = spiel;
-  const unterDach = soll => page.waitForFunction(s => jettenburg.regen().unterDach === s && jettenburg.regen().karten > 0, soll, { timeout: 60000 });
+  const unterDach = soll => page.waitForFunction(s => jettenburg.regen().unterDach === s && jettenburg.regen().karten > 0, soll);
   try {
     await spiel.betreten();
     assert.equal(await page.evaluate(() => jettenburg.regen().karten), 0, 'ohne Regen entsteht keine Höhenkarte');

@@ -8,7 +8,7 @@ const REGENKASTEN=V(16,12,16),REGENWEITE=128,REGENRUECKEN=16,REGENEBENE=3,REGENG
 // Liegt über der Kamera ein Dach? Falsch, bis die Grafikkarte zum ersten Mal geantwortet hat.
 let unterDach=false,regenHoehen=null,regenNetz=null,regenWarm=false,regenKarten=0,dachGefragt=-Infinity,dachWartet=false;
 // Mitte der Höhenkarte (x, z). Fern jedes Orts, bis es eine gibt.
-const regenMitte={value:new T.Vector2(1e6,1e6)},regenBild={value:null},regenStelle=new T.Vector2();
+const regenMitte={value:new T.Vector2(1e6,1e6)},regenBild={value:null},regenStelle=new T.Vector2(),dachStelle=new T.Vector2();
 function baueRegen(){
  const n=small?300:2200,ort=new Float32Array(n*4);
  let s=7127;const wurf=()=>(s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296;
@@ -90,7 +90,7 @@ function fuehreRegen(){
  if(!an){unterDach=false;return}
  regenStelle.set(cam.position.x,cam.position.z);
  if(regenStelle.distanceTo(regenMitte.value)>REGENRUECKEN)baueHoehen();
- if(Math.abs(tickUniform.value-dachGefragt)>=.5){dachGefragt=tickUniform.value;frageDach()}
+ if(!dachWartet&&(Math.abs(tickUniform.value-dachGefragt)>=.5||regenStelle.distanceTo(dachStelle)>.5)){dachGefragt=tickUniform.value;dachStelle.copy(regenStelle);frageDach()}
 }
 // Stand für Tests: Höhenkarten seit dem Laden und ob über dem Spieler ein Dach liegt.
 const regenStand=()=>({unterDach,karten:regenKarten,sichtbar:!!regenNetz?.visible});
