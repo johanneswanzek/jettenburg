@@ -3,7 +3,7 @@
 import {feineHaende,mitHaenden} from './griffe.js';
 import {T,V,cam,clamp,pi,scene,sin,small} from './welt.js';
 import {group} from './leben.js';
-import {FERN,FEIN,HAENGT,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff} from './gewand.js';
+import {FERN,FEIN,WEIT,HAENGT,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff} from './gewand.js';
 import {BAHNEN,bahnRichtung,rockfall} from './rockfall.js';
 import {SAUM_GRENZE,saumSchritt} from './saum.js';
 import {still} from './regie.js';
@@ -71,7 +71,7 @@ function anziehen(o,id,man,extra){
  anchor.add(head);head.position.set(0,0,0);
  if(extra&&o.child)head.scale.set(1.19,1.14,1.2);
  o.root.add(puppet);
- o.puppe={art,faust,teile:rest0,rockteile,fein:false,haupt,mesh,rock,nah,fern,joints,by,rest,puppet,data,extra,man,id,bahnen,age:0,schritt:[[0,0,0,0],[0,0,0,0]],fussziel:[V(),V()]};
+ o.puppe={art,faust,teile:rest0,rockteile,weit:null,fein:false,haupt,mesh,rock,nah,fern,joints,by,rest,puppet,data,extra,man,id,bahnen,age:0,schritt:[[0,0,0,0],[0,0,0,0]],fussziel:[V(),V()]};
  puppen.push(o.puppe);if(fein.has(art))zieheFeinAn(o.puppe)
 }
 // Holzkreuz am Lederband auf der Brust eines Geistlichen und die beiden Enden des Stricks an der Hüfte.
@@ -100,10 +100,23 @@ function sohlentiefe(data,art,run){
  sohlen.set(wort,tief);return tief
 }
 const poseA=new T.Quaternion(),poseB=new T.Quaternion(),poseV=new T.Vector3(),poseE=new T.Euler();
+const SCHWER=5000;
 function belebt(o,t,dt,d,walk,phase,run=false){
  const {mesh,nah,fern,joints:b,by,rest,puppet,data,extra,man,id}=o.puppe;
- mesh.geometry=d<(small?5.7:9.5)?nah:fern;
  mesh.castShadow=d<(small?10:21);
+ // Weit weg genügt ein grobes Netz, das auch Rock, Schürze und Hände trägt. Das spart je Hauptfigur einen Aufruf, Augen und Brauen sind dort kleiner als ein Bildpunkt.
+ const weit=d>(small?15:26),p=o.puppe;
+ if(weit&&!p.weit)p.weit=trachtnetz(p.art,[...p.teile,...p.rockteile,...extra?[]:['haende']],WEIT,p.faust);
+ mesh.geometry=weit?p.weit:d<(small?5.7:9.5)?nah:fern;
+ if(p.rock)p.rock.visible=!weit;
+ if(!extra){
+  if(p.stufe!==weit+2*mesh.castShadow){
+   p.stufe=weit+2*mesh.castShadow;o.face.userData.stufe(weit,mesh.castShadow);
+   for(const ding of [o.tool,o.gift])ding.traverse(m=>{if(m.isMesh){m.castShadow=mesh.castShadow;p.schwer||=m.geometry.attributes.position.count>SCHWER}})
+  }
+  // Ein Kräuterbund aus einzelnen Blättern wiegt mehr als die ganze Person.
+  if(weit&&p.schwer)o.tool.visible=false
+ }
  if(!extra)mitHaenden(o,t,d);
  const a=data.gang[run?'run':'walk'],n=a.r.length-1,at=((phase%1)+1)%1*n,i=Math.floor(at),f=at-i;
  const h=b[0],s=sin(t*1.95+id),q=o.settle??Math.tanh(1.8*sin(t*.47+id*2.7+.5*sin(t*.31+id)));

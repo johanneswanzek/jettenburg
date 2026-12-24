@@ -103,3 +103,13 @@ test('beim Gehen schwingt jeder Rock als Glocke um beide Beine', async () => {
     assert.ok(!einfarbig, name + ': heller Rock unter heller Schürze');
   }
 });
+
+test('in der Ferne sind Hauptfiguren leicht und werfen keinen Schatten', async () => {
+  const [nah, fern] = await spiel.page.evaluate(() => [1, 30].map(d => jettenburg.figurenlast(d)));
+  assert.equal(fern.length, 6);
+  fern.forEach(({ name, dreiecke, aufrufe, schatten }, i) => {
+    // Vorher zeichnete jede in 30 m noch Gesicht, Augen, Haar und Rock einzeln, zusammen bis 27.000 Dreiecke.
+    assert.ok(dreiecke < 7000 && dreiecke < nah[i].dreiecke / 3, name + ': ' + dreiecke + ' Dreiecke');
+    assert.ok(aufrufe <= 6 && schatten === 0, name + ': ' + aufrufe + ' Aufrufe, ' + schatten + ' Schatten');
+  });
+});
