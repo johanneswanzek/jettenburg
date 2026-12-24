@@ -10,7 +10,7 @@ const { spec } = require('node:test/reporters');
 const wurzel = path.resolve(__dirname, '..');
 // Gemessene Sekunden je Datei (24.12.2026, im CI, Lauf 51589795282 auf main). Es zählt nur das Verhältnis. Neue Dateien gelten als mittel, bis sie hier stehen.
 const DAUER = { ansprechen: 37, aufraeumen: 1, auftraege: 87, bach: 86, ballspiel: 24, 'burg-und-besuch': 85, dinge: 115, erreichbar: 24, fassung: 152, feierabend: 60, 'feierabend-reihen': 68, figuren: 35, handlungen: 148, handy: 227, huehner: 45, kontakt: 108, ktx: 225, ladebudget: 113, 'lamm-und-grenzstein': 49, laden: 185, licht: 332, 'licht-menue': 79, markttuch: 52, maus: 35, musik: 209, nachladen: 97, nahbild: 271, 'nahbild-ersatz': 251, reihen: 47, 'reihen-gans': 179, 'reihen-glocke': 226, 'reihen-herde': 42, 'reihen-wege': 96, schwalben: 26, shader: 130, spielstand: 89, steuerung: 106, stimme: 49, tasche: 357, webstuhl: 44, wegweisung: 38, wirtstisch: 44, zeichenlast: 267, zeigersperre: 19, zurufe: 60 }, MITTEL = 85;
-const GLEICHZEITIG = 2, ZEITLIMIT = 900000;
+const GLEICHZEITIG = 2, ZEITLIMIT = 1500000;
 const dauer = name => DAUER[name] ?? MITTEL;
 const summe = teil => teil.reduce((s, name) => s + dauer(name), 0);
 

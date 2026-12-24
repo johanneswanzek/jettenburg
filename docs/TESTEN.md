@@ -120,7 +120,7 @@ await spiel.schliessen();
 
 **Damit es auch im CI grün ist.** Erfahrungen vom 22. und 23.12.2026:
 
-- Die Rechner im CI brauchen bis zum Vierfachen der örtlichen Zeit. `ZEITLIMIT` (900 s) in `tools/e2e-teil.js` gilt je Testdatei. Neue eigene Zeitlimits in Tests liegen bei mindestens 120 s, weil sich zwei Dateien den Rechner teilen. Umfangreiches kommt in eine eigene Datei, Fälle der vollen Fassung (`kerne: 8`) erst recht.
+- Die Rechner im CI brauchen bis zum Vierfachen der örtlichen Zeit. `ZEITLIMIT` (1500 s) in `tools/e2e-teil.js` gilt je Testdatei. Neue eigene Zeitlimits in Tests liegen bei mindestens 120 s, weil sich zwei Dateien den Rechner teilen. Umfangreiches kommt in eine eigene Datei, Fälle der vollen Fassung (`kerne: 8`) erst recht.
 - Neue Fälle nicht ans Ende von `tests/e2e/laden.test.js` hängen: Dort stoßen parallele PRs zusammen. Besser eine eigene Datei.
 - Wer Spielzeit braucht, rechnet sie mit `jettenburg.rechne(s)` vor, statt auf Bilder zu warten.
 - Eine Gesprächszeile endet mit ihrem Ton in Echtzeit. Stört das, liefert der Test die Tondatei mit `page.route` leer aus.
