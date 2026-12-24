@@ -1,5 +1,5 @@
 'use strict';
-// Bringt die Questreihen ins Spiel: Gespräche mit mehreren Zeilen und Antworten, Orte mit Gegenständen, Verfolgen im Auftragsbuch, Veltins Stand. Wichtige Namen: reihenlauf, sprecher, gegenueber, sprichReihe, redeWeiter, reihenStation, reihenZiel, reihenBuch, setzeReihen, haendlerstand, herde.
+// Bringt die Questreihen ins Spiel: Gespräche mit mehreren Zeilen und Antworten, Orte mit Gegenständen, Verfolgen im Auftragsbuch, Veltins Stand. Wichtige Namen: reihenlauf, sprecher, gegenueber, sprichReihe, redeWeiter, reihenStation, reihenZiel, reihenBuch, offeneAuftraege, folgeAuftrag, setzeReihen, haendlerstand, herde.
 // Die Regeln stehen in reihenlauf.js, die Inhalte in reihen.js. Ab dieser Stufe der alten Kette bieten die Leute Neues an: Der erste Laib führt durch das Dorf und bleibt ungestört.
 import './regie.js';
 import {angebote,antwortenVon,aufgabeVon,erledige,geplauder,gespraechFuer,gilt,laufende,liesLauf,neuerLauf,redeVon,stufeVon,zieleVon} from './reihenlauf.js';
@@ -10,13 +10,14 @@ import {activeLine,cleanView,direct,hint,hush,ladeStimmenVor,line,photograph,pla
 import {displayStage,film,fuelleBuch,laeute,startFilm,still,uebergib} from './regie.js';
 import {$,H,T,V,bark,beam,beamCol,block,boards,box,clamp,cos,dist,draw,here,iron,metal,mobile,obstacles,pi,plain,pole,round,scene,sin,small,tex,wood} from './welt.js';
 import {gespraechsSchritt} from './auftragsdaten.js';
-import {chapter,finale,questGoal,questSite,zeigeRolle} from './auftrag.js';
+import {chapter,errands,finale,questGoal,questPeople,questSite,zeigeRolle} from './auftrag.js';
 import {obj} from './details.js';
 import {stufeErfuellt} from './inventar.js';
 import {handle} from './handlung.js';
 import {klangAn} from './klang.js';
 import {baueGans} from './gans.js';
 import {trifftRechteck} from './kollision.js';
+import {planAuftraege} from './planziele.js';
 import {staune} from './tageslauf.js';
 const REIHEN_AB=3;
 let reihenlauf=neuerLauf();
@@ -454,14 +455,15 @@ function reihenStation(){
  // Steht jemand am selben Fleck und der Spieler sieht ihn genauer an, ist der Mensch gemeint.
  return naechste&&[...villagers,...gaeste].some(({distance,root:{position:p}})=>distance<3.45&&Math.cos(Math.atan2(p.x-player.x,player.z-p.z)-player.yaw)>naechste.blick)?null:naechste
 }
-// Über Leuten mit einem neuen Auftrag schwebt ein grünes Zeichen, über Zielen des verfolgten ein goldenes.
-const zeichen=new Map(),zeichenFarbe={neu:new T.MeshBasicMaterial({color:0x5fc08a,toneMapped:false,fog:false}),ziel:new T.MeshBasicMaterial({color:0xffc448,toneMapped:false,fog:false})},zeichenForm=new T.OctahedronGeometry(.1);
+// Über Leuten mit einem neuen Auftrag schwebt ein grünes Zeichen, über Zielen des verfolgten ein goldenes, über denen der übrigen offenen ein cremefarbenes.
+const zeichen=new Map(),zeichenFarbe={neu:new T.MeshBasicMaterial({color:0x5fc08a,toneMapped:false,fog:false}),ziel:new T.MeshBasicMaterial({color:0xffc448,toneMapped:false,fog:false}),offen:new T.MeshBasicMaterial({color:0xf3e6c4,toneMapped:false,fog:false})},zeichenForm=new T.OctahedronGeometry(.1);
 const anbieter=()=>stage<REIHEN_AB?[]:[...new Set(angebote(reihenlauf).flatMap(id=>zieleVon(reihenlauf,id).map(z=>z.ziel.person)))];
 const angebotOrte=()=>anbieter().map(i=>sprecher(i).root.position);
 function zeigeAngebote(){
- const neu=anbieter(),v=reihenlauf.verfolgt,ziele=v?zieleVon(reihenlauf,v).map(z=>z.ziel.person).filter(i=>i!==undefined):[];
+ const neu=anbieter(),v=reihenlauf.verfolgt,personen=id=>zieleVon(reihenlauf,id).map(z=>z.ziel.person),ziele=v?personen(v):[],offen=laufende(reihenlauf).flatMap(personen);
+ if(v!==null&&stage!==finale)offen.push(questPeople[stage]);
  for(let i=0;i<D.people.length+gaeste.length;i++){
-  const art=ziele.includes(i)?'ziel':neu.includes(i)?'neu':null,o=sprecher(i);
+  const art=ziele.includes(i)?'ziel':offen.includes(i)?'offen':neu.includes(i)?'neu':null,o=sprecher(i);
   let m=zeichen.get(i);
   if(!m&&art){m=new T.Mesh(zeichenForm,zeichenFarbe.neu);m.scale.y=1.56;scene.add(m);zeichen.set(i,m)}
   if(!m)continue;
@@ -471,11 +473,24 @@ function zeigeAngebote(){
   const p=o.root.position;m.position.set(p.x,p.y+2.02*o.root.scale.x+(still.matches?0:.04*sin(t*3+i)),p.z);m.rotation.y=still.matches?0:t*1.7
  }
 }
+const sichtbareZeichen=()=>[...zeichen].filter(([,m])=>m.visible).map(([person,m])=>({person,art:Object.keys(zeichenFarbe).find(k=>zeichenFarbe[k]===m.material)}));
+const zielVon=(id,k,ziel)=>ziel.ort?reihenPlaetze.find(o=>o.id===id&&o.k===k&&o.stufe===stufeVon(reihenlauf,id)):sprecher(ziel.person);
+// Alle offenen Aufträge mit ihren Zielen, für Dorfplan und kleine Karte.
+function offeneAuftraege(){
+ const stelle=o=>o?{name:o.name,x:o.root.position.x,z:o.root.position.z}:null;
+ const kette=stage===finale?null:{titel:chapter(stage)[1],aufgabe:questGoal(stage),ziele:(errands[stage]?errands[stage].filter(o=>!o.done):[villagers[questPeople[stage]]]).map(stelle)};
+ return planAuftraege(reihenlauf,kette,(id,k,ziel)=>stelle(zielVon(id,k,ziel)),player)
+}
+// Wechselt den verfolgten Auftrag. null ist die alte Kette, solange sie läuft.
+function folgeAuftrag(id){
+ if(id===null?stage===finale:!laufende(reihenlauf).includes(id))return false;
+ reihenlauf.verfolgt=id;sichern();return true
+}
 // Das nächste nötige Ziel des verfolgten Auftrags, Mensch oder Ort. null, wenn die alte Kette gilt.
 function reihenZiel(){
  const id=reihenlauf.verfolgt;if(!id)return null;
  const alle=zieleVon(reihenlauf,id),noetige=alle.filter(z=>!z.ziel.frei);
- const orte=(noetige.length?noetige:alle).map(({k,ziel})=>ziel.ort?reihenPlaetze.find(o=>o.id===id&&o.k===k&&o.stufe===stufeVon(reihenlauf,id)):sprecher(ziel.person));
+ const orte=(noetige.length?noetige:alle).map(({k,ziel})=>zielVon(id,k,ziel));
  const weit=o=>dist(o.root.position.x-player.x,o.root.position.z-player.z);
  return orte.length?orte.reduce((a,b)=>weit(a)<=weit(b)?a:b):null
 }
@@ -486,7 +501,7 @@ function reihenBuch(log){
  const waehlbar=(text,id)=>{
   const li=document.createElement('li'),b=document.createElement('button');li.className='reihe';
   b.textContent=(reihenlauf.verfolgt===id?'◆  ':'◇  ')+text;b.setAttribute('aria-pressed',reihenlauf.verfolgt===id);
-  b.onclick=()=>{reihenlauf.verfolgt=id;sichern();const ort=$('tagebuch').scrollTop;fuelleBuch();$('tagebuch').scrollTop=ort;$('eintraege').querySelector('[aria-pressed=true]')?.focus()};
+  b.onclick=()=>{folgeAuftrag(id);const ort=$('tagebuch').scrollTop;fuelleBuch();$('tagebuch').scrollTop=ort;$('eintraege').querySelector('[aria-pressed=true]')?.focus()};
   li.append(b);return li
  };
  if(offen.length){
@@ -562,4 +577,4 @@ function gansAngebot(){
  const x=-19.24-player.x,z=-31.6-player.z,blick=Math.cos(Math.atan2(x,-z)-player.yaw);
  return x>0&&dist(x,z)<3.1&&blick>.9?{blick,action:'Die Gans spielen',tue:()=>handle('klopfen',{klang:'Fass',beiKontakt(){gans.spiele('spiel')}})}:null
 }
-export {REIHEN_AB,angebotOrte,blumen,brichRedeAb,folgeWeiter,gans,gansAngebot,gegenueber,gewicht,grenzstein,haendlerstand,heimlamm,lammTier,pruefeSperren,redeVor,redeWeiter,reihenBuch,reihenFestes,reihenOrte,reihenPlaetze,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehle,waehleTaste,wollballen,zeilenFuer};
+export {REIHEN_AB,angebotOrte,blumen,brichRedeAb,folgeAuftrag,folgeWeiter,gans,gansAngebot,gegenueber,gewicht,grenzstein,haendlerstand,heimlamm,lammTier,offeneAuftraege,pruefeSperren,redeVor,redeWeiter,reihenBuch,reihenFestes,reihenOrte,reihenPlaetze,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sichtbareZeichen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehle,waehleTaste,wollballen,zeilenFuer};

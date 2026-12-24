@@ -1,61 +1,15 @@
 'use strict';
-// Dorfplan, Wasser, Wirtshaus, Waschtag, Handwerk, Schwalben. Wichtige Namen: plot, waterAt, wirtschaft.
-import {einzelbau} from './siedlung.js';
-import {$,C,H,T,V,animated,bark,beam,block,boards,box,cam,clamp,cos,dist,draw,frame,here,himmelKarte,himmelVersatz,intersects,iron,laubstoff,metal,onRoad,pi,pick,plain,plane,pole,rand,range,roads,scene,seed,setzeWelt,sin,small,sonneRichtung,spiegelToenung,stone,tau,tickUniform,wood} from './welt.js';
+// Wasser, Wirtshaus, Waschtag, Handwerk, Schwalben. Wichtige Namen: waterAt, wirtschaft.
+// Der erste Import hält die Reihenfolge beim Laden.
+import './siedlung.js';
+import {C,H,T,V,animated,bark,beam,block,boards,box,cam,clamp,cos,dist,draw,frame,here,himmelKarte,himmelVersatz,intersects,iron,laubstoff,metal,onRoad,pi,pick,plain,plane,pole,rand,range,scene,seed,setzeWelt,sin,small,sonneRichtung,spiegelToenung,stone,tau,tickUniform,wood} from './welt.js';
 import {greenery,obj,pflanze,werkstueck} from './details.js';
-import {linen,villagers} from './leben.js';
+import {linen} from './leben.js';
 import {ashlar,clay,oak,painting,quarry,walnut,windowGarden} from './ort.js';
 import {flugpose,schwarmGroesse,turmNummer} from './schwalbenflug.js';
 import {TUCH,leinenhoehe,tuchanlage,tuchform} from './waeschetuch.js';
-import {ABSCHLUSS} from './auftragsdaten.js';
-import {errands} from './auftrag.js';
 import {still} from './regie.js';
-import {amZiel,direction,player,sceneTime,stage,target} from './spiel.js';
-import {gaeste} from './bewohner.js';
-import {angebotOrte,reihenOrte} from './reihenspiel.js';
-let ganzeKarte=false;
-$('zoomPlan').onclick=()=>{ganzeKarte=!ganzeKarte;plot()};
-function plot(){
- const a=$('plan'),g=a.getContext('2d');g.setTransform(1,0,0,1,0,0);g.fillStyle='#ded1a6';g.fillRect(0,0,a.width,a.height);
- const large=ganzeKarte,k=large?.99:3.64;
- const cx=large?0:clamp(player.x,-185,185),cz=large?80:clamp(player.z,-135,282);
- g.translate(370,285);g.scale(k,k);g.translate(-cx,-cz);
- g.lineCap='round';g.lineJoin='round';
- for(let [x,z] of KAT.trees){g.fillStyle='#a1a165';g.beginPath();g.arc(x,z,2.38,0,tau);g.fill()}
- for(let pts of KAT.streams){g.beginPath();for(let [x,z] of pts)g.lineTo(x,z);g.lineWidth=2;g.strokeStyle='#618691';g.stroke()}
- for(let j of [1,0])for(let [n,w,pts] of roads){g.beginPath();for(let [x,z] of pts)g.lineTo(x,z);g.lineWidth=w+j*1.04;g.strokeStyle=j?'#ae925e':n?'#fdf1c8':'#ecd6a5';g.stroke()}
- for(let [id,,adr,p] of KAT.buildings){
-  g.beginPath();for(let [x,z] of p)g.lineTo(x,z);g.closePath();g.fillStyle=einzelbau.has(id)?'#9b5736':adr?'#a9845a':'#b89d73';g.fill();
-  g.lineWidth=.85/k;g.strokeStyle='#795838';g.stroke()
- }
- g.textAlign='center';g.fillStyle='#43331f';g.font='600 '+(20/k)+'px Alegreya, serif';
- let labels=large?[[-79,-46,'Hirschstraße'],[6,-14,'St. Ulrich'],[16,61,'Friedrichsplatz'],[139,37,'Zum Ochsen'],[60,222,'Mähringer Straße'],[-135,104,'Hollbach'],[52,-122,'Auchtertstraße']]:
- [[-42,-26,'Brunnen'],[-7,-23,'Rathaus'],[-9,-3,'St. Ulrich'],[-24,9,'2'],[-21,27,'4'],[-10,40,'6'],[19,23,'Auf der Burg'],[-33,3,'Dorfstraße'],[-16,-42,'Auchtertstraße'],[54,35,'Brunnenstraße'],[-78,-3,'Hirschstraße'],[-22,58,'Friedrichsplatz'],[145,43,'Zum Ochsen'],[-132,93,'Hollbach'],[109,90,'Dorfstraße'],[4,114,'Mähringer Straße'],[54,222,'Mähringer Straße'],[66,312,'Mähringer Straße'],[181,64,'Reutlinger Straße'],[-78,-83,'Kusterdinger Straße'],[95,-54,'Im Bainken']];
- for(let [x,z,s] of labels){
-  if(Math.abs(x-cx)*k+g.measureText(s).width*k/2>361||Math.abs(z-cz)*k>268)continue;
-  g.strokeStyle='#ead9ad';g.lineWidth=3.5/k;g.strokeText(s,x,z);g.fillText(s,x,z)
- }
- for(let v of [...villagers,...gaeste]){
-  let x=v.root.position.x,z=v.root.position.z;
-  if(large&&v!==target())continue;
-  g.fillStyle=v===target()&&!amZiel()?'#ae3217':'#665931';g.beginPath();g.arc(x,z,(v===target()&&!amZiel()?10:4)/k,0,tau);g.fill()
- }
- for(const {x,z} of angebotOrte()){g.beginPath();g.arc(x,z,7/k,0,tau);g.fillStyle='#2f6a4a';g.fill();g.strokeStyle='#ffecac';g.lineWidth=2/k;g.stroke()}
- for(const site of [...(errands[stage]||[]),...reihenOrte()]){
-  if(site.done)continue;
-  const {x,z}=site.root.position;
-  g.beginPath();g.arc(x,z,(site===target()?10:5)/k,0,tau);
-  g.fillStyle='#ae3217';g.fill();g.strokeStyle='#ffecac';g.lineWidth=2/k;g.stroke()
- }
- g.save();g.translate(player.x,player.z);g.rotate(player.yaw);g.scale(1/k,1/k);
- g.beginPath();g.moveTo(0,-17);g.lineTo(-11,12);g.lineTo(0,7);g.lineTo(11,12);g.closePath();g.strokeStyle='white';g.lineWidth=3;g.stroke();g.fillStyle='#215270';g.fill();g.restore();
- g.setTransform(1,0,0,1,0,0);g.fillStyle='#49371c';g.font='bold 21px Georgia';g.fillText('N',701,35);
- g.beginPath();g.moveTo(701,42);g.lineTo(710,76);g.lineTo(701,68);g.lineTo(693,76);g.fill();
- g.fillRect(20,545,k*(large?100:25),3);g.fillRect(20,539,3,9);g.fillRect(20+k*(large?100:25),539,3,9);g.fillText(large?'100 m':'25 m',67,534);
- $('zoomPlan').textContent=large?'Umgebung zeigen':'Ganzes Dorf';
- for(const button of $('visits').children)button.classList.toggle('goalVisit',button.textContent===target().name);
- $('route').textContent=amZiel()?ABSCHLUSS+'. Erkunde das Dorf.':'Du bist der blaue Pfeil. Dein Ziel ist '+target().name+' · '+Math.round(direction().d)+' m.'
-}
+import {sceneTime} from './spiel.js';
 function waterAt(x,z){
  let closest=[-41,-21,dist(x+41,z+21)];
  const check=(a,b)=>{let d=dist(x-a,z-b);if(d<closest[2])closest=[a,b,d]};
@@ -450,4 +404,4 @@ function auen(){
 }
 // Andere Module ändern diese Werte nur hierüber, eine importierte Bindung lässt sich nicht beschreiben.
 const setzeAlltag={schwalbenBeginn:w=>schwalbenBeginn=w};
-export {alltag,auen,bachsteine,gaststube,handwerk,kiesel,laufwasser,plot,schwalben,schwalbenBeginn,schwalbenSchreck,schwalbenSchrecks,setzeAlltag,waschtag,wasserGlanz,waterAt,wirtschaft};
+export {alltag,auen,bachsteine,gaststube,handwerk,kiesel,laufwasser,schwalben,schwalbenBeginn,schwalbenSchreck,schwalbenSchrecks,setzeAlltag,waschtag,wasserGlanz,waterAt,wirtschaft};

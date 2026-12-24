@@ -29,7 +29,7 @@ const kanaele=n=>[n>>16&255,n>>8&255,n&255].map(v=>v/255);
 const mischeListe=(a,b,q)=>a.map((v,i)=>linear(v,b[i],q));
 // Lage eines Gestirns: Winkel um die Hochachse, Höhe über dem Horizont, Länge.
 const lage=([x,y,z])=>({um:Math.atan2(z,x),hoch:Math.atan2(y,Math.hypot(x,z)),lang:Math.hypot(x,y,z)});
-const punkt=({um,hoch,lang})=>[lang*Math.cos(hoch)*Math.cos(um),lang*Math.sin(hoch),lang*Math.cos(hoch)*Math.sin(um)];
+const gestirnPunkt=({um,hoch,lang})=>[lang*Math.cos(hoch)*Math.cos(um),lang*Math.sin(hoch),lang*Math.cos(hoch)*Math.sin(um)];
 const TIEF=4*Math.PI/180;
 // Winkel des Stunden- und des Minutenzeigers, im Uhrzeigersinn ab der Zwölf.
 const zeigerwinkel=stunde=>[stunde%12/12*2*Math.PI,stunde%1*2*Math.PI];
@@ -45,11 +45,11 @@ function mischeWerte(von,nach,anteil){
  const p=lage(a.sonneVersatz),q=lage(b.sonneVersatz);
  if((von==='nacht')===(nach==='nacht')){
   let um=q.um-p.um;um-=2*Math.PI*Math.round(um/(2*Math.PI));
-  licht.sonneVersatz=punkt({um:p.um+um*anteil,hoch:linear(p.hoch,q.hoch,anteil),lang:linear(p.lang,q.lang,anteil)});
+  licht.sonneVersatz=gestirnPunkt({um:p.um+um*anteil,hoch:linear(p.hoch,q.hoch,anteil),lang:linear(p.lang,q.lang,anteil)});
   return {licht,luft}
  }
  const zuerst=anteil<.5,name=zuerst?von:nach,kraft=Math.abs(1-2*anteil),g=zuerst?p:q;
- licht.sonneVersatz=punkt({...g,hoch:linear(TIEF,g.hoch,kraft)});
+ licht.sonneVersatz=gestirnPunkt({...g,hoch:linear(TIEF,g.hoch,kraft)});
  licht.sonneFarbe=kanaele(STIMMUNGEN[name].sonneFarbe);
  for(const k of ['sonneStaerke','aufhellerStaerke'])licht[k]=STIMMUNGEN[name][k]*kraft;
  for(const k of ['glutStaerke','strahlen'])luft[k]=LUFTWERTE[name][k]*kraft;

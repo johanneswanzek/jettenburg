@@ -9,7 +9,7 @@ const { pruefeHaube } = require('./fassung/haube.js');
 
 const wurzel = path.resolve(__dirname, '../..');
 const STIMME = /assets\/audio\/(v\d+|[ra]-[\w-]+)\.mp3$/;
-const BEI_BEDARF = new RegExp('assets/audio/(K_\\w+|' + Object.keys(require('../../src/klangplan.js').MUSIK).join('|') + ')\\.mp3$');
+const BEI_BEDARF = new RegExp('assets/audio/(K_\\w+|' + Object.keys(require('../../src/klangplan.js').MUSIK).join('|') + ')\\.mp3$|assets/textures/plan_[\\w-]+\\.webp$');
 
 let spiel;
 const angefragt = new Set();
@@ -88,6 +88,7 @@ test('alle Texturen, Netze und Klänge werden geladen, nichts liegt ungenutzt he
     fs.readdirSync(path.join(wurzel, ordner)).filter(name => name !== 'stand.json' && (ordner !== 'assets/textures' || name.startsWith('himmel')) && !name.endsWith('_nah.bin')).map(name => ordner + '/' + name)
   // Die feinsten Netze der Kleidung (_nah.bin) lädt nur die volle Fassung, das prüft tests/e2e/nachladen.test.js.
   // Stimmen lädt das Spiel erst bei Bedarf. Dass keine verwaist ist, prüft „jede Stimmdatei gehört zu einer Dialogzeile“ in tests/static/daten.test.js.
+  // Die Holzschnitte plan_… holt der Dorfplan erst beim Öffnen (tests/e2e/dorfplan.test.js).
   // Musikstücke und die Klänge K_… ebenso. Ihre Dateien prüft tests/static/klang.test.js gegen src/klangplan.js.
   ).filter(pfad => !STIMME.test(pfad) && !BEI_BEDARF.test(pfad));
   // Das Himmelsbild einer Tageszeit lädt erst mit ihr.

@@ -43,8 +43,10 @@ function laibung(einfassung){
     vec2 uvSky=vec2(atan(refl.z,refl.x)*.159155+himmelVersatz,clamp(.507+refl.y*.42,.462,.98));
     float fres=pow(max(0.,1.-abs(dot(fAchsen[2],normalize(vViewPosition)))),3.);
     vec3 himmel=textureLod(reflection,uvSky,4.).rgb*spiegelToenung;
-    vec3 glas=fRaum*mix(vec3(.72,.86,.66),vec3(.95,1.,.80),g.w)+himmel*vec3(.80,.88,.78)*(.025+.16*g.y*g.y*smoothstep(-.1,.4,refl.y)+.30*fres);
-    outgoingLight=mix(outgoingLight,mix(glas*(.35+.65*fEcke),vec3(.040,.040,.038),g.x),fGlas);
+    // Stube, Vorhang und Blei leuchten nicht selbst: Nachts bleiben Scheiben ohne Licht dunkel.
+    float nachts=mix(1.,.18,luftStufen.y),stubenlicht=step(fWert,wetterwerte.y*.6)*step(.001,wetterwerte.y);
+    vec3 glas=fRaum*mix(nachts,1.,stubenlicht)*mix(vec3(.72,.86,.66),vec3(.95,1.,.80),g.w)+himmel*vec3(.80,.88,.78)*(.025+.16*g.y*g.y*smoothstep(-.1,.4,refl.y)+.30*fres);
+    outgoingLight=mix(outgoingLight,mix(glas*(.35+.65*fEcke),vec3(.040,.040,.038)*nachts,g.x),fGlas);
    }
    #include <opaque_fragment>`)
  };

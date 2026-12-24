@@ -84,7 +84,7 @@ const LUFTWERTE = {
   },
   morgen: {
     kuehl: [.46, .54, .68], warm: [1.05, .80, .62], glut: [1.2, .82, .55], glutStaerke: .4,
-    dunst: 1.15, strahlen: .22, umgebungHelle: 1, nachtsicht: 0,
+    dunst: 1.15, strahlen: .1, umgebungHelle: 1, nachtsicht: 0,
     himmelBild: 'himmel_morgen', himmelDrehung: .149, himmelNeigung: -.06, himmelHoehe: 1.1, himmelKontrast: 1.05, himmelHelle: 1.25
   },
   nacht: {
