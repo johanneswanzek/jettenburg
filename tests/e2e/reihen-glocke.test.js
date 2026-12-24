@@ -28,7 +28,20 @@ test('der Riemen: zwei von drei Spuren genügen, danach läutet die Glocke und z
   await spiel.fuehreGespraech(KONRAD);
   await spiel.tueAmOrt('riemen', 2);
   enthaelt(await spiel.fuehreGespraech(JAKOB), 'unter der Schürze');
-  enthaelt(await spiel.fuehreGespraech(LENE, 1), 'vergess ich dir nicht');
+  // Solange die Antworten offen stehen, hört Lene zu und macht keine Arbeitspause vor der Kamera.
+  await spiel.beginneGespraech(LENE);
+  const anlaesse = await spiel.page.evaluate(i => {
+    while (!jettenburg.antworten()) jettenburg.blaettere();
+    return Array.from({ length: 20 }, () => { jettenburg.rechne(1); return jettenburg.personen().find(o => o.i === i).anlass; });
+  }, LENE);
+  assert.ok(!anlaesse.includes('pause'), 'Lene wartet auf die Antwort: ' + anlaesse);
+  const dank = await spiel.page.evaluate(() => {
+    jettenburg.waehle(1);
+    const texte = [];
+    for (let k = 0; k < 20 && jettenburg.zustand().direct; k++) { texte.push(document.getElementById('sub').textContent); jettenburg.blaettere(); }
+    return texte;
+  });
+  enthaelt(dank, 'vergess ich dir nicht');
   enthaelt(await spiel.fuehreGespraech(VELTIN), 'Rossleder');
   const vorher = (await spiel.page.evaluate(() => jettenburg.schwalben())).schrecks;
   enthaelt(await spiel.fuehreGespraech(KONRAD), 'mit langen Fingern');

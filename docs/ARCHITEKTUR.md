@@ -170,6 +170,15 @@ Der Fortschritt liegt im `localStorage` des Browsers unter dem Schlüssel `jette
 - **Kapitelzeile**: Die Zeile unter dem Spieltitel im Titelbild und im Pausenmenü folgt `stage` über `zeigeKapitel()`, aufgerufen aus `setzeStand()` und `pause()`.
 - **Format ändern**: Versionsnummer `v` erhöhen, indem ein Umzug an `STAND_UMZUEGE` angehängt wird. Er hebt einen Eintrag der alten Version auf die neue. Neuer Spielzustand, der ein Neuladen überleben soll, gehört in `sichern()`, `setzeStand()` und `leseStand()` und bekommt einen Fall in `tests/unit/spielstand.test.js`. Ändert sich die Zählung der Stufen, braucht es einen Umzug.
 
+## Haltungen, Gesten und Lasten
+
+`src/bewegung.js` beschreibt, was jemand neben Gehen und Stehen tut: Arme verschränken, Stirn wischen, zeigen, einen Korb tragen. Der Eintrag nennt Ziele für die Hände, `setzeHaltung()` in `schritte.js` rechnet daraus die Gelenke, `stelleFuesse()` hält im Stand die Füße am Boden. `o.tut` ist die laufende Haltung, `o.last` was jemand dauernd trägt. Passanten und Gäste wählen in `regeHaltung()` (`bewohner.js`), die sechs Hauptfiguren in `gebaerde()` (`leben.js`). Beides ohne Zufall, damit die Zufallsfolge des Dorfs gleich bleibt.
+
+- **Neue Haltung:** ein Eintrag in `HALTUNGEN` mit Dauer und `pose(t)`, je Arm Ort, Ellbogen, Finger und Handfläche. Danach in `WARTEN`, `REDEN`, `HOEREN` oder `SPIELEN` aufnehmen, für die Hauptfiguren in `PAUSEN`.
+- **Neue Last:** eine Haltung mit `ding`, ein Fall in `gibLast()` und die Träger in `TRAEGER`.
+- **Rock, Schürze und Talar** hängen nicht an den Beinen, sondern an zwölf Bahnen rundum (`src/rockfall.js`). Je Bahn gibt es zwei Gelenke, `legeRock()` in `schritte.js` stellt sie, sobald die Beine für das Bild feststehen. Ein neues bodenlanges Teil kommt in `HAENGT` in `gewand.js`. Prüfen mit `jettenburg.rockdurchstoss()` und `jettenburg.roecke()`.
+- `tests/unit/bewegung.test.js` prüft Übergänge, `jettenburg.haltungen()` im Browser, ob die Hände ankommen und die Füße stehen.
+
 ## Hühner
 
 Jedes Huhn in `bewohner.js` hat ein Feld `hof` (x, z): einen freien Platz neben einem Haus, den sich nahe Hühner teilen. `dorfStatistik()` liefert ihn als sechstes Feld, das siebte sagt, ob das Huhn flattert. Im Umkreis von 6 m um `hof` läuft es zu wechselnden Zielen, pickt und wartet. Kommt der Spieler näher als 2,2 m, flieht es 1,2 Sekunden flatternd, höchstens 7,8 m weit vom Hof weg. `fluchtweg()` wählt dafür die gerade Strecke, an deren Ende der Spieler am weitesten weg ist, auch an ihm vorbei. Das Huhn behält sie, bis sie versperrt ist. In `passantImWeg` zählen Hühner nicht mit.
