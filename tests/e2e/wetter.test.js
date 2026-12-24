@@ -1,5 +1,5 @@
 'use strict';
-// Regen: Unter Dächern fällt keiner, er kostet fast nichts, und die volle Fassung übersetzt nachts im Regen jeden Shader.
+// Regen: Unter Dächern fällt keiner, und er kostet fast nichts. Die volle Fassung prüft wetter-voll.test.js.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { oeffneSpiel } = require('./harness.js');
@@ -29,17 +29,6 @@ test('unter dem Tuch des Brotstands regnet es nicht, auf dem Platz schon, dazu k
     assert.ok(regen.aufrufe - klar.aufrufe <= 1, 'Aufrufe: ' + klar.aufrufe + ' und ' + regen.aufrufe);
     assert.ok(regen.dreiecke - klar.dreiecke <= 600, 'Dreiecke: ' + klar.dreiecke + ' und ' + regen.dreiecke);
     assert.equal((await spiel.gespeichert()).settings.wetter, 'regen');
-    assert.deepEqual(spiel.protokoll.fehler, []);
-  } finally { await spiel.schliessen(); }
-});
-
-test('volle Fassung: Regen in der Nacht läuft ohne Shaderfehler', async () => {
-  const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne: 8, zeitlimit: 120000 }), { page } = spiel;
-  try {
-    await spiel.betreten();
-    const vorher = await page.evaluate(o => { jettenburg.versetze(o); jettenburg.setzeWetter('regen'); jettenburg.stelleUhr(23); return jettenburg.gezeichnet(); }, PLATZ);
-    await page.waitForFunction(n => jettenburg.himmelBereit() && jettenburg.regen().karten > 0 && jettenburg.gezeichnet() > n + 2, vorher);
-    assert.equal(await page.evaluate(() => jettenburg.licht().name), 'nacht');
     assert.deepEqual(spiel.protokoll.fehler, []);
   } finally { await spiel.schliessen(); }
 });
