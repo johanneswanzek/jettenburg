@@ -105,11 +105,12 @@ const {belebteFigur,gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfS
    const loaf=false;
    o.limbs.push({leg,knee,foot,arm,elbow,j,loaf})
   }
-  anziehen(o,i,!dress,true);o.nummer=i;
-  const last=!o.child&&!o.gast&&TRAEGER[i];if(last)gibLast(o,last)
+  const last=!o.child&&!o.gast&&TRAEGER[i];o.faust=last==='eimer';
+  anziehen(o,i,!dress,true);o.nummer=i;if(last)gibLast(o,last)
  }
  // Wer etwas trägt, mit der Nummer aus `names`. Korb und Eimer hängen senkrecht, der Sack liegt auf der linken Schulter.
  const TRAEGER={2:'korb',6:'eimer',7:'sack',11:'eimer',16:'korb',22:'korb',25:'sack',27:'sack'};
+ const henkelform=new T.TorusGeometry(.166,.0065,5,small?12:18,pi).scale(1,1.15,1);
  const sackform=new T.SphereGeometry(1,small?9:16,small?7:12),dinge={};
  {
   const p=sackform.attributes.position;
@@ -125,15 +126,17 @@ const {belebteFigur,gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfS
   if(ding==='sack'){shape(o,node,sackform,0xffffff,0,0,0,1,1,1);return}
   const teile=dinge[ding]||(dinge[ding]=assets[ding].map(([g,m])=>{const form=g.clone();form.computeBoundingBox();form.userData={stoff:()=>m};return form}));
   const hoch=ding==='korb'?.165:.33;
-  for(const form of teile)shape(o,node,form,0xffffff,0,-hoch*form.boundingBox.max.y,0,hoch,hoch,hoch);
+  const unten=ding==='eimer'?-.175:0;
+  for(const form of teile)shape(o,node,form,0xffffff,0,unten-hoch*form.boundingBox.max.y,0,hoch,hoch,hoch);
+  if(ding==='eimer')shape(o,node,henkelform,0x3a332d,0,unten-.025,0,1,1,1);
   if(ding==='korb')for(let k=0;k<7;k++)shape(o,node,ball,[0xa8452a,0xb7862f,0x8f9a3c][(k+o.nummer)%3],.10*sin(k*2.4),-hoch*.32,.055*cos(k*2.4),.036,.034,.036)
  }
  const lastOrt=V();
  function haengeLast(o){
   const {art}=o.last,knoten=o.lastKnoten,schwung=sin(2*o.step)*o.walk;
-  if(art==='sack'){gelenkOrt(o,'LeftArm',lastOrt);knoten.position.copy(lastOrt).add(lagePlus.set(-.035,.155,-.06));knoten.rotation.set(-.1+.02*schwung,-.12,.1);return}
+  if(art==='sack'){gelenkOrt(o,'LeftArm',lastOrt);knoten.position.copy(lastOrt).add(lagePlus.set(-.035,.137,-.06));knoten.rotation.set(-.1+.02*schwung,-.12,.1);return}
   gelenkOrt(o,'LeftHand',lastOrt);
-  if(art==='korb'){lastOrt.x=0;lastOrt.y+=.035;lastOrt.z+=.03}else lastOrt.y-=.09;
+  if(art==='korb'){lastOrt.x=0;lastOrt.y+=.015;lastOrt.z+=.075}else lastOrt.y-=.075;
   knoten.position.copy(lastOrt);knoten.rotation.set(.05*schwung,0,.03*sin(o.step)*o.walk)
  }
  const lagePlus=V();

@@ -89,11 +89,12 @@ function kuerzeAermel(pos,von,knochen,{names,pos:gelenke}){
 }
 // Statisten haben ein Netz ohne Fingergelenke. Damit die Hände nicht gespreizt stehen, liegen die Finger schon im Netz leicht gekrümmt und beieinander.
 const FINGERGELENKE=[[.086,.24],[.116,.42],[.142,.34]];
-function lockereHaende(pos,nor,von,bis,{names,pos:gelenke}){
+// Mit `faust` schließt sich die linke Hand um einen Henkel.
+function lockereHaende(pos,nor,von,bis,{names,pos:gelenke},faust){
  const hand=gelenke[names.indexOf('LeftHand')],arm=gelenke[names.indexOf('LeftForeArm')];
  const lang=new T.Vector3(hand[0]-arm[0],hand[1]-arm[1],hand[2]-arm[2]).normalize(),innen=new T.Vector3(lang.y,-lang.x,0).normalize(),quer=lang.clone().cross(innen),v=new T.Vector3(),n=new T.Vector3();
  for(let q=von*3;q<bis*3;q+=3){
-  const seite=Math.sign(pos[q])||1;
+  const seite=Math.sign(pos[q])||1,griff=faust&&seite>0?3.1:1;
   v.set(Math.abs(pos[q])-hand[0],pos[q+1]-hand[1],pos[q+2]-hand[2]);n.set(nor[q]*seite,nor[q+1],nor[q+2]);
   let s=v.dot(lang),i=v.dot(innen),c=v.dot(quer),ns=n.dot(lang),ni=n.dot(innen);const nc=n.dot(quer);
   if(c<-.045&&s<.105||s<.07)continue;
@@ -103,7 +104,7 @@ function lockereHaende(pos,nor,von,bis,{names,pos:gelenke}){
   let rest=s,ab=0;
   for(const [ort,beuge] of FINGERGELENKE){
    if(s<=ort)break;
-   ds+=(ort-ab)*cos(winkel);di+=(ort-ab)*sin(winkel);rest=s-ort;ab=ort;winkel+=beuge*(1+clamp(c/.04,-1,1)*.3)*clamp((s-ort)/.012,0,1)
+   ds+=(ort-ab)*cos(winkel);di+=(ort-ab)*sin(winkel);rest=s-ort;ab=ort;winkel+=griff*beuge*(1+clamp(c/.04,-1,1)*.3)*clamp((s-ort)/.012,0,1)
   }
   const mitte=.014*T.MathUtils.smoothstep(s,.06,.12)+.02*T.MathUtils.smoothstep(s,.1,.17),h=i-mitte;
   s=ds+rest*cos(winkel)-h*sin(winkel);i=mitte*.4+di+rest*sin(winkel)+h*cos(winkel);
@@ -113,8 +114,8 @@ function lockereHaende(pos,nor,von,bis,{names,pos:gelenke}){
  }
 }
 // Ein Netz für alle genannten Teile. Gleiche Trachten teilen es sich, die Farben stehen im Material.
-function trachtnetz(art,teile,stufe){
- const wort=art+teile+stufe;
+function trachtnetz(art,teile,stufe,faust=false){
+ const wort=art+teile+stufe+faust;
  if(trachtnetze.has(wort))return trachtnetze.get(wort);
  const netze=teile.map(t=>teilnetz(art,t,stufe)),zahl=netze.reduce((s,k)=>s+k.ao.length,0),g=new T.BufferGeometry();
  const pos=new Float32Array(zahl*3),nor=new Int8Array(zahl*3),gelenk=new Uint8Array(zahl*4),last=new Uint8Array(zahl*4),stoff=new Uint8Array(zahl*2),idx=[];
@@ -126,7 +127,7 @@ function trachtnetz(art,teile,stufe){
   if(teile[i]==='rock'&&teile.includes('schuerze'))for(let q=von*3;q<(von+n)*3;q+=3)if(pos[q+2]>.05)pos[q+2]-=.02*(1-T.MathUtils.smoothstep(Math.abs(pos[q]),.12,.2));
   if(teile.includes('schaube')&&(teile[i]==='beine'||teile[i]==='wams'))unterSchaube(pos,von,von+n,teile[i],GEWAND[art]);
   if(teile[i]==='schaube')kuerzeAermel(pos,von,k.j,GEWAND[art]);
-  nor.set(k.n,von*3);if(teile[i]==='haende')lockereHaende(pos,nor,von,von+n,GEWAND[art]);gelenk.set(teile[i]==='kopftuch'?k.j.map(j=>j===KOPF?HAUPT:j):k.j,von*4);last.set(k.w,von*4);
+  nor.set(k.n,von*3);if(teile[i]==='haende')lockereHaende(pos,nor,von,von+n,GEWAND[art],faust);gelenk.set(teile[i]==='kopftuch'?k.j.map(j=>j===KOPF?HAUPT:j):k.j,von*4);last.set(k.w,von*4);
   for(let q=0;q<n;q++){stoff[(von+q)*2]=fach;stoff[(von+q)*2+1]=k.ao[q]}
   // Unter Kittel, Schoß und Rock bleibt die Hose weg, sonst sticht sie im Gang durch. Unter der Schaube nur in der Ferne, von nahem sieht man sie durch den Spalt.
   const bis=teile[i]==='beine'?teile.includes('kittel')?.62:teile.includes('schaube')&&stufe===FERN?.36:teile.includes('wams')?.93:teile.includes('mieder')?.24:9:9;
@@ -207,7 +208,7 @@ function trachtstoff(art,teile,farben,haut){
   else stoffrauheit=.42;
   stoffhoehe=korn;
   // Falten sind innen dunkler und satter. Unten sammelt sich der Staub der Straße.
-  float tief=mix(art>.5&&art<1.5?.6:.32,1.,smoothstep(.15,.97,dunkel));ton*=mix(vec3(tief*tief,tief*tief,tief*tief),vec3(tief),clamp(ton*2.,0.,1.));
+  float tief=mix(art>.5&&art<1.5?.8:.32,1.,smoothstep(.15,.97,dunkel));ton*=mix(vec3(tief*tief,tief*tief,tief*tief),vec3(tief),clamp(ton*2.,0.,1.));
   float staub=(1.-smoothstep(.02,.30,ruhe.y))*clamp(.25+.9*alt,0.,1.)*step(art,2.5);
   diffuseColor.rgb=mix(ton,vec3(.158,.130,.092),(art>1.5?.22:.5)*staub);
 `)
@@ -221,7 +222,7 @@ function trachtstoff(art,teile,farben,haut){
   reflectedLight.indirectSpecular*=dunkel*dunkel;
   // Auf der Innenseite liegt kaum Sonne, dort wäre der Schatten nur körnig.
   if(!gl_FrontFacing){reflectedLight.directDiffuse*=.22;reflectedLight.indirectDiffuse*=.62;}
-  reflectedLight.indirectDiffuse*=mix(.45,1.,dunkel)*(1.+.8*step(art,1.5)*pow(1.-saturate(dot(normal,geometryViewDir)),3.));`);
+  reflectedLight.indirectDiffuse*=mix(art>.5&&art<1.5?.72:.45,1.,dunkel)*(1.+.8*step(art,1.5)*pow(1.-saturate(dot(normal,geometryViewDir)),3.));`);
   hautlichtTeil(s,'(step(2.5,farbfach.w)*step(farbfach.w,3.5))')
  };
  return m

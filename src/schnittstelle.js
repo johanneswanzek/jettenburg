@@ -144,14 +144,14 @@ window.jettenburg={
   haende:()=>haende?{sichtbar:haende.gruppe.visible,rechts:haende.rechts.wurzel.visible?haende.rechts.ding:null,links:haende.links.wurzel.visible?haende.links.ding:null,hut:haende.hut.visible,gehoben:haende.rechts.hoch===1,
     faust:haende.rechts.wurzel.getWorldPosition(V()).project(cam).toArray().slice(0,2),licht:!!kerze?.licht.visible,
     vor:haende.rechts.netz?-new T.Box3().setFromObject(haende.rechts.netz,true).applyMatrix4(cam.matrixWorldInverse).min.z:0}:null,
-  // Jede Haltung an einem Mann und einer Frau: Höhe der rechten Hand und ihr Abstand von der Körperachse, dazu die größte Abweichung der Füße vom Platz, alles in Metern der Figur.
+  // Jede Haltung an einem Mann und einer Frau: Höhe der rechten Hand und ihr Abstand von der Körperachse, dazu die größte Abweichung der Füße von ihrem Platz, alles in Metern der Figur.
   haltungen:()=>['Greta Haug','Jörg Karrer'].flatMap(name=>{const o=belebteFigur(name),{puppet,by,data}=o.puppe,vorher=o.tut;
     const ort=knochen=>{const v=V();for(let b=by[knochen];b!==puppet;b=b.parent)v.applyQuaternion(b.quaternion).add(b.position);return v};
     const liste=Object.entries(HALTUNGEN).map(([art,{dauer}])=>{const t=Math.min(dauer,4)*.45;
       o.head.rotation.set(0,0,0);o.tut={art,seit:0,anteil:1};belebt(o,t,0,1,0,0);
       const hand=ort('RightHand'),links=ort('LeftHand');
       return {name,art,hoehe:hand.y,seite:Math.hypot(hand.x,hand.z),linksHoehe:links.y,auge:data.auge[1],
-        fuss:Math.max(...['Left','Right'].map((s,k)=>{const r=data.pos[k?7:3],f=ort(s+'Foot');return Math.hypot(f.x-r[0],f.z-r[2])}))}});
+        fuss:Math.max(...['Left','Right'].map((s,k)=>{return ort(s+'Foot').distanceTo(o.puppe.fussziel[k])}))}});
     o.tut=vorher;return liste}),
   // Kennungen aller Dinge, für die es eine Form in der Hand gibt. Ausrüstung kommt beim ersten Griff dazu.
   handformen:()=>[...new Set([...Object.keys(buehne.dinge),...Object.keys(AUSRUESTUNG?.netze||{})])],

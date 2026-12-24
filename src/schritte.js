@@ -21,13 +21,13 @@ for(const art of ['frau','mann'])spaeter(()=>3,async()=>{
  return()=>{fein.add(art);for(const p of puppen)if(p.art===art)zieheFeinAn(p)}
 });
 function zieheFeinAn(p){spaeter(()=>p.puppet.parent.position.distanceTo(cam.position),async()=>()=>{
- p.nah=trachtnetz(p.art,p.teile,FEIN);p.fein=true;
+ p.nah=trachtnetz(p.art,p.teile,FEIN,p.faust);p.fein=true;
  if(p.rock)p.rock.geometry=saumziele(trachtnetz(p.art,p.rockteile,FEIN))
 })}
 function anziehen(o,id,man,extra){
  const art=man?'mann':'frau',data=GEWAND[art],{teile,farben}=trachtFuer(o,id,man,extra);o.gewand=art;
  const rockteile=extra||man?[]:teile.filter(t=>t==='rock'||t==='schuerze'),rest0=teile.filter(t=>!rockteile.includes(t));
- const nah=trachtnetz(art,rest0,FERN),fern=trachtnetz(art,extra?rest0:[...rest0,'haende'],FERN);
+ const faust=o.faust,nah=trachtnetz(art,rest0,FERN,faust),fern=trachtnetz(art,extra?rest0:[...rest0,'haende'],FERN,faust);
  const mat=trachtstoff(art,teile,farben,(extra?HANDTON:HAUTTON)[id%6]);
  const puppet=new T.Group(),joints=data.pos.map(()=>new T.Bone()),by={};
  data.parents.forEach((p,j)=>{
@@ -69,7 +69,7 @@ function anziehen(o,id,man,extra){
  anchor.add(head);head.position.set(0,0,0);
  if(extra&&o.child)head.scale.set(1.19,1.14,1.2);
  o.root.add(puppet);
- o.puppe={art,teile:rest0,rockteile,fein:false,haupt,mesh,rock,nah,fern,joints,by,rest,puppet,data,extra,man,id,age:0};
+ o.puppe={art,faust,teile:rest0,rockteile,fein:false,haupt,mesh,rock,nah,fern,joints,by,rest,puppet,data,extra,man,id,age:0,schritt:{},fussziel:[V(),V()]};
  puppen.push(o.puppe);if(fein.has(art))zieheFeinAn(o.puppe)
 }
 // Holzkreuz am Lederband auf der Brust eines Geistlichen und die beiden Enden des Stricks an der Hüfte.
@@ -159,7 +159,7 @@ function belebt(o,t,dt,d,walk,phase,run=false){
   h.position.y-=amt*(tief[i]+(tief[i+1]-tief[i])*f)
  }
  h.position.y+=STAND_TIEF*(1-amt);
- haltungHoch=0;
+ haltungHoch=0;o.puppe.schritt.fuesse=null;
  if(o.last)setzeHaltung(o,o.last,t,walk);
  if(o.tut&&d<(small?14:26))setzeHaltung(o,o.tut,t,walk);
  // Im Stand bleiben die Füße, wo sie sind, was immer die Hüfte tut. Ein Schritt bei der Übergabe geht vor.
@@ -202,13 +202,19 @@ function beuge(oben,unten,ende,ziel,zur,staerke,puppet){
 }
 // Beugt beide Beine so, dass die Füße flach auf ihrem Platz stehen, `hoch` Meter über dem Boden.
 let haltungHoch=0;
-function stelleFuesse({by,puppet,data,joints},staerke,hoch){
+// Wie jemand gewöhnlich steht: je Fuß nach außen, nach vorn, Drehung nach außen. Links zuerst.
+const STAENDE=[[[0,.045,.12],[.01,-.05,.42]],[[.02,-.04,.38],[-.01,.06,.05]],[[-.02,.015,.2],[-.02,-.01,.25]],[[.035,.02,.3],[.03,-.02,.32]],[[.01,-.075,.5],[-.01,.05,.02]]];
+function stelleFuesse({by,puppet,data,joints,id,schritt,fussziel},staerke,hoch){
+ const stand=STAENDE[id%STAENDE.length];
  // Ganz durchgestreckt reichten die Beine nicht bis zum Boden, sobald die Hüfte zur Seite rückt.
  joints[0].position.y-=.021*staerke;
  for(const [seite,i] of [['Left',3],['Right',7]]){
-  zielOrt.fromArray(data.pos[i]);zielOrt.y+=hoch;
-  const unten=beuge(by[seite+'UpLeg'],by[seite+'Leg'],by[seite+'Foot'],zielOrt,achseA.set(seite==='Left'?.25:-.25,0,1),staerke,puppet);
-  by[seite+'Foot'].quaternion.slerp(unten.invert(),staerke)
+  const k=i===3?0:1,[x,z,dreh]=stand[k],[px,pz,pd]=schritt.fuesse?.[schritt.links?1-k:k]||[0,0,0],w=schritt.fuesse?schritt.w:0,aussen=k?-1:1;
+  // Für eine Haltung setzt der Fuß um, er rutscht nicht: Auf halbem Weg hebt er sich.
+  zielOrt.fromArray(data.pos[i]);zielOrt.x+=aussen*(x+px*w);zielOrt.z+=z+pz*w;zielOrt.y+=hoch+(px||pz?.16*w*(1-w):0);
+  fussziel[k].copy(zielOrt);
+  const unten=beuge(by[seite+'UpLeg'],by[seite+'Leg'],by[seite+'Foot'],zielOrt,achseA.set(aussen*(.25+dreh+pd*w),0,1),staerke,puppet);
+  by[seite+'Foot'].quaternion.slerp(unten.invert().multiply(teilDreh.setFromEuler(poseE.set(0,aussen*(dreh+pd*w),0))),staerke)
  }
 }
 // Legt eine Haltung aus bewegung.js über Stand und Gang: erst Rumpf und Hüfte, dann die Beine mit festen Füßen, zuletzt die Hände an ihre Ziele.
@@ -220,6 +226,9 @@ function setzeHaltung(o,tut,t,walk){
  beugeUm(by.Spine02,rx*.35,ry*.3,rz*.4);beugeUm(by.Spine01,rx*.35,ry*.35,rz*.3);beugeUm(by.Spine,rx*.3,ry*.35,rz*.3);
  // Der Kopf hängt an der Figur und nicht am Skelett. Beim Bücken schaut er nicht so weit nach unten, wie der Rücken es vorgibt.
  o.head.rotation.x+=(kx-Math.max(0,rx-.3)*.35)*w;o.head.rotation.y+=ky*w*j;o.head.rotation.z+=kz*w*j;
+ if(h.fuesse)Object.assign(o.puppe.schritt,{fuesse:h.fuesse,w,links:!!tut.links});
+ // Die Hüfte schiebt sich über das Standbein, der Rücken richtet sich darüber wieder auf.
+ if(h.huefte&&walk<1){const lehnt=h.huefte*(1-walk),x=lehnt*w*j;joints[0].position.x+=x*gross;joints[0].quaternion.multiply(teilDreh.setFromEuler(poseE.set(0,.8*x,1.7*x)));beugeUm(by.Spine02,0,0,-1.3*lehnt);beugeUm(by.Spine01,0,0,-1.1*lehnt)}
  const tief=(h.tief||0)*gross*w;
  if(tief||h.hoch){haltungHoch=(h.hoch||0)*w;joints[0].position.y+=haltungHoch-tief;joints[0].position.z-=tief*.42}
  for(const [name,s] of [['rechts',-1],['links',1]]){
