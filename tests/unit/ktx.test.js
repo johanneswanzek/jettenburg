@@ -25,7 +25,7 @@ test('der Umwandler liefert je Format genau die Bytes, die die Grafikkarte erwar
   const basis = await require('../../vendor/basis/basis_transcoder.js')({ wasmBinary: lies('vendor/basis/basis_transcoder.wasm') });
   basis.initializeBasis();
   const arten = [...Object.values(FORMATE).flatMap(([, ...paar]) => paar), ASTC[1]];
-  for (const [karte, deckkraft, fein] of [['ph_biber_arm', false, false], ['pfl_klee', true, false], ['kopf_agnes_farbe', false, true]]) {
+  for (const [karte, deckkraft, fein] of [['ziegel_arm', false, false], ['pfl_klee', true, false], ['kopf_agnes_farbe', false, true]]) {
     const k = new basis.KTX2File(new Uint8Array(lies('assets/ktx/' + karte + '.ktx2')));
     assert.ok(k.startTranscoding());
     assert.deepEqual([!!k.getHasAlpha(), !!k.isUASTC()], [deckkraft, fein], karte);

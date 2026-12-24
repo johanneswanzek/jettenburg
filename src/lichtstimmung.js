@@ -16,18 +16,18 @@
 const STIMMUNGEN = {
   // Standard: später Nachmittag. Sonne und Himmel sind auf die Tonwertkurve aus luft.js und das Himmelslicht (scene.environment) abgestimmt.
   nachmittag: {
-    belichtung: 1.62,
+    belichtung: 2.02,
     nebelFarbe: 0xe9dfc6, nebelDichte: .0071,
-    sonneFarbe: 0xffe6bd, sonneStaerke: 5.8, sonneVersatz: [39, 43, -34],
-    himmelOben: 0xd3e0ff, himmelUnten: 0xe8c39a, himmelStaerke: .62,
+    sonneFarbe: 0xffe6bd, sonneStaerke: 8.4, sonneVersatz: [39, 43, -34],
+    himmelOben: 0xb8ceff, himmelUnten: 0xe8c39a, himmelStaerke: .46,
     aufhellerFarbe: 0xffefd2, aufhellerStaerke: .16,
-    himmelToenung: 0xfff7ea, spiegelToenung: 0xffffff,
+    himmelToenung: 0xe4efff, spiegelToenung: 0xffffff,
     rauchFarbe: 0xdbd6c6,
     schattenWeite: 38
   },
   // Früher Abend: tiefe, warme Sonne, lange Schatten, kühlerer und dunklerer Himmel, etwas dichterer rötlicher Nebel.
   abend: {
-    belichtung: 1.46,
+    belichtung: 1.55,
     nebelFarbe: 0xe6c9a8, nebelDichte: .0082,
     sonneFarbe: 0xffaa62, sonneStaerke: 6.6, sonneVersatz: [52, 17, -20],
     himmelOben: 0xb9c6ee, himmelUnten: 0xd9b59c, himmelStaerke: .55,
@@ -49,9 +49,9 @@ const STANDARD_STIMMUNG = 'nachmittag';
 //                      himmelKontrast (Exponent) und himmelHelle (Faktor) stufen das Bild ab
 const LUFTWERTE = {
   nachmittag: {
-    kuehl: [.40, .52, .68], warm: [1.0, .84, .62], glut: [1.0, .82, .55], glutStaerke: .22,
-    dunst: .72, strahlen: .5,
-    himmelBild: 'himmel', himmelDrehung: 4.497, himmelNeigung: 0, himmelHoehe: 1.02, himmelKontrast: 1.12, himmelHelle: 1.22
+    kuehl: [.28, .46, .78], warm: [.76, .77, .75], glut: [1.0, .82, .55], glutStaerke: .22,
+    dunst: .30, strahlen: .5,
+    himmelBild: 'himmel', himmelDrehung: 4.497, himmelNeigung: 0, himmelHoehe: 1.02, himmelKontrast: 1.46, himmelHelle: 1.46
   },
   abend: {
     kuehl: [.40, .43, .60], warm: [1.22, .70, .36], glut: [1.5, .78, .30], glutStaerke: .55,

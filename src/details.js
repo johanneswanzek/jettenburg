@@ -1,9 +1,11 @@
 'use strict';
 // Gegenstände aus MODELS (Fass, Korb, Leiter), Werkstücke aus WERKSTUECKE in eigenen Metern, Atmosphäre, Feinschliff. Wichtige Namen: obj, werkstueck, objects, details, atmosphere.
 import {baueStrahlen} from './strahlen.js';
-import {C,H,T,V,bark,batches,beam,block,boards,box,canvas,clamp,cos,cube,cyl,dist,draw,frame,here,houses,laubstoff,leaf,metal,mobile,obstacles,onRoad,orb,pi,pick,plain,plane,pole,rand,range,region,round,scene,seed,setzeWelt,sin,small,smoke,sonneRichtung,tau,tex,tickUniform,tile,up,winds,wood} from './welt.js';
+import {C,H,T,V,bark,batches,beam,block,boards,box,canvas,clamp,cos,cube,cyl,dist,draw,frame,here,houses,laubstoff,leaf,mobile,obstacles,onRoad,orb,pi,pick,plain,plane,pole,rand,range,region,round,scene,seed,setzeWelt,sin,small,smoke,sonneRichtung,tau,tex,tickUniform,tile,up,winds,wood} from './welt.js';
 import {baueRauch} from './rauch.js';
 import {linen,wool} from './leben.js';
+import {FASSADE} from './fassade.js';
+import {oak} from './ort.js';
 const assets={};
 function decode(s,type){const a=atob(s),b=new Uint8Array(a.length);for(let i=0;i<a.length;i++)b[i]=a.charCodeAt(i);return new type(b.buffer)}
 // Holt eine Datei als Bytes. In der Einzeldatei ist die Adresse der Inhalt selbst.
@@ -51,7 +53,28 @@ function objects(){
  // Werkstücke aus Blender bringen eigene Karten mit. In _orm liegt die Verdeckung im roten und die Rauheit im grünen Kanal.
  for(let [key,{teile}] of Object.entries(WERKSTUECKE))assets[key]=teile.map(([name,v,f])=>{
   const orm=tex(name+'_orm',true);
-  return [koerper(v,f),new T.MeshStandardMaterial({map:tex(name+'_farbe'),normalMap:tex(name+'_normal',true),aoMap:orm,roughnessMap:orm,roughness:1,metalness:0})]
+  const mat=new T.MeshStandardMaterial({map:tex(name+'_farbe'),normalMap:tex(name+'_normal',true),aoMap:orm,roughnessMap:orm,roughness:1,metalness:0});
+  // Am Marktbrunnen steht immer Wasser: Der Fuß ist dunkel und bemoost, vom Rand laufen feuchte Bahnen.
+  if(key==='dorfbrunnen'&&!small)mat.onBeforeCompile=s=>{
+   s.vertexShader='varying vec3 steinOrt,steinNormale;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n steinOrt=(instanceMatrix*vec4(position,1.)).xyz;steinNormale=mat3(instanceMatrix)*normal;');
+   s.fragmentShader='varying vec3 steinOrt,steinNormale;\n'+FASSADE+`
+   // Rauschen von zwei Seiten und von oben, nach der Richtung der Fläche überblendet. So verzieht es sich am Rund nirgends.
+   float steinRauschen(vec3 p,vec3 n,float f){
+    vec3 g=n*n;g*=g;g/=g.x+g.y+g.z;
+    return g.x*fn(p.zy*f)+g.y*fn(p.xz*f+17.)+g.z*fn(p.xy*f+5.);
+   }
+`+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    // Aus der Lage im Kreis statt aus dem Winkel: Der spränge im Westen und gäbe eine harte Mooskante.
+    float steinHoehe=wandhoehe(steinOrt);
+    vec3 steinN=normalize(steinNormale),steinQ=steinOrt+vec3(41.,0.,21.);vec2 steinRund=steinQ.xz;
+    float steinWolke=steinRauschen(steinQ,steinN,2.6)*.55+steinRauschen(steinQ,steinN,8.)*.3+steinRauschen(steinQ,steinN,27.)*.15;
+    float steinNass=1.-smoothstep(.12,.62,steinHoehe-.35*steinWolke+.12);
+    steinNass=max(steinNass,.7*smoothstep(.62,.85,fn(normalize(steinRund)*6.4+steinOrt.y*.35)));
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.58,.54,.46),steinNass);
+    float steinMoos=smoothstep(.56,.70,steinWolke+.20*steinNass-.16*smoothstep(.2,.8,steinHoehe));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.072,.074,.022)*(.6+.8*steinRauschen(steinQ,steinN,61.)),steinMoos*.7);`)
+  };
+  return [koerper(v,f),mat]
  })
 }
 function obj(id,x,y,z,h,a=0,tint=0xffffff,rx=0,rz=0){
@@ -234,14 +257,9 @@ function finishing(){
   })
  }
  for(let [x,z,a] of [[-48.24,-17,pi/2],[-27.26,-2.5,pi/2],[-18.75,-31.6,-pi/2]])here(x,H(x,z),z,a,()=>{
-  for(let i=0;i<11;i++){
-   let q=-1.24+.245*i;
-   box(boards,0xb88a59,q,.56,.395,.234,.56,.09);
-   for(let j of [-1,1])pole(metal,0x6a5246,q,.56+.19*j,.453,.012,.02,pi/2)
-  }
   for(let j of [-1,1]){
-   beam([j*1.66,1.84,1.17],[j*.94,2.37,1.17],.068);
-   beam([j*1.66,1.96,-1.17],[j*1.66,2.62,-.48],.067)
+   beam([j*1.66,1.84,1.17],[j*.94,2.37,1.17],.068,oak,0x8c7052);
+   beam([j*1.66,1.96,-1.17],[j*1.66,2.62,-.48],.067,oak,0x8c7052)
   }
  });
  setzeWelt.seed(saved)

@@ -26,6 +26,7 @@ import {bauteile,inHauswand} from './siedlung.js';
 import {nachladen} from './nachladen.js';
 import {REIHEN_AB,gans,heimlamm,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
 import {angebote,aufgabeVon,laufende,stufeVon} from './reihenlauf.js';
+import {firste} from './dach.js';
 import {MIM} from './mimik.js';
 import {FACH,FERN,teilnetz} from './gewand.js';
 import {FUNDORTE} from './gegenstaende.js';
@@ -133,6 +134,8 @@ window.jettenburg={
   },
   // Ob das Spiel die sparsame Fassung gebaut hat, ob die Zeichenfläche Kanten glättet, und die Größe der Schattenkarte.
   fassung:()=>({sparsam:small,kantenglaettung:renderer.getContext().getContextAttributes().antialias,schattenkarte:sun.shadow.mapSize.x}),
+  // Zahl der Firstziegel auf den Häusern am Markt und der Stellen, die ohne Haus darunter frei blieben.
+  firstziegel:()=>({...firste}),
   // Schaltet den Fotomodus.
   foto:an=>photograph(an),
   // Fundstücke im Dorf: Schlüssel, Gegenstand, Ort, ob sie noch daliegen (sichtbar, `null`: noch nicht geladen), ob sie nah genug sind, um gezeichnet zu werden, und der Abstand des tiefsten Punkts zur Unterlage.
