@@ -153,7 +153,7 @@ const {belebteFigur,gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfS
   if(!anlass||t<o.ruht&&o.ruht-t<20||o.last&&(anlass==='warten'||o.last.art==='korb'))return;
   o.zaehler=(o.zaehler||0)+1;
   const gruss=o.partner&&o.gruesst;o.gruesst=false;
-  const art=gruss?'gruss':waehleHaltung(anlass,o.nummer,o.zaehler,{bartlos:o.nummer%2===0,nurRechts:!!o.last});
+  const art=gruss?'gruss':waehleHaltung(anlass,o.nummer,o.zaehler,{bartlos:o.nummer%2===0,nurRechts:!!o.last,talar:!!o.talar});
   if(!art)return;
   o.tut={art,anlass:gruss?'gruss':anlass,seit:t,anteil:1,links:!o.last&&!gruss&&(o.nummer+o.zaehler)%3===0};
   if(anlass==='warten'&&!o.gast)o.wait=Math.max(o.wait,HALTUNGEN[art].dauer)

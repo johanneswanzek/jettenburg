@@ -1,5 +1,5 @@
 'use strict';
-// Haltungen und Bewegungen der Menschen im Dorf als reine Rechnung, ohne Importe und deshalb auch im Unit-Test. Wichtige Namen: HALTUNGEN, haltung, waehleHaltung.
+// Haltungen und Bewegungen der Menschen im Dorf als reine Rechnung, ohne Importe und deshalb auch im Unit-Test. Wichtige Namen: HALTUNGEN, haltung, waehleHaltung, schliesseSpur.
 // Jede Haltung nennt für die Hände Ziele, die Gelenke rechnet setzeHaltung() in schritte.js. Maße in Metern für einen Mann von 1,75 m, kleinere Menschen bekommen sie verkleinert.
 // an: Woran das Handgelenk hängt: 'huefte', 'brust', 'kopf' (Augenhöhe, macht jede Drehung mit) oder 'fuss' (Boden unter dem Knöchel).
 // ort, ellbogen, finger, flaeche: x zeigt vom Körper weg nach außen, y nach oben, z nach vorn. ellbogen und finger sind Richtungen, flaeche ist die Richtung, in die die Handfläche schaut.
@@ -39,10 +39,17 @@ function haltung(art,t,{geh=0}={}){
 // Was jemand beim Warten, Zuhören oder Reden tut. Reihum nach Person und Zähler, ohne Zufall, damit die gemeinsame Zufallsfolge des Dorfs gleich bleibt.
 const WARTEN={mann:['hueften','stirn','bart','ausschau','verschraenkt','strecken','nacken','schuh'],frau:['hueften','ausschau','stirn','verschraenkt','strecken','nacken']};
 const REDEN=['offen','betonen','achseln','zeigen','herz','lachen'],HOEREN=['nicken','verschraenkt','hueften','nicken','bart','lachen'],SPIELEN=['klatschen','jubeln'];
+// talar: In der Hocke stieße der steife Talar durch den Boden.
 // nurRechts: Die linke Hand trägt etwas, es bleiben Haltungen für die rechte.
-function waehleHaltung(anlass,person,zaehler,{bartlos=false,nurRechts=false}={}){
+function waehleHaltung(anlass,person,zaehler,{bartlos=false,nurRechts=false,talar=false}={}){
  let liste=anlass==='warten'?WARTEN[person%2?'mann':'frau']:anlass==='reden'?REDEN:anlass==='hoeren'?HOEREN:SPIELEN;
- if(bartlos||nurRechts)liste=liste.filter(a=>!(bartlos&&a==='bart')&&!(nurRechts&&HALTUNGEN[a].pose(0,0).links));
+ if(bartlos||nurRechts||talar)liste=liste.filter(a=>!(talar&&a==='schuh')&&!(bartlos&&a==='bart')&&!(nurRechts&&HALTUNGEN[a].pose(0,0).links));
  return liste[(person*7+zaehler*(liste.length%5?5:3))%liste.length]
 }
-export {HALTUNGEN,haltung,waehleHaltung};
+// Schließt eine Gangspur zum Kreis: Letztes und erstes Bild sind derselbe Augenblick, in den Aufnahmen liegen sie bis zu 10 Grad auseinander. Der Rest verteilt sich auf den ganzen Schritt.
+const mal=([a,b,c,d],[x,y,z,w])=>[d*x+a*w+b*z-c*y,d*y-a*z+b*w+c*x,d*z+a*y-b*x+c*w,d*w-a*x-b*y-c*z];
+function schliesseSpur({r,off}){
+ const n=r.length-1,rest=r[n].map(([x,y,z,w],j)=>{const q=mal([-x,-y,-z,w],r[0][j]);return q[3]<0?q.map(v=>-v):q}),weg=off[0].map((v,k)=>v-off[n][k]);
+ return {r:r.map((bild,i)=>bild.map((q,j)=>{const s=i/n,[x,y,z,w]=rest[j],p=mal(q,[x*s,y*s,z*s,1+(w-1)*s]),l=Math.hypot(...p);return p.map(v=>v/l)})),off:off.map((o,i)=>o.map((v,k)=>v+weg[k]*i/n))}
+}
+export {HALTUNGEN,haltung,schliesseSpur,waehleHaltung};

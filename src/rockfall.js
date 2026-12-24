@@ -2,7 +2,7 @@
 // Fall des Rocks über den Beinen als reine Rechnung ohne DOM (auch im Unit-Test geladen). Wichtige Namen: BAHNEN, bahnRichtung, bahnGewichte, rockfall.
 // Der Rock hängt nicht an einem Bein, sondern liegt als Glocke um beide. Zwölf Bahnen teilen ihn rundum, 0 ist vorn, 3 links.
 // Jede Bahn folgt dem Bein, das in ihre Richtung am weitesten ausgreift. Drückt keines gegen den Stoff, hängt sie lose herab.
-const BAHNEN=12,KNIESPIEL=.001,SAUMSPIEL=.02,WEICH=.05,MITFALL=.9,BREITER=.2,BEINABSTAND=.14,SEITE=.4,HEBT=.4,ANLAGE=.08,SCHUH=.5;
+const BAHNEN=12,KNIESPIEL=.001,SAUMSPIEL=.02,WEICH=.05,MITFALL=.9,BREITER=.23,BEINABSTAND=.14,SEITE=.4,HEBT=.4,ANLAGE=.11,SCHUH=.5;
 const bahnRichtung=k=>[Math.sin(k*2*Math.PI/BAHNEN),Math.cos(k*2*Math.PI/BAHNEN)];
 // Zwischen welchen Bahnen ein Punkt des Rocks liegt, `teil` ist der Anteil von b. Oben gehört er zur Hüfte, unterhalb des Knies zum unteren Teil der Bahn.
 function bahnGewichte(x,y,z,taille){
@@ -25,7 +25,7 @@ function rockfall(k,knieLinks,knieRechts,fussLinks,fussRechts){
  // Vorn liegt meist das Knie am Stoff, hinten die Wade.
  const vor=1/(1+Math.exp(((an[0]-am[0])*rx+(an[2]-am[2])*rz)/.008)),knie=am.map((w,n)=>w*vor+an[n]*(1-vor)),fuss=mitnahme(fussLinks,fussRechts,rx,rz,SAUMSPIEL);
  // Eine angehobene Ferse stellt den Schuh auf, er drückt den Saum noch weiter hinaus.
- if((fuss[0]*rx+fuss[2]*rz)>0){const hub=Math.max(0,fuss[1])/HEBT*SCHUH;fuss[0]+=rx*hub;fuss[2]+=rz*hub}
+ const hub=Math.max(0,fuss[1])/HEBT*SCHUH*Math.max(0,Math.min(1,(fuss[0]*rx+fuss[2]*rz)/.06));fuss[0]+=rx*hub;fuss[2]+=rz*hub;
  // Unter dem Knie fällt der Stoff fast senkrecht, bis Wade oder Ferse ihn hinausdrücken.
  const mehr=Math.max(0,(fuss[0]-knie[0]*MITFALL)*rx+(fuss[2]-knie[2]*MITFALL)*rz),anteil=mehr/(mehr+.008);
  return {knie,saum:knie.map((w,n)=>(n===1?w:w*MITFALL)*(1-anteil)+fuss[n]*anteil)}

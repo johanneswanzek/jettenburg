@@ -8,7 +8,7 @@ import {BAHNEN,bahnRichtung,rockfall} from './rockfall.js';
 import {SAUM_GRENZE,saumSchritt} from './saum.js';
 import {still} from './regie.js';
 import {spaeter} from './nachladen.js';
-import {haltung} from './bewegung.js';
+import {haltung,schliesseSpur} from './bewegung.js';
 // Wuchs und Lage des Kopfes: Augenhöhe der Figuren wie bei Hüten, Kamera und Stationen erwartet.
 const AUGENHOEHE={mann:1.622,frau:1.607},KOPF_VOR=.026,AUGE_IM_KOPF=.0665,KREUZ_VOR=.185;
 const HAUTTON=[0xdba385,0xba795a,0xc1896c,0xd39872,0xc98d68,0xe5b29a];
@@ -83,6 +83,7 @@ function kreuz(brust,data){
 }
 // Höhe der tiefsten Stelle beider Schuhe über dem Boden, je Bild der Gangspur. Die Spuren stammen von anderen Körpern und trügen die Sohlen mal zu hoch, mal zu tief.
 // Beim Laufen hebt sich der Körper zwischen den Schritten, dort gilt für alle Bilder der tiefste Wert.
+for(const {gang} of Object.values(GEWAND))for(const art of Object.keys(gang))gang[art]=schliesseSpur(gang[art]);
 const STAND_TIEF=.013,sohlen=new Map();
 function sohlentiefe(data,art,run){
  const stufe=fein.has(art)?FEIN:FERN,wort=art+run+stufe;if(sohlen.has(wort))return sohlen.get(wort);

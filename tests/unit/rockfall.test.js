@@ -32,6 +32,17 @@ test('zwischen zwei Bildern springt keine Bahn', () => {
   }
 });
 
+test('hebt sich die Ferse, schwenkt der Saum ohne Ruck von einer Seite zur anderen', () => {
+  for (let k = 0; k < BAHNEN; k++) {
+    let alt = null;
+    for (let x = -.1; x <= .1; x += .002) {
+      const { saum } = rockfall(k, [0, .02, .02], [0, .02, .02], [x, .3, .1], [x, .3, .1]);
+      if (alt) assert.ok(Math.hypot(...saum.map((w, n) => w - alt[n])) < .02, 'Bahn ' + k + ' bei ' + x.toFixed(3));
+      alt = saum;
+    }
+  }
+});
+
 test('jeder Punkt liegt zwischen den beiden Bahnen seiner Richtung', () => {
   for (let n = 0; n < 48; n++) {
     const w = (n + .5) / 48 * 2 * Math.PI, { a, b, teil, frei, unten } = bahnGewichte(Math.sin(w), .2, Math.cos(w), 1);
