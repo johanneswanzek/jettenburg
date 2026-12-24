@@ -26,6 +26,8 @@ Abend wird es am Wirtstisch erst, wenn die alte Kette fertig ist und kein Auftra
 
 Aufträge sollen mindestens eine freie Reihenfolge, eine Wahl oder einen zweiten Weg haben. Jede Wahl ändert später etwas, das man hört oder sieht.
 
+Der Dorfplan zeigt zu jedem Ort einen Satz, der die Taten des Spielers kennt: Prüfe, ob in `CHRONIK` (`src/planziele.js`) einer zum neuen Auftrag passt. Ziele und Siegel nimmt der Plan von selbst auf.
+
 ## Reihe 1: Das leichte Pfund
 
 Alle kaufen beim Händler Veltin Kremer, und allen fehlt etwas. Im Boden seines Pfundsteins steckt Wachs.
