@@ -8,7 +8,7 @@ const { oeffneOhneBild } = require('./harness.js');
 const [ELSBETH, VEIT, LENE, VELTIN] = [3, 4, 5, 7];
 const FINALE = AUFTRAEGE.flatMap(a => a.stufen).length;
 let spiel;
-before(async () => { spiel = await oeffneOhneBild(); });
+before(async () => { spiel = await oeffneOhneBild({ kerne: 4 }); });
 after(async () => { await spiel?.schliessen(); });
 
 const reihen = () => spiel.page.evaluate(() => jettenburg.reihen());
@@ -57,7 +57,8 @@ test('erst Lene, dann Veit: Backhaus, heller Faden, Hut für alle', async () => 
   enthaelt(ende, 'stecken geblieben'); enthaelt(ende, 'jeder hat seinen Hut gesucht');
   enthaelt(await spiel.fuehreGespraech(VELTIN), 'Ein Hut für jedes Haus');
   const bild = await gans(), { sparsam } = await spiel.page.evaluate(() => jettenburg.fassung());
-  assert.ok(bild.netze <= 12 && bild.dreiecke <= (sparsam ? 6000 : 12000), bild.netze + ' Netze, ' + bild.dreiecke + ' Dreiecke');
+  assert.equal(sparsam, true);
+  assert.ok(bild.netze <= 12 && bild.dreiecke <= 6000, bild.netze + ' Netze, ' + bild.dreiecke + ' Dreiecke');
   assert.deepEqual([bild.bild.haus, bild.huete, bild.bild.klotz], ['backhaus', [true, true, true], false]);
   await spiel.neuLaden();
   assert.deepEqual((await gans()).bild, bild.bild, 'nach dem Neuladen hängt dasselbe Bild');

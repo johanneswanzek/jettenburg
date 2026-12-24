@@ -47,7 +47,7 @@ function verbinde(teile){
 }
 const netz=(ziel,teile)=>{const m=new T.Mesh(verbinde(teile),leinen);m.castShadow=m.receiveShadow=true;ziel.add(m);return m};
 function form(punkte,ecken){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(punkte.flat(),3));g.setIndex(ecken);return g}
-// Steppstiche auf einer geschlossenen oder offenen Linie: 12 mm lang, 6 mm Lücke, in der Mitte leicht erhaben.
+// Steppstiche auf einer geschlossenen oder offenen Linie: 12 mm lang, 6 mm Lücke, in der Mitte leicht erhaben, in der sparsamen Fassung flach.
 function stiche(linie,zu=true){
  const p=[],e=[],w=.0016,strecken=linie.map((a,i)=>[a,linie[(i+1)%linie.length]]).slice(0,zu?undefined:-1);
  let rest=0;
@@ -56,6 +56,7 @@ function stiche(linie,zu=true){
   let s=rest;
   for(;s+.006<l;s+=.018){
    const n=p.length,von=a.clone().addScaledVector(d,s),bis=a.clone().addScaledVector(d,Math.min(l,s+.012));
+   if(small){for(const o of [von,bis])p.push([o.x-q.x,o.y-q.y,o.z+.001],[o.x+q.x,o.y+q.y,o.z+.001]);e.push(n,n+2,n+1,n+1,n+2,n+3);continue}
    for(const o of [von,bis])p.push([o.x-q.x,o.y-q.y,o.z],[o.x,o.y,o.z+.002],[o.x+q.x,o.y+q.y,o.z]);
    e.push(n,n+3,n+1,n+1,n+3,n+4,n+1,n+4,n+2,n+2,n+4,n+5)
   }
@@ -74,7 +75,7 @@ function flicken(umriss,farbe,{z=0,x=0,y=0,rund=false,bauch=.01}={}){
   return q.multiplyScalar(1/Math.max(.5,q.x*-b.y+q.y*b.x))
  });
  const ring=(tief,hoch)=>v.map((p,i)=>[p.x+innen[i].x*tief,p.y+innen[i].y*tief,z+hoch]);
- const ringe=[ring(0,0),ring(-.005,.007),ring(.001,.013),ring(.005,.013),ring(.4*bauch+.006,.0175),ring(bauch+.006,.02+bauch*.25)],ecken=[];
+ const ringe=[ring(0,0),ring(-.005,.007),ring(.001,.013),...small?[]:[ring(.005,.013),ring(.4*bauch+.006,.0175)],ring(bauch+.006,.02+bauch*.25)],ecken=[];
  for(let r=0;r+1<ringe.length;r++)for(let i=0;i<n;i++){const a=r*n+i,b=r*n+(i+1)%n;ecken.push(a,b,a+n,b,b+n,a+n)}
  const deckel=ringe.at(-1).map(p=>new T.Vector2(p[0],p[1]));
  for(const d of T.ShapeUtils.triangulateShape(deckel,[]))ecken.push(...d.map(i=>(ringe.length-1)*n+i));
@@ -135,8 +136,8 @@ function baueGans(matrix){
  for(const h of haeuser)h.position.z=.004;
  const huete=new T.InstancedMesh(hut.geometry,leinen,3);huete.castShadow=huete.receiveShadow=true;huete.frustumCulled=false;gans.add(huete);
  // Schnüre von der Bühne zur Tischkante, vorn ein Holzknopf, in der Mitte der rote Ring.
- const schnuere=netz(g,[[-.86,0x9a2f22],[.86,0xd8c79a]].flatMap(([x,c])=>{const b=V(x,.98,.5);return [stab(V(x,2.06,-.88),b,.005,c,6),[new T.SphereGeometry(.028,12,9).translate(...b.toArray()),c]]}));
- const ring=netz(g,[[new T.TorusGeometry(.055,.011,8,24),0x9a2f22]]);ring.position.set(0,.86,.53);
+ const schnuere=netz(g,[[-.86,0x9a2f22],[.86,0xd8c79a]].flatMap(([x,c])=>{const b=V(x,.98,.5);return [stab(V(x,2.06,-.88),b,.005,c,6),[new T.SphereGeometry(.028,small?8:12,small?6:9).translate(...b.toArray()),c]]}));
+ const ring=netz(g,[[new T.TorusGeometry(.055,.011,small?6:8,small?16:24),0x9a2f22]]);ring.position.set(0,.86,.53);
  let bild=gansBild({auftraege:{},schalter:[]}),art=null,beginn=0,uhr=0,gebissen=0,haelt=false;
  const lage=new T.Matrix4(),aufsatz=new T.Matrix4().makeTranslation(.02,.145,.034);
  const stelle=(auf,weg,mitHut=true)=>{
