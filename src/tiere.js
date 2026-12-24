@@ -159,7 +159,7 @@ function verhalte(o,t,dt,spieler,schnell){
  const ruhig=still.matches;
  naehere(o,'gang',o.tempo>.02?clamp(o.tempo/(gang*1.2),.55,1.5):0,dt,10);naehere(o,'kopf',kopf,dt,5);naehere(o,'dreh',ruhig?0:dreh,dt,4);naehere(o,'schwanz',ruhig?0:schwanz,dt,14);naehere(o,'sitz',o.art==='hund'||o.art==='katze'?sitz*Number(o.tempo<.02):0,dt,5)
 }
-const tierLage=new T.Matrix4(),dreh=new T.Quaternion(),hoch=V(0,1,0),ort=V(),mass=V(),kipp=new T.Quaternion(),quer=V();
+const tierLage=new T.Matrix4(),dreh=new T.Quaternion(),hoch=V(0,1,0),tierOrt=V(),mass=V(),kipp=new T.Quaternion(),quer=V();
 function belebeTiere(t,dt,spieler,schnell){
  const weit=qualityLevel?.7:1;
  for(const art in netze)netze[art].count=0;
@@ -170,9 +170,9 @@ function belebeTiere(t,dt,spieler,schnell){
   if(d<100||o.zug)verhalte(o,t,dt,spieler,schnell);
   if(d>ART[o.art].sicht*weit)continue;
   const m=netze[o.art],i=m.count++,{regung,haltung}=m.geometry.attributes,l=.4*o.gross,s=sin(o.blick),c=cos(o.blick);
-  ort.set(o.x,H(o.x,o.z),o.z);mass.setScalar(o.gross);
+  tierOrt.set(o.x,H(o.x,o.z),o.z);mass.setScalar(o.gross);
   dreh.setFromAxisAngle(hoch,o.blick);kipp.setFromAxisAngle(quer.set(1,0,0),Math.atan2(H(o.x-l*s,o.z-l*c)-H(o.x+l*s,o.z+l*c),2*l));dreh.multiply(kipp);
-  m.setMatrixAt(i,tierLage.compose(ort,dreh,mass));m.setColorAt(i,o.ton);
+  m.setMatrixAt(i,tierLage.compose(tierOrt,dreh,mass));m.setColorAt(i,o.ton);
   regung.setXYZW(i,o.phase%tau,o.gang,o.kopf,o.schwanz);haltung.setXY(i,o.dreh,o.sitz)
  }
  for(const art in netze){

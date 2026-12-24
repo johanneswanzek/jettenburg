@@ -10,7 +10,7 @@ import {beginneTag,freieLeute,gehtVorbei,holeHerbei,loeseHaenger,naechsterGang,s
 import {PLATZDING,baueGeraete,fertigGeraete,zeigeKarren,zeigePlatz} from './geraete.js';
 import {villagers} from './leben.js';
 import {film} from './regie.js';
-import {gruesse} from './spiel.js';
+import {gruesse} from './zuruf.js';
 import {direct,player,playing,sceneTime,t,vel} from './spiel.js';
 let wegenetz=null,arbeitsorte=null,bewohner=[],naechstes=25,laeuftGerade=null,saatRegie=815,nachschub=0,wagen=null;
 const zuletzt={},gezaehlt={};
@@ -184,7 +184,9 @@ function belebeRegie(dt){
  if(!playing||direct||film)return;
  // Wer an jemandem vorbeirennt, dem schaut man nach.
  if(vel.length()>3.4)staune(['achseln','hueften','ausschau'],3.2);
- for(const o of dorfleute())if(o.ruft&&abstandZu(o)<6){gruesse(o,'ereignis',o.ruft);o.ruft=null}
+ // Zieht ein Tier nah vorbei, sagt auch ein Zuschauer etwas dazu, jeder höchstens einmal.
+ if(laeuftGerade&&tiere.some(o=>o.zug&&abstandZu(o)<11))for(const o of dorfleute())if(abstandZu(o)<6&&o.zuschauer!==laeuftGerade){o.zuschauer=laeuftGerade;o.ruft=laeuftGerade.id}
+ for(const o of dorfleute())if(o.ruft&&abstandZu(o)<6){gruesse(o,'ereignis',o.ruft);o.ruft=null}else if(o.arbeit&&abstandZu(o)<4.5)gruesse(o,'arbeit',o.arbeit.art);
  if((nachschub-=dt)<0)nachschub=holeHerbei()?1.6:1.2;
  if(laeuftGerade||t<naechstes)return;
  naechstes=t+5;

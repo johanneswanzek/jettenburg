@@ -13,10 +13,11 @@ import {hausTest} from './siedlung.js';
 import {waterAt} from './alltag.js';
 import {BALL_AM_FUSS,abstandZurStrecke,ballbahn,punktAuf,schussplatz,streckeFrei,waehleKind} from './ballspiel.js';
 import {film} from './regie.js';
-import {activeLine,anglePan,bus,cleanView,context,direct,effect,gruesse,jaw,player,playing,ruf,silent,sitz,t,tipEnd,vel} from './spiel.js';
+import {activeLine,anglePan,bus,cleanView,context,direct,effect,jaw,player,playing,silent,sitz,t,tipEnd,vel} from './spiel.js';
 import {GAESTE} from './reihen.js';
 import {gegenueber} from './reihenspiel.js';
 import {klangAn,klangzufall} from './klang.js';
+import {gruesse,ruf} from './zuruf.js';
 import {HALTUNGEN,waehleHaltung} from './bewegung.js';
 import {assets} from './details.js';
 import {handle} from './handlung.js';
@@ -239,7 +240,7 @@ const {belebteFigur,blockiert,dorfleute,gaeste,mehrLeben,belebeDorf,passantenNam
  function wendeGast(o,dt){
   o.distance=dist(o.x-player.x,o.z-player.z);
   o.redet=activeLine>=0&&D.lines[activeLine][0]===o.i;
-  o.mund=o.redet?jaw:0;if(o.redet)o.talk+=dt;
+  o.mund=o.redet?jaw:ruf?.o===o?o.mund:0;if(o.redet)o.talk+=dt;
   const a=o.ruhe+.25*sin(t*.21+o.i);
   turnTo(o,o.distance<3.6||gegenueber()===o.i?player:{x:o.x+sin(a),z:o.z+cos(a)},dt*.55)
  }
@@ -378,8 +379,7 @@ const {belebteFigur,blockiert,dorfleute,gaeste,mehrLeben,belebeDorf,passantenNam
   games.push(game);
   for(let k=0;k<2;k++){
    const i=(chase?2:0)+k,spot=k?lane.end:lane.start,goal=k?lane.start:lane.end;
-   const o={...spot,path:lane,goal,platz:spot,child:true,ruf:i,r:.27,game,name:['Trine Haug','Hänschen Beck','Elslin Schmid','Fritz Karrer'][i],
-    call:['Obacht, gleich kommt der Ball!','Spielst du mit uns?','Psst, verrat mich nicht!','So schnell fängst du mich nie!'][i],
+   const o={...spot,path:lane,goal,platz:spot,child:true,r:.27,game,name:['Trine Haug','Hänschen Beck','Elslin Schmid','Fritz Karrer'][i],
     root:joint(),parts:[],limbs:[],speed:1.88+.23*k,walk:0,step:k*pi,wait:0,wave:0,kick:0,cool:0};
    o.root.scale.setScalar([.738,.668,.708,.77][i]);person(o,[4,1,6,3][i]);
    o.root.rotation.y=Math.atan2(goal.x-o.x,goal.z-o.z);
@@ -569,7 +569,7 @@ const {belebteFigur,blockiert,dorfleute,gaeste,mehrLeben,belebeDorf,passantenNam
   if((o.x-player.x)*sin(player.yaw)-(o.z-player.z)*cos(player.yaw)<.35*d)return;
   for(let s=.2;s<d;s+=.2)if(intersects(player.x+(o.x-player.x)*s/d,player.z+(o.z-player.z)*s/d,.04))return;
   o.wave=2.35;quietUntil=t+(o.child?14:7);
-  gruesse(o)
+  gruesse(o,'vorbei')
  }
  function kinderInfo(){
   return games.map(g=>({ort:g.place,spiel:g.chase?'Fangen':'Ball',runden:g.rounds,mit:g.mit,zusammen:g.zusammen,

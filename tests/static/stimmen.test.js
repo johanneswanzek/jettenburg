@@ -5,14 +5,15 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { personen, zeilen } = require('../../werkstatt/stimmen/zeilen.js');
+const { sprecher, zeilen } = require('../../werkstatt/stimmen/zeilen.js');
 
 const wurzel = path.resolve(__dirname, '../..');
 const lies = name => JSON.parse(fs.readFileSync(path.join(wurzel, 'werkstatt/stimmen', name), 'utf8'));
 const besetzung = lies('besetzung.json'), aufnahmen = lies('aufnahmen.json');
 
 test('jede Person hat eine eigene, vollständig beschriebene Stimme', () => {
-  assert.deepEqual(personen.filter(p => !besetzung[p]), [], 'nicht besetzt');
+  assert.deepEqual(sprecher.filter(p => !besetzung[p]), [], 'nicht besetzt');
+  assert.deepEqual(Object.keys(besetzung).filter(p => !sprecher.includes(p)), [], 'besetzt, aber stumm');
   for (const [name, r] of Object.entries(besetzung)) {
     assert.match(r.voice_id, /^[A-Za-z0-9]{20}$/, name);
     for (const feld of ['stimme', 'alter', 'sprechweise']) assert.ok(r[feld]?.length > 2, name + ': ' + feld);
