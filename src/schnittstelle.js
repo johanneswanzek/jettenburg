@@ -19,7 +19,7 @@ import {HALTUNGEN} from './bewegung.js';
 import {belebeDorf,belebteFigur,dorfStatistik,gaeste,kinderInfo,leute,passantImWeg,passanten,stelleHuhn} from './bewohner.js';
 import {STUFEN,folgeErreicht} from './auftragsdaten.js';
 import {chapter,chapters,errands,finale,questPeople} from './auftrag.js';
-import {wiesenhalme} from './wiese.js';
+import {wiesenhalme,wiesenkarten} from './wiese.js';
 import {brotLage} from './brotstand.js';
 import {STAND_SCHLUESSEL} from './spielstand.js';
 import {activeLine,adapt,anfang,bankToene,direct,factor,gangbild,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,use,vel,visit} from './spiel.js';
@@ -483,7 +483,7 @@ window.jettenburg={
   werkstuecke:()=>Object.keys(WERKSTUECKE).map(name=>({name,teile:(assets[name]||[]).length,
     karten:(assets[name]||[]).reduce((n,[,m])=>n+[m.map,m.normalMap,m.aoMap,m.roughnessMap].filter(Boolean).length,0)})),
   // Gezeichnete Grasbüschel und Büschel des ganzen Felds.
-  wiese:()=>({bueschel:wiesenhalme.instanceCount,gesamt:wiesenhalme.attributes.zelle.count}),
+  wiese:()=>({bueschel:wiesenhalme.instanceCount,gesamt:wiesenhalme.attributes.zelle.count,karten:wiesenkarten.instanceCount/wiesenkarten.attributes.zelle.count}),
   // Liest die gebaute Szene: Zahl der Wiesenblumen je Art, Dreiecke je Blume, größter Abstand eines Stielfußes vom Boden, Höhen der Köpfe, tiefster Punkt je Art.
   wiesenblumen:()=>{
     const arten=[];let fuss=0,tief=Infinity,hoch=0;

@@ -425,7 +425,9 @@ test('Wiese: ein Feld, volle Dichte, bei niedriger Qualität ausgedünnt', async
     await stelle(wert);
     // Die Zahl folgt mit dem nächsten Bild, sobald cull() die Stufe neu bestimmt.
     await page.waitForFunction(n => jettenburg.wiese().bueschel === n, bueschel);
-    assert.deepEqual(await page.evaluate(() => jettenburg.wiese()), { bueschel, gesamt });
+    const { karten, ...halme } = await page.evaluate(() => jettenburg.wiese());
+    assert.deepEqual(halme, { bueschel, gesamt });
+    assert.ok(Math.abs(karten - (wert === 'low' ? .7 : 1)) < .001, 'Anteil der Karten in der Ferne: ' + karten);
   };
   await erwarte('low', Math.round(gesamt * .45));
   await erwarte('high', gesamt);

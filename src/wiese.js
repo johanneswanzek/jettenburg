@@ -22,7 +22,7 @@ const wiesenton=`
 const BODENHOEHE=`
  float boden(vec2 p){return -.016*(p.x+35.)-.016*p.y+.55*sin(.037*p.x)*sin(.04*p.y)+pow(max(0.,length(vec2(p.x,p.y-75.))-335.),1.18)*(.023+.021*sin(p.x*.034)*cos(p.y*.028));}
 `;
-let wiesenmaske,wiesenhalme=null;
+let wiesenmaske,wiesenhalme=null,wiesenkarten=null;
 // Hält ein Hindernis frei von Halmen, auch noch nach wiese() (dinge.js).
 let wiesensperre;
 // Grasbüschel als Karten, die untere Reihe von bewuchs.webp. Farbe und Höhe folgen der Wiese am Standort.
@@ -129,7 +129,7 @@ function wiese(){
  // Weiter draußen, bis rund 45 m, tragen Karten die Wiese.
  const feld={anzahl:small?108:184,schritt:small?.85:.5,mitte},karte=new T.PlaneGeometry(),weit=new T.InstancedBufferGeometry();
  weit.index=karte.index;Object.assign(weit.attributes,karte.attributes);weit.setAttribute('zelle',raster(feld.anzahl));weit.instanceCount=feld.anzahl**2;
- const w=new T.Mesh(weit,bueschelstoff(feld));w.name='bueschelfeld';w.frustumCulled=false;w.receiveShadow=true;scene.add(w);
+ const w=new T.Mesh(weit,bueschelstoff(feld));w.name='bueschelfeld';w.frustumCulled=false;w.receiveShadow=true;scene.add(w);wiesenkarten=weit;
  animated.push(()=>mitte.value.set(cam.position.x,cam.position.z))
 }
-export {bueschelstoff,sperreWiese,wiese,wiesenhalme,wiesenton};
+export {bueschelstoff,sperreWiese,wiese,wiesenhalme,wiesenkarten,wiesenton};
