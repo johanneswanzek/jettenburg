@@ -1,7 +1,7 @@
 'use strict';
 // Fundament: Kurzformen, Zufall, Szene, Licht, Texturen, Instanz-Zeichnen, Kollision, Gelände, Boden, Markt, Bewuchs. Wichtige Namen: T, $, V, C, rand, tex, file, draw, box, here, flush, block, intersects, H, onRoad.
 import {LUFTFARBE,setzeLuft} from './luft.js';
-import {trifft} from './kollision.js';
+import {hindernisRaster,trifft} from './kollision.js';
 import {LUFTWERTE,STIMMUNGEN,stimmungAus} from './lichtstimmung.js';
 import {contactMap,greenery,obj,pflanze,werkstueck} from './details.js';
 import {spanneMarkttuch} from './markttuch.js';
@@ -184,7 +184,8 @@ function block(x,z,w,d,a=0){
  const p=V(x,0,z).applyMatrix4(frame),rot=a+Math.atan2(frame.elements[8],frame.elements[10]);
  obstacles.push({x:p.x,z:p.z,r:w/2,t:d/2,s:sin(rot),c:cos(rot),a:rot});
 }
-function intersects(x,z,rad){return trifft(x,z,rad,hausTest,obstacles)}
+const inDerNaehe=hindernisRaster(obstacles);
+function intersects(x,z,rad){return trifft(x,z,rad,hausTest,inDerNaehe(x,z,rad))}
 function flush(){
  for(let {geo,mat,data,region} of batches.values()){
   let m=new T.InstancedMesh(geo,mat,data.length);
@@ -199,7 +200,7 @@ function flush(){
     if(!blocks.has(k))blocks.set(k,{x:u*28+14,z:v*28+14,items:[]});
     blocks.get(k).items.push(entry)
    }
-   rangeObjects.push(m);m.userData.blocks=Array.from(blocks.values());m.userData.r=cutoff;m.userData.ab=region==='fernkrone'?89:0
+   rangeObjects.push(m);m.userData.blocks=Array.from(blocks.values());m.userData.r=cutoff;m.userData.weit=geo.userData.weit||cutoff;m.userData.ab=geo.userData.ab||(region==='fernkrone'?89:0)
   }
   if(region==='leaf')leaves.push(m);
  }
@@ -319,9 +320,10 @@ function ground(){
 function onRoad(x,z,r){
  for(let [,w,pts] of roads){
   for(let i=1;i<pts.length;i++){
-   let [a,b]=pts[i-1],[u,v]=pts[i],dx=u-a,dz=v-b;
-   let t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1);
-   if((x-a-t*dx)**2+(z-b-t*dz)**2<(w*.5+r)**2)return true
+   const p=pts[i-1],q=pts[i],a=p[0],b=p[1],u=q[0],v=q[1],m=w*.5+r;
+   if(x<Math.min(a,u)-m||x>Math.max(a,u)+m||z<Math.min(b,v)-m||z>Math.max(b,v)+m)continue;
+   const dx=u-a,dz=v-b,t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1);
+   if((x-a-t*dx)**2+(z-b-t*dz)**2<m**2)return true
   }
  }return ((x+41)/(10+r))**2+((z+21)/(7+r))**2<1
 }

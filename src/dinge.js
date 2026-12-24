@@ -3,16 +3,18 @@
 // Der Platz jedes Dings steht vor dem Start fest (Kollision, Bodenschatten, Wiese). Die Formen kommen erst nach dem Startknopf.
 // Eine Zeile einer Szene: [Ding, u, v, Drehung, Inhalt]. u läuft an der Wand entlang, v ist der Abstand der Rückseite von der Wand.
 // Der Inhalt steht in den Maßen des Dings auf seiner Platte: [Ding, x, z, Drehung, Höhe über der Platte].
-import {H,T,V,batches,clamp,cos,dist,draw,file,flush,frame,frameAt,obstacles,pi,region,roads,scene,setzeWelt,sin,small,sun,tex,tuerPlaetze,up,wagenplaetze} from './welt.js';
-import {assets,dunkleBoden,holeDaten} from './details.js';
+import {H,T,V,batches,clamp,cos,dist,draw,file,flush,frame,frameAt,intersects,obstacles,pi,region,roads,scene,setzeWelt,sin,small,sun,tex,tuerPlaetze,up,wagenplaetze} from './welt.js';
+import {assets,holeDaten,stempleBoden} from './details.js';
 import {legeKleinkram} from './kleinkram.js';
 import {errands} from './auftrag.js';
+import {GAESTE} from './reihen.js';
 import {footprints,landmarks} from './ort.js';
 import {besuche} from './tagwerk.js';
 import {anfang,maleStandbild,player,playing,started} from './spiel.js';
-import {inDerWelt,trifft,trifftRechteck} from './kollision.js';
+import {eingeschlossen,inDerWelt,trifft,trifftRechteck} from './kollision.js';
 import {einzelbau,hausTest} from './siedlung.js';
 import {waterAt} from './alltag.js';
+import {haustuerWege,verdichte,wegSuche} from './dichte.js';
 import {sperreWiese} from './wiese.js';
 import {prevOrigin} from './licht.js';
 import {FUNDORTE} from './gegenstaende.js';
@@ -55,11 +57,48 @@ const SZENEN={
  garbenfeld:[[0,0],[1.5,.4],[3,-.1],[.7,1.7],[2.3,1.9],[3.8,1.5]].flatMap(([u,v],i)=>[['garbe',u-.17,v,i],['garbe',u+.2,v+.04,i*2+1],['garbe',u,v+.36,i*3+2]]),
  weide:[['flechtzaun',0,0],['flechtzaun',1.92,0],['gatter',4.16,0],['flechtzaun',6.4,0],['futtertrog',1.2,1,.1],['heuhaufen',4.7,1.2]],
  fischer:[['reuse',0,.1,.3],['reuse',.93,.3,-.6],['weidenkorb',1.55,.2],['seilrolle',.3,.85,1]],
- tafel:[['holztisch',0,.55,0,MAHLZEIT],['sitzbank',0,.02],['sitzbank',0,1.5,pi]]
+ tafel:[['holztisch',0,.55,0,MAHLZEIT],['sitzbank',0,.02],['sitzbank',0,1.5,pi]],
+ obstleiter:[['leiter',0,0],['weidenkorb',.75,.1,.4],['obstkiste',-.8,.08,.1],['apfel',.4,.95,1],['apfel',-.15,1.05,2]],
+ holzdach:[['holzlege',0,0],['hackklotz',2.05,.4,.5],['scheite',.8,1.75,.6],['streu',-.6,1.7]],
+ // Höfe: Was einen Raum bildet, steht frei auf dem Grund zwischen Haus und Weg.
+ schuppenhof:[['schuppen',0,0],['weinfass',2.25,.2,.6],['holzeimer',2.2,1.05,.3],['wagenrad',-2.4,.1],['schubkarre',-2.85,1.1,.2],['streu',.4,3.1,.7]],
+ wagenhof:[['unterstand',0,0],['karren',0,.55,.06],['getreidesack',2.4,.4,.3],['getreidesack',2.45,1.1,1.2],['heuhaufen',-3.35,.5,.7],['streu',.3,3.5]],
+ koben:[['schweinekoben',0,0],['misthaufen',3.05,0,.3],['futtertrog',-2.32,.5],['wassereimer',-1.7,1.35,.4],['streu',.2,2.6,1]],
+ backhof:[['backofen',0,0],['reisig',2.15,.1],['holzstapel_klein',3.62,.1],['arbeitstisch',-2.4,.3,.05],['sack_offen',-1.65,1.5,.4]],
+ huehnerhof:[['huehnerhaus',0,0],['huehnerstiege',-1.7,.1],['huehnerkorb',1.35,.2,.5],['streu',-1.1,1.6],['futtertrog',1.8,1.3,.3]],
+ taubenhof:[['taubenschlag',0,0],['stammbank',-.1,1.6,.05],['flechtkorb',1.2,1.55,.4],['streu',1.4,.4]],
+ bleiche:[['waescheleine',0,0],['waeschekorb',.9,.75,.3],['waschbank',-.9,.95,.1],['zuber',-2.3,.5,.3],['wassereimer',-1.9,1.35,.9]],
+ heutrocknen:[['heinze',0,0],['heinze',2.4,.7,.9],['heinze',-2.3,.9,2],['heuhaufen',.8,2.7,.4]],
+ krautgarten:[['staketenzaun',-1.24,0],['staketenzaun_alt',1.24,0],['staketenzaun',-2.75,.25,pi/2],['staketenzaun_alt',2.75,.35,-pi/2],['krautbeet',-1.1,.55],['kraeuterbeet',1.35,.65],['krautbeet',-1.15,2.15],['erbsenbeet',1.33,2.2]],
+ bauerngarten:[['flechtzaun_bewachsen',-.97,0],['flechtzaun_bewachsen',.97,0],['erbsenbeet',-.8,.45],['kraeuterbeet',-.8,1.75],['krautbeet',1.8,.6,pi/2],['saum_malve',-2.52,.1]],
+ abort:[['abort',0,0],['trittsteine',0,1.82],['saum_malve',1.35,.05],['saum_nessel',-1.35,.05]],
+ // Kleines für leere Flecken
+ heuklein:[['heuhaufen',0,0],['streu',1.1,.6]],
+ reisighaufen:[['reisig',0,0],['scheite',1.3,.4]],
+ kohlreihe:[['krautbeet',0,0],['krautbeet',0,1.5],['holzeimer',1.7,.3]],
+ erbsenreihe:[['erbsenbeet',0,0],['erbsenbeet',0,1.35]],
+ kraeuter:[['kraeuterbeet',0,0],['wasserkrug',1.2,.3]],
+ lesesteine:[['steinhaufen',0,0],['saum_gras',1.42,.1],['saum_klette',-1.5,.2]],
+ wildwuchs:[['saum_nessel',0,0],['saum_klette',.9,.2,.3],['saum_gras',-.9,.15,2.8],['feldstein',.1,.78,.4]],
+ bohlen:[['bohlenweg',0,0],['streu',.8,.5]],
+ // Vor einem Zaun, höchstens einen Meter tief
+ zaunkorb:[['flechtkorb',0,0],['weidenkorb',.62,.05,.6],['kohl',-.64,.2]],
+ zaunfass:[['regenfass',0,0],['holzeimer',.6,.12,.4]],
+ zaungeraet:[['geraete_acker',0,0],['feldstein',1.05,.05,.5]],
+ zaunsack:[['getreidesack',0,0,.2],['getreidesack',.55,.05,1.4],['lattenkiste',-.75,0]],
+ zaunrad:[['wagenrad',0,0],['saum_gras',1.2,0]],
+ zaunklotz:[['hackklotz',0,0,.4],['holzstapel_klein',-1.15,0]]
 };
 // Was an welche Wand passt. Scheunen und Ställe bekommen anderes als Wohnhäuser.
-const AM_HAUS=['wasser','holzklein','kueche','sitz','geraete','obst','holz','vorrat','gemuese','stamm','waschen','wolle','trocknen','huehner','traenke','tafel','schleifen','keller'];
-const AM_STALL=['heukarren','holz','ernte','stall','karren','mist','brett','pflug','geraete','traenke','keller','zimmer','steine','schmied','huehner','leiterwagen'];
+const AM_HAUS=['wasser','holzklein','kueche','sitz','geraete','obst','holz','vorrat','gemuese','stamm','waschen','wolle','trocknen','huehner','traenke','tafel','schleifen','keller','obstleiter'];
+const AM_STALL=['heukarren','holz','ernte','stall','karren','mist','brett','pflug','geraete','traenke','keller','zimmer','steine','schmied','huehner','leiterwagen','holzdach'];
+// Abseits der Wände, verteilt von verdichte() (dichte.js): Höfe zwischen Haus und Weg, Kleines in Lücken, Gerät vor Zäunen.
+const HOEFE=['krautgarten','schuppenhof','bleiche','wagenhof','holzdach','huehnerhof','bauerngarten','backhof','heutrocknen','koben','abort','taubenhof'];
+const LUECKEN=['heuklein','kraeuter','wildwuchs','reisighaufen','kohlreihe','lesesteine','holzklein','erbsenreihe','stamm','wildwuchs','brett','gemuese','bohlen'];
+// Rund um die Orte mit Namen: niedrig genug für den Blick auf das Haus und dem Platz angemessen, kein Heu, kein Mist.
+const VOR_ORT=['wasser','tafel','obst','karren','vorrat','sitz','gemuese','ackerwagen','keller','waschen','kraeuter','kueche','traenke','stamm','geraete'];
+const BODEN=['traufe','saum','wegkram'];
+const VOR_ZAUN=['zaunkorb','zaunfass','zaungeraet','zaunsack','zaunrad','zaunklotz'];
 const AN_DER_KIRCHE=['stamm','steine','wasser','gemuese','geraete','sitz'];
 // Freie Szenen von Hand: [Szene, x, z, Drehung]. Ist der Fleck belegt, rückt die Szene bis zu drei Meter weiter.
 const DINGPLAETZE=[
@@ -76,7 +115,7 @@ const DINGPLAETZE=[
  // Zum Ochsen
  ['keller',157.2,66,-.4],['tafel',147.8,44.5,.56],['leiterwagen',136.4,59.5,.55],['stall',150.6,63.6,3.6],['tafel',156.5,44.8,.5],
  // Hollbach und Wiesen
- ['waschen',-109.2,89.3,.35],['fischer',-116.6,99.4,.2],['trocknen',-103.6,88.2,.1],['heuwiese',-92,82,0],['heuwiese',-86,90,0],['heuwiese',-128,72,0],['garbenfeld',-76,60,.2],['garbenfeld',-84,40,.15],['heuwiese',-72,18,0],['imker',-100,66,.2],
+ ['waschen',-108.6,97.4,.35],['fischer',-116.6,99.4,.2],['trocknen',-102,90.6,.1],['heuwiese',-92,82,0],['heuwiese',-86,90,0],['heuwiese',-128,72,0],['garbenfeld',-76,60,.2],['garbenfeld',-84,40,.15],['heuwiese',-72,18,0],['imker',-100,66,.2],
  ['weide',-95,14,.1],['heuwiese',78,20,0],['garbenfeld',88,30,.6],['weide',12,60,.05],['garbenfeld',-30,-62,.3],['heuwiese',-46,-60,0]
 ];
 // Ware auf Obst- und Tuchstand des Markts, Maße der Platte wie in stall(): Oberkante .895. Der Brotstand trägt einen Auftrag und behält seine Auslage.
@@ -109,7 +148,8 @@ function dingFlaeche(name,x,z,a){
  return {x:x+mx*c+mz*s,z:z-mx*s+mz*c,r:(x1-x0)/2,t:(z1-z0)/2,s,c,a}
 }
 // Verteilt alle Szenen. Läuft vor flush(): Die Stapel verraten, was schon im Weg steht. Eigener Zufall, die gemeinsame Folge bleibt unberührt.
-function stelleDinge(){
+// `questOrte` sind Punkte [x, z], an denen eine Questreihe etwas zeigt oder verlangt. Sie bleiben frei, ein Pfad führt hin. Um `festes` (Schafe, Grenzsteine) bleibt nur der Platz frei.
+function stelleDinge(questOrte=[],festes=[]){
  let saat=1520;
  const zufall=()=>{saat=(Math.imul(saat,1664525)+1013904223)>>>0;return saat/4294967296};
  // Halme und kleine Pflanzen weichen den Dingen, statt sie zu verdrängen.
@@ -124,13 +164,15 @@ function stelleDinge(){
    const k=fach(e[12],e[14]);if(!belegt.has(k))belegt.set(k,[]);belegt.get(k).push([e[12],e[14]])
   }
  }
- const ziele=[...Object.values(errands).flat().map(o=>[o.root.position.x,o.root.position.z]),...landmarks.map(l=>[l[3],l[4]]),...D.people.flatMap(p=>[p[3],p[5],p[7]]),...besuche.flat(),[anfang.x,anfang.z]];
+ const ziele=[...Object.values(errands).flat().map(o=>[o.root.position.x,o.root.position.z]),...landmarks.map(l=>[l[3],l[4]]),...D.people.flatMap(p=>[p[3],p[5],p[7]]),...GAESTE.map(({x,z})=>[x,z]),...besuche.flat(),[anfang.x,anfang.z]];
  // Hindernisse und Straßenstücke in Feldern von 8 m: Jede Probe fragt nur ihre Nachbarn.
  const felder=(x,z,w)=>{const l=[];for(let i=Math.floor((x-w)/8);i<=(x+w)/8;i++)for(let j=Math.floor((z-w)/8);j<=(z+w)/8;j++)l.push(i*4096+j);return l};
  const lege=(raster,x,z,w,was)=>{for(const k of felder(x,z,w)){if(!raster.has(k))raster.set(k,[]);raster.get(k).push(was)}};
  const suche=(raster,x,z,w)=>[...new Set(felder(x,z,w).flatMap(k=>raster.get(k)||[]))];
- // Kreise [x, z, Radius] ohne Dinge: Türen, die Hecke an der Kirche (sie hat keine Kollision) die Höfe der Hühner und die Fundstücke.
- const freiKreise=[...tuerPlaetze,...scene.getObjectByName('kirchhecke').userData.stoecke,...HUEHNERHOEFE,...Object.values(FUNDORTE).map(({x,z})=>[x,z,1.2])];
+ // Kreise [x, z, Radius] ohne Dinge: Türen, die Hecke an der Kirche (sie hat keine Kollision), Höfe der Hühner, Fundstücke, Orte der Questreihen und der Platz vor Lenes Fenster, wo man den Webstuhl hört.
+ const kreise=new Map(),halteFrei=(x,z,r)=>lege(kreise,x,z,r*1.42,[x,z,r]);
+ for(const [x,z,r] of [...tuerPlaetze,...scene.getObjectByName('kirchhecke').userData.stoecke,...HUEHNERHOEFE,...Object.values(FUNDORTE).map(({x,z})=>[x,z,1.2]),...questOrte.map(([x,z])=>[x,z,1.5]),...festes.map(({x,z})=>[x,z,1.5]),[-22.6,-31.6,1]])halteFrei(x,z,r);
+ for(const [x,z] of ziele)halteFrei(x,z,1.15);
  const flaechen=[],hindernisse=new Map(),strassen=new Map(),raster=new Map();
  for(const o of obstacles)lege(hindernisse,o.x,o.z,Math.hypot(o.r,o.t),o);
  // Neben dem Weg bleibt so viel frei, wie routes() (bewohner.js) für die Spuren der Passanten verlangt. Sonst liefen sie andere Strecken.
@@ -141,10 +183,13 @@ function stelleDinge(){
  const aufWeg=(teile,x,z)=>teile.some(([a,b,u,v,w])=>{
   const dx=u-a,dz=v-b,q=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1);return (x-a-q*dx)**2+(z-b-q*dz)**2<w*w
  });
+ const verstellt=(x,z,rad)=>trifft(x,z,rad,hausTest,suche(hindernisse,x,z,rad));
+ const sperreStreifen=(a,b,u,v,w)=>lege(strassen,(a+u)/2,(b+v)/2,dist(u-a,v-b)/2+w,[a,b,u,v,w]);
+ const zumWeg=wegSuche();
+ haustuerWege({ziele:[...Object.values(FUNDORTE).map(({x,z})=>[x,z]),...questOrte],zumWeg,belegt:verstellt,sperreStreifen});
  function frei(f,rand){
   const R=f.r+rand,S=f.t+rand,w=Math.hypot(R,S),nu=Math.max(1,Math.ceil(2*R/.28)),nv=Math.max(1,Math.ceil(2*S/.28));
-  for(const [x,z] of ziele)if(trifftRechteck(f,x,z,1.15))return false;
-  for(const [x,z,r] of freiKreise)if(trifftRechteck(f,x,z,r))return false;
+  for(const k of felder(f.x,f.z,Math.hypot(f.r,f.t)))for(const [x,z,r] of kreise.get(k)||[])if(trifftRechteck(f,x,z,r))return false;
   for(let x=Math.floor(f.x-w);x<=f.x+w;x++)for(let z=Math.floor(f.z-w);z<=f.z+w;z++)
    for(const [a,b] of belegt.get(x*4096+z)||[])if(trifftRechteck(f,a,b,.12))return false;
   const steht=suche(hindernisse,f.x,f.z,w),wege=suche(strassen,f.x,f.z,w),bach=f.x<-90&&f.z>70;
@@ -155,12 +200,12 @@ function stelleDinge(){
   return true
  }
  // Setzt eine Szene mit der Mitte ihrer Rückseite auf x, z. Fehlt der Platz für das erste Ding, fällt sie aus, sonst nur, was nicht passt.
- function szene(name,x,z,a,spiegel=1,streng=false){
+ function szene(name,x,z,a,spiegel=1,streng=false,luft=0){
   const plan=[],c=cos(a),s=sin(a);
   for(const [ding,u,v,dreh=0,inhalt] of SZENEN[name]){
    const d=dreh*spiegel,uu=spiegel<0?spiegelLage(ding,u,dreh):u,vv=v+WANDABSTAND-dingUmriss(ding,d)[2],X=x+uu*c+vv*s,Z=z-uu*s+vv*c;
    const f=dingFlaeche(ding,X,Z,a+d);
-   if(frei(f,DORFDINGE[ding].fest?.03:-.05))plan.push([ding,X,Z,a+d,inhalt,f]);
+   if(frei(f,DORFDINGE[ding].fest?.03+luft:-.05))plan.push([ding,X,Z,a+d,inhalt,f]);
    else if(streng||!plan.length)return false
   }
   for(const [ding,X,Z,w,inhalt,f] of plan)setze(ding,X,Z,w,inhalt,f,name);
@@ -169,8 +214,12 @@ function stelleDinge(){
  function setze(ding,x,z,a,inhalt,f,name){
   // Lange Dinge folgen der Neigung des Bodens.
   const n=V(H(x-.5,z)-H(x+.5,z),1,H(x,z-.5)-H(x,z+.5)).normalize(),lage=new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(up,n)).multiply(new T.Matrix4().makeRotationY(a)).setPosition(x,H(x,z)-.008,z);
+  f.niedrig=DORFDINGE[ding].m[4]<1.05;
   dinge.push({ding,lage,szene:name});flaechen.push(f);
-  if(DORFDINGE[ding].fest){dingHindernisse.push(f);lege(hindernisse,f.x,f.z,Math.hypot(f.r,f.t),f)}
+  // Unter dem offenen Dach kann man stehen, nur seine Pfosten sind fest. Andere Dinge bleiben draußen.
+  const feste=ding==='unterstand'?[[-1.5,-1.05],[1.5,-1.05],[-1.5,1.05],[1.5,1.05]].map(([u,v])=>({...f,x:x+u*cos(a)+v*sin(a),z:z-u*sin(a)+v*cos(a),r:.1,t:.1})):DORFDINGE[ding].fest?[f]:[];
+  if(ding==='unterstand')lege(hindernisse,f.x,f.z,Math.hypot(f.r,f.t),f);
+  for(const o of feste){dingHindernisse.push(o);lege(hindernisse,o.x,o.z,Math.hypot(o.r,o.t),o)}
   for(const [was,u,v,d=0,hoch=0] of inhalt||[])dinge.push({ding:was,lage:lage.clone().multiply(frameAt(u,PLATTE[ding]+hoch,v,d)),szene:name,auf:ding})
  }
  for(const [x,z,a,oben] of STAENDE){
@@ -231,25 +280,26 @@ function stelleDinge(){
    if(steht)n++
   }
  }
+ verdichte({szene,setze,frei,belegt:verstellt,zumWeg,dingFlaeche,footprints,halteFrei});
  // Gras, Kiesel und Wiesenblumen unter den Dingen verschwinden, Wiese und Bodenschatten kennen sie.
  for(const f of flaechen)lege(raster,f.x,f.z,Math.hypot(f.r,f.t)+.1,f);
  for(const b of batches.values())if(b.region==='meadow'||halme.has(b.geo))
   b.data=b.data.filter(([m])=>{const e=m.elements;return !raster.get(Math.floor(e[12]/8)*4096+Math.floor(e[14]/8))?.some(f=>trifftRechteck(f,e[12],e[14],.03))});
  for(const [k,b] of batches)if(!b.data.length)batches.delete(k);
- for(const f of dingHindernisse){dunkleBoden(f);sperreWiese(f)}
+ for(const f of dingHindernisse){stempleBoden(f);sperreWiese(f)}
  obstacles.push(...dingHindernisse);
  meldeDingeAn()
 }
 
 // Eine Karte für alle Dinge: Farbe, Normalen, dazu Rauheit und Metall. Die Farbe der Ecken trägt Ton, Schatten in den Winkeln und Erde vom Boden, 128 heißt unverändert.
 const dingStoff=new T.MeshStandardMaterial({color:new T.Color(2,2,2),vertexColors:true,roughness:1,metalness:1,side:T.DoubleSide,map:tex('dinge_farbe'),normalMap:tex('dinge_normal',true),roughnessMap:tex('dinge_orm',true),metalnessMap:tex('dinge_orm',true)});
-// Liest dinge.bin (Aufbau in werkstatt/blender/dinge.py): je Ding die feine und die leichte Fassung.
-function dingFormen(puffer){
+// Liest dinge.bin (Aufbau in werkstatt/blender/dinge.py): je Ding die feine und die leichte Fassung. fassung wählt 0 oder 1.
+function dingFormen(puffer,fassung){
  const kopf=new DataView(puffer);
  if(kopf.getUint32(0)!==0x44494e47)throw new Error('dinge.bin: falsche Kennung');
  const lang=kopf.getUint32(4,true),teile=JSON.parse(new TextDecoder().decode(new Uint8Array(puffer,8,lang))),formen={};
  for(const [name,fassungen] of Object.entries(teile)){
-  const [ecken,n,index,m,mal]=fassungen[small?1:0],ab=8+lang,q=new T.InterleavedBuffer(new Int16Array(puffer,ab+ecken,n*8),8),g=new T.BufferGeometry();
+  const [ecken,n,index,m,mal]=fassungen[fassung],ab=8+lang,q=new T.InterleavedBuffer(new Int16Array(puffer,ab+ecken,n*8),8),g=new T.BufferGeometry();
   const ort=new Float32Array(n*3),uv=new T.InterleavedBuffer(new Uint16Array(puffer,ab+ecken,n*8),8),byte=new Int8Array(puffer,ab+ecken,n*16),farbe=new Uint8Array(puffer,ab+ecken,n*16),nor=new Int8Array(n*4),ton=new Uint8Array(n*4);
   for(let i=0;i<n;i++)for(let k=0;k<3;k++){ort[i*3+k]=q.array[i*8+k]*mal;nor[i*4+k]=byte[i*16+10+k];ton[i*4+k]=farbe[i*16+13+k]}
   g.setAttribute('position',new T.BufferAttribute(ort,3));
@@ -261,15 +311,25 @@ function dingFormen(puffer){
  }
  return formen
 }
+// Schwere Dinge wechseln in der vollen Fassung ab einem Drittel ihrer Sichtweite zur leichten Form. Der Rest lohnt keinen eigenen Zeichenaufruf.
+function fernFormen(formen,leicht){
+ const ferne={};
+ for(const [name,g] of Object.entries(formen)){
+  if(g.index.count<4200||g.userData.range<40||leicht[name].index.count>g.index.count*.75)continue;
+  const ab=clamp(g.userData.range*.34,16,34);
+  leicht[name].userData={range:g.userData.range,ab};Object.assign(g.userData,{weit:g.userData.range,range:ab});ferne[name]=leicht[name]
+ }
+ return ferne
+}
 // Fässer, Kisten, Körbe, Krüge und Eimer aus formen.js stehen schon beim Start. Sie bekommen Form und Stoff ihres Gegenstücks aus Blender.
 const GEGENSTUECK={fass:'weinfass',kiste:'truhe',korb:'obstkiste',krug:'steinkrug',eimer:'holzeimer'};
 function ersetzeAlte(formen){
  for(const [alt,neu] of Object.entries(GEGENSTUECK)){
-  const g=formen[neu].clone(),p=g.attributes.position,mal=1/DORFDINGE[neu].m[4];
+  const g=formen[neu].clone(),weit=DORFDINGE[neu].sicht*(small?.8:1),p=g.attributes.position,mal=1/DORFDINGE[neu].m[4];
   for(let i=0;i<p.count;i++)p.setXYZ(i,p.getX(i)*mal,p.getY(i)*mal,p.getZ(i)*mal);
   const teile=assets[alt].map(([f])=>f);
   for(const m of scene.children)if(m.isInstancedMesh&&teile.includes(m.geometry)){
-   m.geometry=g;m.material=dingStoff;m.userData.r=Math.max(m.userData.r||0,g.userData.range)
+   m.geometry=g;m.material=dingStoff;m.userData.r=Math.max(m.userData.r||0,weit)
   }
  }
 }
@@ -280,25 +340,33 @@ function meldeDingeAn(){
  spaeter(()=>0,async()=>{
   try{
    // Hängt die Verbindung, gilt der Versuch als gescheitert: der erste nach einer Minute, jeder weitere eine Minute später.
-   const formen=dingFormen(await holeDaten(file('dinge.bin'),AbortSignal.timeout(6e4*(minuten=Math.min(5,minuten+1)))));
-   return ()=>stelleFormenAuf(formen)
+   const puffer=await holeDaten(file('dinge.bin'),AbortSignal.timeout(6e4*(minuten=Math.min(5,minuten+1)))),formen=dingFormen(puffer,small?1:0),leicht=small?{}:dingFormen(puffer,1);
+   return ()=>stelleFormenAuf(formen,leicht)
   }catch(fehler){
    if(dingeStand==='wartet'){for(const f of [...dingHindernisse,...wagenplaetze]){const i=obstacles.indexOf(f);if(i>=0)obstacles.splice(i,1)}dingeStand='fehlt'}
    throw fehler
   }
  })
 }
-function stelleFormenAuf(formen){
+function stelleFormenAuf(formen,leicht){
+ const ferne=small?{}:fernFormen(formen,leicht);let boden=0;
  const alt=region,rahmen=frame;
- for(const {ding,lage} of dinge){
+ for(const {ding,lage,szene} of dinge){
+  // Von Pflaster, Kraut und Kram am Boden zeigt die sparsame Fassung jedes zweite Stück.
+  if(small&&BODEN.includes(szene)&&boden++%2)continue;
   // In der sparsamen Fassung wird alles je Feld verschmolzen (kleinkram.js).
   if(small){legeKleinkram(formen[ding],lage,dingStoff);continue}
   setzeWelt.region('dinge');setzeWelt.frame(lage);
-  draw(formen[ding],dingStoff,0xffffff,0,0,0,1,1,1)
+  draw(formen[ding],dingStoff,0xffffff,0,0,0,1,1,1);if(ferne[ding])draw(ferne[ding],dingStoff,0xffffff,0,0,0,1,1,1)
  }
  setzeWelt.region(alt);setzeWelt.frame(rahmen);flush();ersetzeAlte(formen);
  // Nach einem Ausfall steht der Spieler vielleicht dort, wo eben noch nichts zu sehen war. Dieses eine Ding sperrt dann nicht, sonst säße er fest.
- if(dingeStand==='fehlt')obstacles.push(...[...dingHindernisse,...wagenplaetze].filter(o=>!trifftRechteck(o,player.x,player.z,.3)));
+ if(dingeStand==='fehlt'){
+  const fest=[...dingHindernisse,...wagenplaetze].filter(o=>!trifftRechteck(o,player.x,player.z,.3)),n=obstacles.length;
+  obstacles.push(...fest);
+  // Säße er nun zwischen Zäunen gefangen, sperrt rund um ihn nichts davon.
+  if(eingeschlossen(player.x,player.z,(x,z)=>!intersects(x,z,.285))){obstacles.length=n;obstacles.push(...fest.filter(o=>dist(o.x-player.x,o.z-player.z)>15))}
+ }
  prevOrigin.set(1e6,0,0);sun.shadow.needsUpdate=true;dingeStand='da';if(started&&!playing)maleStandbild()
 }
-export {GEGENSTUECK,dingHindernisse,dinge,dingeAusgelassen,dingeStand,stelleDinge};
+export {GEGENSTUECK,HOEFE,HUEHNERHOEFE,LUECKEN,VOR_ORT,VOR_ZAUN,dingHindernisse,dinge,dingeAusgelassen,dingeStand,stelleDinge};
