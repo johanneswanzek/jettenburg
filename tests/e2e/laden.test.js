@@ -430,8 +430,15 @@ test('Wiese: ein Feld, volle Dichte, bei niedriger Qualität ausgedünnt', async
 test('Agnes bewegt beim Sprechen die Lippen und schließt danach den Mund', async () => {
   const { page, protokoll } = spiel;
   if (!(await spiel.zustand()).playing) await spiel.betreten();
-  await spiel.beginneGespraech(0);
-  await page.waitForFunction(() => jettenburg.mimik(0).auf > .12, null, { timeout: 90000 });
+  // Auf langsamen Rechnern kann die Zeile enden, bevor ein Bild mit offenem Mund gezeichnet ist. Dann beginnt das Gespräch neu.
+  let offen = false;
+  for (let versuch = 0; versuch < 4 && !offen; versuch++) {
+    await spiel.beginneGespraech(0);
+    await page.waitForFunction(() => jettenburg.mimik(0).auf > .12 || jettenburg.gespraech().zeile < 0, null, { timeout: 90000 });
+    offen = await page.evaluate(() => jettenburg.mimik(0).auf > .12);
+    if (!offen) await page.evaluate(() => jettenburg.ueberspringe());
+  }
+  assert.ok(offen, 'der Mund bleibt in vier Gesprächen zu');
   await page.evaluate(() => jettenburg.ueberspringe());
   await page.waitForFunction(() => { const m = jettenburg.mimik(0); return m.auf < .02 && m.rund < .02 && m.presse < .02; }, null, { timeout: 90000 });
   assert.equal(await page.evaluate(() => jettenburg.mimik(99)), null);
