@@ -101,14 +101,17 @@ let umgebung=null,umgebungMitHimmel=false;
 // spiel.js hängt hier das Neumalen des stehenden Bildes ein.
 let himmelGeladen=()=>{};
 // Dreht die Himmelskugel so, dass die Sonne des Bildes dort steht, woher das Licht kommt. Das Bild einer anderen Stimmung lädt erst
-// beim Wechsel. Bis es da ist, bleibt das alte stehen.
+// beim Wechsel, je Bild höchstens einmal zugleich. Bis es da ist, bleibt das alte stehen.
+const himmelLaedt=new Set();
 function stelleHimmel(name){
  const w=LUFTWERTE[name],bild=himmelBilder[name];
  if(!bild){
+  if(himmelLaedt.has(name))return;
+  himmelLaedt.add(name);
   loader.load(file(w.himmelBild+'.webp'),t=>{
-   t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;himmelBilder[name]=t;
+   t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;himmelBilder[name]=t;himmelLaedt.delete(name);
    if(stimmungName===name){stelleHimmel(name);himmelslicht();himmelGeladen()}
-  });return
+  },undefined,()=>himmelLaedt.delete(name));return
  }
  bild.offset.y=w.himmelNeigung;sky.material.map=himmelKarte.value=bild;
  himmelVersatz.value=w.himmelDrehung/tau;
