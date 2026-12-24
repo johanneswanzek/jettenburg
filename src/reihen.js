@@ -361,8 +361,8 @@ const NEBEN={
  gansmaul:{titel:'Der zweite Biss',lohn:'Zwei Äpfel',wenn:{fertig:['probe']},stufen:{
   angebot:{aufgabe:'Sprich mit Veit Zimmermann',nach:'zug',ziele:[{person:4,rede:['gans-maul-1','gans-maul-2','gans-maul-3']}]},
   zug:{aufgabe:'Zieh am Tuchstand an einer Schnur',hinweis:'Die rote oder die helle, nur eine',brauche:1,nach:'hebel',ziele:[
-   {ort:'Tuchstand',aktion:'An der roten Schnur ziehen',x:-19.24,z:-32.36,hoehe:1.5,klang:'Fass',handlung:'klopfen',setzt:['gans-rot'],spielt:'rot',fund:'Der Schnabel schnappt zu. Hinten sinkt ein Holzklotz, und er geht wieder auf.'},
-   {ort:'Tuchstand',aktion:'An der hellen Schnur ziehen',x:-19.24,z:-30.88,hoehe:1.5,klang:'Fass',handlung:'klopfen',spielt:'hell',fund:'Der Schnabel geht auf. Hinten wackelt ein Holzklotz.'}]},
+   {ort:'Tuchstand',aktion:'An der roten Schnur ziehen',x:-19.24,z:-32.57,hoehe:1.5,klang:'Fass',handlung:'klopfen',setzt:['gans-rot'],spielt:'rot',fund:'Der Schnabel schnappt zu. Hinten sinkt ein Holzklotz, und er geht wieder auf.'},
+   {ort:'Tuchstand',aktion:'An der hellen Schnur ziehen',x:-19.24,z:-30.63,hoehe:1.5,klang:'Fass',handlung:'klopfen',spielt:'hell',fund:'Der Schnabel geht auf. Hinten wackelt ein Holzklotz.'}]},
   hebel:{aufgabe:'Sag Veit Zimmermann, was sich rührt',hinweis:'Am Schnabel hängt ein Holzklotz',nach:'fertig',ziele:[
    {person:4,rede:[{wenn:{schalter:['gans-rot']},zeile:'gans-hebel-rot'},{wenn:{ohne:['gans-rot']},zeile:'gans-hebel-flachs'},'gans-hebel'],gibt:{apfel:2},wahl:[
     {text:'Lass es dran. Es zieht den Schnabel auf.',rede:['gans-klotz-dran','gans-maul-lohn']},

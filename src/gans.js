@@ -137,8 +137,8 @@ function baueGans(matrix){
  const haeuser=[netz(gans,naeheHaus(0)),netz(gans,naeheHaus(1,bogen(.055,.14,0x4a3222))),backhaus];
  for(const h of haeuser)h.position.z=.004;
  const huete=new T.InstancedMesh(hut.geometry,leinen,3);huete.castShadow=huete.receiveShadow=true;huete.frustumCulled=false;gans.add(huete);
- // Schnüre von der Bühne durch die Lücken der Stoffrollen zur Tischkante, vorn ein Holzknopf. In der Mitte hängt der rote Ring an einem Haken.
- const schnuere=netz(g,[[-.755,0x9a2f22],[.725,0xd8c79a]].flatMap(([x,c])=>{const b=V(x,.98,.5);return [stab(V(x,2.06,-.88),b,.005,c,6),[new T.SphereGeometry(.028,small?8:12,small?6:9).translate(...b.toArray()),c]]}));
+ // Schnüre laufen neben dem Bild über die Stoffrollen hinweg und hängen vor der Tischkante herab, unten ein Holzknopf. In der Mitte hängt der rote Ring an einem Haken.
+ const schnuere=netz(g,[[-.97,0x9a2f22],[.97,0xd8c79a]].flatMap(([x,c])=>{const k=V(x,1.23,.53),b=V(x,.98,.53);return [stab(V(x,2.09,-.9),k,.005,c,6),stab(k,b,.005,c,6),[new T.SphereGeometry(.028,small?8:12,small?6:9).translate(...b.toArray()),c]]}));
  const ring=netz(g,[[new T.TorusGeometry(.055,.011,small?6:8,small?16:24),0x9a2f22],stab(V(0,.066,-.05),V(0,.066,.006),.005,0x3a332d,6),stab(V(0,.066,.006),V(0,.09,.012),.005,0x3a332d,6)]);ring.position.set(0,.86,.53);
  let bild=gansBild({auftraege:{},schalter:[]}),art=null,beginn=0,uhr=0,zuletzt=0,haelt=false;
  const lage=new T.Matrix4(),aufsatz=new T.Matrix4().makeTranslation(.02,.128,.034);
