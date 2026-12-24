@@ -172,6 +172,7 @@ Der Fortschritt liegt im `localStorage` des Browsers unter dem Schlüssel `jette
 
 - **Neue Haltung:** ein Eintrag in `HALTUNGEN` mit Dauer und `pose(t)`, je Arm Ort, Ellbogen, Finger und Handfläche. Danach in `WARTEN`, `REDEN`, `HOEREN` oder `SPIELEN` aufnehmen, für die Hauptfiguren in `PAUSEN`.
 - **Neue Last:** eine Haltung mit `ding`, ein Fall in `gibLast()` und die Träger in `TRAEGER`.
+- **Rock, Schürze und Talar** hängen nicht an den Beinen, sondern an zwölf Bahnen rundum (`src/rockfall.js`). Je Bahn gibt es zwei Gelenke, `legeRock()` in `schritte.js` stellt sie, sobald die Beine für das Bild feststehen. Ein neues bodenlanges Teil kommt in `HAENGT` in `gewand.js`. Prüfen mit `jettenburg.rockdurchstoss()` und `jettenburg.roecke()`.
 - `tests/unit/bewegung.test.js` prüft Übergänge, `jettenburg.haltungen()` im Browser, ob die Hände ankommen und die Füße stehen.
 
 ## Hühner

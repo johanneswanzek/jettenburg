@@ -21,7 +21,9 @@ function mitnahme(links,rechts,rx,rz,spiel){
 const wade=(knie,fuss)=>{const s=Math.max(0,Math.min(1,ANLAGE/Math.max(.01,.38+knie[1]-fuss[1])));return knie.map((w,n)=>w+(fuss[n]-w)*s)};
 // Eingaben sind die Wege von Knien und Füßen gegenüber der Ruhelage, [x,y,z] in Metern. Liefert für Bahn k, wohin der Stoff auf Knie- und Saumhöhe rückt: `knie` und `saum` je [x,y,z].
 function rockfall(k,knieLinks,knieRechts,fussLinks,fussRechts){
- const [rx,rz]=bahnRichtung(k),knie=mitnahme(wade(knieLinks,fussLinks),wade(knieRechts,fussRechts),rx,rz,KNIESPIEL),fuss=mitnahme(fussLinks,fussRechts,rx,rz,SAUMSPIEL);
+ const [rx,rz]=bahnRichtung(k),am=mitnahme(knieLinks,knieRechts,rx,rz,KNIESPIEL),an=mitnahme(wade(knieLinks,fussLinks),wade(knieRechts,fussRechts),rx,rz,KNIESPIEL);
+ // Vorn liegt meist das Knie am Stoff, hinten die Wade.
+ const vor=1/(1+Math.exp(((an[0]-am[0])*rx+(an[2]-am[2])*rz)/.008)),knie=am.map((w,n)=>w*vor+an[n]*(1-vor)),fuss=mitnahme(fussLinks,fussRechts,rx,rz,SAUMSPIEL);
  // Eine angehobene Ferse stellt den Schuh auf, er drückt den Saum noch weiter hinaus.
  if((fuss[0]*rx+fuss[2]*rz)>0){const hub=Math.max(0,fuss[1])/HEBT*SCHUH;fuss[0]+=rx*hub;fuss[2]+=rz*hub}
  // Unter dem Knie fällt der Stoff fast senkrecht, bis Wade oder Ferse ihn hinausdrücken.

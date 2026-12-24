@@ -28,7 +28,7 @@ import {nachladen} from './nachladen.js';
 import {REIHEN_AB,heimlamm,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
 import {angebote,aufgabeVon,laufende,stufeVon} from './reihenlauf.js';
 import {MIM} from './mimik.js';
-import {FACH,FERN,teilnetz} from './gewand.js';
+import {FACH,FERN,teilnetz,trachtFuer} from './gewand.js';
 import {FUNDORTE} from './gegenstaende.js';
 import {AUSRUESTUNG,UNTERLAGE,fundNetze,haende,kerze} from './ausruestung.js';
 import {erhalte,gibAb,tasche,tempo} from './inventar.js';
@@ -319,6 +319,14 @@ window.jettenburg={
       }
     }
     return {tief,proben}},
+  // Je Frau und Mädchen: wie weit der Saum in der Mitte vorn nach vorn und hinten nach hinten rückt, wenn sie ausschreitet (Meter, gegen den Stand), ob Rock und Schürze sich in der Farbe unterscheiden.
+  roecke:()=>[...villagers,...passanten().map(o=>belebteFigur(o.name))].filter(o=>o.gewand==='frau').map(o=>{
+    const netz=o.puppe.rock||o.puppe.mesh,rock=FACH.indexOf('rock'),lage=geht=>{belebt(o,1,.016,1,geht,.25);o.root.updateMatrixWorld(true);netz.skeleton.update();
+      const {position:p,stoff}=netz.geometry.attributes,z={vorn:[],hinten:[]};
+      for(let i=0;i<p.count;i++)if(stoff.getX(i)===rock&&p.getY(i)<.2&&Math.abs(p.getX(i))<.04)z[p.getZ(i)>0?'vorn':'hinten'].push(netz.getVertexPosition(i,V()).z);
+      return Object.values(z).map(l=>l.reduce((s,w)=>s+w,0)/l.length)},steht=lage(0),geht=lage(1);
+    const {farben,teile}=trachtFuer(o,o.puppe.id,false,o.puppe.extra);
+    return {name:o.name,vorn:geht[0]-steht[0],hinten:steht[1]-geht[1],einfarbig:teile.includes('schuerze')&&[farben.rock,farben.schuerze].every(f=>new T.Color(f).getHSL({}).l>.25)}}),
   // Nachlauf des Rocksaums von Person i: Gewichte der beiden Formziele, Offenheit der Naht, Richtung, Ort und Abstand. Ohne eigenen Rock null.
   saum:i=>{
     const o=villagers[i],rock=o?.puppe.rock;if(!rock)return null;

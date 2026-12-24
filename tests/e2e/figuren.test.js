@@ -93,3 +93,13 @@ test('wer einen Korb trägt, grüßt mit dem Kopf und lässt die Hände am Korb'
   assert.ok(Math.abs(korb.gruss - korb.ruhig) < .05, 'mit Korb: ' + JSON.stringify(korb));
   assert.ok(frei.gruss - frei.ruhig > .3, 'mit freier Hand: ' + JSON.stringify(frei));
 });
+
+test('beim Gehen schwingt jeder Rock als Glocke um beide Beine', async () => {
+  const roecke = await spiel.page.evaluate(() => jettenburg.roecke());
+  assert.ok(roecke.length >= 15, 'geprüfte Röcke: ' + roecke.length);
+  for (const { name, vorn, hinten, einfarbig } of roecke) {
+    // Hinge der Stoff halb an jedem Bein, bliebe die Mitte zwischen dem vorderen und dem hinteren Bein stehen.
+    assert.ok(vorn > .12 && hinten > .12, name + ': vorn ' + (vorn * 100).toFixed(0) + ' cm, hinten ' + (hinten * 100).toFixed(0) + ' cm');
+    assert.ok(!einfarbig, name + ': heller Rock unter heller Schürze');
+  }
+});

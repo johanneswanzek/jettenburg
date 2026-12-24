@@ -32,9 +32,10 @@ function trachtFuer(o,id,man,extra){
  const waehle=(liste,k)=>liste[k%liste.length],a=id>>1;
  // Hosen bleiben gedeckt, bunte Beine trugen die Landsknechte.
  const hose=[GRAU,NUSS,ERLE,SCHAF,0x4a4f55],grob=[NUSS,GRAU,GRUEN,ROST,SCHAF,WAID,KRAPP,ERLE],hell=[LEINEN,WEISS,SCHAF];
- const haende=0xffffff;
+ const haende=0xffffff,rock=waehle(grob,a*5+2);
+ // Heller Rock unter heller Schürze wäre ein einziger Fetzen, deshalb bleibt der Rock immer dunkler.
  if(!man)return {teile:[a%3?'hemd':'aermel',...FRAU.map(t=>t==='schuerze'&&!o.child&&a%4===3?'guertel':t),...o.tuch?['kopftuch']:[],'haende'],
-  farben:{kopftuch:waehle(hell,a+2),hemd:waehle(hell,a),aermel:waehle(grob,a*3+1),mieder:waehle(grob,a*3+1),rock:waehle(grob,a*5+2),schuerze:waehle(hell,a+1),brusttuch:waehle(hell,a),beine:SCHAF,haende}};
+  farben:{kopftuch:waehle(hell,a+2),hemd:waehle(hell,a),aermel:waehle(grob,a*3+1),mieder:waehle(grob,a*3+1),rock:rock===SCHAF?ERLE:rock,schuerze:waehle(hell,a+1),brusttuch:waehle(hell,a),beine:SCHAF,haende}};
  if(o.child)return {teile:['kittel','guertel','beine','schuhe','haende'],farben:{kittel:waehle(grob,a+4),beine:waehle(hose,a),haende}};
  if(id===13||id===29)return {teile:['wams','knoepfe','schaube','beine','schuhe','haende'],farben:{wams:ERLE,schaube:id===13?KRAPP:0x2f3b4c,beine:ERLE,haende}};
  const wams=a%3===1,gugel=a%4!==2;
@@ -142,7 +143,9 @@ function trachtnetz(art,teile,stufe,faust=false){
   if(teile[i]==='schaube')kuerzeAermel(pos,von,k.j,GEWAND[art]);
   nor.set(k.n,von*3);if(teile[i]==='haende')lockereHaende(pos,nor,von,von+n,GEWAND[art],faust);gelenk.set(teile[i]==='kopftuch'?k.j.map(j=>j===KOPF?HAUPT:j):k.j,von*4);last.set(k.w,von*4);
   if(HAENGT.includes(teile[i]))anBahnen(gelenk,last,pos,von,von+n,GEWAND[art].taille);
-  for(let q=0;q<n;q++){stoff[(von+q)*2]=fach;stoff[(von+q)*2+1]=k.ao[q]}
+  // Durch Leinen scheint Licht, und auch in den Falten des Rocks ist es nie ganz schwarz. Sonst sehen tiefe Falten aus wie Risse.
+  const licht=teile[i]==='schuerze'?120:teile[i]==='rock'?70:0;
+  for(let q=0;q<n;q++){stoff[(von+q)*2]=fach;stoff[(von+q)*2+1]=licht+k.ao[q]*(1-licht/255)}
   // Unter Kittel, Schoß und Rock bleibt die Hose weg, sonst sticht sie im Gang durch. Unter der Schaube nur in der Ferne, von nahem sieht man sie durch den Spalt.
   const bis=teile[i]==='beine'?teile.includes('kittel')?.62:teile.includes('schaube')&&stufe===FERN?.36:teile.includes('wams')?.93:teile.includes('mieder')?.24:9:9;
   // Der weite Ärmel der Schaube liegt über dem Wams, dessen Oberarm sieht niemand.

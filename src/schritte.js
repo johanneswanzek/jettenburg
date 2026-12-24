@@ -235,9 +235,9 @@ function beuge(oben,unten,ende,ziel,zur,staerke,puppet){
 // Beugt beide Beine so, dass die Füße flach auf ihrem Platz stehen, `hoch` Meter über dem Boden.
 let haltungHoch=0;
 // Wie jemand gewöhnlich steht: je Fuß nach außen, nach vorn, Drehung nach außen. Links zuerst.
-const STAENDE=[[[0,.045,.12],[.01,-.05,.42]],[[.02,-.04,.38],[-.01,.06,.05]],[[-.02,.015,.2],[-.02,-.01,.25]],[[.035,.02,.3],[.03,-.02,.32]],[[.01,-.075,.5],[-.01,.05,.02]]];
+const STANDARTEN=[[[0,.045,.12],[.01,-.05,.42]],[[.02,-.04,.38],[-.01,.06,.05]],[[-.02,.015,.2],[-.02,-.01,.25]],[[.035,.02,.3],[.03,-.02,.32]],[[.01,-.075,.5],[-.01,.05,.02]]];
 function stelleFuesse({by,puppet,data,joints,id,schritt,fussziel},staerke,hoch){
- const stand=STAENDE[id%STAENDE.length];
+ const stand=STANDARTEN[id%STANDARTEN.length];
  // Ganz durchgestreckt reichten die Beine nicht bis zum Boden, sobald die Hüfte zur Seite rückt.
  joints[0].position.y-=.021*staerke;
  for(const [seite,i] of [['Left',3],['Right',7]]){
