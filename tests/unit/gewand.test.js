@@ -7,14 +7,14 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const GEWAND = vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../../data/gewand.js'), 'utf8') + ';GEWAND');
-const ARTEN = { p: Int16Array, n: Int8Array, j: Uint8Array, w: Uint8Array, ao: Uint8Array, f: Uint16Array };
+const ARTEN = { p: Int16Array, n: Int8Array, j: Uint8Array, w: Uint8Array, ao: Uint8Array, rand: Uint8Array, f: Uint16Array };
 const lies = (b, Art) => new Art(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
 const grob = (art, teil) => Object.fromEntries(Object.entries(ARTEN).map(([k, Art], i) => [k, lies(Buffer.from(GEWAND[art].teile[teil][i], 'base64'), Art)]));
 // Aufbau der Dateien: siehe holeFeineNetze() in src/gewand.js.
 function feine(art, fassung) {
   const roh = fs.readFileSync(path.join(__dirname, '../../assets/modelle/gewand_' + art + '_' + fassung + '.bin')), teile = Object.keys(GEWAND[art].teile), aus = {};
-  let ab = teile.length * 24;
-  teile.forEach((teil, t) => { aus[teil] = Object.fromEntries(Object.entries(ARTEN).map(([k, Art], i) => { const laenge = roh.readUInt32LE((t * 6 + i) * 4), liste = lies(roh.subarray(ab, ab + laenge), Art); ab += laenge + 3 & ~3; return [k, liste]; })); });
+  let ab = teile.length * 28;
+  teile.forEach((teil, t) => { aus[teil] = Object.fromEntries(Object.entries(ARTEN).map(([k, Art], i) => { const laenge = roh.readUInt32LE((t * 7 + i) * 4), liste = lies(roh.subarray(ab, ab + laenge), Art); ab += laenge + 3 & ~3; return [k, liste]; })); });
   assert.equal(ab, roh.length, art + ' ' + fassung + ': Länge der Datei');
   return aus;
 }
@@ -26,7 +26,7 @@ test('jedes Teil hat drei Stufen mit vollständigen Netzen', () => {
     assert.ok(fern.f.length < nah.f.length / 2, teil + ': fern ist leichter');
     for (const k of [nah, fern, handy]) {
       const zahl = k.ao.length;
-      assert.deepEqual([k.p.length, k.n.length, k.j.length, k.w.length], [zahl * 3, zahl * 3, zahl * 4, zahl * 4], teil);
+      assert.deepEqual([k.p.length, k.n.length, k.j.length, k.w.length, k.rand.length], [zahl * 3, zahl * 3, zahl * 4, zahl * 4, zahl], teil);
       assert.ok(k.f.every(i => i < zahl) && k.j.every(i => i < names.length), teil + ': Verweise');
       for (let i = 0; i < zahl; i++) assert.equal(k.w[i * 4] + k.w[i * 4 + 1] + k.w[i * 4 + 2] + k.w[i * 4 + 3], 255, teil + ': Gewichte');
     }

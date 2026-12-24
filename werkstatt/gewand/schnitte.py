@@ -5,6 +5,7 @@ import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 from leib import NAMEN
 from form import augen  # noqa: E402  (den Pfad legt leib)
@@ -32,7 +33,7 @@ def gewichte(o):
     return g
 
 
-def glatter_rand(o, runden=90):
+def glatter_rand(o, runden=90, wahl=None):
     """Glättet nur die offenen Kanten: Der Zuschnitt folgt sonst den Treppen der Vierecke."""
     zahl, nachbar = {}, {}
     for f in o.data.polygons:
@@ -42,8 +43,8 @@ def glatter_rand(o, runden=90):
         if n == 1:
             nachbar.setdefault(a, []).append(b)
             nachbar.setdefault(b, []).append(a)
-    rand = [v for v, n in nachbar.items() if len(n) == 2]
     p = punkte(o)
+    rand = [v for v, n in nachbar.items() if len(n) == 2 and (wahl is None or wahl(p[v]))]
     links, rechts = (np.array([nachbar[v][s] for v in rand], dtype=int) for s in (0, 1))
     for _ in range(runden):
         p[rand] = p[rand] * .4 + .3 * (p[links] + p[rechts])
@@ -51,8 +52,33 @@ def glatter_rand(o, runden=90):
     return o
 
 
-def saum(o, dicke=.0035):
+KANTENWEITE = .05
+
+
+def merke_kante(o, wahl=None):
+    """Abstand zum offenen Rand als Punktgruppe `kante`: 1 am Rand, 0 ab KANTENWEITE. Daraus malt das Spiel Besatz, Nähte und Abrieb."""
+    zahl = {}
+    for f in o.data.polygons:
+        for k in f.edge_keys:
+            zahl[k] = zahl.get(k, 0) + 1
+    p = punkte(o)
+    # Zwischen den Randpunkten mitmessen, sonst wellt sich der Abstand.
+    rand = [p[a] + (p[b] - p[a]) * t for (a, b), n in zahl.items() if n == 1 for t in (0, .5)]
+    if wahl:
+        rand = [q for q in rand if wahl(q)]
+    baum = KDTree(len(rand))
+    for i, q in enumerate(rand):
+        baum.insert(Vector(q), i)
+    baum.balance()
+    g = o.vertex_groups.new(name="kante")
+    for i, q in enumerate(p):
+        g.add([i], max(0., 1 - baum.find(Vector(q))[2] / KANTENWEITE), "REPLACE")
+    return o
+
+
+def saum(o, dicke=.0035, rand=None):
     """Umgeschlagene Kante: ein schmaler Steg nach innen an jedem offenen Rand."""
+    merke_kante(o, rand)
     s = o.modifiers.new("saum", "SOLIDIFY")
     s.thickness, s.offset, s.use_rim, s.use_rim_only = dicke, -1, True, True
     return wende_an(o)
@@ -68,6 +94,42 @@ def ruhig(o, runden=2):
 def aufgeblasen(o, abstand):
     setze(o, punkte(o) + normalen(o) * np.broadcast_to(abstand, (len(o.data.vertices),))[:, None])
     return o
+
+
+def lege_unter(o, oben, tief=.004, kraft=None):
+    """Drückt `o` unter das Netz `oben`, wo es darunterliegt. `kraft(p)` von 0 bis 1 begrenzt den Bereich."""
+    p = punkte(o)
+    baum = BVHTree.FromPolygons([Vector(q) for q in punkte(oben)], [tuple(f.vertices) for f in oben.data.polygons])
+    for i in range(len(p)):
+        k = 1. if kraft is None else kraft(p[i])
+        if k <= 0:
+            continue
+        ort, normale, f, d = baum.find_nearest(Vector(p[i]), .05)
+        if ort is None:
+            continue
+        weg = p[i] - np.array(ort)
+        hoch = weg @ np.array(normale)
+        # Neben dem Rand von `oben` liegt der nächste Punkt schräg, dort bleibt der Stoff frei.
+        if hoch > -tief and np.linalg.norm(weg - hoch * np.array(normale)) < .003:
+            p[i] -= np.array(normale) * (hoch + tief) * k
+    setze(o, p)
+    return o
+
+
+def rohr(linie, dicke, seiten=6, zu=True):
+    """Schnur entlang einer Linie aus Punkten."""
+    q = np.asarray(linie, dtype=float)
+    r = np.gradient(q, axis=0)
+    r /= np.maximum(np.linalg.norm(r, axis=1, keepdims=True), 1e-9)
+    a = np.cross(r, [0, 0, 1.])
+    a /= np.maximum(np.linalg.norm(a, axis=1, keepdims=True), 1e-9)
+    b = np.cross(r, a)
+    w = np.linspace(0, 2 * np.pi, seiten, endpoint=False)
+    p = [q[i] + dicke * (np.cos(v) * a[i] + np.sin(v) * b[i]) for i in range(len(q)) for v in w]
+    f = [[i * seiten + j, i * seiten + (j + 1) % seiten, (i + 1) * seiten + (j + 1) % seiten, (i + 1) * seiten + j] for i in range(len(q) - 1) for j in range(seiten)]
+    if zu:
+        f += [list(range(seiten))[::-1], [(len(q) - 1) * seiten + j for j in range(seiten)]]
+    return p, f
 
 
 class Bund:
@@ -164,7 +226,9 @@ class Schneider:
                 a = self.leib.gelenke[NAMEN.index(seite + "Arm")]
                 ebenen.append((a - np.array([s * armloch, 0, 0]), np.array([s * .99, -.12, 0]), lambda p, w, s=s, y=a[1] - .105: p[0] * s > .08 and p[1] > y))
             if vorn:
-                ebenen.append((np.array([s * vorn, 0, 0.]), np.array([-s, 0, 0.]), lambda p, w, s=s: p[2] > .05 and p[0] * s > 0 and w < .3))
+                # Als Paar (unten, oben) öffnet sich die Kante nach oben.
+                eng, weit = vorn if isinstance(vorn, tuple) else (vorn, vorn)
+                ebenen.append((np.array([s * eng, self.taille, 0.]), np.array([-s, (weit - eng) / .3, 0.]), lambda p, w, s=s: p[2] > .05 and p[0] * s > 0 and w < .3))
         for ort, normale, wahl in ebenen:
             w = gewichte(o)[:, ARM + HAND].sum(1)
             m = bmesh.new()
@@ -192,26 +256,101 @@ class Schneider:
     # Teile
     def hemd(self):
         o = self._aermel(self._oberteil("hemd", self.hals, self.taille - .06), .026, .006)
-        simuliere([o], 45, shrink_min=-.10, bending_stiffness=.35)
+        simuliere([o], 45, shrink_min=-.08, bending_stiffness=.5, use_self_collision=True, self_distance_min=.004)
+        ruhig(o)
         self.teile["hemd"] = verbinde([saum(o), self._buendchen()])
 
     def aermel(self):
         """Enge Wollärmel, am Ellenbogen gestaucht."""
         o = self._oberteil("aermel", self.hals - .02, self.taille - .05)
         o = self._aermel(o, .009, .013)
-        simuliere([o], 40, shrink_min=-.09, bending_stiffness=1.)
+        simuliere([o], 40, shrink_min=-.07, bending_stiffness=1.2, use_self_collision=True, self_distance_min=.004)
+        ruhig(o)
         self.teile["aermel"] = verbinde([saum(o), self._buendchen(.012, .016)])
 
     def mieder(self):
-        o = aufgeblasen(self._gerade(self._oberteil("mieder", 1.335, self.taille - .05, .62), 1.295, self.taille - .02, armloch=.022), .017)
+        """Geschnürtes Mieder: gerader Ausschnitt mit Trägern, vorn eine Handbreit offen über dem Hemd."""
+        o = self._gerade(self._oberteil("mieder", 1.335, self.taille - .05, .62), 1.295, self.taille - .02, armloch=.022, vorn=(.011, .025))
+        aufgeblasen(o, .017)
         # Das Mieder schnürt: Zwischen den Brüsten spannt der Stoff.
         p = punkte(o)
         s = np.exp(-(p[:, 0] / .05) ** 2) * stufe(1.05, 1.12, p[:, 1]) * stufe(1.27, 1.2, p[:, 1]) * (p[:, 2] > .05)
         p[:, 2] += .016 * s
         # Am Armloch liegt darunter der bauschige Ärmel, dort steht der Rand etwas ab.
         p += normalen(o) * (.006 * stufe(.09, .14, abs(p[:, 0])))[:, None]
+        # Zwischen den Ösen zieht die Schnur den Rand in flache Bögen.
+        vorn = (p[:, 2] > .05) * np.exp(-((abs(p[:, 0]) - .018) / .03) ** 2)
+        p[:, 2] -= .0022 * vorn * np.cos((p[:, 1] - self.taille - .028) / self.OESE * 2 * np.pi)
         setze(o, p)
-        self.teile["mieder"] = saum(o, .005)
+        self.teile["mieder"] = saum(glatter_rand(glatter_rand(o, 60, lambda q: abs(q[0]) > .1 and q[1] < 1.285), 4), .005, lambda q: q[1] > self.taille - .005 and (abs(q[0]) < .03 or q[1] > 1.285))
+        for unten in ("hemd", "aermel"):
+            if unten in self.teile:
+                lege_unter(self.teile[unten], o, kraft=lambda q: float(stufe(.165, .125, abs(q[0]))))
+        self._schnuerung(o)
+
+    OESE = .031
+
+    def _schnuerung(self, o):
+        """Kreuzweise geführte Schnur mit Ösen, unten zur Schleife gebunden."""
+        baum = BVHTree.FromPolygons([Vector(q) for q in punkte(o)], [tuple(f.vertices) for f in o.data.polygons])
+
+        def auf(x, y, hoch=.003):
+            treffer = baum.ray_cast(Vector((x, y, .4)), Vector((0, 0, -1)))
+            return np.array([x, y, treffer[0].z + hoch]) if treffer[0] is not None and treffer[0].z > 0 else None
+
+        reihen = int((1.272 - self.taille - .028) / self.OESE)
+        halb = lambda y: .011 + .014 * (y - self.taille) / .3
+        loch = [[auf(s * (halb(y) + .009), y) for s in (-1, 1)] for y in self.taille + .028 + np.arange(reihen + 1) * self.OESE]
+        teile = []
+        for i, paar in enumerate(loch):
+            for q in paar:
+                w = np.linspace(0, 2 * np.pi, 9)
+                teile.append(rohr(np.column_stack((q[0] + .0040 * np.cos(w), q[1] + .0040 * np.sin(w), np.full(9, q[2] - .0012))), .0013, 5, False))
+            if i < reihen:
+                for k, (a, b) in enumerate(((paar[0], loch[i + 1][1]), (paar[1], loch[i + 1][0]))):
+                    t = np.linspace(0, 1, 7)[:, None]
+                    linie = a + (b - a) * t
+                    linie[:, 2] += (.0016 + .0022 * k) * np.sin(np.pi * t[:, 0]) + .001
+                    teile.append(rohr(linie, .0017))
+        a, b = loch[0]
+        t = np.linspace(0, 1, 7)[:, None]
+        teile.append(rohr(a + (b - a) * t + [0, 0, .002], .0017))
+        # Schleife mit zwei Bögen und zwei hängenden Enden.
+        m = (a + b) / 2 + [0, -.002, .005]
+        for s in (-1, 1):
+            w = np.linspace(0, 2 * np.pi, 13)
+            teile.append(rohr(m + np.column_stack((s * .015 * (1 - np.cos(w)), -.007 * np.sin(w) - .006 * (1 - np.cos(w)), .003 * np.sin(w / 2))), .0015))
+            t = np.linspace(0, 1, 9)
+            ende = m + np.column_stack((s * (.012 * t + .004 * np.sin(t * 5)), -.058 * t - .006 * (s > 0) * t, .010 * np.sin(t * 2.2)))
+            teile.append(rohr(ende, .0015))
+        teile.append(rohr(m + np.column_stack((np.linspace(-.004, .004, 4), np.zeros(4), np.full(4, .001))), .0034))
+        self.teile["schnur"] = vereint("schnur", teile)
+
+    def kragen(self):
+        """Stehender Hemdkragen, in feine Falten gelegt, vorn einen Spalt offen."""
+        koerper = aus_leib("halsform", self.leib, ["body"], lambda p, g: p[:, 1].mean() > self.hals - .15)
+        baum = BVHTree.FromPolygons([Vector(q) for q in punkte(koerper)], [tuple(f.vertices) for f in koerper.data.polygons])
+        bpy.data.objects.remove(koerper)
+        a, b = (self.leib.gelenke[NAMEN.index(n)] for n in ("neck", "Head"))
+        achse = (b - a) / np.linalg.norm(b - a)
+        n, m, spalt = 132, 9, .16
+        p, f = [], []
+        for i in range(n):
+            w = spalt + (2 * np.pi - 2 * spalt) * i / (n - 1)
+            falte = np.sin(w * 33 + .8 * np.sin(5 * w))
+            for j in range(m):
+                t = j / (m - 1)
+                mitte = a + achse * (-.034 + .066 * t) + [0, -.016 * np.cos(w) * (1 - t), 0]
+                aussen = np.array([np.sin(w), 0, np.cos(w)])
+                aussen -= achse * (aussen @ achse)
+                aussen /= np.linalg.norm(aussen)
+                treffer = baum.ray_cast(Vector(mitte), Vector(aussen), .2)
+                r = treffer[3] if treffer[3] is not None else .06
+                bauch = .006 + .012 * stufe(.45, 0, t) + .008 * stufe(.70, 1, t)
+                p.append(mitte + aussen * (r + bauch + .0021 * falte * (.35 + .65 * abs(2 * t - .9))))
+        for i in range(n - 1):
+            f += [[i * m + j, (i + 1) * m + j, (i + 1) * m + j + 1, i * m + j + 1] for j in range(m - 1)]
+        self.teile["kragen"] = saum(netz("kragen", p, f), .002)
 
     def rock(self):
         b = Bund(self.leib, self.taille, .013)
@@ -246,15 +385,91 @@ class Schneider:
         self.teile["schuerze"] = verbinde([saum(o), band("bund", Bund(self.leib, self.taille - .002, .022), .03, .003)])
 
     def guertel(self):
-        y = self.taille - (0 if self.frau else .005)
-        self.teile["guertel"] = band("guertel", Bund(self.leib, y, .021 if self.frau else .040), .038, .0035, -.006)
+        """Riemen mit Schnalle, das Ende hängt vorn herunter."""
+        y, plus = self.taille - (0 if self.frau else .005), .021 if self.frau else .040
+        b = Bund(self.leib, y, plus)
+        riemen = band("guertel", b, .034, .0035, -.006)
+        # Das Riemenende steckt durch die Schnalle und fällt über den Schoß.
+        w0, n, p, f = .10, 15, [], []
+        for i in range(n):
+            t = i / (n - 1)
+            q = b(w0 - .30 * min(1, t * 2.2), .0065 + .004 * np.sin(np.pi * min(1, t * 2.2)) + (.030 if not self.frau else .02) * stufe(.45, 1, t))
+            q[1] += -.006 - .115 * stufe(.38, 1, t) * t
+            quer = np.array([np.sin(1.2 * stufe(.3, .6, t)), np.cos(1.2 * stufe(.3, .6, t)), 0]) * (.0135 if i < n - 1 else .004)
+            p += [q - quer, q + quer]
+        f = [[2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2] for i in range(n - 1)]
+        ende = netz("ende", p, f)
+        d = ende.modifiers.new("dick", "SOLIDIFY")
+        d.thickness = .0028
+        self.teile["guertel"] = verbinde([riemen, wende_an(ende)])
+        m, teile = b(w0, .007) + [0, -.006, 0], []
+        aussen = np.array([np.sin(w0), 0, np.cos(w0)])
+        x = np.array([np.cos(w0), 0, -np.sin(w0)])
+        w = np.linspace(0, 2 * np.pi, 21)
+        rund = lambda v: np.sign(v) * abs(v) ** .55
+        teile.append(rohr([m + x * .019 * rund(np.cos(v)) + np.array([0, .023 * rund(np.sin(v)), 0]) + aussen * .001 for v in w], .0026, 6, False))
+        teile.append(rohr([m + x * v + aussen * h for v, h in ((-.019, .003), (-.006, .005), (.010, .005), (.021, .002))], .0017, 6))
+        self.teile["schnalle"] = vereint("schnalle", teile)
+
+    def beutel(self):
+        """Gürteltasche aus Leder an der rechten Hüfte, mit Klappe und Knopf."""
+        w0, b = -.92, Bund(self.leib, self.taille - .005, .044)
+        baum = [BVHTree.FromPolygons([Vector(q) for q in punkte(o)], [tuple(f.vertices) for f in o.data.polygons]) for o in (self.teile["wams"], self.teile["kittel"])]
+        aussen, x = np.array([np.sin(w0), 0, np.cos(w0)]), np.array([np.cos(w0), 0, -np.sin(w0)])
+        achse = np.array([0, 0, b.z])
+
+        def wand(u, y):
+            ort = achse + x * u + aussen * .6 + [0, y, 0]
+            z = [t[0] for t in (k.ray_cast(Vector(ort), Vector(-aussen), .6) for k in baum) if t[0] is not None]
+            return max([(np.array(q) - achse) @ aussen for q in z], default=.2)
+
+        breit, hoch, tief, oben = .058, .122, .036, self.taille - .030
+        def schale(von, bis, plus, n=17, m=13):
+            p, f = [], []
+            for i in range(m):
+                t = von + (bis - von) * i / (m - 1)
+                halb = breit * (.80 + .20 * np.sin(np.pi * min(1, .15 + t))) * (1 - max(0, t - .8) ** 2 * 6) + plus
+                y = oben - hoch * t
+                for k in range(n):
+                    v = np.pi * k / (n - 1)
+                    c, s_ = -np.cos(v), np.sin(v)
+                    u = halb * np.sign(c) * abs(c) ** .7
+                    bauch = tief * (.35 + .65 * np.sin(np.pi * min(1, .1 + t * .75))) * (1 - max(0, t - .82) ** 2 * 22) + plus
+                    p.append(achse + x * u + aussen * (wand(u * .5, y) + .002 + bauch * s_ ** .7) + [0, y, 0])
+            f = [[i * n + k, (i + 1) * n + k, (i + 1) * n + k + 1, i * n + k + 1] for i in range(m - 1) for k in range(n - 1)]
+            return p, f
+
+        sack = saum(netz("sack", *schale(0, 1, 0)), .003)
+        p, f = schale(-.03, .62, .0035, 17, 11)
+        p = np.array(p)
+        # Die Klappe endet als Bogen.
+        for i in range(11):
+            for k in range(17):
+                p[i * 17 + k][1] += .030 * (i / 10) ** 2 * abs(1 - 2 * k / 16) ** 2
+        klappe = saum(netz("klappe", p, f), .003)
+        laschen = []
+        for s in (-1, 1):
+            u = s * .032
+            r = wand(u, oben) + .012
+            t = [achse + x * u + aussen * (r + d) + [0, oben + h, 0] for d, h in ((.012, -.006), (.012, .018), (.006, .050), (-.012, .054))]
+            q = [e + x * k for e in t for k in (-.007, .007)]
+            laschen.append((q, [[2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2] for i in range(3)]))
+        self.teile["beutel"] = verbinde([sack, klappe, saum(vereint("laschen", laschen), .002)])
+        # Der Knopf gehört zur Schnalle, beide sind aus Messing.
+        y = oben - hoch * .53
+        m = achse + aussen * (wand(0, y) + .002 + tief + .006) + [0, y, 0]
+        ringe = [(1, -.003), (.9, .002), (.45, .005)]
+        q = [m + (.0085 * c) * (np.cos(v) * x + np.sin(v) * np.array([0, 1, 0])) + aussen * h for c, h in ringe for v in np.linspace(0, 2 * np.pi, 12, endpoint=False)]
+        f = [[i * 12 + j, i * 12 + (j + 1) % 12, (i + 1) * 12 + (j + 1) % 12, (i + 1) * 12 + j] for i in range(2) for j in range(12)] + [[24 + j for j in range(12)]]
+        self.teile["knopf"] = netz("knopf", q, f)
 
     def beine(self):
         """Gestrickte oder genähte Hosen, an Knie und Knöchel in Falten."""
         oben = .42 if self.frau else self.taille + .02
         o = feiner(aus_leib("beine", self.leib, TIGHTS, lambda p, g: p[:, 1].mean() < oben and p[:, 1].min() > .055 and g[:, ARM + HAND].sum() < .1), 2)
         p = punkte(o)
-        weit = .006 if self.frau else .006 + .003 * stufe(.45, .6, p[:, 1])
+        # Unter dem Schoß des Wamses liegt die Hose eng an, sonst sticht der Schenkel im Gang durch.
+        weit = .006 if self.frau else .006 + .003 * stufe(.45, .6, p[:, 1]) - .008 * stufe(.80, .86, p[:, 1])
         aufgeblasen(o, weit)
         y = p[:, 1]
         feste(o, np.clip((y > oben - .05) * 1. + (y < .10) + (.5 * np.exp(-((y - .52) / .03) ** 2)), 0, 1))
@@ -287,13 +502,18 @@ class Schneider:
         p = punkte(o)
         p[:, 1] = np.where(p[:, 1] < .012, 0, p[:, 1])
         setze(o, p)
+        # Die Sohle steht als Rand vor.
+        n = normalen(o)
+        p += n * [1, 0, 1] * (.0035 * stufe(.016, .008, p[:, 1]))[:, None]
+        setze(o, p)
         self.teile["schuhe"] = saum(glatter_rand(o), .006)
 
     def wams(self):
         """Gestepptes Wams mit kurzem Schoß, vorn geknöpft."""
         o = self._oberteil("wams", self.hals - .02, self.taille - .02)
         o = self._aermel(o, .010, .017)
-        simuliere([o], 40, shrink_min=-.07, bending_stiffness=2.2)
+        simuliere([o], 40, shrink_min=-.06, bending_stiffness=2.2, use_self_collision=True, self_distance_min=.004)
+        ruhig(o)
         r = rock("schoss", Bund(self.leib, self.taille - .005, .022), self.taille - .19, .075, 200, 16, 16, .007, self.rng, .05)
         feste(r, (np.arange(len(r.data.vertices)) % 16 < 1) * 1.)
         simuliere([r], 35, bending_stiffness=3.)
@@ -320,7 +540,8 @@ class Schneider:
         aufgeblasen(o, .03 * bausch * (1 + .5 * np.sin(np.arctan2(p[:, 0], p[:, 2] - .05) * 22)))
         halt = (p[:, 1] > 1.36) * 1. * (g[:, ARM].sum(1) < .3) + (p[:, 1] < self.taille + .015) * (g[:, ARM].sum(1) < .3) + (self._handnah(p) < .07)
         feste(o, np.clip(halt, 0, 1))
-        simuliere([o], 50, shrink_min=-.08, bending_stiffness=.9)
+        simuliere([o], 50, shrink_min=-.07, bending_stiffness=1., use_self_collision=True, self_distance_min=.004)
+        ruhig(o)
         r = rock("schoss", Bund(self.leib, self.taille - .005, .030), unten, weite, 260, 30, 24, .013, self.rng)
         feste(r, (np.arange(len(r.data.vertices)) % 30 < 1) * 1.)
         simuliere([r], 50, bending_stiffness=1.3)
@@ -448,5 +669,5 @@ def verbinde(teile):
     return teile[0]
 
 
-FRAU = ("hemd", "aermel", "mieder", "rock", "schuerze", "guertel", "beine", "schuhe", "brusttuch", "kopftuch")
-MANN = ("hemd", "beine", "schuhe", "wams", "kittel", "schaube", "guertel", "gugel", "talar")
+FRAU = ("hemd", "aermel", "mieder", "kragen", "rock", "schuerze", "guertel", "beine", "schuhe", "brusttuch", "kopftuch")
+MANN = ("hemd", "beine", "schuhe", "wams", "kittel", "schaube", "guertel", "beutel", "kragen", "gugel", "talar")
