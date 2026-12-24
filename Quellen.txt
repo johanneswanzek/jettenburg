@@ -92,7 +92,7 @@ Vogelstimmen, Wind und fließendes Wasser, Thimras, Park Ambiences, CC0. Die Nat
 https://opengameart.org/content/park-ambiences
 Glocken, Handwerksgeräusche und musikalische Signale für den Auftrag wurden lokal synthetisiert.
 
-Orts- und Handlungsklänge (Dateien K_<Name><Nummer>.mp3), gerechnet mit werkstatt/klang/geraeusche.py ohne fremde Aufnahmen: Feuer, Grillen, Laub, Bienen, Fass, Saege, Holzhacken, Besen, Kuckuck, Eule, Specht, Frosch, Wankheim, Kuhglocke, Lammglocke, Eimer, Aufheben, Ablegen, Blatt, Karte, Antwort, Rute, Stein, Steinwasser, Schnalle, Kerze, Balken, Graben, Muenzen, Erde, Scharren, Anstoss, Auftrag, Abschluss, Nahe, Ja, Nein.
+Orts- und Handlungsklänge (Dateien K_<Name><Nummer>.mp3), gerechnet mit werkstatt/klang/geraeusche.py ohne fremde Aufnahmen: Feuer, Grillen, Laub, Bienen, Fass, Saege, Holzhacken, Besen, Kuckuck, Eule, Specht, Frosch, Wankheim, Kuhglocke, Lammglocke, Hund, Gans, Schwein, Eimer, Aufheben, Ablegen, Blatt, Karte, Antwort, Rute, Stein, Steinwasser, Schnalle, Kerze, Balken, Graben, Muenzen, Erde, Scharren, Anstoss, Auftrag, Abschluss, Nahe, Ja, Nein.
 Amboss: bearbeitete Aufnahme Anvil_Hit1 aus Versilian Studios Chamber Orchestra 2 Community Edition, CC0. https://github.com/sgossner/VSCO-2-CE
 Schaf und Lamm: „Sheep bleat“ von Eviatar Bach, CC0, und „Sheep baa“ von AntumDeluge nach einer Aufnahme von mikewest, CC0. Bearbeitet, das Lamm höher gestimmt.
 https://commons.wikimedia.org/wiki/File:Sheep_bleat.ogg

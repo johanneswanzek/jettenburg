@@ -3,9 +3,9 @@
 import {inDerWelt} from './kollision.js';
 // Jeder Weg bekommt alle 4 m eine Reihe aus drei Knoten: links, Mitte, rechts. So führt der Weg an einem Brunnen oder Wagen vorbei.
 const SCHRITT=4,SPUR=.27;
-const lage=(x,z)=>Math.round(x*50)+','+Math.round(z*50);
+const punktSchluessel=(x,z)=>Math.round(x*50)+','+Math.round(z*50);
 // `begehbar(x,z)` antwortet für einen Punkt. Alle .4 m wird gefragt, dünnere Hindernisse stehen nicht auf Wegen.
-function frei(a,b,begehbar){
+function streckeOffen(a,b,begehbar){
  const n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.4));
  for(let i=0;i<=n;i++)if(!begehbar(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n))return false;
  return true
@@ -13,14 +13,14 @@ function frei(a,b,begehbar){
 function baueWegenetz(wege,begehbar){
  const knoten=[],nach=new Map();
  function setze(x,z){
-  const k=lage(x,z);
+  const k=punktSchluessel(x,z);
   if(!nach.has(k)){const drin=inDerWelt(x,z)&&begehbar(x,z);nach.set(k,drin?knoten.length:-1);if(drin)knoten.push({x,z,nachbarn:[]})}
   return nach.get(k)
  }
  // `falsch`: Aufschlag, wenn der Schritt auf der linken Spur läuft. So gehen Leute rechts und laufen nicht ineinander.
  function verbinde(a,b,hin,zurueck){
   if(a<0||b<0||a===b)return;
-  const p=knoten[a],q=knoten[b];if(!frei(p,q,begehbar))return;
+  const p=knoten[a],q=knoten[b];if(!streckeOffen(p,q,begehbar))return;
   const d=Math.hypot(p.x-q.x,p.z-q.z);
   p.nachbarn.push([b,d*hin]);q.nachbarn.push([a,d*zurueck])
  }
@@ -56,7 +56,7 @@ function naechsterKnoten(netz,x,z,weit=16){
  const nah=[];
  netz.knoten.forEach((k,i)=>{const d=Math.hypot(k.x-x,k.z-z);if(d<weit&&netz.imNetz(i))nah.push([d,i])});
  nah.sort((a,b)=>a[0]-b[0]);
- for(const [,i] of nah)if(frei({x,z},netz.knoten[i],netz.begehbar))return i;
+ for(const [,i] of nah)if(streckeOffen({x,z},netz.knoten[i],netz.begehbar))return i;
  return -1
 }
 // Kürzester Weg als Liste von Punkten samt beiden Enden, null ohne Verbindung. Dijkstra mit Halde und Luftlinie als Schätzung.

@@ -33,6 +33,7 @@ import {GANG,beschleunige,federn,neueFeder,schrittlaenge,wippen,zieltempo} from 
 import {MUSIKSPUREN,dorfklang,klangAn,klangVorab,musikTakt,tracks} from './klang.js';
 import {KLAENGE,RUFE,untergrund} from './klangplan.js';
 import {zeigeMessung} from './messung.js';
+import {baueDorfregie,belebeRegie} from './dorfregie.js';
 const anfang={x:-36,z:-14,yaw:-.88,pitch:0},player={...anfang},keys={},vel=new T.Vector2(),pad=new T.Vector2();
 let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,glockeNeu=false,nextTalk=0,tipEnd=0,silent=false;
 // Solange der Spieler am Wirtstisch sitzt: weg von 0 (steht) bis 1 (sitzt), auf (steht gerade auf), gehoert (Bank hat geknarrt).
@@ -600,7 +601,7 @@ function loop(now){
   sceneTime+=dt;tickUniform.value=sceneTime;
   if(playing)t+=dt;if(sceneTime>1)adapt(raw)
   if(gegenueber()>=0&&gegenueber()<6)wartezeit[gegenueber()>>1]+=dt;
-  articulation(dt);for(let o of villagers)duty(o,started?t:sceneTime,dt);belebeDorf(sceneTime,dt);
+  articulation(dt);for(let o of villagers)duty(o,started?t:sceneTime,dt);belebeDorf(sceneTime,dt);belebeRegie(dt);
   for(let fn of animated)fn(sceneTime);
   if(playing){move(dt);blendet(dt);dialogue();shoot();bewegeHaende(dt);bewegeHandlung(dt);hud();pruefeVorgemerkt();miniKarte();volume();if(t>=merkenAb)sichern()}
   else if(!started){waermeHandlungenVor();cam.rotation.y+=sin(sceneTime*.43)*dt*.004}
@@ -609,7 +610,7 @@ function loop(now){
  if(loaded>=jobs.length&&$('start').disabled){himmelslicht();setzeKartenNaehe(naehe(scene,player.x,player.z));$('start').disabled=false;performance.mark('startknopf');starteNachladen();$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten';$('load').hidden=true}
  requestAnimationFrame(loop)
 }
-objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();haendlerstand();finishing();atmosphere();fundstellen();flush();sperreReihenOrte();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();baueHandlungen();
+objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();haendlerstand();finishing();atmosphere();fundstellen();flush();sperreReihenOrte();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();baueDorfregie();baueHandlungen();
 // Saved game. Read once after the world stands, written on stage changes, on pause and at calm intervals.
 // Without localStorage (private window, policy) `speicher` stays empty and the game runs as before.
 const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:GRENZEN,wahl:{stueck:[...$('stueck').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value),licht:[...$('licht').options].map(o=>o.value),bewegung:['an','aus'],vibration:['an','aus']}};

@@ -7,8 +7,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { baueHausTest } = require('../../src/kollision.js');
 const { baueWegenetz, naechsterKnoten, sucheWeg } = require('../../src/wegenetz.js');
-const { ARBEITEN, BEWOHNER, PLAETZE, stellePlaetze, vorhaben } = require('../../src/tagesplan.js');
-const { EREIGNISSE, UMFELD, versetze, waehleEreignis, wenigLos } = require('../../src/umfeld.js');
+const { ARBEITEN, BEWOHNER, ARBEITSPLAETZE, stellePlaetze, vorhaben } = require('../../src/tagesplan.js');
+const { EREIGNISSE, UMFELD, durchzug, versetze, waehleEreignis, wenigLos } = require('../../src/umfeld.js');
 
 const KAT = vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '../../data/kataster.js'), 'utf8') + '\n;KAT');
 const haus = baueHausTest(KAT.buildings, new Set()), frei = (x, z, r = .4) => !haus(x, z, r);
@@ -37,12 +37,12 @@ test('Ein versperrter Punkt weit ab vom Weg ergibt null statt eines Fehlers', ()
 });
 
 test('Jeder Platz findet eine freie, erreichbare Stelle in seiner Nähe', () => {
-  for (const p of PLAETZE) {
+  for (const p of ARBEITSPLAETZE) {
     const q = plaetze.get(p.id);
     assert.ok(q, p.id + ' hat keine Stelle');
     assert.ok(abstand(p, q) < 13 && frei(q.x, q.z, .7), p.id);
   }
-  assert.ok(Object.keys(ARBEITEN).length >= 12 && Object.keys(ARBEITEN).every(a => PLAETZE.some(p => p.art === a)), 'Zwölf Arbeiten, jede mit Platz');
+  assert.ok(Object.keys(ARBEITEN).length >= 12 && Object.keys(ARBEITEN).every(a => ARBEITSPLAETZE.some(p => p.art === a)), 'Zwölf Arbeiten, jede mit Platz');
 });
 
 test('40 Bewohner kennen für Tag und Abend nur vorhandene Plätze und erreichen sie von zu Hause', () => {
@@ -88,4 +88,19 @@ test('Acht Ereignisse wechseln sich ab, halten ihre Pause ein und ruhen nachts',
   assert.equal(new Set(folge.slice(0, 8)).size, 8, 'In der ersten Runde kommt jedes einmal');
   assert.equal(waehleEreignis({ t: 9e9, zeit: 'nacht', spieler, zuletzt, zufall: r }), null);
   assert.ok(!Array.from({ length: 40 }, () => waehleEreignis({ t: 9e9, zeit: 'abend', spieler: { x: 180, z: 150 }, zuletzt: {}, zufall: r }).id).includes('kirchgang'), 'Kirchgang nur nahe der Kirche');
+});
+
+test('Ein Durchzug beginnt und endet außer Sicht und kommt nah am Spieler vorbei', () => {
+  const r = zufall(11);
+  let zahl = 0;
+  for (const k of netz.knoten.filter((_, i) => i % 211 === 0)) {
+    const verdeckt = p => { const d = abstand(p, k); for (let s = 1; s < d; s += .5) if (haus(k.x + (p.x - k.x) * s / d, k.z + (p.z - k.z) * s / d, .02)) return true; return false; };
+    const z = durchzug({ spieler: k, knoten: netz.knoten, imNetz: netz.imNetz, verdeckt, zufall: r });
+    if (!z) continue;
+    zahl++;
+    for (const p of [z.start, z.ende]) assert.ok(abstand(p, k) >= UMFELD.weit || verdeckt(p));
+    assert.ok(abstand(z.mitte, k) < 15 && abstand(z.start, z.ende) >= 45);
+    assert.ok(sucheWeg(netz, z.start, z.mitte) && sucheWeg(netz, z.mitte, z.ende));
+  }
+  assert.ok(zahl > 8, zahl + ' Stellen');
 });

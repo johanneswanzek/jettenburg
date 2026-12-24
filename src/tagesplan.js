@@ -1,5 +1,5 @@
 'use strict';
-// Wer im Dorf wohnt, was er tut und wo, je Tageszeit, als reine Daten und Rechnung ohne DOM und three.js (auch im Unit-Test geladen). Wichtige Namen: ARBEITEN, PLAETZE, BEWOHNER, vorhaben, stellePlaetze.
+// Wer im Dorf wohnt, was er tut und wo, je Tageszeit, als reine Daten und Rechnung ohne DOM und three.js (auch im Unit-Test geladen). Wichtige Namen: ARBEITEN, ARBEITSPLAETZE, BEWOHNER, vorhaben, stellePlaetze.
 // haltung: Bewegung bei der Arbeit. ding: was die Hände halten oder was am Platz steht. klang: Eintrag aus KLAENGE im Takt der Arbeit. dauer: Sekunden am Platz, kürzeste und längste.
 // draussen: So weit weg vom Haus darf der Platz liegen, sonst sucht stellePlaetze nah am Haus. weg: Der Platz darf auf dem Weg liegen.
 const ARBEITEN={
@@ -18,7 +18,7 @@ const ARBEITEN={
 };
 const ZEITEN=['morgen','nachmittag','abend','nacht'];
 // Ungefähre Orte, verteilt über alle Straßen: [Kennung, Arbeit, x, z]. Den genauen, freien Platz sucht stellePlaetze beim Aufbau, damit neue Dinge im Dorf nichts verstellen.
-const PLAETZE=[
+const ARBEITSPLAETZE=[
  ['brunnen','wasser',-41,-24],['markt','handeln',-31,-17],['kirche','beten',-13,-14],['linde','spinnen',-18,14],
  ['hirsch-holz','holz',-78,-10],['hirsch-tuer','fegen',-90,8],['hirsch-beet','harken',-108,14],['hirsch-zaun','flicken',-128,-2],['hirsch-hof','fuettern',-142,10],['feldweg','laden',-138,60],
  ['kusterding-tuer','fegen',-68,-30],['kusterding-holz','holz',-82,-62],['baumgarten','harken',-52,-92],['baumgarten-hof','fuettern',-38,-76],
@@ -56,7 +56,7 @@ function vorhaben(bewohner,zeit,gang){
 // Geblickt wird zum nächsten Weg, damit man den Leuten bei der Arbeit nicht nur auf den Rücken sieht: `zumWeg(x,z)` liefert den Punkt dort.
 function stellePlaetze({frei,aufWeg,erreichbar,zumWeg}){
  const fertig=new Map(),belegt=[];
- for(const p of PLAETZE)for(let n=0;n<420;n++){
+ for(const p of ARBEITSPLAETZE)for(let n=0;n<420;n++){
   const a=n*2.4,r=Math.sqrt(n)*.62,x=p.x+r*Math.sin(a),z=p.z+r*Math.cos(a);
   if(!frei(x,z,.75)||!ARBEITEN[p.art].weg&&aufWeg(x,z)||belegt.some(q=>Math.hypot(q.x-x,q.z-z)<2.4)||!erreichbar(x,z))continue;
   const q=zumWeg(x,z),platz={...p,x,z,blick:Math.atan2(q.x-x,q.z-z)};
@@ -64,4 +64,4 @@ function stellePlaetze({frei,aufWeg,erreichbar,zumWeg}){
  }
  return fertig
 }
-export {ARBEITEN,BEWOHNER,PLAETZE,ZEITEN,stellePlaetze,vorhaben};
+export {ARBEITEN,BEWOHNER,ARBEITSPLAETZE,ZEITEN,stellePlaetze,vorhaben};

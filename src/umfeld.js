@@ -1,5 +1,5 @@
 'use strict';
-// Regie für das Umfeld des Spielers als reine Rechnung (auch im Unit-Test geladen): hält Straßen belebt, ohne dass jemand sichtbar auftaucht, und wählt kleine Ereignisse. Wichtige Namen: UMFELD, wenigLos, versetze, EREIGNISSE, waehleEreignis.
+// Regie für das Umfeld des Spielers als reine Rechnung (auch im Unit-Test geladen): hält Straßen belebt, ohne dass jemand sichtbar auftaucht, und wählt kleine Ereignisse. Wichtige Namen: UMFELD, wenigLos, versetze, durchzug, EREIGNISSE, waehleEreignis.
 // soll: So viele Leute sollen im Umkreis `nah` sein oder darauf zugehen. Darüber hinaus kommt niemand dazu, an der Kirche ist das Handy ohnehin ausgelastet.
 // fern: Nur wer weiter weg ist, darf versetzt werden. weit: Ab hier zeichnet das Spiel niemanden mehr, näher muss etwas die Sicht verdecken.
 const UMFELD={soll:4,nah:42,fern:95,weit:76,ab:34,bis:92};
@@ -26,6 +26,23 @@ function versetze({spieler,leute,knoten,imNetz,verdeckt,zufall}){
  }
  return start&&{wer,start,ziel:ringe[0][Math.floor(zufall()*ringe[0].length)]}
 }
+// Ein Weg, der am Spieler vorbeiführt: Anfang und Ende verdeckt oder außer Sichtweite, dazwischen ein Punkt in 5 bis 15 m Abstand. {start, mitte, ende} oder null.
+function durchzug({spieler,knoten,imNetz,verdeckt,zufall}){
+ const nah=[],aussen=[];
+ for(let i=0;i<knoten.length;i++){
+  if(!imNetz(i))continue;
+  const d=abstand(knoten[i],spieler);
+  if(d>5&&d<15)nah.push(knoten[i]);else if(d>UMFELD.ab&&d<UMFELD.bis)aussen.push(knoten[i])
+ }
+ if(!nah.length)return null;
+ const mitte=nah[Math.floor(zufall()*nah.length)],enden=[];
+ for(let n=0;n<40&&aussen.length&&enden.length<2;n++){
+  const p=aussen[Math.floor(zufall()*aussen.length)];
+  if(abstand(p,spieler)<UMFELD.weit&&!verdeckt(p)||enden.length&&abstand(p,enden[0])<45)continue;
+  enden.push(p)
+ }
+ return enden.length<2?null:{start:enden[0],mitte,ende:enden[1]}
+}
 // Kleine Ereignisse, die am Spieler vorbeiziehen. pause: Sekunden, bis es wieder vorkommen darf. zeiten: ohne Angabe immer außer nachts.
 // weg: Es zieht auf einem Weg vorbei. ort: Es geschieht nur im Umkreis von `radius` um diesen Punkt.
 const EREIGNISSE=[
@@ -39,10 +56,10 @@ const EREIGNISSE=[
  {id:'kirchgang',pause:600,ort:{x:-13,z:-14},radius:90,text:'Die Leute gehen zur Kirche.'}
 ];
 // `zuletzt` nennt je Kennung, wann das Ereignis zuletzt begann. Es gewinnt das, dessen Pause am längsten vorbei ist, bei Gleichstand der Zufall.
-function waehleEreignis({t,zeit,spieler,zuletzt,zufall}){
- const offen=EREIGNISSE.filter(e=>zeit!=='nacht'&&(!e.zeiten||e.zeiten.includes(zeit))&&(!e.ort||abstand(e.ort,spieler)<e.radius)&&t-(zuletzt[e.id]??-Infinity)>=e.pause);
+function waehleEreignis({t,zeit,spieler,zuletzt,zufall,moeglich=()=>true}){
+ const offen=EREIGNISSE.filter(e=>moeglich(e.id)&&zeit!=='nacht'&&(!e.zeiten||e.zeiten.includes(zeit))&&(!e.ort||abstand(e.ort,spieler)<e.radius)&&t-(zuletzt[e.id]??-Infinity)>=e.pause);
  let beste=null,wert=-1;
  for(const e of offen){const w=(zuletzt[e.id]===undefined?1e6:t-zuletzt[e.id]-e.pause)+zufall()*60;if(w>wert){beste=e;wert=w}}
  return beste
 }
-export {EREIGNISSE,UMFELD,versetze,waehleEreignis,wenigLos};
+export {EREIGNISSE,UMFELD,durchzug,versetze,waehleEreignis,wenigLos};
