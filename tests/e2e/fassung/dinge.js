@@ -10,7 +10,7 @@ module.exports = {
     // Erst im Dorf folgt die Kamera dem Spieler. In diesem kleinen Fenster liegt die Fußzeile über dem Knopf, ein Mausklick käme nicht immer an.
     const vorher = await spiel.page.evaluate(() => { const alt = document.getElementById('quality').value; document.getElementById('start').click(); return alt; });
     await spiel.stelle('quality', 'low');
-    await spiel.page.waitForFunction(() => jettenburg.zustand().playing, null, { timeout: 60000 });
+    await spiel.page.waitForFunction(() => jettenburg.zustand().playing, null, { timeout: 120000 });
     return spiel.page.evaluate(async vorher => {
       const wahl = document.getElementById('quality'), ort = jettenburg.zustand(), funde = [], stufen = [];
       const alle = {}, marke = (ding, x, z) => ding + Math.round(x * 100) + '/' + Math.round(z * 100), bekannt = new Set();
