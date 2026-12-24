@@ -90,7 +90,7 @@ function werkstueck(id,x,y,z,a=0,tint=0xffffff){obj(id,x,y,z,WERKSTUECKE[id].hoe
 // Mitte jeder vollen Baumkrone in Weltkoordinaten. Die Testschnittstelle liest sie (jettenburg.baeume).
 const kronen=[],KARTEN_JE_KRONE=270;
 function greenery(x,z,h){
- let save=region;setzeWelt.region('tree');let a=range(0,tau),tint=pick([0xcedb95,0xffd49a,0xc0ad62,0xacc697]);
+ let save=region;setzeWelt.region('tree');let a=range(0,tau),tint=pick([0xb2cc96,0xdac796,0xaeb27c,0xa0c096]);
  here(x,H(x,z)-.06,z,a,()=>{
   block(0,0,h*.043,h*.043);
   // Am Ochsen spielt der vierte Auftrag: Bäume dort bekommen Stamm und volle Krone wie im Dorfkern.

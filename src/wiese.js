@@ -40,7 +40,7 @@ function bueschelstoff(feld){
   wiesenfarbe=wiesenton(stelle)*(.75+.5*wh(stelle.yx));`).replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n objectNormal=normalize(vec3(0.,1.,0.)+objectNormal*.2);').replace('#include <begin_vertex>',`#include <begin_vertex>
   // Nah stehen die Halme von wiese(), von oben gesehen lägen die Karten als Streifen darin.
   float weite=distance(stelle,cameraPosition.xz);vec2 karte=vec2(.5,.36666667)+stelle/600.;
-  float steht=smoothstep(2.5,7.,weite)*(1.-smoothstep(.25,.6,wegrand(stelle,texture2D(weg,karte).r)))*step(texture2D(sperre,karte).r,.45)*smoothstep(1.3,2.1,vorplatz(stelle));
+  float steht=smoothstep(2.5,7.,weite)*(1.-smoothstep(.0,.25,wegrand(stelle,texture2D(weg,karte).r)-.45*wh(stelle.yx*2.3)))*step(texture2D(sperre,karte).r,.45)*smoothstep(1.3,2.1,vorplatz(stelle));
   transformed.y=(transformed.y+.5)*steht*(.42+1.05*wuchs)-.5;
   transformed.x+=sin(seconds*1.44+stelle.x*1.3+stelle.y*.6)*uv.y*.05;
   ${feld?`// Zum Rand des Rasters hin bleibt Büschel um Büschel weg.
@@ -99,10 +99,10 @@ function wiese(){
    vec2 ort=(c+vec2(z1,z2))*S;
    float d=length(ort-mitte),rand=N*S*.5;
    vec2 m=vec2(.5,.36666667)+ort/600.;
-   float w=texture2D(weg,m).r,frei=(1.-smoothstep(.18,.62,wegrand(ort,w)+(z3-.5)*.3))*step(texture2D(sperre,m).r,.45)*smoothstep(1.3,2.1,vorplatz(ort)+(z3-.5)*.5);
+   float w=texture2D(weg,m).r,frei=(1.-smoothstep(.12,.72,wegrand(ort,w)+(z3-.5)*.6))*step(texture2D(sperre,m).r,.45)*smoothstep(1.3,2.1,vorplatz(ort)+(z3-.5)*.5);
    float feld=wn(ort*.45);
    // Neben dem Weg mäht niemand: Dort steht das Gras höher, dazu überall einzelne lange Halme.
-   float saum=smoothstep(.015,.10,w)*(1.-smoothstep(.30,.55,w));
+   float saum=smoothstep(.01,.05,w)*(1.-smoothstep(.10,.32,w));
    float hoch=(.09+.20*feld*feld+.10*z3*feld+saum*(.05+.15*z1)+.16*step(.965,z3))*frei*(1.-smoothstep(rand*.45,rand,d+rand*.35*(z2-.5)*(1.-smoothstep(rand*.8,rand,d))));
    ${small?'':`// Im flachen Blick decken auch kurze Halme voll. Zum Rand hin verschwindet deshalb Büschel um Büschel, jedes bei seinem eigenen Abstand.
    // Die sparsame Fassung ist von sich aus licht genug.

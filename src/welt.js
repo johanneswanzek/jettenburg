@@ -423,7 +423,7 @@ const LAUBKANTE='{vec3 kante=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosit
 const laubzweige=tex('laub_zweige');laubzweige.wrapS=laubzweige.wrapT=T.ClampToEdgeWrapping;
 // Kronen, Ranken und Auengehölz teilen sich die Zweigkarte. wind: Ausschlag in Metern.
 function laubstoff(wind){
- const m=new T.MeshLambertMaterial({map:laubzweige,side:T.DoubleSide,alphaTest:.4});m.color.setRGB(1.55,1.62,1.75);m.userData.laub=true;
+ const m=new T.MeshLambertMaterial({map:laubzweige,side:T.DoubleSide,alphaTest:.4});m.color.setRGB(1.12,1.22,1.25);m.userData.laub=true;
  winds(m,wind);const weht=m.onBeforeCompile;
  m.onBeforeCompile=s=>{weht(s);
   s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n objectNormal=normalize(vec3(0.,1.,0.)+objectNormal*.3);');
