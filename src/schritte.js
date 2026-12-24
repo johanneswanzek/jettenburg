@@ -3,7 +3,7 @@
 import {feineHaende,mitHaenden} from './griffe.js';
 import {T,V,cam,clamp,pi,scene,sin,small} from './welt.js';
 import {group} from './leben.js';
-import {FERN,FEIN,WEIT,HAENGT,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff} from './gewand.js';
+import {FERN,FEIN,WEIT,HAENGT,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff,vergroebert} from './gewand.js';
 import {BAHNEN,bahnRichtung,rockfall} from './rockfall.js';
 import {SAUM_GRENZE,saumSchritt} from './saum.js';
 import {still} from './regie.js';
@@ -23,7 +23,8 @@ for(const art of ['frau','mann'])spaeter(()=>3,async()=>{
 });
 function zieheFeinAn(p){spaeter(()=>p.puppet.parent.position.distanceTo(cam.position),async()=>()=>{
  p.nah=trachtnetz(p.art,p.teile,FEIN,p.faust);p.fein=true;
- if(p.rock)p.rock.geometry=saumziele(trachtnetz(p.art,p.rockteile,FEIN))
+ if(p.rock)p.rock.geometry=saumziele(trachtnetz(p.art,p.rockteile,FEIN));
+ p.weit=trachtnetz(p.art,[...p.teile,...p.rockteile,...p.extra?[]:['haende']],WEIT,p.faust)
 })}
 function anziehen(o,id,man,extra){
  const art=man?'mann':'frau',data=GEWAND[art],{teile,farben}=trachtFuer(o,id,man,extra);o.gewand=art;
@@ -100,22 +101,26 @@ function sohlentiefe(data,art,run){
  sohlen.set(wort,tief);return tief
 }
 const poseA=new T.Quaternion(),poseB=new T.Quaternion(),poseV=new T.Vector3(),poseE=new T.Euler();
-const SCHWER=5000;
+// Ein Kräuterbund aus einzelnen Blättern wiegt mehr als die ganze Person. Weit weg trägt sie eine grobe Fassung davon.
+const SCHWER=1500,leichtes=new Map();
+function tausche(m,weit){
+ const nah=m.userData.nahform??=m.geometry;
+ if(nah.attributes.position.count<SCHWER||nah.groups.length>1)return;
+ if(weit&&!leichtes.has(nah)){if(!nah.boundingSphere)nah.computeBoundingSphere();leichtes.set(nah,vergroebert(nah,nah.boundingSphere.radius/4.5))}
+ m.geometry=weit?leichtes.get(nah):nah
+}
 function belebt(o,t,dt,d,walk,phase,run=false){
  const {mesh,nah,fern,joints:b,by,rest,puppet,data,extra,man,id}=o.puppe;
  mesh.castShadow=d<(small?10:21);
  // Weit weg genügt ein grobes Netz, das auch Rock, Schürze und Hände trägt. Das spart je Hauptfigur einen Aufruf, Augen und Brauen sind dort kleiner als ein Bildpunkt.
- const weit=d>(small?15:26),p=o.puppe;
- if(weit&&!p.weit)p.weit=trachtnetz(p.art,[...p.teile,...p.rockteile,...extra?[]:['haende']],WEIT,p.faust);
+ const p=o.puppe,weit=!!p.weit&&d>(small?15:26);
  mesh.geometry=weit?p.weit:d<(small?5.7:9.5)?nah:fern;
- if(p.rock)p.rock.visible=!weit;
+ if(p.rock){p.rock.visible=!weit;p.rock.castShadow=mesh.castShadow}
  if(!extra){
   if(p.stufe!==weit+2*mesh.castShadow){
    p.stufe=weit+2*mesh.castShadow;o.face.userData.stufe(weit,mesh.castShadow);
-   for(const ding of [o.tool,o.gift])ding.traverse(m=>{if(m.isMesh){m.castShadow=mesh.castShadow;p.schwer||=m.geometry.attributes.position.count>SCHWER}})
+   for(const ding of [o.tool,o.gift])ding.traverse(m=>{if(m.isMesh){m.castShadow=mesh.castShadow;tausche(m,weit)}})
   }
-  // Ein Kräuterbund aus einzelnen Blättern wiegt mehr als die ganze Person.
-  if(weit&&p.schwer)o.tool.visible=false
  }
  if(!extra)mitHaenden(o,t,d);
  const a=data.gang[run?'run':'walk'],n=a.r.length-1,at=((phase%1)+1)%1*n,i=Math.floor(at),f=at-i;

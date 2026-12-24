@@ -218,7 +218,7 @@ function besetzeKopf(head,i,eyes){
  // Weit weg ersetzen zwei leichte Netze Gesicht, Augen, Haar und Brauen, wie bei den Passanten. Schon vorher wirft der Kopf keinen eigenen Schatten mehr.
  const nah=[face,eyeballs,hair,fein],weit=[
   piece(head,koepfe.fern(face.geometry),new T.MeshStandardMaterial({map:tex('kopf_'+name+'_farbe'),roughness:.7}),0,0,0),
-  piece(head,fernhaar,new T.MeshStandardMaterial({color:C().setRGB(...stil.farbe).multiplyScalar(1.25),roughness:.9}),0,.030,-.022,.097,.108,.100)];
+  piece(head,fernhaar,new T.MeshStandardMaterial({color:C().setRGB(...stil.farbe),roughness:.9}),0,.030,-.022,.097,.108,.100)];
  for(const m of weit){m.visible=m.castShadow=false;m.userData.animated=true}
  face.userData.stufe=(fern,schatten)=>{
   for(const m of nah)m.visible=!fern;for(const m of weit)m.visible=fern;

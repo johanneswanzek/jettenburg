@@ -127,21 +127,24 @@ function anBahnen(gelenk,last,pos,von,bis,taille){
   gelenk[i*4]=an[0][0];last[i*4]=rest
  }
 }
-// Für Figuren weit weg: Ecken eines Teils, die nah beieinander liegen und in dieselbe Richtung zeigen, fallen auf ihre Mitte zusammen.
+// Grobe Fassung für die Ferne: Ecken, die im selben Würfel liegen, in dieselbe Richtung zeigen und zum selben Teil gehören, fallen auf ihre Mitte zusammen.
 const RASTER=.045;
-function vergroebert(nah){
- const {position:p,normal:n,skinIndex:j,skinWeight:w,stoff}=nah.attributes,gruppen=new Map(),zu=new Uint16Array(p.count);
+function vergroebert(nah,raster=RASTER){
+ const {position:p,normal:n,stoff}=nah.attributes,gruppen=new Map(),zu=new Uint16Array(p.count);
  for(let i=0;i<p.count;i++){
-  const wort=[stoff.getX(i),...[p.getX(i),p.getY(i),p.getZ(i)].map(q=>Math.round(q/RASTER)),n.getX(i)>0,n.getZ(i)>0].join();
+  const wort=[stoff?.getX(i),...[p.getX(i),p.getY(i),p.getZ(i)].map(q=>Math.round(q/raster)),n.getX(i)>0,n.getZ(i)>0].join();
   if(!gruppen.has(wort))gruppen.set(wort,[]);gruppen.get(wort).push(i)
  }
- const alle=[...gruppen.values()],g=new T.BufferGeometry(),mitte=(a,liste,k)=>liste.reduce((s,i)=>s+a.getComponent(i,k),0)/liste.length;
+ const alle=[...gruppen.values()],g=new T.BufferGeometry(),idx=[];
  alle.forEach((liste,k)=>{for(const i of liste)zu[i]=k});
- // Gelenke lassen sich nicht mitteln, dafür steht der erste Punkt der Gruppe.
- const lege=(a,Art,normiert,wert)=>new T.BufferAttribute(new Art(alle.flatMap(liste=>Array.from({length:a.itemSize},(_,k)=>wert(a,liste,k)))),a.itemSize,normiert),erster=(a,liste,k)=>a.array[liste[0]*a.itemSize+k];
- g.setAttribute('position',lege(p,Float32Array,false,mitte));g.setAttribute('normal',lege(n,Int8Array,true,(a,liste,k)=>mitte(a,liste,k)*127));
- g.setAttribute('skinIndex',lege(j,Uint8Array,false,erster));g.setAttribute('skinWeight',lege(w,Uint8Array,true,erster));g.setAttribute('stoff',lege(stoff,Uint8Array,false,(a,liste,k)=>k?mitte(a,liste,k):erster(a,liste,k)));
- const alt=nah.index.array,idx=[];
+ for(const [name,a] of Object.entries(nah.attributes)){
+  const Art=a.array.constructor,aus=new Art(alle.length*a.itemSize);
+  // Gelenke und die Nummer des Teils lassen sich nicht mitteln, dafür steht die erste Ecke.
+  const fest=k=>name.startsWith('skin')||name==='stoff'&&!k;
+  alle.forEach((liste,i)=>{for(let k=0;k<a.itemSize;k++)aus[i*a.itemSize+k]=fest(k)?a.array[liste[0]*a.itemSize+k]:liste.reduce((s,q)=>s+a.array[q*a.itemSize+k],0)/liste.length});
+  g.setAttribute(name,new T.BufferAttribute(aus,a.itemSize,a.normalized))
+ }
+ const alt=nah.index?.array??Array.from({length:p.count},(_,i)=>i);
  for(let q=0;q<alt.length;q+=3){const [a,b,c]=[zu[alt[q]],zu[alt[q+1]],zu[alt[q+2]]];if(a!==b&&b!==c&&c!==a)idx.push(a,b,c)}
  g.setIndex(idx);return g
 }
@@ -263,4 +266,4 @@ function trachtstoff(art,teile,farben,haut){
  };
  return m
 }
-export {FACH,FERN,FEIN,WEIT,HAENGT,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff};
+export {FACH,FERN,FEIN,WEIT,HAENGT,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff,vergroebert};

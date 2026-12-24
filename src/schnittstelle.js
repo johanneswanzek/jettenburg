@@ -135,9 +135,10 @@ window.jettenburg={
   },
   // Ob das Spiel die sparsame Fassung gebaut hat, ob die Zeichenfläche Kanten glättet, und die Größe der Schattenkarte.
   fassung:()=>({sparsam:small,kantenglaettung:renderer.getContext().getContextAttributes().antialias,schattenkarte:sun.shadow.mapSize.x}),
-  // Dreiecke und Zeichenaufrufe je Hauptfigur in dieser Entfernung, ohne Schatten.
-  figurenlast:abstand=>villagers.map(o=>{belebt(o,1,.016,abstand,1,.25);let dreiecke=0,aufrufe=0,schatten=0;
-    o.root.traverseVisible(m=>{if(m.isMesh){dreiecke+=(m.geometry.index??m.geometry.attributes.position).count/3;aufrufe++;schatten+=Number(m.castShadow)}});return {name:o.name,dreiecke,aufrufe,schatten}}),
+  // Je Hauptfigur in dieser Entfernung: Dreiecke ohne Schatten, Zeichenaufrufe, Netze mit Schatten und sichtbare Teile an Werkzeug und Päckchen.
+  figurenlast:abstand=>villagers.map(o=>{belebt(o,1,.016,abstand,1,.25);let dreiecke=0,aufrufe=0,schatten=0,dinge=0;
+    for(const ding of [o.tool,o.gift])ding.traverseVisible(m=>{dinge+=Number(!!m.isMesh)});
+    o.root.traverseVisible(m=>{if(m.isMesh){dreiecke+=(m.geometry.index??m.geometry.attributes.position).count/3;aufrufe++;schatten+=Number(m.castShadow)}});return {name:o.name,dreiecke,aufrufe,schatten,dinge}}),
   // Zahl der Firstziegel auf den Häusern am Markt und der Stellen, die ohne Haus darunter frei blieben.
   firstziegel:()=>({...firste}),
   // Schaltet den Fotomodus.
