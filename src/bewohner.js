@@ -110,7 +110,7 @@ const {belebteFigur,gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfS
  }
  // Wer etwas trägt, mit der Nummer aus `names`. Korb und Eimer hängen senkrecht, der Sack liegt auf der linken Schulter.
  const TRAEGER={2:'korb',6:'eimer',7:'sack',11:'eimer',16:'korb',22:'korb',25:'sack',27:'sack'};
- const henkelform=new T.TorusGeometry(.166,.0065,5,small?12:18,pi).scale(1,1.15,1);
+ const henkelform=new T.TorusGeometry(.166,.009,6,small?12:18,pi).scale(1,1.15,1);
  const sackform=new T.SphereGeometry(1,small?9:16,small?7:12),dinge={};
  {
   const p=sackform.attributes.position;
@@ -128,7 +128,7 @@ const {belebteFigur,gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfS
   const hoch=ding==='korb'?.165:.33;
   const unten=ding==='eimer'?-.175:0;
   for(const form of teile)shape(o,node,form,0xffffff,0,unten-hoch*form.boundingBox.max.y,0,hoch,hoch,hoch);
-  if(ding==='eimer')shape(o,node,henkelform,0x3a332d,0,unten-.025,0,1,1,1);
+  if(ding==='eimer')shape(o,node,henkelform,0x6f5a3c,0,unten-.025,0,1,1,1);
   if(ding==='korb')for(let k=0;k<7;k++)shape(o,node,ball,[0xa8452a,0xb7862f,0x8f9a3c][(k+o.nummer)%3],.10*sin(k*2.4),-hoch*.32,.055*cos(k*2.4),.036,.034,.036)
  }
  const lastOrt=V();
@@ -150,7 +150,7 @@ const {belebteFigur,gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfS
    if(lief<0||lief>HALTUNGEN[o.tut.art].dauer||!passt&&o.tut.anteil<.02){o.ruht=t+(anlass==='reden'?.2:anlass==='hoeren'?1.4:o.gast?5+o.zaehler%3*2:.6);o.tut=null}
    return
   }
-  if(!anlass||t<o.ruht&&o.ruht-t<20||o.last&&o.last.art!=='korb'&&anlass==='warten')return;
+  if(!anlass||t<o.ruht&&o.ruht-t<20||o.last&&(anlass==='warten'||o.last.art==='korb'))return;
   o.zaehler=(o.zaehler||0)+1;
   const gruss=o.partner&&o.gruesst;o.gruesst=false;
   const art=gruss?'gruss':waehleHaltung(anlass,o.nummer,o.zaehler,{bartlos:o.nummer%2===0,nurRechts:!!o.last});
