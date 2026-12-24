@@ -118,8 +118,8 @@ const DINGFORM={
  },lage:[.008,.03,-.06],dreh:[-.5,1.3,.1]},
  gewichtsstein:{form:()=>{const g=new T.Group();gewicht(g,0,-.03,0,.036);return g},lage:[-.018,0,-.055],dreh:[0,0,1.571]},
  kiesel:{form:()=>{const m=new T.Mesh(kiesel[0],new T.MeshStandardMaterial({color:0x8d8674,roughness:.9}));m.scale.setScalar(.023);return m},lage:[-.03,-.008,-.062],dreh:[0,0,0]},
- // Das Lamm liegt mit dem Bauch auf dem Arm und schaut nach vorn.
- lamm:{form:()=>{const g=new T.Group();const {tier,strick}=lammTier(g);strick.visible=false;tier.rotation.y=-2.2;g.scale.setScalar(.6);return g},lage:[.16,-.08,-.06],dreh:[0,0,1.42]},
+ // Das Lamm liegt quer über Hand und Arm, die Beine angezogen.
+ lamm:{form:()=>{const g=new T.Group(),{tier,strick}=lammTier(g),beine=tier.children[0].children[0];strick.visible=false;tier.rotation.y=-1.36;beine.scale.y=.4;beine.position.y=.25;g.scale.setScalar(.6);return g},lage:[.11,-.004,-.06],dreh:[0,0,1.42]},
  floete:{form:()=>{
   const g=new T.Group(),holz=new T.MeshStandardMaterial({map:wood.map,color:0xc9a06a,roughness:.6}),dunkel=new T.MeshStandardMaterial({color:0x23180f,roughness:1});
   g.add(new T.Mesh(new T.LatheGeometry([[0,-.15],[.008,-.15],[.0095,-.145],[.0085,-.13],[.0085,.11],[.01,.115],[.01,.125],[.0085,.13],[.007,.15],[0,.15]].map(a=>new T.Vector2(...a)),14),holz));
@@ -142,7 +142,7 @@ const DINGFORM={
  },lage:[-.03,0,-.055],dreh:[0,0,1.571]},
  wollflocke:{form:()=>wollflocke(),lage:[-.012,.01,-.06],dreh:[0,0,0]},
  // Zu schwer für eine Hand: Sie fasst die obere Kante, die andere hält unter dem Bildrand dagegen.
- grenzstein:{form:()=>{const o={root:new T.Group()};grenzstein(o,false);o.root.scale.setScalar(.5);return o.root},lage:[.02,-.18,-.1],dreh:[0,.25,.65]},
+ grenzstein:{form:()=>{const o={root:new T.Group()};grenzstein(o,false);o.root.scale.setScalar(.5);return o.root},lage:[.075,-.18,-.1],dreh:[0,.25,.65]},
  heller:{form:()=>{
   const g=new T.Group(),silber=new T.MeshStandardMaterial({color:0xaaa498,metalness:.75,roughness:.42}),muenze=new T.CylinderGeometry(.0095,.0095,.0012,20);
   for(const [x,y,z,w] of [[0,0,0,0],[.013,.0016,.006,.12],[-.01,.0016,.013,-.1],[.004,.003,.017,.08],[-.012,.0018,-.009,.1]]){const m=new T.Mesh(muenze,silber);m.position.set(x,y,z);m.rotation.set(w,0,w);g.add(m)}
