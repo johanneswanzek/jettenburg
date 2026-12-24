@@ -7,7 +7,7 @@ import {$,T,V,cam,himmel2,pi,renderer,scene,sky,small,sun} from './welt.js';
 import {richteRauch} from './rauch.js';
 import {villagers} from './leben.js';
 import {bauteile} from './siedlung.js';
-import {wiesenhalme} from './wiese.js';
+import {wiesenhalme,wiesenkarten} from './wiese.js';
 import {cameraFocus,kameraAnteil,nahbildGewicht} from './regie.js';
 import {factor,knapp} from './spiel.js';
 import {fuehreRegen} from './regen.js';
@@ -138,7 +138,7 @@ function cull(){
   prevOrigin.copy(cam.position);qualityLevel=stufe;
   for(let m of rangeObjects){
    let count=0,b=m.userData;
-   const teil=!low?1:stufe===2&&b.r<70?.5:.643,radius=b.r*teil,ab=(b.ab*teil)**2;   // Bäume und Fachwerk springen auch knapp nicht auf.
+   const teil=!low?1:stufe===2&&b.weit<70?.5:.643,radius=b.r*teil,ab=(b.ab*teil)**2;   // Bäume und Fachwerk springen auch knapp nicht auf. weit: Sichtweite samt Fernform, damit beide am selben Kreis wechseln.
    for(let block of b.blocks){
     if((block.x-cam.position.x)**2+(block.z-cam.position.z)**2>(radius+20)**2)continue;
     for(let [matrix,c] of block.items){
@@ -158,7 +158,8 @@ function cull(){
    const b=m.geometry.boundingSphere,d=cam.position.distanceTo(b.center)-b.radius;
    m.visible=d<(low?138:253);m.castShadow=d<79
   }
-  if(wiesenhalme)wiesenhalme.instanceCount=Math.round(wiesenhalme.attributes.zelle.count*[1,.45,.2][stufe]);
+  // Die Karten in der Ferne dünnen sanfter aus, sonst wird die Wiese dort kahl.
+  for(const [g,teil] of [[wiesenhalme,[1,.45,.2]],[wiesenkarten,[1,.7,.4]]])if(g)g.instanceCount=Math.round(g.attributes.zelle.count*teil[stufe]);
   sun.shadow.autoUpdate=!low;
  }
  for(let v of villagers)v.root.visible=v.root.position.distanceToSquared(cam.position)<(low?1600:4900);

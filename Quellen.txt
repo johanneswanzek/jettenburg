@@ -64,6 +64,7 @@ island_tree_01 (Blattpositionen der Kronen), tree_small_02 (Stamm, einzelne Blä
 Pflanzen in data/pflanzen.js, vereinfacht mit werkstatt/modelle/pflanzen.py: weed_plant_02, nettle_plant, dandelion_01, periwinkle_plant, flower_ursinia, shrub_sorrel_01, fern_02.
 Blätter und Blüten der Fensterkästen (kastenblumen.webp), ausgeschnitten und umgefärbt mit werkstatt/modelle/kastenblumen.py aus periwinkle_plant und flower_ursinia (Poly Haven, CC0).
 Gemeinsame Karten der Dorfdinge (dinge_farbe.webp, dinge_normal.webp, dinge_orm.webp), zusammengesetzt mit werkstatt/blender/dinge/atlas.py aus rough_wood, white_oak_veneer, tree_bark_03, thatch_roof_angled, hessian_230, rough_linen, brown_leather, rust_coarse_01, clay_plaster und brown_mud_03 (Poly Haven, CC0). Die übrigen Felder der Karten und alle Formen in assets/modelle/dinge.bin sind für Jettenburg geschrieben.
+Äste und Grasbüschel (bewuchs.webp), mit werkstatt/blender/bewuchs.py zusammengestellt und gerendert aus shrub_01, shrub_04, grass_medium_01 und grass_bermuda_01 (Poly Haven, CC0).
 Jedes Asset ist über https://polyhaven.com/a/ und den jeweiligen Namen zu finden.
 
 MakeHuman Community, CC0. Aus dem Grundmodell hm08 und den Formparametern (targets) sind die Köpfe aller Bewohner und die Handgeometrie abgeleitet. Hautkarten (kopf_<name>_farbe, _normal, _orm), Hautschnitt, Augen, Haare, Bärte und Lippenbewegung sind für Jettenburg geschriebene Programme in werkstatt/figuren, src/haare.js und src/mimik.js, ohne fremde Bilder. Gesten, Fingerbewegungen und Handwerksgegenstände wurden für das Spiel gestaltet.
@@ -93,7 +94,7 @@ Vogelstimmen, Wind und fließendes Wasser, Thimras, Park Ambiences, CC0. Die Nat
 https://opengameart.org/content/park-ambiences
 Glocken, Handwerksgeräusche und musikalische Signale für den Auftrag wurden lokal synthetisiert.
 
-Orts- und Handlungsklänge (Dateien K_<Name><Nummer>.mp3), gerechnet mit werkstatt/klang/geraeusche.py ohne fremde Aufnahmen: Feuer, Grillen, Laub, Regen, Bienen, Fass, Saege, Holzhacken, Besen, Kuckuck, Eule, Specht, Frosch, Wankheim, Kuhglocke, Lammglocke, Eimer, Aufheben, Ablegen, Blatt, Karte, Antwort, Rute, Stein, Steinwasser, Schnalle, Kerze, Balken, Graben, Muenzen, Erde, Scharren, Anstoss, Auftrag, Abschluss, Nahe, Ja, Nein.
+Orts- und Handlungsklänge (Dateien K_<Name><Nummer>.mp3), gerechnet mit werkstatt/klang/geraeusche.py ohne fremde Aufnahmen: Feuer, Grillen, Laub, Regen, Bienen, Fass, Saege, Holzhacken, Besen, Kuckuck, Eule, Specht, Frosch, Wankheim, Kuhglocke, Lammglocke, Hund, Gans, Schwein, Eimer, Aufheben, Ablegen, Blatt, Karte, Antwort, Rute, Stein, Steinwasser, Schnalle, Kerze, Balken, Graben, Muenzen, Erde, Scharren, Anstoss, Auftrag, Abschluss, Nahe, Ja, Nein.
 Amboss: bearbeitete Aufnahme Anvil_Hit1 aus Versilian Studios Chamber Orchestra 2 Community Edition, CC0. https://github.com/sgossner/VSCO-2-CE
 Schaf und Lamm: „Sheep bleat“ von Eviatar Bach, CC0, und „Sheep baa“ von AntumDeluge nach einer Aufnahme von mikewest, CC0. Bearbeitet, das Lamm höher gestimmt.
 https://commons.wikimedia.org/wiki/File:Sheep_bleat.ogg

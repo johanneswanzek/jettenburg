@@ -66,7 +66,7 @@ def birnenkorb(b):
 def kopfkohl(b, x=0, y=0, z=0, r=.1, blaetter=8):
     with b.bei(x, y, z, rz=b.zufall(0, TAU)):
         with b.bei(0, 0, r * .92):
-            b.knolle((r, r, r * .88), (12, 8), "kohl", (.95, 1.0, .86), lambda w, h: 1 + .03 * math.sin(5 * w + 3 * h), .1, wdh=(3, 1))
+            b.knolle((r, r, r * .88), (12, 8) if b.fein else (10, 6), "kohl", (.95, 1.0, .86), lambda w, h: 1 + .03 * math.sin(5 * w + 3 * h), .1, wdh=(3, 1))
         for i in range(blaetter):
             innen = i % 2
             with b.bei(0, 0, r * .14, rz=TAU * i / blaetter + b.zufall(-.2, .2)):
@@ -556,7 +556,8 @@ def halbstammbank(b):
 def stein_form(b, x, y, z, r, ton=1., mass=(1., .85, .7)):
     p = b.rng.random(6) * TAU
     with b.bei(x, y, z, rz=p[0]):
-        b.knolle((r * mass[0], r * mass[1], r * mass[2]), (10, 7), "stein", ton, lambda w, h: 1 + .12 * math.sin(2 * w + p[1] + h) + .1 * math.sin(3 * w - 2 * h + p[2]) + .06 * math.sin(5 * h + p[3] + w), .14)
+        ton = vek(*np.broadcast_to(ton, 3)) * [.84, .86, .88]
+        b.knolle((r * mass[0], r * mass[1], r * mass[2]), (12, 8) if b.fein else (8, 6), "stein", ton, lambda w, h: min(1.3, (1.02 - h * h) ** -.16) * (abs(math.cos(w)) ** 3 + abs(math.sin(w)) ** 3) ** -.25 * (1 + .12 * math.sin(2 * w + p[1] + h) + .1 * math.sin(3 * w - 2 * h + p[2]) + .06 * math.sin(5 * h + p[3] + w)), .22)
 
 
 def scheit(b, x, y, z, r, lang, w, art):
@@ -1141,7 +1142,11 @@ def flechtzaun(b):
         b.rohr([(x, 0, -.05), (x + b.zufall(-.015, .015), 0, b.zufall(1.0, 1.14))], [.024, .019], 7, "rinde", (1.1, 1., .85), kappe="spalt", unrund=.08)
     for z in range(17):
         phase, h = z % 2 * PI, .07 + z * .054
-        b.rohr([(-.96 + 1.92 * i / 18, .032 * math.cos(PI * (i / 3 - .2) + phase), h + .008 * math.sin(i * 1.3 + z)) for i in range(19)], b.zufall(.0155, .021), 5, "altholz", (.92, .76, .58), .22, kappe="spalt", wdh_v=1)
+        dick = b.zufall(.0155, .021)
+        if not b.fein and z % 2:   # jede zweite Rute, dafür dicker
+            b.rng.random(5)
+            continue
+        b.rohr([(-.96 + 1.92 * i / 18, .032 * math.cos(PI * (i / 3 - .2) + phase), h + .008 * math.sin(i * 1.3 + z)) for i in range(19)], dick * (1 if b.fein else 1.75), 5, "altholz", (.92, .76, .58), .22, kappe="spalt", wdh_v=1)
 
 
 def gatter(b):

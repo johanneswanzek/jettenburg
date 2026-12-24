@@ -2,7 +2,7 @@
 // Karte der Sehenswürdigkeiten, Fassaden-Baukasten, die fünf Einzelbauten. Wichtige Namen: landmarks, ortskern, streetscape.
 // Reconstructed street elevations. X east, Z south, metres. Each facade is authored facing local +Z.
 import {bluete,fenster,sohlspur} from './fenster.js';
-import {C,H,T,V,barrel,beam,block,boards,box,canvas,clamp,cos,cube,cyl,dist,draw,frame,frameAt,gableGeo,here,houses,iron,laubstoff,merkeTuer,metal,orb,pi,pick,plain,plane,pole,rand,range,scene,seed,setzeWelt,sin,small,tau,tex,up} from './welt.js';
+import {C,H,T,V,barrel,beam,block,boards,box,canvas,clamp,cos,cube,cyl,dist,draw,frame,frameAt,gableGeo,here,houses,iron,laubstoff,merkeTuer,metal,orb,pi,pick,plain,plane,pole,rand,range,scene,seed,setzeWelt,sin,small,tau,tex} from './welt.js';
 import {obj} from './details.js';
 import {FASSADE} from './fassade.js';
 import {mausPfad} from './ritzbild.js';
@@ -10,6 +10,7 @@ import {kirchhecke} from './hecke.js';
 import {ziegelnetz} from './dach.js';
 import {tueren} from './handlung.js';
 import {zeigerwinkel} from './tageszeit.js';
+import {strauch} from './strauch.js';
 const landmarks=[
  ['St. Ulrich',-10.9,-2.36,-24,-20,-6,-5,9.3],
  ['Rathaus',-7.35,-24.64,-26.5,-25.5,-7,-24.64,5.15],
@@ -602,19 +603,12 @@ function ortskern(){
 function streetscape(){
  const saved=seed;
  const clusters=laubstoff('0.027');
- const twig=new T.PlaneGeometry();twig.name='strauch';twig.userData.range=36;
+ const twig=new T.PlaneGeometry();twig.userData.range=36;
  function bush(x,z,r,h,wall=false,zeichnen=true){
-  let base=V(x,0,z).applyMatrix4(frame),y0=H(base.x,base.z)-base.y;
-  for(let i=0;i<42;i++){
-   let a=i*2.39996,u=r*range(.44,.94),f=range(.08,.98);
-   let v=y0+h*(1-f*f)*.91,z0=z+sin(a)*u*f*(wall?.28:1),x0=x+cos(a)*u*f;
-   let c=C(pick([0x779962,0x829c67,0x97a559,0x5c854e,0x68905b])).multiplyScalar(1+.6*(1-f));
-   const neigung=range(-1.1,1.1),drehung=range(-1.43,1.43);
-   // Der Zweig wächst vom Fuß des Strauchs nach außen, mit etwas Streuung. laubstoff() beleuchtet ihn nach dieser Richtung.
-   const raus=V(x0-x,(v-y0)*.9+h*.35,z0-z).normalize();
-   const lage=new T.Quaternion().setFromUnitVectors(up,raus).multiply(new T.Quaternion().setFromEuler(new T.Euler(neigung*.35,a,drehung*.35,'YXZ')));
-   if(zeichnen)draw(twig,clusters,c,x0,v,z0,.846*r,.762*r,1,lage)
-  }
+  const base=V(x,0,z).applyMatrix4(frame);let dreh=0;
+  // Je Strauch 42 mal fünf Würfe wie zu Zeiten einzelner Zweige, sonst verschöbe sich alles Folgende. Der erste dreht den Strauch.
+  for(let i=0;i<210;i++){const w=rand();if(!i)dreh=w*tau}
+  if(zeichnen)strauch(x,z,r*1.3,h*1.15,{dreh,y:H(base.x,base.z)-base.y,tiefe:wall?.4:1})
  }
  function vine(x,top,sign){
   let a=x,b=.055;

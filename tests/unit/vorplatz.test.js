@@ -17,6 +17,7 @@ test('Vorplatz: eine Form für Boden und Halme', () => {
   assert.equal((wiese + welt).match(/float vorplatz\(vec2 p\)/g)?.length, 1, 'genau eine Definition');
   assert.match(welt, /float nearDoor=vorplatz\(p\);/, 'der Boden nutzt sie');
   assert.match(wiese, /float w=.*vorplatz\(ort\)/, 'die Halme nutzen sie');
+  assert.match(wiese, /float steht=.*texture2D\(sperre,karte\).*vorplatz\(stelle\)/, 'die Büschel nutzen sie und meiden Häuser und Hindernisse');
 });
 
 test('Vorplatz: liegt vor der Torseite der Dorfstraße 4', () => {

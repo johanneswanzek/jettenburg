@@ -13,6 +13,7 @@ import {hausTest} from './siedlung.js';
 import {reihenBuch,reihenlauf} from './reihenspiel.js';
 import {stufeErfuellt} from './inventar.js';
 import {brichHandlungAb,reiheHandlung} from './handlung.js';
+import {gespannImWeg} from './dorfregie.js';
 let film=null,shots=0,afterLine=null,questAt=Infinity,displayStage=null;
 const still=matchMedia('(prefers-reduced-motion: reduce)');
 // Beim Laufen weitet sich das Bild um ein paar Grad, siehe move().
@@ -32,7 +33,7 @@ function startFilm(v){
  const p=v.root.position;
  let bearing=Math.atan2(player.x-p.x,player.z-p.z),side=(shots++%2?-1:1);
  let start=V(player.x,H(player.x,player.z)+1.653,player.z);
- const hoch=obstacles.filter(o=>!o.niedrig);
+ const hoch=obstacles.filter(o=>!o.niedrig&&dist(o.x-p.x,o.z-p.z)<5+dist(o.r,o.t));
  let frame=(detail)=>{
   let best=-Infinity,ans;
   for(let offset of (detail?[-side*.47,-side*.27,.17*side,0,.62*side]:[side*.35,side*.56,-side*.34,0,side*.71])){
@@ -131,7 +132,8 @@ function journal(){
 $('log').onclick=journal;
 // Hard geometry remains solid. A resident may sidestep or pass without turning the player into a captive.
 function walkStep(dx,dz){
- const open=(x,z)=>inDerWelt(x,z)&&!intersects(x,z,.285);
+ // Das Gespann ist von außen fest. Wer schon darin steht, kommt heraus.
+ const drin=gespannImWeg(player.x,player.z),open=(x,z)=>inDerWelt(x,z)&&!intersects(x,z,.285)&&(drin||!gespannImWeg(x,z));
  const free=(x,z)=>open(x,z)&&!passantImWeg(x,z)&&!villagers.some(v=>dist(x-v.root.position.x,z-v.root.position.z)<.468);
  [player.x,player.z]=schritt(player.x,player.z,dx,dz,open,free)
 }

@@ -15,7 +15,7 @@ function wiesenpflanzen(stamm) {
     maskCtx: { getImageData: () => ({ data: new Uint8Array(2048 * 2048 * 4) }) },
     intersects: (x, z, r) => !!stamm && Math.hypot(x - stamm[0], z - stamm[1]) < r + .5,
     onRoad: () => false, hausTest: () => false, waterAt: () => [0, 0, 2], H: () => 0, C: () => farbe,
-    laubstoff: () => ({}), draw: () => {}, pflanze: (art, x, y, z) => orte.push(art + ' ' + x + ' ' + z)
+    strauch: () => {}, pflanze: (art, x, y, z) => orte.push(art + ' ' + x + ' ' + z)
   });
   vm.runInContext(`let seed=1;
     function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}

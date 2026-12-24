@@ -1,7 +1,7 @@
 'use strict';
 // Fundament: Kurzformen, Zufall, Szene, Licht, Texturen, Instanz-Zeichnen, Kollision, Gelände, Boden, Markt, Bewuchs. Wichtige Namen: T, $, V, C, rand, tex, file, draw, box, here, flush, block, intersects, H, onRoad.
 import {LUFTFARBE,setzeLuft,wetterwerte} from './luft.js';
-import {trifft} from './kollision.js';
+import {hindernisRaster,trifft} from './kollision.js';
 import {LUFTWERTE,STIMMUNGEN,stimmungAus} from './lichtstimmung.js';
 import {mischeWerte,nameAus} from './tageszeit.js';
 import {contactMap,greenery,obj,pflanze,werkstueck} from './details.js';
@@ -9,7 +9,7 @@ import {spanneMarkttuch} from './markttuch.js';
 import {rangeObjects} from './licht.js';
 import {oak,ortskern} from './ort.js';
 import {hausTest} from './siedlung.js';
-import {wiese,wiesenton} from './wiese.js';
+import {bueschelstoff,wiese,wiesenton} from './wiese.js';
 import {wiesenblume} from './blumen.js';
 import {brotAuslage} from './brotstand.js';
 import {PFLASTER_GLSL,PFLASTER_MASS} from './pflaster.js';
@@ -275,7 +275,8 @@ function block(x,z,w,d,a=0){
  const p=V(x,0,z).applyMatrix4(frame),rot=a+Math.atan2(frame.elements[8],frame.elements[10]);
  obstacles.push({x:p.x,z:p.z,r:w/2,t:d/2,s:sin(rot),c:cos(rot),a:rot});
 }
-function intersects(x,z,rad){return trifft(x,z,rad,hausTest,obstacles)}
+const inDerNaehe=hindernisRaster(obstacles);
+function intersects(x,z,rad){return trifft(x,z,rad,hausTest,inDerNaehe(x,z,rad))}
 function flush(){
  for(let {geo,mat,data,region} of batches.values()){
   let m=new T.InstancedMesh(geo,mat,data.length);
@@ -290,7 +291,7 @@ function flush(){
     if(!blocks.has(k))blocks.set(k,{x:u*28+14,z:v*28+14,items:[]});
     blocks.get(k).items.push(entry)
    }
-   rangeObjects.push(m);m.userData.blocks=Array.from(blocks.values());m.userData.r=cutoff;m.userData.ab=region==='fernkrone'?89:0
+   rangeObjects.push(m);m.userData.blocks=Array.from(blocks.values());m.userData.r=cutoff;m.userData.weit=geo.userData.weit||cutoff;m.userData.ab=geo.userData.ab||(region==='fernkrone'?89:0)
   }
   if(region==='leaf')leaves.push(m);
  }
@@ -348,7 +349,7 @@ function ground(){
   rock=pow(rock/.24,vec3(1.55))*.24;
   rock=mix(rock,vec3(dot(rock,vec3(.3,.55,.15))),.22);
   
-  float path=smoothstep(.15,.83,texture2D(mask,vec2(.5,.36666667)+p/600.+(meadow.rg-.13)*.002).r+.55*(rock.r-.28));
+  float path=smoothstep(.15,.83,wegrand(p,texture2D(mask,vec2(.5,.36666667)+p/600.+(meadow.rg-.13)*.002).r)+.55*(rock.r-.28));
   float brunnen=length(p-vec2(-41.,-21.)),plaza=1.-smoothstep(7.,12.5,brunnen+meadow.g*3.+noise*3.);
   float nearDoor=vorplatz(p);
   float apron=1.-smoothstep(.8,2.45,nearDoor+meadow.g*.38);
@@ -393,7 +394,15 @@ function ground(){
   meadow=mix(meadow,meadow*vec3(1.36,1.03,.82),debris);
   soil*=.94+.28*texture2D(earth,p/1.76).r;
   float korn=.6+1.6*texture2D(map,p/1.7).g;
-  vec3 gras=wiesenton(p)*korn;
+  // Unter den Halmen liegt dunkler, warmer Grund. In der Ferne steht der Boden für die Halme selbst, mit Büscheln als Flecken.
+  float weite=smoothstep(9.,30.,fern),flecken=wn(p*2.1)*.6+wn(p*5.3)*.4;
+  float krume=clamp(dot(rock,vec3(.3,.55,.15))/.17,.15,2.2);
+  vec3 ton=wiesenton(p),grund=mix(ton*vec3(.72,.70,.50),rock*vec3(.36,.35,.24),smoothstep(.35,.75,flecken)*.6+.15)*krume;
+  #ifndef SPARSAM
+  if(weite<.6)grund=mix(grund,ton*vec3(1.9,1.55,1.5),.28*stroh(p*1.7)*(1.-smoothstep(.004,.02,fwidth(p.x)+fwidth(p.y))));
+  #endif
+  vec3 gras=mix(grund,ton*1.12*(.62+.40*korn)*(.70+.60*flecken),weite);
+
   diffuseColor.rgb*=mix(gras,soil*(.675+noise*1.72)*.92,path)*texture2D(contact,vec2(.5,.36666667)+p/600.).r;
   // Pfützen: Ab halber Nässe läuft Wasser in die Senken des Wegs, zuerst in Fugen und Tritte.
   float pfuetze=0.;
@@ -435,9 +444,10 @@ function ground(){
 function onRoad(x,z,r){
  for(let [,w,pts] of roads){
   for(let i=1;i<pts.length;i++){
-   let [a,b]=pts[i-1],[u,v]=pts[i],dx=u-a,dz=v-b;
-   let t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1);
-   if((x-a-t*dx)**2+(z-b-t*dz)**2<(w*.5+r)**2)return true
+   const p=pts[i-1],q=pts[i],a=p[0],b=p[1],u=q[0],v=q[1],m=w*.5+r;
+   if(x<Math.min(a,u)-m||x>Math.max(a,u)+m||z<Math.min(b,v)-m||z>Math.max(b,v)+m)continue;
+   const dx=u-a,dz=v-b,t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1),0,1);
+   if((x-a-t*dx)**2+(z-b-t*dz)**2<m**2)return true
   }
  }return ((x+41)/(10+r))**2+((z+21)/(7+r))**2<1
 }
@@ -532,9 +542,9 @@ function laubkarte(s){
 // So hat die Krone eine Licht- und eine Schattenseite. Karten, die man von der Kante sieht, lösen sich auf, sonst stehen sie als Spieße im Bild.
 const LAUBKANTE='{vec3 kante=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));diffuseColor.a*=smoothstep(.08,.38,abs(dot(kante,normalize(vViewPosition))));}\n';
 const laubzweige=tex('laub_zweige');laubzweige.wrapS=laubzweige.wrapT=T.ClampToEdgeWrapping;
-// Kronen, Sträucher und Ranken teilen sich die Zweigkarte. wind: Ausschlag in Metern.
+// Kronen, Ranken und Auengehölz teilen sich die Zweigkarte. wind: Ausschlag in Metern.
 function laubstoff(wind){
- const m=new T.MeshLambertMaterial({map:laubzweige,side:T.DoubleSide,alphaTest:.4});m.color.setRGB(1.55,1.62,1.75);m.userData.laub=true;
+ const m=new T.MeshLambertMaterial({map:laubzweige,side:T.DoubleSide,alphaTest:.4});m.color.setRGB(1.12,1.22,1.25);m.userData.laub=true;
  winds(m,wind);const weht=m.onBeforeCompile;
  m.onBeforeCompile=s=>{weht(s);
   s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n objectNormal=normalize(vec3(0.,1.,0.)+objectNormal*.3);');
@@ -562,22 +572,17 @@ function flora(){
   draw(rock,plain,pick([0x4a5426,0x576534,0x394524,0x797132]),x,H(x,z)+3,z,range(6,16),range(3,10),range(6,16))
  }
  region='meadow';
- let grassTex=canvas(256,128,g=>{
-  for(let i=0;i<112;i++){
-   let x=range(0,256),h=range(31,124)*(.35+.65*sin(x*pi/256)),b=range(-39,38);
-   g.fillStyle=pick(['#96a144','#caba66','#506827','#969b33','#d3c473','#a5ad53']);
-   g.beginPath();g.moveTo(x,128);g.quadraticCurveTo(x+b*.04,128-h*.49,x+b,128-h);g.quadraticCurveTo(x+b*.03,125-h*.58,x+range(2,7),128);g.fill()
-  }
- });grassTex.colorSpace=T.SRGBColorSpace;
- const grass=new T.MeshLambertMaterial({side:T.DoubleSide,map:grassTex,alphaTest:.47});winds(grass,'0.063');
+ // Die Büschel malte früher eine Zeichenfläche. Ihre Würfe bleiben, sonst verschöbe sich alles Folgende.
+ for(let i=0;i<112*5;i++)rand();
+ const grass=bueschelstoff();
  const pixels=maskCtx.getImageData(0,0,2048,2048).data;wiese();
  for(let i=0;i<(small?22500:42500);i++){
   let x=i%3?range(-96,85):range(-237,242),z=i%3?range(-80,84):range(-192,350);
   const road=pixels[4*(Math.floor((z+220)*2048/600)*2048+Math.floor((x+300)*2048/600))];
   if(road>125||hausTest(x,z,.02)||dist(x+18,z)<64&&intersects(x,z,.026))continue;
   const h=range(.19,.62)*(.93+sin(x*.48)*cos(z*.36)*.48),y=H(x,z);
-  draw(plane,grass,pick([0xabb673,0xf6da85,0xc3ca84,0xa0bc74]),x,y+h*.34,z,h*2.1,h*.91,1,0,range(0,pi));
-  if(i%3===0)draw(plane,grass,0xc0ba84,x+.061,y+h*.367,z+.042,h*1.73,h*.96,1,.08,range(0,pi));
+  draw(plane,grass,pick([0xffffff,0xfff0cf,0xf1f6da,0xe6f2d8]),x,y+h*.34,z,h*2.1,h*.91,1,0,range(0,pi));
+  if(i%3===0)draw(plane,grass,0xf2eed2,x+.061,y+h*.367,z+.042,h*1.73,h*.96,1,.08,range(0,pi));
   if(i%11===0&&dist(x+27,z)<56)for(let j=0;j<5;j++)wiesenblume(pick([0,1,2]),x+range(-.42,.42),h*.76+range(-.06,.086),z+range(-.38,.38))
  }
  for(let i=0;i<4200;i++){

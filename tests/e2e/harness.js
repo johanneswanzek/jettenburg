@@ -20,8 +20,8 @@ const ARGUMENTE = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe
 // Ohne die Option gilt, was der Rechner hat. Gelesen wird die Zahl beim Laden der Skripte, deshalb steht sie vor dem Öffnen der Seite fest.
 // `zeigersperre`: Kopfloses Chromium meldet beim Erteilen der Zeigersperre gelegentlich eine Mausbewegung, die den Blick dreht.
 // Ohne die Option sperrt deshalb nichts, und nach betreten() steht die Figur so, wie das Spiel sie hingestellt hat.
-// `zeitlimit` gilt in Millisekunden für jede Handlung ohne eigene Grenze. Ohne die Option gelten die 30 Sekunden von Playwright,
-// damit ein hängender Test schnell scheitert.
+// `zeitlimit` gilt in Millisekunden für jede Handlung ohne eigene Grenze. Die 30 Sekunden von Playwright reichen nicht:
+// Im CI teilen sich zwei Testdateien einen Rechner, und in der vollen Fassung dauert ein einzelnes Bild dort Sekunden.
 // Gewartet wird, bis auch alles nachgeladen ist, was nach dem Startknopf kommt. `nurStart` wartet nur auf den Startknopf.
 // `ohneBild`: Das Spiel läuft vollständig, nur die Zeichenaufrufe an die Grafik tun nichts. Ohne Grafikkarte kostet das Malen die meiste Zeit.
 // Nur für Tests, die Zustände prüfen. Was vom Bild abhängt (Farben, Nachbearbeitung), braucht die Vorgabe mit Bild. Das Auslesen des Bildes wirft deshalb.
@@ -45,12 +45,12 @@ async function oeffneSpiel({ starteServer = starte, browserTyp = ladePlaywright(
   }
 }
 
-async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = false, dpr = 1, vorab = null, kerne = null, abfrage = '', zeigersperre = false, zeitlimit = null, nurStart = false, ohneBild = false, uhrLaeuft = false }) {
+async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = false, dpr = 1, vorab = null, kerne = null, abfrage = '', zeigersperre = false, zeitlimit = 120000, nurStart = false, ohneBild = false, uhrLaeuft = false }) {
   const context = await browser.newContext({
     viewport: { width: breite, height: hoehe }, deviceScaleFactor: dpr,
     ...(mobil ? { hasTouch: true, isMobile: true } : {})
   });
-  if (zeitlimit !== null) context.setDefaultTimeout(zeitlimit);
+  context.setDefaultTimeout(zeitlimit);
   if (vorab) await context.addInitScript(vorab);
   if (kerne !== null) await context.addInitScript(n => { Object.defineProperty(Navigator.prototype, 'hardwareConcurrency', { get: () => n, configurable: true }); }, kerne);
   if (!zeigersperre) await context.addInitScript(() => { Element.prototype.requestPointerLock = () => Promise.resolve(); });
@@ -122,7 +122,7 @@ async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = fals
           new Promise(fertig => setTimeout(fertig, 30000).unref())
         ]);
         // Eigene Grenze: Mit dem längeren `zeitlimit` einer Datei hinge sonst jedes Schließen minutenlang.
-        await page.screenshot({ path: ordner + '/' + Date.now() + '.png', timeout: 30000 });
+        await page.screenshot({ path: ordner + '/' + Date.now() + '-' + process.pid + '.png', timeout: 30000 });
       } catch { /* Bild ist nur Beigabe */ }
       try { await browser.close(); } finally { await web.stop(); }
     },

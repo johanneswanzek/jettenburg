@@ -392,6 +392,59 @@ def huhn(r, i, q):
     return draussen(y / np.abs(y).max(), r, .12)
 
 
+def stimme(r, hz, sek, formanten, rau=.12, zisch=.2):
+    """Tierstimme: rauer Sägezahn mit wanderndem Grundton durch einige Resonanzen. hz: Stützstellen (Anteil, Frequenz)."""
+    t = zeit(sek)
+    f = np.interp(t / sek, *zip(*hz))
+    f *= 1 + rau * np.interp(t, np.arange(0, sek + .01, .006), r.standard_normal(int((sek + .01) / .006) + 1)[:len(np.arange(0, sek + .01, .006))])
+    p = np.cumsum(f) / RATE
+    y = 2 * (p % 1) - 1 + zisch * r.standard_normal(len(t))
+    F = np.fft.rfftfreq(len(y), 1 / RATE)
+    g = sum(a / (1 + ((F - m) / b) ** 2) for m, b, a in formanten)
+    return np.fft.irfft(np.fft.rfft(y) * g, len(y))
+
+
+@klang('Hund', 3, ziel=-24)
+def hund(r, i, q):
+    """Bellen eines mittelgroßen Hofhunds: ein, zwei oder drei Laute."""
+    y = np.zeros(int(1.6 * RATE))
+    s = 0.
+    for k in range(i + 1):
+        d = r.uniform(.15, .2)
+        b = stimme(r, [(0, 300), (.18, 520), (.5, 430), (1, 210)], d, [(620, 170, 1), (1250, 260, .7), (2600, 500, .25)], .09, .5)
+        setze(y, b * huelle(d, (0, 0), (.012, 1), (d * .55, .75), (d, 0)), s, r.uniform(.8, 1))
+        s += d + r.uniform(.16, .3)
+    return draussen(y / np.abs(y).max(), r, .35, .8)
+
+
+@klang('Gans', 3, ziel=-25)
+def gans(r, i, q):
+    """0 und 1: Schnattern. 2: Zischen."""
+    if i == 2:
+        return draussen(rausch(r, .8, 1800, 6500, 1) * huelle(.8, (0, 0), (.15, 1), (.55, .7), (.8, 0)), r, .12)
+    y = np.zeros(int(1.5 * RATE))
+    s = 0.
+    for k in range(3 + i):
+        d = r.uniform(.11, .2)
+        b = stimme(r, [(0, 330), (.3, 470), (1, 380)], d, [(900, 130, 1), (1500, 200, .9), (2900, 350, .35)], .05, .15)
+        setze(y, b * huelle(d, (0, 0), (.015, 1), (d * .7, .8), (d, 0)), s, r.uniform(.5, 1))
+        s += d + r.uniform(.05, .17)
+    return draussen(y / np.abs(y).max(), r, .3, .8)
+
+
+@klang('Schwein', 3, ziel=-26)
+def schwein(r, i, q):
+    """Grunzen beim Wühlen."""
+    y = np.zeros(int(1.4 * RATE))
+    s = 0.
+    for k in range(2 + i % 2):
+        d = r.uniform(.16, .3)
+        b = stimme(r, [(0, 75), (.4, 105), (1, 62)], d, [(330, 120, 1), (780, 190, .55), (1700, 400, .15)], .3, 1.1)
+        setze(y, b * huelle(d, (0, 0), (.03, 1), (d * .6, .7), (d, 0)), s, r.uniform(.5, 1))
+        s += d + r.uniform(.08, .3)
+    return draussen(y / np.abs(y).max(), r, .15)
+
+
 # --- Handlungen -------------------------------------------------------------------------------------------------------
 
 def rascheln(r, sek, unten, oben, koerner):

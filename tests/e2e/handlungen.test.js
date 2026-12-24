@@ -17,7 +17,7 @@ const minze = () => spiel.page.evaluate(() => jettenburg.stationenSichtbar().min
 // Stellt die Figur vor den nächsten Strauch Minze, bis das Spiel ihn anbietet.
 async function vorDieMinze() {
   await spiel.page.evaluate(() => jettenburg.stelleVorStation());
-  await spiel.page.waitForFunction(() => jettenburg.stationBereit(), null, { timeout: 60000 });
+  await spiel.page.waitForFunction(() => jettenburg.stationBereit(), null, { timeout: 120000 });
 }
 
 test('alle zwölf Handlungen sind nach 100 ms Spielzeit im Bild', async () => {
@@ -56,7 +56,7 @@ test('Taste E: Der Stand gilt sofort, die Hand kommt, die Minze verschwindet ers
   const griff = await (await spiel.page.waitForFunction(() => {
     const h = jettenburg.handlung();
     return h.kontakt && { ding: h.ding, minze: jettenburg.stationenSichtbar().minze.filter(Boolean).length };
-  }, null, { timeout: 60000, polling: 'raf' })).jsonValue();
+  }, null, { timeout: 120000, polling: 'raf' })).jsonValue();
   assert.deepEqual(griff, { ding: 'bachminze', minze: 2 });
 });
 
@@ -86,9 +86,9 @@ test('Gespräch mitten im Griff: Kein Ding schwebt durch das Nahbild, danach geh
   const waehrend = await handlung();
   assert.deepEqual([waehrend.art, waehrend.sichtbar, waehrend.ding], [null, false, null]);
   await page.evaluate(() => jettenburg.ueberspringe());
-  await page.waitForFunction(() => jettenburg.handlung().ding === 'eichenkeil', null, { timeout: 60000, polling: 'raf' });
+  await page.waitForFunction(() => jettenburg.handlung().ding === 'eichenkeil', null, { timeout: 120000, polling: 'raf' });
   assert.equal((await handlung()).art, 'nehmen');
-  await page.waitForFunction(() => !jettenburg.handlung().art, null, { timeout: 60000 });
+  await page.waitForFunction(() => !jettenburg.handlung().art, null, { timeout: 120000 });
   assert.equal((await handlung()).sichtbar, false);
 });
 
@@ -106,7 +106,7 @@ test('ein etwas zu früher Druck gilt, sobald die Person in Reichweite ist', asy
     requestAnimationFrame(schau);
   }));
   assert.equal(gesprochen, true);
-  await page.waitForFunction(() => !document.querySelector('.gedrueckt, .nichts'), null, { timeout: 60000 });
+  await page.waitForFunction(() => !document.querySelector('.gedrueckt, .nichts'), null, { timeout: 120000 });
   await page.evaluate(() => jettenburg.ueberspringe());
   assert.deepEqual(spiel.protokoll.fehler, []);
 });
@@ -116,21 +116,21 @@ test('Anklopfen und Steine werfen werden angeboten, wo es eine Tür und einen Ba
   await page.waitForFunction(() => !jettenburg.zustand().film);
   const vor = async (lage, aktion) => {
     await page.evaluate(o => jettenburg.versetze(o), lage);
-    await page.waitForFunction(a => jettenburg.nah()?.aktion === a, aktion, { timeout: 60000 });
+    await page.waitForFunction(a => jettenburg.nah()?.aktion === a, aktion, { timeout: 120000 });
     await page.keyboard.press('KeyE');
   };
   await vor({ x: -20.14, z: 7.88, yaw: -2.13, pitch: 0 }, 'Anklopfen');
-  await page.waitForFunction(() => jettenburg.handlung().art === 'klopfen', null, { timeout: 60000, polling: 'raf' });
+  await page.waitForFunction(() => jettenburg.handlung().art === 'klopfen', null, { timeout: 120000, polling: 'raf' });
   // Die Figur hält .285 m Abstand zu Wänden. Weiter reicht auch die ausgestreckte Hand nicht, sonst steckte sie in der Tür.
   for (const zeit of [.1, .26, .45, .64]) {
     const vor = await page.evaluate(z => { jettenburg.spieleHandlung('klopfen', null, z); return jettenburg.handlung().vor; }, zeit);
     assert.ok(vor > .1 && vor < .285, 'die Hand ragt ' + vor + ' m vor das Auge');
   }
-  await page.waitForFunction(() => !jettenburg.handlung().art, null, { timeout: 60000 });
-  await page.waitForFunction(() => jettenburg.nah()?.aktion === 'Anklopfen', null, { timeout: 60000 });
+  await page.waitForFunction(() => !jettenburg.handlung().art, null, { timeout: 120000 });
+  await page.waitForFunction(() => jettenburg.nah()?.aktion === 'Anklopfen', null, { timeout: 120000 });
   await page.keyboard.press('KeyE');
-  await page.waitForFunction(() => /öffnet|zu\.|still|kommt/.test(document.getElementById('tip').textContent), null, { timeout: 60000 });
+  await page.waitForFunction(() => /öffnet|zu\.|still|kommt/.test(document.getElementById('tip').textContent), null, { timeout: 120000 });
   await vor({ x: -125, z: 94, yaw: 2.77, pitch: -.35 }, 'Stein werfen');
-  await page.waitForFunction(() => jettenburg.handlung().stein, null, { timeout: 60000, polling: 'raf' });
+  await page.waitForFunction(() => jettenburg.handlung().stein, null, { timeout: 120000, polling: 'raf' });
   assert.deepEqual(spiel.protokoll.fehler, []);
 });

@@ -1,7 +1,7 @@
 'use strict';
 // Spielzustand, Klang, Dialoge, Anzeige, Eingabe, Schleife, Aufbau der Welt, Sichern und Fortsetzen. Wichtige Namen: player, stage, use, line, stimmziel, hud, loop, sichern, setzeStand.
 import './klang.js';
-import {GRENZEN,verdeckt} from './kollision.js';
+import {GRENZEN,eingeschlossen,verdeckt} from './kollision.js';
 import {stimmungGenannt} from './lichtstimmung.js';
 import {FESTE_STUNDE,UHR,fensterlicht,lichtZur,rueckeUhr} from './tageszeit.js';
 import {festesWetter,wetterZur} from './wetter.js';
@@ -25,7 +25,7 @@ import {zeigeLaib} from './brotstand.js';
 import {displayStage,endFilm,film,flatFov,fulfill,journal,laufWeite,questAt,setzeRegie,shoot,startFilm,still,walkStep} from './regie.js';
 import {STAND_SCHLUESSEL,leseStand,packeStand} from './spielstand.js';
 import {naehe,spaeter,starteNachladen} from './nachladen.js';
-import {brichRedeAb,gansAngebot,gegenueber,haendlerstand,pruefeSperren,redeVor,redeWeiter,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehleTaste,zeilenFuer} from './reihenspiel.js';
+import {brichRedeAb,gansAngebot,gegenueber,haendlerstand,pruefeSperren,redeVor,redeWeiter,reihenFestes,reihenPlaetze,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehleTaste,zeilenFuer} from './reihenspiel.js';
 import {NEBEN} from './reihen.js';
 import {aufgabeVon,laufende,liesLauf} from './reihenlauf.js';
 import {stelleDinge} from './dinge.js';
@@ -37,6 +37,7 @@ import {GANG,beschleunige,federn,neueFeder,schrittlaenge,wippen,zieltempo} from 
 import {MUSIKSPUREN,dorfklang,klangAn,klangVorab,musikTakt,tracks} from './klang.js';
 import {KLAENGE,untergrund,wiesenpegel} from './klangplan.js';
 import {zeigeMessung} from './messung.js';
+import {baueDorfregie,belebeRegie} from './dorfregie.js';
 import {glockeVerklungen,mischeRuf,rempleAn,ruf,stopRuf,zurufTakt} from './zuruf.js';
 const anfang={x:-36,z:-14,yaw:-.88,pitch:0},player={...anfang},keys={},vel=new T.Vector2(),pad=new T.Vector2();
 let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,glockeNeu=false,nextTalk=0,tipEnd=0,silent=false;
@@ -588,7 +589,7 @@ function loop(now){
   sceneTime+=dt;tickUniform.value=sceneTime;
   if(playing)t+=dt;if(sceneTime>1)adapt(raw)
   if(gegenueber()>=0&&gegenueber()<6)wartezeit[gegenueber()>>1]+=dt;
-  articulation(dt);for(let o of villagers)duty(o,started?t:sceneTime,dt);belebeDorf(sceneTime,dt);
+  articulation(dt);for(let o of villagers)duty(o,started?t:sceneTime,dt);belebeDorf(sceneTime,dt);belebeRegie(dt);
   for(let fn of animated)fn(sceneTime);
   if(playing){move(dt);tagesgang(dt);blendet(dt);dialogue();shoot();bewegeHaende(dt);bewegeHandlung(dt);hud();trageLaib(dt);pruefeVorgemerkt();miniKarte();zurufTakt();volume();if(t>=merkenAb)sichern()}
   else if(!started){waermeHandlungenVor();cam.rotation.y+=sin(sceneTime*.43)*dt*.004}
@@ -597,7 +598,7 @@ function loop(now){
  if(loaded>=jobs.length&&$('start').disabled){himmelslicht();setzeKartenNaehe(naehe(scene,player.x,player.z));$('start').disabled=false;performance.mark('startknopf');starteNachladen();$('label').textContent=fortgesetzt?'Weitergehen':'Dorf betreten';$('load').hidden=true}
  requestAnimationFrame(loop)
 }
-objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();haendlerstand();finishing();atmosphere();fundstellen();stelleDinge();flush();sperreReihenOrte();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();baueHandlungen();
+objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();haendlerstand();finishing();atmosphere();fundstellen();stelleDinge(reihenPlaetze.map(o=>[o.root.position.x,o.root.position.z]),reihenFestes());flush();sperreReihenOrte();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();baueDorfregie();baueHandlungen();
 // Saved game. Read once after the world stands, written on stage changes, on pause and at calm intervals.
 // Without localStorage (private window, policy) `speicher` stays empty and the game runs as before.
 const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:GRENZEN,wahl:{stueck:[...$('stueck').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value),licht:[...$('licht').options].map(o=>o.value),wetter:[...$('wetter').options].map(o=>o.value),bewegung:['an','aus'],vibration:['an','aus']}};
@@ -650,9 +651,10 @@ function setzeStand(f){
   site.done=+s<stage||+s===stage&&!!f?.done[k];zeigeStation(site,+s)
  });
  zeigeLaib(stage,STUFEN);setzeTasche(f);setzeReihen(f?.reihen);
- // A spot that has since been built over would hold the player captive.
+ // A spot that has since been built over or fenced in would hold the player captive.
  const p=f?.player;if(p)pruefeSperren(p,true);
- Object.assign(player,p&&!intersects(p.x,p.z,.285)?p:anfang);
+ const frei=(x,z)=>!intersects(x,z,.285);
+ Object.assign(player,p&&frei(p.x,p.z)&&!eingeschlossen(p.x,p.z,frei)?p:anfang);
  zeigeKapitel()
 }
 // Title screen and pause menu name the chapter at hand. The text node sits between the two ornamental lines.
