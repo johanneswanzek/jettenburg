@@ -69,7 +69,7 @@ function schickeRudel(art,punkte,tempo){
  if(!rudel)return null;
  rudel.forEach((o,k)=>{
   // Hintereinander und leicht versetzt, damit sie nicht in einer Reihe laufen.
-  const seite=k?(k%2?.3:-.3):0;o.x=punkte[0].x+seite;o.z=punkte[0].z+seite;o.heimweg=true;
+  const seite=k?(k%2?.3:-.3):0;o.x=punkte[0].x;o.z=punkte[0].z;o.heimweg=true;
   treibe(o,punkte.map(p=>({x:p.x+seite,z:p.z+seite})),0);o.zug.halt=k*.75;o.zug.voll=tempo*(1-.02*k)
  });
  return rudel
@@ -101,10 +101,15 @@ const ABLAUF={
  hundkatze(p){const k=schickeRudel('katze',p,4.1),h=k&&schickeRudel('hund',p,4);if(h)h[0].zug.halt=.9;return imZug(h?[...k,...h]:k)},
  bote(p){const o=mitNummer(35);schicke(o,p,{ab:true,tempo:2.7,rennt:true});o.ruft='bote';return {dauert:()=>!!o.dienst}},
  wettlauf(){
-  const kinder=laeufer(),platz=kinder.map(o=>o===o.game.kids[0]?o.path.start:o.path.end),hin=durchzug({spieler:player,knoten:wegenetz.knoten,imNetz:wegenetz.imNetz,verdeckt:()=>true,zufall:regieZufall});
+  const kinder=laeufer(),platz=kinder.map(o=>o===o.game.kids[0]?o.path.start:o.path.end),[a]=kinder;
   // Ihr Spielplatz ist für alle anderen gesperrt, für sie selbst nicht.
-  const offen={...wegenetz,begehbar:(x,z)=>!intersects(x,z,.3)},weg=hin&&sucheWeg(offen,kinder[0],hin.mitte),heim=hin&&sucheWeg(offen,hin.mitte,platz[0]);if(!weg||!heim)return null;
-  kinder.forEach((o,k)=>{o.lauf=null;schicke(o,[...weg.slice(1),...heim.slice(1,-1),{...platz[k]}],{tempo:2.5-.12*k,fertig:kindHeim});o.wait=.9*k;o.ruft='wettlauf'});
+  const offen={...wegenetz,begehbar:(x,z)=>!intersects(x,z,.3)},ziele=wegenetz.knoten.filter((k,i)=>wegenetz.imNetz(i)&&abstandZu(k)<26&&abstandZu(k)>3&&dist(k.x-a.x,k.z-a.z)>12&&dist(k.x-a.x,k.z-a.z)<40);
+  // Hin und auf demselben Weg zurück, höchstens 65 m weit, sonst ist es kein Wettlauf mehr.
+  let weg=null;
+  for(let n=0;n<5&&ziele.length&&!weg;n++){const w=sucheWeg(offen,a,ziele[Math.floor(regieZufall()*ziele.length)]);if(w&&w.reduce((s,p,i)=>i?s+dist(p.x-w[i-1].x,p.z-w[i-1].z):0,0)<65)weg=w}
+  if(!weg)return null;
+  const heim=[...weg].reverse();
+  kinder.forEach((o,k)=>{o.lauf=null;schicke(o,[...weg.slice(1).map(p=>({...p})),...heim.slice(1,-1).map(p=>({...p})),{...platz[k]}],{tempo:2.5-.12*k,fertig:kindHeim});o.wait=.9*k;o.ruft='wettlauf'});
   return {dauert:()=>kinder.some(o=>o.dienst)}
  },
  ochsenkarren(p){
@@ -127,6 +132,8 @@ const ABLAUF={
  },
  kirchgang(){
   const platz=arbeitsorte.get('kirche'),alle=freieLeute(platz,80).filter(o=>o.zweck?.platz!==platz).slice(0,12).filter(o=>{const kam=weise(o,platz,o,9,120);if(kam)o.arbeit=null;return kam});
+  // Wer schon auf dem Weg zur Kirche ist oder dort betet, gehört dazu.
+  alle.push(...freieLeute(platz,80).filter(o=>o.zweck?.platz===platz&&!alle.includes(o)));
   if(alle.length<3)return null;
   alle[0].ruft='kirchgang';for(const o of alle)o.tempo=1.25;
   return beisammen(alle,platz)
@@ -176,7 +183,8 @@ function belebeRegie(dt){
  for(const p of arbeitsorte.values())if(abstandZu(p)<58)zeigePlatz(p,bewohner.some(o=>o.arbeit&&o.zweck?.platz===p&&!o.zweck.fleck));
  fertigGeraete();
  // Wer nach einem Zug weit weg von daheim und ungesehen ist, ist wieder zu Hause.
- for(const o of tiere)if(o.heimweg&&!o.zug&&unbeobachtet(o)&&abstandZu(o.heim)>30){
+ // Eben erst hinter der Ecke verschwunden? Dann noch zwei Sekunden warten.
+ for(const o of tiere)if(o.zug)o.heimAb=t+2;else if(o.heimweg&&t>o.heimAb&&unbeobachtet(o)&&abstandZu(o.heim)>30){
   const r=.55*Math.sqrt(o.k),p={x:o.heim.x+r*Math.sin(o.k*2.4),z:o.heim.z+r*Math.cos(o.k*2.4)};
   if(unbeobachtet(p)){Object.assign(o,p);o.heimweg=false;o.ziel=null}
  }
