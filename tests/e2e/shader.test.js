@@ -18,7 +18,8 @@ function waechter() {
 }
 
 for (const [fassung, kerne] of [['sparsame', 4], ['volle', 8]]) test(fassung + ' Fassung: Jeder Eingriff in einen Shader trifft, und alle Shader übersetzen', async () => {
-  const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne, vorab: waechter });
+  // Ohne Grafikkarte antwortet die Seite nach dem Startknopf erst, wenn alles übersetzt ist: am 24.12.2026 schon auf main bis zu 33 s.
+  const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne, zeitlimit: 90000, vorab: waechter });
   try {
     await spiel.betreten();
     // Konrads Laib übersetzt erst, wenn Agnes ihn hergegeben hat.
