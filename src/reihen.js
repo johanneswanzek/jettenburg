@@ -6,7 +6,9 @@
 const GAESTE=[
  {name:'Apollonia Renz',trade:'Ochsenwirtin',x:149.6,z:53.6,blick:20,figur:8},
  {name:'Veltin Kremer',trade:'Händler',x:-36.65,z:66.5,blick:90,figur:15},
- {name:'Jodok Haug',trade:'Pfarrer',x:-4.4,z:4.6,blick:-60,figur:21,stoff:0x232127,talar:true}
+ {name:'Jodok Haug',trade:'Pfarrer',x:-4.4,z:4.6,blick:-60,figur:21,stoff:0x232127,talar:true},
+ {name:'Utz Schäfer',trade:'Schäfer',x:-92,z:76,blick:60,figur:3,stoff:0x5f5443},
+ {name:'Caspar Rilling',trade:'Schultheiß',x:-17.6,z:-21.4,blick:-90,figur:13}
 ];
 // Jede Zeile: [Person, Text, Dauer der Aufnahme in Sekunden]. Der Schlüssel ist der Dateiname der Stimme: assets/audio/r-<schlüssel>.mp3.
 const REDE={
@@ -107,12 +109,61 @@ const REDE={
  'plausch-konrad-pfarrer':[2,'Vergesslich, sagt der Pfarrer! Wo hab ich denn jetzt den Schlüssel hingelegt?',3.96],
  'plausch-konrad-kraehe':[2,'Für eine Krähe will er beten! Was hast du dem Pfarrer bloß erzählt?',4.0],
  'plausch-veit-ahn':[4,'Jeden Abend, wenn es läutet, denk ich: Gut gemacht, Großvater.',3.82],
- 'plausch-veit-glatt':[4,'Am Sonntag geh ich auf die Burg und zeig meinem Buben das Zeichen.',3.6]
+ 'plausch-veit-glatt':[4,'Am Sonntag geh ich auf die Burg und zeig meinem Buben das Zeichen.',3.6],
+ // Das verlorene Lamm
+ 'lamm-1':[9,'Hast du ein Lamm gesehen? Weiß, mit schwarzem Ohr. Seit heut Nacht fehlt es mir.',5.26],
+ 'lamm-2':[9,'Es hat ein Glöckchen am Hals. Geh du suchen! Ich kann hier nicht weg.',4.0],
+ 'lamm-agnes':[0,'Ein Lamm? Das hat mir in den Mehlsack geniest! Dann ist es die Gasse hinauf.',4.93],
+ 'lamm-elsbeth':[3,'Mein halber Salbei ist weg. Ein Hase war das nicht! Zur Brunnenstraße ist es gerannt.',5.72],
+ 'lamm-dank':[9,'Da bist du ja, du Streunerin! Vergelt es dir Gott, dass du sie heimbringst.',4.82],
+ 'lamm-riemen':[9,'Aus dem Kirchturm? Den hat mir die Weberin gegeben! Da, nimm. Ein Strick tut es auch.',5.69],
+ 'lamm-schoen':[9,'Gell, ein schöner Riemen. So weiches Leder findest du auf keinem Markt.',4.9],
+ 'lamm-lohn':[9,'Die Flöte hab ich im Winter geschnitzt. Blas leise, sonst laufen dir alle nach.',4.93],
+ 'lamm-konrad':[2,'Mein Riemen! Jetzt hab ich zwei. Einen für die Glocke und einen für die Hose.',5.08],
+ // Kranke Klauen
+ 'klauen-1':[9,'Drei Schafe hinken mir. Die Klauen sind heiß und faul. Geht das um, dann bin ich arm.',6.05],
+ 'klauen-bitter':[9,'Drei Gulden zahl ich wegen dir! Aber die Schafe können nichts dafür. Drei hinken.',5.9],
+ 'klauen-2':[9,'Die Elsbeth kennt ein Kraut. Frag du sie. Zu mir sagt sie bloß, ich stink nach Schaf.',5.58],
+ 'klauen-elsbeth':[3,'Schafgarbe und Eichenrinde, daraus koch ich einen Sud. Drei Hände voll brauch ich.',5.36],
+ 'klauen-elsbeth-2':[3,'Weiße Blüten, hörst du? Das Gelbe ist Hahnenfuß. Der brennt auf der Haut.',5.26],
+ 'klauen-gut':[3,'Lauter Weißes, und gute Rinde. Jetzt noch sieden. Da, trag den Topf vorsichtig.',5.58],
+ 'klauen-gelb':[3,'Da ist Hahnenfuß drin! Siehst du das Gelbe? Das brennt den Schafen die Haut weg.',5.0],
+ 'klauen-nochmal':[3,'Recht so. Drüben am Bach steht noch genug. Weiß, hörst du? Nicht gelb!',4.79],
+ 'klauen-trotzdem':[3,'Auf deine Verantwortung! Ich tu Schmalz dazu, dann brennt es halb so arg.',4.5],
+ 'klauen-nachher':[3,'Siehst du, geht doch. Jetzt sieden, und dann trägst du mir den Topf hinunter.',4.43],
+ 'klauen-ende-gut':[9,'Schau, sie tritt schon wieder auf! Sag der Elsbeth, ich wasch mich, bevor ich komm.',4.86],
+ 'klauen-ende-scharf':[9,'Geschrien haben sie, als wär der Wolf da. Na ja. Hinken tun sie bloß noch halb.',5.51],
+ 'klauen-lohn':[9,'Da, ein Säckchen Wolle. Die feinste, vom Hals. Für ein Kissen reicht es.',4.97],
+ 'klauen-lohn-bitter':[9,'Da, ein Säckchen Wolle. Ich bleib keinem was schuldig. Dir auch nicht.',4.79],
+ // Der versetzte Stein
+ 'stein-1':[10,'Du kommst viel herum. Unten am Hollbach steht ein Grenzstein drei Schritt zu weit.',5.44],
+ 'stein-2':[10,'Alle sagen, der Schäfer war es. Schau dir den Stein an und hör dich um.',4.72],
+ 'stein-3':[10,'Aber sei gescheit. Was du mir sagst, das gilt. Einer muss dafür zahlen.',5.0],
+ 'stein-utz':[9,'Ich? Meine Schafe fressen Gras und keine Steine! Frag lieber, wer einen Wagen hat.',5.69],
+ 'stein-veit':[4,'Der Stein? Ja. Im Frühjahr ist mein Wagen dran hängen geblieben. Da hat es geruckt.',5.72],
+ 'stein-veit-2':[4,'Ich hätt was sagen sollen. Aber auf so was steht Strafe. Und ich hab vier Kinder.',5.29],
+ 'stein-jakob':[1,'Der Schäfer war es, das weiß doch jeder! Gesehen? Nein. Gesehen hab ich nichts.',5.72],
+ 'stein-aussage':[10,'So, jetzt red. Wer hat den Stein versetzt?',3.17],
+ 'stein-urteil-veit':[10,'Der Veit, mit dem Wagen? Dann setzt du ihn zurück, und er zahlt den Umtrunk.',4.82],
+ 'stein-urteil-utz':[10,'Hab ich es doch gewusst! Dann zahlt er drei Gulden. Und du setzt den Stein zurück.',5.15],
+ 'stein-urteil-keiner':[10,'Keiner also. Dann zahlt das ganze Dorf, und alle schimpfen auf mich. Danke schön!',5.33],
+ 'stein-ende':[10,'Steht er wieder auf den Scherben? Gut. Die legt man drunter, damit keiner lügen kann.',4.97],
+ 'stein-lohn':[10,'Fünf Heller aus der Gemeindekasse. Zähl nach! Ich mach das auch immer.',4.25],
+ // Danach
+ 'plausch-utz':[9,'Zweihundert Stück hab ich. Die andern stehen drüben auf der Brache.',3.96],
+ 'plausch-utz-gut':[9,'Alle fressen wieder, und keins hinkt. So soll ein Herbst anfangen.',4.61],
+ 'plausch-utz-riemen':[9,'Der Riemen hält. Das Lamm hör ich jetzt bis hinunter an den Bach.',4.28],
+ 'plausch-utz-schuld':[9,'Drei Gulden! Für einen Stein, den ich nie angerührt hab. Such deine Lämmer selber.',5.65],
+ 'plausch-veit-schuld':[4,'Jetzt zahlt der Schäfer für mich. Ich schlaf nicht mehr gut. War das recht von uns?',5.51],
+ 'plausch-veit-umtrunk':[4,'Den Umtrunk hab ich bezahlt. War gar nicht so teuer. Und leichter ist mir auch.',4.9],
+ 'plausch-caspar':[10,'Ich bin der Schultheiß. Wer Streit hat, kommt zu mir. Also kommen alle.',4.93],
+ 'plausch-caspar-keiner':[10,'Acht Heller zahlt jedes Haus. Und wem schimpfen sie nach? Mir!',4.39]
 };
 // Eine Reihe fasst Aufträge zusammen, die eine Geschichte erzählen.
 const REIHEN=[
  {id:'pfund',titel:'Das leichte Pfund',auftraege:['reifen','sack','probe']},
- {id:'glocke',titel:'Die stumme Glocke',auftraege:['riemen','besuch','burg']}
+ {id:'glocke',titel:'Die stumme Glocke',auftraege:['riemen','besuch','burg']},
+ {id:'herde',titel:'Fremde Herde',auftraege:['lamm','klauen','stein']}
 ];
 // Bedingungen (wenn): fertig [Aufträge], schalter [gesetzt], ohne [nicht gesetzt]. Alles muss gelten.
 //
@@ -120,7 +171,7 @@ const REIHEN=[
 // Eine Stufe: aufgabe (Buchtext), hinweis (Zeile auf der Rolle), ziele, brauche (Zahl der nötigen Ziele, sonst alle ohne frei), nach (nächste Stufe).
 // Ein Ziel ist ein Gespräch {person, rede, wahl} oder ein Ort {ort, aktion, x, z, hoehe, richtung/dreh (Drehung des Orts oder des Gegenstands), ding, danach, bleibt, fund, klang, fassung (des Klangs), handlung, greift}. handlung nennt die Bewegung der eigenen Hand aus handpose.js, greift das Ding darin, wenn es nicht das aus gibt oder nimmt ist. bleibt: Was der Spieler nicht genommen hat, steht auch nach der Stufe noch da. klang nennt einen Klang für klangAn(), ohne fassung wechselt sie zufällig. Beide kennen:
 //  wenn (sonst gibt es das Ziel nicht), frei (hilft, ist aber nicht nötig), setzt [Schalter], gibt/nimmt {Gegenstand: Anzahl}, laeutet (Schläge der Kirchenglocke), nach (springt sofort weiter).
-// rede: Schlüssel aus REDE oder {wenn, zeile}. wahl: [{text, rede, setzt, gibt, nimmt, nach}]. fund: Text, der nach der Aktion erscheint.
+// rede: Schlüssel aus REDE oder {wenn, zeile}. wahl: [{text, rede, wenn (sonst steht die Antwort nicht zur Wahl), setzt, gibt, nimmt, nach}]. fund: Text, der nach der Aktion erscheint.
 // nach:'fertig' beendet den Auftrag.
 const NEBEN={
  reifen:{titel:'Reifen für das Fass',lohn:'Ein kleiner Daubenbecher',stufen:{
@@ -208,10 +259,71 @@ const NEBEN={
    {ort:'Turm von St. Ulrich',aktion:'Balken ablegen',handlung:'geben',x:-1.7,z:-3.1,richtung:.54,hoehe:1.1,ding:'balkenZeichen',danach:'da',bleibt:true,klang:'Ablegen',wenn:{schalter:['balken-ahn']},nimmt:{balken:1}}]},
   melden:{aufgabe:'Sag Veit Zimmermann, dass der Balken da ist',hinweis:'Der Balken liegt am Turm',nach:'fertig',ziele:[
    {person:4,rede:[{wenn:{schalter:['balken-ahn']},zeile:'burg-ahn'},{wenn:{ohne:['balken-ahn']},zeile:'burg-glatt'},'burg-lohn'],gibt:{kreisel:1}}]}
+ }},
+ lamm:{titel:'Das verlorene Lamm',lohn:'Eine geschnitzte Flöte',wenn:{fertig:['riemen']},stufen:{
+  angebot:{aufgabe:'Sprich mit dem Schäfer am Hollbach',nach:'suche',ziele:[{person:9,rede:['lamm-1','lamm-2']}]},
+  suche:{aufgabe:'Finde zwei Spuren von dem Lamm',hinweis:'Frag im Dorf und sieh dir die Zäune an',brauche:2,nach:'fangen',ziele:[
+   {person:0,rede:['lamm-agnes']},{person:3,rede:['lamm-elsbeth']},
+   {ort:'Zaun an der Gasse',aktion:'Wolle am Zaun ansehen',handlung:'aufnehmen',greift:'wollflocke',x:23.4,z:33.5,dreh:.2,hoehe:1.3,ding:'wollfang',klang:'Aufheben',fund:'Weiße Wolle, frisch und noch fettig. Die Spur führt zur Brunnenstraße.'}]},
+  fangen:{aufgabe:'Such das Lamm an der Brunnenstraße',hinweis:'Hör auf das Glöckchen',nach:'heim',ziele:[
+   {ort:'Brunnenstraße',aktion:'Lamm auf den Arm nehmen',handlung:'nehmen',x:77,z:25.5,hoehe:1.2,ding:'lamm',danach:'weg',klang:'Lammglocke',gibt:{lamm:1},fund:'Das Glöckchen hängt an einem breiten Riemen. Hirschleder!'}]},
+  heim:{aufgabe:'Bring das Lamm zum Schäfer am Hollbach',hinweis:'Auf dem Arm · Ein müdes Lamm',nach:'fertig',ziele:[
+   {person:9,rede:['lamm-dank'],nimmt:{lamm:1},gibt:{floete:1},wahl:[
+    {text:'Der Riemen gehört in den Kirchturm.',rede:['lamm-riemen','lamm-lohn'],gibt:{hirschriemen:1},nach:'riemen'},
+    {text:'Ein schöner Riemen ist das.',rede:['lamm-schoen','lamm-lohn'],setzt:['riemen-verschwiegen']}]}]},
+  riemen:{aufgabe:'Bring Konrad Sauter seinen alten Riemen',hinweis:'Erhalten · Der Riemen aus dem Turm',nach:'fertig',ziele:[
+   {person:2,rede:['lamm-konrad'],nimmt:{hirschriemen:1}}]}
+ }},
+ klauen:{titel:'Kranke Klauen',lohn:'Ein Säckchen feine Wolle',wenn:{fertig:['lamm']},stufen:{
+  angebot:{aufgabe:'Sprich mit dem Schäfer am Hollbach',nach:'rat',ziele:[{person:9,rede:[{wenn:{ohne:['schuld-utz']},zeile:'klauen-1'},{wenn:{schalter:['schuld-utz']},zeile:'klauen-bitter'},'klauen-2']}]},
+  rat:{aufgabe:'Frag Elsbeth Krämer nach einem Kraut',hinweis:'Drei Schafe hinken',nach:'rinde',ziele:[{person:3,rede:['klauen-elsbeth','klauen-elsbeth-2']}]},
+  rinde:{aufgabe:'Schäl Rinde vom Eichenstamm am Bach',hinweis:'Für den Sud: Eichenrinde und Schafgarbe',nach:'sammeln',ziele:[
+   {ort:'Wiese am Hollbach',aktion:'Rinde vom Eichenstamm schälen',handlung:'pfluecken',greift:'eichenrinde',x:-99,z:82.2,hoehe:1.1,ding:'eichenrinde',danach:'weg',klang:'Rute',gibt:{kraut:1}}]},
+  sammeln:{aufgabe:'Pflück zwei Büschel Schafgarbe am Bach',hinweis:'Weiße Blüten, keine gelben',brauche:2,nach:'sud',ziele:[
+   ...[[-104.5,84.5],[-96.5,88.6]].map(([x,z])=>({ort:'Wiese am Hollbach',aktion:'Weiße Blüten pflücken',handlung:'pfluecken',greift:'schafgarbe',x,z,hoehe:1,ding:'schafgarbe',danach:'weg',bleibt:true,klang:'Rute',gibt:{kraut:1}})),
+   ...[[-101,86.6],[-107.4,88]].map(([x,z])=>({ort:'Wiese am Hollbach',aktion:'Gelbe Blüten pflücken',handlung:'pfluecken',greift:'hahnenfuss',x,z,hoehe:1,ding:'hahnenfuss',danach:'weg',bleibt:true,klang:'Rute',gibt:{kraut:1},setzt:['hahnenfuss'],fund:'Der Saft brennt an den Fingern.'}))]},
+  sud:{aufgabe:'Bring Elsbeth Krämer die Kräuter',hinweis:'Gesammelt · Drei Hände voll',brauche:1,nach:'waschen',ziele:[
+   {person:3,wenn:{ohne:['hahnenfuss']},rede:['klauen-gut'],nimmt:{kraut:3},gibt:{sud:1}},
+   {person:3,wenn:{schalter:['hahnenfuss']},rede:['klauen-gelb'],nimmt:{kraut:3},wahl:[
+    {text:'Dann such ich noch einmal.',rede:['klauen-nochmal'],nach:'nachlese'},
+    {text:'Koch es trotzdem. Es eilt.',rede:['klauen-trotzdem'],setzt:['sud-scharf'],gibt:{sud:1}}]}]},
+  nachlese:{aufgabe:'Pflück noch einmal weiße Schafgarbe am Bach',hinweis:'Weiß, nicht gelb',nach:'sud2',ziele:[
+   {ort:'Wiese am Hollbach',aktion:'Weiße Blüten pflücken',handlung:'pfluecken',greift:'schafgarbe',x:-90,z:87.4,hoehe:1,ding:'schafgarbe',danach:'weg',klang:'Rute',gibt:{kraut:1}}]},
+  sud2:{aufgabe:'Bring Elsbeth Krämer die Schafgarbe',hinweis:'Lauter weiße Blüten',nach:'waschen',ziele:[{person:3,rede:['klauen-nachher'],nimmt:{kraut:1},gibt:{sud:1}}]},
+  waschen:{aufgabe:'Wasch den drei Schafen die Klauen',hinweis:'Erhalten · Ein Topf warmer Sud',nach:'zurueck',ziele:
+   [[-88,71.4],[-84.6,74],[-89.4,80]].map(([x,z])=>({ort:'Herde am Hollbach',aktion:'Klauen waschen',handlung:'schoepfen',greift:'sud',x,z,hoehe:1.35,klang:'Steinwasser'}))},
+  zurueck:{aufgabe:'Sprich mit dem Schäfer am Hollbach',hinweis:'Alle drei sind versorgt',nach:'fertig',ziele:[
+   {person:9,rede:[{wenn:{ohne:['sud-scharf']},zeile:'klauen-ende-gut'},{wenn:{schalter:['sud-scharf']},zeile:'klauen-ende-scharf'},{wenn:{ohne:['schuld-utz']},zeile:'klauen-lohn'},{wenn:{schalter:['schuld-utz']},zeile:'klauen-lohn-bitter'}],nimmt:{sud:1},gibt:{wolle:1}}]}
+ }},
+ stein:{titel:'Der versetzte Stein',lohn:'Fünf Heller',wenn:{fertig:['lamm']},stufen:{
+  angebot:{aufgabe:'Sprich mit Schultheiß Caspar am Rathaus',nach:'zeugen',ziele:[{person:10,rede:['stein-1','stein-2','stein-3']}]},
+  zeugen:{aufgabe:'Finde drei Hinweise zum Grenzstein',hinweis:'Sieh dir den Stein am Hollbach an und hör dich um',brauche:3,nach:'aussage',ziele:[
+   {person:9,rede:['stein-utz']},{person:4,rede:['stein-veit','stein-veit-2'],setzt:['veit-gestanden']},{person:1,rede:['stein-jakob']},
+   {ort:'Grenze am Hollbach',aktion:'Grenzstein ansehen',handlung:'abstuetzen',x:-80,z:85.5,hoehe:1.3,klang:'Stein',fund:'Er steht schief, die Erde ringsum ist aufgeworfen. Unten klebt alte Wagenschmiere.'},
+   {ort:'Grenze am Hollbach',aktion:'Loch im Gras ansehen',handlung:'abstuetzen',x:-83.4,z:83.6,hoehe:1,ding:'scherben',klang:'Rute',fund:'Drei Ziegelscherben liegen darin. Hier stand er früher.'}]},
+  aussage:{aufgabe:'Sag Schultheiß Caspar, wer es war',hinweis:'Dein Wort entscheidet',nach:'graben',ziele:[
+   {person:10,rede:['stein-aussage'],wahl:[
+    {text:'Veits Wagen. Gewollt hat er es nicht.',rede:['stein-urteil-veit'],setzt:['schuld-veit'],wenn:{schalter:['veit-gestanden']}},
+    {text:'Der Schäfer war es.',rede:['stein-urteil-utz'],setzt:['schuld-utz']},
+    {text:'Das weiß keiner. Setzt ihn zurück.',rede:['stein-urteil-keiner'],setzt:['schuld-keiner']}]}]},
+  graben:{aufgabe:'Grab den Grenzstein am Hollbach aus',hinweis:'Er steht drei Schritt zu weit',nach:'setzen',ziele:[
+   {ort:'Grenze am Hollbach',aktion:'Stein ausgraben',handlung:'aufnehmen',x:-80,z:85.5,hoehe:1.3,ding:'grenzsteinSchief',danach:'weg',klang:'Graben',gibt:{grenzstein:1}}]},
+  setzen:{aufgabe:'Setz den Grenzstein zurück',hinweis:'Er gehört auf die drei Scherben',nach:'melden',ziele:[
+   {ort:'Grenze am Hollbach',aktion:'Stein auf die Scherben setzen',handlung:'abstuetzen',x:-83.4,z:83.6,hoehe:1.3,ding:'grenzstein',danach:'da',klang:'Graben',nimmt:{grenzstein:1}}]},
+  melden:{aufgabe:'Geh zu Schultheiß Caspar am Rathaus',hinweis:'Der Stein steht wieder richtig',nach:'fertig',ziele:[{person:10,rede:['stein-ende','stein-lohn'],gibt:{heller:5}}]}
  }}
 };
 // Was jemand sagt, wenn er gerade nichts will. Der erste passende Eintrag gilt, bei mehreren Zeilen im Wechsel. Personen 0 bis 5 ohne Treffer plaudern wie bisher.
 const GEPLAUDER=[
+ {person:4,wenn:{schalter:['schuld-utz','veit-gestanden'],fertig:['stein']},zeilen:['plausch-veit-schuld']},
+ {person:4,wenn:{schalter:['schuld-veit'],fertig:['stein']},zeilen:['plausch-veit-umtrunk']},
+ {person:9,wenn:{schalter:['schuld-utz']},zeilen:['plausch-utz-schuld']},
+ {person:9,wenn:{fertig:['klauen'],schalter:['riemen-verschwiegen'],ohne:['sud-scharf']},zeilen:['plausch-utz-gut','plausch-utz-riemen']},
+ {person:9,wenn:{fertig:['klauen'],ohne:['sud-scharf']},zeilen:['plausch-utz-gut']},
+ {person:9,wenn:{schalter:['riemen-verschwiegen']},zeilen:['plausch-utz-riemen','plausch-utz']},
+ {person:9,zeilen:['plausch-utz']},
+ {person:10,wenn:{schalter:['schuld-keiner'],fertig:['stein']},zeilen:['plausch-caspar-keiner']},
+ {person:10,zeilen:['plausch-caspar']},
  {person:0,wenn:{schalter:['veltin-still'],fertig:['probe']},zeilen:['plausch-agnes-still']},
  {person:0,wenn:{schalter:['veltin-laut'],fertig:['probe']},zeilen:['plausch-agnes-laut']},
  {person:1,wenn:{fertig:['reifen']},zeilen:['plausch-jakob']},
