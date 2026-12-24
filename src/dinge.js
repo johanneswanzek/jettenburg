@@ -134,7 +134,7 @@ function stelleDinge(){
  const freiKreise=[...tuerPlaetze,...scene.getObjectByName('kirchhecke').userData.stoecke,...HUEHNERHOEFE,...Object.values(FUNDORTE).map(({x,z})=>[x,z,1.2])];
  const flaechen=[],hindernisse=new Map(),strassen=new Map(),raster=new Map();
  for(const o of obstacles)lege(hindernisse,o.x,o.z,Math.hypot(o.r,o.t),o);
- // Neben dem Weg bleibt so viel frei, wie routes() (bewohner.js) für die Spuren der Passanten verlangt. Sonst liefen sie andere Strecken.
+ // Neben dem Weg bleibt so viel frei, wie die Bewohner auf ihren Wegen brauchen (bereiteWege, spuren.js).
  for(const [,breit,pts] of roads)for(let i=1;i<pts.length;i++){
   const [a,b]=pts[i-1],[u,v]=pts[i],n=Math.ceil(dist(u-a,v-b)/12)||1;
   for(let k=0;k<n;k++){const teil=[a+(u-a)*k/n,b+(v-b)*k/n,a+(u-a)*(k+1)/n,b+(v-b)*(k+1)/n,Math.max(breit*.5-.1,breit*.235+.82)];lege(strassen,(teil[0]+teil[2])/2,(teil[1]+teil[3])/2,6+breit/2,teil)}

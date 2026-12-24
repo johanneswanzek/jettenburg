@@ -50,9 +50,11 @@ function richteEin(p){
  }
 }
 function fuehreVorbei(breit=0){
- for(let n=0;n<(breit?5:1);n++){
+ for(let n=0;n<5;n++){
   const z=durchzug({spieler:player,knoten:wegenetz.knoten,imNetz:wegenetz.imNetz,verdeckt:unbeobachtet,zufall:regieZufall});if(!z)return null;
   const hin=sucheWeg(wegenetz,z.start,z.mitte),weiter=sucheWeg(wegenetz,z.mitte,z.ende),weg=hin&&weiter&&[...hin.slice(1),...weiter.slice(2)];
+  // Am Anfang darf niemand stehen, sonst stecken beide ineinander fest. Ein Gespann braucht Platz für Ochse und Wagen.
+  if(weg&&dorfleute().some(o=>dist(o.x-weg[0].x,o.z-weg[0].z)<(breit?4.5:1.3)))continue;
   if(weg&&(!breit||weg.every((p,i)=>!intersects(p.x,p.z,breit)&&(!i||!intersects((p.x+weg[i-1].x)/2,(p.z+weg[i-1].z)/2,breit)))))return weg
  }
  return null
