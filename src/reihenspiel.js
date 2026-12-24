@@ -552,10 +552,10 @@ function haendlerstand(){
   obj('fass',1.3,-.018,.42,.72,.4);block(1.3,.42,.52,.52);obstacles.at(-1).niedrig=true
  })
 }
-// Ist die Reihe zu Ende, lässt sich die Gans am roten Ring jederzeit noch einmal spielen.
+// Ist die Reihe zu Ende, lässt sich die Gans am roten Ring jederzeit noch einmal spielen. blick: 1 in der Bildmitte.
 function gansAngebot(){
  if(stufeVon(reihenlauf,'gansspiel')!=='fertig'||gans.laeuft())return null;
- const x=-19.24-player.x,z=-31.6-player.z;
- return dist(x,z)<3.1&&Math.cos(Math.atan2(x,-z)-player.yaw)>.9?{action:'Die Gans spielen',tue:()=>handle('klopfen',{klang:'Fass',beiKontakt(){gans.spiele('spiel')}})}:null
+ const x=-19.24-player.x,z=-31.6-player.z,blick=Math.cos(Math.atan2(x,-z)-player.yaw);
+ return x>0&&dist(x,z)<3.1&&blick>.9?{blick,action:'Die Gans spielen',tue:()=>handle('klopfen',{klang:'Fass',beiKontakt(){gans.spiele('spiel')}})}:null
 }
 export {REIHEN_AB,angebotOrte,blumen,brichRedeAb,folgeWeiter,gans,gansAngebot,gegenueber,gewicht,grenzstein,haendlerstand,heimlamm,lammTier,pruefeSperren,redeVor,redeWeiter,reihenBuch,reihenOrte,reihenPlaetze,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehle,waehleTaste,wollballen,zeilenFuer};

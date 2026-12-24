@@ -9,6 +9,7 @@ Neben der alten Kette (`stage`, siehe [ARCHITEKTUR.md](ARCHITEKTUR.md)) gibt es 
 | `src/reihen.js` | Alles Inhaltliche: Auftraggeber (`GAESTE`), gesprochene Zeilen (`REDE`), Reihen, Aufträge (`NEBEN`), Geplauder. Die Felder sind dort erklärt. |
 | `src/reihenlauf.js` | Der Ablauf als reine Funktionen, auch in Node |
 | `src/reihenspiel.js` | Gespräche mit Antworten, Orte, Zeichen, Auftragsbuch, Veltins Stand |
+| `src/gans.js` | Lenes Bühne aus Reihe 4: was am Tuchstand hängt und wie es sich bewegt |
 | `assets/audio/r-<schlüssel>.mp3` | Je Zeile eine Aufnahme, mono, 32 kHz, feste 96 kbit/s. Geladen erst, wenn jemand spricht |
 
 Der Spielstand liegt unter `progress.reihen`. Alte Stände ohne diesen Eintrag laufen weiter. Passt ein gespeicherter Auftrag nicht mehr zu den Daten, beginnt nur dieser neu.
@@ -19,7 +20,7 @@ Abend wird es am Wirtstisch erst, wenn die alte Kette fertig ist und kein Auftra
 
 1. Zeilen in `REDE` eintragen, höchstens 88 Zeichen, dazu Aufnahme und Dauer.
 2. Den Auftrag in `NEBEN` anlegen und in `REIHEN` einordnen. Die Stufe `angebot` ist das erste Gespräch.
-3. Braucht ein Ort einen sichtbaren Gegenstand, eine Funktion in `REQUISITEN` ergänzen und mit `ding` nennen. Jeder Ort nennt mit `handlung` eine Bewegung aus `src/handpose.js` und mit `klang` einen Klang. Was dabei in der Hand liegt (`gibt`, `nimmt` oder `greift`), braucht eine Form in `DINGFORM` (`src/handlung.js`).
+3. Braucht ein Ort einen sichtbaren Gegenstand, eine Funktion in `REQUISITEN` ergänzen und mit `ding` nennen. Jeder Ort nennt mit `handlung` eine Bewegung aus `src/handpose.js` und mit `klang` einen Klang. Was dabei in der Hand liegt (`gibt`, `nimmt` oder `greift`), braucht eine Form in `DINGFORM` (`src/handlung.js`). Mit `spielt` bewegt ein Ort Lenes Gans.
 4. Folgen über Schalter erzählen: `setzt` merkt eine Entscheidung, `wenn` fragt sie ab, auch im Geplauder.
 5. `tests/static/reihen.test.js` geht jeden Weg durch und meldet Sackgassen, stumme Zeilen und fehlende Aufnahmen. Den Weg im Browser ergänzen (`tests/e2e/reihen.test.js`).
 
@@ -77,7 +78,7 @@ Lene näht für den Markt eine Gans, die das ganze Dorf verschluckt. Auf ihr sit
 | Der zweite Biss | Veit Zimmermann | Rote oder helle Schnur, den Holzklotz lassen oder absägen | Ohne Klotz bleibt der Schnabel beim letzten Haus stecken, und Lene erzählt es |
 | Wem gehört der Hut? | Elsbeth Krämer | Veltins Hut bleibt auf der Gans, oder jedes Haus bekommt einen | Vier Schlussbilder. Lene und Veltin reden je nach Wahl und je nach dem Urteil über Veltin anders |
 
-Die ersten beiden laufen nebeneinander, der dritte öffnet sich nach beiden. Das Bild bleibt hängen und lässt sich am roten Ring jederzeit wieder spielen.
+Die ersten beiden laufen nebeneinander, der dritte öffnet sich nach beiden. Das Bild bleibt hängen und lässt sich am roten Ring jederzeit wieder spielen. Wer den Ring genau ansieht, bekommt ihn auch angeboten, wenn Lene am Stand steht.
 
 Die Bühne steht in `src/gans.js`. `gansBild` leitet aus dem Lauf ab, was hängt, `gansLage` und `gansProbe` sind der Zeitablauf. Ein Ort löst sie mit `spielt` aus.
 

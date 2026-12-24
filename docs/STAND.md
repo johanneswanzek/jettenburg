@@ -11,6 +11,6 @@ Wo steht das Spiel in den acht Bereichen aus [AAA.md](AAA.md)? Wer eine Stufe he
 | Musik | 2 | Ein eigenes Thema, der „Ruf von den Härten“, in zehn Stücken: Auftakt beim Betreten, dann je Ort eine Fassung, am Abend eine eigene für Feld und Markt, weich überblendet. Acht spielen von selbst, Morgen und Nacht warten auf ihre Lichtstimmung (`tests/e2e/musik.test.js`, `tests/unit/klangplan.test.js`). Die Laute meldet Annahme und Abschluss. 42 Klangarten für Orte und Handlungen | Schichten, die Handlung und Stimmung folgen. Stücke für Entdeckung und das Kircheninnere liegen als Entwurf vor |
 | Vertonung | 1 | 210 Aufnahmen, jede Zeile vertont, höchstens 2 LU auseinander, elf Sprechrollen mit eigener Stimme (`tests/static/stimmen.test.js`) | Eigene Stimmen für Kinder und Passanten: Zehn alte Rufe ohne bekannte Besetzung teilen sich 38 Leute (#360) |
 | Questdichte | 2 | 16 Aufträge, davon 12 in vier Reihen, allein die Reihen haben acht Auftraggeber. Drei laufen zugleich, jeder Weg endet (`tests/static/reihen.test.js`), Entscheidungen hört und sieht man später (`tests/e2e/reihen-gans.test.js`) | 30 Aufträge mit Verzweigungen (#349) |
-| Lebendigkeit | 1 | Schätzung vom 23.12.2026 | Tagesabläufe, Dinge auf den Höfen (#362) |
+| Lebendigkeit | 1 | Schätzung vom 23.12.2026. Gezählt: 170 von 206 Höfen zeigen im Abstand bis 3 m vom Haus mindestens 10 Gebrauchsdinge (#382) | Tagesabläufe, die übrigen 36 Höfe (#362) |
 
 „Schätzung“ heißt: noch nicht nach den Punkten in AAA.md nachgemessen. Die nächste Standortbestimmung holt das nach.

@@ -1,7 +1,7 @@
 'use strict';
 // Dorfplan, Wasser, Wirtshaus, Waschtag, Handwerk, Schwalben. Wichtige Namen: plot, waterAt, wirtschaft.
 import {einzelbau} from './siedlung.js';
-import {$,C,H,T,V,animated,bark,beam,block,boards,box,cam,clamp,cos,dist,draw,frame,here,himmelKarte,himmelVersatz,intersects,iron,laubstoff,metal,onRoad,pi,pick,plain,plane,pole,rand,range,roads,round,scene,seed,setzeWelt,sin,small,sonneRichtung,spiegelToenung,stone,tau,tickUniform,wood} from './welt.js';
+import {$,C,H,T,V,animated,bark,beam,block,boards,box,cam,clamp,cos,dist,draw,frame,here,himmelKarte,himmelVersatz,intersects,iron,laubstoff,metal,onRoad,pi,pick,plain,plane,pole,rand,range,roads,scene,seed,setzeWelt,sin,small,sonneRichtung,spiegelToenung,stone,tau,tickUniform,wood} from './welt.js';
 import {greenery,obj,pflanze,werkstueck} from './details.js';
 import {linen,villagers} from './leben.js';
 import {ashlar,clay,oak,painting,quarry,walnut,windowGarden} from './ort.js';
@@ -226,7 +226,7 @@ function handwerk(){
    if(rand()<.52){obj('krug',.21,.52,.198,.39,.61);obj('topf',.68,.52,.19,.31,.34)}
    else{
     obj('korb',.421,.52,.071,.241,.15);
-    for(let j=0;j<14;j++)draw(round,plain,pick([0xc3331b,0x812d16,0xba9e42,0xe3b44f]),.421+range(-.19,.19),.728+range(0,.059),.09+range(-.12,.12),.061,.067,.067)
+    for(let k=0;k<14*4;k++)rand()   // früher lagen Früchte aus Kugeln darin
    }
   })
  }
@@ -301,7 +301,7 @@ function wirtschaft(){
     }
    }
    obj('topf',.112,.87,.067,.211,.49);
-   for(let i=0;i<5;i++)draw(round,plain,pick([0xa82e11,0xd18a33,0xbd672a]),.113+.097*sin(i*1.26),1.054,.067+.067*cos(i*1.26),.059,.063,.071)
+   for(let i=0;i<5;i++)rand()   // die Äpfel im Topf stehen in dinge.js
   })
  }
 }

@@ -83,9 +83,11 @@ function flicken(umriss,farbe,{z=0,x=0,y=0,rund=false,bauch=.01}={}){
 }
 const stab=(a,b,r,farbe,ecken=8)=>{const g=new T.CylinderGeometry(r,r,a.distanceTo(b),ecken);g.applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0,1,0),b.clone().sub(a).normalize()));g.translate(...a.clone().lerp(b,.5).toArray());return [g,farbe]};
 const TUCHBLAU=0x5a6f86,GANS=0xe4dcc6,SCHNABEL=0xc7702c,DACH=0x9b4a34,HUTFARBE=0x3a2a24;
+// Wie viele Bisse zwischen zwei Zeitpunkten liegen. Je Biss ein Klang, auch wenn ein Bild lange braucht.
+const gansBisse=(von,bis)=>BISSE.filter(b=>b>von&&b<=bis).length;
 const X=[.12,.45,.78],HUT=[[-.1,0],[-.06,.018],[-.055,.075],[0,.095],[.05,.07],[.06,.018],[.12,.008],[.05,-.012],[-.05,-.012]];
 // Das Bühnentuch wirft Falten und hängt mit sechs Schlaufen an einer Haselstange.
-const BREIT=1.94,HOCH=.68,falte=(x,y)=>V(x,y-.02*Math.sin((x/BREIT+.5)*Math.PI*5)**2*Math.max(0,.5+y/HOCH),.012*Math.sin(x*9+y*3)*(.4-y));
+const BREIT=1.94,HOCH=.68,falte=(x,y)=>V(x,y-.034*Math.sin((x/BREIT+.5)*Math.PI*5)**2*Math.max(0,.5+y/HOCH),.016*Math.sin(x*9+y*3)*(.4-y));
 function naeheTuch(){
  const bahn=(x0,x1,y0,y1,nx,ny,vor=0)=>{const g=new T.PlaneGeometry(1,1,nx,ny),p=g.attributes.position;for(let i=0;i<p.count;i++){const q=falte(x0+(x1-x0)*(p.getX(i)+.5),y0+(y1-y0)*(p.getY(i)+.5));p.setXYZ(i,q.x,q.y,q.z+vor)}return g};
  const fein=small?20:40,b=BREIT/2,h=HOCH/2,s=.025,saum=new T.Color(TUCHBLAU).multiplyScalar(.86),teile=[[bahn(-b,b,-h,h,fein,8),TUCHBLAU]];
@@ -119,7 +121,7 @@ function baueGans(matrix){
  const g=new T.Group();g.matrixAutoUpdate=false;g.matrix.copy(matrix);g.visible=false;scene.add(g);
  const ort=V().setFromMatrixPosition(matrix);
  netz(g,naeheTuch()).position.set(0,1.74,-.93);
- const gans=new T.Group();gans.position.set(0,1.74,-.919);g.add(gans);
+ const gans=new T.Group();gans.position.set(0,1.74,-.916);g.add(gans);
  netz(gans,[
   ...flicken([[-.92,-.3],[-.9,-.08],[-.78,.03],[-.62,-.06],[-.52,-.02],[-.47,.12],[-.4,.2],[-.31,.19],[-.27,.1],[-.33,.02],[-.36,-.1],[-.42,-.24],[-.55,-.31]],GANS,{rund:true,bauch:.024}),
   ...flicken([[-.83,-.19],[-.78,-.08],[-.64,-.11],[-.53,-.17],[-.57,-.23],[-.7,-.25]],0xc9bfa6,{z:.022,rund:true,bauch:.016}),
@@ -131,15 +133,15 @@ function baueGans(matrix){
  const hut=netz(gans,flicken(HUT,HUTFARBE,{rund:true}));hut.position.set(-.385,.2,.024);hut.rotation.z=.12;
  const horn=[-1,1].flatMap(s=>flicken([[s*.02,.1],[s*.09,.13],[s*.13,.22],[s*.1,.2],[s*.07,.165],[s*.02,.14]],0xeee3c4,{z:.03,bauch:.004}));
  const backhaus=new T.Group();gans.add(backhaus);
- const ofen=netz(backhaus,naeheHaus(2,bogen(.05,.11,0x18120e))),ochsen=netz(backhaus,naeheHaus(2,[...horn,...bogen(.035,.1,0x4a3222)]));
+ const ofen=netz(backhaus,naeheHaus(2,bogen(.05,.11,0x18120e))),ochsen=netz(backhaus,naeheHaus(2,[...flicken([[-.05,.085],[.05,.085],[.032,.142],[-.032,.142]],0x6b4c33,{z:.024,bauch:.004}),...horn,...bogen(.035,.1,0x4a3222)]));
  const haeuser=[netz(gans,naeheHaus(0)),netz(gans,naeheHaus(1,bogen(.055,.14,0x4a3222))),backhaus];
  for(const h of haeuser)h.position.z=.004;
  const huete=new T.InstancedMesh(hut.geometry,leinen,3);huete.castShadow=huete.receiveShadow=true;huete.frustumCulled=false;gans.add(huete);
- // Schnüre von der Bühne zur Tischkante, vorn ein Holzknopf, in der Mitte der rote Ring.
- const schnuere=netz(g,[[-.86,0x9a2f22],[.86,0xd8c79a]].flatMap(([x,c])=>{const b=V(x,.98,.5);return [stab(V(x,2.06,-.88),b,.005,c,6),[new T.SphereGeometry(.028,small?8:12,small?6:9).translate(...b.toArray()),c]]}));
- const ring=netz(g,[[new T.TorusGeometry(.055,.011,small?6:8,small?16:24),0x9a2f22]]);ring.position.set(0,.86,.53);
- let bild=gansBild({auftraege:{},schalter:[]}),art=null,beginn=0,uhr=0,gebissen=0,haelt=false;
- const lage=new T.Matrix4(),aufsatz=new T.Matrix4().makeTranslation(.02,.145,.034);
+ // Schnüre von der Bühne durch die Lücken der Stoffrollen zur Tischkante, vorn ein Holzknopf. In der Mitte hängt der rote Ring an einem Haken.
+ const schnuere=netz(g,[[-.755,0x9a2f22],[.725,0xd8c79a]].flatMap(([x,c])=>{const b=V(x,.98,.5);return [stab(V(x,2.06,-.88),b,.005,c,6),[new T.SphereGeometry(.028,small?8:12,small?6:9).translate(...b.toArray()),c]]}));
+ const ring=netz(g,[[new T.TorusGeometry(.055,.011,small?6:8,small?16:24),0x9a2f22],stab(V(0,.066,-.05),V(0,.066,.006),.005,0x3a332d,6),stab(V(0,.066,.006),V(0,.09,.012),.005,0x3a332d,6)]);ring.position.set(0,.86,.53);
+ let bild=gansBild({auftraege:{},schalter:[]}),art=null,beginn=0,uhr=0,zuletzt=0,haelt=false;
+ const lage=new T.Matrix4(),aufsatz=new T.Matrix4().makeTranslation(.02,.128,.034);
  const stelle=(auf,weg,mitHut=true)=>{
   oben.rotation.z=.5*auf;unten.rotation.z=-.45*auf;huete.visible=bild.huete&&!haelt&&mitHut;
   haeuser.forEach((h,i)=>{
@@ -160,7 +162,8 @@ function baueGans(matrix){
   const s=zeit-beginn;
   if(still.matches)ruhe();
   else if(art==='spiel'){
-   for(;gebissen<BISSE.length&&s>=BISSE[gebissen];gebissen++)klangAn('Fass',{x:ort.x,z:ort.z,staerke:.6});
+   for(let n=gansBisse(zuletzt,s);n>0;n--)klangAn('Fass',{x:ort.x,z:ort.z,staerke:.6});
+   zuletzt=s;
    const l=gansLage(s,bild.klemmt);if(l.fertig)ruhe();else stelle(l.auf,l.haeuser,l.huete)
   }else if(s<1.4)stelle(gansProbe(s,art==='rot'),[0,0,0]);
   else ruhe()
@@ -170,8 +173,8 @@ function baueGans(matrix){
   setze,laeuft:()=>art!==null,
   // Hält die Hüte der Häuser zurück, bis das Stück beginnt: Der Stand gilt schon vor dem Griff an den Ring. Mit false endet auch ein laufendes Stück.
   halte(an=true){haelt=an;if(!an)art=null},
-  spiele(was){if(!bild.tuch)return;haelt=false;if(still.matches){ruhe();return}art=was;beginn=uhr;gebissen=0},
+  spiele(was){if(!bild.tuch||art==='spiel')return;haelt=false;if(still.matches){ruhe();return}art=was;beginn=uhr;zuletzt=0},
   lage:()=>({bild,auf:oben.rotation.z/.5,haeuser:haeuser.map(h=>h.visible),huete:haeuser.map(h=>huete.visible&&h.visible),sichtbar:g.visible,ring:ring.visible,...messe()})
  }
 }
-export {baueGans,gansBild,gansDauer,gansLage,gansProbe};
+export {baueGans,gansBild,gansBisse,gansDauer,gansLage,gansProbe};

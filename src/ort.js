@@ -2,7 +2,7 @@
 // Karte der Sehenswürdigkeiten, Fassaden-Baukasten, die fünf Einzelbauten. Wichtige Namen: landmarks, ortskern, streetscape.
 // Reconstructed street elevations. X east, Z south, metres. Each facade is authored facing local +Z.
 import {bluete,fenster} from './fenster.js';
-import {C,H,T,V,barrel,beam,block,boards,box,canvas,clamp,cos,cyl,dist,draw,frame,frameAt,gableGeo,here,houses,iron,laubstoff,metal,orb,pi,pick,plain,plane,pole,rand,range,scene,seed,setzeWelt,sin,tau,tex,up} from './welt.js';
+import {C,H,T,V,barrel,beam,block,boards,box,canvas,clamp,cos,cyl,dist,draw,frame,frameAt,gableGeo,here,houses,iron,laubstoff,merkeTuer,metal,orb,pi,pick,plain,plane,pole,rand,range,scene,seed,setzeWelt,sin,tau,tex,up} from './welt.js';
 import {obj} from './details.js';
 import {FASSADE} from './fassade.js';
 import {mausPfad} from './ritzbild.js';
@@ -115,6 +115,7 @@ function pane(x,y,w,h,shut=0,mode=0,frameColor=0x926548,bars=2){
  })
 }
 function arch(x,y,w,h,col,portal=true,ratio=.48){
+ if(portal)merkeTuer(x,w);
  const radius=w/2,rise=w*ratio,base=y+h-rise,thick=portal?.19:.115;
  here(x,base,0,0,()=>{
   const mesh=portal?oak:plain;
@@ -177,6 +178,7 @@ function dormer(x,y,z,w,h,mat,col,pointed=false){
  })
 }
 function simpleDoor(x,y,w,h,c){
+ merkeTuer(x,w);
  const vorn=V(x,y,.12).applyMatrix4(frame),nach=V(0,0,1).transformDirection(frame);tueren.push({x:vorn.x,y:vorn.y,z:vorn.z,nx:nach.x,nz:nach.z});
  here(x,y,0,0,()=>{
   plank(0x613c29,0,h/2,w+.21,h+.18,.176,.085);
