@@ -17,6 +17,8 @@ const JE_PLATZ=4;
 const DIENST=240;
 // Niemand kann den Punkt sehen, auch nicht, wenn sich der Spieler umdreht. Weiter als UMFELD.weit wird keiner gezeichnet. Nur Hauswände verdecken, über Zäune und Fässer sieht man hinweg.
 const unbeobachtet=p=>weitVon(p,player)>UMFELD.weit||verdeckt(player,p,inHauswand);
+// Wer eine Ecke geschnitten hat, steht für das Wegenetz zu nah am Hindernis. Dann zählt ein schmalerer Abstand.
+const wegZu=(von,nach)=>sucheWeg(dorfnetz,von,nach)||sucheWeg({...dorfnetz,begehbar:(x,z)=>!intersects(x,z,.3)},von,nach);
 const anPlatz=(id,ohne)=>leute.filter(o=>o!==ohne&&o.zweck?.platz.id===id);
 // Wer dazukommt, stellt sich im Bogen um den ersten. Null, wenn dort kein Fleck frei ist.
 function fleck(platz,belegt,mehr=JE_PLATZ){
@@ -32,7 +34,7 @@ function fleck(platz,belegt,mehr=JE_PLATZ){
 // `hoechstens`: So lang darf der Weg sein, sonst bleibt die Person bei dem, was sie tut.
 function weise(o,platz,von=o,mehr,hoechstens=Infinity){
  const ziel=fleck(platz,anPlatz(platz.id,o),mehr);if(!ziel)return false;
- const weg=sucheWeg(dorfnetz,von,ziel);if(!weg||hoechstens<Infinity&&weg.reduce((s,p,i)=>i?s+weitVon(p,weg[i-1]):0,0)>hoechstens)return false;
+ const weg=wegZu(von,ziel);if(!weg||hoechstens<Infinity&&weg.reduce((s,p,i)=>i?s+weitVon(p,weg[i-1]):0,0)>hoechstens)return false;
  o.zweck={platz,...ziel};o.strecke=weg.slice(1);o.goal=o.strecke[0];o.irrt=0;return true
 }
 // Der nächste Gang nach Plan. Ist ein Platz voll, kommt der übernächste an die Reihe.
@@ -104,7 +106,7 @@ function weicheAus(o){
  }
  o.wait=.5+tagZufall();
  if(o.irrt>5){
-  const ziel=o.strecke.at(-1),weg=ziel&&sucheWeg(dorfnetz,o,ziel);o.irrt=0;
+  const ziel=o.strecke.at(-1),weg=ziel&&wegZu(o,ziel);o.irrt=0;
   if(weg){o.strecke=weg.slice(1);o.goal=o.strecke[0]}
   else if(unbeobachtet(o)&&naechsterKnoten(dorfnetz,o.x,o.z)<0){const k=dorfnetz.knoten.findIndex((q,i)=>dorfnetz.imNetz(i)&&unbeobachtet(q)&&weitVon(q,o)<30&&!sperre(q.x,q.z,o.r,o));if(k>=0){o.x=dorfnetz.knoten[k].x;o.z=dorfnetz.knoten[k].z}naechsterGang(o)}
  }
@@ -142,7 +144,7 @@ function holeHerbei(){
  // Wer von weit her kommt, geht zügig.
  o.arbeit=o.zweck=null;o.tempo=weitVon(v.start,player)>45?1.5:0;o.rennt=false;
  if(!platz||!weise(o,platz,v.start)){
-  const weg=sucheWeg(dorfnetz,v.start,v.ziel);if(!weg)return false;
+  const weg=wegZu(v.start,v.ziel);if(!weg)return false;
   o.strecke=weg.slice(1);o.zweck=null
  }
  o.x=v.start.x;o.z=v.start.z;o.goal=o.strecke[0];o.irrt=0;o.root.rotation.y=Math.atan2(o.goal.x-o.x,o.goal.z-o.z);return true

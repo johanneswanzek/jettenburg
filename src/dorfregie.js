@@ -6,7 +6,7 @@ import {stellePlaetze} from './tagesplan.js';
 import {EREIGNISSE,durchzug,waehleEreignis} from './umfeld.js';
 import {baueTiere,belebeTiere,tiere,treibe} from './tiere.js';
 import {blockiert,dorfleute,passantImWeg} from './bewohner.js';
-import {beginneTag,freieLeute,gehtVorbei,holeHerbei,loeseHaenger,naechsterGang,schicke,staune,unbeobachtet,weise} from './tageslauf.js';
+import {beginneTag,freieLeute,gehtVorbei,holeHerbei,loeseHaenger,naechsterGang,schicke,staune,unbeobachtet,weise,werkelt} from './tageslauf.js';
 import {PLATZDING,baueGeraete,fertigGeraete,zeigeKarren,zeigePlatz} from './geraete.js';
 import {villagers} from './leben.js';
 import {film} from './regie.js';
@@ -121,6 +121,7 @@ const ABLAUF={
   if(gruppe.length===1)naechsterGang(gruppe[0]);
   for(const o of gruppe)o.arbeit=null;
   if(gruppe.length<2)return null;
+  for(const o of gruppe)o.ruft='plausch';
   return beisammen(gruppe,mitte)
  },
  kirchgang(){
@@ -184,17 +185,23 @@ function belebeRegie(dt){
  if(!playing||direct||film)return;
  // Wer an jemandem vorbeirennt, dem schaut man nach.
  if(vel.length()>3.4)staune(['achseln','hueften','ausschau'],3.2);
- // Zieht ein Tier nah vorbei, sagt auch ein Zuschauer etwas dazu, jeder höchstens einmal.
- if(laeuftGerade&&tiere.some(o=>o.zug&&abstandZu(o)<11))for(const o of dorfleute())if(abstandZu(o)<6&&o.zuschauer!==laeuftGerade){o.zuschauer=laeuftGerade;o.ruft=laeuftGerade.id}
- for(const o of dorfleute())if(o.ruft&&abstandZu(o)<6){gruesse(o,'ereignis',o.ruft);o.ruft=null}else if(o.arbeit&&abstandZu(o)<4.5)gruesse(o,'arbeit',o.arbeit.art);
+ // Zieht etwas nah vorbei, sagt auch ein Zuschauer etwas dazu, jeder höchstens einmal.
+ const fuer=unterwegs().find(o=>o.fuer&&abstandZu(o)<11)?.fuer;
+ for(const o of [...villagers,...dorfleute()]){
+  const p=o.root.position;if(abstandZu(p)>6||unbeobachtet(p))continue;
+  if(fuer&&o.zuschauer!==fuer+zuletzt[fuer]){o.zuschauer=fuer+zuletzt[fuer];o.ruft=fuer}
+  if(o.ruft){gruesse(o,'ereignis',o.ruft);o.ruft=null}else if(o.arbeit&&werkelt(o))gruesse(o,'arbeit',o.arbeit.art)
+ }
  if((nachschub-=dt)<0)nachschub=holeHerbei()?1.6:1.2;
  if(laeuftGerade||t<naechstes)return;
  naechstes=t+5;
  const e=waehleEreignis({t,zeit:stimmungName==='abend'?'abend':'nachmittag',spieler:player,zuletzt,zufall:regieZufall,moeglich:id=>kannSein[id]?.()??true});if(e)beginne(e)
 }
+const unterwegs=()=>[...tiere.filter(o=>o.zug),...dorfleute().filter(o=>o.dienst)];
 function beginne(e){
  const punkte=e.weg&&e.id!=='wettlauf'?fuehreVorbei(e.id==='ochsenkarren'?.95:0):[];
- const ablauf=punkte&&ABLAUF[e.id](punkte);
+ const schon=new Set(unterwegs()),ablauf=punkte&&ABLAUF[e.id](punkte);
+ for(const o of unterwegs())if(!schon.has(o))o.fuer=e.id;
  // Was gerade nicht geht, kommt erst nach den anderen wieder an die Reihe.
  if(!ablauf){zuletzt[e.id]=t-e.pause+30;return false}
  laeuftGerade=Object.assign(ablauf,{id:e.id,bis:t+200});zuletzt[e.id]=t;gezaehlt[e.id]=(gezaehlt[e.id]||0)+1;naechstes=t+30+regieZufall()*30;return true

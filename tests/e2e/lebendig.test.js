@@ -51,6 +51,23 @@ test('die 40 Bewohner gehen ihrem Tagwerk nach, ohne festzustecken oder vor alle
   assert.ok(weg > 40, 'mittlere Reichweite ' + weg + ' m');
 });
 
+test('Auch am Friedrichsplatz, wo Hindernisse eng am Weg stehen, bleibt niemand hängen', async () => {
+  const haenger = await spiel.page.evaluate(() => {
+    const still = new Map(), haenger = new Set();
+    jettenburg.versetze({ x: -24, z: 50, yaw: 0, pitch: 0 });
+    for (let k = 0; k < 2400; k++) {
+      jettenburg.rechne(.5);
+      for (const o of jettenburg.regie().leute) {
+        const v = still.get(o.name), ruht = v && !o.arbeit && !o.redet && !o.dienst && Math.hypot(o.x - v.x, o.z - v.z) < .02;
+        still.set(o.name, { x: o.x, z: o.z, n: ruht ? v.n + .5 : 0 });
+        if (still.get(o.name).n > 40) haenger.add(o.name + ' ' + o.x.toFixed(1) + '/' + o.z.toFixed(1));
+      }
+    }
+    return [...haenger];
+  });
+  assert.deepEqual(haenger, []);
+});
+
 test('Ochsenkarren, Kirchgang und Schwätzchen bringen Leute zusammen', async () => {
   const r = await spiel.page.evaluate(() => {
     const beginne = (id, x, z) => { jettenburg.versetze({ x, z, yaw: 0, pitch: 0 }); for (let n = 0; n < 90; n++) { jettenburg.rechne(1); if (jettenburg.ereignis(id)) return true; } return false; };

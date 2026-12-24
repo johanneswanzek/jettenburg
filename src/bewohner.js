@@ -611,7 +611,7 @@ const {belebteFigur,blockiert,dorfleute,gaeste,mehrLeben,belebeDorf,passantenNam
    o.root.rotation.y+=clamp(turn,-dt*3,dt*3);
    if(Math.abs(turn)<.54){
     let s=Math.min(d,(o.tempo||o.speed)*dt),x=o.x+s*dx/d,z=o.z+s*dz/d;
-    if(o.lauf?!blocked(x,z,o.r,o,o.game.kids.find(q=>q!==o))&&nebenKind(o,x,z)&&!intersects(x,z,.15):!blocked(x,z,o.r,o)&&!intersects(x,z,o.r)){
+    if(o.lauf?!blocked(x,z,o.r,o,o.game.kids.find(q=>q!==o))&&nebenKind(o,x,z)&&!intersects(x,z,.15):!blocked(x,z,o.r,o)&&!intersects(x,z,o.draengt>t?.3:o.r)){
      o.x=x;o.z=z;stride=s;o.stuck=0
     }else if((o.stuck=(o.stuck||0)+dt)>(o.child?2.3:.65)&&!o.lauf){
      o.stuck=0;
