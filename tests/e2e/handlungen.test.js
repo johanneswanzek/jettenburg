@@ -31,7 +31,7 @@ test('alle zwölf Handlungen sind nach 100 ms Spielzeit im Bild', async () => {
 test('was ein Auftrag gibt oder nimmt, liegt sichtbar in der Hand', async () => {
   // Auch die Dinge in Antworten: Deshalb sucht der Test die Felder in der ganzen Tabelle.
   const dinge = new Set();
-  const sammle = o => { for (const [k, w] of Object.entries(o ?? {})) if (k === 'gibt' || k === 'nimmt' || k === 'jeStation') Object.keys(w ?? {}).forEach(d => dinge.add(d)); else if (w && typeof w === 'object') sammle(w); };
+  const sammle = o => { for (const [k, w] of Object.entries(o ?? {})) if (k === 'gibt' || k === 'nimmt' || k === 'jeStation') Object.keys(w ?? {}).forEach(d => dinge.add(d)); else if (k === 'greift') dinge.add(w); else if (w && typeof w === 'object') sammle(w); };
   sammle(STUFEN); sammle(NEBEN);
   assert.ok(dinge.size > 10);
   await spiel.page.waitForFunction(() => jettenburg.handformen().includes('wirtsmesser'), null, { timeout: 90000 });

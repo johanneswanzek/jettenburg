@@ -2,10 +2,11 @@
 // Testschnittstelle: der einzige Weg, auf dem Browser-Tests und tools/schnappschuss.js ins Spiel greifen.
 // Jede Funktion ist ein dünner Durchgriff. Die Namen des Spiels werden erst beim Aufruf gelesen, nie beim Laden.
 // Rückgaben sind einfache Daten. Das Spiel selbst ruft nichts hiervon auf.
-import './eingabe.js';
+import './reihenspiel.js';
 import {cameraFocus,endFilm,film,laufWeite} from './regie.js';
-import {GRENZEN,inDerWelt} from './kollision.js';
-import {$,H,T,V,cam,cos,dist,gableGeo,intersects,karten,kartenFormat,laubSchatten,leaf,leaves,obstacles,pi,renderer,scene,setzeStimmung,sin,sky,small,sonneRichtung,stimmungName,strahlenKraft,sun,umgebungMitHimmel} from './welt.js';
+import {GRENZEN,inDerWelt,trifftRechteck} from './kollision.js';
+import {$,H,T,V,cam,cos,dist,gableGeo,intersects,karten,kartenFormat,laubSchatten,leaf,leaves,obstacles,onRoad,pi,renderer,scene,setzeStimmung,sin,sky,small,sonneRichtung,stimmungName,strahlenKraft,sun,tuerPlaetze,umgebungMitHimmel} from './welt.js';
+import './eingabe.js';
 import {rauch} from './rauch.js';
 import {assets,kronen} from './details.js';
 import {standflecken} from './figurstoff.js';
@@ -21,9 +22,9 @@ import {wiesenhalme} from './wiese.js';
 import {brotLage} from './brotstand.js';
 import {STAND_SCHLUESSEL} from './spielstand.js';
 import {activeLine,adapt,anfang,bankToene,direct,factor,gangbild,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,use,vel,visit} from './spiel.js';
-import {bauteile} from './siedlung.js';
+import {bauteile,inHauswand} from './siedlung.js';
 import {nachladen} from './nachladen.js';
-import {REIHEN_AB,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
+import {REIHEN_AB,heimlamm,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
 import {angebote,aufgabeVon,laufende,stufeVon} from './reihenlauf.js';
 import {tragelaib} from './tagwerk.js';
 import {MIM} from './mimik.js';
@@ -31,6 +32,7 @@ import {FACH,FERN,teilnetz} from './gewand.js';
 import {FUNDORTE} from './gegenstaende.js';
 import {AUSRUESTUNG,UNTERLAGE,fundNetze,haende,kerze} from './ausruestung.js';
 import {erhalte,gibAb,tasche,tempo} from './inventar.js';
+import {GEGENSTUECK,dingHindernisse,dinge,dingeAusgelassen,dingeStand} from './dinge.js';
 import {bewegeHandlung,buehne,handle,handlung,handlungsReihe} from './handlung.js';
 import {zeigeMessung} from './messung.js';
 import {klangAn,musikAusblick,tracks} from './klang.js';
@@ -88,6 +90,15 @@ window.jettenburg={
   blaettere:()=>{if(!redeWeiter())hush()},
   // Brotstand: ob der besondere Laib oder sein Abdruck im Mehl zu sehen ist, die belegten Plätze, der tiefste Punkt der Brote über der Tischplatte und die Zahl der Dreiecke.
   brotstand:()=>brotLage(),
+  // Dorfdinge: Ladestand (wartet, da, fehlt), Zahl der Dinge und Hindernisse, je Art die Zahl, Lage jedes Dings, was eine Tür versperrt, Stapel mit alter Form, was keinen Platz fand, Zeichenaufrufe und Dreiecke im Blick.
+  dinge:()=>{
+    const arten={},netze=scene.children.filter(m=>m.isInstancedMesh&&m.geometry.name.startsWith('ding_')||m.geometry?.name==='kleinkram');
+    for(const {ding} of dinge)arten[ding]=(arten[ding]||0)+1;
+    return {stand:dingeStand,anzahl:dinge.length,hindernisse:dingHindernisse.length,feste:obstacles.filter(o=>dingHindernisse.includes(o)).length,arten,szenen:dinge.map(({ding,szene,auf,lage})=>{const [x,y,z]=lage.elements.slice(12,15);return {ding,szene,auf,x,y,z,boden:H(x,z),imHaus:inHauswand(x,z),aufWeg:onRoad(x,z,-.2)}}),
+      vorTuer:dingHindernisse.filter(f=>tuerPlaetze.some(([x,z])=>trifftRechteck(f,x,z,.3))).map(f=>f.x.toFixed(1)+' '+f.z.toFixed(1)),
+      alte:scene.children.filter(m=>m.isInstancedMesh&&Object.keys(GEGENSTUECK).some(k=>assets[k].some(([g])=>g===m.geometry))).length,
+      ausgelassen:dingeAusgelassen.slice(),aufrufe:netze.filter(m=>m.visible).length,dreiecke:netze.reduce((s,m)=>s+(m.visible?(m.count??1)*m.geometry.index.count/3:0),0)}
+  },
   // Je Ziel (Station, Person, Sehenswürdigkeit) der Abstand zur nächsten zu Fuß erreichten Stelle, je Figur, ob sie in einem Hindernis steht. Rechnet ein bis zwei Sekunden.
   // Flutfüllung über ein Raster von 0,75 m vom Startpunkt aus, vier Nachbarn je Zelle. `abstand` ist der Weg in Luftlinie
   // von einem Ziel zur nächsten erreichten Zelle, ohne jede erreichte Zelle Infinity.
@@ -266,7 +277,9 @@ window.jettenburg={
   // Stand der Questreihen: der gespeicherte Lauf, offene Angebote, laufende Aufträge mit Buchtext und die offenen Orte.
   reihen:()=>({lauf:structuredClone(reihenlauf),angebote:stage<REIHEN_AB?[]:angebote(reihenlauf),laufende:laufende(reihenlauf).map(id=>({id,stufe:stufeVon(reihenlauf,id),aufgabe:aufgabeVon(reihenlauf,id)})),
     ziel:reihenZiel()?.name??null,orte:reihenOrte().map(({id,k,name,action,root:{position:p},prop})=>({id,k,name,aktion:action,x:p.x,z:p.z,sichtbar:prop?prop.visible:null})),
-    gegenstaende:reihenPlaetze.filter(o=>o.prop).map(({id,stufe,k,prop})=>({id,stufe,k,sichtbar:prop.visible}))}),
+    gegenstaende:reihenPlaetze.filter(o=>o.prop).map(({id,stufe,k,prop})=>({id,stufe,k,sichtbar:prop.visible})),
+    // Was das heimgebrachte Lamm am Hals trägt, null solange es nicht bei der Herde steht.
+    lamm:!heimlamm.prop.visible?null:heimlamm.riemen.visible?'riemen':'strick'}),
   // Zeichnet das obere Drittel des Grasmodells allein vor Magenta und zählt die Bildpunkte: `gras` alle des Modells, `schwarz` davon die fast schwarzen.
   rispen:()=>{
     const n=128,ziel=new T.WebGLRenderTarget(n,n),buehne=new T.Scene(),auge=new T.OrthographicCamera(-.25,.25,1.02,.62,0,4),bild=new Uint8Array(4*n*n);

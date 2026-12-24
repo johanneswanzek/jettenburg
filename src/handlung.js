@@ -6,7 +6,7 @@ import {assets,koerper} from './details.js';
 import {leafShape} from './auftrag.js';
 import {handstueck} from './tagwerk.js';
 import {hide,wool,woolN} from './leben.js';
-import {gewicht} from './reihenspiel.js';
+import {blumen,gewicht,grenzstein,lammTier,wollballen} from './reihenspiel.js';
 import {kiesel,waterAt} from './alltag.js';
 import {cleanView,direct,hint,player,playing,sitz,stosseKopf} from './spiel.js';
 import {ARMLAENGE,AUSRUESTUNG,ausruestungsNetz,baueHand} from './ausruestung.js';
@@ -118,8 +118,60 @@ const DINGFORM={
  },lage:[.008,.03,-.06],dreh:[-.5,1.3,.1]},
  gewichtsstein:{form:()=>{const g=new T.Group();gewicht(g,0,-.03,0,.036);return g},lage:[-.018,0,-.055],dreh:[0,0,1.571]},
  kiesel:{form:()=>{const m=new T.Mesh(kiesel[0],new T.MeshStandardMaterial({color:0x8d8674,roughness:.9}));m.scale.setScalar(.023);return m},lage:[-.03,-.008,-.062],dreh:[0,0,0]},
+ // Das Lamm liegt quer über Hand und Arm, die Beine angezogen.
+ lamm:{form:()=>{const g=new T.Group(),{tier,strick}=lammTier(g),beine=tier.children[0].children[0];strick.visible=false;tier.rotation.y=-1.36;beine.scale.y=.4;beine.position.y=.25;g.scale.setScalar(.6);return g},lage:[.11,-.004,-.06],dreh:[0,0,1.42]},
+ floete:{form:()=>{
+  const g=new T.Group(),holz=new T.MeshStandardMaterial({map:wood.map,color:0xc9a06a,roughness:.6}),dunkel=new T.MeshStandardMaterial({color:0x23180f,roughness:1});
+  g.add(new T.Mesh(new T.LatheGeometry([[0,-.15],[.008,-.15],[.0095,-.145],[.0085,-.13],[.0085,.11],[.01,.115],[.01,.125],[.0085,.13],[.007,.15],[0,.15]].map(a=>new T.Vector2(...a)),14),holz));
+  for(const y of [-.09,-.065,-.04,-.015,.01,.09]){const l=new T.Mesh(new T.CylinderGeometry(.0028,.0028,.001,9).rotateZ(pi/2),dunkel);l.position.set(-.0085,y,0);g.add(l)}
+  return g
+ },lage:[.004,.02,-.055],dreh:[-.4,0,.2]},
+ hirschriemen:{form:()=>{const m=DINGFORM.riemen.form();m.material.color.set(0xa8794a);m.scale.set(1,1.5,1);return m},lage:[.004,0,-.055],dreh:[0,0,1.571]},
+ schafgarbe:{form:()=>blumenstrauss(0xf1ece0,true),lage:[0,-.06,-.05],dreh:[-.35,0,.1]},
+ hahnenfuss:{form:()=>blumenstrauss(0xf2c21c,false),lage:[0,-.06,-.05],dreh:[-.35,0,.1]},
+ eichenrinde:{form:()=>rinde(),lage:[-.004,0,-.06],dreh:[-.3,0,.2]},
+ kraut:{form:()=>{const g=blumenstrauss(0xf1ece0,true),r=rinde();r.position.set(.03,.05,.02);r.rotation.z=-.15;g.add(r);return g},lage:[0,-.06,-.05],dreh:[-.35,0,.1]},
+ sud:{form:()=>{
+  // Bauchiger Topf aus grauer Irdenware, randvoll mit braunem Sud.
+  const g=new T.Group(),topf=new T.Mesh(new T.LatheGeometry([[0,-.075],[.045,-.075],[.068,-.045],[.075,-.01],[.066,.03],[.055,.048],[.062,.062],[.057,.064],[.049,.048],[.049,.03]].map(a=>new T.Vector2(...a)),28),new T.MeshStandardMaterial({color:0x8d7a66,roughness:.75,side:T.DoubleSide}));
+  const sud=new T.Mesh(new T.CircleGeometry(.05,24).rotateX(-pi/2),new T.MeshStandardMaterial({color:0x3f2a14,roughness:.12}));sud.position.y=.04;
+  const henkel=new T.Mesh(new T.TorusGeometry(.028,.007,8,16,pi).rotateZ(-pi/2),topf.material);henkel.position.set(.066,.012,0);g.add(topf,sud,henkel);return g
+ },lage:[-.085,.01,-.06],dreh:[0,0,0]},
+ wolle:{form:()=>{
+  const g=new T.Group(),sack=DINGFORM.mehlprobe.form(),flocke=wollflocke();sack.scale.setScalar(1.25);flocke.position.y=.076;flocke.scale.setScalar(.75);g.add(sack,flocke);return g
+ },lage:[-.03,0,-.055],dreh:[0,0,1.571]},
+ wollflocke:{form:()=>wollflocke(),lage:[-.012,.01,-.06],dreh:[0,0,0]},
+ // Zu schwer für eine Hand: Sie fasst die obere Kante, die andere hält unter dem Bildrand dagegen.
+ grenzstein:{form:()=>{const o={root:new T.Group()};grenzstein(o,false);o.root.scale.setScalar(.5);return o.root},lage:[.075,-.18,-.1],dreh:[0,.25,.65]},
+ heller:{form:()=>{
+  const g=new T.Group(),silber=new T.MeshStandardMaterial({color:0xaaa498,metalness:.75,roughness:.42}),muenze=new T.CylinderGeometry(.0095,.0095,.0012,20);
+  for(const [x,y,z,w] of [[0,0,0,0],[.013,.0016,.006,.12],[-.01,.0016,.013,-.1],[.004,.003,.017,.08],[-.012,.0018,-.009,.1]]){const m=new T.Mesh(muenze,silber);m.position.set(x,y,z);m.rotation.set(w,0,w);g.add(m)}
+  return g
+ },lage:[.004,-.004,-.03],dreh:[0,0,1.571]},
  kohle:{form:()=>new T.Mesh(new T.CylinderGeometry(.005,.004,.12,7),new T.MeshStandardMaterial({color:0x211d19,roughness:.95})),lage:[-.03,.02,-.09],dreh:[-1.25,0,.25]}
 };
+// Die Wiesenblumen aus der Questreihe als Strauß: unten in der Faust eng, oben locker.
+function blumenstrauss(farbe,dolde){
+ const o={root:new T.Group()};blumen(o,farbe,dolde);
+ o.root.traverse(m=>{
+  const p=m.geometry?.attributes.position;if(!p)return;
+  for(let i=0;i<p.count;i++){const h=p.getY(i),weit=.05+.62*Math.max(0,h-.1);p.setXYZ(i,p.getX(i)*weit,h*.42,p.getZ(i)*weit)}
+  m.geometry.computeVertexNormals()
+ });
+ return o.root
+}
+// Zwei gewölbte Streifen Eichenrinde, außen rissig, innen hell.
+function rinde(){
+ const g=new T.Group(),aussen=new T.MeshStandardMaterial({map:tex('bark_brown_02'),color:0xe6d6bc,roughness:.95}),innen=new T.MeshStandardMaterial({color:0xb98456,roughness:.8,side:T.BackSide});
+ for(const i of [0,1]){const f=new T.CylinderGeometry(.03,.024,.2-.04*i,10,3,true,-.7,1.4);for(const stoff of [aussen,innen]){const m=new T.Mesh(f,stoff);m.position.set(.012*i,.03*i,-.03-.006*i);m.rotation.z=.12*i;g.add(m)}}
+ return g
+}
+// Lockere Schurwolle, dasselbe Vlies wie an der Herde.
+function wollflocke(){
+ const g=new T.Group();
+ for(const [x,y,z,a,m] of [[0,0,0,0,1],[.018,.005,.014,1.3,.75],[-.017,-.003,.012,2.6,.7],[.004,.007,-.02,4,.65]])wollballen(g,x,y,z,.027*m,.017*m,.031*m).rotation.set(.3*a,a,.2*a);
+ return g
+}
 // Ein Gegenstand aus assets als einzelnes Netz, in Metern oder mit Maßstab.
 function dingAus(name,mass){
  if(!assets[name])return null;

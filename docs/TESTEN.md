@@ -37,6 +37,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 |---|---|---|
 | Struktur | `tests/static/struktur.test.js` | Erlaubte Dateien im Wurzelverzeichnis, Dateitypen je Ordner, Ladereihenfolge, Syntax aller Skripte, Funktionsnamen nur einmal vergeben, Größenbudget, Pflichtdokumente, tote Verweise in der Doku, Paketvorlage, Modelle der Subagenten, WIP-Grenze in der Doku, Status-Issues und Prompts je KI und Rolle |
 | Werkstücke | `tests/static/werkstuecke.test.js` | Geometrie aus `data/werkstuecke.js`, drei Karten je Teil, wirkliche Höhe, ein Modellskript je Schlüssel |
+| Dorfdinge | `tests/static/dinge.test.js`, `tests/e2e/dinge.test.js` | `dinge.bin` passt zu Maßen und Szenen, Dreiecke und Dateigröße im Budget. Im Spiel: laden nach dem Start, jeder Ort ist belebt, nichts steht in Haus, Tür oder Weg. Ohne Netz bleiben keine unsichtbaren Hindernisse |
 | Stimmen | `tests/static/stimmen.test.js` | Jede Person hat eine eigene Stimme, jede Zeile eine Aufnahme mit ihrem heutigen Text. Lautheit höchstens 2 LU auseinander, Dauer passt |
 | Klang | `tests/static/klang.test.js`, `tests/unit/klangplan.test.js` | Jede Tondatei steht im Klangplan und hat eine Herkunft, jeder Klang seine Datei. Ortswahl, Überblendung, Stille und Hysterese der Musik |
 | Daten | `tests/static/daten.test.js` | Jede Dialogzeile hat Sprecher, Dauer und Tondatei. Zwiegespräche, Bewohner, Kataster, Lizenzdateien, Herkunft jeder Textur in `Quellen.txt` |
@@ -68,7 +69,7 @@ Das Spiel läuft dabei über SwiftShader, also ohne Grafikkarte. Es rendert lang
 | Hollbach am Abend | `tests/e2e/bach.test.js` | Das Wasser bleibt im Abendlicht kühl, das Moos auf den Steinen zeigt kein Raster aus Zweierpaaren von Bildpunkten |
 | Figuren | `tests/e2e/figuren.test.js` | Sohlen berühren im Stand und im Gang den Boden, unter dem Rock sticht kein Körper durch den Stoff, am Startplatz liegen Standflecken unter den Figuren, alle Shader übersetzen |
 | Hühner | `tests/e2e/huehner.test.js` | Sieben Hühner bleiben an ihrem Hof, weichen dem Spieler flatternd aus, kommen auch von einer Hauswand frei und halten ihn nicht auf |
-| Questreihen | `tests/e2e/reihen.test.js`, `tests/e2e/reihen-wege.test.js`, `tests/e2e/reihen-glocke.test.js`, `tests/e2e/burg-und-besuch.test.js` | Aufträge laufen gleichzeitig, Wege und Ausgänge der Reihen, Neuladen, Antworten mit Tasten, abgebrochenes Gespräch, Auftragsbuch |
+| Questreihen | `tests/e2e/reihen.test.js`, `tests/e2e/reihen-wege.test.js`, `tests/e2e/reihen-glocke.test.js`, `tests/e2e/burg-und-besuch.test.js`, `tests/e2e/reihen-herde.test.js`, `tests/e2e/lamm-und-grenzstein.test.js` | Aufträge laufen gleichzeitig, Wege und Ausgänge der Reihen, Neuladen, Antworten mit Tasten, abgebrochenes Gespräch, Auftragsbuch |
 | Feierabend | `tests/e2e/feierabend.test.js`, `tests/e2e/feierabend-reihen.test.js` | Der Abend kommt beim Platznehmen, wartet auf laufende Aufträge der Reihen und bleibt nach dem Neuladen |
 | Platz am Wirtstisch | `tests/e2e/wirtstisch.test.js` | Erst nach dem letzten Ausschank, hinsetzen, umsehen, aufstehen, Abbruch, Kartensprung, Neuladen, reduzierte Bewegung |
 | Gehen und Handlungen | `tests/unit/gang.test.js`, `tests/unit/handlung.test.js` | Anlauf unabhängig von der Bildrate, Steuerkreis ohne Sprung, Federn kommen zur Ruhe. Jede Handbewegung läuft stetig durch ihre Schlüsselbilder |
