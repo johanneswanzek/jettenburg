@@ -189,7 +189,7 @@ test('Auch am Abend bleibt das Dorf in Bewegung', async () => {
 });
 
 test('Nachts gehen alle heim, am Morgen kommen sie wieder, und niemand verschwindet oder erscheint vor den Augen des Spielers', async () => {
-  const { spruenge, vorn, nachts, ereignisse, morgens } = await spiel.page.evaluate(() => {
+  const { licht, spruenge, vorn, nachts, ereignisse, morgens } = await spiel.page.evaluate(() => {
     const spruenge = [];
     let vorher = jettenburg.regie().leute;
     const lauf = sekunden => {
@@ -203,11 +203,13 @@ test('Nachts gehen alle heim, am Morgen kommen sie wieder, und niemand verschwin
     };
     const vorn = lauf(20);
     jettenburg.stelleUhr(23);
+    const licht = jettenburg.licht().name;
     lauf(120);
     const zahl = () => Object.values(jettenburg.regie().ereignisse).reduce((s, n) => s + n, 0), davor = zahl(), nachts = lauf(60), ereignisse = zahl() - davor;
     jettenburg.stelleUhr(8);
-    return { spruenge, vorn, nachts, ereignisse, morgens: lauf(60) };
+    return { licht, spruenge, vorn, nachts, ereignisse, morgens: lauf(60) };
   });
+  assert.equal(licht, 'nacht');
   assert.equal(vorn, 40);
   assert.ok(nachts <= 4, 'nachts noch draußen: ' + nachts);
   assert.equal(ereignisse, 0, 'nachts beginnt kein Ereignis');

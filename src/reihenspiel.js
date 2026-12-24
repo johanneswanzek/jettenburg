@@ -455,7 +455,7 @@ function reihenStation(){
  return naechste&&[...villagers,...gaeste].some(({distance,root:{position:p}})=>distance<3.45&&Math.cos(Math.atan2(p.x-player.x,player.z-p.z)-player.yaw)>naechste.blick)?null:naechste
 }
 // Über Leuten mit einem neuen Auftrag schwebt ein grünes Zeichen, über Zielen des verfolgten ein goldenes.
-const zeichen=new Map(),zeichenFarbe={neu:new T.MeshBasicMaterial({color:0x5fc08a,toneMapped:false}),ziel:new T.MeshBasicMaterial({color:0xffc448,toneMapped:false})},zeichenForm=new T.OctahedronGeometry(.1);
+const zeichen=new Map(),zeichenFarbe={neu:new T.MeshBasicMaterial({color:0x5fc08a,toneMapped:false,fog:false}),ziel:new T.MeshBasicMaterial({color:0xffc448,toneMapped:false,fog:false})},zeichenForm=new T.OctahedronGeometry(.1);
 const anbieter=()=>stage<REIHEN_AB?[]:[...new Set(angebote(reihenlauf).flatMap(id=>zieleVon(reihenlauf,id).map(z=>z.ziel.person)))];
 const angebotOrte=()=>anbieter().map(i=>sprecher(i).root.position);
 function zeigeAngebote(){

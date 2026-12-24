@@ -31,10 +31,10 @@ const mischeListe=(a,b,q)=>a.map((v,i)=>linear(v,b[i],q));
 const lage=([x,y,z])=>({um:Math.atan2(z,x),hoch:Math.atan2(y,Math.hypot(x,z)),lang:Math.hypot(x,y,z)});
 const punkt=({um,hoch,lang})=>[lang*Math.cos(hoch)*Math.cos(um),lang*Math.sin(hoch),lang*Math.cos(hoch)*Math.sin(um)];
 const TIEF=4*Math.PI/180;
-// Mischt zwei Stimmungen: {licht, luft} mit den Feldern aus STIMMUNGEN und LUFTWERTE. Farben sind Listen [r, g, b] von 0 bis 1.
-// Bild, Drehung, Streckung und Abstufung des Himmels bleiben draußen: Jede Himmelskugel zeigt genau eine Stimmung.
 // Winkel des Stunden- und des Minutenzeigers, im Uhrzeigersinn ab der Zwölf.
 const zeigerwinkel=stunde=>[stunde%12/12*2*Math.PI,stunde%1*2*Math.PI];
+// Mischt zwei Stimmungen: {licht, luft} mit den Feldern aus STIMMUNGEN und LUFTWERTE. Farben sind Listen [r, g, b] von 0 bis 1.
+// Bild, Drehung, Streckung und Abstufung des Himmels bleiben draußen: Jede Himmelskugel zeigt genau eine Stimmung.
 // Beginnt oder endet die Nacht, wechselt das Gestirn. Das alte sinkt auf 4 Grad und verlischt, dann steigt das neue auf.
 function mischeWerte(von,nach,anteil){
  const a=STIMMUNGEN[von],b=STIMMUNGEN[nach],la=LUFTWERTE[von],lb=LUFTWERTE[nach],licht={},luft={};

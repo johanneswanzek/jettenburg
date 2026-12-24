@@ -79,12 +79,14 @@ function blickziel(o){
 }
 // Die nächste Stelle auf den Wegen, die der Spieler nicht sieht. Jeder sechste Knoten und 90 Proben genügen.
 const versteck=p=>dorfnetz.knoten.filter((q,i)=>i%6===0&&dorfnetz.imNetz(i)).sort((a,b)=>weitVon(a,p)-weitVon(b,p)).slice(0,90).find(unbeobachtet);
-// Nachts gehört niemand auf die Straße. Wer ungesehen ist, ist schon daheim, die anderen gehen heim. Am Morgen treten alle ungesehen wieder vor ihr Haus.
+// Nachts gehört keiner der 40 auf die Straße. Wer ungesehen ist, ist schon daheim, die anderen gehen heim. Am Morgen treten alle ungesehen wieder vor ihr Haus.
 // Liefert wahr, solange die Person im Haus ist. Geprüft wird jede einmal je Sekunde, die Sicht kostet Zeit.
 function nachtruhe(o){
  if(t<(o.ruheAb||0))return !!o.daheim;
- o.ruheAb=t+1;
+ // Jeder hat seinen eigenen Zeitpunkt in der Sekunde, sonst rechnen alle 40 im selben Bild.
+ const takt=o.nummer/40;o.ruheAb=Math.floor(t-takt)+1+takt;
  const nacht=tageszeit()==='nacht';
+ if(nacht&&o.daheim)return true;
  if(!nacht&&!o.daheim){o.heimwaerts=false;return false}
  const {heim}=BEWOHNER[o.nummer],tuer=dorfnetz.knoten[naechsterKnoten(dorfnetz,heim.x,heim.z)]||heim;
  if(!nacht){
@@ -92,7 +94,7 @@ function nachtruhe(o){
   if(!ab||sperre(ab.x,ab.z,o.r,o))return true;
   o.daheim=o.heimwaerts=false;o.x=ab.x;o.z=ab.z;naechsterGang(o);return false
  }
- if(o.daheim||o.dienst)return !!o.daheim;
+ if(o.dienst)return false;
  // Zweimal nacheinander ungesehen, sonst verschwindet jemand genau an der Hausecke.
  const vorher=o.versteckt;o.versteckt=unbeobachtet(o);
  if(o.versteckt&&vorher){o.daheim=true;o.versteckt=false;o.zweck=o.arbeit=o.ruft=null;o.x=o.z=1e4;o.strecke=[];o.goal={x:o.x,z:o.z};return true}

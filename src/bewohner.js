@@ -611,8 +611,8 @@ const {belebteFigur,blockiert,dorfleute,gaeste,mehrLeben,belebeDorf,passantenNam
   else if(d>.01){
    o.root.rotation.y+=clamp(turn,-dt*3,dt*3);
    if(Math.abs(turn)<.54){
-    // Im Regen eilen alle.
-    let s=Math.min(d,(o.tempo||o.speed)*(wetterwerte.z>.3?1.35:1)*dt),x=o.x+s*dx/d,z=o.z+s*dz/d;
+    // Im Regen eilen alle, außer im Zug eines Ereignisses, dort geben Tiere und Wagen das Tempo vor.
+    let s=Math.min(d,(o.tempo||o.speed)*(wetterwerte.z>.3&&!o.dienst?1.35:1)*dt),x=o.x+s*dx/d,z=o.z+s*dz/d;
     if(o.lauf?!blocked(x,z,o.r,o,o.game.kids.find(q=>q!==o))&&nebenKind(o,x,z)&&!intersects(x,z,.15):!blocked(x,z,o.r,o)&&!intersects(x,z,o.draengt>t?.3:o.r)){
      o.x=x;o.z=z;stride=s;o.stuck=0
     }else if((o.stuck=(o.stuck||0)+dt)>(o.child?2.3:.65)&&!o.lauf){

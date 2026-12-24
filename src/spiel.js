@@ -717,5 +717,5 @@ ladeStand();
 resize();home();himmelslicht();requestAnimationFrame(loop);
 // Andere Module ändern diese Werte nur hierüber, eine importierte Bindung lässt sich nicht beschreiben.
 const setzeSpiel={glockeNeu:w=>glockeNeu=w,nextTalk:w=>nextTalk=w,ringAt:w=>ringAt=w,ringCount:w=>ringCount=w,sceneTime:w=>sceneTime=w,sitz:w=>sitz=w,stage:w=>stage=w,t:w=>t=w,tipEnd:w=>tipEnd=w,
- uhr:(w,haelt)=>{uhr=w;uhrHaelt=haelt;stelleLicht()},lichtFest:w=>{lichtFest=w;stelleLicht()},wetterFest:w=>{wetterFest=w;stelleLicht()}};
+ uhr:(w,haelt)=>{uhr=w;uhrHaelt=haelt;lichtFest=null;stelleLicht()},lichtFest:w=>{lichtFest=w;stelleLicht()},wetterFest:w=>{wetterFest=w;stelleLicht()}};
 export {activeLine,adapt,amZiel,anfang,anglePan,aufstehen,bankToene,bus,cleanView,clearInput,closeDialog,context,direct,direction,effect,factor,faders,gangbild,hint,hole,hush,jaw,keys,knapp,ladeStimmenVor,line,maleStandbild,mausfund,near,nextTalk,notice,openDialog,pad,pause,photograph,player,playing,ringCount,roundSound,samples,sanft,sceneTime,schweig,setzeSpiel,sichern,silent,sitz,smooth,sprich,stage,standWelt,started,stepClock,stimmziel,stosseKopf,t,tagesgang,target,tipEnd,turn,uhr,uhrLaeuft,until,use,vel,visit,webklang,wetterZiel,zwiegespraechNah};
