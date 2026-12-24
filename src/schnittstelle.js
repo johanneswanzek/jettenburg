@@ -141,7 +141,6 @@ window.jettenburg={
   haende:()=>haende?{sichtbar:haende.gruppe.visible,rechts:haende.rechts.wurzel.visible?haende.rechts.ding:null,links:haende.links.wurzel.visible?haende.links.ding:null,hut:haende.hut.visible,gehoben:haende.rechts.hoch===1,
     faust:haende.rechts.wurzel.getWorldPosition(V()).project(cam).toArray().slice(0,2),licht:!!kerze?.licht.visible,
     vor:haende.rechts.netz?-new T.Box3().setFromObject(haende.rechts.netz,true).applyMatrix4(cam.matrixWorldInverse).min.z:0}:null,
-  // Dreiecke des Kopftuchs je Hauptfigur, 0 ohne Tuch. Maße des Tuchs von Agnes in Metern: Breite und `schutz`, der tiefste Punkt über der Stirn, von der Augenhöhe gemessen.
   // Jede Haltung an einem Mann und einer Frau: Höhe der rechten Hand und ihr Abstand von der Körperachse, dazu die größte Abweichung der Füße vom Platz, alles in Metern der Figur.
   haltungen:()=>['Greta Haug','Jörg Karrer'].flatMap(name=>{const o=belebteFigur(name),{puppet,by,data}=o.puppe,vorher=o.tut;
     const ort=knochen=>{const v=V();for(let b=by[knochen];b!==puppet;b=b.parent)v.applyQuaternion(b.quaternion).add(b.position);return v};
@@ -151,6 +150,7 @@ window.jettenburg={
       return {name,art,hoehe:hand.y,seite:Math.hypot(hand.x,hand.z),linksHoehe:links.y,auge:data.auge[1],
         fuss:Math.max(...['Left','Right'].map((s,k)=>{const r=data.pos[k?7:3],f=ort(s+'Foot');return Math.hypot(f.x-r[0],f.z-r[2])}))}});
     o.tut=vorher;return liste}),
+  // Dreiecke des Kopftuchs je Hauptfigur, 0 ohne Tuch. Maße des Tuchs von Agnes in Metern: Breite und `schutz`, der tiefste Punkt über der Stirn, von der Augenhöhe gemessen.
   haube:()=>{
     const tuch=i=>{const g=villagers[i].puppe.nah,s=g.attributes.stoff,fach=FACH.indexOf('kopftuch');return [...new Set(g.index.array)].filter(k=>s.getX(k)===fach)};
     const dreiecke=villagers.map((v,i)=>{const drin=new Set(tuch(i)),e=v.puppe.nah.index.array;let n=0;for(let k=0;k<e.length;k+=3)if(drin.has(e[k]))n++;return n});
