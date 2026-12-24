@@ -103,3 +103,26 @@ test('beim Gehen schwingt jeder Rock als Glocke um beide Beine', async () => {
     assert.ok(!einfarbig, name + ': heller Rock unter heller Schürze');
   }
 });
+
+test('in der Ferne sind Hauptfiguren leicht und werfen keinen Schatten, von nahem ist alles wieder da', async () => {
+  // Grobe Netze entstehen nach dem Startknopf nebenbei.
+  await spiel.page.waitForFunction(() => !jettenburg.nachladen().offen, null, { timeout: 120000 });
+  const runden = await spiel.page.evaluate(() => {
+    // Ein Umlauf des Tagwerks: In dieser Zeit trägt jede einmal ihr Päckchen und nimmt jeder sein Werkzeug.
+    const aus = [];
+    for (let k = 0; k < 12; k++) { jettenburg.rechne(8); aus.push([1, 23, 30, 1].map(d => jettenburg.figurenlast(d))); }
+    return aus;
+  });
+  let schwer = 0;
+  for (const [nah, mitte, fern, wieder] of runden) {
+    assert.deepEqual(wieder, nah);
+    fern.forEach(({ name, dreiecke, aufrufe, schatten, dinge }, i) => {
+      schwer += Number(nah[i].dreiecke > 50000);
+      // Vorher zeichnete jede in 30 m noch Gesicht, Augen, Haar und Rock einzeln, mit Kräuterbund zusammen bis 48.000 Dreiecke.
+      assert.ok(dreiecke < 10500, name + ': ' + dreiecke + ' Dreiecke');
+      assert.ok(schatten === 0 && mitte[i].schatten === 0, name + ': ' + schatten + ' und ' + mitte[i].schatten + ' Schatten');
+      assert.equal(dinge, nah[i].dinge, name + ' trägt dasselbe');
+    });
+  }
+  assert.ok(schwer > 0, 'jemand trug ein schweres Päckchen');
+});

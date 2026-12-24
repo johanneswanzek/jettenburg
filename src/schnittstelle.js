@@ -136,6 +136,10 @@ window.jettenburg={
   },
   // Ob das Spiel die sparsame Fassung gebaut hat, ob die Zeichenfläche Kanten glättet, und die Größe der Schattenkarte.
   fassung:()=>({sparsam:small,kantenglaettung:renderer.getContext().getContextAttributes().antialias,schattenkarte:sun.shadow.mapSize.x}),
+  // Je Hauptfigur in dieser Entfernung: Dreiecke ohne Schatten, Zeichenaufrufe, Netze mit Schatten und sichtbare Teile an Werkzeug und Päckchen.
+  figurenlast:abstand=>villagers.map(o=>{belebt(o,1,.016,abstand,1,.25);let dreiecke=0,aufrufe=0,schatten=0,dinge=0;
+    for(const ding of [o.tool,o.gift])ding.traverseVisible(m=>{dinge+=Number(!!m.isMesh)});
+    o.root.traverseVisible(m=>{if(m.isMesh){dreiecke+=(m.geometry.index??m.geometry.attributes.position).count/3;aufrufe++;schatten+=Number(m.castShadow)}});return {name:o.name,dreiecke,aufrufe,schatten,dinge}}),
   // Zahl der Firstziegel auf den Häusern am Markt und der Stellen, die ohne Haus darunter frei blieben.
   firstziegel:()=>({...firste}),
   // Schaltet den Fotomodus.
@@ -314,7 +318,7 @@ window.jettenburg={
   // Wie weit die Strümpfe von Agnes, Elsbeth und Lene im Gang höchstens durch den Rock stechen, in Metern, über acht Phasen und beide Netze. `proben` zählt die geprüften Punkte.
   rockdurchstoss:()=>{const v=V(),strahl=new T.Raycaster(),lage=(m,i)=>m.getVertexPosition(i,V()),fach=FACH.indexOf('beine');let tief=0,proben=0;
     for(const o of villagers.filter(o=>o.puppe.rock))for(const abstand of [1,40])for(let k=0;k<8;k++){
-      const {mesh,rock}=o.puppe;belebt(o,1,.016,abstand,1,k/8);o.root.updateMatrixWorld(true);mesh.skeleton.update();
+      const {mesh,rock,fern}=o.puppe;belebt(o,1,.016,abstand,1,k/8);if(abstand>1)mesh.geometry=fern;o.root.updateMatrixWorld(true);mesh.skeleton.update();
       const {position:p,stoff}=mesh.geometry.attributes,achse=mesh.skeleton.bones[0].position;
       const huelle=new T.Mesh(new T.BufferGeometry().setFromPoints(Array.from({length:rock.geometry.attributes.position.count},(_,i)=>lage(rock,i))).setIndex(rock.geometry.index),new T.MeshBasicMaterial({side:T.DoubleSide}));
       for(const i of new Set(mesh.geometry.index.array)){
@@ -346,7 +350,7 @@ window.jettenburg={
   // Wie weit Hose und Wams von Konrad im Stehen und Gehen höchstens durch seine Schaube stechen, wie `rockdurchstoss`, vom Knie bis zur Hüfte. Die Innenseiten der Beine zählen nicht, zwischen ihnen klafft die Schaube beim Gehen.
   schaubendurchstoss:()=>{const v=V(),strahl=new T.Raycaster(),o=villagers[2],mantel=FACH.indexOf('schaube'),darunter=[FACH.indexOf('beine'),FACH.indexOf('wams')];let tief=0,proben=0;
     for(const abstand of [1,40])for(const [geht,k] of [[0,0],...Array.from({length:8},(_,k)=>[1,k/8])]){
-      const {mesh}=o.puppe;belebt(o,1,.016,abstand,geht,k);o.root.updateMatrixWorld(true);mesh.skeleton.update();
+      const {mesh,fern}=o.puppe;belebt(o,1,.016,abstand,geht,k);if(abstand>1)mesh.geometry=fern;o.root.updateMatrixWorld(true);mesh.skeleton.update();
       const {position:p,stoff}=mesh.geometry.attributes,idx=[...mesh.geometry.index.array],achse=mesh.skeleton.bones[0].position,orte=Array.from({length:p.count},(_,i)=>mesh.getVertexPosition(i,V()));
       const huelle=new T.Mesh(new T.BufferGeometry().setFromPoints(orte).setIndex(idx.filter((_,n)=>stoff.getX(idx[n-n%3])===mantel)),new T.MeshBasicMaterial({side:T.DoubleSide}));
       for(const i of new Set(idx)){
