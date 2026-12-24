@@ -144,8 +144,13 @@ function vergroebert(nah,raster=RASTER){
   alle.forEach((liste,i)=>{for(let k=0;k<a.itemSize;k++)aus[i*a.itemSize+k]=fest(k)?a.array[liste[0]*a.itemSize+k]:liste.reduce((s,q)=>s+a.array[q*a.itemSize+k],0)/liste.length});
   g.setAttribute(name,new T.BufferAttribute(aus,a.itemSize,a.normalized))
  }
- const alt=nah.index?.array??Array.from({length:p.count},(_,i)=>i);
- for(let q=0;q<alt.length;q+=3){const [a,b,c]=[zu[alt[q]],zu[alt[q+1]],zu[alt[q+2]]];if(a!==b&&b!==c&&c!==a)idx.push(a,b,c)}
+ const alt=nah.index?.array??Array.from({length:p.count},(_,i)=>i),schon=new Set();
+ for(let q=0;q<alt.length;q+=3){
+  const [a,b,c]=[zu[alt[q]],zu[alt[q+1]],zu[alt[q+2]]],erste=Math.min(a,b,c);
+  // Deckungsgleiche nur einmal, gleich an welcher Ecke sie beginnen.
+  const wort=(erste===a?[a,b,c]:erste===b?[b,c,a]:[c,a,b]).join();
+  if(a!==b&&b!==c&&c!==a&&!schon.has(wort)){schon.add(wort);idx.push(a,b,c)}
+ }
  g.setIndex(idx);return g
 }
 // Ein Netz für alle genannten Teile. Gleiche Trachten teilen es sich, die Farben stehen im Material.

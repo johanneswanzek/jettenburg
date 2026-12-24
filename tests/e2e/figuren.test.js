@@ -119,7 +119,7 @@ test('in der Ferne sind Hauptfiguren leicht und werfen keinen Schatten, von nahe
     fern.forEach(({ name, dreiecke, aufrufe, schatten, dinge }, i) => {
       schwer += Number(nah[i].dreiecke > 50000);
       // Vorher zeichnete jede in 30 m noch Gesicht, Augen, Haar und Rock einzeln, mit Kräuterbund zusammen bis 48.000 Dreiecke.
-      assert.ok(dreiecke < 12000, name + ': ' + dreiecke + ' Dreiecke');
+      assert.ok(dreiecke < 10500, name + ': ' + dreiecke + ' Dreiecke');
       assert.ok(schatten === 0 && mitte[i].schatten === 0, name + ': ' + schatten + ' und ' + mitte[i].schatten + ' Schatten');
       assert.equal(dinge, nah[i].dinge, name + ' trägt dasselbe');
     });

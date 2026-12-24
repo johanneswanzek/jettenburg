@@ -24,7 +24,9 @@ for(const art of ['frau','mann'])spaeter(()=>3,async()=>{
 function zieheFeinAn(p){spaeter(()=>p.puppet.parent.position.distanceTo(cam.position),async()=>()=>{
  p.nah=trachtnetz(p.art,p.teile,FEIN,p.faust);p.fein=true;
  if(p.rock)p.rock.geometry=saumziele(trachtnetz(p.art,p.rockteile,FEIN));
- p.weit=trachtnetz(p.art,[...p.teile,...p.rockteile,...p.extra?[]:['haende']],WEIT,p.faust)
+ p.weit=trachtnetz(p.art,[...p.teile,...p.rockteile,...p.extra?[]:['haende']],WEIT,p.faust);
+ // Auch die groben Handstücke entstehen hier und nicht erst beim Weggehen im laufenden Bild.
+ if(!p.extra)for(const ding of [p.wer.tool,p.wer.gift])ding.traverse(m=>{if(m.isMesh){tausche(m,true);tausche(m,false)}})
 })}
 function anziehen(o,id,man,extra){
  const art=man?'mann':'frau',data=GEWAND[art],{teile,farben}=trachtFuer(o,id,man,extra);o.gewand=art;
@@ -72,7 +74,7 @@ function anziehen(o,id,man,extra){
  anchor.add(head);head.position.set(0,0,0);
  if(extra&&o.child)head.scale.set(1.19,1.14,1.2);
  o.root.add(puppet);
- o.puppe={art,faust,teile:rest0,rockteile,weit:null,fein:false,haupt,mesh,rock,nah,fern,joints,by,rest,puppet,data,extra,man,id,bahnen,age:0,schritt:[[0,0,0,0],[0,0,0,0]],fussziel:[V(),V()]};
+ o.puppe={wer:o,art,faust,teile:rest0,rockteile,weit:null,fein:false,haupt,mesh,rock,nah,fern,joints,by,rest,puppet,data,extra,man,id,bahnen,age:0,schritt:[[0,0,0,0],[0,0,0,0]],fussziel:[V(),V()]};
  puppen.push(o.puppe);if(fein.has(art))zieheFeinAn(o.puppe)
 }
 // Holzkreuz am Lederband auf der Brust eines Geistlichen und die beiden Enden des Stricks an der Hüfte.
