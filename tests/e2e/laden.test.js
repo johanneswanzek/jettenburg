@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { oeffneSpiel } = require('./harness.js');
+const { pruefeHaube } = require('./fassung/haube.js');
 
 const wurzel = path.resolve(__dirname, '../..');
 const STIMME = /assets\/audio\/(v\d+|r-[\w-]+)\.mp3$/;
@@ -84,7 +85,8 @@ test('alle Texturen, Netze und Klänge werden geladen, nichts liegt ungenutzt he
   const { warteAufDateien, protokoll } = spiel;
   const erwartet = ['assets/textures', 'assets/klein', 'assets/ktx', 'assets/modelle', 'assets/audio'].flatMap(ordner =>
     // Aus assets/textures/ laden nur der Himmel und nach dem Betreten die Ausrüstung, alles andere kommt als KTX2. Dass jede Karte dort ihr KTX2 hat, prüft tests/static/kleine-karten.test.js.
-    fs.readdirSync(path.join(wurzel, ordner)).filter(name => name !== 'stand.json' && (ordner !== 'assets/textures' || name.startsWith('himmel'))).map(name => ordner + '/' + name)
+    fs.readdirSync(path.join(wurzel, ordner)).filter(name => name !== 'stand.json' && (ordner !== 'assets/textures' || name.startsWith('himmel')) && !name.endsWith('_nah.bin')).map(name => ordner + '/' + name)
+  // Die feinsten Netze der Kleidung (_nah.bin) lädt nur die volle Fassung, das prüft tests/e2e/nachladen.test.js.
   // Stimmen lädt das Spiel erst bei Bedarf. Dass keine verwaist ist, prüft „jede Stimmdatei gehört zu einer Dialogzeile“ in tests/static/daten.test.js.
   // Musikstücke und die Klänge K_… ebenso. Ihre Dateien prüft tests/static/klang.test.js gegen src/klangplan.js.
   ).filter(pfad => !STIMME.test(pfad) && !BEI_BEDARF.test(pfad));
@@ -313,7 +315,7 @@ test('Testschnittstelle liefert einfache Daten', async () => {
 
   // Der Saum von Lenes Rock läuft ihrer Drehung nach. Mit reduzierter Bewegung hängt er still.
   const { page, protokoll } = spiel;
-  assert.equal(await page.evaluate(() => jettenburg.saum(0)), null, 'Agnes trägt keinen Leinenrock');
+  assert.equal(await page.evaluate(() => jettenburg.saum(1)), null, 'Jakob trägt keinen Rock');
   if (!d.z.playing) await page.click('#start');
   await page.waitForFunction(() => jettenburg.zustand().playing);
   // In berechneter Spielzeit statt in Bildern, sonst hängt es am Tempo des Rechners, wann Lene sich dreht.
@@ -347,15 +349,12 @@ test('Testschnittstelle liefert einfache Daten', async () => {
   assert.deepEqual(protokoll.fehler, []);
 });
 
-test('Agnes trägt genau eine gefaltete Haube', async () => {
+test('Agnes und Elsbeth tragen ein Kopftuch, das die Brauen frei lässt', async () => {
   const { page, protokoll } = spiel;
   const pruefe = async wann => {
     const h = await page.evaluate(() => jettenburg.haube());
-    assert.equal(h.agnes, 1, 'Hauben bei Agnes ' + wann);
-    assert.equal(h.elsbeth, 0, 'Hauben bei Elsbeth ' + wann);
-    assert.ok(Math.abs(h.breite - .254) <= .002, 'Breite: ' + h.breite);
-    assert.ok(h.schutz >= .053, 'die Brauen bleiben frei: ' + h.schutz);
-    assert.ok(h.dreiecke < 6800, 'Dreiecke: ' + h.dreiecke);
+    assert.deepEqual(h.dreiecke.map(n => n > 0), [true, false, false, true, false, false], 'Kopftücher ' + wann + ': ' + h.dreiecke);
+    pruefeHaube(h, 0, 2200);
   };
   await pruefe('zu Beginn');
   // Die gemeinsame Seite ruht seit einem früheren Test. Sprechen geht nur im laufenden Spiel.
@@ -425,6 +424,17 @@ test('Wiese: ein Feld, volle Dichte, bei niedriger Qualität ausgedünnt', async
   await erwarte('low', Math.round(gesamt * .45));
   await erwarte('high', gesamt);
   await stelle('auto');
+  assert.deepEqual(protokoll.fehler, []);
+});
+
+test('Agnes bewegt beim Sprechen die Lippen und schließt danach den Mund', async () => {
+  const { page, protokoll } = spiel;
+  if (!(await spiel.zustand()).playing) await spiel.betreten();
+  await spiel.beginneGespraech(0);
+  await page.waitForFunction(() => jettenburg.mimik(0).auf > .12, null, { timeout: 90000 });
+  await page.evaluate(() => jettenburg.ueberspringe());
+  await page.waitForFunction(() => { const m = jettenburg.mimik(0); return m.auf < .02 && m.rund < .02 && m.presse < .02; }, null, { timeout: 90000 });
+  assert.equal(await page.evaluate(() => jettenburg.mimik(99)), null);
   assert.deepEqual(protokoll.fehler, []);
 });
 

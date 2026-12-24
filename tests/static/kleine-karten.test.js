@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { KTX, ORDNER, UNGESPIEGELT, soll } = require('../../tools/kleine-karten.js');
+const { KTX, ORDNER, soll } = require('../../tools/kleine-karten.js');
 
 test('jede Karte hat eine aktuelle kleine Fassung', () => {
   const klein = path.resolve(ORDNER, '../klein');
@@ -24,11 +24,7 @@ test('jede Karte hat eine aktuelle komprimierte Fassung mit allen Verkleinerungs
   }
 });
 
-test('nur die Kleidung liegt ungespiegelt in der Datei, so wie sie src/schritte.js liest', () => {
-  const kleidung = Object.keys(soll()).filter(n => UNGESPIEGELT.test(n));
-  // Jede Kleidung hat eine Karte _stoff und _relief, andere Karten nie.
-  assert.deepEqual(Object.keys(soll()).filter(n => /_(relief|stoff)\.webp$/.test(n) && !UNGESPIEGELT.test(n)), [], 'Neue Kleidung in UNGESPIEGELT eintragen (tools/kleine-karten.js)');
-  assert.ok(kleidung.length === 18 && kleidung.every(n => /_(farbe|relief|stoff)\.webp$/.test(n)), kleidung.join(', '));
-  const nutzer = fs.readdirSync(path.resolve(ORDNER, '../../src')).filter(n => /\btex\([^\n]*flipY=false/.test(fs.readFileSync(path.resolve(ORDNER, '../../src', n), 'utf8')));
-  assert.deepEqual(nutzer, ['schritte.js'], 'flipY=false an einer Karte aus tex() braucht einen Eintrag in UNGESPIEGELT (tools/kleine-karten.js)');
+test('keine Karte aus tex() schaltet die Spiegelung ab, komprimierte Karten können das nicht', () => {
+  const src = path.resolve(ORDNER, '../../src');
+  assert.deepEqual(fs.readdirSync(src).filter(n => /\btex\([^\n]*flipY=false/.test(fs.readFileSync(path.join(src, n), 'utf8'))), []);
 });

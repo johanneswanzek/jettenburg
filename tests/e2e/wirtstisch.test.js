@@ -188,7 +188,17 @@ test('Neuladen im Sitzen stellt die Figur vor die Bank, auch der erste Tisch kan
   await page.evaluate(text => window.addEventListener('pagehide', () => localStorage.setItem(jettenburg.standSchluessel(), text)), stand([false, true, true]));
   await spiel.neuLaden();
   await spiel.betreten();
-  assert.equal(await spiel.erledigeStationen(), 1, 'der Tisch mit dem Sitzplatz wird zuletzt bedient');
+  assert.equal(await page.evaluate(() => jettenburg.offeneStationen()), 1, 'der Tisch mit dem Sitzplatz wird zuletzt bedient');
+  // Mit dem Rücken zum Becher bleibt der Krug in der üblichen Haltung, statt quer durchs Bild zu springen.
+  await page.evaluate(() => jettenburg.versetze({ x: 144.9, z: 54.6, yaw: Math.atan2(144.9 - 146.09, 53.01 - 54.6), pitch: 0 }));
+  await page.waitForFunction(() => jettenburg.stationBereit(), null, { timeout: 90000 });
+  const hoch = await page.evaluate(() => new Promise(fertig => {
+    const werte = [];
+    jettenburg.benutze();
+    const f = () => { const h = jettenburg.handlung(); if (h.art) { werte.push(h.oben); requestAnimationFrame(f); } else fertig(werte); };
+    f();
+  }));
+  assert.ok(hoch.length > 5 && Math.max(...hoch) < .5, 'Krug und Arm reichen bis ' + Math.max(...hoch));
   await setzDich();
   assert.deepEqual(spiel.protokoll.fehler, []);
 });

@@ -4,8 +4,8 @@
 import {anziehen,belebt} from './schritte.js';
 import {trifftRechteck} from './kollision.js';
 import {$,C,H,T,V,cam,clamp,cos,dist,intersects,obstacles,onRoad,pi,roads,scene,sin,small,tau,tex} from './welt.js';
-import {BARETT,KREMPE,gesichtshaut,kopfputz,kopftuch,standflecken} from './figurstoff.js';
-import {loseLocken,portr,scheitel} from './mimik.js';
+import {BARETT,KREMPE,kopfputz,standflecken} from './figurstoff.js';
+import {IRIS,MIM,augenstoff,hautstoff,koepfe} from './mimik.js';
 import {villagers,wool,woolN} from './leben.js';
 import {qualityLevel} from './licht.js';
 import {landmarks} from './ort.js';
@@ -18,39 +18,52 @@ import {GAESTE} from './reihen.js';
 import {gegenueber} from './reihenspiel.js';
 import {klangAn,klangzufall} from './klang.js';
 import {handle} from './handlung.js';
-const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,kinderInfo,ballAngebot,ballspielAus,grussAngebot}=(()=>{
+import {FRISUREN,frisur,gesichtshaar,haarstoff,stirnband} from './haare.js';
+const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,kinderInfo,ballAngebot,ballspielAus,passanten,grussAngebot}=(()=>{
  const names=['Ursula Schmid','Jörg Karrer','Greta Haug','Lienhart Renz','Anna Sauter','Michel Beck','Barbara Küfer','Hans Binder','Ottilie Reiff','Ulrich Schütz','Margreth Kurz','Balthasar Maier','Katharina Bühler','Klaus Gerber','Verena Braun','Endres Dietrich','Dorothea Schlayer','Martin Weiß','Agatha Lutz','Dietrich Schmid','Klara Bader','Heinz Seiler','Ursula Bühler','Hans Vischer','Elsa Kraus','Wendel Braun','Regina Wolf','Caspar Koch','Lisbeth Lutz','Peter Haug','Gertrud Roth','Heinrich Wagner','Walpurga Ott','Matthias Kern'];
  const folk=[],palette=[0x693936,0x405450,0x865126,0x414868,0x657040,0x653f2d,0x315965];
  const linen=0xe0d3b5,hide=0x42291e,straw=0xb4894c;
  let seed=1520;
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const batches=new Map();
  const ball=new T.SphereGeometry(1,small?7:10,small?5:7),tube=new T.CylinderGeometry(1,1,1,small?8:12);
  const taper=new T.CylinderGeometry(.72,1,1,small?8:12);
- // Static copies share the head topology without uploading any facial animation buffers.
- const faces=[0,1,2,3,4,5,5,0].map((id,j)=>{
-  const src=portr.heads[id],geo=new T.BufferGeometry();
-  for(let attr of ['position','normal','color','uv'])geo.setAttribute(attr,src.attributes[attr]);
-  geo.setIndex(src.index);geo.userData.skin=portr.maps['kopf'+id];
-  if(j>5){
-   const p=src.attributes.position.clone();
-   for(let k=0;k<p.count;k++){
-    const x=p.getX(k),y=p.getY(k),z=p.getZ(k);
-    const cheek=Math.exp(-((Math.abs(x)-.042)**2*1221+(y+.043)**2*1374));
-    p.setXYZ(k,x*(1+.112*cheek),y*(y<0?.884:1.04),z+.0036*cheek-.005*Math.exp(-(x*x*3500+(y+.031)**2*5190)))
-   }
-   geo.setAttribute('position',p);geo.computeVertexNormals()
+ // Gesichter der Passanten: Mischungen aus je zwei Köpfen, damit keiner einem Bewohner gleicht. [Haut und Form, zweite Form, Anteil, unbedeckte Frisur]
+ const GESICHTER={
+  frau:[['agnes','elsbeth',.55,'knoten'],['lene','apollonia',.4,'krone'],['apollonia','lene',.45,'knoten'],['elsbeth','agnes',.35,'knoten']],
+  mann:[['jakob','veit',.45],['veltin','konrad',.4],['caspar','jakob',.45],['veit','jodok',.35],['utz','caspar',.4],['jodok','veltin',.3]],
+  maedchen:[['maedchen','lene',.12],['maedchen','bub',.45]],bub:[['bub','maedchen',.3],['bub','veit',.15]]
+ };
+ const saetze=new Map();
+ // Vier Netze je Gesicht: Haut, Augen, Haar und feines Haar. `art` überschreibt die Frisur.
+ function kopfsatz([name,zweiter=name,teil=0,art=FRISUREN[name].art],bedeckt){
+  const schluessel=[name,zweiter,teil,art,bedeckt].join();
+  if(saetze.has(schluessel))return saetze.get(schluessel);
+  const grund=[name,zweiter,teil].join(),form=koepfe.form(name,zweiter,teil),stil={...FRISUREN[name],art,hut:bedeckt};
+  let satz=[...saetze.values()].find(q=>q.grund===grund);
+  if(!satz){
+   const haut=koepfe.statist(form),augen=koepfe.augen(form),fein=gesichtshaar(form,stil,form.mimik);
+   haut.userData.stoff=()=>sprechend(hautstoff(name));augen.userData.stoff=()=>augenstoff({});
+   fein.setAttribute('mundweg',fein.morphAttributes.position[MIM.auf]);fein.setAttribute('lidweg',fein.morphAttributes.position[MIM.lid]);
+   const ferne=koepfe.fern(haut);ferne.userData.stoff=()=>new T.MeshStandardMaterial({map:tex('kopf_'+name+'_farbe'),roughness:.7});
+   fein.morphAttributes={};fein.userData.stoff=()=>sprechend(haarstoff());
+   const band=stirnband(form,.056,.066,.012);band.userData.fabric=2;
+   satz={grund,band,ferne,haut,augen,fein,iris:IRIS[name],ton:C().setRGB(...stil.farbe).multiplyScalar(1.25).getHex()}
   }
-  return geo
- });
- const pupils=portr.shapes.auge,brows=portr.shapes.braue;
- const batches=new Map();
- const crown=scheitel();crown.userData.crown=true;
- const cuts={};
- for(let style of ['kurz','welle','lang']){
-  const geo=style==='kurz'?portr.shapes[style].clone():loseLocken(portr.shapes[style]);
-  geo.userData.haar=portr.maps[style];cuts[style]=geo
+  const haar=frisur(form,stil);haar.userData.stoff=()=>haarstoff();
+  saetze.set(schluessel,satz={...satz,haar,art});return satz
  }
- const cap=kopfputz(BARETT),brimHat=kopfputz(KREMPE),band=kopfputz([[.103,.061],[.11,.061],[.11,.069],[.106,.071]],2),veil=kopftuch();
+ // Mund und Lider aus dem Instanzwert `lips`: x öffnet den Mund, y schließt die Lider.
+ function sprechend(m){
+  const vorher=m.onBeforeCompile,key=m.customProgramCacheKey();
+  m.customProgramCacheKey=()=>key+'spricht';
+  m.onBeforeCompile=s=>{
+   vorher(s);
+   s.vertexShader='attribute vec2 lips;attribute vec3 mundweg,lidweg;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed+=mundweg*lips.x+lidweg*lips.y;')
+  };
+  return m
+ }
+ const cap=kopfputz(BARETT),brimHat=kopfputz(KREMPE),band=kopfputz([[.103,.061],[.11,.061],[.11,.069],[.106,.071]],2);
  function joint(parent,x=0,y=0,z=0){
   const node=new T.Object3D();node.position.set(x,y,z);if(parent)parent.add(node);return node
  }
@@ -61,39 +74,26 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
   o.parts.push({part,batch,color:C(color),level});return part
  }
  function person(o,i){
-  const dress=i%2===0,coat=palette[i%palette.length],hood=palette[(i+2)%palette.length],hair=o.child?(i===4?0x684122:i===1?0x986237:i===6?0xa16834:0x5a3720):[0x44291d,0x765034,0x998e7c,0x59311b][(i>>1)%4];
-  const skin=[0xc88463,0xd39872,0xb67555][i%3],pack=!o.child&&(i%6===1||i%6===4);
+  const dress=i%2===0,coat=palette[i%palette.length],hood=palette[(i+2)%palette.length],wide=1;
+  const pack=!o.child&&(i%6===1||i%6===4);
   const b=o.body=joint(o.root,0,.88),h=o.head=joint(b,0,.739,.018);
   const piece=(...args)=>shape(o,...args);
-  const id=o.child?6+Number(i>3):[0,4,3,1,5,2][i%6];
-  const wide=.973+.095*(.5+.5*cos(i*4.9)),high=.977+.039*cos(i*2.7);
-  piece(h,faces[id],o.child?0xe8c5ac:[0xffebdc,0xfffcf6,0xe0bda4,0xffdac7,0xf5eddc][i%5],0,0,0,wide,high,1,1);
-  // Jeder zweite Mann trägt Vollbart, die übrigen Stoppeln.
-  o.bart=dress||o.child?0:i%4===1?1:.16+.1*(i%3);
-  o.eye=piece(h,pupils,[0xfff5e7,0xf4eee2,0xe5eff7][i%3],0,0,.001,wide,high,1,1);
-  o.brow=piece(h,brows,0xb68866,0,-.008,.004,wide,.93,1,1);
-  piece(h,ball,skin,0,-.01,0,.086,.117,.086,2);
-  piece(h,tube,skin,0,-.115,-.024,.049,.112,.046);
-  piece(h,ball,hair,0,.029,-.021,.091,.102,.093,2);
-  const locks=[0xf0c6a0,0xffd5a5,0xf6d8b3,0xba8d68,0x95684a,0xe8cda2][i%6];
-  const hooded=dress&&!o.child&&i%8!==2,hat=!dress&&!o.child&&i%8!==5;
-  piece(h,cuts.kurz,locks,0,-.001,-.004,wide*1.068,high*1.027,1.047,1);
-  if(!hooded&&(dress||!hat||i%4===3)){
-   const waves=dress&&i%4===0?'lang':'welle';
-   piece(h,cuts[waves],0xa37b58,0,.005,-.004,wide*1.055,high*.995,1.038,1)
-  }
-  if(!hooded&&!hat)piece(h,crown,hair,0,0,0,wide*1.04,high*1.044,1.071,1);
-  if(dress&&!hooded)piece(h,band,hood,0,.001,0,wide,.96,1.02,1).rotation.x=.071;
-  if(hooded){
-   const c=[0xffe6be,0xbdab8b,0xf4ebd0,0xc0ad8e][(i>>1)%4];
-   piece(h,veil,c,0,0,0,wide*1.03,1,1.02)
-  }else if(hat||o.child&&!dress&&i===3){
+  const hooded=dress&&!o.child&&i%8!==2,hat=!dress&&!o.child&&i%8!==5||o.child&&!dress&&i===3;
+  const reihe=GESICHTER[o.child?dress?'maedchen':'bub':dress?'frau':'mann'],eigen=o.gast&&o.name.split(' ')[0].toLowerCase();
+  // Personen der Questreihen tragen ihr eigenes Gesicht, sofern es eines gibt.
+  const [name,zweiter,teil,frei]=FRISUREN[eigen]?[eigen]:reihe[o.child?Number(i>3):(i>>1)%reihe.length],k=kopfsatz([name,zweiter,teil,hooded?'zurück':frei],hat);
+  o.tuch=hooded;o.frisur=k.art;o.gesicht=name;
+  piece(h,k.haut,[0xffffff,0xfff6ee,0xf3e2d6,0xfff0e6,0xf8ece0][i%5],0,0,0,1,1,1,1);
+  o.eye=piece(h,k.augen,[k.iris,0x6f4a30,0x6f8a98,k.iris][i%4],0,0,0,1,1,1,1);
+  const haarton=[0xffffff,0xe6d2c4,0xfff1da,0xd8ccc4][(i>>2)%4];
+  piece(h,k.haar,haarton,0,0,0,1,1,1,1);piece(h,k.fein,haarton,0,0,0,1,1,1,1);
+  piece(h,k.ferne,0xffffff,0,0,0,1,1,1,2);
+  piece(h,ball,k.ton,0,.029,-.021,.091,.102,.093,2);
+  if(dress&&!hooded)piece(h,k.band,hood,0,0,0,1,1,1,1);
+  if(hat){
    const large=!o.child&&i%6===3;
    piece(h,large?brimHat:cap,large?straw:coat,0,0,0,wide,1,1).rotation.z=large?-.041:.073;
    piece(h,band,large?hide:hood,0,0,0,wide,1,1,1).rotation.z=large?-.041:.073
-  }
-  if(!dress&&!o.child&&i%4===1){
-   piece(h,ball,hair,0,-.099,.044,.072,.062,.059,2)
   }
   if(o.child)b.scale.set(.95,1,.95);
   for(let j of [-1,1]){
@@ -156,26 +156,6 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
   }
   return folk.some(o=>o!==self&&o!==ohne&&dist(o.x-x,o.z-z)<r+o.r+.08)
  }
- // Das Lid beschattet den oberen Augapfel, das Weiß ist nie reinweiß.
- function augen(){
-  const m=new T.MeshStandardMaterial({map:portr.maps.brown,roughness:.3});
-  m.onBeforeCompile=s=>{
-   s.vertexShader='varying vec2 auge;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nauge=position.xy*1000.;');
-   s.fragmentShader='varying vec2 auge;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb*=vec3(.86,.8,.75)*(1.-.45*smoothstep(-2.,4.5,auge.y))*(1.-.4*smoothstep(7.,14.,abs(abs(auge.x)-31.9)));')
-  };
-  return m
- }
- // Einzelne Härchen statt eines gemalten Balkens.
- function brauen(){
-  const m=new T.MeshStandardMaterial({map:portr.maps.braue,side:T.DoubleSide,alphaTest:.03,transparent:true,opacity:small?.8:1,depthWrite:false,roughness:.9});
-  m.forceSinglePass=true;return m
- }
- // Die Haarkarte ist fast schwarz. Der Ton jeder Figur hellt sie auf wie bei den sechs Hauptfiguren.
- function haarmaterial(map){
-  const m=new T.MeshStandardMaterial({map,alphaTest:.33,roughness:.74,side:T.DoubleSide});
-  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb=diffuseColor.rgb*1.2+vec3(.15,.105,.07)*(.35+2.4*sqrt(diffuseColor.r));\n#include <color_fragment>')};
-  return m
- }
  function init(){
   const all=routes(),paths=all.filter(p=>dist(p.start.x+22,p.start.z+5)<68);
   const centers=[[-29,62],[-24,50],[55,36],[44,56],[139,66],[155,56],[105,86],[23,154],[100,303],[-95,4],[-115,81],[-48,-72],[6,-49],[19,49],[72,28],[-29,73]];
@@ -209,27 +189,10 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
   for(let batch of batches.values()){
 
    const geo=batch.geo;
-   const mat=geo.userData.crown?new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.69}):geo.userData.haar?haarmaterial(geo.userData.haar):
+   const mat=geo.userData.stoff?geo.userData.stoff():
     geo.userData.fabric?new T.MeshStandardMaterial({map:geo.userData.fabric===2?tex('brown_leather'):wool,normalMap:woolN,color:C(0xffffff).multiplyScalar(3.9),side:T.DoubleSide,roughness:.91}):
-    geo===pupils?augen():
-    geo===brows?brauen():
-    new T.MeshStandardMaterial({roughness:.78,vertexColors:!!geo.userData.skin,map:geo.userData.skin||null});
-   if(geo.userData.skin){
-    geo.setAttribute('lips',new T.InstancedBufferAttribute(new Float32Array(batch.max*3),3));
-    mat.customProgramCacheKey=()=> 'townVoice';
-    mat.onBeforeCompile=shader=>{
-     gesichtshaut(shader,'bartwuchs','vec3(.058,.036,.024)');
-     shader.fragmentShader='varying float bartwuchs;\n'+shader.fragmentShader;
-     shader.vertexShader='attribute vec3 lips;varying float bartwuchs;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-      bartwuchs=lips.z;
-      float jaw=smoothstep(.047,.071,-position.y)*smoothstep(.049,.084,position.z)*(1.-smoothstep(.018,.056,abs(position.x)));
-      transformed.y-=lips.x*jaw*.011;
-      float lid=(1.-smoothstep(.012,.024,abs(abs(position.x)-.032)))*(1.-smoothstep(.009,.017,abs(position.y)))*smoothstep(.058,.071,position.z);
-      transformed.y=mix(transformed.y,-.001,lid*lips.y);
-      transformed.z+=.004*lid*lips.y;
-      transformed.z-=lips.x*jaw*.002;`)
-    }
-   }
+    new T.MeshStandardMaterial({roughness:.78});
+   if(geo.attributes.mundweg)geo.setAttribute('lips',new T.InstancedBufferAttribute(new Float32Array(batch.max*2),2));
    const m=batch.mesh=new T.InstancedMesh(geo,mat,batch.max);
    m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m)
   }
@@ -682,8 +645,6 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
    if(o.bird)for(const {wing,j} of o.fluegel){wing.rotation.z=j*o.flattern*(1.05+.75*sin(t*36));wing.scale.y=1+.7*o.flattern}
    if(o.eye){
     o.blink=Math.pow(Math.max(0,cos(p*1.65+.55*sin(.97*p)+.33*cos(.521*p))),390);
-    o.eye.scale.y=1-.976*o.blink;
-    o.brow.position.y=-.008+.0014*(o.mund||0)+.0018*wave;
     o.head.rotation.z=.027*sin(p*1.4)+wave*.094
    }
    let look=dist(o.x-player.x,o.z-player.z),da=Math.atan2(player.x-o.x,player.z-o.z)-o.root.rotation.y;
@@ -724,8 +685,8 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
   for(let {part,batch,color,level} of o.parts){
    const lim=qualityLevel?16:22;if(level===1&&d>lim||level===2&&d<=lim)continue;
    let m=batch.mesh;
-   if(batch.geo.userData.skin){
-    const lips=batch.geo.attributes.lips;lips.setXYZ(m.count,o.mund||0,o.blink||0,o.bart||0);lips.needsUpdate=true
+   if(batch.geo.attributes.lips){
+    const lips=batch.geo.attributes.lips;lips.setXY(m.count,o.mund||0,o.blink||0);lips.needsUpdate=true
    }
    m.setMatrixAt(m.count,part.matrixWorld);m.setColorAt(m.count++,color)
   }
@@ -754,7 +715,7 @@ const {gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stel
   if(!o||o.wave||o.kick||o.partner||o.game?.mit)return null;
   return {action:'Grüßen',gruss:true,tue(){handle('gruessen');o.wave=2.35;gruesse(o)}}
  }
- return {gaeste,grussAngebot,ballAngebot,ballspielAus,kinderInfo,dorfStatistik:()=>folk.filter(o=>!o.child&&!o.gast).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner,o.hof?[o.hof.x,o.hof.z]:null,o.flattern>.5]),stelleHuhn,mehrLeben:init,belebeDorf:animate,passantenName:()=>gemeint()?.name||'',passantImWeg:(x,z,ohne)=>folk.some(o=>!o.bird&&o!==ohne&&dist(o.x-x,o.z-z)<o.r+.23)}
+ return {gaeste,grussAngebot,ballAngebot,ballspielAus,kinderInfo,passanten:()=>folk.filter(o=>!o.bird).map(({name,frisur,tuch,gesicht})=>({name,frisur,tuch,gesicht})),dorfStatistik:()=>folk.filter(o=>!o.child&&!o.gast).map(o=>[o.name||'Huhn',o.x,o.z,o.walk,!!o.partner,o.hof?[o.hof.x,o.hof.z]:null,o.flattern>.5]),stelleHuhn,mehrLeben:init,belebeDorf:animate,passantenName:()=>gemeint()?.name||'',passantImWeg:(x,z,ohne)=>folk.some(o=>!o.bird&&o!==ohne&&dist(o.x-x,o.z-z)<o.r+.23)}
 })();
 
-export {ballAngebot,ballspielAus,belebeDorf,dorfStatistik,gaeste,grussAngebot,kinderInfo,mehrLeben,passantImWeg,passantenName,stelleHuhn};
+export {ballAngebot,ballspielAus,belebeDorf,dorfStatistik,gaeste,grussAngebot,kinderInfo,mehrLeben,passantImWeg,passanten,passantenName,stelleHuhn};

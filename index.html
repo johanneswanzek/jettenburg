@@ -50,7 +50,7 @@ Dorfstraße <a href="https://commons.wikimedia.org/wiki/File:Jettenburg_Dorfstra
 <a href="https://commons.wikimedia.org/wiki/File:Jettenburg_Dorfstra%C3%9Fe_4_(1).jpg" target="_blank" rel="noopener">4</a> und
 <a href="https://commons.wikimedia.org/wiki/File:Jettenburg_Dorfstra%C3%9Fe_6_(1).jpg" target="_blank" rel="noopener">6</a>.</p>
 <p><a href="https://mobil.kusterdingen.de/de/Ortsportrait/UnsereOrtschaften/Jettenburg" target="_blank" rel="noopener">Gemeinde Kusterdingen</a> · <a href="https://geschichtsverein-haerten.de/wp-content/uploads/2024/03/2024-03-04-GEA-Wie-die-1000-Jahre-alte-Jettenburg-wiederentdeckt-wurde.pdf" target="_blank" rel="noopener">Burgfund</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Geodaten © OpenStreetMap-Mitwirkende, ODbL</a></p>
-<p>Texturen und Bäume von Poly Haven, Körper und Laufanimationen von Grab3D, Köpfe von MakeHuman (CC0). „Auf den Härten“ mit Flöte und Streichern aus VSCO 2 CE (CC0) und modellierter Laute. Dialoge und „Am Brunnen“ mit ElevenLabs erzeugt. Schritte von Fantozzi und Naturaufnahmen von Thimras über OpenGameArt (CC0).</p>
+<p>Texturen und Bäume von Poly Haven, Laufanimationen von Grab3D, Körper und Köpfe von MakeHuman (CC0). „Auf den Härten“ mit Flöte und Streichern aus VSCO 2 CE (CC0) und modellierter Laute. Dialoge und „Am Brunnen“ mit ElevenLabs erzeugt. Schritte von Fantozzi und Naturaufnahmen von Thimras über OpenGameArt (CC0).</p>
 <p>Three.js · Cinzel · Alegreya</p><button class="close">Zurück</button></dialog>
 <dialog id="neustart" aria-describedby="neustartText"><h2>Neu beginnen?</h2><div id="neustartText"><p>Alle Aufträge beginnen von vorn. Was du bisher erreicht hast, geht verloren. Klang und Bildqualität bleiben, wie du sie eingestellt hast.</p><p id="fremdHinweis" hidden>Dieser Spielstand stammt aus einer neueren Fassung des Spiels. Lade die Seite neu, um dort weiterzuspielen. Neu beginnen überschreibt ihn.</p><p id="nochmals" role="alert" hidden>Der Spielstand hat sich eben geändert. Bitte bestätige noch einmal.</p></div><button id="reset">Neu beginnen</button><button class="close" autofocus>Zurück</button></dialog>
 <dialog id="tagebuch"><h2>Der erste Laib</h2><ol id="eintraege"></ol><p id="journalOrt"></p><button class="close">Weitergehen</button></dialog><dialog id="tasche" aria-labelledby="taschentitel"><h2 id="taschentitel">Tasche</h2><div id="taschenraum"><ul id="amLeib" aria-label="Am Leib"></ul><div id="inTasche" role="group" aria-label="In der Tasche"></div></div><div id="dingWahl" aria-live="polite"></div><button class="close">Weitergehen</button></dialog><dialog id="atlas"><h2>Kusterdingen · Jettenburg</h2><canvas id="plan" width="740" height="570"></canvas><div id="mapCredit"><button id="zoomPlan">Ganzes Dorf</button><a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap-Mitwirkende</a></div><p id="route"></p><div id="visits"></div><button id="photo">Ohne Anzeigen<span class="desk"> · F</span><span class="touch"> · Zum Beenden tippen</span></button><button class="close">Weitergehen</button></dialog>
@@ -66,12 +66,14 @@ Dorfstraße <a href="https://commons.wikimedia.org/wiki/File:Jettenburg_Dorfstra
 <link rel="modulepreload" href="src/strahlen.js">
 <link rel="modulepreload" href="src/details.js">
 <link rel="modulepreload" href="src/figurstoff.js">
+<link rel="modulepreload" href="src/haare.js">
 <link rel="modulepreload" href="src/augenlicht.js">
 <link rel="modulepreload" href="src/mimik.js">
 <link rel="modulepreload" href="src/reihen.js">
 <link rel="modulepreload" href="src/webtakt.js">
 <link rel="modulepreload" href="src/auftragsdaten.js">
 <link rel="modulepreload" href="src/wegweisung.js">
+<link rel="modulepreload" href="src/lautform.js">
 <link rel="modulepreload" href="src/leben.js">
 <link rel="modulepreload" href="src/markttuch.js">
 <link rel="modulepreload" href="src/licht.js">
@@ -86,6 +88,7 @@ Dorfstraße <a href="https://commons.wikimedia.org/wiki/File:Jettenburg_Dorfstra
 <link rel="modulepreload" href="src/alltag.js">
 <link rel="modulepreload" href="src/griffe.js">
 <link rel="modulepreload" href="src/saum.js">
+<link rel="modulepreload" href="src/gewand.js">
 <link rel="modulepreload" href="src/schritte.js">
 <link rel="modulepreload" href="src/ballspiel.js">
 <link rel="modulepreload" href="src/bewohner.js">
@@ -120,7 +123,6 @@ Dorfstraße <a href="https://commons.wikimedia.org/wiki/File:Jettenburg_Dorfstra
 <script src="data/pflanzen.js"></script>
 <script src="data/hand.js"></script>
 <script src="data/koepfe.js"></script>
-<script src="data/schneider.js"></script>
-<script src="data/kleider6.js"></script>
+<script src="data/gewand.js"></script>
 <script type="module" src="src/spiel.js"></script>
 </body></html>
