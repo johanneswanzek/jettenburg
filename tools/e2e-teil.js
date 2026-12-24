@@ -4,11 +4,13 @@
 // Nodes eigener Schalter --test-shard verteilt nach Namen, dann stehen die langen Dateien leicht im selben Teil und reißen das Zeitlimit des CI.
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { run } = require('node:test');
+const { spec } = require('node:test/reporters');
 
 const wurzel = path.resolve(__dirname, '..');
-// Gemessene Sekunden je Datei (23.12.2026, im CI). Es zählt nur das Verhältnis. Neue Dateien gelten als mittel, bis sie hier stehen.
-const DAUER = { ansprechen: 32, aufraeumen: 1, auftraege: 78, bach: 71, ballspiel: 20, 'burg-und-besuch': 62, erreichbar: 13, fassung: 132, feierabend: 57, 'feierabend-reihen': 52, figuren: 31, handy: 297, huehner: 27, kontakt: 105, ktx: 228, ladebudget: 123, 'lamm-und-grenzstein': 30, laden: 168, licht: 390, 'licht-menue': 85, markttuch: 54, maus: 36, musik: 170, nachladen: 50, nahbild: 255, 'nahbild-ersatz': 238, reihen: 40, 'reihen-gans': 135, 'reihen-glocke': 173, 'reihen-herde': 30, 'reihen-wege': 48, schwalben: 22, shader: 157, spielstand: 92, stimme: 21, tasche: 90, webstuhl: 33, wegweisung: 30, wirtstisch: 33, zeichenlast: 260, zeigersperre: 14 }, MITTEL = 85;
+// Gemessene Sekunden je Datei (24.12.2026, im CI, Lauf 51589795282 auf main). Es zählt nur das Verhältnis. Neue Dateien gelten als mittel, bis sie hier stehen.
+const DAUER = { ansprechen: 37, aufraeumen: 1, auftraege: 87, bach: 86, ballspiel: 24, 'burg-und-besuch': 85, dinge: 115, erreichbar: 24, fassung: 152, feierabend: 60, 'feierabend-reihen': 68, figuren: 35, handlungen: 148, handy: 227, huehner: 45, kontakt: 108, ktx: 225, ladebudget: 113, 'lamm-und-grenzstein': 49, laden: 185, licht: 332, 'licht-menue': 79, markttuch: 52, maus: 35, musik: 209, nachladen: 97, nahbild: 271, 'nahbild-ersatz': 251, reihen: 47, 'reihen-gans': 179, 'reihen-glocke': 226, 'reihen-herde': 42, 'reihen-wege': 96, schwalben: 26, shader: 130, spielstand: 89, steuerung: 106, stimme: 49, tasche: 357, webstuhl: 44, wegweisung: 38, wirtstisch: 44, zeichenlast: 267, zeigersperre: 19 }, MITTEL = 85;
+const GLEICHZEITIG = 2, ZEITLIMIT = 900000;
 const dauer = name => DAUER[name] ?? MITTEL;
 const summe = teil => teil.reduce((s, name) => s + dauer(name), 0);
 
@@ -20,12 +22,19 @@ function verteile(namen, anzahl) {
 }
 const dateien = () => fs.readdirSync(path.join(wurzel, 'tests/e2e')).filter(n => n.endsWith('.test.js')).map(n => n.slice(0, -8));
 
+// Zwei Dateien zugleich: Eine allein lastet die vier Kerne nicht aus. run() behält die Reihenfolge, `node --test` sortiert nach Namen, dann käme leicht die längste zuletzt.
+function starte(pfade, { zeitlimit = ZEITLIMIT, ausgabe = process.stdout } = {}) {
+  const lauf = run({ files: pfade, concurrency: GLEICHZEITIG, timeout: zeitlimit }).on('test:fail', () => { process.exitCode = 1; });
+  lauf.compose(spec).pipe(ausgabe);
+  return lauf;
+}
+
 if (require.main === module) {
   const [, teil, anzahl] = (/^(\d+)\/(\d+)$/.exec(process.argv[2]) || []).map(Number);
   if (!(teil >= 1 && teil <= anzahl)) { console.error('Aufruf: node tools/e2e-teil.js 2/5'); process.exit(2); }
   const namen = verteile(dateien(), anzahl)[teil - 1];
   console.log('Teil ' + teil + ' von ' + anzahl + ': ' + (namen.join(', ') || 'keine Datei'));
-  if (namen.length) process.exit(spawnSync(process.execPath, ['--test', '--test-concurrency=1', '--test-timeout=600000', ...namen.map(n => 'tests/e2e/' + n + '.test.js')], { cwd: wurzel, stdio: 'inherit' }).status ?? 1);
+  if (namen.length) starte(namen.map(n => path.join(wurzel, 'tests/e2e', n + '.test.js')));
 }
 
-module.exports = { DAUER, dateien, summe, verteile };
+module.exports = { DAUER, dateien, starte, summe, verteile };

@@ -78,7 +78,7 @@ test('am Handy: betreten, laufen, umsehen, ansprechen', async () => {
   const kreis = await page.locator('#pad').boundingBox(), mitte = { x: kreis.x + kreis.width / 2, y: kreis.y + kreis.height / 2 };
   const start = await ort();
   await ziehe(mitte, { x: mitte.x, y: mitte.y - 40 }, {
-    halten: () => page.waitForFunction(a => { const z = jettenburg.zustand(); return Math.hypot(z.x - a.x, z.z - a.z) > 1.5; }, start, { timeout: 60000 })
+    halten: () => page.waitForFunction(a => { const z = jettenburg.zustand(); return Math.hypot(z.x - a.x, z.z - a.z) > 1.5; }, start, { timeout: 120000 })
   });
   await spielzeit(.5);   // Die Figur läuft kurz aus.
   const steht = await ort();
@@ -91,7 +91,7 @@ test('am Handy: betreten, laufen, umsehen, ansprechen', async () => {
   const daneben = { x: 120, y: 560 };
   await ziehe(daneben, { x: daneben.x, y: daneben.y - 40 }, {
     halten: async () => {
-      await page.waitForFunction(() => jettenburg.gang().tempo > 4, null, { timeout: 60000 });
+      await page.waitForFunction(() => jettenburg.gang().tempo > 4, null, { timeout: 120000 });
       const k = await page.locator('#pad').boundingBox();
       assert.ok(Math.hypot(k.x + k.width / 2 - daneben.x, k.y + k.height / 2 - daneben.y) < 3, 'der Steuerkreis steht unter dem Daumen');
     }
