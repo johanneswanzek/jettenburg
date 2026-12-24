@@ -2,6 +2,7 @@
 // Bildausgabe mit Kontaktschatten und Hintergrundunschärfe im Gespräch. Wichtige Namen: paint, cull.
 // Depth-based contact shadows. Full resolution for PC, bypassed in the power-saving profile.
 import './markttuch.js';
+import {zeigeKleinkram} from './kleinkram.js';
 import {$,T,V,cam,pi,renderer,scene,small,sun} from './welt.js';
 import {richteRauch} from './rauch.js';
 import {villagers} from './leben.js';
@@ -150,6 +151,7 @@ function cull(){
    }
    m.count=count;m.visible=count>0;m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true
   }
+  zeigeKleinkram(cam.position.x,cam.position.z,low?(stufe===2?.5:.643):1);
   for(let f of scene.children)if(f.isSprite)f.visible=!low&&f.position.distanceToSquared(cam.position)<1500;
   for(let m of bauteile){
    const b=m.geometry.boundingSphere,d=cam.position.distanceTo(b.center)-b.radius;
@@ -183,4 +185,4 @@ function paint(){
   renderer.render(screenScene,screenCam)
  }else renderer.render(scene,cam)
 }
-export {ao,cull,framebuffer,nachbearbeitet,paint,post,qualityLevel,rangeObjects,screenCam,screenScene};
+export {ao,cull,framebuffer,nachbearbeitet,paint,post,prevOrigin,qualityLevel,rangeObjects,screenCam,screenScene};

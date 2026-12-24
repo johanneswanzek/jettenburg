@@ -9,9 +9,9 @@ import {oak} from './ort.js';
 const assets={};
 function decode(s,type){const a=atob(s),b=new Uint8Array(a.length);for(let i=0;i<a.length;i++)b[i]=a.charCodeAt(i);return new type(b.buffer)}
 // Holt eine Datei als Bytes. In der Einzeldatei ist die Adresse der Inhalt selbst.
-async function holeDaten(src){
+async function holeDaten(src,signal){
  if(src.startsWith('data:'))return decode(src.split(',')[1],Uint8Array).buffer;
- const antwort=await fetch(src);if(!antwort.ok)throw new Error(src+': '+antwort.status);return antwort.arrayBuffer()
+ const antwort=await fetch(src,{signal});if(!antwort.ok)throw new Error(src+': '+antwort.status);return antwort.arrayBuffer()
 }
 function koerper(v,f){
  let geom=new T.BufferGeometry(),a=decode(v,Int16Array),p=[],n=[],uv=[];
@@ -150,7 +150,7 @@ function details(){
     obj('licht',i*1.52,1.8,1.16,.55,.3);obj('kiste',i*1.44,.012,1.06,.36,range(-.3,.3));block(i*1.44,1.06,.81,.41)
    }
    obj('krug',1.49,.38,1.05,.34);obj('korb',-1.41,.38,1.14,.186,.32);
-   for(let i=0;i<12;i++)draw(orb,plain,pick([0xa82d15,0xd18c2d,0xc1561c]),-1.41+range(-.19,.19),.54+range(0,.082),1.13+range(-.11,.12),.065,.064,.066);
+   for(let k=0;k<12*4;k++)rand()   // früher lagen Früchte aus Kugeln im Korb
    obj('eimer',.89,.01,-.96,.41)
   })
  }
@@ -170,14 +170,17 @@ function contactMap(){
    g.beginPath();for(let [x,z] of p)g.lineTo(x,z);g.closePath();g.fillStyle='#665e53';g.fill();
    for(let i=8;i>0;i--){g.lineWidth=i*.42;g.strokeStyle='rgba(0,0,0,'+(.025+.139*(1-i/8)**2)+')';g.stroke()}
   }
-  for(let o of obstacles){
-   g.save();g.translate(o.x,o.z);g.rotate(-o.a);
-   for(let i=11;i>0;i--){
-    let b=i*.16;g.fillStyle='rgba(0,0,0,'+(.016+.16*(1-i/11)**3)+')';
-    g.beginPath();g.roundRect(-o.r-b,-o.t-b,2*(o.r+b),2*(o.t+b),b);g.fill()
-   }g.restore()
-  }
+  bodenschatten=g;obstacles.forEach(dunkleBoden)
  });t.flipY=false;return t
+}
+// Zeichnet den Kontaktschatten eines Hindernisses in die Bodenkarte, auch noch nach contactMap() (dinge.js).
+let bodenschatten;
+function dunkleBoden(o){
+ const g=bodenschatten;g.save();g.translate(o.x,o.z);g.rotate(-o.a);
+ for(let i=11;i>0;i--){
+  let b=i*.16;g.fillStyle='rgba(0,0,0,'+(.016+.16*(1-i/11)**3)+')';
+  g.beginPath();g.roundRect(-o.r-b,-o.t-b,2*(o.r+b),2*(o.t+b),b);g.fill()
+ }g.restore()
 }
 function atmosphere(){
  let png=canvas(128,128,g=>{let grad=g.createRadialGradient(64,64,0,64,64,63);grad.addColorStop(0,'#fff');grad.addColorStop(.4,'#ffffff90');grad.addColorStop(1,'#ffffff00');g.fillStyle=grad;g.fillRect(0,0,128,128)});
@@ -261,4 +264,4 @@ function finishing(){
  });
  setzeWelt.seed(saved)
 }
-export {assets,atmosphere,contactMap,decode,details,finishing,greenery,holeDaten,koerper,kronen,obj,objects,pflanze,werkstueck};
+export {assets,atmosphere,contactMap,decode,details,dunkleBoden,finishing,greenery,holeDaten,koerper,kronen,obj,objects,pflanze,werkstueck};

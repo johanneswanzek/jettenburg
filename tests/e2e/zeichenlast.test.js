@@ -15,6 +15,8 @@ const bilder = (spiel, anzahl) => spiel.page.evaluate(n => new Promise(fertig =>
   const lies = () => { werte.push(jettenburg.zeichenlast()); werte.length < n ? requestAnimationFrame(lies) : fertig(werte); };
   requestAnimationFrame(lies);
 }), anzahl);
+// Die Dorfdinge laden erst nach dem Start und zählen mit.
+const dingeDa = page => page.waitForFunction(() => jettenburg.dinge().stand === 'da', null, { timeout: 120000 });
 const qualitaet = (spiel, wert) => spiel.stelle('quality', wert);
 
 let spiel;
@@ -28,6 +30,7 @@ test('sparsam: Anzeige nur mit ?messung=1, Ansichten im Budget, Schatten in jede
   // Erst mit den feinen Netzen steht die volle Zeichenlast.
   await page.waitForFunction(() => !document.getElementById('start').disabled && !jettenburg.nachladen().offen, null, { timeout: 180000 });
   await spiel.betreten();
+  await dingeDa(page);
   await qualitaet(spiel, 'low');
   await page.waitForFunction(() => /Bilder\/s \d/.test(document.getElementById('messung')?.textContent));
   const text = await page.locator('#messung').innerText();
@@ -73,6 +76,7 @@ test('voll: die Zeichenlast zählt alle Durchgänge', async () => {
   spiel = null;
   spiel = await oeffneSpiel({ kerne: 8, breite: 640, hoehe: 360, zeitlimit: 180000 });
   await spiel.betreten();
+  await dingeDa(spiel.page);
   await qualitaet(spiel, 'high');
   await stelle(spiel, ansichten.find(e => e.name === 'dorfbrunnen-nah'));
   const [w] = await bilder(spiel, 1);

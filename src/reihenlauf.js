@@ -1,5 +1,5 @@
 'use strict';
-// Der Ablauf der Questreihen als reine Funktionen ohne DOM: Bedingungen, offene Ziele, Gespräche, Folgen, Prüfen des Spielstands. Wichtige Namen: neuerLauf, stufeVon, zieleVon, laufende, gespraechFuer, erledige, geplauder, liesLauf.
+// Der Ablauf der Questreihen als reine Funktionen ohne DOM: Bedingungen, offene Ziele, Gespräche, Folgen, Prüfen des Spielstands. Wichtige Namen: neuerLauf, stufeVon, zieleVon, laufende, gespraechFuer, antwortenVon, erledige, geplauder, liesLauf.
 // Läuft auch in Node (tests/unit/reihenlauf.test.js). Mehrere Aufträge laufen gleichzeitig, jeder merkt sich seinen eigenen Weg durch die Stufen.
 // auftraege {id: {weg: [Stufen], erledigt: [Nummern der Ziele der letzten Stufe], frueher: {Stufe: [ihre Nummern], nur wo Ziele offen blieben}}}, schalter [Namen], verfolgt: id oder null (die alte Kette).
 import {GEPLAUDER,NEBEN} from './reihen.js';
@@ -38,6 +38,8 @@ function gespraechFuer(lauf,person,neues=true){
  }
  return null
 }
+// Die Antworten, die gerade zur Wahl stehen, mit ihrer Nummer nr in ziel.wahl.
+const antwortenVon=(lauf,ziel)=>ziel.wahl?.map((w,nr)=>({...w,nr})).filter(w=>gilt(lauf,w.wenn));
 function geplauder(lauf,person){return GEPLAUDER.find(e=>e.person===person&&gilt(lauf,e.wenn))?.zeilen||null}
 // Schließt Ziel k ab, bei einem Gespräch mit Wahl samt der gewählten Antwort. Ändert lauf und liefert, was geschehen ist:
 // {id, angenommen, stufe (neu begonnen oder null), fertig, gibt, nimmt}. gibt und nimmt überträgt der Aufrufer in die Tasche.
@@ -73,4 +75,4 @@ function liesLauf(roh){
  if(laufende(lauf).includes(roh.verfolgt))lauf.verfolgt=roh.verfolgt;
  return lauf
 }
-export {angebote,aufgabeVon,erledige,geplauder,gespraechFuer,gilt,laufende,liesLauf,neuerLauf,noetig,redeVon,stufeVon,zieleVon};
+export {angebote,antwortenVon,aufgabeVon,erledige,geplauder,gespraechFuer,gilt,laufende,liesLauf,neuerLauf,noetig,redeVon,stufeVon,zieleVon};

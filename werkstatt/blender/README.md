@@ -90,3 +90,22 @@ Die Ecken sind Int16 in Base64, acht Werte je Ecke wie in `MODELS`: Ort, Normale
 3. Ohne Schalter in einen neuen Ordner bauen. `werkstuecke.js` nach `data/`, die Karten nach `assets/textures/` kopieren.
 4. Im Spiel mit `werkstueck('<key>',x,y,z,a)` aufstellen, mit `block()` ein Hindernis setzen und mit `tools/schnappschuss.js` ansehen.
 5. Herkunft in `Quellen.txt` eintragen, `npm test` und `npm run test:e2e` ausführen.
+
+## Dorfdinge
+
+`dinge.py` baut die 87 Dinge, die das Dorf füllen, vom Apfel bis zum Leiterwagen. Anders als ein Werkstück bekommt nicht jedes Ding eigene Karten: Alle teilen sich eine Tafel aus drei Karten und einen Stoff. Ton, Schatten in den Winkeln und Erde vom Boden stecken in den Farben der Ecken. So kosten 87 Dinge weniger als zwei Werkstücke.
+
+```sh
+../blender-venv/bin/python werkstatt/blender/dinge.py QUELLE ../dinge
+```
+
+`QUELLE` enthält je Poly-Haven-Karte drei Dateien in 1k: `<name>_d.jpg` (Farbe), `<name>_n.jpg` (Normalen, `nor_gl`) und `<name>_r.jpg` (Rauheit). Die Namen stehen in `Quellen.txt`. Zum Entwickeln verkürzt `--nur apfel,karren` den Lauf, ohne Vorschaubilder (`--ohne-bilder`) dauert er eine halbe Minute, mit ihnen knapp vier.
+
+| Datei | Inhalt |
+|---|---|
+| `dinge/atlas.py` | Tafel mit 27 Feldern (`FELDER`), aus Fotokarten und gerechneten Mustern |
+| `dinge/bau.py` | Bausteine: Brett, Rohr, Drehteil, Fläche, Knolle, Halm |
+| `dinge/formen.py` | je Ding eine Funktion, am Ende `DINGE` mit Sichtweite und Kollision |
+| `dinge.py` | baut jedes Ding fein und leicht (sparsame Fassung), bäckt die Verdeckung, schreibt `dinge.bin` und `dinge.js` |
+
+Die Vorderseite zeigt in Blender nach −y, was an einer Wand lehnt, lehnt nach +y. `dinge.bin` beginnt mit `DING`, der Länge des Kopfs und dem Kopf als JSON: je Ding zwei Fassungen `[Ort der Ecken, Zahl, Ort des Index, Zahl, Maßstab]`. Eine Ecke hat 16 Bytes, Aufbau in `packe()`. Übernimm alle fünf Dateien immer gemeinsam aus einem Lauf.

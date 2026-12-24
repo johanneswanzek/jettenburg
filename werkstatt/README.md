@@ -26,6 +26,7 @@ git rev-parse HEAD:data/dorf.js
 | `data/koepfe.js` | `python werkstatt/figuren/koepfe.py TARGETS ../koepfe` (dazu `kopf_*.webp`) | hm08, [MakeHuman-Targets](figuren/README.md), bpy 5.3.1 | ca. 4 min |
 | `data/gewand.js` | `python werkstatt/gewand/bauen.py MAKEHUMAN/makehuman/data ../gewand` (dazu `assets/modelle/gewand_*.bin`) | hm08, [MakeHuman-Daten](gewand/README.md), bpy 5.3.1 | ca. 11 min |
 | `data/werkstuecke.js` | `python werkstatt/blender/bauen.py ../werkstuecke` | [Blender-Skripte](blender/README.md), bpy 5.3.1 | ca. 11 min |
+| `data/dinge.js` | `python werkstatt/blender/dinge.py QUELLE ../dinge` (dazu `dinge.bin` nach `assets/modelle/`, `dinge_*.webp` nach `assets/textures/`) | zehn [Poly-Haven-Karten](blender/README.md#dorfdinge), bpy 5.3.1 | ca. 0,5 min |
 | `data/ausruestung.json` | `python werkstatt/blender/ausruestung.py ../ausruestung` | [Gegenstände der Tasche](blender/README.md), bpy 5.3.1 | ca. 1 min |
 | `assets/audio/K_*.mp3` | `python werkstatt/klang/geraeusche.py --quelle VSCO` | [Klangwerkstatt](klang/README.md), VSCO 2 CE | unter 1 min |
 
