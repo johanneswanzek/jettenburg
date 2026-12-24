@@ -39,7 +39,7 @@ function baueRegen(){
    float s=lage.x*8.,spalte=floor(s),h=fract(sin(spalte*12.99+eigen*4378.5)*437.58),x=abs(fract(s)-.5);
    float y=(lage.y-h*.6)/.4;
    if(y<0.||y>1.)discard;
-   gl_FragColor=vec4(luftKuehl*1.8,deckung*.3*(1.-smoothstep(breit*.2,breit,x))*4.*y*(1.-y));
+   gl_FragColor=vec4(luftKuehl*1.8,deckung*.24*(1.-smoothstep(breit*.2,breit,x))*4.*y*(1.-y));
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
   }`}));

@@ -43,7 +43,13 @@ let setzeLuft,LUFTWERT,LUFTFARBE;
   // Im Mondlicht sieht das Auge kaum Farbe: Dunkles wird graublau, was warm im Laternenschein liegt, behält sie.
   if(luftStufen.y>0.){
    float mond=dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722));
-   gl_FragColor.rgb=mix(gl_FragColor.rgb,mond*vec3(.84,.98,1.22),luftStufen.y*.72*(1.-smoothstep(.3,.6,mond))*(1.-smoothstep(1.5,2.4,gl_FragColor.r/max(gl_FragColor.g,.001))));
+   float lampe=smoothstep(1.05,1.3,gl_FragColor.r/max(gl_FragColor.g,.001));
+   #ifdef TONE_MAPPING
+    lampe*=smoothstep(.3,.5,mond);
+   #else
+    lampe*=smoothstep(.05,.16,mond); // Mit Nachbearbeitung sind die Werte hier noch linear.
+   #endif
+   gl_FragColor.rgb=mix(gl_FragColor.rgb,mond*vec3(.84,.98,1.22),luftStufen.y*.72*(1.-lampe));
   }
   float weit=max(length(vLuft)-14.,0.);
   // Der Dunst liegt am Boden: Ein Blick nach oben verlässt ihn, ein Blick hinab taucht tiefer ein.
