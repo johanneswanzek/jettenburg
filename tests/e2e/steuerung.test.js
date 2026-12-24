@@ -8,9 +8,9 @@ let spiel;
 before(async () => { spiel = await oeffneSpiel({ vorab: () => { window.pad = null; navigator.getGamepads = () => [window.pad]; } }); await spiel.betreten(); });
 after(() => spiel?.schliessen());
 
-// Freie Wiese ohne Hindernisse: `sekunden` Spielzeit lang vorwärts, je Bild ein Messwert.
+// Freie Wiese am Südrand, dort stehen keine Dorfdinge: `sekunden` Spielzeit lang vorwärts, je Bild ein Messwert.
 const laufe = (tasten, sekunden) => spiel.page.evaluate(([codes, s]) => new Promise(fertig => {
-  jettenburg.versetze({ x: 100, z: 260, yaw: 0, pitch: 0 });
+  jettenburg.versetze({ x: 100, z: 340, yaw: 0, pitch: 0 });
   const druck = art => codes.forEach(code => window.dispatchEvent(new KeyboardEvent(art, { code })));
   druck('keydown');
   const werte = [], ab = jettenburg.zustand().t;
@@ -58,9 +58,9 @@ test('Gamepad: links gehen, rechts umsehen, der Hinweis nennt die Taste A, Start
   const setze = (achsen, gedrueckt = []) => page.evaluate(([a, g]) => {
     window.pad = { connected: true, mapping: 'standard', axes: a, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: g.includes(i), value: +g.includes(i) })) };
   }, [achsen, gedrueckt]);
-  await page.evaluate(() => jettenburg.versetze({ x: 100, z: 260, yaw: 0, pitch: 0 }));
+  await page.evaluate(() => jettenburg.versetze({ x: 100, z: 340, yaw: 0, pitch: 0 }));
   await setze([0, -1, 0, 0]);
-  await page.waitForFunction(() => jettenburg.zustand().z < 258, null, { timeout: 120000 });
+  await page.waitForFunction(() => jettenburg.zustand().z < 338, null, { timeout: 120000 });
   await setze([0, 0, 1, 0]);
   await page.waitForFunction(() => jettenburg.zustand().yaw > .4, null, { timeout: 120000 });
   await setze([0, 0, 0, 0]);
