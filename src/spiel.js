@@ -2,8 +2,11 @@
 // Spielzustand, Klang, Dialoge, Anzeige, Eingabe, Schleife, Aufbau der Welt, Sichern und Fortsetzen. Wichtige Namen: player, stage, use, line, stimmziel, hud, loop, sichern, setzeStand.
 import './klang.js';
 import {GRENZEN,verdeckt} from './kollision.js';
-import {STANDARD_STIMMUNG,stimmungGenannt} from './lichtstimmung.js';
-import {$,H,T,V,animated,cam,clamp,cos,dist,file,flora,flush,frameAt,ground,himmelBilder,himmelslicht,intersects,jobs,loaded,market,mobile,onRoad,pi,rand,range,renderer,roads,scene,setzeKartenNaehe,setzeStimmung,setzeWelt,sin,sky,small,stelleHimmel,stelleSonne,stimmungName,sun,tickUniform,village} from './welt.js';
+import {stimmungGenannt} from './lichtstimmung.js';
+import {FESTE_STUNDE,UHR,fensterlicht,lichtZur,rueckeUhr} from './tageszeit.js';
+import {festesWetter,wetterZur} from './wetter.js';
+import {wetterwerte} from './luft.js';
+import {$,H,T,V,animated,cam,clamp,cos,dist,file,flora,flush,frameAt,ground,himmelBereit,himmelslicht,intersects,jobs,ladeHimmel,loaded,market,mischeStimmung,mobile,onRoad,pi,rand,range,renderer,roads,scene,setzeKartenNaehe,setzeWelt,sin,sky,small,stelleSonne,sun,tickUniform,village} from './welt.js';
 import {atmosphere,details,finishing,holeDaten,objects} from './details.js';
 import {duty,resident,villagers} from './leben.js';
 import {paint} from './licht.js';
@@ -428,20 +431,21 @@ function sitzen(dt){
  if(sitz.auf&&sitz.weg===0)sitz=null
 }
 // Nach dem letzten Auftrag wird es Abend, wenn auch in den Questreihen keiner mehr läuft und sobald der Platz am Wirtstisch eingenommen ist: kurz dunkel, dann steht die Sonne tief.
-// Gilt nur, wenn das Licht der Geschichte folgt. q ist die Dunkelheit des Bildes, geduld die Wartezeit auf das Himmelsbild.
+// Ist es ohnehin schon Abend oder Nacht, bleibt es dabei. Bei fester Lichtwahl springt nur die Uhr. q ist die Dunkelheit des Bildes, geduld die Wartezeit auf das Himmelsbild.
 function wirdAbend(){
  if(stage!==finale||feierabend||laufende(reihenlauf).length)return;
  feierabend=true;
- if(lichtZiel()===stimmungName)return;
- if(!himmelBilder[lichtZiel()])stelleHimmel(lichtZiel());
+ if(uhr.stunde<=UHR.nachtBis||uhr.stunde>=ABENDSTUNDE)return;
+ if(lichtWahl()!=='geschichte'){uhr.stunde=ABENDSTUNDE;return}
+ ladeHimmel('abend');
  blende={q:0,auf:false,geduld:4}
 }
 function blendet(dt){
  if(!blende)return;
  if(!blende.auf){
   blende.q=Math.min(1,blende.q+dt/1.3);
-  if(blende.q===1){stelleLicht();sun.shadow.needsUpdate=true;blende.auf=true;hint('Es wird Abend im Dorf',5)}
- }else if(himmelBilder[stimmungName]||(blende.geduld-=dt)<0)blende.q=Math.max(0,blende.q-dt/2.4);
+  if(blende.q===1){uhr.stunde=ABENDSTUNDE;stelleLicht();blende.auf=true;hint('Es wird Abend im Dorf',5)}
+ }else if(himmelBereit()||(blende.geduld-=dt)<0)blende.q=Math.max(0,blende.q-dt/2.4);
  $('abenddunkel').style.opacity=blende.q;
  if(blende.auf&&blende.q===0)blende=null
 }
@@ -551,9 +555,10 @@ for(let id of ['music','voice','ambient'])$(id).oninput=volume;
 // Die neue Auflösung leert die Zeichenfläche. In der Pause malt sonst niemand mehr.
 $('quality').onchange=()=>{resize();maleStandbild()};$('stueck').onchange=volume;
 $('licht').onchange=()=>{
- lichtAusAdresse=null;stelleLicht();
+ lichtAusAdresse=lichtFest=null;stelleLicht();
  maleStandbild()
 };
+$('wetter').onchange=()=>{wetterFest=null;stelleLicht();maleStandbild()};
 // In der Pause steht das letzte Bild: einmal neu malen, samt Schatten in der sparsamen Fassung.
 // Das Himmelsbild der anderen Stimmung lädt erst beim Wechsel und kommt deshalb später.
 function maleStandbild(){if(started&&!playing){sun.shadow.needsUpdate=true;paint()}}
@@ -606,7 +611,7 @@ function loop(now){
   if(gegenueber()>=0&&gegenueber()<6)wartezeit[gegenueber()>>1]+=dt;
   articulation(dt);for(let o of villagers)duty(o,started?t:sceneTime,dt);belebeDorf(sceneTime,dt);
   for(let fn of animated)fn(sceneTime);
-  if(playing){move(dt);blendet(dt);dialogue();shoot();bewegeHaende(dt);bewegeHandlung(dt);hud();trageLaib(dt);pruefeVorgemerkt();miniKarte();volume();if(t>=merkenAb)sichern()}
+  if(playing){move(dt);tagesgang(dt);blendet(dt);dialogue();shoot();bewegeHaende(dt);bewegeHandlung(dt);hud();trageLaib(dt);pruefeVorgemerkt();miniKarte();volume();if(t>=merkenAb)sichern()}
   else if(!started){waermeHandlungenVor();cam.rotation.y+=sin(sceneTime*.43)*dt*.004}
   paint();zeigeMessung(raw,{renderer,factor,knapp,small})
  }
@@ -616,11 +621,14 @@ function loop(now){
 objects();village();market();streetscape();siedlung();alltag();wirtschaft();wegweiser();waschtag();handwerk();schwalben();ground();flora();auen();begruenen();details();haendlerstand();finishing();atmosphere();fundstellen();stelleDinge();flush();sperreReihenOrte();D.people.forEach(resident);bereiteWege();villagers.forEach((v,i)=>anziehen(v,i,[1,2,4].includes(i),false));mehrLeben();baueHandlungen();
 // Saved game. Read once after the world stands, written on stage changes, on pause and at calm intervals.
 // Without localStorage (private window, policy) `speicher` stays empty and the game runs as before.
-const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:GRENZEN,wahl:{stueck:[...$('stueck').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value),licht:[...$('licht').options].map(o=>o.value),bewegung:['an','aus'],vibration:['an','aus']}};
+const standWelt={finale,stationen:Object.fromEntries(Object.entries(errands).map(([s,sites])=>[s,sites.length])),grenzen:GRENZEN,wahl:{stueck:[...$('stueck').options].map(o=>o.value),quality:[...$('quality').options].map(o=>o.value),licht:[...$('licht').options].map(o=>o.value),wetter:[...$('wetter').options].map(o=>o.value),bewegung:['an','aus'],vibration:['an','aus']}};
 // `gemerkt` is the record as this tab last read or wrote it. `fremderStand`: it belongs to a newer version of the game
 // and stays untouched until the player deliberately starts over. `gewarnt`: the very text the open question warned about.
 // Nennt die Adresse eine Stimmung, gilt sie, bis der Spieler selbst wählt. Gespeichert bleibt bis dahin seine eigene Wahl.
 // feierabend: Die Geschichte ist am Abend angekommen. blende: der laufende Übergang dorthin.
+// uhr: Tag und Stunde im Dorf. uhrHaelt, lichtFest und wetterFest setzt nur die Testschnittstelle.
+const ABENDSTUNDE=18.5;
+let uhr={tag:1,stunde:UHR.start},uhrHaelt=false,lichtFest=null,wetterFest=null,tagesTakt=0;
 let feierabend=false,blende=null,lichtAusAdresse=stimmungGenannt(location.search),lichtGespeichert;
 let speicher=null,gemerkt=null,merkenAb=0,fortgesetzt=false,fremderStand=false,gewarnt=null;
 try{speicher=window.localStorage}catch{}
@@ -633,7 +641,7 @@ function sichern(ersetzbar=null){
  for(const id in standWelt.wahl)einstellungen[id]=$(id).value;
  if(lichtAusAdresse)einstellungen.licht=lichtGespeichert;
  // Progress is only worth a record once the village was entered. Sound settings count from the title screen on.
- const text=packeStand({fortschritt:started||fortgesetzt?{stage,done:(errands[stage]||[]).map(o=>o.done),player,mausfund,abend:feierabend,reihen:reihenSatz(),tasche}:null,einstellungen});
+ const text=packeStand({fortschritt:started||fortgesetzt?{stage,done:(errands[stage]||[]).map(o=>o.done),player,mausfund,abend:feierabend,uhr,reihen:reihenSatz(),tasche}:null,einstellungen});
  if(text===gemerkt&&ersetzbar===null)return;
  // Another tab may have written at any time. Without a look at what is there now, nothing gets written.
  const vorhanden=liesStand();
@@ -658,7 +666,7 @@ function meldeFremd(fremd){fremderStand=fremd;$('fremdHinweis').hidden=!fremd;$(
 // Puts the game into a saved progress, or back to the very beginning without one.
 function setzeStand(f){
  brichHandlungAb();sitz=null;ballspielAus(true);setzeAlltag.schwalbenBeginn(null);glockeNeu=false;
- stage=f?f.stage:0;feierabend=stage===finale&&(f.abend===true||!laufende(liesLauf(f.reihen)).length);blende=null;$('abenddunkel').style.opacity=0;stelleLicht();mausfund=f?.mausfund===true;
+ stage=f?f.stage:0;feierabend=stage===finale&&(f.abend===true||!laufende(liesLauf(f.reihen)).length);blende=null;$('abenddunkel').style.opacity=0;lichtFest=null;uhr=f?.uhr?{...f.uhr}:{tag:1,stunde:feierabend?ABENDSTUNDE:UHR.start};stelleLicht();mausfund=f?.mausfund===true;
  for(const [s,sites] of Object.entries(errands))sites.forEach((site,k)=>{
   site.done=+s<stage||+s===stage&&!!f?.done[k];zeigeStation(site,+s)
  });
@@ -694,14 +702,30 @@ $('fresh').onclick=frageNeustart;
 $('reset').onclick=e=>{if(e.detail<2)neuBeginnen()};
 window.addEventListener('pagehide',()=>sichern());
 function standVeraltet(){try{return !!speicher&&speicher.getItem(STAND_SCHLUESSEL)!==gemerkt}catch{return false}}
-function lichtZiel(){const wahl=$('licht').value;return wahl!=='geschichte'?wahl:feierabend?'abend':STANDARD_STIMMUNG}
-function stelleLicht(){if(lichtZiel()!==stimmungName)setzeStimmung(lichtZiel())}
+// Der Name einer fest gewählten Lichtstimmung oder „geschichte“: Dann vergeht der Tag nach der Uhr.
+function lichtWahl(){return lichtFest??$('licht').value}
+function lichtZiel(){const wahl=lichtWahl();return wahl==='geschichte'?lichtZur(uhr.stunde):{von:wahl,nach:wahl,anteil:0}}
+function wetterZiel(){const wahl=wetterFest??$('wetter').value;return wahl==='wechselhaft'?wetterZur(uhr.tag,uhr.stunde):festesWetter(wahl)}
+// Überträgt Uhr, Wahl und Wetter auf Licht, Himmel und Fenster. Ohne dt gilt alles sofort, sonst gehen Himmel und Umgebungskarte weich mit.
+function stelleLicht(dt){
+ const {von,nach,anteil}=lichtZiel(),folgt=lichtWahl()==='geschichte';
+ mischeStimmung(von,nach,anteil,wetterZiel(),dt);wetterwerte.y=fensterlicht(folgt?uhr.stunde:FESTE_STUNDE[von]);
+ // Eine Stunde vor dem Übergang lädt schon das nächste Himmelsbild.
+ if(folgt)ladeHimmel(lichtZur((uhr.stunde+1)%24).nach)
+}
+const uhrLaeuft=()=>playing&&!uhrHaelt&&!direct&&!film&&lichtWahl()==='geschichte';
+// Der Tag vergeht. Das Licht folgt viermal je Sekunde.
+function tagesgang(dt){
+ if(!playing)return;
+ if(uhrLaeuft())uhr=rueckeUhr(uhr,dt);
+ if((tagesTakt+=dt)>=.25){stelleLicht(tagesTakt);tagesTakt=0}
+}
 function ladeStand(){
  try{gemerkt=speicher?.getItem(STAND_SCHLUESSEL)??null}catch{}
  const {fortschritt,einstellungen,fremd}=leseStand(gemerkt,standWelt);
  meldeFremd(fremd);
  if('silent' in einstellungen){silent=einstellungen.silent;$('mute').classList.toggle('silent',silent)}
- for(const id of ['music','voice','ambient','umsehen','stueck','quality','licht','bewegung','vibration'])if(id in einstellungen)$(id).value=einstellungen[id];
+ for(const id of ['music','voice','ambient','umsehen','stueck','quality','licht','wetter','bewegung','vibration'])if(id in einstellungen)$(id).value=einstellungen[id];
  lichtGespeichert=einstellungen.licht;
  if(lichtAusAdresse)$('licht').value=lichtAusAdresse;
  fortgesetzt=!!fortschritt;setzeStand(fortschritt);$('fresh').hidden=!fortgesetzt&&!fremd;
@@ -710,5 +734,6 @@ function ladeStand(){
 ladeStand();
 resize();home();himmelslicht();requestAnimationFrame(loop);
 // Andere Module ändern diese Werte nur hierüber, eine importierte Bindung lässt sich nicht beschreiben.
-const setzeSpiel={glockeNeu:w=>glockeNeu=w,nextTalk:w=>nextTalk=w,ringAt:w=>ringAt=w,ringCount:w=>ringCount=w,sceneTime:w=>sceneTime=w,sitz:w=>sitz=w,stage:w=>stage=w,t:w=>t=w,tipEnd:w=>tipEnd=w};
-export {activeLine,adapt,amZiel,anfang,anglePan,aufstehen,bankToene,bus,cleanView,clearInput,closeDialog,context,direct,direction,effect,factor,faders,gangbild,gruesse,hint,hole,hush,jaw,keys,knapp,ladeStimmenVor,line,maleStandbild,mausfund,near,nextTalk,notice,openDialog,pad,pause,photograph,player,playing,roundSound,ruf,sanft,sceneTime,schweig,setzeSpiel,sichern,silent,sitz,smooth,sprich,stage,standWelt,started,stepClock,stimmziel,stosseKopf,t,target,tipEnd,turn,until,use,vel,visit,webklang};
+const setzeSpiel={glockeNeu:w=>glockeNeu=w,nextTalk:w=>nextTalk=w,ringAt:w=>ringAt=w,ringCount:w=>ringCount=w,sceneTime:w=>sceneTime=w,sitz:w=>sitz=w,stage:w=>stage=w,t:w=>t=w,tipEnd:w=>tipEnd=w,
+ uhr:(w,haelt)=>{uhr=w;uhrHaelt=haelt;stelleLicht()},lichtFest:w=>{lichtFest=w;stelleLicht()},wetterFest:w=>{wetterFest=w;stelleLicht()}};
+export {activeLine,adapt,amZiel,anfang,anglePan,aufstehen,bankToene,bus,cleanView,clearInput,closeDialog,context,direct,direction,effect,factor,faders,gangbild,gruesse,hint,hole,hush,jaw,keys,knapp,ladeStimmenVor,line,maleStandbild,mausfund,near,nextTalk,notice,openDialog,pad,pause,photograph,player,playing,roundSound,ruf,sanft,sceneTime,schweig,setzeSpiel,sichern,silent,sitz,smooth,sprich,stage,standWelt,started,stepClock,stimmziel,stosseKopf,t,tagesgang,target,tipEnd,turn,uhr,uhrLaeuft,until,use,vel,visit,webklang,wetterZiel};

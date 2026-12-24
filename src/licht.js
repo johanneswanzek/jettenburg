@@ -3,7 +3,7 @@
 // Depth-based contact shadows. Full resolution for PC, bypassed in the power-saving profile.
 import './markttuch.js';
 import {zeigeKleinkram} from './kleinkram.js';
-import {$,T,V,cam,pi,renderer,scene,small,sun} from './welt.js';
+import {$,T,V,cam,himmel2,pi,renderer,scene,sky,small,sun} from './welt.js';
 import {richteRauch} from './rauch.js';
 import {villagers} from './leben.js';
 import {bauteile} from './siedlung.js';
@@ -166,7 +166,7 @@ function cull(){
 // Von Hand zurückgesetzt, damit renderer.info Schatten, Szene und Nachbearbeitung zusammenzählt.
 renderer.info.autoReset=false;
 function paint(){
- renderer.info.reset();
+ renderer.info.reset();himmel2.position.copy(sky.position);
  cull();richteRauch();
  const quality=$('quality').value;
  nachbearbeitet=post&&(quality==='high'||(!small&&quality==='auto'&&factor>.62));

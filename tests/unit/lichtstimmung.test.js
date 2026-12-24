@@ -4,11 +4,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { STIMMUNGEN, LUFTWERTE, STANDARD_STIMMUNG, stimmungAus, stimmungGenannt } = require('../../src/lichtstimmung.js');
 
-test('beide Stimmungen haben dieselben Felder', () => {
-  assert.deepEqual(Object.keys(STIMMUNGEN).sort(), ['abend', 'nachmittag']);
+test('alle Stimmungen haben dieselben Felder', () => {
+  assert.deepEqual(Object.keys(STIMMUNGEN).sort(), ['abend', 'morgen', 'nachmittag', 'nacht']);
   const felder = Object.keys(STIMMUNGEN.nachmittag).sort();
-  assert.deepEqual(Object.keys(STIMMUNGEN.abend).sort(), felder);
   for (const [name, s] of Object.entries(STIMMUNGEN)) {
+    assert.deepEqual(Object.keys(s).sort(), felder, name);
     for (const [feld, wert] of Object.entries(s)) {
       if (feld === 'sonneVersatz') assert.ok(Array.isArray(wert) && wert.length === 3 && wert.every(Number.isFinite), name + '.sonneVersatz');
       else assert.ok(Number.isFinite(wert) && wert >= 0, name + '.' + feld + ' ist eine Zahl');
@@ -57,7 +57,7 @@ test('stimmungAus wählt aus der Adresse und fällt auf den Nachmittag zurück',
   assert.equal(stimmungAus('?licht=abend'), 'abend');
   assert.equal(stimmungAus('?x=1&licht=abend'), 'abend');
   assert.equal(stimmungAus('?licht=nachmittag'), 'nachmittag');
-  for (const suche of ['', '?', '?licht=', '?licht=nacht', '?licht=ABEND', '?licht=constructor', '?licht=__proto__', '?Licht=abend', undefined, null, 5])
+  for (const suche of ['', '?', '?licht=', '?licht=mitternacht', '?licht=ABEND', '?licht=constructor', '?licht=__proto__', '?Licht=abend', undefined, null, 5])
     assert.equal(stimmungAus(suche), 'nachmittag', String(suche));
 });
 

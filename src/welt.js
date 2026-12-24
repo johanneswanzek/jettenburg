@@ -1,8 +1,9 @@
 'use strict';
 // Fundament: Kurzformen, Zufall, Szene, Licht, Texturen, Instanz-Zeichnen, Kollision, Gelände, Boden, Markt, Bewuchs. Wichtige Namen: T, $, V, C, rand, tex, file, draw, box, here, flush, block, intersects, H, onRoad.
-import {LUFTFARBE,setzeLuft} from './luft.js';
+import {LUFTFARBE,setzeLuft,wetterwerte} from './luft.js';
 import {trifft} from './kollision.js';
 import {LUFTWERTE,STIMMUNGEN,stimmungAus} from './lichtstimmung.js';
+import {mischeWerte,nameAus} from './tageszeit.js';
 import {contactMap,greenery,obj,pflanze,werkstueck} from './details.js';
 import {spanneMarkttuch} from './markttuch.js';
 import {rangeObjects} from './licht.js';
@@ -25,7 +26,7 @@ const scene=new T.Scene(),cam=new T.PerspectiveCamera(65,1,.045,620);
 const renderer=new T.WebGLRenderer({canvas:$('game'),powerPreference:'high-performance',antialias:mobile||!small,alpha:false});
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
 renderer.toneMapping=T.CustomToneMapping;
-// Alle Lichtwerte stehen in src/lichtstimmung.js. setzeStimmung() überträgt eine Stimmung auf Belichtung, Nebel und Lichter.
+// Alle Lichtwerte stehen in src/lichtstimmung.js. mischeStimmung() überträgt sie auf Belichtung, Nebel und Lichter.
 const stimmung0=STIMMUNGEN[stimmungAus(location.search)];
 scene.fog=new T.FogExp2(stimmung0.nebelFarbe,stimmung0.nebelDichte);
 const sun=new T.DirectionalLight(stimmung0.sonneFarbe,stimmung0.sonneStaerke), hemi=new T.HemisphereLight(stimmung0.himmelOben,stimmung0.himmelUnten,stimmung0.himmelStaerke);
@@ -68,80 +69,172 @@ function tex(n,normal=false){
 }
 // Himmelsbild je Stimmung. Wasser, Glas und Himmelskugel lesen himmelKarte.
 const himmelBilder={[stimmungAus(location.search)]:tex(LUFTWERTE[stimmungAus(location.search)].himmelBild)},himmelKarte={value:Object.values(himmelBilder)[0]};
+himmelKarte.value.name=LUFTWERTE[stimmungAus(location.search)].himmelBild+'.webp';
 // Drehung des Himmelsbilds als Anteil am Vollkreis für Spiegelungen.
 const himmelVersatz={value:0};
-const sky=new T.Mesh(new T.SphereGeometry(505,48,30),new T.MeshBasicMaterial({map:himmelKarte.value,side:T.BackSide,fog:false,color:stimmung0.himmelToenung}));
-sky.material.onBeforeCompile=s=>{
- s.vertexShader='varying vec3 blick;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n blick=mat3(modelMatrix)*position;');
- s.fragmentShader='varying vec3 blick;\n'+LUFTFARBE+`
+// Grau der Wolkendecke (x y z) und wie weit sie den Himmel verdeckt (w).
+const himmelGrau={value:{x:0,y:0,z:0,w:0}};
+// Zwei Kugeln: sky zeigt das Bild der geltenden Stimmung, himmel2 blendet das der nächsten darüber. himmelStufen: Kontrast und Helligkeit des Bilds.
+function himmelskugel(durchsichtig){
+ const stufen={value:{x:1,y:1,z:0}},m=new T.MeshBasicMaterial({map:himmelKarte.value,side:T.BackSide,fog:false,depthWrite:false,transparent:durchsichtig,color:stimmung0.himmelToenung}),kugel=new T.Mesh(new T.SphereGeometry(505,48,30),m);
+ kugel.userData.stufen=stufen.value;kugel.scale.x=-1;
+ m.onBeforeCompile=s=>{
+  s.uniforms.himmelStufen=stufen;s.uniforms.himmelGrau=himmelGrau;
+  s.vertexShader='varying vec3 blick;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n blick=mat3(modelMatrix)*position;');
+  s.fragmentShader='varying vec3 blick;uniform vec3 himmelStufen;uniform vec4 himmelGrau;\n'+LUFTFARBE+`
  float kamm(float a,float k){return sin(a*3.+k)*.5+sin(a*7.+k*2.1)*.27+sin(a*17.+k*3.7)*.12+sin(a*41.+k)*.05;}
  `+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
   vec3 r=normalize(blick);float az=atan(r.x,-r.z),h=r.y/max(length(r.xz),.001);
   vec3 luft=luftfarbe(r);
-  diffuseColor.rgb=pow(diffuseColor.rgb,vec3(luftStufen.y))*luftStufen.z;
+  diffuseColor.rgb=pow(diffuseColor.rgb,vec3(himmelStufen.x))*himmelStufen.y;
   float schein=max(dot(r,luftSonne),0.);
   diffuseColor.rgb+=luftGlut*(.5*pow(schein,40.)+.9*pow(schein,420.));
+  diffuseColor.rgb=mix(diffuseColor.rgb,himmelGrau.xyz,himmelGrau.w);
   diffuseColor.rgb=mix(diffuseColor.rgb,luft,1.-smoothstep(-.02,.26,h));
   float sued=smoothstep(-.35,.75,-cos(az));
   for(int i=0;i<3;i++){float f=float(i);
    float hoehe=mix(.018,.078-.021*f,sued)+(.012-.002*f)*kamm(az,f*4.3+1.);
    float in1=1.-smoothstep(hoehe-.0012,hoehe+.0012,h);
-   vec3 wald=vec3(.07,.11,.085)*(.8+.4*sin(az*260.+f*9.)*sin(az*91.));
+   vec3 wald=vec3(.07,.11,.085)*(.8+.4*sin(az*260.+f*9.)*sin(az*91.))*min(1.,dot(luft,vec3(1.1)));
    diffuseColor.rgb=mix(diffuseColor.rgb,mix(wald,luft,.80-.13*f),in1);}
  `)};
-sky.scale.x=-1;sky.material.side=T.BackSide;scene.add(sky);
+ m.customProgramCacheKey=()=>'himmel';
+ scene.add(kugel);return kugel
+}
+const sky=himmelskugel(false),himmel2=himmelskugel(true);
+// Bis zum ersten Bild sichtbar, damit ihr Shader mit den anderen übersetzt und nicht erst am Abend.
+let himmel2Warm=false;himmel2.renderOrder=-1;himmel2.material.opacity=0;himmel2.onAfterRender=()=>{himmel2Warm=true};
 // Farbfaktor der Himmelsspiegelung in Wasser und Fensterglas (Shader lesen ihn) und Stoffe des Rauchs (details.js trägt sie ein).
 const spiegelToenung={value:new T.Color(stimmung0.spiegelToenung)},rauchStoffe=[];
-// Richtung zur Sonne für den Glanz im Wasser. setzeStimmung hält sie auf dem Versatz der Stimmung.
+// Stoffe ohne Licht, die nachts nicht leuchten dürfen. ohneLicht() merkt sich ihre Farbe am Tag.
+const dunkelStoffe=[];
+function ohneLicht(m){m.userData.tagfarbe=m.color.clone();dunkelStoffe.push(m);return m}
+// Richtung zur Sonne für den Glanz im Wasser. mischeStimmung hält sie auf dem geltenden Versatz.
 const sonneRichtung={value:V(...stimmung0.sonneVersatz).normalize()};
 let stimmungName=stimmungAus(location.search),sonneVersatz=stimmung0.sonneVersatz.slice();
 // Deckkraft der Lichtstrahlen (strahlen.js).
 const strahlenKraft={value:0};
-let umgebung=null,umgebungMitHimmel=false;
+let umgebung=null,umgebungMitHimmel=false,umgebungskarten=0;
 // spiel.js hängt hier das Neumalen des stehenden Bildes ein.
 let himmelGeladen=()=>{};
-// Dreht die Himmelskugel so, dass die Sonne des Bildes dort steht, woher das Licht kommt. Das Bild einer anderen Stimmung lädt erst
-// beim Wechsel. Bis es da ist, bleibt das alte stehen.
-function stelleHimmel(name){
- const w=LUFTWERTE[name],bild=himmelBilder[name];
- if(!bild){
-  loader.load(file(w.himmelBild+'.webp'),t=>{
-   t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;himmelBilder[name]=t;
-   if(stimmungName===name){stelleHimmel(name);himmelslicht();himmelGeladen()}
-  });return
- }
- bild.offset.y=w.himmelNeigung;sky.material.map=himmelKarte.value=bild;
- himmelVersatz.value=w.himmelDrehung/tau;
- sky.rotation.y=w.himmelDrehung;sky.scale.y=w.himmelHoehe
+// Der Himmel: himmelVon zeigt sky, himmelNach zeigt himmel2 mit der Deckkraft himmelDecke. himmelRoh hält geladene Bilder, die noch keine Textur sind.
+// himmelWartet: Dieses Bild fehlte bei einem Sprung der Uhr. Ist es da, erscheint es sofort.
+const himmelRoh={};
+let himmelVon=stimmungName,himmelNach=null,himmelDecke=0,himmelWartet=null,himmelSoll=[stimmungName,stimmungName,0];
+const himmelBereit=()=>himmelWartet===null;
+// Lädt und dekodiert das Bild einer Stimmung, ohne Speicher auf der Grafikkarte zu belegen.
+function ladeHimmel(name){
+ if(himmelBilder[name]||himmelRoh[name])return;
+ const im=new Image();himmelRoh[name]='laedt';im.src=file(LUFTWERTE[name].himmelBild+'.webp');
+ im.decode().then(()=>{
+  himmelRoh[name]=im;
+  if(small){const c=himmelRoh[name]=document.createElement('canvas');c.width=2048;c.height=1024;c.getContext('2d').drawImage(im,0,0,2048,1024)}
+  if(himmelWartet===name){fuehreHimmel(...himmelSoll);himmelslicht();himmelGeladen()}
+ }).catch(()=>{
+  // Der alte Himmel bleibt stehen, Licht und Dunst laufen weiter. In einer halben Minute der nächste Versuch.
+  himmelRoh[name]='fehlt';if(himmelWartet===name)himmelWartet=null;setTimeout(()=>{delete himmelRoh[name]},30000)
+ })
 }
-// Umgebungskarte aus der Himmelskugel für alle PBR-Stoffe. spiel.js ruft sie zweimal: vor dem ersten Bild als Platzhalter ohne
+function vergissHimmel(name){himmelBilder[name]?.dispose();delete himmelBilder[name]}
+// Textur einer Stimmung oder null. Höchstens zwei liegen auf der Grafikkarte: Vor einer neuen geht jede, die gerade keiner sieht.
+function himmelTextur(name){
+ if(himmelBilder[name])return himmelBilder[name];
+ const bild=himmelRoh[name];if(!bild||typeof bild==='string'){ladeHimmel(name);return null}
+ for(const n of Object.keys(himmelBilder))if(n!==himmelVon&&n!==himmelNach)vergissHimmel(n);
+ const t=himmelBilder[name]=new T.Texture(bild);delete himmelRoh[name];
+ t.name=LUFTWERTE[name].himmelBild+'.webp';t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=small?2:6;t.needsUpdate=true;return t
+}
+// Dreht die Kugel so, dass die Sonne des Bildes dort steht, woher das Licht kommt.
+function bemaleHimmel(kugel,name){
+ const w=LUFTWERTE[name],bild=himmelBilder[name];
+ bild.offset.y=w.himmelNeigung;kugel.material.map=bild;kugel.material.color.setHex(STIMMUNGEN[name].himmelToenung);
+ kugel.rotation.y=w.himmelDrehung;kugel.scale.y=w.himmelHoehe;kugel.userData.stufen.x=w.himmelKontrast;kugel.userData.stufen.y=w.himmelHelle
+}
+// Führt beide Kugeln zum Stand des Übergangs. dt: Sekunden seit dem letzten Mal, ohne Angabe gilt der Stand sofort.
+// Kommt ein Bild zu spät, holt himmel2 langsam auf und gibt danach an sky ab.
+function fuehreHimmel(von,nach,anteil,dt=Infinity){
+ himmelSoll=[von,nach,anteil];
+ if(dt===Infinity){
+  himmelNach=himmelWartet=null;himmelDecke=0;
+  if(himmelVon!==von){if(himmelTextur(von))himmelVon=von;else himmelWartet=von}
+  if(von!==nach&&!himmelWartet){if(himmelTextur(nach)){himmelNach=nach;himmelDecke=anteil}else himmelWartet=nach}
+ }else if(!himmelWartet){
+  if(himmelNach===null&&himmelVon!==nach&&himmelTextur(nach))himmelNach=nach;
+  if(himmelNach!==null){
+   const laeuft=himmelNach===nach&&von!==nach;
+   himmelDecke+=clamp((laeuft?anteil:1)-himmelDecke,-.05*dt,.05*dt);
+   if(!laeuft&&himmelDecke>.9999){
+    const alt=himmelVon;himmelVon=himmelNach;himmelNach=null;himmelDecke=0;kartenDecke--;vergissHimmel(alt)
+   }
+  }
+ }
+ bemaleHimmel(sky,himmelVon);if(himmelNach!==null)bemaleHimmel(himmel2,himmelNach);else himmel2.material.map=sky.material.map;
+ himmel2.material.opacity=himmelDecke;himmel2.visible=himmelDecke>0||!himmel2Warm;
+ const vorn=himmelNach!==null&&himmelDecke>=.5?himmelNach:himmelVon;
+ himmelKarte.value=himmelBilder[vorn];himmelVersatz.value=LUFTWERTE[vorn].himmelDrehung/tau
+}
+// Umgebungskarte aus dem Himmel für alle PBR-Stoffe. spiel.js ruft sie zweimal: vor dem ersten Bild als Platzhalter ohne
 // Himmelsbild und noch einmal nach dem Laden. Ohne den Platzhalter übersetzt der Browser jeden Shader doppelt (ohne und mit Umgebung).
+// Im Übergang liegen beide Himmel übereinander, innen die Wolkendecke. Zuletzt gerechnet bei kartenDecke und kartenGrau, vor kartenAlter Sekunden.
+let kartenbau=null,kartenDecke=0,kartenGrau=0,kartenAlter=0;
 function himmelslicht(){
- const pm=new T.PMREMGenerator(renderer),s=new T.Scene();
- const k=sky.clone();k.material=new T.MeshBasicMaterial({map:sky.material.map,side:T.BackSide,fog:false,toneMapped:false,color:STIMMUNGEN[stimmungName].himmelToenung});k.position.set(0,0,0);k.scale.multiplyScalar(.1);k.updateMatrixWorld();
- const b=new T.Mesh(new T.SphereGeometry(20,24,12,0,tau,pi*.5,pi*.5),new T.MeshBasicMaterial({color:0x8d8468,side:T.BackSide,toneMapped:false}));
- s.add(k,b);umgebung?.dispose();umgebung=pm.fromScene(s,.03,.1,120);scene.environment=umgebung.texture;umgebungMitHimmel=!!sky.material.map.image;pm.dispose();k.material.dispose();b.material.dispose();b.geometry.dispose()
+ if(!kartenbau){
+  const s=new T.Scene(),innen=(radius,ordnung)=>{const m=new T.Mesh(sky.geometry,new T.MeshBasicMaterial({side:T.BackSide,fog:false,toneMapped:false,transparent:ordnung>0,depthWrite:false,map:ordnung<2?sky.material.map:null}));m.renderOrder=ordnung;m.userData.radius=radius;s.add(m);return m};
+  const kugeln=[innen(.1,0),innen(.098,1),innen(.096,2)];
+  s.add(new T.Mesh(new T.SphereGeometry(20,24,12,0,tau,pi*.5,pi*.5),new T.MeshBasicMaterial({color:0x8d8468,side:T.BackSide,toneMapped:false})));
+  kartenbau={pm:new T.PMREMGenerator(renderer),s,kugeln}
+ }
+ const {pm,s,kugeln}=kartenbau,g=himmelGrau.value,hell=scene.environmentIntensity;
+ [sky,himmel2].forEach((k,i)=>{const m=kugeln[i];m.rotation.copy(k.rotation);m.scale.copy(k.scale).multiplyScalar(m.userData.radius);m.material.map=k.material.map;m.material.color.copy(k.material.color)});
+ kugeln[1].material.opacity=himmelDecke;kugeln[1].visible=himmelDecke>0;
+ // Die Karte wird nachts als Ganzes abgedunkelt, das Grau ist es schon.
+ kugeln[2].scale.setScalar(kugeln[2].userData.radius);kugeln[2].material.color.setRGB(g.x/hell,g.y/hell,g.z/hell);kugeln[2].material.opacity=g.w;kugeln[2].visible=g.w>0;
+ const alt=umgebung;umgebung=pm.fromScene(s,.03,.1,120);alt?.dispose();scene.environment=umgebung.texture;umgebungMitHimmel=!!sky.material.map.image;
+ umgebungskarten++;kartenDecke=himmelDecke;kartenGrau=g.w;kartenAlter=0
+}
+// Rechnet die Karte neu, wenn sich genug geändert hat oder etwas zur Ruhe gekommen ist, höchstens alle 10 Sekunden.
+function frischeKarte(dt){
+ kartenAlter+=dt;
+ const decke=Math.abs(himmelDecke-kartenDecke),grau=Math.abs(himmelGrau.value.w-kartenGrau),ruht=himmelNach===null;
+ if(kartenAlter>=10&&(decke>=1/16||ruht&&decke>1e-4||grau>=.1||grau>1e-4&&(himmelGrau.value.w===0||himmelGrau.value.w===.8)))himmelslicht()
 }
 // Handys verlieren im Hintergrund gelegentlich den WebGL-Kontext und damit den Inhalt der Umgebungskarte.
-renderer.domElement.addEventListener('webglcontextrestored',himmelslicht);
-// Die Sonne steht um den Versatz der Stimmung neben dem Zielpunkt. Den Zielpunkt setzt lightAt in spiel.js.
+renderer.domElement.addEventListener('webglcontextrestored',()=>{kartenbau=null;himmelslicht()});
+// Die Sonne steht um den geltenden Versatz neben dem Zielpunkt. Den Zielpunkt setzt lightAt in spiel.js.
 function stelleSonne(){
  const t=sun.target.position;sun.position.set(t.x+sonneVersatz[0],sonneVersatz[1],t.z+sonneVersatz[2])
 }
+const KLAR={bedeckt:0,regen:0,nebel:0,naesse:0},setzeFarbe=(c,[r,g,b])=>c.setRGB(r,g,b,T.SRGBColorSpace),helligkeit=c=>c.r*.2126+c.g*.7152+c.b*.0722;
+const hellerTag=helligkeit(C(STIMMUNGEN.nachmittag.rauchFarbe));
+// Überträgt den Stand zwischen zwei Stimmungen samt Wetter auf Belichtung, Dunst, Lichter und Himmel. dt wie bei fuehreHimmel.
+function mischeStimmung(von,nach,anteil,wetter=null,dt=Infinity){
+ const {licht,luft}=mischeWerte(von,nach,anteil),{bedeckt,regen,nebel,naesse}=wetter||KLAR,sofort=dt===Infinity;
+ stimmungName=nameAus({von,nach,anteil});
+ setzeFarbe(scene.fog.color,licht.nebelFarbe);scene.fog.density=licht.nebelDichte*(1+2*nebel);
+ // Unter Wolken ist alles grau: Himmel, Dunst, Spiegelungen. Ihre Helligkeit folgt der Farbe des Nebels.
+ const hell=helligkeit(scene.fog.color),grau=[hell*.86,hell*.9,hell*.96],g=himmelGrau.value,zuGrau=(l,k=1)=>l.map((v,i)=>v+(grau[i]*k-v)*.8*bedeckt);
+ [g.x,g.y,g.z]=grau;g.w=.8*bedeckt;
+ luft.kuehl=zuGrau(luft.kuehl,.8);luft.warm=zuGrau(luft.warm,.8);luft.glutStaerke*=1-bedeckt;
+ setzeLuft(luft,licht.sonneVersatz);strahlenKraft.value=luft.strahlen*(1-bedeckt);scene.environmentIntensity=luft.umgebungHelle;
+ fuehreHimmel(von,nach,anteil,dt);
+ renderer.toneMappingExposure=licht.belichtung;
+ setzeFarbe(sun.color,licht.sonneFarbe);sun.intensity=licht.sonneStaerke*(1-.75*bedeckt);
+ setzeFarbe(hemi.color,licht.himmelOben);setzeFarbe(hemi.groundColor,licht.himmelUnten);hemi.intensity=licht.himmelStaerke*(1+.5*bedeckt);
+ setzeFarbe(bounce.color,licht.aufhellerFarbe);bounce.intensity=licht.aufhellerStaerke;
+ setzeFarbe(spiegelToenung.value,licht.spiegelToenung);const sp=spiegelToenung.value;sp.setRGB(...zuGrau([sp.r,sp.g,sp.b]));
+ for(const m of rauchStoffe)setzeFarbe(m.color,licht.rauchFarbe);
+ if(rauchStoffe.length){const k=Math.min(1,helligkeit(rauchStoffe[0].color)/hellerTag);for(const m of dunkelStoffe)m.color.copy(m.userData.tagfarbe).multiplyScalar(k)}
+ Object.assign(wetterwerte,{x:naesse,z:regen,w:Math.min(1,sun.intensity/4.6)});
+ // Jede neue Richtung kostet einen neuen Schatten, deshalb rückt die Sonne in kleinen Schritten.
+ const neu=V(...licht.sonneVersatz).normalize();
+ if(sofort||neu.angleTo(sonneRichtung.value)>.25*pi/180){sonneVersatz=licht.sonneVersatz;sonneRichtung.value.copy(neu);stelleSonne();sun.shadow.needsUpdate=true}
+ const w=licht.schattenWeite,k=sun.shadow.camera;if(k.right!==w){Object.assign(k,{left:-w,right:w,top:w,bottom:-w});k.updateProjectionMatrix()}
+ if(!umgebung)return;
+ if(sofort)himmelslicht();else frischeKarte(dt)
+}
 function setzeStimmung(name){
  if(typeof name!=='string'||!Object.prototype.hasOwnProperty.call(STIMMUNGEN,name))return false;
- const st=STIMMUNGEN[name];
- stimmungName=name;setzeLuft(name);strahlenKraft.value=LUFTWERTE[name].strahlen;stelleHimmel(name);if(umgebung)himmelslicht();sonneVersatz=st.sonneVersatz.slice();stelleSonne();
- sonneRichtung.value.set(...st.sonneVersatz).normalize();
- renderer.toneMappingExposure=st.belichtung;
- scene.fog.color.setHex(st.nebelFarbe);scene.fog.density=st.nebelDichte;
- sun.color.setHex(st.sonneFarbe);sun.intensity=st.sonneStaerke;
- hemi.color.setHex(st.himmelOben);hemi.groundColor.setHex(st.himmelUnten);hemi.intensity=st.himmelStaerke;
- bounce.color.setHex(st.aufhellerFarbe);bounce.intensity=st.aufhellerStaerke;
- sky.material.color.setHex(st.himmelToenung);spiegelToenung.value.setHex(st.spiegelToenung);
- for(const m of rauchStoffe)m.color.setHex(st.rauchFarbe);
- const w=st.schattenWeite;Object.assign(sun.shadow.camera,{left:-w,right:w,top:w,bottom:-w});sun.shadow.camera.updateProjectionMatrix();
- return true
+ mischeStimmung(name,name,0);return true
 }
 setzeStimmung(stimmungName);
 const up=V(0,1,0), right=V(1,0,0), Z=V(0,0,1);
@@ -474,4 +567,4 @@ function merkeTuer(x,w){const p=V(x,0,.9).applyMatrix4(frame);tuerPlaetze.push([
 // Andere Module ändern diese Werte nur hierüber, eine importierte Bindung lässt sich nicht beschreiben.
 const setzeWelt={frame:w=>frame=w,himmelGeladen:w=>himmelGeladen=w,region:w=>region=w,seed:w=>seed=w};
 const setzeKartenNaehe=weit=>{kartenNaehe=weit};
-export {$,C,H,T,V,animated,bark,barrel,batches,beam,beamCol,block,boards,box,cam,canvas,clamp,cos,cube,cyl,dist,draw,file,flora,flush,frame,frameAt,gableGeo,ground,hemi,here,himmelBilder,himmelKarte,himmelVersatz,himmelslicht,houses,intersects,iron,jobs,karten,kartenFormat,laubSchatten,laubstoff,leaf,leaves,loaded,loader,market,mask,maskCtx,merkeTuer,metal,mobile,obstacles,onRoad,orb,pi,pick,plain,plane,pole,rand,range,rauchStoffe,region,renderer,roads,rock,round,scene,seed,setzeKartenNaehe,setzeStimmung,setzeWelt,sin,sky,small,smoke,sonneRichtung,sonneVersatz,spiegelToenung,stelleHimmel,stelleSonne,stimmungName,stone,strahlenKraft,sun,tau,tex,tickUniform,tile,tuerPlaetze,umgebungMitHimmel,up,village,wagenplaetze,winds,wood};
+export {$,C,H,T,V,animated,bark,barrel,batches,beam,beamCol,block,boards,box,cam,canvas,clamp,cos,cube,cyl,dist,draw,file,flora,flush,frame,frameAt,gableGeo,ground,hemi,here,himmel2,himmelBereit,himmelBilder,himmelKarte,himmelVersatz,himmelslicht,houses,intersects,iron,jobs,karten,kartenFormat,ladeHimmel,laubSchatten,laubstoff,leaf,leaves,loaded,loader,market,mask,maskCtx,merkeTuer,metal,mischeStimmung,mobile,obstacles,ohneLicht,onRoad,orb,pi,pick,plain,plane,pole,rand,range,rauchStoffe,region,renderer,roads,rock,round,scene,seed,setzeKartenNaehe,setzeStimmung,setzeWelt,sin,sky,small,smoke,sonneRichtung,sonneVersatz,spiegelToenung,stelleSonne,stimmungName,stone,strahlenKraft,sun,tau,tex,tickUniform,tile,tuerPlaetze,umgebungMitHimmel,umgebungskarten,up,village,wagenplaetze,winds,wood};

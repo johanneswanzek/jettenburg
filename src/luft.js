@@ -1,23 +1,25 @@
 'use strict';
-// Dunst nach Blickrichtung und Tonwertkurve: ersetzt Shader-Bausteine von three.js, muss vor dem ersten Material laufen. Wichtige Namen: LUFTFARBE.
+// Dunst nach Blickrichtung und Tonwertkurve: ersetzt Shader-Bausteine von three.js, muss vor dem ersten Material laufen. Wichtige Namen: LUFTFARBE, setzeLuft, wetterwerte, trocken.
 // Gemeinsame Luft: Dunst nach Blickrichtung für alle Stoffe und die Tonwertkurve. Muss vor dem ersten Material geladen sein.
-// Sonne und Farben liegen in Werten, die sich alle Stoffe teilen: setzeLuft() stellt sie zur Laufzeit auf eine andere Stimmung um.
+// Sonne und Farben liegen in Werten, die sich alle Stoffe teilen: setzeLuft() stellt sie zur Laufzeit auf andere Werte um.
 import {LUFTWERTE,STIMMUNGEN,stimmungAus} from './lichtstimmung.js';
 let setzeLuft,LUFTWERT,LUFTFARBE;
 {
  // Keine THREE.Vector3: three.js klont Vektoren beim Bau eines Materials, dann käme ein Wechsel nicht an.
- const leer=()=>({x:0,y:0,z:0}),luft={luftSonne:leer(),luftKuehl:leer(),luftWarm:leer(),luftGlut:leer(),luftStufen:leer()};
+ const leer=()=>({x:0,y:0,z:0}),luft={luftSonne:leer(),luftKuehl:leer(),luftWarm:leer(),luftGlut:leer(),luftStufen:leer(),wetterwerte:{...leer(),w:1}};
  const setze=(o,[x,y,z])=>{o.x=x;o.y=y;o.z=z};
- setzeLuft=name=>{
-  const w=LUFTWERTE[name],s=STIMMUNGEN[name].sonneVersatz,l=Math.hypot(...s);
+ // w: Felder aus LUFTWERTE (auch gemischt), s: Versatz der Sonne.
+ setzeLuft=(w,s)=>{
+  const l=Math.hypot(...s);
   setze(luft.luftSonne,s.map(n=>n/l));setze(luft.luftKuehl,w.kuehl);setze(luft.luftWarm,w.warm);
-  setze(luft.luftGlut,w.glut.map(n=>n*w.glutStaerke));setze(luft.luftStufen,[w.dunst,w.himmelKontrast,w.himmelHelle])
+  setze(luft.luftGlut,w.glut.map(n=>n*w.glutStaerke));luft.luftStufen.x=w.dunst
  };
- setzeLuft(stimmungAus(location.search));
+ setzeLuft(LUFTWERTE[stimmungAus(location.search)],STIMMUNGEN[stimmungAus(location.search)].sonneVersatz);
  LUFTWERT=Object.fromEntries(Object.entries(luft).map(([k,value])=>[k,{value}]));
  for(const lib of Object.values(THREE.ShaderLib))Object.assign(lib.uniforms,LUFTWERT);
  // r = Blickrichtung in Weltachsen. Kühl von der Sonne weg, warm und hell zur Sonne hin, rund um die Sonne ein Schein.
- // luftStufen: Dichte des Dunstes, Kontrast und Helligkeit des Himmelsbilds.
+ // luftStufen.x: Dichte des Dunstes.
+ // wetterwerte: x Nässe, y Licht in den Fenstern, z Stärke des Regens, w Kraft von Sonne oder Mond (1 am Tag). Steht in jedem Stoff bereit.
  LUFTFARBE=`
  uniform vec3 luftSonne,luftKuehl,luftWarm,luftGlut,luftStufen;
  vec3 luftfarbe(vec3 r){
@@ -26,6 +28,14 @@ let setzeLuft,LUFTWERT,LUFTFARBE;
   return mix(luftKuehl,luftWarm,.16+.84*zurSonne*zurSonne*zurSonne)*.92+luftGlut*schein*schein;
  }`;
  const c=THREE.ShaderChunk;
+ c.common='uniform vec4 wetterwerte;\n'+c.common;
+ // Nässe für jeden Stoff mit Rauheit: dunkler und glatter, oben mehr als an der Wand. Haut, Haar und Kleidung tragen TROCKEN, siehe trocken().
+ c.lights_physical_fragment=`
+ #ifndef TROCKEN
+ {float oben=clamp(dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz),0.,1.),nass=wetterwerte.x*mix(.4,1.,oben);
+  diffuseColor.rgb*=mix(1.,.62,nass);roughnessFactor=mix(roughnessFactor,.3,nass*.8);}
+ #endif
+ `+c.lights_physical_fragment;
  c.fog_pars_vertex='#ifdef USE_FOG\n varying vec3 vLuft;\n#endif';
  c.fog_vertex='#ifdef USE_FOG\n vLuft=(vec4(mvPosition.xyz,0.)*viewMatrix).xyz;\n#endif';
  c.fog_pars_fragment='#ifdef USE_FOG\n uniform vec3 fogColor;uniform float fogDensity;varying vec3 vLuft;'+LUFTFARBE+'\n#endif';
@@ -63,4 +73,7 @@ let setzeLuft,LUFTWERT,LUFTFARBE;
    float hell=dot(diffuseColor.rgb,vec3(.3,.59,.11));
    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(hell),diffuseColor.rgb,.62)*vec3(.80,.72,.62),gruenheit);}`);
 }
-export {LUFTFARBE,LUFTWERT,setzeLuft};
+// Nimmt einen Stoff von der Nässe aus. Gleich nach dem Anlegen rufen: Später müsste der Shader neu übersetzt werden.
+function trocken(m){m.defines.TROCKEN='';return m}
+const wetterwerte=LUFTWERT.wetterwerte.value;
+export {LUFTFARBE,LUFTWERT,setzeLuft,trocken,wetterwerte};

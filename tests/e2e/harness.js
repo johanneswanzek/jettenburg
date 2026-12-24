@@ -25,6 +25,7 @@ const ARGUMENTE = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe
 // Gewartet wird, bis auch alles nachgeladen ist, was nach dem Startknopf kommt. `nurStart` wartet nur auf den Startknopf.
 // `ohneBild`: Das Spiel läuft vollständig, nur die Zeichenaufrufe an die Grafik tun nichts. Ohne Grafikkarte kostet das Malen die meiste Zeit.
 // Nur für Tests, die Zustände prüfen. Was vom Bild abhängt (Farben, Nachbearbeitung), braucht die Vorgabe mit Bild. Das Auslesen des Bildes wirft deshalb.
+// Nach jedem Laden steht die Uhr des Dorfs still, damit Licht und Bild nicht davon abhängen, wie lange ein Test läuft. Mit `uhrLaeuft` läuft sie wie im Spiel.
 // `starteServer` und `browserTyp` speist nur tests/e2e/aufraeumen.test.js ein. Scheitert ein Schritt des Starts, bleibt nichts offen:
 // Ohne das Aufräumen hinge der Testprozess an Browser und Server, und der eigentliche Fehler ginge unter.
 async function oeffneSpiel({ starteServer = starte, browserTyp = ladePlaywright().chromium, ...optionen } = {}) {
@@ -44,7 +45,7 @@ async function oeffneSpiel({ starteServer = starte, browserTyp = ladePlaywright(
   }
 }
 
-async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = false, dpr = 1, vorab = null, kerne = null, abfrage = '', zeigersperre = false, zeitlimit = null, nurStart = false, ohneBild = false }) {
+async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = false, dpr = 1, vorab = null, kerne = null, abfrage = '', zeigersperre = false, zeitlimit = null, nurStart = false, ohneBild = false, uhrLaeuft = false }) {
   const context = await browser.newContext({
     viewport: { width: breite, height: hoehe }, deviceScaleFactor: dpr,
     ...(mobil ? { hasTouch: true, isMobile: true } : {})
@@ -86,6 +87,7 @@ async function ladeSpiel(browser, web, { breite = 800, hoehe = 450, mobil = fals
   const bereit = async () => {
     await page.waitForFunction(() => !document.getElementById('start').disabled, null, { timeout: 180000 });
     if (!nurStart) await page.waitForFunction(() => !jettenburg.nachladen().offen, null, { timeout: 180000 });
+    if (!uhrLaeuft) await page.evaluate(() => { const { tag, stunde } = jettenburg.uhr(); jettenburg.stelleUhr(stunde, tag); });
   };
   // Im CI braucht der Aufbau des Dorfs mitunter länger als die 30 Sekunden, die Playwright einer Navigation sonst gibt.
   await page.goto(web.url + abfrage, { waitUntil: 'load', timeout: 180000 });

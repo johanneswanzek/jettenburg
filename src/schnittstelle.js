@@ -5,7 +5,7 @@
 import './reihenspiel.js';
 import {cameraFocus,endFilm,film,laufWeite} from './regie.js';
 import {GRENZEN,inDerWelt,trifftRechteck} from './kollision.js';
-import {$,H,T,V,cam,cos,dist,gableGeo,intersects,karten,kartenFormat,laubSchatten,leaf,leaves,obstacles,onRoad,pi,renderer,scene,setzeStimmung,sin,sky,small,sonneRichtung,stimmungName,strahlenKraft,sun,tuerPlaetze,umgebungMitHimmel} from './welt.js';
+import {$,H,T,V,cam,cos,dist,gableGeo,himmelBereit,intersects,karten,kartenFormat,laubSchatten,leaf,leaves,obstacles,onRoad,pi,renderer,scene,sin,sky,small,sonneRichtung,stimmungName,strahlenKraft,sun,tuerPlaetze,umgebungMitHimmel,umgebungskarten} from './welt.js';
 import './eingabe.js';
 import {rauch} from './rauch.js';
 import {assets,kronen} from './details.js';
@@ -22,7 +22,7 @@ import {chapter,chapters,errands,finale,questPeople} from './auftrag.js';
 import {wiesenhalme} from './wiese.js';
 import {brotLage} from './brotstand.js';
 import {STAND_SCHLUESSEL} from './spielstand.js';
-import {activeLine,adapt,anfang,bankToene,direct,factor,gangbild,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,use,vel,visit} from './spiel.js';
+import {activeLine,adapt,anfang,bankToene,direct,factor,gangbild,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,tagesgang,uhr,uhrLaeuft,use,vel,visit,wetterZiel} from './spiel.js';
 import {bauteile,inHauswand} from './siedlung.js';
 import {nachladen} from './nachladen.js';
 import {REIHEN_AB,gans,heimlamm,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
@@ -38,6 +38,8 @@ import {GEGENSTUECK,dingHindernisse,dinge,dingeAusgelassen,dingeStand} from './d
 import {bewegeHandlung,buehne,handle,handlung,handlungsReihe} from './handlung.js';
 import {zeigeMessung} from './messung.js';
 import {klangAn,musikAusblick,tracks} from './klang.js';
+import {STIMMUNGEN} from './lichtstimmung.js';
+import {WETTERARTEN} from './wetter.js';
 window.jettenburg={
   // Die Antworten, die gerade zur Wahl stehen, oder null.
   antworten:()=>$('wahl')?[...$('wahl').children].map(b=>b.textContent.replace(/^\d+\s+·\s+/,'')):null,
@@ -261,7 +263,7 @@ window.jettenburg={
   // Luft und Himmel, wie der Himmel sie zuletzt gelesen hat, dazu die Lichtstrahlen.
   luft:()=>{const p=renderer.properties.get(sky.material),netz=scene.children.find(o=>o.name==='strahlen');
     return {sonne:{...p.uniforms.luftSonne.value},warm:{...p.uniforms.luftWarm.value},liest:'luftSonne' in p.currentProgram.getUniforms().map,
-      bild:sky.material.map.image?.src.split('/').pop(),strahlen:netz?netz.geometry.instanceCount:0,
+      bild:sky.material.map.image&&sky.material.map.name,strahlen:netz?netz.geometry.instanceCount:0,
       staubGlimmt:'sonneRichtung' in renderer.properties.get(scene.children.find(o=>o.isPoints).material).currentProgram.getUniforms().map,kraft:strahlenKraft.value}},
   // Zahl der bewegten Tücher, Dreiecke, die zwei Bindepunkte und die Mitte des Saums.
   // Gelesen aus dem gezeichneten Netz: die beiden Bindepunkte am Saum und die Mitte des Saums in Weltmetern.
@@ -294,7 +296,7 @@ window.jettenburg={
     return {quellen:quellen.map(({id,x,y,z})=>({id,x,y,z})),partikel:anzahl,
       proben:anzahl?[reihe[0],reihe[anzahl-1]].map(({quelle,alter,x,y,z,radius,alpha,abstand})=>({id:quelle.id,alter,x,y,z,radius,alpha,abstand})):[]}},
   // Wie `belebe`, samt Spieluhr und Bewohnern: `s` Sekunden ganze Spielzeit in Schritten von .05 s, ohne Bilder.
-  rechne:s=>{for(let k=0;k<s*20;k++){setzeSpiel.t(t+(.05));setzeSpiel.sceneTime(sceneTime+(.05));for(const o of villagers)duty(o,t,.05);belebeDorf(sceneTime,.05)}},
+  rechne:s=>{for(let k=0;k<s*20;k++){setzeSpiel.t(t+(.05));setzeSpiel.sceneTime(sceneTime+(.05));for(const o of villagers)duty(o,t,.05);belebeDorf(sceneTime,.05);tagesgang(.05)}},
   // Stand der Questreihen: der gespeicherte Lauf, offene Angebote, laufende Aufträge mit Buchtext und die offenen Orte.
   reihen:()=>({lauf:structuredClone(reihenlauf),angebote:stage<REIHEN_AB?[]:angebote(reihenlauf),laufende:laufende(reihenlauf).map(id=>({id,stufe:stufeVon(reihenlauf,id),aufgabe:aufgabeVon(reihenlauf,id)})),
     ziel:reihenZiel()?.name??null,orte:reihenOrte().map(({id,k,name,action,root:{position:p},prop})=>({id,k,name,aktion:action,x:p.x,z:p.z,sichtbar:prop?prop.visible:null})),
@@ -369,7 +371,10 @@ window.jettenburg={
   // Stellt Huhn `i` ruhig an eine Stelle.
   setzeHuhn:(i,x,z)=>stelleHuhn(i,x,z),
   // Wechselt die Lichtstimmung.
-  setzeLicht:name=>setzeStimmung(name),
+  // Hält diese Stimmung, bis im Menü gewählt oder ein Stand geladen wird. Ein unbekannter Name ändert nichts und liefert false.
+  setzeLicht:name=>{if(typeof name!=='string'||!Object.hasOwn(STIMMUNGEN,name))return false;setzeSpiel.lichtFest(name);return true},
+  // Hält das Wetter fest: klar, bedeckt, regen oder nebel in voller Stärke. null gibt es wieder frei.
+  setzeWetter:art=>{if(art!==null&&!Object.hasOwn(WETTERARTEN,art))throw new Error('Unbekanntes Wetter: '+art);setzeSpiel.wetterFest(art)},
   // Tiefster Punkt der Schuhe über dem Boden in Metern, je Hauptfigur im Stand und in acht Phasen des Gangs. Dazu die Zahl der Standflecken.
   sohlen:()=>{const v=V();
     return {flecken:standflecken.anzahl(),figuren:villagers.map(o=>{const {mesh}=o.puppe,{x,z}=o.root.position;
@@ -380,6 +385,12 @@ window.jettenburg={
   spieleHandlung:(art,ding,zeit)=>{handle(art,{ding});for(let k=0;k<Math.round(zeit*50);k++)bewegeHandlung(.02);paint()},
   // Lässt `s` Sekunden Spielzeit verstreichen.
   spule:s=>{setzeSpiel.t(t+(s))},
+  // Stellt die Uhr des Dorfs. Licht und Wetter gelten sofort. Ohne `laeuft` bleibt sie stehen.
+  stelleUhr:(stunde,tag=1,laeuft=false)=>setzeSpiel.uhr({tag,stunde},!laeuft),
+  // Uhr des Dorfs: {tag, stunde, laeuft, wetter, karten}. karten zählt die gebauten Umgebungskarten.
+  uhr:()=>({...uhr,laeuft:uhrLaeuft(),wetter:wetterZiel(),karten:umgebungskarten}),
+  // Falsch, solange nach einem Sprung der Uhr das Himmelsbild noch lädt.
+  himmelBereit,
   // Schlüssel des Spielstands im Speicher.
   standSchluessel:()=>STAND_SCHLUESSEL,
   // Weltangaben zum Prüfen des Spielstands. Ein Verweis für Aufrufe in der Seite, keine einfachen Daten.
