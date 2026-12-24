@@ -182,7 +182,7 @@ function dunkleBoden(o){
   g.beginPath();g.roundRect(-o.r-b,-o.t-b,2*(o.r+b),2*(o.t+b),b);g.fill()
  }g.restore()
 }
-// Derselbe Schatten für Tausende Dinge: Je Größe einmal gemalt, dann nur noch gestempelt.
+// Fast derselbe Schatten für Tausende Dinge: Je Größe einmal gemalt, dann nur noch gestempelt.
 const stempel=new Map();
 function stempleBoden(o){
  const k=o.r.toFixed(2)+' '+o.t.toFixed(2),b=2,w=2*(o.r+b),h=2*(o.t+b);

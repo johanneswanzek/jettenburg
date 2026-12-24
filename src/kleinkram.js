@@ -4,9 +4,9 @@
 import {T,scene} from './welt.js';
 const felder=new Map();
 let stoff;
-// Nimmt ein Ding [Form, Lage] auf. Schuppen, Karren und Zäune sieht man bis 52 m, das dichte Kleinzeug nur bis 26 m. Nur die großen werfen Schatten.
+// Nimmt ein Ding [Form, Lage] auf. Schuppen, Karren, Zäune und Mauern sieht man bis 48 m, alles Kleinere nur bis 26 m. Nur die großen werfen Schatten.
 function legeKleinkram(form,lage,material){
- const gross=form.userData.range>=72,weit=Math.min(form.userData.range,gross?52:26);
+ const gross=form.userData.range>=72||/zaun|mauer/.test(form.name),weit=Math.min(form.userData.range,gross?48:26);
  stoff=material;
  // Kantenlängen gemessen: So liegen Dreiecke und Zeichenaufrufe an Kirche, Dorfbrunnen und Ochsen zusammen am niedrigsten.
  const kante=gross?32:20,e=lage.elements,i=Math.floor(e[12]/kante),j=Math.floor(e[14]/kante),k=i+','+j+','+gross;
