@@ -8,10 +8,10 @@ import {villagers} from './leben.js';
 import {leute} from './bewohner.js';
 import {activeLine,anglePan,bus,context,direct,hint,hole,notice,player,playing,ringCount,samples,setzeSpiel,sitz,smooth,t,tipEnd,zwiegespraechNah} from './spiel.js';
 import {film,laeute} from './regie.js';
-import {reihenlauf} from './reihenspiel.js';
+import {gegenueber,reihenlauf,sprecher} from './reihenspiel.js';
 // Bis zu welchem Abstand jemand ruft. vorbei ist der Gruß von selbst, gruss der auf die Taste.
 const WEIT={gruss:4,vorbei:4,stoss:2,arbeit:5,glocke:6.5,ereignis:6.5};
-const VORRAT=24;
+const VORRAT=24,GEDULD=1500; // GEDULD: So viele Millisekunden wartet ein Ruf auf seine Aufnahme, dann bleibt es beim Text.
 let ruf=null,ruheBis=0,naechsterBlick=0,antwortBis=0,antwortAb=0,laeutenAb=0;
 const stimmprobe=new Float32Array(512),vorrat=new Set();
 const ort=o=>o.root.position,alle=()=>[...villagers,...leute()];
@@ -43,16 +43,17 @@ async function gruesse(o,anlass='gruss',detail){
  const a=ausruf(o.name,anlass==='vorbei'?'gruss':anlass,{detail,lauf:reihenlauf,tatGesagt:o.tatGesagt});
  if(!a||weitWeg(o)>WEIT[anlass])return;
  stopRuf();
- const v=ruf={o,...a},buf=await holeRuf(a.datei);
+ const v=ruf={o,...a},buf=await Promise.race([holeRuf(a.datei),new Promise(fertig=>setTimeout(fertig,GEDULD))]);
  if(ruf!==v)return;
- if(stumm()||weitWeg(o)>WEIT[anlass]+1){ruf=null;return}
+ if(stumm()||weitWeg(o)>WEIT[anlass]+1||anlass!=='gruss'&&hinweisSteht()){ruf=null;return}
  const sek=(buf?.duration||2.6)+.28;
  v.subtitle=o.name+' · „'+a.text+'“';hint(v.subtitle,sek);
  ruheBis=t+sek+6;
  if(anlass==='arbeit')o.arbeitAb=t+150;
  if(a.art==='gruss'||a.art==='tat'){o.wieder=t+(o.trade?180:42);o.tatGesagt=a.art==='tat'}
- // Ohne Ton bleibt der Text, und der Nächste kommt nach derselben Zeit dran.
- if(!buf){v.ende=t+sek;return}
+ // Ohne Ton bleibt der Text. Der Nächste kommt spätestens dann dran, auch wenn das Ende des Tons nie gemeldet wird.
+ v.ende=t+sek+1;
+ if(!buf)return;
  v.node=context.createBufferSource();v.node.buffer=buf;
  v.gain=context.createGain();v.gain.gain.value=0;
  v.pan=context.createStereoPanner?.();
@@ -76,10 +77,10 @@ function rempleAn(vx,vz){
  const l=dist(vx,vz)||1,vorn=o=>((ort(o).x-player.x)*vx+(ort(o).z-player.z)*vz)/l/(weitWeg(o)||1);
  const o=alle().filter(o=>weitWeg(o)<.62&&vorn(o)>.5).sort((a,b)=>weitWeg(a)-weitWeg(b))[0];
  if(!o||stumm()||t<(o.gestossenAb||0))return false;
- o.gestossenAb=t+20;gruesse(o,'stoss');return true
+ o.gestossenAb=t+20;o.wieder=Math.max(o.wieder||0,t+42);gruesse(o,'stoss');return true
 }
 // Nach dem letzten Schlag darf einer in der Nähe etwas dazu sagen.
-function glockeVerklungen(){antwortAb=t+1.2;antwortBis=t+9}
+function glockeVerklungen(){antwortAb=t+1.2;antwortBis=t+9;laeutenAb=t+300}
 function siehtMich(o,d){
  const dx=ort(o).x-player.x,dz=ort(o).z-player.z;
  if(dx*sin(player.yaw)-dz*cos(player.yaw)<.5*d)return false;
@@ -87,13 +88,15 @@ function siehtMich(o,d){
  return true
 }
 function zurufTakt(){
- if(ruf?.ende&&t>=ruf.ende)ruf=null;
+ if(ruf?.ende&&t>=ruf.ende){ruf.o.mund=0;ruf=null}
+ // Wer gerade mit einem gesprochen hat, begrüßt ihn nicht gleich danach.
+ if(gegenueber()>=0)sprecher(gegenueber()).wieder=t+180;
  if(t<naechsterBlick)return;
  naechsterBlick=t+.4;
  // Seit der Riemen hält, läutet es von selbst alle fünf Minuten.
  if(stufeVon(reihenlauf,'riemen')!=='fertig')laeutenAb=0;
  else if(!laeutenAb)laeutenAb=t+240;
- else if(t>=laeutenAb&&!stumm()&&!ringCount){laeutenAb=t+300;laeute(3)}
+ else if(t>=laeutenAb&&!stumm()&&!ringCount){laeutenAb=t+300;laeute(3);setzeSpiel.glockeNeu(false)} // An das tägliche Läuten sind die Schwalben gewöhnt.
  if(stumm())return;
  const nah=alle().map(o=>[weitWeg(o),o]).filter(([d])=>d<9).sort((a,b)=>a[0]-b[0]);
  for(const [,o] of nah.slice(0,4))for(const anlass of ['gruss','stoss']){

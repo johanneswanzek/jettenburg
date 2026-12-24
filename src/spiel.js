@@ -240,7 +240,7 @@ function zwiegespraechNah(){
  return villagers.some(v=>{
   if(v.i%2||!inHoerweite(v))return false;
   const dt=treffenSeit(v);
-  return dt>-4&&dt<D.talks[v.i>>1][v.round%2].reduce((summe,id)=>summe+D.durations[id]+.459,0)
+  return dt>-6&&dt<D.talks[v.i>>1][v.round%2].reduce((summe,id)=>summe+D.durations[id]+.459,0)
  })
 }
 // Käme eine Stimme erst beim Sprechen, verlängerte sie ihre Zeile und die nächste fiele aus. Vor dem Treffen lädt deshalb die erste Zeile,

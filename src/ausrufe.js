@@ -3,6 +3,7 @@
 // Läuft auch in Node (tests/unit/ausrufe.test.js). Aufnahmen: assets/audio/a-<name>-<anlass>.mp3, Weg dorthin in werkstatt/stimmen.
 import {gilt} from './reihenlauf.js';
 // gruss (im Vorbeigehen) · tat [Text, Bedingung wie wenn in reihen.js]: ersetzt den Gruß, sobald sich deine Taten herumgesprochen haben · stoss (angerempelt)
+// grollt [Schalter]: Gilt einer davon, grüßt die Person nicht mehr.
 // arbeit [Tätigkeit aus dem Tagesplan, Text] · glocke (nach dem Läuten) · ereignis {Name des Ereignisses: Text}
 const AUSRUFE={
  'Trine Haug':{gruss:'Obacht, gleich kommt der Ball!',
@@ -24,7 +25,7 @@ const AUSRUFE={
   glocke:'Die Glocke! Jetzt muss ich heim, sonst gibt\'s was.',
   ereignis:{wettlauf:'Erster! Wie immer!'}},
  'Ursula Schmid':{gruss:'Grüß dich! Bist du auch auf dem Weg zum Markt?',
-  tat:['Seit du nachgewogen hast, reicht mein Mehl bis Samstag.',{fertig:['sack']}],
+  tat:['Seit du nachgewogen hast, reicht mein Mehl bis Samstag.',{fertig:['probe']}],
   stoss:'Hoppla! Hast du keine Augen im Kopf?',
   arbeit:['handeln','Zwei Heller für die Rüben? Du träumst wohl.']},
  'Jörg Karrer':{gruss:'Grüß Gott! Na, was treibt dich auf die Härten?',
@@ -44,7 +45,7 @@ const AUSRUFE={
   stoss:'Verzeih, ich hab geträumt.',
   arbeit:['waesche','Halt mal den Zipfel. Ach, schon gut.']},
  'Michel Beck':{gruss:'Gott zum Gruße! Ich muss weiter, der Ofen wartet nicht.',
-  tat:['Du hast unser Mehl gerettet. Beim Backen denk ich an dich.',{fertig:['sack']}],
+  tat:['Du hast unser Mehl gerettet. Beim Backen denk ich an dich.',{fertig:['probe']}],
   stoss:'Vorsicht, heiß! Ach, ich trag ja gar nichts.',
   arbeit:['fegen','Mehl ist überall. Sogar vor der Tür.']},
  'Barbara Küfer':{gruss:'Grüß dich. Bei uns daheim klopft\'s wieder seit dem Hahnenschrei.',
@@ -84,12 +85,12 @@ const AUSRUFE={
   stoss:'Oh! Entschuldige, ich hab nach oben geschaut.',
   glocke:'Wie spät ist\'s? Ach, da sagt sie\'s ja schon.'},
  'Endres Dietrich':{gruss:'Einen guten Tag! Von Kusterdingen her ist der Weg trocken.',
-  tat:['Eine Wasserprobe! Das erzähl ich in Kusterdingen weiter.',{fertig:['probe']}],
+  tat:['Eine Wasserprobe! Das erzähl ich in Kusterdingen weiter.',{schalter:['veltin-laut']}],
   stoss:'Immer mit der Ruhe, ich lauf dir nicht weg.',
   arbeit:['laden','Das geht alles nach Kusterdingen. Und ich geh mit.'],
   ereignis:{plausch:'Und was sagt der Schultheiß dazu? Nichts sagt er!'}},
  'Dorothea Schlayer':{gruss:'Gott grüße dich. Halt dich gerade, man sieht dich.',
-  tat:['Die Kirche war würdig geschmückt. Das wird man dir nicht vergessen.',{fertig:['besuch']}],
+  tat:['Die Kirche war würdig geschmückt. Das wird man dir nicht vergessen.',{fertig:['besuch'],ohne:['talg']}],
   stoss:'Ich darf doch bitten!',
   glocke:'Endlich hat das Dorf seine Stimme wieder.'},
  'Martin Weiß':{gruss:'He, grüß dich! Schau, was für ein Tag!',
@@ -97,7 +98,7 @@ const AUSRUFE={
   stoss:'Uff! Du hast aber harte Schultern!',
   arbeit:['flicken','Autsch! Der Hammer trifft immer nur den Daumen.']},
  'Agatha Lutz':{gruss:'Grüß Gott, mein Lieb. Hast du heut schon was gegessen?',
-  tat:['Die Agnes backt wieder große Laibe. Das hast du gut gemacht.',{fertig:['sack']}],
+  tat:['Die Agnes backt wieder große Laibe. Das hast du gut gemacht.',{fertig:['probe']}],
   stoss:'Ach je! Hast du dir wehgetan?',
   arbeit:['fuettern','Kommt, meine Lieben! Es ist genug für alle da.']},
  'Dietrich Schmid':{gruss:'Tag.',
@@ -131,7 +132,7 @@ const AUSRUFE={
   stoss:'Beim heiligen Ulrich, hast du mich erschreckt!',
   arbeit:['laden','So schwer wie der Sack ist mir auch das Herz.']},
  'Regina Wolf':{gruss:'Grüß dich. Honig? Von meinen eigenen Bienen.',
-  tat:['Der Pfarrer lobt den Altar. Mein Wachs hätt noch heller gebrannt.',{fertig:['besuch']}],
+  tat:['Der Pfarrer lobt den Altar. Mein Wachs hätt noch heller gebrannt.',{fertig:['besuch'],ohne:['talg']}],
   stoss:'Vorsicht! Mir laufen manchmal Bienen nach.',
   arbeit:['harken','Der Klee bleibt stehen. Den brauchen die Bienen.']},
  'Caspar Koch':{gruss:'Ha, grüß dich! Hunger? Ich hab immer Hunger.',
@@ -145,7 +146,7 @@ const AUSRUFE={
  'Peter Haug':{gruss:'Tag. Der Pfarrer ist mein Vetter, aber heilig macht das nicht.',
   tat:['Der Jodok hat dem Konrad den Kopf gewaschen. Hart, find ich.',{schalter:['jodok-konrad']}],
   stoss:'Schon gut. Hab ja Platz gemacht.',
-  glocke:'Mein Vetter läutet. Jetzt aber den Hut ab.'},
+  glocke:'Mein Vetter lässt läuten. Jetzt aber den Hut ab.'},
  'Gertrud Roth':{gruss:'Gott zum Gruße. Komm gut heim, gell?',
   tat:['Altes Holz trägt neue Glocken. Das hast du richtig ausgesucht.',{fertig:['burg'],schalter:['balken-ahn']}],
   stoss:'Hast du\'s eilig? In Jettenburg hat\'s keiner eilig.',
@@ -159,7 +160,7 @@ const AUSRUFE={
   stoss:'Früher hat man gegrüßt, bevor man jemanden umrennt.',
   glocke:'Still jetzt. Man redet nicht, wenn sie läutet.'},
  'Matthias Kern':{gruss:'Grüß dich. Die Ähren stehen gut dieses Jahr.',
-  tat:['Mein Korn, dein Augenmaß. So kommt jeder zu seinem Brot.',{fertig:['sack']}],
+  tat:['Mein Korn, dein Augenmaß. So kommt jeder zu seinem Brot.',{fertig:['probe']}],
   stoss:'Hoppla. Jetzt haben wir beide geträumt.',
   arbeit:['flicken','Ein Loch im Zaun, und die Schweine stehen im Korn.']},
  'Christina Epple':{gruss:'Grüß dich! Ich spinne. Wolle, mein ich.',
@@ -209,7 +210,7 @@ const AUSRUFE={
  'Apollonia Renz':{gruss:'Rein oder raus, aber steh nicht in der Tür!',
   stoss:'He! Wer hier rempelt, zahlt die Runde.',
   ereignis:{bote:'Ein Bote! Und durstig sieht er aus.'}},
- 'Veltin Kremer':{gruss:'Nur schauen kostet nichts. Kaufen auch fast nichts.',
+ 'Veltin Kremer':{gruss:'Nur schauen kostet nichts. Kaufen auch fast nichts.',grollt:['veltin-laut','veltin-gewarnt'],
   stoss:'Finger weg von der Waage!',
   ereignis:{schwein:'Das Schwein! Haltet es von den Tüchern weg!'}},
  'Jodok Haug':{gruss:'Friede sei mit dir.',
@@ -228,6 +229,7 @@ function ausruf(name,anlass,{detail,lauf,tatGesagt}={}){
  const p=AUSRUFE[name];
  if(!p)return null;
  const fertig=(art,text)=>text?{art,datei:'a-'+kurz(name)+'-'+art,text}:null;
+ if(anlass==='gruss'&&p.grollt?.some(s=>lauf?.schalter.includes(s)))return null;
  if(anlass==='gruss'&&p.tat&&lauf&&!tatGesagt&&gilt(lauf,p.tat[1]))return fertig('tat',p.tat[0]);
  if(anlass==='arbeit')return p.arbeit?.[0]===detail?fertig('arbeit',p.arbeit[1]):null;
  if(anlass==='ereignis')return fertig(detail,p.ereignis?.[detail]);

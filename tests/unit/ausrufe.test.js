@@ -52,6 +52,17 @@ test('beide Ausgänge der Wasserprobe haben ihre eigenen Stimmen im Dorf', () =>
   assert.deepEqual(['Lienhart Renz', 'Barbara Küfer'].map(n => art(n, ['ruten-sproede'])), ['gruss', 'tat'], 'spröde Ruten');
 });
 
+test('wer betrogen und bloßgestellt wurde, redet danach', () => {
+  const art = (name, fertig, schalter) => ausruf(name, 'gruss', { lauf: lauf(fertig, schalter) })?.art ?? null;
+  // Der Sack allein beweist nichts. Erst die Wasserprobe bringt das Mehl zurück.
+  for (const name of ['Ursula Schmid', 'Michel Beck', 'Agatha Lutz', 'Matthias Kern']) assert.deepEqual([art(name, ['sack'], []), art(name, ['sack', 'probe'], [])], ['gruss', 'tat'], name);
+  // Wer Veltin Stillschweigen zusagt, hört es nicht im Dorf wieder.
+  for (const name of ['Endres Dietrich', 'Ulrich Schütz', 'Dietrich Schmid', 'Elsa Kraus']) assert.deepEqual([art(name, ['probe'], ['veltin-still']), art(name, ['probe'], ['veltin-laut'])], ['gruss', 'tat'], name);
+  assert.deepEqual([[], ['veltin-still'], ['veltin-gewarnt'], ['veltin-laut']].map(s => art('Veltin Kremer', ['sack'], s)), ['gruss', 'gruss', null, null], 'Veltin grollt');
+  // Den Altar mit Talglichtern lobt niemand.
+  for (const name of ['Dorothea Schlayer', 'Regina Wolf']) assert.deepEqual([art(name, ['besuch'], ['talg']), art(name, ['besuch'], [])], ['gruss', 'tat'], name);
+});
+
 test('Arbeit und Ereignis passen genau, sonst schweigt die Person', () => {
   assert.equal(ausruf('Jörg Karrer', 'arbeit', { detail: 'holz' }).datei, 'a-joerg-karrer-arbeit');
   assert.equal(ausruf('Jörg Karrer', 'arbeit', { detail: 'beten' }), null);

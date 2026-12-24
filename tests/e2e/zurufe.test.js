@@ -64,6 +64,16 @@ test('ohne Aufnahme bleibt der Text, und der Nächste kommt trotzdem dran', asyn
   await page.waitForFunction(() => !jettenburg.zuruf(), null, ZEIT);
 });
 
+test('eine hängende Aufnahme hält niemanden auf', async () => {
+  await page.route('**/a-jodok-haug-*.mp3', () => {});   // Die Antwort kommt nie.
+  await page.waitForFunction(() => !jettenburg.zuruf(), null, ZEIT);
+  await stelleVor('Jodok Haug', 3);
+  await page.waitForFunction(() => { if (!jettenburg.zuruf()) jettenburg.rufe('Jodok Haug', 'gruss'); return jettenburg.zuruf()?.person === 'Jodok Haug'; }, null, ZEIT);
+  await page.waitForFunction(text => jettenburg.zustand().notice.includes(text), AUSRUFE['Jodok Haug'].gruss, ZEIT);
+  await page.waitForFunction(() => jettenburg.zuruf()?.person !== 'Jodok Haug', null, ZEIT);
+  await page.unroute('**/a-jodok-haug-*.mp3');
+});
+
 test('wer im Lauf jemanden anrempelt, hört ihn schimpfen, aber nicht zweimal in 20 Sekunden', async () => {
   const stoesse = async () => (await rufe()).filter(r => r.art === 'stoss');
   const renneAn = async () => {
@@ -131,5 +141,12 @@ test('ein Gespräch geht vor: Es beendet den Ruf, und währenddessen ruft nieman
     return [jettenburg.gespraech().direct, vorher, jettenburg.zuruf()];
   });
   assert.deepEqual(waehrend, [true, null, null]);
+  // Danach grüßt das Gegenüber nicht, als wäre man eben erst gekommen.
+  await page.evaluate(() => { window.rufe.length = 0; });
+  await page.waitForFunction(() => { if (jettenburg.gespraech().direct) jettenburg.ueberspringe(); return !jettenburg.gespraech().direct && !jettenburg.zustand().film; }, null, ZEIT);
+  await stelleVor('Utz Schäfer', 3);
+  const ab = await page.evaluate(() => jettenburg.zustand().t);
+  await page.waitForFunction(t => jettenburg.zustand().t > t + 9, ab, ZEIT);
+  assert.deepEqual((await rufe()).filter(r => r.person === 'Utz Schäfer'), []);
   assert.deepEqual(spiel.protokoll.fehler.filter(f => !/404/.test(f)), []);
 });
