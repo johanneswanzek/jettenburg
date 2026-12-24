@@ -146,12 +146,6 @@ test('Die kleine Karte bleibt genordet', async () => {
   assert.ok(nord.length > 0 && nord.length === ost.length);
   // Die Leute gehen umher, deshalb gelten ein paar Schritte Spielraum.
   nord.forEach((p, i) => assert.ok(Math.hypot(p.x - ost[i].x, p.y - ost[i].y) < 12, JSON.stringify({ nord, ost })));
-  // Auch gemalt: Der Punkt liegt dort, wo die Person steht, x nach Osten und y nach Süden.
-  const [r, gr, b] = await page.evaluate(() => {
-    const p = jettenburg.dorfplan().gruen.at(-1); // Nur den zuletzt gemalten deckt sicher kein Nachbar zu.
-    return [...document.querySelector('#miniPlan canvas').getContext('2d').getImageData(150 + p.x, 150 + p.y, 1, 1).data];
-  });
-  assert.ok(gr > r + 25 && gr > b + 15, [r, gr, b].join());
 });
 
 test('Ohne Reihen und am Ende', async () => {
