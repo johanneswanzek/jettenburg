@@ -66,3 +66,19 @@ Schäfer Utz weidet am Hollbach, und das Dorf traut ihm nicht. Den alten Glocken
 Nach dem Lamm laufen die beiden anderen nebeneinander.
 
 **Glaubwürdigkeit.** Die Weide war an einen fremden Schäfer mit 200 Schafen verpachtet (Beschreibung des Oberamts Tübingen, 19. Jahrhundert, hier auf 1520 übertragen). Unter Grenzsteine legte man Zeugen, etwa Scherben oder Ziegelstücke, und das Verrücken wurde bestraft. Die Zeugen legte eigentlich der Untergänger allein, das Spiel lässt der Kürze halber den Schultheiß entscheiden. Dass Hahnenfuß die Haut reizt, stimmt. Sud, Strafmaß und alle Personen sind erfunden.
+
+## Reihe 4: Die Gans, die Jettenburg fraß
+
+Lene näht für den Markt eine Gans, die das ganze Dorf verschluckt. Auf ihr sitzt der Hut des Händlers Veltin, über den der Spieler in „Die Wasserprobe“ geurteilt hat. Die Reihe beginnt deshalb danach. Die alte Kette geht vor: Solange sie mit Elsbeth, Lene oder Veit sprechen will, bieten die drei nichts Neues an.
+
+| Auftrag | Auftraggeber | Freiheit | Folge |
+|---|---|---|---|
+| Wie groß ist ein Dorf? | Lene Weber | Brunnen und Rathaus in freier Folge, dann Backhaus oder Ochsen als drittes Haus | Das gewählte Haus hängt am Tuchstand, mit Ofentür oder Hörnern |
+| Der zweite Biss | Veit Zimmermann | Rote oder helle Schnur, den Holzklotz lassen oder absägen | Ohne Klotz bleibt der Schnabel beim letzten Haus stecken, und Lene erzählt es |
+| Wem gehört der Hut? | Elsbeth Krämer | Veltins Hut bleibt auf der Gans, oder jedes Haus bekommt einen | Vier Schlussbilder. Lene und Veltin reden je nach Wahl und je nach dem Urteil über Veltin anders |
+
+Die ersten beiden laufen nebeneinander, der dritte öffnet sich nach beiden. Das Bild bleibt hängen und lässt sich am roten Ring jederzeit wieder spielen.
+
+Die Bühne steht in `src/gans.js`. `gansBild` leitet aus dem Lauf ab, was hängt, `gansLage` und `gansProbe` sind der Zeitablauf. Ein Ort löst sie mit `spielt` aus.
+
+**Glaubwürdigkeit.** Puppenspiel mit Handpuppen ist im Mittelalter belegt. Das Stück, die Gans und ihr Schnabel an Schnüren sind erfunden.

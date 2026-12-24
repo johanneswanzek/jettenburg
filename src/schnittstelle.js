@@ -23,7 +23,7 @@ import {STAND_SCHLUESSEL} from './spielstand.js';
 import {activeLine,adapt,anfang,bankToene,direct,factor,gangbild,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,use,vel,visit} from './spiel.js';
 import {bauteile} from './siedlung.js';
 import {nachladen} from './nachladen.js';
-import {REIHEN_AB,heimlamm,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
+import {REIHEN_AB,gans,heimlamm,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
 import {angebote,aufgabeVon,laufende,stufeVon} from './reihenlauf.js';
 import {MIM} from './mimik.js';
 import {FACH,FERN,teilnetz} from './gewand.js';
@@ -131,6 +131,8 @@ window.jettenburg={
   gaeste:()=>gaeste.map(({i,name,x,z})=>({i,name,x,z})),
   // Tempo in Metern je Sekunde, Federn der Kamera, Weitung des Bilds beim Laufen und Neigung des Kopfs zur Seite.
   gang:()=>({tempo:vel.length(),federn:[gangbild.hoch.x,gangbild.nicken.x,gangbild.rollen.x],weite:laufWeite,rollen:cam.rotation.z,nicken:cam.rotation.x-player.pitch}),
+  // Lenes Gans am Tuchstand: Zustand aus dem Lauf, Öffnung des Schnabels, sichtbare Häuser und Hüte.
+  gans:()=>gans.lage(),
   // Ob Person `i` das Gegenüber ist. Ab 6 zählen die Auftraggeber der Questreihen.
   gegenueber:i=>near===sprecher(i),
   // Gesprächsstand.

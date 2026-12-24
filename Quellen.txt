@@ -137,3 +137,7 @@ Eigene Texte. 44 Zeilen mit ElevenLabs v4 (Starter-Tarif) erzeugt, bearbeitet wi
 Geschichtlicher Hintergrund: Weide an einen fremden Schäfer verpachtet, https://de.wikisource.org/wiki/Beschreibung_des_Oberamts_T%C3%BCbingen/Kapitel_B_13
 Zeugen unter Grenzsteinen: https://www.bodenseekreis.de/fileadmin/06_bildung_kultur/kultur/kreisarchiv/kleindenkmale/fl_grenzsteine_bawue.pdf
 Schafe, Lamm, Kräuter, Eichenstamm und Grenzstein: eigene Geometrie mit vorhandenen Texturen.
+
+Questreihe „Die Gans, die Jettenburg fraß“ (src/reihen.js, src/gans.js, assets/audio/r-gans-* und zugehörige r-plausch-*)
+Eigene Texte nach einer Idee von ChatGPT (#390). 34 Zeilen mit ElevenLabs v4 (Starter-Tarif) erzeugt, bearbeitet wie bei „Das leichte Pfund“. Stimmen wie bisher: Lene Lotte, Veit Marek, Elsbeth Sabine, Veltin Rupert.
+Bühnentuch, Gans und Häuser: eigene Geometrie mit der vorhandenen Textur rough_linen. Gänsefeder: eigener Entwurf aus werkstatt/blender/ausruestung.py.

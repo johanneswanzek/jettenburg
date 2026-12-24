@@ -55,6 +55,7 @@ const DINGE={
  sud:{name:'Topf mit Sud',mehrzahl:'Töpfe mit Sud',art:'auftrag',text:'Noch warm und bitter. Für die Klauen der Schafe.'},
  wolle:{name:'Säckchen Wolle',mehrzahl:'Säckchen Wolle',art:'habe',text:'Die feinste, vom Hals. Für ein Kissen reicht es.'},
  grenzstein:{name:'Grenzstein',mehrzahl:'Grenzsteine',art:'auftrag',text:'Schwer, mit eingehauenem Kreuz. Er gehört auf seine drei Scherben.'},
+ gaensefeder:{name:'Gänsefeder',mehrzahl:'Gänsefedern',art:'habe',text:'Weiß und breit, aus dem Flügel der Gans, die Jettenburg gefressen hat.'},
  heller:{name:'Heller',mehrzahl:'Heller',art:'habe',text:'Kleine Münze mit einer Hand darauf, geprägt in Schwäbisch Hall.'}
 };
 // Was im Dorf liegt und sich aufheben lässt, je Schlüssel ein Fund. auf: Unterlage (boden, fass, kiste, klotz). neben: Fass, an dem etwas lehnt, als Abstand in Blickrichtung des Funds.

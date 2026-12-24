@@ -185,6 +185,7 @@ STOFFE = {
     "rosmarin": ("55704a", "2c4030", 80, (1, 1, 1), .3, .7, .5),
     "birnholz": ("9c5f3c", "6a3a22", 70, (1, 1, .3), .1, .38, .5),
     "gefieder": ("2a3350", "12151f", 90, (1, 1, .2), .2, .4, .5),
+    "gaensefahne": ("dbd4c2", "b9b09c", 90, (1, 1, .2), .2, .6, .5),
     "mark": ("efe6cf", "cdbf9d", 60, (1, 1, 1), .2, .7, .5),
     "vlies": ("efe7d6", "b9ab90", 75, (1, 1, 1), .8, .97, .5),
     "fell": ("a98f72", "7c654e", 130, (1, 1, 1), .3, .85, .5),
@@ -639,21 +640,25 @@ def rosenkranz():
     return teile
 
 
-def schwalbenfeder():
+def schwalbenfeder(lang=1, breit=1, stoff="gefieder"):
     def kiel(t):
-        return np.array((.030 * t * t, 0, .20 * t))
+        return np.array((.030 * t * t, 0, .20 * t)) * lang
 
     # Die Steuerfeder ist außen schmal und innen breit, an der Spitze läuft sie aus.
-    teile = [("mark", rohr([kiel(t) for t in np.linspace(-.18, .97, 16)], np.linspace(.0021, .0005, 16), 7), 0)]
-    for seite, breite in ((-1, .008), (1, .019)):
+    teile = [("mark", rohr([kiel(t) for t in np.linspace(-.18, .97, 16)], np.linspace(.0021, .0005, 16) * lang, 7), 0)]
+    for seite, breite in ((-1, .008 * breit), (1, .019 * breit)):
         schnitte = []
         for t in np.linspace(.08, 1, 30):
             b = breite * min(1, (t - .06) * 7) * (1 - t ** 5) + .0006
             m, aussen = kiel(t), kiel(t) + (seite * b, -.0015, b * .9)
             quer = [m + (0, -.0005, 0), aussen + (0, -.0002, 0), aussen + (0, .0002, 0), m + (0, .0005, 0)]
             schnitte.append(quer if seite > 0 else quer[::-1])
-        teile.append(("gefieder", zug(schnitte), 0))
+        teile.append((stoff, zug(schnitte), 0))
     return teile
+
+
+def gaensefeder():
+    return schwalbenfeder(1.4, 1.5, "gaensefahne")
 
 
 def kugel(mitte, radien, rau=0., saat=0, dicht=60, n=28):
@@ -799,6 +804,7 @@ TAFEL = {
     "burgnagel": (48, 30, 6), "beinwell": (20, 0, 6), "lammglocke": (0, 26, 6), "daubenbecher": (0, 0, 28), "wirtsmesser": (45, 62, 0), "hirtenstab": (38, 90, 0, .36, .22),
     "altartuch": (0, 32, 34), "balken": (52, 30, 14), "kraeuterstrauss": (12, 0, 8), "kreisel": (22, 20, 18), "rosenkranz": (0, 12, 10), "schwalbenfeder": (32, 0, 6),
     "lamm": (0, 52, 14), "floete": (48, 14, 6), "hirschriemen": (0, 24, 18), "kraut": (0, 0, 8), "sud": (0, -20, 26), "wolle": (0, 12, 18), "grenzstein": (0, 24, 12), "heller": (0, 8, 6),
+    "gaensefeder": (32, 0, 6),
 }
 
 
