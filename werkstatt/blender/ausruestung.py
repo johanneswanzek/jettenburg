@@ -186,10 +186,18 @@ STOFFE = {
     "birnholz": ("9c5f3c", "6a3a22", 70, (1, 1, .3), .1, .38, .5),
     "gefieder": ("2a3350", "12151f", 90, (1, 1, .2), .2, .4, .5),
     "mark": ("efe6cf", "cdbf9d", 60, (1, 1, 1), .2, .7, .5),
+    "vlies": ("efe7d6", "b9ab90", 75, (1, 1, 1), .8, .97, .5),
+    "fell": ("a98f72", "7c654e", 130, (1, 1, 1), .3, .85, .5),
+    "hirsch": ("b58958", "805a34", 110, (1, 1, 1), .3, .78, .5),
+    "bluetenweiss": ("f3efe2", "cfc8ae", 260, (1, 1, 1), .4, .8, .5),
+    "rinde": ("6f5c47", "2f251b", 70, (1, 1, .22), 1., .95, .6),
+    "sud": ("4d4a20", "2a2a12", 30, (1, 1, 1), .05, .12, .5),
+    "sandstein": ("b9a078", "75684f", 36, (1, 1, 1), .7, .94, .6),
+    "silber": ("c6c1b4", "8d877a", 300, (1, 1, 1), .02, .34, .4),
 }
 
 # Anteil Metall im blauen Kanal der ORM-Karte. Was fehlt, ist keins.
-METALL = {"eisen": .8, "schneide": .95, "messing": .9}
+METALL = {"eisen": .8, "schneide": .95, "messing": .9, "silber": .9}
 
 
 def linear(hexfarbe):
@@ -648,6 +656,136 @@ def schwalbenfeder():
     return teile
 
 
+def kugel(mitte, radien, rau=0., saat=0, dicht=60, n=28):
+    """Ellipsoid mit Buckeln, etwa ein Büschel Wolle."""
+    w = np.linspace(-PI / 2, PI / 2, max(6, n // 2))
+    p, f = drehform([(math.cos(a) if abs(a) < PI / 2 - 1e-6 else 0, math.sin(a)) for a in w], n)
+    p = p * np.array(radien)
+    return p * (1 + rau * rauschen(p * dicht, saat))[:, None] + np.array(mitte), f
+
+
+def lamm():
+    # Steht quer im Bild und schaut nach -y. Das rechte Ohr ist schwarz.
+    teile = [("vlies", kugel((0, .02, .30), (.105, .185, .118), .11, 3, 95, 72), 0), ("vlies", kugel((0, -.165, .405), (.058, .062, .075), .10, 4, 120, 48), 0), ("vlies", kugel((0, -.235, .515), (.038, .036, .028), .12, 5, 150, 32), 0), ("vlies", kugel((0, .215, .27), (.022, .026, .065), .12, 6, 130, 28), 0)]
+    for x in (-.055, .055):
+        for y in (-.095, .125):
+            teile += [("fell", rohr([(x, y, .24), (x, y + .008, .15), (x, y - .004, .085), (x, y, .02)], (.024, .013, .0095, .011), 12), 0), ("wurzel", rohr([(x, y - .003, .026), (x, y - .006, .0)], (.0115, .0145), 10), .002)]
+    teile += [("fell", kugel((0, -.255, .470), (.044, .062, .050)), 0), ("fell", kugel((0, -.312, .447), (.028, .042, .030)), 0), ("wurzel", kugel((0, -.350, .449), (.013, .008, .009)), 0)]
+    for s in (-1, 1):
+        teile += [("wurzel", kugel((s * .037, -.280, .484), (.007, .009, .009)), 0), ("wurzel" if s > 0 else "fell", blatt((s * .035, -.235, .490), (s, .1, -.32), .088, .044, (0, -1, .3)), 0)]
+    a = np.linspace(0, TAU, 33)
+    teile.append(("hirsch", rohr(np.stack((.064 * np.cos(a), -.185 + .066 * np.sin(a), .405 + .024 * np.sin(a)), -1), .011, 8, .45), 0))
+    p, f = drehform([(0, .040), (.010, .038), (.016, .028), (.021, .004), (.024, 0), (0, .004)], 24, rund=1)
+    return teile + [("messing", (p + (0, -.258, .335), f), 0)]
+
+
+def floete():
+    teile = [("esche", drehform([(.0045, -.14), (.0098, -.14), (.0105, -.13), (.0100, 0), (.0096, .12), (.0088, .142), (.0045, .142), (.0045, .11), (0, .11)], 28), 0)]
+    # Grifflöcher, Aufschnitt und zwei eingeritzte Ringe.
+    teile += [("wurzel", rohr([(0, -.0106, z), (0, -.006, z)], .0034, 12), 0) for z in (-.092, -.066, -.040, -.012, .014)]
+    teile.append(("wurzel", quader((0, -.0085, .088), (.0085, .0035, .009)), 0))
+    return teile + [("wurzel", rohr([(r * math.cos(a), r * math.sin(a), z) for a in np.linspace(0, TAU, 33)], .0007, 5), 0) for z, r in ((-.118, .0103), (-.114, .0103), (.112, .0097), (.116, .0096))]
+
+
+def hirschriemen():
+    # Aufgerollt, das Ende hängt heraus. In y breit und quer dazu dünn.
+    t = np.linspace(0, 1, 96)
+    w, r = -.5 * PI - t * TAU * 2.6, .070 - .040 * t
+    weg = np.stack((r * np.cos(w), .004 * np.sin(5 * t), r * np.sin(w)), -1)
+    lose = np.array([(.150, .0, -.052), (.112, .0, -.060), (.075, .0, -.069), (.038, .0, -.0705)])
+    weg = np.concatenate((lose, weg))
+    p, f = rohr(weg, .0034, 10)
+    p[:, 1] = np.repeat(weg[:, 1], 10) + (p[:, 1] - np.repeat(weg[:, 1], 10)) * 8
+    loecher = [("wurzel", rohr([(x, y, z + .0052), (x, y, z - .004)], .0032, 9), 0) for x, z in ((.136, -.0545), (.112, -.060)) for y in (0,)]
+    return [("hirsch", (p, f), 0)] + loecher
+
+
+def kraut():
+    teile = []
+    for k, (kipp, tief) in enumerate(((-.34, .006), (-.12, -.010), (.10, .010), (.32, -.004))):
+        c, s, h0 = math.cos(kipp), math.sin(kipp), .235 - .012 * abs(k - 1.5)
+        zweig = krautstiel(k + 21, h0, 5, "salbei")
+        for i in range(34):
+            # Flacher Schirm aus kleinen weißen Körbchen.
+            a, r = i * 2.4, .040 * math.sqrt(i / 34)
+            m = (r * math.cos(a), r * math.sin(a), h0 + .012 - r * .22 + .002 * math.sin(i * 5))
+            zweig += [("bluetenweiss", kugel(m, (.0058, .0058, .0042), .1, i, 300, 10), 0)]
+            if i % 5 == 0:
+                zweig.append(("salbei", rohr([(0, 0, h0 - .035), m], .0009, 5), 0))
+        for stoff, (p, f), fase in zweig:
+            h = p[:, 2] - .05
+            teile.append((stoff, (np.stack((p[:, 0] * c + h * s, p[:, 1] + tief, h * c - p[:, 0] * s), -1), f), fase))
+    teile.append(("sack", rohr(drall(40, .015, -.008, .008, 3), .003, 5), 0))
+    # Drei gewölbte Stücke Eichenrinde davor.
+    for k, (x, z, dreh, lang) in enumerate(((-.036, -.058, .30, .105), (.030, -.066, -.22, .12), (0, -.082, .9, .085))):
+        zufall, schnitte = RNG(k + 5), []
+        for t in np.linspace(-.5, .5, 9):
+            b, aussen = np.linspace(-1, 1, 9), .022 * zufall.uniform(.86, 1.1)
+            y = -.030 - .012 * k - .010 * (1 - b * b) - .003 * zufall.uniform(0, 1, 9)
+            q = np.concatenate((np.stack((b * aussen, y, np.full(9, t * lang)), -1), np.stack((b * aussen, y + .006, np.full(9, t * lang)), -1)[::-1]))
+            schnitte.append(np.stack((q[:, 0] * math.cos(dreh) + q[:, 2] * math.sin(dreh) + x, q[:, 1], q[:, 2] * math.cos(dreh) - q[:, 0] * math.sin(dreh) + z), -1))
+        teile.append(("rinde", zug(schnitte), 0))
+    return teile
+
+
+def sud():
+    prof = [(0, 0), (.046, 0), (.056, .008), (.082, .05), (.086, .085), (.070, .125), (.064, .138), (.074, .150), (.071, .153), (.059, .138), (.062, .122), (0, .122)]
+    griff = rohr([(.066, 0, .142), (.098, 0, .146), (.118, 0, .122), (.112, 0, .092), (.084, 0, .072)], .0085, 9, .7)
+    teile = [("ton", drehform(prof, 60, rund=2), 0), ("ton", griff, 0), ("sud", drehform([(0, .131), (.0615, .131), (.0615, .120), (0, .120)], 40), 0)]
+    # Ein Holzlöffel lehnt am Rand, dazu ein paar Blüten im Sud.
+    teile.append(("birnholz", rohr([(-.018, .012, .118), (-.050, .018, .168), (-.090, .026, .232)], (.0062, .0050, .0066), 9), 0))
+    return teile + [("bluetenweiss", kugel((.034 * math.cos(a), .034 * math.sin(a), .132), (.006, .006, .0025), .1, i, 300, 10), 0) for i, a in enumerate((.3, 1.7, 3.6, 4.6, 5.5))]
+
+
+def wolle():
+    p, f = drehform([(0, 0), (.058, .002), (.076, .022), (.080, .055), (.070, .088), (.058, .104), (.066, .120), (.062, .121), (.052, .104), (0, .098)], 96, rund=2)
+    w = np.arctan2(p[:, 1], p[:, 0])
+    p[:, :2] *= (1 + (.02 + .06 * np.clip((p[:, 2] - .06) / .05, 0, 1)) * np.sin(10 * w + 40 * p[:, 2]))[:, None]
+    teile = [("sack", (p, f), 0)]
+    for k, (x, y, z, r) in enumerate(((0, 0, .132, .046), (-.030, -.022, .124, .032), (.032, -.016, .126, .033), (.004, .030, .130, .034), (.006, -.028, .140, .028))):
+        teile.append(("vlies", kugel((x, y, z), (r, r, r * .85), .15, k + 8, 170, 48), 0))
+    return teile
+
+
+def grenzstein():
+    schnitte, n = [], 40
+    for t in np.linspace(0, 1, 26):
+        kuppe = math.sqrt(max(0., 1 - max(0., (t - .74) / .26) ** 2)) * (1 - .10 * t) + .004
+        ring = []
+        for i in range(n):
+            a = TAU * i / n
+            c, s = math.cos(a), math.sin(a)
+            e = (abs(c) ** 4.5 + abs(s) ** 4.5) ** (-1 / 4.5)
+            ring.append((.105 * c * e * kuppe, .075 * s * e * kuppe, .46 * t))
+        schnitte.append(ring)
+    p, f = zug(schnitte)
+    p[:, :2] *= (1 + .035 * rauschen(p * 26, 6) + .012 * rauschen(p * 90, 7))[:, None]
+    # Das Kreuz ist eingehauen: dunkle Rillen dicht vor der Fläche.
+    vorn = lambda x, z: p[np.argmin((p[:, 0] - x) ** 2 + (p[:, 2] - z) ** 2 + 9 * (p[:, 1] > 0)), 1] + .0015
+    kreuz = [rohr([(x, vorn(x, z), z) for x, z in weg], .0052, 7) for weg in ([(0, z) for z in np.linspace(.22, .36, 8)], [(x, .305) for x in np.linspace(-.046, .046, 8)])]
+    return [("sandstein", (p, f), 0)] + [("wurzel", k, 0) for k in kreuz]
+
+
+def heller():
+    teile = []
+    for nr, (x, y, z, dreh) in enumerate(((-.0052, 0, .001, -.16), (.0062, .0025, -.0015, .3))):
+        # Dünnes, nicht ganz rundes Silberblech mit Perlrand. Vorn die Hand, dahinter das Kreuz.
+        p, f = drehform([(0, -.0005), (.0092, -.0005), (.0095, 0), (.0092, .0005), (0, .0005)], 48)
+        p[:, :2] *= (1 + .018 * rauschen(p * 260, 3 + nr))[:, None]
+        bild = [("silber", (np.stack((p[:, 0], p[:, 2], p[:, 1]), -1), [g[::-1] for g in f]), 0)]
+        bild += [("silber", kugel((.0080 * math.cos(a), -.0006, .0080 * math.sin(a)), (.00042, .0004, .00042), 0, 0, 1, 10), 0) for a in np.linspace(0, TAU, 33)[:-1]]
+        if nr == 0:
+            bild.append(("silber", kugel((0, -.0006, -.0014), (.0023, .0005, .0026)), 0))
+            for a, l in ((-.36, .0044), (-.12, .0053), (.10, .0054), (.34, .0046)):
+                bild.append(("silber", rohr([(math.sin(a) * .0018, -.0007, -.0002), (math.sin(a) * l * 1.2, -.0007, math.cos(a) * l - .0002)], (.00055, .00042), 8), 0))
+            bild += [("silber", rohr([(.0014, -.0007, -.0022), (.0038, -.0007, .0002)], (.0006, .00045), 8), 0), ("silber", rohr([(0, -.0006, -.0034), (0, -.0006, -.0062)], (.0015, .0017), 8, .4), 0)]
+        else:
+            bild += [("silber", rohr([(-.0055 * math.cos(a), -.0006, -.0055 * math.sin(a)), (.0055 * math.cos(a), -.0006, .0055 * math.sin(a))], .0006, 7), 0) for a in (PI / 4, -PI / 4)]
+        c, s = math.cos(dreh), math.sin(dreh)
+        teile += [(stoff, (np.stack((q[:, 0] * c + q[:, 2] * s + x, q[:, 1] + y, q[:, 2] * c - q[:, 0] * s + z), -1), g), fase) for stoff, (q, g), fase in bild]
+    return teile
+
+
 # Netze fürs Spiel. laternenhorn gehört zur Laterne und hat kein eigenes Bild.
 NETZE = ("wanderstab", "bauernwehr", "wirtsmesser", "beil", "spiess", "hirtenstab", "laterne", "laternenhorn", "strohhut", "umhang", "apfel")
 SCHAERFE = {"umhang": .45, "bauernwehr": 1.6, "wirtsmesser": 1.6, "beil": 1.5, "laterne": 1.3, "apfel": 1.4, "spiess": .8, "wanderstab": .8, "hirtenstab": .8, "strohhut": .9}
@@ -660,6 +798,7 @@ TAFEL = {
     "weidenruten": (50, 0, 8), "mehlprobe": (0, 0, 14), "gewichtsstein": (0, 24, 14), "riemen": (0, 24, 16), "kerzen": (18, 0, 12),
     "burgnagel": (48, 30, 6), "beinwell": (20, 0, 6), "lammglocke": (0, 26, 6), "daubenbecher": (0, 0, 28), "wirtsmesser": (45, 62, 0), "hirtenstab": (38, 90, 0, .36, .22),
     "altartuch": (0, 32, 34), "balken": (52, 30, 14), "kraeuterstrauss": (12, 0, 8), "kreisel": (22, 20, 18), "rosenkranz": (0, 12, 10), "schwalbenfeder": (32, 0, 6),
+    "lamm": (0, 52, 14), "floete": (48, 14, 6), "hirschriemen": (0, 24, 18), "kraut": (0, 0, 8), "sud": (0, -20, 26), "wolle": (0, 12, 18), "grenzstein": (0, 24, 12), "heller": (0, 8, 6),
 }
 
 
