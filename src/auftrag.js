@@ -11,6 +11,7 @@ import {angebotOrte,folgeWeiter,offeneAuftraege} from './reihenspiel.js';
 import {stationErfuellt,stufeErfuellt} from './inventar.js';
 import {handle} from './handlung.js';
 import {klangAn} from './klang.js';
+import {staune} from './tageslauf.js';
 function questNotice(stage){
  if(!D.tasks[stage])return;
  const previous=stage===finale||chapter(stage)[0]===stage&&stage>0?chapter(stage-1):null;
@@ -224,7 +225,7 @@ function questObjects(){
 // Die Laute sagt, dass mit der eben erledigten Stufe ein Auftrag angenommen oder erfüllt ist.
 function klangzeichen(erledigt){
  const k=chapter(erledigt);
- if(stage===finale||chapter(stage)!==k)klangAn('Abschluss');else if(k[0]===erledigt&&STUFEN[erledigt].art==='gespraech')klangAn('Auftrag')
+ if(stage===finale||chapter(stage)!==k){klangAn('Abschluss');staune(['lachen','nicken','herz'],12)}else if(k[0]===erledigt&&STUFEN[erledigt].art==='gespraech')klangAn('Auftrag')
 }
 function interactSite(site){
  if(site.done||!errands[stage]?.includes(site))return;

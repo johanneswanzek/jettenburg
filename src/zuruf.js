@@ -5,7 +5,7 @@ import {$,clamp,cos,dist,intersects,sin} from './welt.js';
 import {ausruf} from './ausrufe.js';
 import {stufeVon} from './reihenlauf.js';
 import {villagers} from './leben.js';
-import {leute} from './bewohner.js';
+import {dorfleute} from './bewohner.js';
 import {activeLine,anglePan,bus,context,direct,hint,hole,notice,player,playing,ringCount,samples,setzeSpiel,sitz,smooth,t,tipEnd,zwiegespraechNah} from './spiel.js';
 import {film,laeute} from './regie.js';
 import {gegenueber,reihenlauf,sprecher} from './reihenspiel.js';
@@ -14,7 +14,7 @@ const RUFWEITE={gruss:4,vorbei:4,stoss:2,arbeit:5,glocke:6.5,ereignis:6.5};
 const VORRAT=24,GEDULD=1500; // GEDULD: So viele Millisekunden wartet ein Ruf auf seine Aufnahme, dann bleibt es beim Text.
 let ruf=null,ruheBis=0,naechsterBlick=0,antwortBis=0,antwortAb=0,laeutenAb=0;
 const stimmprobe=new Float32Array(512),vorrat=new Set();
-const ort=o=>o.root.position,alle=()=>[...villagers,...leute()];
+const ort=o=>o.root.position,alle=()=>[...villagers,...dorfleute()];
 const weitWeg=o=>dist(ort(o).x-player.x,ort(o).z-player.z);
 function stopRuf(){
  if(!ruf)return;

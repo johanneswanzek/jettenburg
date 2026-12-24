@@ -129,6 +129,23 @@ test('nach dem Läuten antwortet höchstens einer', async () => {
   assert.equal(antworten[0].text, [].concat(AUSRUFE[antworten[0].person].glocke)[0]);
 });
 
+test('Fährt der Ochsenkarren vorbei, ruft jemand von selbst etwas dazu', async () => {
+  const da = await page.evaluate(() => {
+    window.rufe.length = 0;
+    jettenburg.versetze({ x: -52, z: -3, yaw: 0, pitch: 0 });
+    for (let n = 0; n < 90; n++) { jettenburg.rechne(1); if (jettenburg.ereignis('ochsenkarren')) return true; }
+    return false;
+  });
+  assert.ok(da);
+  await page.waitForFunction(() => {
+    if (window.rufe.some(r => r.art === 'ochsenkarren')) return true;
+    // Neben dem Fuhrmann bleiben, er geht dem Ochsen voraus.
+    const o = jettenburg.regie().leute.find(o => o.name === 'Blasius Knapp');
+    if (Math.hypot(jettenburg.zustand().x - o.x, jettenburg.zustand().z - o.z) > 5) jettenburg.versetze({ x: o.x + 2.5, z: o.z });
+    return false;
+  }, null, ZEIT);
+});
+
 test('ein Gespräch geht vor: Es beendet den Ruf, und währenddessen ruft niemand', async () => {
   await stelleVor('Utz Schäfer', 1.6);
   await page.waitForFunction(() => { if (!jettenburg.zuruf()) jettenburg.rufe('Utz Schäfer', 'stoss'); return jettenburg.zuruf(); }, null, ZEIT);

@@ -18,6 +18,7 @@ import {klangAn} from './klang.js';
 import {baueGans} from './gans.js';
 import {trifftRechteck} from './kollision.js';
 import {planAuftraege} from './planziele.js';
+import {staune} from './tageslauf.js';
 const REIHEN_AB=3;
 let reihenlauf=neuerLauf();
 const sprecher=i=>villagers[i]||gaeste[i-D.people.length];
@@ -110,6 +111,7 @@ function schliesseAb(id,k,antwort=null){
  stelleReihenOrte();if(laeutet)laeute(laeutet);
  if(!laeutet&&(fertig||angenommen))klangAn(fertig?'Abschluss':'Auftrag'); // Die Glocke steht für sich.
  if(fertig){
+  staune(['lachen','nicken','herz'],12);
   if(verfolgt)reihenlauf.verfolgt=laufende(reihenlauf)[0]??null;
   folgeWeiter();
   rollen.push([titel+' · erfüllt',reihenlauf.verfolgt?aufgabeVon(reihenlauf,reihenlauf.verfolgt):stage===finale?'Hör dich weiter im Dorf um':questGoal(stage),'Erhalten · '+lohn,true]);
