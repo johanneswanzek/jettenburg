@@ -45,7 +45,17 @@ test('Licht im Menü: Wahl, Dunst, Spielstand und Vorrang der Adresse', async ()
     let freigeben;
     const gehalten = new Promise(f => { freigeben = f; });
     await spiel.page.route('**/himmel_abend.webp', async route => { await gehalten; await route.continue(); });
+    // Der Lader von three.js legt je Ladevorgang ein img-Element an. Gezählt werden die für den Abendhimmel.
+    await spiel.page.evaluate(() => {
+      const echt = document.createElementNS;
+      window.bilder = [];
+      document.createElementNS = function (...a) { const e = echt.apply(this, a); if (a[1] === 'img') window.bilder.push(e); return e; };
+    });
+    // Hin und zurück, solange das Bild noch lädt: Es wird trotzdem nur einmal geholt und verarbeitet.
     await spiel.stelle('licht', 'abend');
+    await spiel.stelle('licht', 'nachmittag');
+    await spiel.stelle('licht', 'abend');
+    assert.equal(await spiel.page.evaluate(() => window.bilder.filter(b => b.src.includes('himmel_abend')).length), 1, 'das Himmelsbild lädt nur einmal');
     const gemalt = await spiel.page.evaluate(() => jettenburg.gezeichnet());
     freigeben();
     await spiel.page.waitForFunction(vorher => jettenburg.gezeichnet() > vorher && jettenburg.luft().bild.startsWith('himmel_abend'), gemalt);

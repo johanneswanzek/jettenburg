@@ -176,6 +176,7 @@ function augenstoff(uniforms){
  };
  return m
 }
+const fernhaar=new T.SphereGeometry(1,10,7);
 // Setzt Gesicht, Augen und Haare auf den Kopfknoten. Das Gesicht trägt die Mimik in der Reihenfolge von MIM.
 function besetzeKopf(head,i,eyes){
  const name=KOPFFOLGE[i],form=koepfe.form(name),stil=FRISUREN[name];
@@ -215,6 +216,16 @@ function besetzeKopf(head,i,eyes){
  if(i===5){
   piece(head,stirnband(form,.056,.071,.012),stitched(i),0,0,0)
  }
+ // Weit weg ersetzen zwei leichte Netze Gesicht, Augen, Haar und Brauen, wie bei den Passanten. Schon vorher wirft der Kopf keinen eigenen Schatten mehr.
+ const nah=[face,eyeballs,hair,fein],weit=[
+  piece(head,koepfe.fern(face.geometry),trocken(new T.MeshStandardMaterial({map:tex('kopf_'+name+'_farbe'),roughness:.7})),0,0,0),
+  piece(head,fernhaar,trocken(new T.MeshStandardMaterial({color:C().setRGB(...stil.farbe),roughness:.9})),0,.030,-.022,.097,.108,.100)];
+ for(const m of weit){m.visible=m.castShadow=false;m.userData.animated=true}
+ face.userData.stufe=(fern,schatten)=>{
+  for(const m of nah)m.visible=!fern;for(const m of weit)m.visible=fern;
+  head.traverse(m=>{if(m.isMesh&&!weit.includes(m)&&!nah.includes(m))m.castShadow=schatten});
+  face.castShadow=schatten;hair.castShadow=schatten&&!small
+ };
  return face
 }
 export {IRIS,MIM,augenstoff,besetzeKopf,hautstoff,koepfe};

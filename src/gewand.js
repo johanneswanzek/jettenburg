@@ -45,7 +45,7 @@ function trachtFuer(o,id,man,extra){
 }
 const KOPF=17,HAUPT=24,OBERARM=[13,21],KRAGEN=.165;
 // Ein Teil besteht aus Punkten, Normalen, Knochen, Gewichten, Verdeckung und Dreiecken.
-const NETZARTEN=[Int16Array,Int8Array,Uint8Array,Uint8Array,Uint8Array,Uint16Array],FEIN=0,FERN=1;
+const NETZARTEN=[Int16Array,Int8Array,Uint8Array,Uint8Array,Uint8Array,Uint16Array],FEIN=0,FERN=1,WEIT=2;
 const teilnetze=new Map(),trachtnetze=new Map();
 function teilnetz(art,teil,stufe){
  const wort=art+teil+stufe;
@@ -128,10 +128,37 @@ function anBahnen(gelenk,last,pos,von,bis,taille){
   gelenk[i*4]=an[0][0];last[i*4]=rest
  }
 }
+// Grobe Fassung für die Ferne: Ecken, die im selben Würfel liegen, in dieselbe Richtung zeigen und zum selben Teil gehören, fallen auf ihre Mitte zusammen.
+const RASTER=.045;
+function vergroebert(nah,raster=RASTER){
+ const {position:p,normal:n,stoff}=nah.attributes,gruppen=new Map(),zu=new Uint16Array(p.count);
+ for(let i=0;i<p.count;i++){
+  const wort=[stoff?.getX(i),...[p.getX(i),p.getY(i),p.getZ(i)].map(q=>Math.round(q/raster)),n.getX(i)>0,n.getZ(i)>0].join();
+  if(!gruppen.has(wort))gruppen.set(wort,[]);gruppen.get(wort).push(i)
+ }
+ const alle=[...gruppen.values()],g=new T.BufferGeometry(),idx=[];
+ alle.forEach((liste,k)=>{for(const i of liste)zu[i]=k});
+ for(const [name,a] of Object.entries(nah.attributes)){
+  const Art=a.array.constructor,aus=new Art(alle.length*a.itemSize);
+  // Gelenke und die Nummer des Teils lassen sich nicht mitteln, dafür steht die erste Ecke.
+  const fest=k=>name.startsWith('skin')||name==='stoff'&&!k;
+  alle.forEach((liste,i)=>{for(let k=0;k<a.itemSize;k++)aus[i*a.itemSize+k]=fest(k)?a.array[liste[0]*a.itemSize+k]:liste.reduce((s,q)=>s+a.array[q*a.itemSize+k],0)/liste.length});
+  g.setAttribute(name,new T.BufferAttribute(aus,a.itemSize,a.normalized))
+ }
+ const alt=nah.index?.array??Array.from({length:p.count},(_,i)=>i),schon=new Set();
+ for(let q=0;q<alt.length;q+=3){
+  const [a,b,c]=[zu[alt[q]],zu[alt[q+1]],zu[alt[q+2]]],erste=Math.min(a,b,c);
+  // Deckungsgleiche nur einmal, gleich an welcher Ecke sie beginnen.
+  const wort=(erste===a?[a,b,c]:erste===b?[b,c,a]:[c,a,b]).join();
+  if(a!==b&&b!==c&&c!==a&&!schon.has(wort)){schon.add(wort);idx.push(a,b,c)}
+ }
+ g.setIndex(idx);return g
+}
 // Ein Netz für alle genannten Teile. Gleiche Trachten teilen es sich, die Farben stehen im Material.
 function trachtnetz(art,teile,stufe,faust=false){
  const wort=art+teile+stufe+faust;
  if(trachtnetze.has(wort))return trachtnetze.get(wort);
+ if(stufe===WEIT){const g=vergroebert(trachtnetz(art,teile,FERN,faust));trachtnetze.set(wort,g);return g}
  const netze=teile.map(t=>teilnetz(art,t,stufe)),zahl=netze.reduce((s,k)=>s+k.ao.length,0),g=new T.BufferGeometry();
  const pos=new Float32Array(zahl*3),nor=new Int8Array(zahl*3),gelenk=new Uint8Array(zahl*4),last=new Uint8Array(zahl*4),stoff=new Uint8Array(zahl*2),idx=[];
  let von=0;
@@ -245,4 +272,4 @@ function trachtstoff(art,teile,farben,haut){
  };
  return m
 }
-export {FACH,FERN,FEIN,HAENGT,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff};
+export {FACH,FERN,FEIN,WEIT,HAENGT,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff,vergroebert};
