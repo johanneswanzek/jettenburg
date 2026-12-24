@@ -26,7 +26,7 @@ test('ohne komprimierte Formate lädt das Spiel die vollen Karten als WebP', asy
     await spiel.page.waitForFunction(() => !jettenburg.nachladen().offen, null, { timeout: 120000 });
     const s = await spiel.page.evaluate(() => jettenburg.kartenspeicher());
     assert.ok(s.format === null && s.komprimiert === 0, JSON.stringify(s));
-    assert.ok(!spiel.protokoll.antworten.some(a => a.pfad.endsWith('.ktx2')) && spiel.protokoll.antworten.some(a => a.pfad.endsWith('textures/ph_biber.webp')));
+    assert.ok(!spiel.protokoll.antworten.some(a => a.pfad.endsWith('.ktx2')) && spiel.protokoll.antworten.some(a => a.pfad.endsWith('textures/ziegel.webp')));
     assert.deepEqual(spiel.protokoll.fehler, []);
   } finally { await spiel.schliessen(); }
 });
@@ -40,6 +40,6 @@ test('versagt der Umwandler, kommen die vollen Karten als WebP', async () => {
     await spiel.page.waitForFunction(() => !jettenburg.nachladen().offen, null, { timeout: 120000 });
     const s = await spiel.page.evaluate(() => ({ ...jettenburg.kartenspeicher(), ...jettenburg.nachladen() }));
     assert.ok(s.format && s.komprimiert === 0 && s.versuche === 0 && s.bytes > 300 * 1024 * 1024, JSON.stringify(s));
-    assert.ok(spiel.protokoll.antworten.some(a => a.pfad.endsWith('textures/ph_biber.webp')));
+    assert.ok(spiel.protokoll.antworten.some(a => a.pfad.endsWith('textures/ziegel.webp')));
   } finally { await spiel.schliessen(); }
 });

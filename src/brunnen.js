@@ -66,7 +66,7 @@ function marktspiegel(){
 }
 // Hanfseil aus drei Litzen: vier Windungen auf der Welle, dann frei hinab zum Bügel des Eimers.
 function windenseil(hoehe,halb){
- const [x,z]=EIMER,ton=0x9c8358,dick=.017,lagen=small?3:5,ende=1.17;
+ const [x,z]=EIMER,ton=0x9c8358,dick=.017,lagen=small?3:5,ende=1.24;
  const ring=new T.TorusGeometry(halb+dick*.8,dick,small?4:6,small?14:28);
  for(let i=0;i<lagen;i++)draw(ring,plain,C(ton).multiplyScalar(.84+.08*(i%3)),x-(lagen-1-i)*dick*1.9,hoehe,0,1,1,1,0,pi/2+.03*(i%2?1:-1),0);
  const lang=hoehe-ende;
