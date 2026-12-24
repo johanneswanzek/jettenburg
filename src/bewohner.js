@@ -143,7 +143,7 @@ const {belebteFigur,gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfS
  // Haltungen aus bewegung.js: Was jemand beim Warten, im Gespräch oder beim Spiel tut. Der Zähler ersetzt den Zufall.
  function regeHaltung(o,t,dt){
   const redet=o.redet||o.partner&&sin(o.talk*1.35+(o.speaks||0))>0;
-  const anlass=o.wave||o.kick||o.walk>.3?null:o.child?t<o.freude?'spielen':null:redet?'reden':o.partner?'hoeren':o.gast?gegenueber()===o.i?'hoeren':o.distance<3.6?null:'warten':o.wait>0?'warten':null;
+  const anlass=o.wave||o.kick||o.walk>.3?null:o.child?t<o.freude?'spielen':null:redet?'reden':o.partner?'hoeren':o.gast?gegenueber()===o.i?'hoeren':o.distance<3.6?null:'warten':o.wait>0&&!o.wich?'warten':null;
   if(o.tut){
    const lief=t-o.tut.seit,passt=o.tut.anlass===anlass||o.tut.anlass==='gruss'&&o.partner;
    o.tut.anteil+=(Number(!!passt)-o.tut.anteil)*(1-Math.exp(-dt*6));
@@ -629,7 +629,7 @@ const {belebteFigur,gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfS
   }
   else if(o.child&&d<.12)turnTo(o,o.blick||o.game.kids.find(q=>q!==o),dt);
   else if(d<.08){
-   o.goal=o.goal===o.path.start?o.path.end:o.path.start;o.wait=.8+rand()*4;
+   o.goal=o.goal===o.path.start?o.path.end:o.path.start;o.wait=.8+rand()*4;o.wich=false;
    o.observe=folk.find(q=>(q.child||q.bird)&&closeTo(o,q)<5);
    if(o.observe)o.wait+=2;
    o.rest=rand()>.51?1:-1
@@ -660,7 +660,7 @@ const {belebteFigur,gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfS
     if(dist(x-player.x,z-player.z)<D||intersects(x,z,o.r+.035))continue;
     if(folk.some(q=>q!==o&&dist(x-q.x,z-q.z)<o.r+q.r+.04))continue;
     if(villagers.some(q=>dist(x-q.root.position.x,z-q.root.position.z)<o.r+.32))continue;
-    o.x=x;o.z=z;stride+=r;o.wait=.84;o.talk=0;break
+    o.x=x;o.z=z;stride+=r;o.wait=.84;o.wich=true;o.talk=0;break
    }
   }
   const oldStep=o.step;
@@ -688,7 +688,7 @@ const {belebteFigur,gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfS
    if(d>(o.bird?34:qualityLevel?44:73))continue;
    standflecken.setze(o.x,o.z,(o.bird?.5:.92)*o.root.scale.x*(1-.6*(o.flattern||0)),o.root.rotation.y);
    let w=o.walk,s=o.step,p=t+o.speed*43;
-   const wave=o.wave?clamp(Math.min(o.wave,2.35-o.wave)*3,0,1):0,kick=o.kick?sin(pi*o.kick/.48):0;
+   const gruesst=o.wave?clamp(Math.min(o.wave,2.35-o.wave)*3,0,1):0,wave=o.last?.art==='korb'?0:gruesst,kick=o.kick?sin(pi*o.kick/.48):0;
    if(!o.bird){o.winkt=wave;regeHaltung(o,t,dt)}
    const rest=o.rest&&o.wait>0&&!o.wave&&!o.partner&&!o.tut&&!o.last?Math.min(1,o.wait)*(.5+.5*cos(p*1.6)):0;
    o.body.position.y=(o.bird?.219:o.child?.78:.88)+.004*sin(p*2)+w*(o.child?.042:.025)*cos(s*2);
@@ -706,7 +706,7 @@ const {belebteFigur,gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfS
    o.head.rotation.y=(.147-.087*g)*sin(p*1.12)+.043*sin(p*2.25)+attention*clamp(Math.atan2(sin(da),cos(da)),-.84,.84);
    o.head.rotation.x=o.bird?(1-w)*(1-o.flattern)*1.99*Math.pow(Math.max(0,sin(p*4)),3)+w*.17*sin(2*s):.05*sin(p*1.7)+g*(.064+.079*sin(p*5.3));
    if(o.child)o.head.rotation.x+=(o.game.chase?0:.32)*(1-wave)-wave*.3;
-   else if(!o.bird)o.head.rotation.x+=.12*rest+.14*wave*sin(6*o.wave);
+   else if(!o.bird)o.head.rotation.x+=.12*rest+.14*gruesst*sin(6*o.wave);
    for(let l of o.limbs){
     let swing=l.j*sin(s)*w;
     l.leg.rotation.x=-swing*(o.bird?.47:o.child?.55:.345)-(l.j===1?.83*kick:0);

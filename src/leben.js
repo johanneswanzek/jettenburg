@@ -109,7 +109,7 @@ function gebaerde(o,t,dt,{ruht,part,stark,frei}){
  const tut=o.tut;
  if(part&&o.satz!==part){
   o.satz=part;
-  const {text}=part,art=part.end-part.start<.9?null:part.question?'achseln':/dank|herz|lieb|gott|freu/i.test(text)?'herz':part.open?'offen':/dort|drüben|drunten|unten am|oben|hinten|beim? |zum |zur /i.test(text)?'zeigen':part.strong||part.side?'betonen':'offen';
+  const {text}=part,art=part.end-part.start<.9?null:part.question?'achseln':/(?<!\p{L})(dank|herz|gott|freu|lieben?(?!\p{L}))/iu.test(text)?'herz':part.open?'offen':/(?<!\p{L})(dort|drüben|drunten|unten am|oben|hinten|beim?|zum|zur)(?!\p{L})/iu.test(text)?'zeigen':part.strong||part.side?'betonen':'offen';
   o.naechste=art&&{art,anlass:'reden',links:!frei||!part.side,einer:!frei}
  }
  if(!part)o.satz=o.naechste=null;
@@ -200,7 +200,7 @@ function duty(o,t,dt){
   }
  }
  o.work=(o.work||0)+ease*(Number(work)*(1-rest)-(o.work||0));
- gebaerde(o,t,dt,{ruht:!walking&&!engage?rest:0,part:talking&&!(i===0&&activeLine===0)?gesprochen:null,stark:stroke,frei:!(o.grip>.05)});
+ gebaerde(o,t,dt,{ruht:!walking&&!engage&&!engaged?rest:0,part:talking&&!(i===0&&activeLine===0)?gesprochen:null,stark:stroke,frei:!(o.grip>.05)});
  o.gesture=(o.gesture||0)+ease*(Number(talking)- (o.gesture||0));
  const w=o.work,g=o.gesture,hip=.868-.043*step*step;
  const sway=sin(stride*tau)*pace,settle=Math.tanh(1.76*sin(.56*t+i*1.7+.44*sin(.79*t)))*(1-pace);

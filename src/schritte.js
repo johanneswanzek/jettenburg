@@ -69,7 +69,7 @@ function anziehen(o,id,man,extra){
  anchor.add(head);head.position.set(0,0,0);
  if(extra&&o.child)head.scale.set(1.19,1.14,1.2);
  o.root.add(puppet);
- o.puppe={art,faust,teile:rest0,rockteile,fein:false,haupt,mesh,rock,nah,fern,joints,by,rest,puppet,data,extra,man,id,age:0,schritt:{},fussziel:[V(),V()]};
+ o.puppe={art,faust,teile:rest0,rockteile,fein:false,haupt,mesh,rock,nah,fern,joints,by,rest,puppet,data,extra,man,id,age:0,schritt:[[0,0,0,0],[0,0,0,0]],fussziel:[V(),V()]};
  puppen.push(o.puppe);if(fein.has(art))zieheFeinAn(o.puppe)
 }
 // Holzkreuz am Lederband auf der Brust eines Geistlichen und die beiden Enden des Stricks an der Hüfte.
@@ -149,7 +149,7 @@ function belebt(o,t,dt,d,walk,phase,run=false){
   for(let k=0;k<b.length;k++){
    let amount=amt;
    if(k===17||k===16)amount*=.53;
-   if(extra&&o.wave&&k>=20)amount*=.1;
+   if(extra&&o.winkt&&k>=20)amount*=.1;
    poseA.fromArray(a.r[i][k]);poseB.fromArray(a.r[i+1][k]);poseA.slerp(poseB,f);
    b[k].quaternion.slerp(poseA,amount)
   }
@@ -159,7 +159,7 @@ function belebt(o,t,dt,d,walk,phase,run=false){
   h.position.y-=amt*(tief[i]+(tief[i+1]-tief[i])*f)
  }
  h.position.y+=STAND_TIEF*(1-amt);
- haltungHoch=0;o.puppe.schritt.fuesse=null;
+ haltungHoch=0;for(const f of o.puppe.schritt)f.fill(0);
  if(o.last)setzeHaltung(o,o.last,t,walk);
  if(o.tut&&d<(small?14:26))setzeHaltung(o,o.tut,t,walk);
  // Im Stand bleiben die Füße, wo sie sind, was immer die Hüfte tut. Ein Schritt bei der Übergabe geht vor.
@@ -209,12 +209,12 @@ function stelleFuesse({by,puppet,data,joints,id,schritt,fussziel},staerke,hoch){
  // Ganz durchgestreckt reichten die Beine nicht bis zum Boden, sobald die Hüfte zur Seite rückt.
  joints[0].position.y-=.021*staerke;
  for(const [seite,i] of [['Left',3],['Right',7]]){
-  const k=i===3?0:1,[x,z,dreh]=stand[k],[px,pz,pd]=schritt.fuesse?.[schritt.links?1-k:k]||[0,0,0],w=schritt.fuesse?schritt.w:0,aussen=k?-1:1;
+  const k=i===3?0:1,[x,z,dreh]=stand[k],[px,pz,pd,hub]=schritt[k],aussen=k?-1:1;
   // Für eine Haltung setzt der Fuß um, er rutscht nicht: Auf halbem Weg hebt er sich.
-  zielOrt.fromArray(data.pos[i]);zielOrt.x+=aussen*(x+px*w);zielOrt.z+=z+pz*w;zielOrt.y+=hoch+(px||pz?.16*w*(1-w):0);
+  zielOrt.fromArray(data.pos[i]);zielOrt.x+=aussen*(x+px);zielOrt.z+=z+pz;zielOrt.y+=hoch+hub;
   fussziel[k].copy(zielOrt);
-  const unten=beuge(by[seite+'UpLeg'],by[seite+'Leg'],by[seite+'Foot'],zielOrt,achseA.set(aussen*(.25+dreh+pd*w),0,1),staerke,puppet);
-  by[seite+'Foot'].quaternion.slerp(unten.invert().multiply(teilDreh.setFromEuler(poseE.set(0,aussen*(dreh+pd*w),0))),staerke)
+  const unten=beuge(by[seite+'UpLeg'],by[seite+'Leg'],by[seite+'Foot'],zielOrt,achseA.set(aussen*(.25+dreh+pd),0,1),staerke,puppet);
+  by[seite+'Foot'].quaternion.slerp(unten.invert().multiply(teilDreh.setFromEuler(poseE.set(0,aussen*(dreh+pd),0))),staerke)
  }
 }
 // Legt eine Haltung aus bewegung.js über Stand und Gang: erst Rumpf und Hüfte, dann die Beine mit festen Füßen, zuletzt die Hände an ihre Ziele.
@@ -226,7 +226,8 @@ function setzeHaltung(o,tut,t,walk){
  beugeUm(by.Spine02,rx*.35,ry*.3,rz*.4);beugeUm(by.Spine01,rx*.35,ry*.35,rz*.3);beugeUm(by.Spine,rx*.3,ry*.35,rz*.3);
  // Der Kopf hängt an der Figur und nicht am Skelett. Beim Bücken schaut er nicht so weit nach unten, wie der Rücken es vorgibt.
  o.head.rotation.x+=(kx-Math.max(0,rx-.3)*.35)*w;o.head.rotation.y+=ky*w*j;o.head.rotation.z+=kz*w*j;
- if(h.fuesse)Object.assign(o.puppe.schritt,{fuesse:h.fuesse,w,links:!!tut.links});
+ // Von der Fußstellung der Last geht es weich in die der Geste.
+ if(h.fuesse)o.puppe.schritt.forEach((f,k)=>{const ziel=h.fuesse[tut.links?1-k:k];if(ziel[0]!==f[0]||ziel[1]!==f[1])f[3]+=.16*w*(1-w);ziel.forEach((z,n)=>f[n]+=(z-f[n])*w)});
  // Die Hüfte schiebt sich über das Standbein, der Rücken richtet sich darüber wieder auf.
  if(h.huefte&&walk<1){const lehnt=h.huefte*(1-walk),x=lehnt*w*j;joints[0].position.x+=x*gross;joints[0].quaternion.multiply(teilDreh.setFromEuler(poseE.set(0,.8*x,1.7*x)));beugeUm(by.Spine02,0,0,-1.3*lehnt);beugeUm(by.Spine01,0,0,-1.1*lehnt)}
  const tief=(h.tief||0)*gross*w;
