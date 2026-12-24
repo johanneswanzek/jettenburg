@@ -50,6 +50,22 @@ def senke(phi, r):
     return .017 * mulde(phi) * (.72 + .28 * stufe(1.2, 1.46, r))
 
 
+# Ausgebrochene Stellen am äußeren Rand der Decksteine: Winkel in Grad, halbe Breite und Tiefe in Metern.
+# Feines und grobes Modell brechen dieselben Stellen, damit die Scharten auch im Umriss stehen.
+SCHARTEN = ((9, .055, .034), (31, .045, .030), (60, .075, .046), (84, .040, .028), (111, .080, .042), (139, .050, .034), (163, .070, .048),
+            (204, .060, .036), (229, .085, .050), (263, .045, .030), (288, .070, .044), (312, .040, .032), (331, .060, .046), (351, .045, .030))
+
+
+def scharte(phi):
+    """Tiefe des Ausbruchs am äußeren Rand der Decksteine in Metern."""
+    phi = np.asarray(phi, float)
+    tief = np.zeros_like(phi)
+    for grad, halb, mass in SCHARTEN:
+        weg = np.abs((phi - math.radians(grad) + math.pi) % math.tau - math.pi) * DECK_AUSSEN / halb
+        tief = np.maximum(tief, mass * stufe(1.15, .45, weg))
+    return tief
+
+
 # --- Feines Modell ----------------------------------------------------------------------------
 
 def biege(p):
@@ -81,6 +97,17 @@ def glaette(s, vorher, anteil):
     s.alt *= 1 - anteil
 
 
+def zerfresse(s, a, seite, staerke=1.):
+    """Absandende Schalen und offene Poren auf einer Sichtfläche. Der weiche Stein geht zuerst, die harte Haut bleibt stehen."""
+    m = np.flatnonzero(s.seiten[a, seite])
+    q = s.roh[m]
+    schale = stufe(.02, .16, rauschen(q, 5.5, s.saat + 11, 3)) * (.6 + .4 * rauschen(q, 31, s.saat + 12, 2))
+    poren = stufe(.34, .58, rauschen(q, 78, s.saat + 13, 2)) * stufe(.0, .35, rauschen(q, 4, s.saat + 14, 2))
+    s.p[m, a] -= (2 * seite - 1) * staerke * (.0062 * schale + .0042 * poren)
+    s.tiefe[m] = np.maximum(s.tiefe[m], np.clip(poren + .25 * schale, 0, 1))
+    s.alt[m] = np.maximum(s.alt[m], .8 * np.clip(schale, 0, 1) * (1 - poren))
+
+
 def feine_steine():
     """Alle Steine als (Stein, Teil, Fuge?). Teil: 0 Steinsetzung, 1 Wand, 2 Decksteine."""
     steine = []
@@ -90,8 +117,8 @@ def feine_steine():
         return math.radians(grad) * BOGEN
 
     def fuge():
-        """Halbe Breite einer Stoßfuge: 6 bis 12 mm im Ganzen."""
-        return zufall.uniform(.003, .006)
+        """Halbe Breite einer Stoßfuge: 7 bis 18 mm im Ganzen."""
+        return zufall.uniform(.0035, .009)
 
     for nr in range(len(SOCKELHOEHE)):
         oben = SOCKEL + SOCKELHOEHE[nr]
@@ -102,8 +129,10 @@ def feine_steine():
         for q in (0, 1):
             s.brich_kante(0, q, 2, 1, .012 + .005 * rauschen(s.roh, 7, 330 + nr + q))
             s.brich_kante(0, q, 1, 1, .020 + .007 * rauschen(s.roh, 7, 350 + nr + q))
-        s.bestosse(1, 1, 2, 1, 3, tiefe=(.004, .011))
-        s.verwittere(1.2)
+        s.bestosse(1, 1, 2, 1, 5, tiefe=(.008, .022))
+        zerfresse(s, 1, 1, 1.2)
+        zerfresse(s, 2, 1, .8)
+        s.verwittere(1.8)
         steine.append((s, 0, 0))
 
     # Zwei Lagen zu 16 Steinen, um eine halbe Steinbreite versetzt
@@ -111,7 +140,7 @@ def feine_steine():
         grad = (np.arange(16) + .5 * lage) * 22.5 + zufall.uniform(-1.3, 1.3, 16)
         grad = np.append(grad, grad[0] + 360)
         for nr in range(16):
-            vor = zufall.uniform(-.004, .003)
+            vor = zufall.uniform(-.010, .003)
             s = Stein((bogen(grad[nr]) + fuge(), WAND_INNEN, unten + zufall.uniform(0, .003)),
                       (bogen(grad[nr + 1]) - fuge(), WAND_AUSSEN + vor, oben - zufall.uniform(0, .003)), 400 + 20 * lage + nr)
             # Manche Köpfe sind sauber scharriert, die übrigen gespitzt und nur grob überarbeitet.
@@ -124,11 +153,12 @@ def feine_steine():
                 s.brich_kante(2, q, 1, 1, .010 + .005 * rauschen(s.roh, 8, 580 + 2 * nr + q + 40 * lage, 2))
                 s.brich_kante(0, q, 1, 0, .010)
                 s.brich_kante(2, q, 1, 0, .010)
-                s.bestosse(0, q, 1, 1, 2, tiefe=(.004, .012))
-                s.bestosse(2, q, 1, 1, 2, tiefe=(.004, .012))
+                s.bestosse(0, q, 1, 1, 3, tiefe=(.006, .020))
+                s.bestosse(2, q, 1, 1, 4, tiefe=(.006, .020))
             # Von Hand zugerichtet: leicht bauchig und nicht ganz im Lot
-            s.p[:, 1] += (s.roh[:, 1] > 1.44) * zufall.uniform(-.0025, .0025) * (s.roh[:, 2] - unten - .15) / .15
-            s.verwittere(1.3)
+            s.p[:, 1] += (s.roh[:, 1] > 1.44) * zufall.uniform(-.005, .005) * (s.roh[:, 2] - unten - .15) / .15
+            zerfresse(s, 1, 1, .7 if sauber else 1.15)
+            s.verwittere(1.9)
             steine.append((s, 1, 0))
 
     for nr in range(len(DECKHOEHE)):
@@ -150,12 +180,22 @@ def feine_steine():
             s.brich_kante(0, q, 1, 1, .011 + .004 * rauschen(s.roh, 8, 730 + 2 * nr + q, 2))
             s.brich_kante(0, q, 1, 0, .009)
             s.bestosse(0, q, 2, 1, 1, 1.2, 1.45, (.003, .007))
-        s.bestosse(1, 1, 2, 1, 5, tiefe=(.005, .014))
-        s.bestosse(1, 1, 2, 0, 3, tiefe=(.004, .010))
-        s.verwittere(1.1)
+        s.bestosse(1, 1, 2, 1, 5, tiefe=(.006, .018))
+        s.bestosse(1, 1, 2, 0, 4, tiefe=(.005, .014))
+        # Große Scharten: schräg abgeplatzt, mit rauem Bruch
+        vor_bruch = s.p.copy()
+        s.brich_kante(1, 1, 2, 1, scharte(phi) * (1 + .45 * rauschen(s.roh, 16, 760 + nr, 3)), fase=True)
+        weg = np.linalg.norm(s.p - vor_bruch, axis=1)
+        gebrochen = stufe(.001, .006, weg)
+        s.p[:, 1:] -= (gebrochen * (.0035 * rauschen(s.roh, 40, 780 + nr, 3) + .0025))[:, None]
+        s.bruch = np.maximum(s.bruch, gebrochen)
+        s.kante *= 1 - gebrochen
+        zerfresse(s, 1, 1)
+        zerfresse(s, 2, 1, .35)
+        s.verwittere(1.5)
         steine.append((s, 2, 0))
 
-    # Kalkmörtel, rund 9 mm hinter der Steinflucht
+    # Kalkmörtel hinter der Steinflucht. An der Wand 26 mm, damit auch zurückliegende und abgesandete Steine vor ihm stehen.
     def moertel(tief, hoch, saat, teil, innen=0, aussen=0, ohne=()):
         s = Stein(tief, hoch, saat, .005, ohne)
         for seite, mass in ((0, innen), (1, aussen)):
@@ -165,7 +205,7 @@ def feine_steine():
         s.p += .0020 * np.stack([rauschen(s.roh, 36, saat + a, 2) for a in range(3)], -1)
         steine.append((s, teil, 1))
 
-    moertel((0, WAND_INNEN + .010, SOCKEL - .02), (math.tau * BOGEN, WAND_AUSSEN - .009, LAGER + .006), 800, 1,
+    moertel((0, WAND_INNEN + .010, SOCKEL - .02), (math.tau * BOGEN, WAND_AUSSEN - .026, LAGER + .006), 800, 1,
             ohne=((0, 0), (0, 1), (2, 0), (2, 1)))
     for nr, grad in enumerate(DECKFUGEN[:-1]):
         moertel((bogen(grad) - .014, DECK_INNEN + .010, LAGER), (bogen(grad) + .014, DECK_AUSSEN - .011, DECKE - .009),
@@ -187,7 +227,7 @@ def faerbe(p, normale, s, teil, fuge, pfosten):
     fleck, fein = rauschen(p, 6, 70, 3), rauschen(p, 34, 71, 2)
 
     # Warm graubeiger Sandstein, jeder Block aus einer etwas anderen Bank
-    ton, rot, hell = zufall.uniform(0, 1), zufall.uniform(0, .7), zufall.uniform(.80, 1.06)
+    ton, rot, hell = zufall.uniform(0, 1), zufall.uniform(0, .7), zufall.uniform(.70, 1.10)
     grund = farbton("aa906e") * (1 - ton) + farbton("9f917e") * ton
     f = np.tile((grund + (farbton("aa8a62") - grund) * rot) * hell, (len(p), 1))
     f = mische(f, farbton("bda687"), .42 * stufe(-.1, .6, rauschen(p, 2.6, 60 + s.saat, 3)))
@@ -197,7 +237,7 @@ def faerbe(p, normale, s, teil, fuge, pfosten):
     ader = stufe(.45, 1., np.sin(lager * 105 + 9 * ton)) * stufe(-.1, .5, rauschen(roh, 2.2, 63 + s.saat, 3))
     f = mische(f, farbton("97713f"), .50 * ader)
     f = mische(f, farbton("7b705c"), .50 * stufe(-.25, .5, rauschen(p, 5.5, 66, 3)) * (1 - s.bruch))
-    f = mische(f, farbton("594a35"), .48 * s.tiefe * (1 - s.bruch))
+    f = mische(f, farbton("4a3c2a"), .68 * s.tiefe * (1 - s.bruch))
     f = mische(f, farbton("b09a72"), .40 * s.alt)
     f = mische(f, farbton("c4b38f"), .45 * stufe(.05, .4, s.kante) * (.7 + .5 * rauschen(p, 24, 67, 2)))
     f = mische(f, farbton("c3aa7d"), .55 * s.bruch)
@@ -411,10 +451,12 @@ def grobes_netz():
         nachbar = s.stein - 1 if t else s.stein
         weit = DECK_AUSSEN + min(DECKWEITE[a], DECKWEITE[nachbar])
         oben = DECKE + min(DECKHOEHE[a], DECKHOEHE[nachbar])
+        kante = max(.022, float(scharte(s.phi)))
+        ecke = kante * (.30 + .20 * float(stufe(.022, .034, kante)))
         # Orte und Richtung nach innen, in die die Rinne einschneidet
         linie = (
             (WAND_AUSSEN - .025, LAGER, 0, 0), (weit - .012, LAGER, -.4, .4), (weit, LAGER + .012, -1, 0),
-            (weit, oben - .022, -1, 0), (weit - .0065, oben - .0065, -.7, -.7), (weit - .022, oben, 0, -1),
+            (weit, oben - kante, -1, 0), (weit - ecke, oben - ecke, -.7, -.7), (weit - kante, oben, 0, -1),
             (1.32, oben, 0, -1),
             (DECK_INNEN + .034, oben, 0, -1), (DECK_INNEN + .010, oben - .010, .7, -.7), (DECK_INNEN, oben - .034, 1, 0),
             (DECK_INNEN, LAGER + .010, 1, 0), (DECK_INNEN + .010, LAGER, .4, .4), (WAND_INNEN + .025, LAGER, 0, 0))

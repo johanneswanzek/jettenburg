@@ -24,8 +24,9 @@ import {STAND_SCHLUESSEL} from './spielstand.js';
 import {activeLine,adapt,anfang,bankToene,direct,factor,gangbild,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,use,vel,visit} from './spiel.js';
 import {bauteile,hausTest,inHauswand} from './siedlung.js';
 import {nachladen} from './nachladen.js';
-import {REIHEN_AB,heimlamm,redeWeiter,reihenFestes,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
+import {REIHEN_AB,gans,heimlamm,redeWeiter,reihenFestes,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
 import {angebote,aufgabeVon,laufende,stufeVon} from './reihenlauf.js';
+import {firste} from './dach.js';
 import {MIM} from './mimik.js';
 import {FACH,FERN,teilnetz} from './gewand.js';
 import {FUNDORTE} from './gegenstaende.js';
@@ -136,6 +137,8 @@ window.jettenburg={
   },
   // Ob das Spiel die sparsame Fassung gebaut hat, ob die Zeichenfläche Kanten glättet, und die Größe der Schattenkarte.
   fassung:()=>({sparsam:small,kantenglaettung:renderer.getContext().getContextAttributes().antialias,schattenkarte:sun.shadow.mapSize.x}),
+  // Zahl der Firstziegel auf den Häusern am Markt und der Stellen, die ohne Haus darunter frei blieben.
+  firstziegel:()=>({...firste}),
   // Schaltet den Fotomodus.
   foto:an=>photograph(an),
   // Fundstücke im Dorf: Schlüssel, Gegenstand, Ort, ob sie noch daliegen (sichtbar, `null`: noch nicht geladen), ob sie nah genug sind, um gezeichnet zu werden, und der Abstand des tiefsten Punkts zur Unterlage.
@@ -145,6 +148,8 @@ window.jettenburg={
   gaeste:()=>gaeste.map(({i,name,x,z})=>({i,name,x,z})),
   // Tempo in Metern je Sekunde, Federn der Kamera, Weitung des Bilds beim Laufen und Neigung des Kopfs zur Seite.
   gang:()=>({tempo:vel.length(),federn:[gangbild.hoch.x,gangbild.nicken.x,gangbild.rollen.x],weite:laufWeite,rollen:cam.rotation.z,nicken:cam.rotation.x-player.pitch}),
+  // Lenes Gans am Tuchstand: Zustand aus dem Lauf, Öffnung des Schnabels, sichtbare Häuser und Hüte.
+  gans:()=>gans.lage(),
   // Ob Person `i` das Gegenüber ist. Ab 6 zählen die Auftraggeber der Questreihen.
   gegenueber:i=>near===sprecher(i),
   // Gesprächsstand.

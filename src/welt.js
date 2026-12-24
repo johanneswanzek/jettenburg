@@ -3,14 +3,16 @@
 import {LUFTFARBE,setzeLuft} from './luft.js';
 import {hindernisRaster,trifft} from './kollision.js';
 import {LUFTWERTE,STIMMUNGEN,stimmungAus} from './lichtstimmung.js';
-import {contactMap,greenery,obj,werkstueck} from './details.js';
+import {contactMap,greenery,obj,pflanze,werkstueck} from './details.js';
 import {spanneMarkttuch} from './markttuch.js';
 import {rangeObjects} from './licht.js';
-import {ortskern} from './ort.js';
+import {oak,ortskern} from './ort.js';
 import {hausTest} from './siedlung.js';
 import {wiese,wiesenton} from './wiese.js';
 import {wiesenblume} from './blumen.js';
 import {brotAuslage} from './brotstand.js';
+import {PFLASTER_GLSL,PFLASTER_MASS} from './pflaster.js';
+import {EIMER,marktspiegel,windenseil} from './brunnen.js';
 import {spaeter} from './nachladen.js';
 import {feinAlsAstc,ktxFormat,ladeKtx,setzeKtxEin} from './ktx.js';
 const T=THREE, $=id=>document.getElementById(id), pi=Math.PI, tau=2*pi, V=(x,y,z)=>new T.Vector3(x,y,z), C=x=>new T.Color(x),clamp=T.MathUtils.clamp;
@@ -66,8 +68,8 @@ function tex(n,normal=false){
 }
 // Himmelsbild je Stimmung. Wasser, Glas und Himmelskugel lesen himmelKarte.
 const himmelBilder={[stimmungAus(location.search)]:tex(LUFTWERTE[stimmungAus(location.search)].himmelBild)},himmelKarte={value:Object.values(himmelBilder)[0]};
-// Drehung des Himmelsbilds als Anteil am Vollkreis für Spiegelungen. Das Wasser im Marktbrunnen trägt das Bild als Karte.
-const himmelVersatz={value:0};let marktwasser=null;
+// Drehung des Himmelsbilds als Anteil am Vollkreis für Spiegelungen.
+const himmelVersatz={value:0};
 const sky=new T.Mesh(new T.SphereGeometry(505,48,30),new T.MeshBasicMaterial({map:himmelKarte.value,side:T.BackSide,fog:false,color:stimmung0.himmelToenung}));
 sky.material.onBeforeCompile=s=>{
  s.vertexShader='varying vec3 blick;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n blick=mat3(modelMatrix)*position;');
@@ -109,7 +111,7 @@ function stelleHimmel(name){
   });return
  }
  bild.offset.y=w.himmelNeigung;sky.material.map=himmelKarte.value=bild;
- himmelVersatz.value=w.himmelDrehung/tau;if(marktwasser)marktwasser.map=bild;
+ himmelVersatz.value=w.himmelDrehung/tau;
  sky.rotation.y=w.himmelDrehung;sky.scale.y=w.himmelHoehe
 }
 // Umgebungskarte aus der Himmelskugel für alle PBR-Stoffe. spiel.js ruft sie zweimal: vor dem ersten Bild als Platzhalter ohne
@@ -222,11 +224,14 @@ function ground(){
   }
  });mask.flipY=false;
  let earth=tex('brown_mud_dry'),en=tex('brown_mud_dry_n',true);
- let dirt=tex('ph_trampelpfad'),grass=tex('grass_ground'),dn=tex('ph_trampelpfad_n',true),gn=tex('grass_ground_n',true),cob=tex('cobblestone_floor_05'),cn=tex('cobblestone_floor_05_n',true);
+ let dirt=tex('ph_trampelpfad'),grass=tex('grass_ground'),dn=tex('ph_trampelpfad_n',true),gn=tex('grass_ground_n',true),cob=tex('ph_dorfpflaster'),cn=tex('ph_dorfpflaster_n',true),pflasterKarte=tex('ph_dorfpflaster_arm',true);
+ // Flach über den Platz gesehen verschmieren die Steine sonst schon nach zehn Metern zu Streifen.
+ if(!small)for(const t of [cob,cn,pflasterKarte])t.anisotropy=16;
  const mat=new T.MeshStandardMaterial({map:grass,normalMap:gn,roughness:.95,normalScale:new T.Vector2(1.,1.)});
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{earth:{value:earth},en:{value:en},contact:{value:contact},dirt:{value:dirt},mask:{value:mask},dn:{value:dn},cob:{value:cob},cn:{value:cn}});
-  s.fragmentShader=wiesenton+'uniform sampler2D dirt,mask,dn,cob,cn,contact,earth,en;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+  Object.assign(s.uniforms,{earth:{value:earth},en:{value:en},contact:{value:contact},dirt:{value:dirt},mask:{value:mask},dn:{value:dn},cob:{value:cob},cn:{value:cn},pflasterKarte:{value:pflasterKarte},pflasterSonne:sonneRichtung});
+  s.vertexShader='varying vec3 bodenOrt;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n bodenOrt=position;');
+  s.fragmentShader=wiesenton+'uniform sampler2D dirt,mask,dn,cob,cn,contact,earth,en;\n'+PFLASTER_GLSL+s.fragmentShader.replace('#include <map_fragment>',`
   vec2 p=vMapUv;
   vec3 meadow=texture2D(map,p/4.).rgb;
   float noise=texture2D(map,p/21.).r;
@@ -237,13 +242,40 @@ function ground(){
   rock=mix(rock,vec3(dot(rock,vec3(.3,.55,.15))),.22);
   
   float path=smoothstep(.15,.83,texture2D(mask,vec2(.5,.36666667)+p/600.+(meadow.rg-.13)*.002).r+.55*(rock.r-.28));
-  float plaza=1.-smoothstep(6.,10.,length(p-vec2(-41.,-21.))+meadow.g*3.);
+  float brunnen=length(p-vec2(-41.,-21.)),plaza=1.-smoothstep(7.,12.5,brunnen+meadow.g*3.+noise*3.);
   float nearDoor=vorplatz(p);
   float apron=1.-smoothstep(.8,2.45,nearDoor+meadow.g*.38);
   path=max(path,apron);plaza=max(plaza,apron*.93);
   float edge=min(length(p-vec2(-15.,-4.)),length(p-vec2(-15.,-20.)));
   plaza=max(plaza,1.-smoothstep(4.5,10.,edge+meadow.g*4.));
-  vec3 soil=mix(rock*vec3(.80,.78,.80),texture2D(cob,p/4.).rgb,plaza*.74);
+  // Am Rand sinken die Steine in die Erde: zuerst verschwinden die Fugen, zuletzt die höchsten Köpfe.
+  float fern=length(cameraPosition-bodenOrt);
+  vec3 blick=pflasterBlick(p,smoothstep(.02,.3,plaza)*(1.-smoothstep(11.,19.,fern)));
+  vec2 pq=blick.xy/${PFLASTER_MASS.toFixed(2)};
+  // Ableitungen des unverschobenen Orts: An den Steinkanten springt der verschobene, dort entstünden helle Punkte.
+  vec2 pgx=dFdx(p)/${PFLASTER_MASS.toFixed(2)},pgy=dFdy(p)/${PFLASTER_MASS.toFixed(2)};
+  vec3 parm=textureGrad(pflasterKarte,pq,pgx,pgy).rgb,stein=textureGrad(cob,pq,pgx,pgy).rgb;
+  vec2 lage=rinne(blick.xy),bord=lage.x<1.?randstein(lage):vec2(0.);
+  float lauf=lage.x,rille=(1.-smoothstep(.16,.42,lauf))*plaza,rinnenHoehe=1.;
+  if(lauf<.2)rinnenHoehe=pflasterHoehe(blick.xy,pgx,pgy,true);
+  float wasser=(1.-smoothstep(.12,.15,lauf))*(1.-smoothstep(.15,.20,rinnenHoehe))*plaza,einfassung=bord.x*step(.05,plaza)*smoothstep(0.,.35,lage.y);
+  float pflaster=clamp((parm.b-(1.-plaza)*1.2+.22)*4.5,0.,1.);
+  stein=mix(vec3(dot(stein,vec3(.3,.55,.15))),stein,.82)*mix(.42,1.12,parm.r)*mix(.42,1.,blick.z)*(.72+.75*smoothstep(.1,.8,parm.b));
+  if(einfassung>.01)stein=mix(stein,textureLod(cob,pq,5.).rgb*(.75+.85*pfRausch(p*19.)+.45*pfRausch(p*71.))*(.8+.45*pfHash(floor(vec2(lage.y*2.8,3.))))*mix(.25,1.05,bord.y)*mix(.5,1.,blick.z),einfassung);
+  // Feucht und bemoost um den Brunnenfuß und in der Rinne.
+  float feucht=max(rille,(1.-smoothstep(1.7,2.9,brunnen+meadow.g*1.6))*.75);
+  feucht*=1.-.65*einfassung*smoothstep(.3,.9,bord.y);
+  stein=mix(stein,stein*vec3(.50,.52,.40),feucht);
+  stein=mix(stein,vec3(.055,.066,.022),(1.-smoothstep(.15,.5,parm.b))*feucht*.7);
+  vec3 soil=mix(rock*vec3(.80,.78,.80),stein,pflaster);
+  soil=mix(soil,soil*vec3(.34,.36,.30)+vec3(.006,.008,.005),wasser);
+  #ifndef SPARSAM
+  // Am Rand des Platzes liegt Stroh, das Wagen und Vieh vertragen haben.
+  float saum=smoothstep(.02,.22,plaza)*(1.-smoothstep(.45,.95,plaza))*(1.-apron)*smoothstep(.30,.62,pfRausch(p*.55)+.25*pfRausch(p*2.3));
+  float strohFern=smoothstep(.02,.06,fwidth(p.x)+fwidth(p.y)),halme=0.;
+  if(saum>.01)halme=mix(stroh(p),.34,strohFern)*saum;
+  soil=mix(soil,vec3(.34,.25,.115)*(.7+.6*pfRausch(p*13.)),halme*.9);
+  #endif
   vec2 texel=vec2(1./600.,0.);
   vec2 mp=vec2(.5,.36666667)+p/600.;
   vec2 side=vec2(texture2D(mask,mp+texel).r-texture2D(mask,mp-texel).r,texture2D(mask,mp+texel.yx).r-texture2D(mask,mp-texel.yx).r);
@@ -257,9 +289,19 @@ function ground(){
   vec3 gras=wiesenton(p)*korn;
   diffuseColor.rgb*=mix(gras,soil*(.675+noise*1.72)*.92,path)*texture2D(contact,vec2(.5,.36666667)+p/600.).r;
   `).replace('#include <normal_fragment_maps>',`
-  vec3 mapN=mix(texture2D(normalMap,p/4.).xyz,mix(mix(texture2D(dn,p/1.9+jitter*.06).xyz,texture2D(en,p/4.5).xyz,.25),texture2D(cn,p/4.).xyz,plaza*.74),path)*2.-1.;
-  mapN.xy*=normalScale;normal=normalize(tbn*mapN);
+  vec3 rinnenN=vec3(.5,.5,1.);
+  if(einfassung>.01){
+   vec2 h=vec2(randstein(rinne(blick.xy+vec2(.012,0.))).y,randstein(rinne(blick.xy+vec2(0.,.012))).y)-bord.y;
+   rinnenN=normalize(vec3(-h*2.2+.5*(vec2(pfRausch(p*23.),pfRausch(p*23.+9.))-.5),1.))*.5+.5;
+  }
+  vec3 mapN=mix(texture2D(normalMap,p/4.).xyz,mix(mix(texture2D(dn,p/1.9+jitter*.06).xyz,texture2D(en,p/4.5).xyz,.25),mix(mix(textureGrad(cn,pq,pgx,pgy).xyz,rinnenN,einfassung),vec3(.5,.5,1.),wasser*.9),pflaster),path)*2.-1.;
+  mapN.xy*=normalScale*(1.+.5*pflaster);normal=normalize(tbn*mapN);
+  `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  roughnessFactor=mix(roughnessFactor,mix(mix(.62,.95,parm.g),.42,feucht),pflaster*path);
+  roughnessFactor=mix(roughnessFactor,.12,wasser*path);
   `)
+  // Halme und Erde verschatten einander, nur nasser Stein und Wasser spiegeln den Himmel. Sonst liegt Blau auf der Wiese.
+  .replace('#include <aomap_fragment>','#include <aomap_fragment>\n reflectedLight.indirectSpecular*=mix(.2,1.,max(pflaster*path*.6,wasser*path));')
  };
  // Tiles outside the camera can be discarded before sending terrain to the GPU.
  for(let a=-4;a<4;a++)for(let b=-4;b<4;b++){
@@ -290,27 +332,17 @@ gableGeo.setAttribute('giebelform',new T.Float32BufferAttribute(new Float32Array
 function village(){ortskern()}
 function barrel(x,z,h=.98){here(x,0,z,0,()=>{obj('fass',0,-.018,0,h,.71);block(0,0,.72*h,.72*h)})}
 function bench(){
- box(boards,0xc79462,0,.84,0,2.52,.11,.93);block(0,0,2.52,.92);
- for(let i of [-1,1]){
-  for(let j of [-1,1])box(wood,beamCol,i*1.1,.38,j*.36,.095,.95,.1);
-  box(wood,beamCol,0,.73,i*.38,2.4,.15,.07)
- }
+ block(0,0,2.52,.92);werkstueck('markttisch',0,0,0)
 }
 function stall(x,z,a,type){
  here(x,H(x,z),z,a,()=>{
   bench();
   for(let i of [-1,1]){
-   for(let j of [-1,1])pole(wood,beamCol,i*1.66,1.22,j*1.17,.064,2.82-j*.35);
-   beam([-1.76,2.72-.33*i,1.17*i],[1.76,2.72-.33*i,1.17*i],.09);
-   beam([i*1.66,2.34,1.21],[i*1.66,3.04,-1.23],.1);
+   for(let j of [-1,1])box(oak,0x8c7052,i*1.66,1.22,j*1.17,.115,2.82-j*.35,.115);
+   beam([-1.76,2.72-.33*i,1.17*i],[1.76,2.72-.33*i,1.17*i],.09,oak,0x8c7052);
+   beam([i*1.66,2.34,1.21],[i*1.66,3.04,-1.23],.1,oak,0x8c7052);
   }
-  if(type===0)spanneMarkttuch(frame.clone());
-  else for(let j=-5;j<=5;j++){
-   let c=j%2===0?0xffe6b3:[0xa55138,0x557268,0x58728a][type];
-   box(plain,c,j*.34,2.74,0,.345,.034,2.77,.27);
-   box(plain,c,j*.34,2.24,1.33,.342,.26,.04);
-   pole(plain,c,j*.34,2.1,1.33,.17,.036,pi/2)
-  }
+  spanneMarkttuch(frame.clone(),[[.47,.40,.28],[.40,.35,.25],[.44,.36,.23]][type]);
   if(type===0){
    const farben=[];
    for(let j=-2;j<=2;j++)for(let k=-1;k<=1;k++)farben.push(pick([0xcc7432,0xe29d4b,0xb76931]));
@@ -334,20 +366,20 @@ function market(){
  });
  here(-41,H(-41,-21),-21,0,()=>{
   block(0,0,2.65,2.65);werkstueck('dorfbrunnen',0,0,0);
-  let water=new T.Mesh(new T.CircleGeometry(1.208,64),marktwasser=new T.MeshStandardMaterial({map:sky.material.map,color:0x6a9185,roughness:.24,metalness:.18}));
-  water.position.copy(V(0,.723,0).applyMatrix4(frame));water.rotation.x=-pi/2;water.receiveShadow=true;scene.add(water);
-  for(let i=0;i<3;i++){
-   let wave=new T.Mesh(new T.RingGeometry(.978,1,44),new T.MeshBasicMaterial({transparent:true,opacity:.2,color:0xfff5dc,depthWrite:false}));
-   wave.rotation.x=-pi/2;wave.position.copy(water.position);wave.position.y+=.004;scene.add(wave);
-   animated.push(t=>{let f=(i/3+t*.34)%1;wave.scale.setScalar(.05+1.15*f);wave.material.opacity=.19*(1-f)})
+  marktspiegel();
+  const alt=0x9a7a58;
+  for(let i of [-1,1]){box(oak,alt,i*1.44,1.68,0,.18,3.42,.22);
+   beam([i*1.44,2.23,0],[i*.65,3.09,0],.115,oak,alt)}
+  box(oak,alt,0,3.14,0,3.74,.22,.21);
+  pole(oak,0x9a8468,0,2.02,0,.139,3.47,0,0,pi/2);
+  windenseil(2.02,.139);
+  obj('eimer',EIMER[0],.826,EIMER[1],.435,.8);
+  for(let a of [0,pi])werkstueck('brunnendach',0,0,0,a,0xd2dee2);
+  // Kraut in den Fugen um den Brunnenfuß. Goldener Winkel statt rand(), die gemeinsame Folge bleibt gleich.
+  for(let i=0;i<26;i++){
+   const w=i*2.39996,r=i<14?1.63+.05*(i%3):2+.19*((i*7)%13),px=r*cos(w),pz=r*sin(w);
+   pflanze(['klee','loewenzahn','ampfer'][i%3],px,H(px-41,pz-21)-H(-41,-21),pz,(i<14?1:.7)*(1+.25*(i%4)),w*3)
   }
-  for(let i of [-1,1]){box(wood,beamCol,i*1.44,1.68,0,.18,3.42,.22);
-   beam([i*1.44,2.23,0],[i*.65,3.09,0],.115)}
-  box(wood,beamCol,0,3.14,0,3.74,.22,.21);
-  pole(wood,0xad8064,0,2.02,0,.139,3.47,0,0,pi/2);
-  pole(plain,0x77583e,.46,1.62,0,.018,.87);
-  obj('eimer',.46,.826,0,.435,.8);
-  for(let a of [0,pi])werkstueck('brunnendach',0,0,0,a)
  });
  // Drei Wagen. Ihre Form kommt aus dinge.js, der Platz bleibt hier, damit Bäume und Beete ihn weiter meiden.
  for(let [x,z,a] of [[-37,-5,1.1],[-50,-24,0],[2,11,1.7]]){

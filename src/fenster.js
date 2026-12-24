@@ -134,6 +134,35 @@ function fenster(x,y,w,h,mode,farbe,fluegel){
  box(stoff,ton,x,y-h/2-.04,.088,w+2*r+.07,.08,.27);
  setzeWelt.region(alt)
 }
+// Wetterspuren unter der Fensterbank: Laufstreifen, an den Ecken abgefallener Putz. Eine durchsichtige Fläche knapp vor der Wand.
+// ebene ist die Lage des Putzes. Der Tiefenversatz wächst nicht mit dem Blickwinkel (Factor 0), sonst schlägt die Spur aus der Ferne durch Balken.
+// Handys lassen sie weg. Die Fläche ist so breit wie die Bank und gibt ihre Maße in Metern an den Shader.
+let spurStoff=null;
+function sohlspur(x,y,w,h,ebene){
+ if(small)return;
+ if(!spurStoff){
+  spurStoff=new T.MeshStandardMaterial({transparent:true,depthWrite:false,roughness:.97,polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:-2});
+  spurStoff.customProgramCacheKey=()=>'sohlspur';
+  spurStoff.onBeforeCompile=s=>{
+   s.vertexShader='varying vec2 spurOrt,spurMass;varying float spurArt;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    spurMass=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));spurOrt=vec2(position.x,.5-position.y)*spurMass;
+    spurArt=fract(sin(dot(instanceMatrix[3].xyz,vec3(12.9898,78.233,37.719)))*4375.85);`);
+   s.fragmentShader='varying vec2 spurOrt,spurMass;varying float spurArt;\n'+FASSADE+s.fragmentShader.replace('#include <map_fragment>',`
+    float s=spurOrt.x+spurArt*31.,t=spurOrt.y,aussen=spurMass.x*.5-abs(spurOrt.x);
+    float reichweite=mix(.18,.95,fn(vec2(s*5.,3.)))*spurMass.y,aus=1.-smoothstep(.1,1.,t/reichweite);
+    // An den Enden der Bank läuft am meisten Wasser.
+    float strich=smoothstep(.30,.74,fn(vec2(s*17.+.5*fn(vec2(t*3.,s)),2.))+.30*(1.-smoothstep(.02,.16,aussen)))*aus*smoothstep(0.,.05,aussen);
+    float saum=(1.-smoothstep(.0,.10,t))*smoothstep(0.,.06,aussen);
+    vec2 q=vec2(s,t);
+    float lose=fn(q*4.1+9.)*.6+fn(q*13.)*.28+fn(q*31.)*.12,naehe=(1.-smoothstep(.04,.30,t))*(1.-smoothstep(.02,.26,aussen));
+    float loch=smoothstep(.76,.79,lose+naehe*.46*step(.35,spurArt))*smoothstep(.0,.012,aussen);
+    vec3 lehm=vec3(.33,.225,.135)*(.62+.45*fn(q*7.)+.35*fn(mat2(.8,-.6,.6,.8)*q*29.));
+    diffuseColor=vec4(mix(vec3(.105,.092,.070),lehm,loch),max(loch*.96,max(strich*.66,saum*.58)));`)
+  }
+ }
+ const breit=w+.24,hoch=Math.min(.85,h*.7);
+ draw(plane,spurStoff,0xffffff,x,y-h/2-.075-hoch/2,ebene+.004,breit,hoch,1)
+}
 // Ein Büschel für Fensterkästen und Kübel, rund 50 cm breit und in Metern: gebogene Blätter, obenauf und vorn die Blüten.
 // Karte: oben zwei Blätter mit dem Stiel unten, unten Ringelblume und rote Nelke. Alles in einem Zeichenaufruf je Blütenart.
 let kastenblumen=null;
@@ -173,4 +202,4 @@ function blumenbueschel(){
 }
 // Setzt ein Büschel. art: 0 Ringelblume, 1 rote Nelke, 2 und 3 dieselben für Kübel.
 function bluete(art,x,y,z,gr,a,ton=0xffffff){const [g,m]=blumenbueschel()[art];draw(g,m,ton,x,y,z,gr,gr,gr,0,a,0)}
-export {bluete,fenster};
+export {bluete,fenster,sohlspur};

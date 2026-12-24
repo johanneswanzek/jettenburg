@@ -57,10 +57,20 @@ test('Stufen, Bedingungen und Schalter verweisen nur auf Vorhandenes', () => {
   }
 });
 
-test('Questdichte: 13 Aufträge, davon 9 in den Reihen von acht Auftraggebern', () => {
+test('Questdichte: 16 Aufträge, davon 12 in den Reihen von acht Auftraggebern, drei laufen zugleich', () => {
   const reihen = Object.values(NEBEN), geber = new Set(reihen.map(n => n.stufen.angebot.ziele[0].person));
-  assert.ok(AUFTRAEGE.length + reihen.length >= 13);
+  assert.ok(AUFTRAEGE.length + reihen.length >= 16);
+  assert.ok(reihen.length >= 12);
   assert.ok(geber.size >= 8, [...geber].join());
+  // Nach der Wasserprobe nimmt der Spieler an, was gleichzeitig zu haben ist.
+  let stand = anfang();
+  for (const id of ['reifen', 'sack', 'probe']) stand.lauf.auftraege[id] = { weg: ['angebot', 'fertig'], erledigt: [] };
+  for (const id of ['riemen', 'gansbild', 'gansmaul']) {
+    assert.ok(angebote(stand.lauf).includes(id), id);
+    const [k] = schritte(stand.lauf, [id]);
+    stand = schritt(stand, ...k);
+  }
+  assert.deepEqual(laufende(stand.lauf).sort(), ['gansbild', 'gansmaul', 'riemen']);
 });
 
 // Geht alle Entscheidungen durch: Reihenfolge der Ziele, Antworten und die Aufträge selbst.

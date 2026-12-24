@@ -15,6 +15,7 @@ import {obj} from './details.js';
 import {stufeErfuellt} from './inventar.js';
 import {handle} from './handlung.js';
 import {klangAn} from './klang.js';
+import {baueGans} from './gans.js';
 import {trifftRechteck} from './kollision.js';
 const REIHEN_AB=3;
 let reihenlauf=neuerLauf();
@@ -395,10 +396,11 @@ const reihenPlaetze=Object.entries(NEBEN).flatMap(([id,{stufen}])=>Object.entrie
  if(ziel.ding?.startsWith('weide'))obstacles.push({x:ziel.x,z:ziel.z,r:.16,t:.16,s:0,c:1,a:0});
  site.tue=()=>{
   const war=site.prop?.visible;
+  if(ziel.spielt==='spiel')gans.halte();
   schliesseAb(id,k);if(ziel.fund)hint(ziel.fund,5);
   // Der Stand gilt sofort. Zu sehen ist die Änderung, wenn die Hand ankommt.
   if(site.prop)site.prop.visible=war;
-  handle(ziel.handlung,{ding:ziel.greift||Object.keys(ziel.gibt||ziel.nimmt||{})[0],ort:ziel,klang:ziel.klang,beiKontakt(){if(site.prop)site.prop.visible=ziel.danach!=='weg'}})
+  handle(ziel.handlung,{ding:ziel.greift||Object.keys(ziel.gibt||ziel.nimmt||{})[0],ort:ziel,klang:ziel.klang,beiKontakt(){if(site.prop)site.prop.visible=ziel.danach!=='weg';if(ziel.spielt)gans.spiele(ziel.spielt)}})
  };
  return [site]
 })));
@@ -415,7 +417,10 @@ function pruefeSperren(ort=player,neu=false){
   if(sperre.r>0&&trifftRechteck(sperre,ort.x,ort.z,.3))sperre.r=-9
  }
 }
+// Lenes Gans hängt am Tuchstand aus market() in welt.js.
+const gans=baueGans(new T.Matrix4().makeRotationY(-pi/2).setPosition(-18.75,H(-18.75,-31.6),-31.6));
 function stelleReihenOrte(){
+ gans.setze(reihenlauf);
  for(const site of reihenPlaetze){
   const {id,stufe,k,ziel}=site,{weg=[],erledigt,frueher}=reihenlauf.auftraege[id]||{};
   const vorbei=weg.includes(stufe)&&(weg.at(-1)===stufe?erledigt.includes(k):!ziel.bleibt||!frueher?.[stufe]||frueher[stufe].includes(k));
@@ -503,7 +508,7 @@ function reihenSatz(){return Object.keys(reihenlauf.auftraege).length?structured
 function setzeReihen(roh){
  brichRedeAb();rollen=[];reihenlauf=liesLauf(roh);
  for(const o of [...villagers,...gaeste])o.plausch=0;
- folgeWeiter();stelleReihenOrte()
+ gans.halte(false);folgeWeiter();stelleReihenOrte()
 }
 // Veltins Stand am Friedrichsplatz: Bock und Brett, Waage, Säcke, Kisten und ein Sonnentuch. Feste Zahlen statt rand(), sonst sähe das ganze Dorf anders aus.
 function haendlerstand(){
@@ -549,4 +554,10 @@ function haendlerstand(){
   obj('fass',1.3,-.018,.42,.72,.4);block(1.3,.42,.52,.52);obstacles.at(-1).niedrig=true
  })
 }
-export {REIHEN_AB,angebotOrte,blumen,brichRedeAb,folgeWeiter,gegenueber,gewicht,grenzstein,haendlerstand,heimlamm,lammTier,pruefeSperren,redeVor,redeWeiter,reihenBuch,reihenFestes,reihenOrte,reihenPlaetze,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehle,waehleTaste,wollballen,zeilenFuer};
+// Ist die Reihe zu Ende, lässt sich die Gans am roten Ring jederzeit noch einmal spielen. blick: 1 in der Bildmitte.
+function gansAngebot(){
+ if(stufeVon(reihenlauf,'gansspiel')!=='fertig'||gans.laeuft())return null;
+ const x=-19.24-player.x,z=-31.6-player.z,blick=Math.cos(Math.atan2(x,-z)-player.yaw);
+ return x>0&&dist(x,z)<3.1&&blick>.9?{blick,action:'Die Gans spielen',tue:()=>handle('klopfen',{klang:'Fass',beiKontakt(){gans.spiele('spiel')}})}:null
+}
+export {REIHEN_AB,angebotOrte,blumen,brichRedeAb,folgeWeiter,gans,gansAngebot,gegenueber,gewicht,grenzstein,haendlerstand,heimlamm,lammTier,pruefeSperren,redeVor,redeWeiter,reihenBuch,reihenFestes,reihenOrte,reihenPlaetze,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehle,waehleTaste,wollballen,zeilenFuer};
