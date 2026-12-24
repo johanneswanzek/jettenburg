@@ -1,30 +1,17 @@
 # Modelle erzeugen
 
-Die Werkstatt erzeugt `koepfe.js` mit sechs Figurenköpfen und den zugehörigen Haar-, Brauen- und Augengeometrien sowie `formen.js` mit Dorfobjekten, Pflanzen und Blattpositionen. Die bestehenden Spieltexturen werden separat gepflegt. Herkunft und Lizenzen stehen in [Quellen.txt](../../Quellen.txt).
+Die Werkstatt erzeugt `formen.js` mit Dorfobjekten, Pflanzen und Blattpositionen. Die bestehenden Spieltexturen werden separat gepflegt. Die Köpfe entstehen in [figuren](../figuren/README.md). Herkunft und Lizenzen stehen in [Quellen.txt](../../Quellen.txt).
 
 ## Aufruf
 
-Die Skripte wurden mit Python 3.13, NumPy 2.2.5 und fast-simplification 0.2.0 geprüft. `koepfe.py` benötigt nur NumPy. Für beide Generatoren lassen sich die geprüften Abhängigkeiten gemeinsam installieren.
+Die Skripte wurden mit Python 3.13, NumPy 2.2.5 und fast-simplification 0.2.0 geprüft.
 
 ```sh
 python -m pip install numpy==2.2.5 fast-simplification==0.2.0
-python werkstatt/modelle/koepfe.py SOURCE OUTPUT
 python werkstatt/modelle/formen.py SOURCE OUTPUT
 ```
 
-Die Pfade beziehen sich beim Aufruf auf das aktuelle Arbeitsverzeichnis. `SOURCE` ist der Werkstattordner mit den unten aufgeführten Eingaben. `OUTPUT` ist ein temporärer Ordner außerhalb von `data/`. Die Skripte legen ihn bei Bedarf an und brechen ab, wenn die jeweilige Zieldatei bereits existiert. Mit den Originaleingaben dauerten die Läufe auf dem Prüfgerät rund zwei Sekunden für die Köpfe und drei bis fünf Sekunden für die Formen. Beide lieferten bytegleich die eingecheckten JS-Dateien.
-
-## MakeHuman für `koepfe.js`
-
-Lege [`base.obj`](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj) als `SOURCE/form.obj` ab. Verwende für die Targets [denselben MakeHuman-Stand](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/targets). Lade die Dateien aus den angegebenen Unterordnern und lege sie ohne Zwischenordner in `SOURCE/Rohstoffe/` ab.
-
-| Unterordner in MakeHuman | Dateien (jeweils mit Endung `.target`) |
-| --- | --- |
-| `macrodetails/` | `caucasian-female-old`, `caucasian-female-young`, `caucasian-male-old`, `caucasian-male-young` |
-| `head/` | `head-age-incr`, `head-fat-incr`, `head-oval`, `head-rectangular`, `head-round`, `head-square` |
-| `nose/` | `nose-base-down`, `nose-curve-convex`, `nose-hump-incr`, `nose-point-up` |
-
-Speichere das ZIP aus dem [MakeHuman System Asset Pack](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) als `SOURCE/Rohstoffe/makehuman_system_assets.zip`. Der Generator liest daraus die OBJ-Dateien in `hair/short04`, `hair/bob02`, `hair/short03`, `eyebrows/eyebrow001` und `eyes/low-poly`. Das geprüfte Archiv hat die SHA-256-Prüfsumme `b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107`.
+Die Pfade beziehen sich beim Aufruf auf das aktuelle Arbeitsverzeichnis. `SOURCE` ist der Werkstattordner mit den unten aufgeführten Eingaben. `OUTPUT` ist ein temporärer Ordner außerhalb von `data/`. Die Skripte legen ihn bei Bedarf an und brechen ab, wenn die jeweilige Zieldatei bereits existiert. Mit den Originaleingaben dauerte der Lauf auf dem Prüfgerät drei bis fünf Sekunden und lieferte bytegleich die eingecheckte JS-Datei.
 
 ## Poly Haven für `formen.js`
 

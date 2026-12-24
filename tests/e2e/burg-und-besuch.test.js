@@ -25,6 +25,10 @@ test('erst die Burg, dann der Besuch: glatter Balken, Wachs und ein offenes Wort
   await beginneMit(['riemen'], ['lene-gedeckt']);
   await spiel.fuehreGespraech(VEIT);
   enthaelt(await spiel.fuehreGespraech(ELSBETH), 'Mauern gesehen');
+  const balken = async () => (await reihen()).gegenstaende.filter(o => o.id === 'burg');
+  const vorher = await balken();
+  await spiel.tueAmOrt('burg', 1);
+  assert.deepEqual(await balken(), vorher, 'Anklopfen räumt den morschen Balken nicht weg');
   await spiel.tueAmOrt('burg', 2);
   await spiel.tueAmOrt('burg', 3);
   await spiel.fuehreGespraech(VEIT);

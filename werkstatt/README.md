@@ -14,23 +14,22 @@ git rev-parse HEAD:data/dorf.js
 
 ## Welche Datei entsteht wie?
 
-`QUELLE` steht für den Pfad zur ursprünglichen Werkstatt oder einen Ordner mit den beschriebenen externen Eingaben. Die gemessenen Zeiten stammen von einem Windows-Rechner mit Python 3.13 und Node 24. Der letzte Befehl erzeugt beide Kleidungsdateien in einem Durchgang und benötigt einen neuen Zielordner.
+`QUELLE` steht für den Pfad zur ursprünglichen Werkstatt oder einen Ordner mit den beschriebenen externen Eingaben. Die gemessenen Zeiten stammen von einem Windows-Rechner mit Python 3.13 und Node 24.
 
 | Datei | Befehl | Eingaben | Laufzeit |
 |---|---|---|---|
-| `data/dorf.js` | `python werkstatt/dorf.py dorf ../nachbau` | Textbuch, Sprachdauern und hm08 | ca. 1 s |
+| `data/dorf.js` | `python werkstatt/dorf.py dorf ../nachbau` | Textbuch, Sprachdauern | ca. 1 s |
 | `data/hand.js` | `python werkstatt/dorf.py hand ../nachbau` | hm08, NumPy | ca. 1 s |
 | `data/kataster.js` | `python werkstatt/dorf.py kataster ../nachbau` | OSM-Auszug | ca. 1 s |
 | `data/formen.js` | `python werkstatt/modelle/formen.py QUELLE ../nachbau` | elf [Poly-Haven-Modelle](modelle/README.md) | ca. 4 s |
 | `data/pflanzen.js` | `python werkstatt/modelle/pflanzen.py QUELLE` (schreibt direkt ins Repo, dazu `pfl_*.webp`) | sieben [Poly-Haven-Pflanzen](modelle/README.md) | ca. 10 s |
-| `data/koepfe.js` | `python werkstatt/modelle/koepfe.py QUELLE ../nachbau` | hm08, [MakeHuman-Targets und Systempaket](modelle/README.md) | ca. 2 s |
-| `data/schneider.js` | `python werkstatt/kleidung/bauen.py QUELLE ../kleidung` | drei [Grab3D-Figuren](kleidung/README.md) aus Figuren5 | zusammen ca. 6 s |
-| `data/kleider6.js` | `python werkstatt/kleidung/bauen.py QUELLE ../kleidung` | drei [Grab3D-Figuren](kleidung/README.md) aus Figuren6 | im selben Lauf |
+| `data/koepfe.js` | `python werkstatt/figuren/koepfe.py TARGETS ../koepfe` (dazu `kopf_*.webp`) | hm08, [MakeHuman-Targets](figuren/README.md), bpy 5.3.1 | ca. 4 min |
+| `data/gewand.js` | `python werkstatt/gewand/bauen.py MAKEHUMAN/makehuman/data ../gewand` (dazu `assets/modelle/gewand_*.bin`) | hm08, [MakeHuman-Daten](gewand/README.md), bpy 5.3.1 | ca. 11 min |
 | `data/werkstuecke.js` | `python werkstatt/blender/bauen.py ../werkstuecke` | [Blender-Skripte](blender/README.md), bpy 5.3.1 | ca. 11 min |
 | `data/ausruestung.json` | `python werkstatt/blender/ausruestung.py ../ausruestung` | [Gegenstände der Tasche](blender/README.md), bpy 5.3.1 | ca. 1 min |
 | `assets/audio/K_*.mp3` | `python werkstatt/klang/geraeusche.py --quelle VSCO` | [Klangwerkstatt](klang/README.md), VSCO 2 CE | unter 1 min |
 
-`data/werkstuecke.js` und ihre Karten entstehen auf derselben Maschine wiederholbar. Die Zeit dafür stammt von einem Linux-Rechner mit vier Kernen ohne Grafikkarte. Von den übrigen stimmten die sieben Dateien ohne Blender beim Nachbau aus den Originaleingaben bytegenau mit dem Git-Stand überein. Für die externe Werkstatt gelten die Pfade in den beiden Bauanleitungen. Die großen GLBs, glTF-Pakete und das MakeHuman-Archiv bleiben außerhalb des Repos. Spätere Änderungen an den Downloadquellen können zu Abweichungen führen. Für das Grundmodell lässt sich `quellen/form.obj` auch als `QUELLE/form.obj` verwenden. Für die Hand genügt `python -m pip install numpy==2.2.5`.
+`data/werkstuecke.js`, `data/koepfe.js` und ihre Karten entstehen auf derselben Maschine wiederholbar. Bei `data/gewand.js` ist das nicht geprüft, der Stofffall kann von Lauf zu Lauf leicht abweichen. Die Zeiten dafür stammen von einem Linux-Rechner mit vier Kernen ohne Grafikkarte. Die übrigen Dateien stimmten beim Nachbau aus den Originaleingaben bytegenau mit dem Git-Stand überein. Für die externe Werkstatt gelten die Pfade in den beiden Bauanleitungen. Die großen GLBs, glTF-Pakete und das MakeHuman-Archiv bleiben außerhalb des Repos. Spätere Änderungen an den Downloadquellen können zu Abweichungen führen. Für das Grundmodell lässt sich `quellen/form.obj` auch als `QUELLE/form.obj` verwenden. Für die Hand genügt `python -m pip install numpy==2.2.5`.
 
 Zwei Skripte rechnen Texturen und brauchen nur `numpy` und `Pillow`: `python werkstatt/texturen/dachziegel.py ZIEL` erzeugt die Biberschwänze (`ziegel*.webp`) ohne Eingaben, `python werkstatt/texturen/pflaster.py QUELLE ZIEL` bereitet das Pflaster (`ph_dorfpflaster*.webp`) aus `cobblestone_large_01` auf.
 

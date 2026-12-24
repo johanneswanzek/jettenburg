@@ -25,9 +25,9 @@ awk 'FNR==2 {print FILENAME ": " $0}' src/*.js
 Vor dem Startknopf lädt nur, was das erste Bild braucht: Code, Skripte aus `data/`, der Himmel und von jeder Karte die kleine Fassung aus `assets/klein/` (höchstens 256 Punkte). Danach holt `src/nachladen.js` den Rest, das Nächste zuerst: volle Karten, feine Kleidung, die langen Tonspuren. Das Dorf steht dadurch überall sofort, ein Kartensprung muss auf nichts warten. Scheitert ein Abruf, folgt ein neuer Versuch nach 2, 4, 8 und bis zu 60 Sekunden, solange bleibt die grobe Fassung.
 
 - **Neue Karte.** Nach `assets/textures/` legen, `node tools/kleine-karten.js` aufrufen, mit `tex()` benutzen. Mehr ist nicht zu tun. Der erste Aufruf holt den Umwandler von npm (rund eine Minute), danach dauert eine Karte 2 bis 20 Sekunden.
-- **Färbung der Kleidung.** Welche Stellen eines Gewands `anziehen()` einfärbt, rechnet `tools/kleine-karten.js` vorab in die Deckkraft von `<kleid>_farbe.ktx2`. Aus den komprimierten Farben gerechnet gäbe es rote Flecken. Wer die Formel im Shader ändert, ändert sie auch in `schreibeMaske()`, löscht `assets/ktx/*_farbe.ktx2` der Kleider und ruft das Werkzeug auf. Es erkennt sonst nur geänderte Bilder. Ein neues Gewand kommt dort in `GEFAERBT` und `UNGESPIEGELT`.
-- **Volle Karten sind komprimiert.** `src/ktx.js` lädt sie als KTX2 aus `assets/ktx/` und lässt sie im Grafikspeicher gepackt: BC7 am Rechner, ETC2 am Handy. Das WebP in `assets/textures/` bleibt die Quelle, dazu der Ersatz für Grafikkarten ohne beides und für die Einzeldatei. Eine komprimierte Karte lässt sich nachträglich nicht spiegeln oder verkleinern, und `t.image` enthält keine Bildpunkte. `flipY=false` geht nur bei Karten, die `UNGESPIEGELT` in `tools/kleine-karten.js` nennt. Belegten Speicher zeigt `jettenburg.kartenspeicher()`.
-- **Neues Netz.** Große Netze nicht nach `data/`, sondern als Datei nach `assets/modelle/`. Ein leeres oder grobes Netz sofort aufstellen, dann `spaeter(()=>abstand,async()=>{const roh=await holeDaten(file('name.bin'));return()=>{/* einsetzen */}})`. Vorbild ist `schnitt()` in `src/schritte.js`. Die Folge von `rand()` darf nicht davon abhängen, wann etwas ankommt.
+- **Neues Gesicht.** Haut zerfällt in der starken Kompression in farbige Blöcke. Karten, die `FEIN` in `tools/kleine-karten.js` nennt (`kopf_*_farbe` und `_normal`), bekommen das feinere UASTC. Kleidung hat keine eigenen Karten, ihre Farben und Gewebe rechnet der Shader in `src/gewand.js`.
+- **Volle Karten sind komprimiert.** `src/ktx.js` lädt sie als KTX2 aus `assets/ktx/` und lässt sie im Grafikspeicher gepackt: BC7 am Rechner, ETC2 am Handy. Das WebP in `assets/textures/` bleibt die Quelle, dazu der Ersatz für Grafikkarten ohne beides und für die Einzeldatei. Eine komprimierte Karte lässt sich nachträglich nicht spiegeln oder verkleinern, und `t.image` enthält keine Bildpunkte. `flipY=false` geht bei Karten aus `tex()` nicht. Belegten Speicher zeigt `jettenburg.kartenspeicher()`.
+- **Neues Netz.** Große Netze nicht nach `data/`, sondern als Datei nach `assets/modelle/`. Ein leeres oder grobes Netz sofort aufstellen, dann `spaeter(()=>abstand,async()=>{const roh=await holeDaten(file('name.bin'));return()=>{/* einsetzen */}})`. Vorbild ist `holeFeineNetze()` in `src/gewand.js`, benutzt in `src/schritte.js`. Die Folge von `rand()` darf nicht davon abhängen, wann etwas ankommt.
 - **Tests und Bilder** warten von selbst, bis alles da ist (`jettenburg.nachladen().offen`). `oeffneSpiel({nurStart:true})` wartet nur auf den Startknopf.
 
 ## Daten in `data/`
@@ -36,13 +36,13 @@ Die [Werkstatt](../werkstatt/README.md) beschreibt für jede Datei den Erzeuger.
 
 | Datei | Name | Inhalt |
 |---|---|---|
-| `dorf.js` | `D` | `people` (Bewohner mit Standorten), `lines` (Dialogzeilen als `[Sprecher, Text]`), `durations`, `talks` (Zwiegespräche), `tasks` (Auftragstexte), Kopfgeometrie |
+| `dorf.js` | `D` | `people` (Bewohner mit Standorten), `lines` (Dialogzeilen als `[Sprecher, Text]`), `durations`, `talks` (Zwiegespräche), `tasks` (Auftragstexte) |
 | `kataster.js` | `KAT` | Gebäudeumrisse, Wege, Bäume, Bachläufe aus OpenStreetMap (ODbL) |
 | `formen.js` | `MODELS` | Gegenstände und Laub von Poly Haven |
 | `pflanzen.js` | `PFLANZEN` | Wiesen- und Beetpflanzen von Poly Haven, je Art mehrere Formen, die letzte ist die leichte fürs Handy |
 | `werkstuecke.js` | `WERKSTUECKE` | Werkstücke aus Blender mit eigenen PBR-Karten `werk_<key>_farbe`, `_normal` und `_orm` ([Bauanleitung](../werkstatt/blender/README.md)) |
-| `schneider.js` · `kleider6.js` | `KLEID` | Körper und Kleidung für die Ferne, Skelette, Bewegungsdaten. Die feinen Netze liegen in `assets/modelle/kleid_*.bin` |
-| `koepfe.js` · `hand.js` | `MH` · `HAND` | Kopf- und Handgeometrie nach MakeHuman |
+| `gewand.js` | `GEWAND` | Kleidungsteile je Mann und Frau und Hände für die Ferne, gemeinsames Skelett, Bewegungsdaten. Die feinen Netze liegen in `assets/modelle/gewand_*.bin`, je eines für Rechner und Handy |
+| `koepfe.js` · `hand.js` | `MH` · `HAND` | 13 Köpfe mit gemeinsamem Netz und acht Mimikwegen (`werkstatt/figuren`), Handgeometrie nach MakeHuman. `mimik.js` baut daraus Gesichter und Augen, `haare.js` Frisuren, Brauen und Bärte, `lautform.js` die Lippen zum Text. Ein neues Gesicht: `form.py`, `haut.py`, dann `KOPFFOLGE`, `IRIS` und `FRISUREN` |
 
 ## Regeln des Codes
 
@@ -181,3 +181,13 @@ Jedes Huhn in `bewohner.js` hat ein Feld `hof` (x, z): einen freien Platz neben 
 ## Tests greifen so zu
 
 Browser-Tests und `tools/schnappschuss.js` greifen nur über `window.jettenburg` (`src/schnittstelle.js`) ins Spiel, nie über dessen globale Namen. Die Schnittstelle ist nur für Tests und Werkzeuge da, liest die Namen erst beim Aufruf und liefert, mit Ausnahme von `tonspuren()` und `standWelt()` (Verweise für Aufrufe in der Seite), einfache Daten. Ein statischer Test in `tests/static/struktur.test.js` meldet jeden direkten Zugriff. Mehr dazu in [TESTEN.md](TESTEN.md). Was eine Funktion liefert, steht als Kommentar über ihr. Die Einträge sind nach dem Alphabet sortiert, ein neuer kommt an seinen Platz und nicht ans Ende.
+
+## Spielgefühl: Gehen, Eingabe, Handlungen
+
+- **Gehen:** `gang.js` rechnet Tempo, Anlauf, Schrittlänge, Wippen und Federn ohne DOM. `move()` in `spiel.js` setzt sie zusammen. `vel` ist das wirklich gegangene Tempo: An einer Wand läuft niemand auf der Stelle weiter. `stosseKopf(hoch,nicken)` gibt der Kamera einen kurzen Stoß.
+- **Ruhige Kamera:** `kameraRuhig()` gilt bei „Bewegung verringern“ im System und bei „Kamerabewegung: Ruhig“ in den Einstellungen. Wippen, Neigung, Stöße und die Weitung beim Laufen fallen dann weg. Wer eine neue Kamerabewegung baut, fragt diese Funktion.
+- **Eingabe:** `gehwunsch()` in `eingabe.js` fasst Tasten, Steuerkreis und Gamepad zu `{quer, vor, lauf}` zusammen. Alle Wege zur Aktion führen über `druecke()`: Sie merkt sich einen zu frühen Druck eine Viertelsekunde lang. `use()` führt nur aus.
+- **Handlungen:** `HANDLUNGEN` in `handpose.js` beschreibt jede Bewegung als Schlüsselbilder samt Klang, Vibration und Stoß im Augenblick des Kontakts. `handle(art,{ding,ort,klang,ziel,beiKontakt})` startet sie. Der Spielstand ändert sich immer vorher und sofort, `beiKontakt` ändert nur, was zu sehen ist. Pause, Gespräch, Kartensprung und jede neue Handlung rufen `brichHandlungAb()`: Das führt `beiKontakt` aus und leert die Hand.
+- **Nach Gesprächen** reiht `uebergib()` in `regie.js` Geben und Nehmen aus `nimmt` und `gibt` der Stufe ein. Die Hand erscheint, wenn die Gesprächskamera zurück ist.
+- **Neue Handlung:** Eintrag in `HANDLUNGEN`, bei Bedarf eine Form in `DINGFORM`, dann `handle('art')` an der Stelle, die sie auslöst. Stationen nennen sie als `handlung` in `auftragsdaten.js`. Mit `jettenburg.spieleHandlung(art,ding,sekunde)` lässt sich jeder Augenblick aufnehmen. Der Test verlangt, dass die Hand nach 100 ms im Bild ist.
+- **Klang:** Jede Handlung klingt beim Kontakt über `klangAn()` aus `klang.js`. Den üblichen Klang nennt `HANDLUNGEN`, ein Ort kann mit `klang` und `fassung` einen eigenen angeben.

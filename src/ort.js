@@ -8,6 +8,7 @@ import {FASSADE} from './fassade.js';
 import {mausPfad} from './ritzbild.js';
 import {kirchhecke} from './hecke.js';
 import {ziegelnetz} from './dach.js';
+import {tueren} from './handlung.js';
 const landmarks=[
  ['St. Ulrich',-10.9,-2.36,-24,-20,-6,-5,9.3],
  ['Rathaus',-7.35,-24.64,-26.5,-25.5,-7,-24.64,5.15],
@@ -206,6 +207,7 @@ function dormer(x,y,z,w,h,mat,col,pointed=false){
  })
 }
 function simpleDoor(x,y,w,h,c){
+ const vorn=V(x,y,.12).applyMatrix4(frame),nach=V(0,0,1).transformDirection(frame);tueren.push({x:vorn.x,y:vorn.y,z:vorn.z,nx:nach.x,nz:nach.z});
  here(x,y,0,0,()=>{
   plank(0x613c29,0,h/2,w+.21,h+.18,.176,.085);
   for(let j=0;j<7;j++)plank(c,w*((j+.5)/7-.5),h/2,w/7-.011,h,.065,.201);
