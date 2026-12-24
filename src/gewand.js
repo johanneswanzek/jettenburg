@@ -2,10 +2,11 @@
 // Kleidung um 1520 aus Einzelteilen: stellt je Person eine Tracht zusammen, dazu Stoffe und Farben. Wichtige Namen: trachtFuer, trachtnetz, trachtstoff.
 // Die Teile kommen aus der Werkstatt (werkstatt/gewand): in Blender als Stoff gefallen, auf einem gemeinsamen Skelett je Mann und Frau.
 // data/gewand.js enthält die groben Netze für die Ferne. Die feinen folgen nach dem Startknopf aus assets/modelle/gewand_*.bin.
-import {T,cos,file,sin,small} from './welt.js';
+import {T,clamp,cos,file,sin,small} from './welt.js';
 import {decode,holeDaten} from './details.js';
 import {hide,wool} from './leben.js';
 import {hautlichtTeil} from './figurstoff.js';
+import {bahnGewichte} from './rockfall.js';
 import {SAUM_GRENZE} from './saum.js';
 // Reihenfolge der Farbfächer im Shader. `art`: 0 Wolle, 1 Leinen, 2 Leder, 3 Haut, 4 Metall.
 const FAECHER={hemd:1,aermel:0,mieder:0,rock:0,schuerze:1,guertel:2,beine:0,schuhe:2,wams:0,knoepfe:4,kittel:0,schaube:0,gugel:0,brusttuch:1,haende:3,kopftuch:1,talar:0};
@@ -31,9 +32,10 @@ function trachtFuer(o,id,man,extra){
  const waehle=(liste,k)=>liste[k%liste.length],a=id>>1;
  // Hosen bleiben gedeckt, bunte Beine trugen die Landsknechte.
  const hose=[GRAU,NUSS,ERLE,SCHAF,0x4a4f55],grob=[NUSS,GRAU,GRUEN,ROST,SCHAF,WAID,KRAPP,ERLE],hell=[LEINEN,WEISS,SCHAF];
- const haende=0xffffff;
+ const haende=0xffffff,rock=waehle(grob,a*5+2);
+ // Heller Rock unter heller Schürze wäre ein einziger Fetzen, deshalb bleibt der Rock immer dunkler.
  if(!man)return {teile:[a%3?'hemd':'aermel',...FRAU.map(t=>t==='schuerze'&&!o.child&&a%4===3?'guertel':t),...o.tuch?['kopftuch']:[],'haende'],
-  farben:{kopftuch:waehle(hell,a+2),hemd:waehle(hell,a),aermel:waehle(grob,a*3+1),mieder:waehle(grob,a*3+1),rock:waehle(grob,a*5+2),schuerze:waehle(hell,a+1),brusttuch:waehle(hell,a),beine:SCHAF,haende}};
+  farben:{kopftuch:waehle(hell,a+2),hemd:waehle(hell,a),aermel:waehle(grob,a*3+1),mieder:waehle(grob,a*3+1),rock:rock===SCHAF?ERLE:rock,schuerze:waehle(hell,a+1),brusttuch:waehle(hell,a),beine:SCHAF,haende}};
  if(o.child)return {teile:['kittel','guertel','beine','schuhe','haende'],farben:{kittel:waehle(grob,a+4),beine:waehle(hose,a),haende}};
  if(id===13||id===29)return {teile:['wams','knoepfe','schaube','beine','schuhe','haende'],farben:{wams:ERLE,schaube:id===13?KRAPP:0x2f3b4c,beine:ERLE,haende}};
  const wams=a%3===1,gugel=a%4!==2;
@@ -77,9 +79,57 @@ function unterSchaube(pos,von,bis,teil,{names,pos:gelenke,taille}){
   }
  }
 }
+// Der offene Ärmel der Schaube endet am Ellenbogen. Was weiter reicht, steht am gebeugten Arm als Spitze nach hinten.
+function kuerzeAermel(pos,von,knochen,{names,pos:gelenke}){
+ const [ex,ey,ez]=gelenke[names.indexOf('LeftForeArm')],[ox,oy,oz]=gelenke[names.indexOf('LeftArm')],l=Math.hypot(ex-ox,ey-oy,ez-oz),a=[(ex-ox)/l,(ey-oy)/l,(ez-oz)/l];
+ for(let i=0;i<knochen.length/4;i++){
+  if(!/Arm|Hand/.test(names[knochen[i*4]]))continue;
+  const q=(von+i)*3,seite=Math.sign(pos[q])||1,x=Math.abs(pos[q]);
+  const ueber=(x-ex)*a[0]+(pos[q+1]-ey)*a[1]+(pos[q+2]-ez)*a[2]-.012;if(ueber<=0)continue;
+  const weg=ueber-ueber/(1+ueber*9);pos[q]-=seite*a[0]*weg;pos[q+1]-=a[1]*weg;pos[q+2]-=a[2]*weg
+ }
+}
+// Statisten haben ein Netz ohne Fingergelenke. Damit die Hände nicht gespreizt stehen, liegen die Finger schon im Netz leicht gekrümmt und beieinander.
+const FINGERGELENKE=[[.086,.24],[.116,.42],[.142,.34]];
+// Mit `faust` schließt sich die linke Hand um einen Henkel.
+function lockereHaende(pos,nor,von,bis,{names,pos:gelenke},faust){
+ const hand=gelenke[names.indexOf('LeftHand')],arm=gelenke[names.indexOf('LeftForeArm')];
+ const lang=new T.Vector3(hand[0]-arm[0],hand[1]-arm[1],hand[2]-arm[2]).normalize(),innen=new T.Vector3(lang.y,-lang.x,0).normalize(),quer=lang.clone().cross(innen),v=new T.Vector3(),n=new T.Vector3();
+ for(let q=von*3;q<bis*3;q+=3){
+  const seite=Math.sign(pos[q])||1,griff=faust&&seite>0?3.1:1;
+  v.set(Math.abs(pos[q])-hand[0],pos[q+1]-hand[1],pos[q+2]-hand[2]);n.set(nor[q]*seite,nor[q+1],nor[q+2]);
+  let s=v.dot(lang),i=v.dot(innen),c=v.dot(quer),ns=n.dot(lang),ni=n.dot(innen);const nc=n.dot(quer);
+  if(c<-.045&&s<.105||s<.07)continue;
+  c=-.012+(c+.012)*(1-.3*T.MathUtils.smoothstep(s,.085,.17));
+  let ds=0,di=0,winkel=0;
+  // Jedes Gelenk dreht, was dahinter liegt. Zum kleinen Finger hin krümmt sich die Hand stärker.
+  let rest=s,ab=0;
+  for(const [ort,beuge] of FINGERGELENKE){
+   if(s<=ort)break;
+   ds+=(ort-ab)*cos(winkel);di+=(ort-ab)*sin(winkel);rest=s-ort;ab=ort;winkel+=griff*beuge*(1+clamp(c/.04,-1,1)*.3)*clamp((s-ort)/.012,0,1)
+  }
+  const mitte=.014*T.MathUtils.smoothstep(s,.06,.12)+.02*T.MathUtils.smoothstep(s,.1,.17),h=i-mitte;
+  s=ds+rest*cos(winkel)-h*sin(winkel);i=mitte*.4+di+rest*sin(winkel)+h*cos(winkel);
+  [ns,ni]=[ns*cos(winkel)-ni*sin(winkel),ns*sin(winkel)+ni*cos(winkel)];
+  v.set(...hand).addScaledVector(lang,s).addScaledVector(innen,i).addScaledVector(quer,c);n.set(0,0,0).addScaledVector(lang,ns).addScaledVector(innen,ni).addScaledVector(quer,nc);
+  pos[q]=v.x*seite;pos[q+1]=v.y;pos[q+2]=v.z;nor[q]=n.x*seite;nor[q+1]=n.y;nor[q+2]=n.z
+ }
+}
+// Was als Glocke um beide Beine hängt, folgt nicht den Beinen, sondern den Bahnen aus rockfall.js: je Bahn ein Gelenk für oben und eines ab dem Knie, sie folgen auf HAUPT.
+const HAENGT=['rock','schuerze','talar'],BEIN=[0,1,2,5,6];
+function anBahnen(gelenk,last,pos,von,bis,taille){
+ for(let i=von;i<bis;i++){
+  if([0,1,2,3].some(k=>last[i*4+k]&&!BEIN.includes(gelenk[i*4+k])))continue;
+  const {a,b,teil,frei,unten}=bahnGewichte(pos[i*3],pos[i*3+1],pos[i*3+2]-.02,taille);
+  // Hüfte und Unterteil kommen nie am selben Punkt vor, deshalb genügen vier Gewichte.
+  const an=[[0,1-frei],[HAUPT+1+a*2,frei*(1-unten)*(1-teil)],[HAUPT+1+b*2,frei*(1-unten)*teil],[HAUPT+2+a*2,unten*(1-teil)],[HAUPT+2+b*2,unten*teil]].sort((p,q)=>q[1]-p[1]);
+  let rest=255;for(let k=3;k>0;k--){gelenk[i*4+k]=an[k][0];rest-=last[i*4+k]=Math.round(an[k][1]*255)}
+  gelenk[i*4]=an[0][0];last[i*4]=rest
+ }
+}
 // Ein Netz für alle genannten Teile. Gleiche Trachten teilen es sich, die Farben stehen im Material.
-function trachtnetz(art,teile,stufe){
- const wort=art+teile+stufe;
+function trachtnetz(art,teile,stufe,faust=false){
+ const wort=art+teile+stufe+faust;
  if(trachtnetze.has(wort))return trachtnetze.get(wort);
  const netze=teile.map(t=>teilnetz(art,t,stufe)),zahl=netze.reduce((s,k)=>s+k.ao.length,0),g=new T.BufferGeometry();
  const pos=new Float32Array(zahl*3),nor=new Int8Array(zahl*3),gelenk=new Uint8Array(zahl*4),last=new Uint8Array(zahl*4),stoff=new Uint8Array(zahl*2),idx=[];
@@ -90,8 +140,12 @@ function trachtnetz(art,teile,stufe){
   // Unter der Schürze liegt der Rock enger an, sonst stechen seine Falten durch das Leinen.
   if(teile[i]==='rock'&&teile.includes('schuerze'))for(let q=von*3;q<(von+n)*3;q+=3)if(pos[q+2]>.05)pos[q+2]-=.02*(1-T.MathUtils.smoothstep(Math.abs(pos[q]),.12,.2));
   if(teile.includes('schaube')&&(teile[i]==='beine'||teile[i]==='wams'))unterSchaube(pos,von,von+n,teile[i],GEWAND[art]);
-  nor.set(k.n,von*3);gelenk.set(teile[i]==='kopftuch'?k.j.map(j=>j===KOPF?HAUPT:j):k.j,von*4);last.set(k.w,von*4);
-  for(let q=0;q<n;q++){stoff[(von+q)*2]=fach;stoff[(von+q)*2+1]=k.ao[q]}
+  if(teile[i]==='schaube')kuerzeAermel(pos,von,k.j,GEWAND[art]);
+  nor.set(k.n,von*3);if(teile[i]==='haende')lockereHaende(pos,nor,von,von+n,GEWAND[art],faust);gelenk.set(teile[i]==='kopftuch'?k.j.map(j=>j===KOPF?HAUPT:j):k.j,von*4);last.set(k.w,von*4);
+  if(HAENGT.includes(teile[i]))anBahnen(gelenk,last,pos,von,von+n,GEWAND[art].taille);
+  // Durch Leinen scheint Licht, und auch in den Falten des Rocks ist es nie ganz schwarz. Sonst sehen tiefe Falten aus wie Risse.
+  const licht=teile[i]==='schuerze'?120:teile[i]==='rock'?70:0;
+  for(let q=0;q<n;q++){stoff[(von+q)*2]=fach;stoff[(von+q)*2+1]=licht+k.ao[q]*(1-licht/255)}
   // Unter Kittel, Schoß und Rock bleibt die Hose weg, sonst sticht sie im Gang durch. Unter der Schaube nur in der Ferne, von nahem sieht man sie durch den Spalt.
   const bis=teile[i]==='beine'?teile.includes('kittel')?.62:teile.includes('schaube')&&stufe===FERN?.36:teile.includes('wams')?.93:teile.includes('mieder')?.24:9:9;
   // Der weite Ärmel der Schaube liegt über dem Wams, dessen Oberarm sieht niemand.
@@ -129,7 +183,16 @@ function trachtstoff(art,teile,farben,haut){
   Object.assign(s.uniforms,{topf:{value:topf},
    // Über dem Halsloch von Kittel, Wams und Talar schaut der Kragen des Hemdes heraus, unter der Gugel ihr eigenes Futter.
    hals:{value:GEWAND[art].auge[1]-KRAGEN},kragen:{value:topf[FACH.indexOf(teile.includes('gugel')?'gugel':'hemd')]},wollkarte:{value:wool},lederkarte:{value:hide}});
-  s.vertexShader='attribute vec2 stoff;varying vec3 ruhe,wuchs;varying float dunkel;flat varying vec4 farbfach;flat varying float obergewand;uniform vec4 topf['+FACH.length+'];\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nruhe=position;wuchs=normal;dunkel=stoff.y/255.;int nr=int(stoff.x+.5);farbfach=topf[nr];obergewand=float('+['wams','kittel','talar'].map(t=>'nr=='+FACH.indexOf(t)).join('||')+');');
+  // Die Verdeckung ist mit hängenden Armen gerechnet. Hebt sich ein Arm, kommt Licht unter die Achsel.
+  const {names,pos}=GEWAND[art],wo=name=>names.indexOf(name),punkt=name=>'vec4('+pos[wo(name)].map(z=>z.toFixed(4))+',1.)';
+  const achsel=`
+  float offen=0.;
+  if(position.y>${GEWAND[art].taille.toFixed(3)}){
+   bool links=position.x>0.;vec4 ellbogen=bindMatrix*(links?${punkt('LeftForeArm')}:${punkt('RightForeArm')});vec3 gelenk=(links?${punkt('LeftArm')}:${punkt('RightArm')}).xyz;
+   float hebung=length(((getBoneMatrix(links?${wo('LeftArm')}.:${wo('RightArm')}.)-getBoneMatrix(${wo('Spine')}.))*ellbogen).xyz);
+   offen=smoothstep(.1,.36,hebung)*(1.-smoothstep(.16,.34,distance(position,gelenk)));
+  }`;
+  s.vertexShader='attribute vec2 stoff;varying vec3 ruhe,wuchs;varying float dunkel;flat varying vec4 farbfach;flat varying float obergewand;uniform vec4 topf['+FACH.length+'];\n'+s.vertexShader.replace('#include <begin_vertex>',achsel+'\n#include <begin_vertex>\nruhe=position;wuchs=normal;dunkel=mix(stoff.y/255.,1.,offen);int nr=int(stoff.x+.5);farbfach=topf[nr];obergewand=float('+['wams','kittel','talar'].map(t=>'nr=='+FACH.indexOf(t)).join('||')+');');
   s.fragmentShader=`varying vec3 ruhe,wuchs;varying float dunkel;flat varying vec4 farbfach;flat varying float obergewand;uniform vec4 kragen;uniform float hals;uniform sampler2D wollkarte,lederkarte;
   float stoffrauheit,stoffhoehe;
   float stoffwurf(vec2 q){return fract(sin(dot(q,vec2(12.98,78.23)))*43758.5);}
@@ -162,7 +225,7 @@ function trachtstoff(art,teile,farben,haut){
   else stoffrauheit=.42;
   stoffhoehe=korn;
   // Falten sind innen dunkler und satter. Unten sammelt sich der Staub der Straße.
-  float tief=mix(art>.5&&art<1.5?.6:.32,1.,smoothstep(.15,.97,dunkel));ton*=mix(vec3(tief*tief,tief*tief,tief*tief),vec3(tief),clamp(ton*2.,0.,1.));
+  float tief=mix(art>.5&&art<1.5?.8:.32,1.,smoothstep(.15,.97,dunkel));ton*=mix(vec3(tief*tief,tief*tief,tief*tief),vec3(tief),clamp(ton*2.,0.,1.));
   float staub=(1.-smoothstep(.02,.30,ruhe.y))*clamp(.25+.9*alt,0.,1.)*step(art,2.5);
   diffuseColor.rgb=mix(ton,vec3(.158,.130,.092),(art>1.5?.22:.5)*staub);
 `)
@@ -176,9 +239,9 @@ function trachtstoff(art,teile,farben,haut){
   reflectedLight.indirectSpecular*=dunkel*dunkel;
   // Auf der Innenseite liegt kaum Sonne, dort wäre der Schatten nur körnig.
   if(!gl_FrontFacing){reflectedLight.directDiffuse*=.22;reflectedLight.indirectDiffuse*=.62;}
-  reflectedLight.indirectDiffuse*=mix(.45,1.,dunkel)*(1.+.8*step(art,1.5)*pow(1.-saturate(dot(normal,geometryViewDir)),3.));`);
+  reflectedLight.indirectDiffuse*=mix(art>.5&&art<1.5?.72:.45,1.,dunkel)*(1.+.8*step(art,1.5)*pow(1.-saturate(dot(normal,geometryViewDir)),3.));`);
   hautlichtTeil(s,'(step(2.5,farbfach.w)*step(farbfach.w,3.5))')
  };
  return m
 }
-export {FACH,FERN,FEIN,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff};
+export {FACH,FERN,FEIN,HAENGT,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff};

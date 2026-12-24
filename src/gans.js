@@ -4,7 +4,7 @@ import {T,V,animated,cam,scene,small,tex} from './welt.js';
 import {klangAn} from './klang.js';
 import {still} from './regie.js';
 const BISSE=[.55,1.2,1.85],GANS_RUHE=.4;
-const weich=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+const gansWeich=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
 const gansDauer=klemmt=>klemmt?4.3:3.4;
 // Was am Stand zu sehen ist. weg: erreichte Stufen je Auftrag, schalter: gesetzte Schalter des Laufs.
 function gansBild({auftraege,schalter}){
@@ -17,16 +17,16 @@ function gansLage(s,klemmt=false){
  const d=gansDauer(klemmt),spaet=klemmt?.9:0;
  if(!(s>=0&&s<d))return {auf:GANS_RUHE,haeuser:[0,0,0],huete:s>=d,fertig:s>=d};
  let auf=GANS_RUHE;
- for(const b of BISSE)if(s>b-.5&&s<=b)auf=Math.max(GANS_RUHE*(1-weich(b-.12,b,s)),weich(b-.45,b-.15,s)*(1-weich(b-.12,b,s)));
- for(const [i,b] of BISSE.entries()){const ende=i<2?BISSE[i+1]-.5:2.5+spaet;if(s>b&&s<=ende)auf=i<2?GANS_RUHE*weich(b,ende,s):0}
- if(s>2.5+spaet)auf=1-(1-GANS_RUHE)*weich(3+spaet,3.35+spaet,s)-(1-weich(2.5+spaet,2.62+spaet,s));
- const haeuser=BISSE.map((b,i)=>weich(b-.4,b-.02,s)*(1-weich(2.55+spaet+.12*i,2.9+spaet+.12*i,s)));
+ for(const b of BISSE)if(s>b-.5&&s<=b)auf=Math.max(GANS_RUHE*(1-gansWeich(b-.12,b,s)),gansWeich(b-.45,b-.15,s)*(1-gansWeich(b-.12,b,s)));
+ for(const [i,b] of BISSE.entries()){const ende=i<2?BISSE[i+1]-.5:2.5+spaet;if(s>b&&s<=ende)auf=i<2?GANS_RUHE*gansWeich(b,ende,s):0}
+ if(s>2.5+spaet)auf=1-(1-GANS_RUHE)*gansWeich(3+spaet,3.35+spaet,s)-(1-gansWeich(2.5+spaet,2.62+spaet,s));
+ const haeuser=BISSE.map((b,i)=>gansWeich(b-.4,b-.02,s)*(1-gansWeich(2.55+spaet+.12*i,2.9+spaet+.12*i,s)));
  return {auf:Math.min(1,Math.max(0,auf)),haeuser,huete:s>=2.5+spaet,fertig:false}
 }
 // Der Schnabel beim Zug an einer Schnur. rot: schnappt zu, der Klotz zieht ihn wieder auf. Sonst: geht weit auf und fällt zurück.
 function gansProbe(s,rot){
  if(!(s>=0&&s<1.4))return GANS_RUHE;
- return rot?GANS_RUHE*(1-weich(0,.18,s)+weich(.5,1.2,s)):GANS_RUHE+(1-GANS_RUHE)*(weich(0,.35,s)-weich(.7,1.3,s))
+ return rot?GANS_RUHE*(1-gansWeich(0,.18,s)+gansWeich(.5,1.2,s)):GANS_RUHE+(1-GANS_RUHE)*(gansWeich(0,.35,s)-gansWeich(.7,1.3,s))
 }
 // --- Nähen: Formen sammeln und je bewegter Gruppe zu einem Netz verbinden. Alles teilt sich einen Leinenstoff, die Farbe steht in den Ecken.
 let leinen=null;
