@@ -42,6 +42,8 @@ node tools/schnappschuss.js --ort 4 --qualitaet hoch --ohne-anzeigen --out ../ho
 python werkstatt/dorfplan.py ../holz
 ```
 
+Mit `bpy` 5.3.1 rendert `python werkstatt/blender/bewuchs.py QUELLE ZIEL` die Äste und Grasbüschel (`bewuchs.webp`) in rund einer Minute. Welche Modelle in `QUELLE` liegen, steht im Kopf des Skripts.
+
 ## Quelldaten pflegen
 
 - [textbuch.json](quellen/textbuch.json) enthält Figuren, Dialoge, Aufgaben, Gespräche, Versätze und Dauern. Die Nummer einer Zeile entspricht dem Index in `lines`, dem Eintrag in `durations` in Sekunden und der Aufnahme `assets/audio/vN.mp3`. Die vier nachbearbeiteten Laufzeiten für v4, v10, v12 und v22 folgen der veröffentlichten Fassung. Weitere Auftragsstufen ergänzt das Spiel zur Laufzeit.

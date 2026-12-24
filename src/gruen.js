@@ -1,10 +1,11 @@
 'use strict';
 // Baumkronen. Wichtige Namen: begruenen.
 import './wiese.js';
-import {C,H,T,batches,cos,draw,intersects,laubstoff,leaf,maskCtx,onRoad,pick,rand,range,region,seed,setzeWelt,sin,small,tau} from './welt.js';
+import {H,batches,cos,intersects,leaf,maskCtx,onRoad,pick,rand,range,region,seed,setzeWelt,sin,small,tau} from './welt.js';
 import {assets,pflanze} from './details.js';
 import {hausTest} from './siedlung.js';
 import {waterAt} from './alltag.js';
+import {strauch} from './strauch.js';
 function begruenen(){
  const saved=seed,oldRegion=region;
  setzeWelt.seed(335171);
@@ -30,15 +31,12 @@ function begruenen(){
  function open(x,z,r){
   return road(x,z)<90&&!intersects(x,z,r)&&!(x<-70&&z>37&&waterAt(x,z)[2]<1.32)
  }
- const bush=laubstoff('0.049');
- const branch=new T.PlaneGeometry(1,1);branch.userData.range=49;
  function thicket(x,z,h){
   if(!open(x,z,.4)||road(x,z)>0||onRoad(x,z,h*.68))return;
-  const tint=pick([0x99b77c,0xe6dd9e,0xb9c887,0xd4eabb]);
-  for(let n=0;n<8;n++){
-   const a=n*2.4,f=range(.62,1.14)*h;
-   draw(branch,bush,C(tint).multiplyScalar(.56+.48*f/h),x+sin(a)*.24*h,H(x,z)+f*.39,z+cos(a)*.24*h,f*.93,f,1,range(.12,.79),a,range(-.55,.55))
-  }
+  const tint=pick([0xdfe8c4,0xfff0c4,0xe9edbd,0xf2ffe2]);
+  // 24 Würfe wie zu Zeiten einzelner Zweige, sonst verschöben sich die Kräuter daneben.
+  const dreh=rand()*tau;for(let n=1;n<24;n++)rand();
+  strauch(x,z,h*.72,h*1.1,{dreh,ton:tint,leicht:true})
  }
  // Jeder Stamm würfelt sein Gebüsch aus dem eigenen Ort, jede Wiesenstelle aus ihrer Nummer. Ein neuer Baum verschiebt so sonst nichts.
  for(const [x,z] of trunks){

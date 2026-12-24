@@ -272,10 +272,10 @@ test('Kirchhecke steht frei vor dem Sockel, das übrige Dorf bleibt gleich', asy
   assert.ok(h.naechstesV <= -3.9, 'Abstand zur Längsseite: ' + h.naechstesV);
   assert.ok(h.ueberstand <= .08, 'der Weg bleibt frei: ' + h.ueberstand);
   assert.ok(h.fuesse.length >= 12 && h.fuesse.every(y => y >= -.08 && y <= -.02), 'Füße im Boden: ' + h.fuesse);
-  // Gemessen auf main vor der Hecke. Weicht der Nachbarstrauch ab, hat sich die gemeinsame Zufallsfolge verschoben und mit ihr das Dorf.
-  const vorher = [[-10.067227, .214742, 8.29], [-10.491018, -.429919, 8.538276], [-10.195553, -.00849, 8.01142]];
-  assert.equal(h.nachbar.length, 3);
-  h.nachbar.forEach((mitte, i) => mitte.forEach((wert, k) => assert.ok(Math.abs(wert - vorher[i][k]) < .001, 'Karte ' + i + ': ' + mitte + ' statt ' + vorher[i])));
+  // Der erste Zufallswurf dreht den Nachbarstrauch. Der Wert folgt aus der Lage seines ersten Zweigs, wie main sie vor der Hecke zeigte.
+  // Weicht er ab, hat sich die gemeinsame Zufallsfolge verschoben und mit ihr das Dorf.
+  assert.equal(h.nachbar.length, 1);
+  assert.ok(Math.abs(h.nachbar[0] - .1225) < .001, 'Drehung des Nachbarstrauchs: ' + h.nachbar[0]);
   // Die Gesamtzahl weicht im CI ab (623 statt 626), Ursache offen. Deshalb nur die Standorte der Hecke.
   assert.equal(h.hindernisse, 0, 'kein Hindernis an den Standorten der Hecke');
   assert.deepEqual(protokoll.fehler, []);
@@ -297,10 +297,16 @@ test('Fehlt ein Modul, erscheint der Hinweis statt eines ewigen Ladebalkens', as
   } finally { await seite.close(); }
 });
 
-test('Sträucher: Zweige wachsen vom Fuß nach außen', async () => {
-  const s = await spiel.page.evaluate(() => jettenburg.strauch());
-  assert.equal(s.zweige, 42, 'Zweige am Strauch hinter der Kirche');
-  assert.ok(s.auswaerts > .7, 'Zweige zeigen nach außen: ' + s.auswaerts);
+test('Sträucher: Äste wachsen vom Fuß nach außen, jeder Strauch steht im Boden', async () => {
+  const { formen, orte } = await spiel.page.evaluate(() => jettenburg.strauch());
+  assert.equal(formen.length, 4, 'zwei Arten, je groß und leicht');
+  for (const f of formen) {
+    assert.ok(f.karten >= 10 && f.dreiecke <= 480, 'Karten und Dreiecke: ' + JSON.stringify(f));
+    assert.ok(f.auswaerts > .8, 'Äste zeigen nach außen: ' + f.auswaerts);
+    assert.ok(f.trieb < .16, 'Triebe entspringen am Fuß: ' + f.trieb);
+  }
+  assert.ok(orte.length > 100, 'Sträucher im Dorf: ' + orte.length);
+  assert.ok(orte.every(([, , hoehe]) => Math.abs(hoehe) < .02), 'Füße im Boden');
 });
 
 test('Testschnittstelle liefert einfache Daten', async () => {
@@ -420,7 +426,9 @@ test('Wiese: ein Feld, volle Dichte, bei niedriger Qualität ausgedünnt', async
     await stelle(wert);
     // Die Zahl folgt mit dem nächsten Bild, sobald cull() die Stufe neu bestimmt.
     await page.waitForFunction(n => jettenburg.wiese().bueschel === n, bueschel);
-    assert.deepEqual(await page.evaluate(() => jettenburg.wiese()), { bueschel, gesamt });
+    const { karten, ...halme } = await page.evaluate(() => jettenburg.wiese());
+    assert.deepEqual(halme, { bueschel, gesamt });
+    assert.ok(Math.abs(karten - (wert === 'low' ? .7 : 1)) < .001, 'Anteil der Karten in der Ferne: ' + karten);
   };
   await erwarte('low', Math.round(gesamt * .45));
   await erwarte('high', gesamt);
