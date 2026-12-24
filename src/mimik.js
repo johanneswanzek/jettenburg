@@ -13,6 +13,12 @@ import {trocken} from './luft.js';
 const MIM=Object.fromEntries(Object.keys(MH.mimik).map((name,k)=>[name,k]));
 // Kopf der sechs Bewohner nach ihrer Nummer, danach die Gäste der Aufträge. Kinder stehen am Ende.
 const KOPFFOLGE=['agnes','jakob','konrad','elsbeth','veit','lene','apollonia','veltin','jodok','utz','caspar','maedchen','bub'];
+// Ruhiges Gesicht je Kopf als Anteile der Mimikwege. Ein entspanntes Auge ist nie ganz offen, sonst starrt es. `schief`: um so viel schwächer ist die rechte Hälfte.
+const AUSDRUCK={
+ agnes:{lid:.17,laecheln:.30,brauen:.10,schief:.25},jakob:{lid:.20,zorn:.22,schief:-.3},konrad:{lid:.23,zorn:.45,presse:.25,schief:.3},elsbeth:{lid:.24,laecheln:.22,schief:-.35},
+ veit:{lid:.15,laecheln:.14,brauen:.16,schief:.45},lene:{lid:.17,laecheln:.16,brauen:.08,schief:-.2},apollonia:{lid:.19,laecheln:.35,schief:.2},veltin:{lid:.22,presse:.2,brauen:.12,schief:-.4},
+ jodok:{lid:.21,laecheln:.3,schief:.2},utz:{lid:.27,zorn:.35,schief:.35},caspar:{lid:.20,zorn:.3,schief:-.25},maedchen:{lid:.10,laecheln:.35,schief:.15},bub:{lid:.12,laecheln:.25,brauen:.15,schief:-.3}
+};
 const koepfe=(()=>{
  const punkt=decode(MH.punkt,Uint16Array),dreieck=decode(MH.dreieck,Uint16Array),uv=new T.BufferAttribute(Float32Array.from(decode(MH.uv,Uint16Array),w=>w/65535),2);
  const index=new T.BufferAttribute(new Uint16Array(dreieck),1),haut=dreieck.slice(0,MH.hautdreiecke*3).map(e=>punkt[e]),anzahl=Math.max(...punkt)+1;
@@ -48,9 +54,23 @@ const koepfe=(()=>{
  function form(name,zweiter=name,teil=0){
   const schluessel=name+zweiter+teil;if(fertig.has(schluessel))return fertig.get(schluessel);
   const a=orte[name],b=orte[zweiter],misch=(p,q)=>p+(q-p)*teil;
-  const ort=a.ort.map((w,i)=>misch(w,b.ort[i])),mass=misch(a.mass,b.mass);
+  const ort=a.ort.map((w,i)=>misch(w,b.ort[i])),ruhig=AUSDRUCK[name],mass=misch(a.mass,b.mass);
+  for(const [weg,stark] of Object.entries(ruhig))if(weg in MIM){
+   const d=wege[MIM[weg]];
+   for(let i=0;i<ort.length;i+=3){
+    const seite=clamp(.5-grund[i]/24,0,1),k=mass*stark*(1-Math.abs(ruhig.schief)*(ruhig.schief>0?seite:1-seite));
+    for(let q=0;q<3;q++)ort[i+q]+=d[i+q]*k
+   }
+  }
+  // Der Halsansatz verschwindet im Kragen. Er läuft dort schmaler zu, sonst sticht er bei geneigtem Kopf durch den Stoff.
+  let tief=9;for(let i=1;i<ort.length;i+=3)tief=Math.min(tief,ort[i]);
+  let mx=0,mz=0,n=0;for(let i=0;i<ort.length;i+=3)if(ort[i+1]<tief+.03){mx+=ort[i];mz+=ort[i+2];n++}
+  for(let i=0;i<ort.length;i+=3){const eng=.24*(1-T.MathUtils.smoothstep(ort[i+1],tief,tief+.085));ort[i]-=(ort[i]-mx/n)*eng;ort[i+2]-=(ort[i+2]-mz/n)*eng}
   const f={name,ort,mass,normale:normalen(ort),grund,haut,lidrand:MH.lidrand,auge:a.auge.map((w,i)=>misch(w,b.auge[i])),
-   mimik:Object.keys(MH.mimik).map((name,k)=>({name,weg:mass===1?wege[k]:wege[k].map(w=>w*mass)}))};
+   mimik:Object.keys(MH.mimik).map((name,k)=>({name,weg:name==='lid'?wege[k].map((w,i)=>{
+    // Der Weg des Lids ist um das kürzer, was es schon geschlossen ist.
+    const seite=clamp(.5-grund[i-i%3]/24,0,1);return w*mass*(1-ruhig.lid*(1-Math.abs(ruhig.schief)*(ruhig.schief>0?seite:1-seite)))
+   }):mass===1?wege[k]:wege[k].map(w=>w*mass)}))};
   fertig.set(schluessel,f);return f
  }
  function netz(f){
@@ -131,7 +151,7 @@ function hautkorn(s,krempe){
  hautlicht(s);s.uniforms.poren={value:poren};s.uniforms.krempe={value:krempe};
  s.vertexShader='varying vec3 kopfort;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n kopfort=position;');
  s.fragmentShader='uniform sampler2D poren;uniform vec3 krempe;varying vec3 kopfort;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',T.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;',`mapN.xy*=normalScale;
-  vec3 pore=texture2D(poren,vNormalMapUv*26.).xyz;mapN.xy+=(pore.xy*2.-1.)*.55;`)).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  vec3 pore=texture2D(poren,vNormalMapUv*26.).xyz;mapN.xy+=(pore.xy*2.-1.)*.85;`)).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
   {float fleck=texture2D(poren,vMapUv*5.).z*.6+texture2D(poren,vMapUv*13.+.3).z*.4;diffuseColor.rgb*=mix(vec3(1.),vec3(.84,.70,.66)+vec3(.24,.44,.50)*fleck,.75)*(.80+.21*texture2D(poren,vMapUv*26.).z);}
   roughnessFactor=clamp(roughnessFactor+.35*(1.-texture2D(poren,vMapUv*26.).z),.3,1.);`).replace('#include <aomap_fragment>',`#include <aomap_fragment>
   // Hut und Kopftuch beschatten Stirn und Schläfen. Die Schattenkarte ist dafür zu grob.

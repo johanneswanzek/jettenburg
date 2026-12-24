@@ -17,15 +17,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import schnitte  # noqa: E402
 from leib import ELTERN, NAMEN, Leib  # noqa: E402
 from form import augen  # noqa: E402
+from hand import Hand  # noqa: E402
 from naehen import aus_leib, normalen, punkte, wende_an  # noqa: E402
 
 # Dreiecke je Teil, nah und fern. Auf dem Handy gilt nah ein Drittel.
-FEIN = {"hemd": (5600, 700), "aermel": (3400, 600), "mieder": (1900, 350), "rock": (7600, 1100), "schuerze": (2600, 320), "guertel": (720, 140),
+FEIN = {"hemd": (6400, 700), "aermel": (5000, 600), "mieder": (2800, 420), "rock": (7600, 1100), "schuerze": (2600, 320), "guertel": (900, 170),
         "beine": (1900, 420), "schuhe": (1500, 260), "wams": (5600, 1000), "knoepfe": (450, 50), "kittel": (6800, 1100), "schaube": (6200, 1000),
-        "haende": (2600, 260), "gugel": (6000, 420), "brusttuch": (5200, 420), "kopftuch": (6400, 460), "talar": (5600, 700)}
+        "haende": (3000, 300), "griff": (3000, 300), "kragen": (1300, 160), "schnur": (1500, 240), "schnalle": (560, 40), "beutel": (1300, 160), "knopf": (70, 20), "gugel": (6000, 420), "brusttuch": (5200, 420), "kopftuch": (6400, 460), "talar": (5600, 700)}
 WEIT = {"rock", "schuerze"}
+HAENDE = {"haende", "griff"}
+# Was am Gürtel hängt, schwingt mit dem Schoß darunter.
+AM_SCHOSS = {"beutel", "knopf"}
 # Teile, die am Handy dicht aufeinanderliegen: zu grob stechen Strümpfe durch Schuhe und Ärmel reißen vom Bündchen.
-DICHT = {"hemd", "aermel", "kittel", "wams"}
+DICHT = {"hemd", "aermel", "kittel", "wams", "haende", "griff"}
 
 
 def handy(teil):
@@ -73,7 +77,7 @@ def verdeckung(baeume, p, n, strahlen=56, weit=.16):
             summe += m
             nah = min((t[3] for t in (b.ray_cast(ort, Vector(d), weit) for b in baeume) if t[3] is not None), default=weit)
             frei += m * min(1, nah / weit)
-        aus[i] = frei / summe
+        aus[i] = frei / summe if summe else 1.
     return aus
 
 
@@ -96,18 +100,27 @@ def text(a, art):
     return base64.b64encode(np.asarray(a).astype(art).tobytes()).decode()
 
 
-def packe(o, g, ao, nummer_von=0):
+def kante(o):
+    """Nähe zum Rand des Stoffs, siehe merke_kante() in schnitte.py."""
+    aus, g = np.zeros(len(o.data.vertices)), o.vertex_groups.get("kante")
+    if g:
+        for v in o.data.vertices:
+            aus[v.index] = next((w.weight for w in v.groups if w.group == g.index), 0)
+    return aus
+
+
+def packe(o, g, ao):
     p, n = punkte(o), normalen(o)
     f = np.array([q.vertices[:] for q in o.data.polygons], dtype=np.uint16)
     beste = np.argsort(-g, axis=1)[:, :4]
     w = np.take_along_axis(g, beste, 1)
     w = np.round(w / w.sum(1, keepdims=True) * 255).astype(int)
     w[:, 0] += 255 - w.sum(1)
-    return [text(np.round(p * 12000), "<i2"), text(np.round(n * 127), "i1"), text(beste, "u1"), text(w, "u1"), text(np.round(np.clip(ao, 0, 1) * 255), "u1"), text(f, "<u2")]
+    return [text(np.round(p * 12000), "<i2"), text(np.round(n * 127), "i1"), text(beste, "u1"), text(w, "u1"), text(np.round(np.clip(ao, 0, 1) * 255), "u1"), text(np.round(kante(o) * 255), "u1"), text(f, "<u2")]
 
 
 def binaer(teile):
-    """Je Teil sechs Längen in Byte, dann alle Listen, jede auf vier Byte aufgefüllt. So liest es holeFeineNetze() in src/gewand.js."""
+    """Je Teil sieben Längen in Byte, dann alle Listen, jede auf vier Byte aufgefüllt. So liest es holeFeineNetze() in src/gewand.js."""
     listen = [base64.b64decode(t) for teil in teile for t in teil]
     return np.array([len(q) for q in listen], "<u4").tobytes() + b"".join(q + bytes(-len(q) % 4) for q in listen)
 
@@ -117,18 +130,33 @@ def main():
     a.add_argument("daten", type=Path, help="Ordner makehuman/data aus dem MakeHuman-Repo")
     a.add_argument("ausgabe", type=Path)
     a.add_argument("--art", default="frau,mann", help="leer: nur aus vorhandenen gewand_*.json die Dateien fürs Spiel schreiben")
+    a.add_argument("--packen", action="store_true", help="fertig genähte Teile aus dem Ausgabeordner nur neu verkleinern und schreiben")
     a = a.parse_args()
     a.ausgabe.mkdir(parents=True, exist_ok=True)
     gang = json.loads((Path(__file__).resolve().parent / "gang.json").read_text())
     for art in filter(None, a.art.split(",")):
+        genaeht = a.ausgabe / f"genaeht_{art}.blend"
         bpy.ops.wm.read_factory_settings(use_empty=True)
         beginn = time.time()
         leib = Leib(a.daten, art)
         s = schnitte.Schneider(leib, art)
-        for teil in schnitte.FRAU if art == "frau" else schnitte.MANN:
-            getattr(s, teil)()
-            print(art, teil, round(time.time() - beginn, 1), flush=True)
-        s.teile["haende"] = aus_leib("haende", leib, ["body"], lambda p, g: g[:, schnitte.HAND].sum(1).mean() > .35)
+        if a.packen:
+            bpy.ops.wm.open_mainfile(filepath=str(genaeht))
+            s.teile = {name: bpy.data.objects["teil " + name] for name in json.loads(bpy.context.scene["teile"])}
+        else:
+            for teil in schnitte.FRAU if art == "frau" else schnitte.MANN:
+                getattr(s, teil)()
+                print(art, teil, round(time.time() - beginn, 1), flush=True)
+            for name, o in s.teile.items():
+                o.name = "teil " + name
+            bpy.context.scene["teile"] = json.dumps(list(s.teile))
+            bpy.ops.wm.save_as_mainfile(filepath=str(genaeht.resolve()))
+        # Hände der Passanten: beide locker, oder die linke um einen Henkel geschlossen.
+        ruhe = leib.p
+        for name, links in (("haende", "locker"), ("griff", "griff")):
+            leib.p = Hand(a.daten, Hand(a.daten, ruhe, 1).beuge(links), -1).beuge("locker")
+            s.teile[name] = aus_leib(name, leib, ["body"], lambda p, g: g[:, schnitte.HAND].sum(1).mean() > .35)
+        leib.p = ruhe
         punktwahl = sorted(leib.grund.gruppen["body"])
         baum = KDTree(len(punktwahl))
         for i, v in enumerate(punktwahl):
@@ -161,10 +189,13 @@ def main():
                     g[~hang] = np.eye(24)[0] if teil == "guertel" else g[~hang]
                     if teil in WEIT:
                         g[~hang] = np.eye(24)[0]
+                hang |= teil in AM_SCHOSS
+                if teil == "schnalle":
+                    g[:] = np.eye(24)[0]
                 g[hang] = rockgewichte(p, s.taille)[hang]
                 g /= g.sum(1, keepdims=True)
                 eigen = BVHTree.FromPolygons([Vector(v) for v in p], [tuple(v.vertices) for v in q.data.polygons])
-                ao = verdeckung([eigen] if teil == "haende" else [eigen, wand], p, normalen(q))
+                ao = verdeckung([eigen] if teil in HAENDE else [eigen, wand], p, normalen(q))
                 stufen.append(packe(q, g, ao))
                 print(" ", teil, k, len(p), len(q.data.polygons), round(float(ao.mean()), 2), flush=True)
             aus["teile"][teil] = stufen

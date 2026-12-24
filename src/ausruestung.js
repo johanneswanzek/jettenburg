@@ -6,8 +6,7 @@ import {$,C,H,T,V,animated,bark,block,cam,clamp,cos,cyl,dist,draw,file,loader,pi
 import {framebuffer,nachbearbeitet} from './licht.js';
 import {hebeAuf,maleTasche,tasche} from './inventar.js';
 import {koerper,obj} from './details.js';
-import {hautlicht} from './figurstoff.js';
-import {fingers} from './griffe.js';
+import {fingers,handstoff} from './griffe.js';
 import {wool,woolN} from './leben.js';
 import {cleanView,direct,player,sanft,sitz,stage,stepClock,t,vel} from './spiel.js';
 import {DINGE,FUNDORTE,dingName,wirkung} from './gegenstaende.js';
@@ -63,7 +62,7 @@ const HALTUNG={
 let haende=null;
 function baueHand(seite){
  // seite: 1 rechte, -1 linke Hand. Die Handform ist eine linke, die rechte entsteht gespiegelt.
- const haut=trocken(new T.MeshStandardMaterial({color:0xc48f70,vertexColors:true,roughness:.62}));haut.onBeforeCompile=hautlicht;
+ const haut=handstoff(0xc48f70);
  const wurzel=new T.Group(),griff=new T.Group(),hand=new T.Mesh(fingers(),haut);
  hand.morphTargetInfluences[1]=1;hand.scale.set(-seite,1,1);
  hand.position.set(seite*FAUST.x,-FAUST.y,-FAUST.z);

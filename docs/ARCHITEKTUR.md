@@ -32,7 +32,7 @@ Vor dem Startknopf lädt nur, was das erste Bild braucht: Code, Skripte aus `dat
 
 ## Daten in `data/`
 
-Die [Werkstatt](../werkstatt/README.md) beschreibt für jede Datei den Erzeuger. Allein aus dem Repo entstehen `dorf.js`, `kataster.js` und `hand.js`, die übrigen brauchen Downloads oder Blender. Der Offline-Export folgt `index.html` und den Importen. **Nie vollständig lesen**: einzelne Dateien sind mehrere Megabyte groß. Für einen Blick genügt `head -c 600 data/dorf.js`. Der Nachbau lässt sich über Git-Objektkennungen vergleichen.
+Die [Werkstatt](../werkstatt/README.md) beschreibt für jede Datei den Erzeuger. Allein aus dem Repo entstehen `dorf.js` und `kataster.js`, die übrigen brauchen Downloads oder Blender. Der Offline-Export folgt `index.html` und den Importen. **Nie vollständig lesen**: einzelne Dateien sind mehrere Megabyte groß. Für einen Blick genügt `head -c 600 data/dorf.js`. Der Nachbau lässt sich über Git-Objektkennungen vergleichen.
 
 | Datei | Name | Inhalt |
 |---|---|---|
@@ -43,7 +43,7 @@ Die [Werkstatt](../werkstatt/README.md) beschreibt für jede Datei den Erzeuger.
 | `werkstuecke.js` | `WERKSTUECKE` | Werkstücke aus Blender mit eigenen PBR-Karten `werk_<key>_farbe`, `_normal` und `_orm` ([Bauanleitung](../werkstatt/blender/README.md)) |
 | `dinge.js` | `DORFDINGE` | Maße, Sichtweite und Kollision der 116 Dorfdinge aus Blender. Ihre Formen liegen in `assets/modelle/dinge.bin`, ihre Karten in `dinge_*.webp`, beides lädt erst nach dem Start |
 | `gewand.js` | `GEWAND` | Kleidungsteile je Mann und Frau und Hände für die Ferne, gemeinsames Skelett, Bewegungsdaten. Die feinen Netze liegen in `assets/modelle/gewand_*.bin`, je eines für Rechner und Handy |
-| `koepfe.js` · `hand.js` | `MH` · `HAND` | 13 Köpfe mit gemeinsamem Netz und acht Mimikwegen (`werkstatt/figuren`), Handgeometrie nach MakeHuman. `mimik.js` baut daraus Gesichter und Augen, `haare.js` Frisuren, Brauen und Bärte, `lautform.js` die Lippen zum Text. Ein neues Gesicht: `form.py`, `haut.py`, dann `KOPFFOLGE`, `IRIS` und `FRISUREN` |
+| `koepfe.js` · `hand.js` | `MH` · `HAND` | 13 Köpfe mit gemeinsamem Netz und acht Mimikwegen (`werkstatt/figuren`), eine linke Hand mit drei Haltungen (offen, halb, Faust) nach MakeHuman. `griffe.js` baut sie mit den Karten `hand_*`. `mimik.js` baut daraus Gesichter und Augen, `haare.js` Frisuren, Brauen und Bärte, `lautform.js` die Lippen zum Text. Ein neues Gesicht: `form.py`, `haut.py`, dann `KOPFFOLGE`, `IRIS` und `FRISUREN` |
 
 ## Regeln des Codes
 

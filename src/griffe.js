@@ -1,52 +1,36 @@
 'use strict';
-// Hände für Nahaufnahmen. Wichtige Namen: feineHaende, fingers, mitHaenden.
+// Hände für Nahaufnahmen. Wichtige Namen: feineHaende, fingers, handstoff, mitHaenden.
 import './alltag.js';
-import {T,V,clamp,cos,sin,small} from './welt.js';
+import {T,V,clamp,sin,small,tex} from './welt.js';
+import {decode} from './details.js';
 import {hautlicht} from './figurstoff.js';
-import {group,handShape,piece} from './leben.js';
+import {group,piece} from './leben.js';
 import {trocken} from './luft.js';
-const fingerDaten=new Map();
+// Die Farbkarte liegt auf .72, damit der Hautton im Material steht.
+const KARTENTON=1/.72;
+let fingerForm=null;
+// Linke Hand aus der Werkstatt (werkstatt/figuren/haende.py). Formziele: halb geschlossen und Faust.
 function fingers(){
- if(fingerDaten.has(0))return fingerDaten.get(0);
- const geo=handShape.clone(),a=geo.attributes.position,col=[];
- const pose=amount=>{
-  const arr=[];
-  for(let k=0;k<a.count;k++){
-   let x=a.getX(k)*1000,y=a.getY(k)*1000,z=a.getZ(k)*1000;
-   const thumb=clamp((-x-9)/12,0,1)*clamp((z-15)/20,0,1);
-   const softness=clamp((-y-12)/64,0,1);
-   const size=z<-18?.78:z<0?.91:z<36?1:.933;
-   let dx=x,dy=y;
-   for(const [dist,angle] of [[143,.78],[116,1.22],[84,1.38]]){
-    const hinge=-dist*size;
-    const alpha=-angle*amount*clamp((hinge-y+7)/14,0,1)*(1-.9*thumb)*(1-.0017*z);
-    const u=dx-6,v=dy-hinge;
-    dx=6+u*cos(alpha)-v*sin(alpha);dy=hinge+v*cos(alpha)+u*sin(alpha)
-   }
-   const fold=amount*thumb*softness;
-   dx-=9*fold;dy+=16*fold;
-   z=z*(1-.18*amount*softness)-35*fold-6*softness;
-   arr.push((dx+5)*.001,dy*.001,z*.001);
-   if(!amount){
-    const rosy=Math.max(0,(-y-108)/73),grain=.98+.022*sin(2.4*x-y*.74+z*2.35);
-    const creases=1-.072*softness*(.5+.5*cos(.167*y+.04*z));
-    col.push(grain,grain*creases*(1-.15*rosy),grain*creases*(1-.11*rosy))
-   }
-  }
-  return new T.Float32BufferAttribute(arr,3)
+ if(fingerForm)return fingerForm;
+ const punkt=decode(HAND.punkt,Uint16Array),uv=decode(HAND.uv,Uint16Array),dreieck=decode(HAND.dreieck,Uint16Array),[offen,...ziele]=['offen','halb','faust'].map(name=>decode(HAND[name],Int16Array));
+ const forme=ort=>{
+  // Normalen am geschlossenen Netz, sonst bliebe an der Kartennaht eine Kante stehen.
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(Float32Array.from(ort,w=>w*1e-5),3));
+  g.setIndex(Array.from(dreieck,e=>punkt[e]));g.computeVertexNormals();
+  return ['position','normal'].map(name=>new T.Float32BufferAttribute(Array.from(punkt).flatMap(i=>Array.from(g.attributes[name].array.subarray(i*3,i*3+3))),3))
  };
- geo.setAttribute('position',pose(0));geo.computeVertexNormals();
- geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
- const targets=[.45,.92].map(pose);
- geo.morphAttributes.position=targets;
- geo.morphAttributes.normal=targets.map(attr=>{
-  const temp=new T.BufferGeometry();temp.setAttribute('position',attr);temp.setIndex(geo.index);temp.computeVertexNormals();return temp.attributes.normal
- });
- fingerDaten.set(0,geo);return geo
+ const geo=new T.BufferGeometry(),[ort,normale]=forme(offen),formen=ziele.map(forme);
+ geo.setAttribute('position',ort);geo.setAttribute('normal',normale);
+ geo.setAttribute('uv',new T.BufferAttribute(uv,2,true));geo.setIndex(new T.BufferAttribute(dreieck,1));
+ geo.morphAttributes.position=formen.map(f=>f[0]);geo.morphAttributes.normal=formen.map(f=>f[1]);
+ return fingerForm=geo
+}
+function handstoff(ton){
+ const orm=tex('hand_orm',true),m=trocken(new T.MeshStandardMaterial({color:new T.Color(ton).multiplyScalar(KARTENTON),map:tex('hand_farbe'),normalMap:tex('hand_normal',true),roughnessMap:orm,aoMap:orm,roughness:1}));
+ m.onBeforeCompile=hautlicht;return m
 }
 function feineHaende(o,by,hautton,man){
- const skin=trocken(new T.MeshStandardMaterial({color:hautton,vertexColors:true,roughness:.62}));
- skin.onBeforeCompile=hautlicht;
+ const skin=handstoff(hautton);
  o.hands=['Right','Left'].map((side,k)=>{
   const hand=by[side+'Hand'],j=k?1:-1;
   const palm=group(hand);
@@ -76,4 +60,4 @@ function mitHaenden(o,t,d){
  }
 }
 
-export {feineHaende,fingers,mitHaenden};
+export {feineHaende,fingers,handstoff,mitHaenden};

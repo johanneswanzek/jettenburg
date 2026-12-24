@@ -7,46 +7,12 @@ import xml.etree.ElementTree as ET
 QUELLEN = Path(__file__).resolve().parent / 'quellen'
 
 
-def gitter():
-    """Die Reihenfolge und die Nummern im Grundmodell hm08 sind Teil des Formats."""
-    punkte, flaechen = [], []
-    with (QUELLEN / 'form.obj').open(encoding='utf-8') as datei:
-        for zeile in datei:
-            if zeile.startswith('g helper'):
-                break
-            if zeile.startswith('v '):
-                punkte.append([float(n) for n in zeile.split()[1:4]])
-            elif zeile.startswith('f '):
-                viereck = [int(n.split('/')[0]) - 1 for n in zeile.split()[1:]]
-                if len(viereck) != 4:
-                    raise ValueError('hm08 braucht viereckige Flächen')
-                flaechen.append(viereck)
-    return punkte, flaechen
-
-
 def dorf():
     buch = json.loads((QUELLEN / 'textbuch.json').read_text(encoding='utf-8'))
     dauer = buch.pop('durations')
     if len(dauer) != len(buch['lines']):
         raise ValueError('Zu jeder Zeile gehört eine Dauer')
     return dict(buch, durations=dauer)
-
-
-def hand():
-    import numpy as np
-    punkte, flaechen = gitter()
-    v, f = np.array(punkte), np.array(flaechen)
-    # Gelenk und lokale Achsen anhand der festen Kantenringe von hm08.
-    mitte = v[14030:14038].mean(0)
-    y = np.array([-.46, 1.04, -.94])
-    y /= np.linalg.norm(y)
-    x = np.cross(y, v[14014:14022].mean(0) - v[14022:14030].mean(0))
-    x /= np.linalg.norm(x)
-    pos = (v - mitte) @ np.column_stack([x, y, np.cross(x, y)])
-    auswahl = f[(pos[f, 1].max(1) < .25) & (v[f, 0].min(1) > 3.58) & (v[f, 2].min(1) > 1.24)]
-    indizes, neu = np.unique(auswahl, return_inverse=True)
-    return [np.round(pos[indizes] * 1000).astype(int).ravel().tolist(),
-            neu.reshape(-1, 4)[:, [0, 1, 2, 2, 3, 0]].ravel().tolist()]
 
 
 def kataster():
@@ -95,7 +61,6 @@ def kataster():
 
 BAUPLAN = {
     'dorf': (dorf, 'const D='),
-    'hand': (hand, 'const HAND='),
     # Der historische Export hat genau einen Windows-Zeilenumbruch.
     'kataster': (kataster, '// © OpenStreetMap-Mitwirkende, ODbL 1.0, https://www.openstreetmap.org/copyright\r\nconst KAT='),
 }
