@@ -27,6 +27,7 @@ import {bauteile,inHauswand} from './siedlung.js';
 import {nachladen} from './nachladen.js';
 import {REIHEN_AB,gans,heimlamm,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
 import {angebote,aufgabeVon,laufende,stufeVon} from './reihenlauf.js';
+import {tragelaib} from './tagwerk.js';
 import {firste} from './dach.js';
 import {MIM} from './mimik.js';
 import {FACH,FERN,teilnetz,trachtFuer} from './gewand.js';
@@ -161,7 +162,7 @@ window.jettenburg={
     cam.position.copy(o.root.position).x+=3;o.wave=o.wait=0;o.tut=null;const ruhig=hoehe();o.wave=1.2;const gruss=hoehe();o.wave=0;cam.position.copy(blick);return {ruhig,gruss}},
   // Die eigenen Hände, wie sie zuletzt gezeichnet wurden: was sie halten, ob sie zu sehen sind, die Lage der rechten Faust im Bild (-1 bis 1) und wie weit das Ding darin höchstens vor das Auge ragt (Meter).
   haende:()=>haende?{sichtbar:haende.gruppe.visible,rechts:haende.rechts.wurzel.visible?haende.rechts.ding:null,links:haende.links.wurzel.visible?haende.links.ding:null,hut:haende.hut.visible,gehoben:haende.rechts.hoch===1,
-    faust:haende.rechts.wurzel.getWorldPosition(V()).project(cam).toArray().slice(0,2),licht:!!kerze?.licht.visible,
+    faust:haende.rechts.wurzel.getWorldPosition(V()).project(cam).toArray().slice(0,2),licht:!!kerze?.licht.visible,hell:kerze?.licht.intensity??0,
     vor:haende.rechts.netz?-new T.Box3().setFromObject(haende.rechts.netz,true).applyMatrix4(cam.matrixWorldInverse).min.z:0}:null,
   // Jede Haltung an einer Korbträgerin, einem Mann und einem Sackträger: Höhe der rechten Hand und ihr Abstand von der Körperachse, dazu die größte Abweichung der Füße von ihrem Platz und ihr weitester Weg in einem Dreißigstel einer Sekunde, alles in Metern der Figur.
   haltungen:()=>['Greta Haug','Jörg Karrer','Hans Binder'].flatMap(name=>{const o=belebteFigur(name),{puppet,by,data}=o.puppe,vorher=o.tut;
@@ -425,6 +426,23 @@ window.jettenburg={
   tasche:()=>({...JSON.parse(JSON.stringify(tasche)),tempo:tempo()}),
   // Die Audioelemente. Verweise für Aufrufe in der Seite, keine einfachen Daten.
   tonspuren:()=>Object.values(tracks),
+  // Der Laib in der Armbeuge, wie er zuletzt gezeichnet wurde: Lage nach der Hebebewegung (`.9` ist gehoben), je Teil die Grenzen in CSS-Pixeln,
+  // die kleinste Tiefe vor der Kamera und der größte Abstand vom Auge in Metern.
+  tragelaib:()=>{
+    if(!tragelaib)return null;
+    const messe=m=>{
+      const g={links:Infinity,rechts:-Infinity,oben:Infinity,unten:-Infinity,nah:Infinity,fern:0},p=V(0,0,0),ort=m.geometry.attributes.position;
+      for(let k=0;k<ort.count;k++){
+        p.fromBufferAttribute(ort,k).applyMatrix4(m.matrixWorld).applyMatrix4(cam.matrixWorldInverse);
+        g.nah=Math.min(g.nah,-p.z);g.fern=Math.max(g.fern,p.length());p.applyMatrix4(cam.projectionMatrix);
+        const x=(p.x+1)*innerWidth/2,y=(1-p.y)*innerHeight/2;
+        g.links=Math.min(g.links,x);g.rechts=Math.max(g.rechts,x);g.oben=Math.min(g.oben,y);g.unten=Math.max(g.unten,y);
+      }
+      return g;
+    };
+    const {root,brot,tuch,q}=tragelaib;
+    return {sichtbar:root.visible,lage:q,brot:messe(brot),tuch:messe(tuch)};
+  },
   // Beendet Vertonung und Kamerafahrt.
   ueberspringe:()=>{hush();endFilm(true)},
   // Setzt die übergebenen Felder der Spielfigur.
