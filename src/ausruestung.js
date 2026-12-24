@@ -12,6 +12,7 @@ import {wool,woolN} from './leben.js';
 import {cleanView,direct,player,sanft,sitz,stepClock,t,vel} from './spiel.js';
 import {DINGE,FUNDORTE,dingName,wirkung} from './gegenstaende.js';
 import {film,still} from './regie.js';
+import {handlung} from './handlung.js';
 let AUSRUESTUNG=null,ausruestungLaedt=null;
 // Übersetzt die Shader für das Ziel, in das paint() zeichnet. Mit Nachbearbeitung ist das framebuffer, und dafür braucht es andere Fassungen.
 function uebersetze(ding){
@@ -128,7 +129,8 @@ function bewegeHaende(dt){
  const h=haende,ruhig=still.matches,weit=Math.tan(cam.fov*pi/360)*cam.aspect;
  h.gruppe.visible=!film&&!cleanView;
  h.gruppe.position.copy(cam.position);h.gruppe.quaternion.copy(cam.quaternion);
- h.gesenkt=ruhig?+!!sitz:h.gesenkt+((sitz?1:0)-h.gesenkt)*(1-Math.exp(-dt*7));
+ const weg=+!!(sitz||handlung);
+ h.gesenkt=ruhig?weg:h.gesenkt+(weg-h.gesenkt)*(1-Math.exp(-dt*(handlung?16:7)));
  const gedreht=clamp((player.yaw-h.blick)/Math.max(dt,.001),-3,3);h.blick=player.yaw;
  h.schwung+=((ruhig?0:gedreht*.012)-h.schwung)*(1-Math.exp(-dt*9));
  const gang=ruhig?0:Math.min(vel.length()/2.4,1.5);
@@ -199,4 +201,4 @@ function fundAnbieten(){
  }
  return beste
 }
-export {AUSRUESTUNG,UNTERLAGE,bewegeHaende,fundAnbieten,fundNetze,fundstellen,haende,kerze,ladeAusruestung,zeigeAusruestung,zeigeFunde};
+export {ARMLAENGE,AUSRUESTUNG,UNTERLAGE,ausruestungsNetz,baueHand,bewegeHaende,fundAnbieten,fundNetze,fundstellen,haende,kerze,ladeAusruestung,zeigeAusruestung,zeigeFunde};

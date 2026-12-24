@@ -163,6 +163,31 @@ test('Schritt führt nie in ein Gebäude', () => {
   assert.ok(gebaeude >= 5, 'mindestens fünf Gebäude geprüft, waren ' + gebaeude);
 });
 
+test('Schritt gleitet auch an schräg stehenden Häusern, statt hängen zu bleiben', () => {
+  const offen = (x, z) => inDerWelt(x, z) && !trifft(x, z, RADIUS, hausTest, []);
+  const weite = 4.65 / 60 / 3;
+  let gelaufen = 0, haengt = 0;
+  for (const p of umrisse) for (let i = 0; i < p.length; i++) {
+    const a = p[i], b = p[(i + 1) % p.length], laenge = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (laenge < 6) continue;
+    const lx = (b[0] - a[0]) / laenge, lz = (b[1] - a[1]) / laenge;
+    for (const seite of [1, -1]) {
+      const nx = seite * lz, nz = -seite * lx, start = [(a[0] + b[0]) / 2 + nx * .45, (a[1] + b[1]) / 2 + nz * .45];
+      if (!offen(...start) || imHaus(...start)) continue;
+      // 45 Grad auf die Wand zu, eine halbe Sekunde lang.
+      const dx = (lx - nx) * Math.SQRT1_2 * weite, dz = (lz - nz) * Math.SQRT1_2 * weite;
+      // Nur freie Wände zählen, nicht Winkel zwischen zwei Häusern.
+      if (![.5, 1, 1.5, 2].every(m => offen(start[0] + lx * m, start[1] + lz * m))) continue;
+      let [x, z] = start;
+      for (let n = 0; n < 90; n++) { [x, z] = schritt(x, z, dx, dz, offen, offen); assert.equal(imHaus(x, z), false); }
+      gelaufen++;
+      if ((x - start[0]) * lx + (z - start[1]) * lz < .5 * 90 * weite) haengt++;
+    }
+  }
+  assert.ok(gelaufen > 100, 'nur ' + gelaufen + ' Wände geprüft');
+  assert.equal(haengt, 0, haengt + ' von ' + gelaufen + ' Wänden halten die Figur fest');
+});
+
 test('Startpunkt ist frei', () => {
   assert.equal(inDerWelt(-36, -14), true);
   assert.equal(trifft(-36, -14, RADIUS, hausTest, []), false);

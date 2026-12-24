@@ -7,12 +7,13 @@ import {joinTrim,piece,villagers} from './leben.js';
 import {gaeste} from './bewohner.js';
 import {GAESTE,NEBEN,REDE_NR,REIHEN} from './reihen.js';
 import {activeLine,cleanView,direct,hint,hush,ladeStimmenVor,line,photograph,player,schweig,setzeSpiel,sichern,sprich,stage,t,until} from './spiel.js';
-import {displayStage,film,fuelleBuch,laeute,startFilm,still} from './regie.js';
+import {displayStage,film,fuelleBuch,laeute,startFilm,still,uebergib} from './regie.js';
 import {$,H,T,V,bark,beam,beamCol,block,boards,box,clamp,cos,dist,draw,here,iron,metal,mobile,obstacles,pi,plain,pole,round,scene,sin,small,tex,wood} from './welt.js';
 import {gespraechsSchritt} from './auftragsdaten.js';
 import {chapter,finale,questGoal,questSite,zeigeRolle} from './auftrag.js';
 import {obj} from './details.js';
 import {stufeErfuellt} from './inventar.js';
+import {handle} from './handlung.js';
 import {klangAn} from './klang.js';
 import {trifftRechteck} from './kollision.js';
 const REIHEN_AB=3;
@@ -92,7 +93,7 @@ function zeilenFuer(i){const r=reihenRede(i);return r?r.zeilen.map(s=>REDE_NR[s]
 function sprichReihe({i}){
  const r=reihenRede(i);if(!r)return false;
  const wahl=r.id&&antwortenVon(reihenlauf,r.ziel);
- if(r.id)beginneRede(i,r.zeilen,wahl,antwort=>schliesseAb(r.id,r.k,wahl?.[antwort]?.nr??null));
+ if(r.id)beginneRede(i,r.zeilen,wahl,antwort=>uebergib(schliesseAb(r.id,r.k,wahl?.[antwort]?.nr??null)));
  else{sprecher(i).plausch=(sprecher(i).plausch||0)+1;beginneRede(i,r.zeilen,null,()=>{})}
  setzeSpiel.nextTalk(until+5.1);
  return true
@@ -112,7 +113,8 @@ function schliesseAb(id,k,antwort=null){
   rollen.push([titel+' · erfüllt',reihenlauf.verfolgt?aufgabeVon(reihenlauf,reihenlauf.verfolgt):stage===finale?'Hör dich weiter im Dorf um':questGoal(stage),'Erhalten · '+lohn,true]);
  }else if(stufe)rollen.push([angenommen?'Neuer Auftrag':titel,aufgabeVon(reihenlauf,id),stufen[stufe].hinweis||titel,false]);
  rolleAb=t+.49;setzeSpiel.nextTalk(t+5.1);
- sichern()
+ sichern();
+ return {gibt,nimmt}
 }
 function reihenRolle(){if(rollen.length&&!direct&&!film&&t>=rolleAb&&displayStage===null&&!$('questScroll'))zeigeRolle(...rollen.shift())}
 
@@ -390,7 +392,13 @@ const reihenPlaetze=Object.entries(NEBEN).flatMap(([id,{stufen}])=>Object.entrie
  if(ziel.richtung)site.root.rotation.y=ziel.richtung;
  REQUISITEN[ziel.ding]?.(site);
  if(ziel.ding?.startsWith('weide'))obstacles.push({x:ziel.x,z:ziel.z,r:.16,t:.16,s:0,c:1,a:0});
- site.tue=()=>{schliesseAb(id,k);if(ziel.fund)hint(ziel.fund,5);if(ziel.klang)klangAn(ziel.klang,ziel)};
+ site.tue=()=>{
+  const war=site.prop?.visible;
+  schliesseAb(id,k);if(ziel.fund)hint(ziel.fund,5);
+  // Der Stand gilt sofort. Zu sehen ist die Änderung, wenn die Hand ankommt.
+  if(site.prop)site.prop.visible=war;
+  handle(ziel.handlung,{ding:ziel.greift||Object.keys(ziel.gibt||ziel.nimmt||{})[0],ort:ziel,klang:ziel.klang,beiKontakt(){if(site.prop)site.prop.visible=ziel.danach!=='weg'}})
+ };
  return [site]
 })));
 // Erst wenn Boden, Gras und Schatten fertig sind: Was auftaucht und verschwindet, darf dort keinen Abdruck hinterlassen.
@@ -538,4 +546,4 @@ function haendlerstand(){
   obj('fass',1.3,-.018,.42,.72,.4);block(1.3,.42,.52,.52);obstacles.at(-1).niedrig=true
  })
 }
-export {REIHEN_AB,angebotOrte,brichRedeAb,folgeWeiter,gegenueber,haendlerstand,heimlamm,pruefeSperren,redeVor,redeWeiter,reihenBuch,reihenOrte,reihenPlaetze,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehle,waehleTaste,zeilenFuer};
+export {REIHEN_AB,angebotOrte,blumen,brichRedeAb,folgeWeiter,gegenueber,gewicht,grenzstein,haendlerstand,heimlamm,lammTier,pruefeSperren,redeVor,redeWeiter,reihenBuch,reihenOrte,reihenPlaetze,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehle,waehleTaste,zeilenFuer};

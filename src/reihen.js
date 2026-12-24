@@ -169,7 +169,7 @@ const REIHEN=[
 //
 // Ein Auftrag: titel, lohn, wenn, stufen. Die Stufe 'angebot' ist das erste Gespräch, vorher steht nichts im Buch.
 // Eine Stufe: aufgabe (Buchtext), hinweis (Zeile auf der Rolle), ziele, brauche (Zahl der nötigen Ziele, sonst alle ohne frei), nach (nächste Stufe).
-// Ein Ziel ist ein Gespräch {person, rede, wahl} oder ein Ort {ort, aktion, x, z, hoehe, richtung/dreh (Drehung des Orts oder des Gegenstands), ding, danach, bleibt, fund, klang, fassung (des Klangs)}. bleibt: Was der Spieler nicht genommen hat, steht auch nach der Stufe noch da. klang nennt einen Klang für klangAn(), ohne fassung wechselt sie zufällig. Beide kennen:
+// Ein Ziel ist ein Gespräch {person, rede, wahl} oder ein Ort {ort, aktion, x, z, hoehe, richtung/dreh (Drehung des Orts oder des Gegenstands), ding, danach, bleibt, fund, klang, fassung (des Klangs), handlung, greift}. handlung nennt die Bewegung der eigenen Hand aus handpose.js, greift das Ding darin, wenn es nicht das aus gibt oder nimmt ist. bleibt: Was der Spieler nicht genommen hat, steht auch nach der Stufe noch da. klang nennt einen Klang für klangAn(), ohne fassung wechselt sie zufällig. Beide kennen:
 //  wenn (sonst gibt es das Ziel nicht), frei (hilft, ist aber nicht nötig), setzt [Schalter], gibt/nimmt {Gegenstand: Anzahl}, laeutet (Schläge der Kirchenglocke), nach (springt sofort weiter).
 // rede: Schlüssel aus REDE oder {wenn, zeile}. wahl: [{text, rede, wenn (sonst steht die Antwort nicht zur Wahl), setzt, gibt, nimmt, nach}]. fund: Text, der nach der Aktion erscheint.
 // nach:'fertig' beendet den Auftrag.
@@ -178,8 +178,8 @@ const NEBEN={
   angebot:{aufgabe:'Sprich mit Jakob Binder an der Werkstatt',nach:'ruten',ziele:[{person:1,rede:['reifen-1','reifen-2','reifen-3']}]},
   ruten:{aufgabe:'Schneide drei Bund Weidenruten am Hollbach',hinweis:'Elsbeth kennt die Weiden am Bach',brauche:3,nach:'bringen',ziele:[
    {person:3,rede:['reifen-4','reifen-5'],frei:true},
-   ...[[-116.6,90.9],[-109.5,90.7],[-101.6,95.6]].map(([x,z])=>({ort:'Weiden am Hollbach',aktion:'Glatte Ruten schneiden',x,z,hoehe:2.35,ding:'weideGlatt',danach:'weg',bleibt:true,klang:'Rute',gibt:{weidenruten:1}})),
-   ...[[-113.6,99.4],[-98.6,103]].map(([x,z])=>({ort:'Weiden am Hollbach',aktion:'Graue Ruten schneiden',x,z,hoehe:2.35,ding:'weideGrau',danach:'weg',bleibt:true,klang:'Rute',gibt:{weidenruten:1},setzt:['ruten-sproede'],fund:'Die Ruten knacken beim Schneiden'}))
+   ...[[-116.6,90.9],[-109.5,90.7],[-101.6,95.6]].map(([x,z])=>({ort:'Weiden am Hollbach',aktion:'Glatte Ruten schneiden',x,z,hoehe:2.35,ding:'weideGlatt',danach:'weg',bleibt:true,klang:'Rute',handlung:'pfluecken',gibt:{weidenruten:1}})),
+   ...[[-113.6,99.4],[-98.6,103]].map(([x,z])=>({ort:'Weiden am Hollbach',aktion:'Graue Ruten schneiden',x,z,hoehe:2.35,ding:'weideGrau',danach:'weg',bleibt:true,klang:'Rute',handlung:'pfluecken',gibt:{weidenruten:1},setzt:['ruten-sproede'],fund:'Die Ruten knacken beim Schneiden'}))
   ]},
   bringen:{aufgabe:'Bring Jakob Binder die Ruten zur Werkstatt',hinweis:'Geschnitten · Drei Bund Weidenruten',nach:'fertig',ziele:[
    {person:1,rede:[{wenn:{ohne:['ruten-sproede']},zeile:'reifen-6'},{wenn:{schalter:['ruten-sproede']},zeile:'reifen-6b'},'reifen-7',
@@ -201,10 +201,10 @@ const NEBEN={
   stein:{aufgabe:'Besorg den Gewichtsstein von Veltin',hinweis:'Frag ihn, oder sieh dich an seinem Stand um',brauche:1,ziele:[
    {person:7,wenn:{ohne:['veltin-gewarnt']},rede:['probe-leihen'],gibt:{gewichtsstein:1},setzt:['stein-geliehen'],nach:'wasser'},
    {person:7,wenn:{schalter:['veltin-gewarnt']},rede:['probe-nein'],frei:true},
-   {ort:'Veltins Stand',aktion:'Kleinen Stein prüfen',x:-35.45,z:67.1,hoehe:1.4,klang:'Stein',fund:'Eingeschlagene Marke, der Boden ist glatt. Der ist echt.',frei:true},
-   {ort:'Veltins Stand',aktion:'Großen Stein prüfen',x:-35.45,z:65.95,hoehe:1.4,ding:'pfundstein',danach:'weg',klang:'Stein',fund:'Unten klebt Wachs. Du steckst den Stein ein.',gibt:{gewichtsstein:1},nach:'wasser'}]},
+   {ort:'Veltins Stand',aktion:'Kleinen Stein prüfen',x:-35.45,z:67.1,hoehe:1.4,klang:'Stein',handlung:'aufnehmen',greift:'gewichtsstein',fund:'Eingeschlagene Marke, der Boden ist glatt. Der ist echt.',frei:true},
+   {ort:'Veltins Stand',aktion:'Großen Stein prüfen',x:-35.45,z:65.95,hoehe:1.4,ding:'pfundstein',danach:'weg',klang:'Stein',handlung:'aufnehmen',fund:'Unten klebt Wachs. Du steckst den Stein ein.',gibt:{gewichtsstein:1},nach:'wasser'}]},
   wasser:{aufgabe:'Leg den Stein in den Brunnen der Brunnenstraße',hinweis:'Erhalten · Veltins Gewichtsstein',nach:'urteil',ziele:[
-   {ort:'Brunnenstraße',aktion:'Stein ins Wasser legen',x:56.58,z:31.14,hoehe:1.96,klang:'Steinwasser',fund:'Blasen steigen aus dem Wachs. Der Stein ist hohl!'}]},
+   {ort:'Brunnenstraße',aktion:'Stein ins Wasser legen',x:56.58,z:31.14,hoehe:1.96,klang:'Steinwasser',handlung:'geben',greift:'gewichtsstein',fund:'Blasen steigen aus dem Wachs. Der Stein ist hohl!'}]},
   urteil:{aufgabe:'Entscheide: zu Veltin oder zu Apollonia?',hinweis:'Der Stein ist hohl',brauche:1,ziele:[
    {person:7,rede:['probe-ertappt'],nimmt:{gewichtsstein:1},wahl:[
     {text:'Zahl allen zurück, dann schweige ich.',rede:['probe-still'],setzt:['veltin-still'],nach:'bericht'},
@@ -217,7 +217,7 @@ const NEBEN={
   angebot:{aufgabe:'Sprich mit Konrad Sauter an der Kirche',nach:'spuren',ziele:[{person:2,rede:['riemen-1','riemen-2','riemen-3']}]},
   spuren:{aufgabe:'Finde zwei Spuren zum Glockenriemen',hinweis:'Frag Veit und Jakob, sieh dir die Kirchenstufe an',brauche:2,nach:'lene',ziele:[
    {person:4,rede:['riemen-veit','riemen-veit-2']},{person:1,rede:['riemen-jakob','riemen-jakob-2']},
-   {ort:'Kirchenstufe von St. Ulrich',aktion:'Stufe absuchen',x:-12.04,z:3.14,richtung:.54,hoehe:1,ding:'fussel',danach:'weg',klang:'Aufheben',fund:'Ein Fettfleck, daneben blaue Wolle. Frisch gefärbt.'}]},
+   {ort:'Kirchenstufe von St. Ulrich',aktion:'Stufe absuchen',handlung:'aufnehmen',x:-12.04,z:3.14,richtung:.54,hoehe:1,ding:'fussel',danach:'weg',klang:'Aufheben',fund:'Ein Fettfleck, daneben blaue Wolle. Frisch gefärbt.'}]},
   lene:{aufgabe:'Sprich mit Lene Weber über den Riemen',hinweis:'Alles führt zur Weberin',nach:'ersatz',ziele:[
    {person:5,rede:['riemen-lene','riemen-lene-2'],wahl:[
     {text:'Geh selber zum Konrad und sag es ihm.',rede:['riemen-mut'],setzt:['lene-mut']},
@@ -236,7 +236,7 @@ const NEBEN={
    {person:5,rede:[{wenn:{schalter:['lene-mut']},zeile:'besuch-lene-mut'},{wenn:{schalter:['lene-gedeckt']},zeile:'besuch-lene-dank'}],gibt:{altartuch:1}},
    {person:3,rede:['besuch-elsbeth'],gibt:{kraeuterstrauss:1}}]},
   schmuecken:{aufgabe:'Schmück die Kirchentür von St. Ulrich',hinweis:'Kerzen, Altartuch und Kräuter sind beisammen',nach:'frage',ziele:[
-   {ort:'Kirchentür von St. Ulrich',aktion:'Strauß und Kerzen richten',x:-12.04,z:3.14,richtung:.54,hoehe:2.2,ding:'kirchenschmuck',danach:'da',klang:'Kerze',nimmt:{kerzen:2,altartuch:1,kraeuterstrauss:1},fund:'Es duftet nach Salbei und Rosmarin.'}]},
+   {ort:'Kirchentür von St. Ulrich',aktion:'Strauß und Kerzen richten',handlung:'geben',greift:'kraeuterstrauss',x:-12.04,z:3.14,richtung:.54,hoehe:2.2,ding:'kirchenschmuck',danach:'da',klang:'Kerze',nimmt:{kerzen:2,altartuch:1,kraeuterstrauss:1},fund:'Es duftet nach Salbei und Rosmarin.'}]},
   frage:{aufgabe:'Zeig Pfarrer Jodok die Kirche',hinweis:'Alles ist gerichtet',nach:'fertig',ziele:[
    {person:8,rede:[{wenn:{ohne:['talg']},zeile:'besuch-wachs'},{wenn:{schalter:['talg']},zeile:'besuch-talg'},'besuch-frage'],gibt:{rosenkranz:1},laeutet:3,wahl:[
     {text:'Lene hat den Riemen vertauscht.',rede:['besuch-lene','besuch-lohn'],setzt:['jodok-lene']},
@@ -247,16 +247,16 @@ const NEBEN={
   angebot:{aufgabe:'Sprich mit Veit Zimmermann',nach:'suche',ziele:[{person:4,rede:['burg-1','burg-2']}]},
   suche:{aufgabe:'Finde auf der Burg zwei gesunde Balken',hinweis:'Klopf an das alte Holz und hör hin',brauche:2,nach:'zeichen',ziele:[
    {person:3,rede:['burg-elsbeth'],frei:true},
-   {ort:'Auf der Burg',aktion:'An den Balken klopfen',x:21,z:30,hoehe:1.1,ding:'balkenMorsch',dreh:.5,klang:'Balken',fassung:2,fund:'Dumpf. Da sitzt der Wurm drin.',frei:true},
-   {ort:'Auf der Burg',aktion:'An den Balken klopfen',x:24.5,z:29.5,hoehe:1.1,klang:'Balken',fassung:0,fund:'Hell und klar. Der ist gesund.'},
-   {ort:'Auf der Burg',aktion:'An den Balken klopfen',x:23,z:26.5,hoehe:1.1,klang:'Balken',fassung:1,fund:'Hell! Unter dem Moos ist ein Beil mit drei Kerben eingeschnitten.'}]},
+   {ort:'Auf der Burg',aktion:'An den Balken klopfen',handlung:'klopfen',x:21,z:30,hoehe:1.1,ding:'balkenMorsch',dreh:.5,klang:'Balken',fassung:2,fund:'Dumpf. Da sitzt der Wurm drin.',frei:true},
+   {ort:'Auf der Burg',aktion:'An den Balken klopfen',handlung:'klopfen',x:24.5,z:29.5,hoehe:1.1,klang:'Balken',fassung:0,fund:'Hell und klar. Der ist gesund.'},
+   {ort:'Auf der Burg',aktion:'An den Balken klopfen',handlung:'klopfen',x:23,z:26.5,hoehe:1.1,klang:'Balken',fassung:1,fund:'Hell! Unter dem Moos ist ein Beil mit drei Kerben eingeschnitten.'}]},
   zeichen:{aufgabe:'Erzähl Veit Zimmermann von dem Zeichen',hinweis:'Zwei Balken klingen gesund',nach:'holen',ziele:[{person:4,rede:['burg-zeichen','burg-zeichen-2']}]},
   holen:{aufgabe:'Hol einen Balken von der Burg',hinweis:'Den glatten oder den mit dem Zeichen',brauche:1,nach:'ablegen',ziele:[
-   {ort:'Auf der Burg',aktion:'Glatten Balken nehmen',x:24.5,z:29.5,dreh:-.35,hoehe:1.1,ding:'balkenGlatt',danach:'weg',bleibt:true,klang:'Aufheben',gibt:{balken:1}},
-   {ort:'Auf der Burg',aktion:'Balken mit dem Zeichen nehmen',x:23,z:26.5,dreh:.15,hoehe:1.1,ding:'balkenZeichen',danach:'weg',bleibt:true,klang:'Aufheben',gibt:{balken:1},setzt:['balken-ahn']}]},
+   {ort:'Auf der Burg',aktion:'Glatten Balken nehmen',handlung:'aufnehmen',x:24.5,z:29.5,dreh:-.35,hoehe:1.1,ding:'balkenGlatt',danach:'weg',bleibt:true,klang:'Aufheben',gibt:{balken:1}},
+   {ort:'Auf der Burg',aktion:'Balken mit dem Zeichen nehmen',handlung:'aufnehmen',x:23,z:26.5,dreh:.15,hoehe:1.1,ding:'balkenZeichen',danach:'weg',bleibt:true,klang:'Aufheben',gibt:{balken:1},setzt:['balken-ahn']}]},
   ablegen:{aufgabe:'Leg den Balken am Turm von St. Ulrich ab',hinweis:'Auf der Schulter · Ein Eichenbalken',brauche:1,nach:'melden',ziele:[
-   {ort:'Turm von St. Ulrich',aktion:'Balken ablegen',x:-1.7,z:-3.1,richtung:.54,hoehe:1.1,ding:'balkenGlatt',danach:'da',bleibt:true,klang:'Ablegen',wenn:{ohne:['balken-ahn']},nimmt:{balken:1}},
-   {ort:'Turm von St. Ulrich',aktion:'Balken ablegen',x:-1.7,z:-3.1,richtung:.54,hoehe:1.1,ding:'balkenZeichen',danach:'da',bleibt:true,klang:'Ablegen',wenn:{schalter:['balken-ahn']},nimmt:{balken:1}}]},
+   {ort:'Turm von St. Ulrich',aktion:'Balken ablegen',handlung:'geben',x:-1.7,z:-3.1,richtung:.54,hoehe:1.1,ding:'balkenGlatt',danach:'da',bleibt:true,klang:'Ablegen',wenn:{ohne:['balken-ahn']},nimmt:{balken:1}},
+   {ort:'Turm von St. Ulrich',aktion:'Balken ablegen',handlung:'geben',x:-1.7,z:-3.1,richtung:.54,hoehe:1.1,ding:'balkenZeichen',danach:'da',bleibt:true,klang:'Ablegen',wenn:{schalter:['balken-ahn']},nimmt:{balken:1}}]},
   melden:{aufgabe:'Sag Veit Zimmermann, dass der Balken da ist',hinweis:'Der Balken liegt am Turm',nach:'fertig',ziele:[
    {person:4,rede:[{wenn:{schalter:['balken-ahn']},zeile:'burg-ahn'},{wenn:{ohne:['balken-ahn']},zeile:'burg-glatt'},'burg-lohn'],gibt:{kreisel:1}}]}
  }},
@@ -264,9 +264,9 @@ const NEBEN={
   angebot:{aufgabe:'Sprich mit dem Schäfer am Hollbach',nach:'suche',ziele:[{person:9,rede:['lamm-1','lamm-2']}]},
   suche:{aufgabe:'Finde zwei Spuren von dem Lamm',hinweis:'Frag im Dorf und sieh dir die Zäune an',brauche:2,nach:'fangen',ziele:[
    {person:0,rede:['lamm-agnes']},{person:3,rede:['lamm-elsbeth']},
-   {ort:'Zaun an der Gasse',aktion:'Wolle am Zaun ansehen',x:23.4,z:33.5,dreh:.2,hoehe:1.3,ding:'wollfang',klang:'Aufheben',fund:'Weiße Wolle, frisch und noch fettig. Die Spur führt zur Brunnenstraße.'}]},
+   {ort:'Zaun an der Gasse',aktion:'Wolle am Zaun ansehen',handlung:'aufnehmen',greift:'wollflocke',x:23.4,z:33.5,dreh:.2,hoehe:1.3,ding:'wollfang',klang:'Aufheben',fund:'Weiße Wolle, frisch und noch fettig. Die Spur führt zur Brunnenstraße.'}]},
   fangen:{aufgabe:'Such das Lamm an der Brunnenstraße',hinweis:'Hör auf das Glöckchen',nach:'heim',ziele:[
-   {ort:'Brunnenstraße',aktion:'Lamm auf den Arm nehmen',x:77,z:25.5,hoehe:1.2,ding:'lamm',danach:'weg',klang:'Lammglocke',gibt:{lamm:1},fund:'Das Glöckchen hängt an einem breiten Riemen. Hirschleder!'}]},
+   {ort:'Brunnenstraße',aktion:'Lamm auf den Arm nehmen',handlung:'aufnehmen',x:77,z:25.5,hoehe:1.2,ding:'lamm',danach:'weg',klang:'Lammglocke',gibt:{lamm:1},fund:'Das Glöckchen hängt an einem breiten Riemen. Hirschleder!'}]},
   heim:{aufgabe:'Bring das Lamm zum Schäfer am Hollbach',hinweis:'Auf dem Arm · Ein müdes Lamm',nach:'fertig',ziele:[
    {person:9,rede:['lamm-dank'],nimmt:{lamm:1},gibt:{floete:1},wahl:[
     {text:'Der Riemen gehört in den Kirchturm.',rede:['lamm-riemen','lamm-lohn'],gibt:{hirschriemen:1},nach:'riemen'},
@@ -278,20 +278,20 @@ const NEBEN={
   angebot:{aufgabe:'Sprich mit dem Schäfer am Hollbach',nach:'rat',ziele:[{person:9,rede:[{wenn:{ohne:['schuld-utz']},zeile:'klauen-1'},{wenn:{schalter:['schuld-utz']},zeile:'klauen-bitter'},'klauen-2']}]},
   rat:{aufgabe:'Frag Elsbeth Krämer nach einem Kraut',hinweis:'Drei Schafe hinken',nach:'rinde',ziele:[{person:3,rede:['klauen-elsbeth','klauen-elsbeth-2']}]},
   rinde:{aufgabe:'Schäl Rinde vom Eichenstamm am Bach',hinweis:'Für den Sud: Eichenrinde und Schafgarbe',nach:'sammeln',ziele:[
-   {ort:'Wiese am Hollbach',aktion:'Rinde vom Eichenstamm schälen',x:-99,z:82.2,hoehe:1.1,ding:'eichenrinde',danach:'weg',klang:'Rute',gibt:{kraut:1}}]},
+   {ort:'Wiese am Hollbach',aktion:'Rinde vom Eichenstamm schälen',handlung:'pfluecken',greift:'eichenrinde',x:-99,z:82.2,hoehe:1.1,ding:'eichenrinde',danach:'weg',klang:'Rute',gibt:{kraut:1}}]},
   sammeln:{aufgabe:'Pflück zwei Büschel Schafgarbe am Bach',hinweis:'Weiße Blüten, keine gelben',brauche:2,nach:'sud',ziele:[
-   ...[[-104.5,84.5],[-96.5,88.6]].map(([x,z])=>({ort:'Wiese am Hollbach',aktion:'Weiße Blüten pflücken',x,z,hoehe:1,ding:'schafgarbe',danach:'weg',bleibt:true,klang:'Rute',gibt:{kraut:1}})),
-   ...[[-101,86.6],[-107.4,88]].map(([x,z])=>({ort:'Wiese am Hollbach',aktion:'Gelbe Blüten pflücken',x,z,hoehe:1,ding:'hahnenfuss',danach:'weg',bleibt:true,klang:'Rute',gibt:{kraut:1},setzt:['hahnenfuss'],fund:'Der Saft brennt an den Fingern.'}))]},
+   ...[[-104.5,84.5],[-96.5,88.6]].map(([x,z])=>({ort:'Wiese am Hollbach',aktion:'Weiße Blüten pflücken',handlung:'pfluecken',greift:'schafgarbe',x,z,hoehe:1,ding:'schafgarbe',danach:'weg',bleibt:true,klang:'Rute',gibt:{kraut:1}})),
+   ...[[-101,86.6],[-107.4,88]].map(([x,z])=>({ort:'Wiese am Hollbach',aktion:'Gelbe Blüten pflücken',handlung:'pfluecken',greift:'hahnenfuss',x,z,hoehe:1,ding:'hahnenfuss',danach:'weg',bleibt:true,klang:'Rute',gibt:{kraut:1},setzt:['hahnenfuss'],fund:'Der Saft brennt an den Fingern.'}))]},
   sud:{aufgabe:'Bring Elsbeth Krämer die Kräuter',hinweis:'Gesammelt · Drei Hände voll',brauche:1,nach:'waschen',ziele:[
    {person:3,wenn:{ohne:['hahnenfuss']},rede:['klauen-gut'],nimmt:{kraut:3},gibt:{sud:1}},
    {person:3,wenn:{schalter:['hahnenfuss']},rede:['klauen-gelb'],nimmt:{kraut:3},wahl:[
     {text:'Dann such ich noch einmal.',rede:['klauen-nochmal'],nach:'nachlese'},
     {text:'Koch es trotzdem. Es eilt.',rede:['klauen-trotzdem'],setzt:['sud-scharf'],gibt:{sud:1}}]}]},
   nachlese:{aufgabe:'Pflück noch einmal weiße Schafgarbe am Bach',hinweis:'Weiß, nicht gelb',nach:'sud2',ziele:[
-   {ort:'Wiese am Hollbach',aktion:'Weiße Blüten pflücken',x:-90,z:87.4,hoehe:1,ding:'schafgarbe',danach:'weg',klang:'Rute',gibt:{kraut:1}}]},
+   {ort:'Wiese am Hollbach',aktion:'Weiße Blüten pflücken',handlung:'pfluecken',greift:'schafgarbe',x:-90,z:87.4,hoehe:1,ding:'schafgarbe',danach:'weg',klang:'Rute',gibt:{kraut:1}}]},
   sud2:{aufgabe:'Bring Elsbeth Krämer die Schafgarbe',hinweis:'Lauter weiße Blüten',nach:'waschen',ziele:[{person:3,rede:['klauen-nachher'],nimmt:{kraut:1},gibt:{sud:1}}]},
   waschen:{aufgabe:'Wasch den drei Schafen die Klauen',hinweis:'Erhalten · Ein Topf warmer Sud',nach:'zurueck',ziele:
-   [[-88,71.4],[-84.6,74],[-89.4,80]].map(([x,z])=>({ort:'Herde am Hollbach',aktion:'Klauen waschen',x,z,hoehe:1.35,klang:'Steinwasser'}))},
+   [[-88,71.4],[-84.6,74],[-89.4,80]].map(([x,z])=>({ort:'Herde am Hollbach',aktion:'Klauen waschen',handlung:'schoepfen',greift:'sud',x,z,hoehe:1.35,klang:'Steinwasser'}))},
   zurueck:{aufgabe:'Sprich mit dem Schäfer am Hollbach',hinweis:'Alle drei sind versorgt',nach:'fertig',ziele:[
    {person:9,rede:[{wenn:{ohne:['sud-scharf']},zeile:'klauen-ende-gut'},{wenn:{schalter:['sud-scharf']},zeile:'klauen-ende-scharf'},{wenn:{ohne:['schuld-utz']},zeile:'klauen-lohn'},{wenn:{schalter:['schuld-utz']},zeile:'klauen-lohn-bitter'}],nimmt:{sud:1},gibt:{wolle:1}}]}
  }},
@@ -299,17 +299,17 @@ const NEBEN={
   angebot:{aufgabe:'Sprich mit Schultheiß Caspar am Rathaus',nach:'zeugen',ziele:[{person:10,rede:['stein-1','stein-2','stein-3']}]},
   zeugen:{aufgabe:'Finde drei Hinweise zum Grenzstein',hinweis:'Sieh dir den Stein am Hollbach an und hör dich um',brauche:3,nach:'aussage',ziele:[
    {person:9,rede:['stein-utz']},{person:4,rede:['stein-veit','stein-veit-2'],setzt:['veit-gestanden']},{person:1,rede:['stein-jakob']},
-   {ort:'Grenze am Hollbach',aktion:'Grenzstein ansehen',x:-80,z:85.5,hoehe:1.3,klang:'Stein',fund:'Er steht schief, die Erde ringsum ist aufgeworfen. Unten klebt alte Wagenschmiere.'},
-   {ort:'Grenze am Hollbach',aktion:'Loch im Gras ansehen',x:-83.4,z:83.6,hoehe:1,ding:'scherben',klang:'Rute',fund:'Drei Ziegelscherben liegen darin. Hier stand er früher.'}]},
+   {ort:'Grenze am Hollbach',aktion:'Grenzstein ansehen',handlung:'abstuetzen',x:-80,z:85.5,hoehe:1.3,klang:'Stein',fund:'Er steht schief, die Erde ringsum ist aufgeworfen. Unten klebt alte Wagenschmiere.'},
+   {ort:'Grenze am Hollbach',aktion:'Loch im Gras ansehen',handlung:'abstuetzen',x:-83.4,z:83.6,hoehe:1,ding:'scherben',klang:'Rute',fund:'Drei Ziegelscherben liegen darin. Hier stand er früher.'}]},
   aussage:{aufgabe:'Sag Schultheiß Caspar, wer es war',hinweis:'Dein Wort entscheidet',nach:'graben',ziele:[
    {person:10,rede:['stein-aussage'],wahl:[
     {text:'Veits Wagen. Gewollt hat er es nicht.',rede:['stein-urteil-veit'],setzt:['schuld-veit'],wenn:{schalter:['veit-gestanden']}},
     {text:'Der Schäfer war es.',rede:['stein-urteil-utz'],setzt:['schuld-utz']},
     {text:'Das weiß keiner. Setzt ihn zurück.',rede:['stein-urteil-keiner'],setzt:['schuld-keiner']}]}]},
   graben:{aufgabe:'Grab den Grenzstein am Hollbach aus',hinweis:'Er steht drei Schritt zu weit',nach:'setzen',ziele:[
-   {ort:'Grenze am Hollbach',aktion:'Stein ausgraben',x:-80,z:85.5,hoehe:1.3,ding:'grenzsteinSchief',danach:'weg',klang:'Graben',gibt:{grenzstein:1}}]},
+   {ort:'Grenze am Hollbach',aktion:'Stein ausgraben',handlung:'aufnehmen',x:-80,z:85.5,hoehe:1.3,ding:'grenzsteinSchief',danach:'weg',klang:'Graben',gibt:{grenzstein:1}}]},
   setzen:{aufgabe:'Setz den Grenzstein zurück',hinweis:'Er gehört auf die drei Scherben',nach:'melden',ziele:[
-   {ort:'Grenze am Hollbach',aktion:'Stein auf die Scherben setzen',x:-83.4,z:83.6,hoehe:1.3,ding:'grenzstein',danach:'da',klang:'Graben',nimmt:{grenzstein:1}}]},
+   {ort:'Grenze am Hollbach',aktion:'Stein auf die Scherben setzen',handlung:'geben',x:-83.4,z:83.6,hoehe:1.3,ding:'grenzstein',danach:'da',klang:'Graben',nimmt:{grenzstein:1}}]},
   melden:{aufgabe:'Geh zu Schultheiß Caspar am Rathaus',hinweis:'Der Stein steht wieder richtig',nach:'fertig',ziele:[{person:10,rede:['stein-ende','stein-lohn'],gibt:{heller:5}}]}
  }}
 };

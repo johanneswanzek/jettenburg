@@ -2,15 +2,15 @@
 // Testschnittstelle: der einzige Weg, auf dem Browser-Tests und tools/schnappschuss.js ins Spiel greifen.
 // Jede Funktion ist ein dünner Durchgriff. Die Namen des Spiels werden erst beim Aufruf gelesen, nie beim Laden.
 // Rückgaben sind einfache Daten. Das Spiel selbst ruft nichts hiervon auf.
-import './reihenspiel.js';
-import {cameraFocus,endFilm,film} from './regie.js';
+import './eingabe.js';
+import {cameraFocus,endFilm,film,laufWeite} from './regie.js';
 import {GRENZEN,inDerWelt} from './kollision.js';
 import {$,H,T,V,cam,cos,dist,gableGeo,intersects,karten,kartenFormat,laubSchatten,leaf,leaves,obstacles,pi,renderer,scene,setzeStimmung,sin,sky,small,sonneRichtung,stimmungName,strahlenKraft,sun,umgebungMitHimmel} from './welt.js';
 import {rauch} from './rauch.js';
 import {assets,kronen} from './details.js';
 import {standflecken} from './figurstoff.js';
 import {anschlaege,duty,nachschlaege,villagers} from './leben.js';
-import {ao,cull,framebuffer,nachbearbeitet,post,qualityLevel,rangeObjects,screenCam,screenScene} from './licht.js';
+import {ao,cull,framebuffer,nachbearbeitet,paint,post,qualityLevel,rangeObjects,screenCam,screenScene} from './licht.js';
 import {landmarks} from './ort.js';
 import {bachsteine,kiesel,laufwasser,schwalbenBeginn,schwalbenSchrecks,wasserGlanz} from './alltag.js';
 import {belebt,puppen} from './schritte.js';
@@ -20,7 +20,7 @@ import {chapter,chapters,errands,finale,questPeople} from './auftrag.js';
 import {wiesenhalme} from './wiese.js';
 import {brotLage} from './brotstand.js';
 import {STAND_SCHLUESSEL} from './spielstand.js';
-import {activeLine,adapt,anfang,bankToene,direct,factor,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,use,visit} from './spiel.js';
+import {activeLine,adapt,anfang,bankToene,direct,factor,gangbild,hush,knapp,mausfund,near,notice,photograph,player,playing,sceneTime,setzeSpiel,silent,sitz,stage,standWelt,started,stimmziel,t,use,vel,visit} from './spiel.js';
 import {bauteile} from './siedlung.js';
 import {nachladen} from './nachladen.js';
 import {REIHEN_AB,heimlamm,redeWeiter,reihenOrte,reihenPlaetze,reihenZiel,reihenlauf,sprecher,waehle} from './reihenspiel.js';
@@ -28,8 +28,9 @@ import {angebote,aufgabeVon,laufende,stufeVon} from './reihenlauf.js';
 import {MIM} from './mimik.js';
 import {FACH,FERN,teilnetz} from './gewand.js';
 import {FUNDORTE} from './gegenstaende.js';
-import {UNTERLAGE,fundNetze,haende,kerze} from './ausruestung.js';
+import {AUSRUESTUNG,UNTERLAGE,fundNetze,haende,kerze} from './ausruestung.js';
 import {erhalte,gibAb,tasche,tempo} from './inventar.js';
+import {bewegeHandlung,buehne,handle,handlung,handlungsReihe} from './handlung.js';
 import {zeigeMessung} from './messung.js';
 import {klangAn,musikAusblick,tracks} from './klang.js';
 window.jettenburg={
@@ -128,6 +129,8 @@ window.jettenburg={
     return {schluessel,ding,menge,x,z,sichtbar:m.visible,gezeichnet:m.visible&&m.parent.visible,tiefe:new T.Box3().setFromObject(m,true).min.y-H(x,z)-UNTERLAGE[auf]}}),
   // Name, Nummer und Ort der Auftraggeber aus den Questreihen.
   gaeste:()=>gaeste.map(({i,name,x,z})=>({i,name,x,z})),
+  // Tempo in Metern je Sekunde, Federn der Kamera, Weitung des Bilds beim Laufen und Neigung des Kopfs zur Seite.
+  gang:()=>({tempo:vel.length(),federn:[gangbild.hoch.x,gangbild.nicken.x,gangbild.rollen.x],weite:laufWeite,rollen:cam.rotation.z,nicken:cam.rotation.x-player.pitch}),
   // Ob Person `i` das Gegenüber ist. Ab 6 zählen die Auftraggeber der Questreihen.
   gegenueber:i=>near===sprecher(i),
   // Gesprächsstand.
@@ -140,6 +143,14 @@ window.jettenburg={
   haende:()=>haende?{sichtbar:haende.gruppe.visible,rechts:haende.rechts.wurzel.visible?haende.rechts.ding:null,links:haende.links.wurzel.visible?haende.links.ding:null,hut:haende.hut.visible,gehoben:haende.rechts.hoch===1,
     faust:haende.rechts.wurzel.getWorldPosition(V()).project(cam).toArray().slice(0,2),licht:!!kerze?.licht.visible,
     vor:haende.rechts.netz?-new T.Box3().setFromObject(haende.rechts.netz,true).applyMatrix4(cam.matrixWorldInverse).min.z:0}:null,
+  // Kennungen aller Dinge, für die es eine Form in der Hand gibt. Ausrüstung kommt beim ersten Griff dazu.
+  handformen:()=>[...new Set([...Object.keys(buehne.dinge),...Object.keys(AUSRUESTUNG?.netze||{})])],
+  // Die laufende Handlung der Hand: Art, Zeit, ob der Kontakt geschehen ist, das sichtbare Ding, die Oberkante von Hand und Ding im Bild (-1 unterer Rand, 1 oberer), ob ein Stein fliegt, wie viele noch folgen, wie weit die Hand vor das Auge ragt (Meter) und wie weit der Strahl aus dem Krug den Becher im Bild verfehlt (halbe Bildhöhen, ohne Strahl null).
+  handlung:()=>{const b=buehne,sichtbar=b.gruppe.visible,teil=b.schuh.visible?b.schuh:b.hand.griff.children[0];b.gruppe.updateMatrixWorld(true);
+    return {art:handlung?.art||null,zeit:handlung?.zeit??0,kontakt:!!handlung?.schlag,sichtbar,ding:sichtbar&&Object.keys(b.dinge).find(id=>b.dinge[id].visible)||null,
+      oben:sichtbar?Math.max(...[teil,...Object.values(b.dinge).filter(o=>o.visible&&teil!==b.schuh)].map(o=>{const k=new T.Box3().setFromObject(o,true);return k.getCenter(V()).setY(k.max.y).project(cam).y})):null,stein:b.stein.visible,folgt:handlungsReihe.length,
+      vor:sichtbar?-new T.Box3().setFromObject(teil,true).applyMatrix4(cam.matrixWorldInverse).min.z:0,
+      daneben:sichtbar&&b.strahl.visible&&handlung?.ziel?(([p,q])=>Math.hypot((p.x-q.x)*cam.aspect,p.y-q.y))([b.strahl.localToWorld(V(0,-1,0)),handlung.ziel.localToWorld(V(0,.1,0))].map(v=>v.project(cam))):null}},
   // Dreiecke des Kopftuchs je Hauptfigur, 0 ohne Tuch. Maße des Tuchs von Agnes in Metern: Breite und `schutz`, der tiefste Punkt über der Stirn, von der Augenhöhe gemessen.
   haube:()=>{
     const tuch=i=>{const g=villagers[i].puppe.nah,s=g.attributes.stoff,fach=FACH.indexOf('kopftuch');return [...new Set(g.index.array)].filter(k=>s.getX(k)===fach)};
@@ -324,14 +335,16 @@ window.jettenburg={
       const hoehe=(gang,phase)=>{belebt(o,1,.016,3,gang,phase);o.root.updateMatrixWorld(true);mesh.skeleton.update();
         let tief=Infinity;for(const i of new Set(mesh.geometry.index.array))if(mesh.geometry.attributes.position.getY(i)<.3)tief=Math.min(tief,mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld).y-H(x,z));return tief};
       return {name:o.name,stand:hoehe(0,0),gang:Array.from({length:8},(_,k)=>hoehe(1,k/8))}})}},
+  // Beginnt eine Handlung, rechnet sie bis `zeit` vor und zeichnet ein Bild. Für Aufnahmen und Prüfungen an einer festen Stelle der Bewegung.
+  spieleHandlung:(art,ding,zeit)=>{handle(art,{ding});for(let k=0;k<Math.round(zeit*50);k++)bewegeHandlung(.02);paint()},
   // Lässt `s` Sekunden Spielzeit verstreichen.
   spule:s=>{setzeSpiel.t(t+(s))},
   // Schlüssel des Spielstands im Speicher.
   standSchluessel:()=>STAND_SCHLUESSEL,
   // Weltangaben zum Prüfen des Spielstands. Ein Verweis für Aufrufe in der Seite, keine einfachen Daten.
   standWelt:()=>standWelt,
-  // Ob das Gegenüber eine Aktion anbietet, die noch offen ist: eine Station oder der Platz am Wirtstisch.
-  stationBereit:()=>!!(near&&near.action&&!near.done),
+  // Ob das Gegenüber eine offene Station des Auftrags ist. Klopfen, Steinwurf und Sitzplatz zählen nicht.
+  stationBereit:()=>!!errands[stage]?.includes(near)&&!near.done,
   // Sichtbarkeit der Werkstücke an den Stationen.
   stationenSichtbar:()=>Object.fromEntries(['minze','becher'].map(g=>[g,errands[STUFEN.findIndex(s=>s.gegenstand===g)].map(o=>o.prop.visible)])),
   // Zahl der Hühner, der Passanten und der spielenden Kinder.
