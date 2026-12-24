@@ -127,6 +127,26 @@ test('Klangquellen: Hörweite, Tageszeit, Feld und Bach', () => {
   assert.deepEqual([K.quellenPegel(q('Frosch'), 0, 0, 40, 'abend') > 0, K.quellenPegel(q('Frosch'), 0, 0, 5, 'abend') > 0], [false, true]);
 });
 
+test('Regen: Er klingt nach seiner Stärke, Vögel, Bienen und Grillen schweigen, alles andere bleibt', () => {
+  const pegel = (o, ...rest) => K.quellenPegel(o, (o.x ?? 150) + (o.ab ?? 0), o.z ?? 150, 5, o.zeiten?.[0] ?? 'nachmittag', ...rest);
+  assert.deepEqual(K.KLANGQUELLEN.filter(o => o.trocken).map(o => o.klang).sort(), ['Bienen', 'Grillen', 'Holzhacken', 'Kuckuck', 'Specht']);
+  for (const o of K.KLANGQUELLEN) {
+    if (o.regen) { assert.deepEqual([pegel(o), pegel(o, .5), pegel(o, 1)], [0, .5 * o.laut, o.laut]); continue; }
+    assert.ok(pegel(o) > 0, o.klang + ' klingt ohne Angabe zum Regen wie bisher');
+    assert.equal(pegel(o, .29), pegel(o), o.klang + ' im Nieseln');
+    assert.equal(pegel(o, 1), o.trocken ? 0 : pegel(o), o.klang + ' im Regen');
+  }
+  const werte = [[0, 0], [1, 0], [0, 1], [1, 1], [.5, .25]].map(([regen, nacht]) => +K.wiesenpegel(regen, nacht).toFixed(3));
+  assert.deepEqual(werte, [1, .2, .2, .2, .6], 'Regen und Nacht dämpfen die Wiese, aber nicht doppelt');
+});
+
+test('nachts spielt nur im Ochsen ein Stück des Nachmittags', () => {
+  for (const ort in imSpiel) {
+    const nachts = imSpiel[ort].nacht || imSpiel[ort].nachmittag, gleich = nachts.some(n => imSpiel[ort].nachmittag.includes(n));
+    assert.equal(gleich, ort === 'ochsen', ort);
+  }
+});
+
 test('Schritte klingen nach dem Boden', () => {
   assert.deepEqual([K.untergrund(-41, -21, true), K.untergrund(60, 60, true), K.untergrund(60, 60, false)], ['stein', 'erde', 'gras']);
 });

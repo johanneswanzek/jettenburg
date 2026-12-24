@@ -15,23 +15,24 @@ import {wegweisung} from './wegweisung.js';
 import {landmarks} from './ort.js';
 import {lautform} from './lautform.js';
 import {HALTUNGEN} from './bewegung.js';
+import {trocken} from './luft.js';
 const villagers=[];
 const handShape=new T.BufferGeometry();
 handShape.setAttribute('position',new T.Float32BufferAttribute(HAND[0].map(x=>x*.000102),3));handShape.setIndex(HAND[1]);handShape.computeVertexNormals();
 function group(parent,x=0,y=0,z=0){let obj=new T.Group();obj.position.set(x,y,z);parent.add(obj);return obj}
 const fabrics=new Map(),linen=tex('rough_linen_n',true),wool=tex('poly_wool_herringbone'),woolN=tex('poly_wool_herringbone_n',true),hide=tex('brown_leather');
-const cloth=new T.MeshStandardMaterial({map:wool,normalMap:woolN,color:C(0xffffff).multiplyScalar(1.72),roughness:.99,normalScale:new T.Vector2(.47,.47)});
+const cloth=trocken(new T.MeshStandardMaterial({map:wool,normalMap:woolN,color:C(0xffffff).multiplyScalar(1.72),roughness:.99,normalScale:new T.Vector2(.47,.47)}));
 function piece(parent,geo,col,x,y,z,w=1,h=1,d=1){
  if(!col.isMaterial&&!fabrics.has(col)){
-  let m=cloth.clone();m.color.multiply(C(col));m.side=T.DoubleSide;
+  let m=trocken(cloth.clone());m.color.multiply(C(col));m.side=T.DoubleSide;
   if([0xe6d6b1,0xb5a284].includes(col)){m.map=wool;m.normalMap=linen;m.normalScale.set(.41,.41);m.color=C(col).multiplyScalar(4.62)}
-  if(geo===orb&&w<.08||geo===cube)m=new T.MeshStandardMaterial({color:col,roughness:.83});
+  if(geo===orb&&w<.08||geo===cube)m=trocken(new T.MeshStandardMaterial({color:col,roughness:.83}));
   fabrics.set(col,m)
  }
  let m=new T.Mesh(geo,col.isMaterial?col:fabrics.get(col));m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m
 }
 // Bake rigid details sharing one joint into one coloured mesh.
-const trimMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.79});
+const trimMat=trocken(new T.MeshStandardMaterial({vertexColors:true,roughness:.79}));
 function joinTrim(parent){
  const parts=parent.children.filter(m=>m.isMesh&&!m.userData.animated&&!m.material.map&&!m.material.normalMap&&!m.material.vertexColors);
  if(parts.length<2)return;
@@ -64,7 +65,7 @@ function stitched(i){
   }
  });
  trim.colorSpace=T.SRGBColorSpace;trim.wrapS=T.RepeatWrapping;trim.repeat.x=10;trim.anisotropy=4;
- return braids[i]=new T.MeshStandardMaterial({side:T.DoubleSide,map:trim,roughness:.85,normalMap:linen,normalScale:new T.Vector2(.29,.29)})
+ return braids[i]=trocken(new T.MeshStandardMaterial({side:T.DoubleSide,map:trim,roughness:.85,normalMap:linen,normalScale:new T.Vector2(.29,.29)}))
 }
 function resident(person,i){
  const [name,trade,color]=person,man=[1,2,4].includes(i),tunic=parseInt(color,16);
@@ -73,7 +74,7 @@ function resident(person,i){
  const eyes=[];
  const face=besetzeKopf(head,i,eyes);
  if(man){
-  const filz=cloth.clone();filz.side=T.DoubleSide;filz.normalScale.set(.9,.9);filz.color=C(i===2?0x6b5138:i===4?0x7a5a35:tunic).multiplyScalar(i===1?2.2:3.6);
+  const filz=trocken(cloth.clone());filz.side=T.DoubleSide;filz.normalScale.set(.9,.9);filz.color=C(i===2?0x6b5138:i===4?0x7a5a35:tunic).multiplyScalar(i===1?2.2:3.6);
   const hut=piece(head,kopfputz(i===4?KREMPE:BARETT),filz,0,0,.002,i===1?1.09:1.03,1.03,1.05);hut.rotation.z=i===1?.07:-.04;
   // Das Band liegt knapp außen auf dem Hut und macht dessen Falten und Neigung mit.
   piece(hut,kopfputz(i===4?[[.108,.064],[.1135,.066],[.1125,.082],[.106,.084]]:[[.105,.048],[.112,.05],[.112,.067],[.104,.07]]),stitched(i),0,0,0);

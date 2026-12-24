@@ -33,7 +33,7 @@ let setzeLuft,LUFTWERT,LUFTFARBE;
  c.lights_physical_fragment=`
  #ifndef TROCKEN
  {float oben=clamp(dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz),0.,1.),nass=wetterwerte.x*mix(.4,1.,oben);
-  diffuseColor.rgb*=mix(1.,.62,nass);roughnessFactor=mix(roughnessFactor,.3,nass*.8);}
+  diffuseColor.rgb*=mix(1.,.62,nass);roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.3),nass*.8);}
  #endif
  `+c.lights_physical_fragment;
  c.fog_pars_vertex='#ifdef USE_FOG\n varying vec3 vLuft;\n#endif';

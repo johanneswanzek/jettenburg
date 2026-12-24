@@ -138,6 +138,19 @@ def laub(r, i, q):
     return (.35 * rausch(r, sek, 120, 700, 1) * (.4 + .6 * boe) + .8 * rausch(r, sek, 900, 4200, 1) * boe * fein + .5 * rausch(r, sek, 3000, 8500, 1) * boe ** 2 * fein)
 
 
+@klang('Regen', ziel=-27, schleife=14)
+def regen(r, i, q):
+    """Landregen: breites Rauschen, das leicht an- und abschwillt, davor einzelne Tropfen auf Blatt, Stein und Holz."""
+    sek = 14
+    y = (.8 + .2 * wander(r, sek, .6)) * (.75 * rausch(r, sek, 500, 6500, 1) + .3 * rausch(r, sek, 120, 600, 1))
+    for _ in range(1500):
+        hz = r.uniform(900, 4200)
+        t = zeit(.03)
+        tropfen = np.sin(2 * np.pi * hz * (1 + 2 * t) * t) * np.exp(-t / r.uniform(.002, .006)) * np.minimum(1, t / .0006)
+        setze_rund(y, tropfen, r.uniform(0, sek), min(5, r.exponential(1.1)))
+    return y
+
+
 @klang('Bienen', ziel=-30, schleife=9)
 def bienen(r, i, q):
     """Schwarm im Birnbaum: viele leicht verstimmte Flügeltöne um 230 Hz, einzelne kommen vorbei."""

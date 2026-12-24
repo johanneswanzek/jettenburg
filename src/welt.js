@@ -125,7 +125,7 @@ const himmelBereit=()=>himmelWartet===null;
 // Lädt und dekodiert das Bild einer Stimmung, ohne Speicher auf der Grafikkarte zu belegen.
 function ladeHimmel(name){
  if(himmelBilder[name]||himmelRoh[name])return;
- const im=new Image();himmelRoh[name]='laedt';im.src=file(LUFTWERTE[name].himmelBild+'.webp');
+ const im=document.createElementNS('http://www.w3.org/1999/xhtml','img');himmelRoh[name]='laedt';im.src=file(LUFTWERTE[name].himmelBild+'.webp');
  im.decode().then(()=>{
   himmelRoh[name]=im;
   if(small){const c=himmelRoh[name]=document.createElement('canvas');c.width=2048;c.height=1024;c.getContext('2d').drawImage(im,0,0,2048,1024)}
@@ -210,14 +210,14 @@ const hellerTag=helligkeit(C(STIMMUNGEN.nachmittag.rauchFarbe));
 function mischeStimmung(von,nach,anteil,wetter=null,dt=Infinity){
  const {licht,luft}=mischeWerte(von,nach,anteil),{bedeckt,regen,nebel,naesse}=wetter||KLAR,sofort=dt===Infinity;
  stimmungName=nameAus({von,nach,anteil});
- setzeFarbe(scene.fog.color,licht.nebelFarbe);scene.fog.density=licht.nebelDichte*(1+2*nebel);
+ setzeFarbe(scene.fog.color,licht.nebelFarbe);scene.fog.density=licht.nebelDichte*(1+2*nebel+.8*regen);
  // Unter Wolken ist alles grau: Himmel, Dunst, Spiegelungen. Ihre Helligkeit folgt der Farbe des Nebels.
  const hell=helligkeit(scene.fog.color),grau=[hell*.86,hell*.9,hell*.96],g=himmelGrau.value,zuGrau=(l,k=1)=>l.map((v,i)=>v+(grau[i]*k-v)*.8*bedeckt);
  [g.x,g.y,g.z]=grau;g.w=.8*bedeckt;
  luft.kuehl=zuGrau(luft.kuehl,.8);luft.warm=zuGrau(luft.warm,.8);luft.glutStaerke*=1-bedeckt;
  setzeLuft(luft,licht.sonneVersatz);strahlenKraft.value=luft.strahlen*(1-bedeckt);scene.environmentIntensity=luft.umgebungHelle;
  fuehreHimmel(von,nach,anteil,dt);
- renderer.toneMappingExposure=licht.belichtung;
+ renderer.toneMappingExposure=licht.belichtung*(1-.2*regen);
  setzeFarbe(sun.color,licht.sonneFarbe);sun.intensity=licht.sonneStaerke*(1-.75*bedeckt);
  setzeFarbe(hemi.color,licht.himmelOben);setzeFarbe(hemi.groundColor,licht.himmelUnten);hemi.intensity=licht.himmelStaerke*(1+.5*bedeckt);
  setzeFarbe(bounce.color,licht.aufhellerFarbe);bounce.intensity=licht.aufhellerStaerke;
@@ -302,6 +302,20 @@ let mask,maskCtx;
 function canvas(w,h,paint){
  const e=document.createElement('canvas');e.width=w;e.height=h;paint(e.getContext('2d'));let t=new T.CanvasTexture(e);return t
 }
+// Ringe fallender Tropfen als Neigung des Wassers. Je Feld von 30 cm ein Tropfen, zwei Lagen gegeneinander versetzt.
+const PFUETZEN_GLSL=`uniform float seconds;
+ float pfuetzenHash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+ vec2 regenRinge(vec2 p){
+  vec2 neigung=vec2(0.);
+  for(int i=0;i<2;i++){
+   vec2 q=p/.3+float(i)*vec2(3.37,7.61),feld=floor(q);float zeit=seconds*1.6+pfuetzenHash(feld)*9.,lauf=fract(zeit);
+   vec2 d=q-feld-.5-.4*(vec2(pfuetzenHash(feld+floor(zeit)),pfuetzenHash(feld.yx+floor(zeit)*1.7))-.5);
+   float r=length(d),welle=r-lauf*.3;
+   neigung+=d/max(r,.01)*sin(welle*60.)*exp(-welle*welle*400.)*(1.-lauf)*.5;
+  }
+  return neigung;
+ }
+`;
 function ground(){
  const contact=contactMap();
  const resolution=2048,unit=resolution/600;
@@ -321,9 +335,9 @@ function ground(){
  if(!small)for(const t of [cob,cn,pflasterKarte])t.anisotropy=16;
  const mat=new T.MeshStandardMaterial({map:grass,normalMap:gn,roughness:.95,normalScale:new T.Vector2(1.,1.)});
  mat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{earth:{value:earth},en:{value:en},contact:{value:contact},dirt:{value:dirt},mask:{value:mask},dn:{value:dn},cob:{value:cob},cn:{value:cn},pflasterKarte:{value:pflasterKarte},pflasterSonne:sonneRichtung});
+  Object.assign(s.uniforms,{seconds:tickUniform,earth:{value:earth},en:{value:en},contact:{value:contact},dirt:{value:dirt},mask:{value:mask},dn:{value:dn},cob:{value:cob},cn:{value:cn},pflasterKarte:{value:pflasterKarte},pflasterSonne:sonneRichtung});
   s.vertexShader='varying vec3 bodenOrt;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n bodenOrt=position;');
-  s.fragmentShader=wiesenton+'uniform sampler2D dirt,mask,dn,cob,cn,contact,earth,en;\n'+PFLASTER_GLSL+s.fragmentShader.replace('#include <map_fragment>',`
+  s.fragmentShader=wiesenton+PFUETZEN_GLSL+'uniform sampler2D dirt,mask,dn,cob,cn,contact,earth,en;\n'+PFLASTER_GLSL+s.fragmentShader.replace('#include <map_fragment>',`
   vec2 p=vMapUv;
   vec3 meadow=texture2D(map,p/4.).rgb;
   float noise=texture2D(map,p/21.).r;
@@ -380,6 +394,14 @@ function ground(){
   float korn=.6+1.6*texture2D(map,p/1.7).g;
   vec3 gras=wiesenton(p)*korn;
   diffuseColor.rgb*=mix(gras,soil*(.675+noise*1.72)*.92,path)*texture2D(contact,vec2(.5,.36666667)+p/600.).r;
+  // Pfützen: Ab halber Nässe läuft Wasser in die Senken des Wegs, zuerst in Fugen und Tritte.
+  float pfuetze=0.;
+  if(wetterwerte.x>.5&&path>.5){
+   float senke=.72*pfRausch(p*.42+31.)+.28*pfRausch(p*1.9)-.16*mix(smoothstep(.1,.5,rock.r),parm.b,pflaster);
+   float ufer=mix(.80,.62,smoothstep(.5,1.,wetterwerte.x));
+   pfuetze=smoothstep(ufer,ufer+.035,senke)*smoothstep(.6,.9,path)*(1.-einfassung);
+   diffuseColor.rgb*=mix(1.,.35,pfuetze);
+  }
   `).replace('#include <normal_fragment_maps>',`
   vec3 rinnenN=vec3(.5,.5,1.);
   if(einfassung>.01){
@@ -388,12 +410,15 @@ function ground(){
   }
   vec3 mapN=mix(texture2D(normalMap,p/4.).xyz,mix(mix(texture2D(dn,p/1.9+jitter*.06).xyz,texture2D(en,p/4.5).xyz,.25),mix(mix(textureGrad(cn,pq,pgx,pgy).xyz,rinnenN,einfassung),vec3(.5,.5,1.),wasser*.9),pflaster),path)*2.-1.;
   mapN.xy*=normalScale*(1.+.5*pflaster);normal=normalize(tbn*mapN);
+  if(pfuetze>.01){vec2 ring=wetterwerte.z>.01&&fern<16.?regenRinge(p)*wetterwerte.z*(1.-smoothstep(9.,16.,fern)):vec2(0.);
+   normal=normalize(mix(normal,normalize((viewMatrix*vec4(ring.x,1.,ring.y,0.)).xyz),pfuetze));}
   `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
   roughnessFactor=mix(roughnessFactor,mix(mix(.62,.95,parm.g),.42,feucht),pflaster*path);
   roughnessFactor=mix(roughnessFactor,.12,wasser*path);
+  roughnessFactor=mix(roughnessFactor,.06,pfuetze);
   `)
   // Halme und Erde verschatten einander, nur nasser Stein und Wasser spiegeln den Himmel. Sonst liegt Blau auf der Wiese.
-  .replace('#include <aomap_fragment>','#include <aomap_fragment>\n reflectedLight.indirectSpecular*=mix(.2,1.,max(pflaster*path*.6,wasser*path));')
+  .replace('#include <aomap_fragment>','#include <aomap_fragment>\n reflectedLight.indirectSpecular*=mix(.2,1.,max(max(pflaster*path*.6,wasser*path),pfuetze));')
  };
  // Tiles outside the camera can be discarded before sending terrain to the GPU.
  for(let a=-4;a<4;a++)for(let b=-4;b<4;b++){

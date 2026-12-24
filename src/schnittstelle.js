@@ -40,6 +40,9 @@ import {zeigeMessung} from './messung.js';
 import {klangAn,musikAusblick,tracks} from './klang.js';
 import {STIMMUNGEN} from './lichtstimmung.js';
 import {WETTERARTEN} from './wetter.js';
+import {regenStand} from './regen.js';
+import {fensterwert} from './tageszeit.js';
+import {wetterwerte} from './luft.js';
 window.jettenburg={
   // Die Antworten, die gerade zur Wahl stehen, oder null.
   antworten:()=>$('wahl')?[...$('wahl').children].map(b=>b.textContent.replace(/^\d+\s+·\s+/,'')):null,
@@ -138,6 +141,16 @@ window.jettenburg={
   },
   // Ob das Spiel die sparsame Fassung gebaut hat, ob die Zeichenfläche Kanten glättet, und die Größe der Schattenkarte.
   fassung:()=>({sparsam:small,kantenglaettung:renderer.getContext().getContextAttributes().antialias,schattenkarte:sun.shadow.mapSize.x}),
+  // Fenster des Dorfs ohne Kirchenfenster: Zahl und wie viele davon gerade leuchten, gerechnet wie im Shader.
+  fensterlichter(){
+    let zahl=0,hell=0;
+    scene.traverse(m=>{
+      if(!m.isInstancedMesh||m.material.customProgramCacheKey()!=='fensterfalse')return;
+      const lagen=m.userData.blocks?m.userData.blocks.flatMap(b=>b.items.map(([matrix])=>matrix.elements)):Array.from({length:m.count},(_,i)=>m.instanceMatrix.array.subarray(i*16,i*16+16));
+      for(const e of lagen){zahl++;if(fensterwert(...[12,13,14].map(k=>Math.fround(e[k])))<wetterwerte.y*.6)hell++}
+    });
+    return {zahl,hell};
+  },
   // Zahl der Firstziegel auf den Häusern am Markt und der Stellen, die ohne Haus darunter frei blieben.
   firstziegel:()=>({...firste}),
   // Schaltet den Fotomodus.
@@ -194,6 +207,8 @@ window.jettenburg={
     const stirn=punkte.filter(k=>Math.abs(p.getX(k))<=.048&&p.getZ(k)>data.auge[2]-.02).map(k=>p.getY(k)-data.auge[1]);
     return {dreiecke,breite:Math.max(...x)-Math.min(...x),schutz:Math.min(...stirn)};
   },
+  // Falsch, solange nach einem Sprung der Uhr das Himmelsbild noch lädt.
+  himmelBereit,
   // Je Huhn Ort, Hof, ob es flattert und ob an seiner Stelle ein Mensch den Weg sperrt.
   huehner:()=>dorfStatistik().filter(o=>o[0]==='Huhn').map(([,x,z,,,hof,flattert])=>({x,z,hof:{x:hof[0],z:hof[1]},flattert,imWeg:passantImWeg(x,z)})),
   // Kamera und Bildweg des letzten Bildes. `schaerfe` und `gewicht` sind die Werte, mit denen die Nachbearbeitung lief, ohne sie 0.
@@ -297,6 +312,8 @@ window.jettenburg={
       proben:anzahl?[reihe[0],reihe[anzahl-1]].map(({quelle,alter,x,y,z,radius,alpha,abstand})=>({id:quelle.id,alter,x,y,z,radius,alpha,abstand})):[]}},
   // Wie `belebe`, samt Spieluhr und Bewohnern: `s` Sekunden ganze Spielzeit in Schritten von .05 s, ohne Bilder.
   rechne:s=>{for(let k=0;k<s*20;k++){setzeSpiel.t(t+(.05));setzeSpiel.sceneTime(sceneTime+(.05));for(const o of villagers)duty(o,t,.05);belebeDorf(sceneTime,.05);tagesgang(.05)}},
+  // Regen: unterDach (liegt über dem Spieler ein Dach), gebaute Höhenkarten, sichtbar.
+  regen:regenStand,
   // Stand der Questreihen: der gespeicherte Lauf, offene Angebote, laufende Aufträge mit Buchtext und die offenen Orte.
   reihen:()=>({lauf:structuredClone(reihenlauf),angebote:stage<REIHEN_AB?[]:angebote(reihenlauf),laufende:laufende(reihenlauf).map(id=>({id,stufe:stufeVon(reihenlauf,id),aufgabe:aufgabeVon(reihenlauf,id)})),
     ziel:reihenZiel()?.name??null,orte:reihenOrte().map(({id,k,name,action,root:{position:p},prop})=>({id,k,name,aktion:action,x:p.x,z:p.z,sichtbar:prop?prop.visible:null})),
@@ -385,12 +402,6 @@ window.jettenburg={
   spieleHandlung:(art,ding,zeit)=>{handle(art,{ding});for(let k=0;k<Math.round(zeit*50);k++)bewegeHandlung(.02);paint()},
   // Lässt `s` Sekunden Spielzeit verstreichen.
   spule:s=>{setzeSpiel.t(t+(s))},
-  // Stellt die Uhr des Dorfs. Licht und Wetter gelten sofort. Ohne `laeuft` bleibt sie stehen.
-  stelleUhr:(stunde,tag=1,laeuft=false)=>setzeSpiel.uhr({tag,stunde},!laeuft),
-  // Uhr des Dorfs: {tag, stunde, laeuft, wetter, karten}. karten zählt die gebauten Umgebungskarten.
-  uhr:()=>({...uhr,laeuft:uhrLaeuft(),wetter:wetterZiel(),karten:umgebungskarten}),
-  // Falsch, solange nach einem Sprung der Uhr das Himmelsbild noch lädt.
-  himmelBereit,
   // Schlüssel des Spielstands im Speicher.
   standSchluessel:()=>STAND_SCHLUESSEL,
   // Weltangaben zum Prüfen des Spielstands. Ein Verweis für Aufrufe in der Seite, keine einfachen Daten.
@@ -403,6 +414,8 @@ window.jettenburg={
   statistik:()=>{const alle=dorfStatistik();return {huehner:alle.filter(o=>o[0]==='Huhn').length,passanten:alle.filter(o=>o[0]!=='Huhn').length,kinder:kinderInfo().flatMap(g=>g.kinder).length}},
   // Ob die Spielfigur in einem Hindernis steht.
   steheFest:()=>intersects(player.x,player.z,.285),
+  // Stellt die Uhr des Dorfs. Licht und Wetter gelten sofort. Ohne `laeuft` bleibt sie stehen.
+  stelleUhr:(stunde,tag=1,laeuft=false)=>setzeSpiel.uhr({tag,stunde},!laeuft),
   // Stellt die Figur vor eine Person.
   stelleVorPerson:i=>{
     // Die Bewohner gehen umher. Der Standpunkt liegt auf der Seite, die am weitesten von den übrigen entfernt ist.
@@ -456,6 +469,8 @@ window.jettenburg={
   },
   // Beendet Vertonung und Kamerafahrt.
   ueberspringe:()=>{hush();endFilm(true)},
+  // Uhr des Dorfs: {tag, stunde, laeuft, wetter, karten}. karten zählt die gebauten Umgebungskarten.
+  uhr:()=>({...uhr,laeuft:uhrLaeuft(),wetter:wetterZiel(),karten:umgebungskarten}),
   // Setzt die übergebenen Felder der Spielfigur.
   versetze:o=>{for(const k of ['x','z','yaw','pitch'])if(o[k]!==undefined)player[k]=o[k]},
   // Wählt im Gespräch die Antwort mit der Nummer `n`, ab 0.

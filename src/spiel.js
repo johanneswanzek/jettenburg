@@ -7,7 +7,7 @@ import {FESTE_STUNDE,UHR,fensterlicht,lichtZur,rueckeUhr} from './tageszeit.js';
 import {festesWetter,wetterZur} from './wetter.js';
 import {wetterwerte} from './luft.js';
 import {$,H,T,V,animated,cam,clamp,cos,dist,file,flora,flush,frameAt,ground,himmelBereit,himmelslicht,intersects,jobs,ladeHimmel,loaded,market,mischeStimmung,mobile,onRoad,pi,rand,range,renderer,roads,scene,setzeKartenNaehe,setzeWelt,sin,sky,small,stelleSonne,sun,tickUniform,village} from './welt.js';
-import {atmosphere,details,finishing,holeDaten,objects} from './details.js';
+import {atmosphere,details,finishing,holeDaten,leuchteLaternen,objects} from './details.js';
 import {duty,resident,villagers} from './leben.js';
 import {paint} from './licht.js';
 import {ritzFund} from './ritzbild.js';
@@ -35,7 +35,7 @@ import {baueHandlungen,bewegeHandlung,brichHandlungAb,handle,handlungLaeuft,klop
 import {blicktempo,druecke,gamepad,gehwunsch,greifeSteuerkreis,imGehfeld,joy,joystick,kameraRuhig,liesGamepad,loseSteuerkreis,pruefeVorgemerkt,vergissDruck,vibriere} from './eingabe.js';
 import {GANG,beschleunige,federn,neueFeder,schrittlaenge,wippen,zieltempo} from './gang.js';
 import {MUSIKSPUREN,dorfklang,klangAn,klangVorab,musikTakt,tracks} from './klang.js';
-import {KLAENGE,RUFE,untergrund} from './klangplan.js';
+import {KLAENGE,RUFE,untergrund,wiesenpegel} from './klangplan.js';
 import {zeigeMessung} from './messung.js';
 const anfang={x:-36,z:-14,yaw:-.88,pitch:0},player={...anfang},keys={},vel=new T.Vector2(),pad=new T.Vector2();
 let playing=false,started=false,t=0,sceneTime=0,stepClock=0,last=0,activeLine=-1,direct=false,until=0,near=null,stage=0,notice='',noticeEnd=0,ringAt=-1,ringCount=0,glockeNeu=false,nextTalk=0,tipEnd=0,silent=false;
@@ -116,7 +116,8 @@ function volume(){
  // Am Wirtstisch tritt die Musik zurück.
  musikTakt(mel*(sitz?.5:1)*(speaking?.406:.939),speaking?.084:.2,activeLine>=0||direct,bach);
  dorfklang(speaking?.55:1,bach);
- smooth(faders.Wiese.gain,amb*(speaking?.215:.412),.27);
+ const {von,nach,anteil}=lichtZiel(),nacht=(von==='nacht'?1-anteil:0)+(nach==='nacht'?anteil:0);
+ smooth(faders.Wiese.gain,amb*(speaking?.215:.412)*wiesenpegel(wetterwerte.z,nacht),.27);
  smooth(faders.Wasser.gain,amb*.43*clamp(1-well/13,0,1)**1.72,.126);
  smooth(scenes.Wasser?.pan,anglePan(source[0],source[1])*.77);
  if(spatial&&speaking){
@@ -555,6 +556,8 @@ for(let id of ['music','voice','ambient'])$(id).oninput=volume;
 // Die neue Auflösung leert die Zeichenfläche. In der Pause malt sonst niemand mehr.
 $('quality').onchange=()=>{resize();maleStandbild()};$('stueck').onchange=volume;
 $('licht').onchange=()=>{
+ // Wer mitten im Übergang zum Abend selbst wählt, beendet ihn.
+ blende=null;$('abenddunkel').style.opacity=0;
  lichtAusAdresse=lichtFest=null;stelleLicht();
  maleStandbild()
 };
@@ -709,7 +712,7 @@ function wetterZiel(){const wahl=wetterFest??$('wetter').value;return wahl==='we
 // Überträgt Uhr, Wahl und Wetter auf Licht, Himmel und Fenster. Ohne dt gilt alles sofort, sonst gehen Himmel und Umgebungskarte weich mit.
 function stelleLicht(dt){
  const {von,nach,anteil}=lichtZiel(),folgt=lichtWahl()==='geschichte';
- mischeStimmung(von,nach,anteil,wetterZiel(),dt);wetterwerte.y=fensterlicht(folgt?uhr.stunde:FESTE_STUNDE[von]);
+ mischeStimmung(von,nach,anteil,wetterZiel(),dt);wetterwerte.y=fensterlicht(folgt?uhr.stunde:FESTE_STUNDE[von]);leuchteLaternen(wetterwerte.y);
  // Eine Stunde vor dem Übergang lädt schon das nächste Himmelsbild.
  if(folgt)ladeHimmel(lichtZur((uhr.stunde+1)%24).nach)
 }

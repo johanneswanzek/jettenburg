@@ -1,7 +1,7 @@
 'use strict';
 // Was die eigenen Hände kurz tun (Bewegungen: handpose.js): Dinge in der Hand, Spritzer und Krümel, dazu Anklopfen und Steinwurf. Wichtige Namen: handle, reiheHandlung, bewegeHandlung, brichHandlungAb, streue, klopfAngebot, wurfAngebot.
 import './auftrag.js';
-import {C,H,T,V,cam,clamp,cos,dist,pi,scene,sin,tau,tex,up,wood} from './welt.js';
+import {C,H,T,V,cam,clamp,cos,dist,ohneLicht,pi,scene,sin,tau,tex,up,wood} from './welt.js';
 import {assets,koerper} from './details.js';
 import {leafShape} from './auftrag.js';
 import {handstueck} from './tagwerk.js';
@@ -205,7 +205,7 @@ function baueHandlungen(){
  }
  const strahl=new T.Mesh(new T.CylinderGeometry(.0045,.0028,1,8).translate(0,-.5,0),new T.MeshStandardMaterial({color:0xc3dcd6,roughness:.08,transparent:true,opacity:.5}));
  const splitter=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshLambertMaterial({side:T.DoubleSide}),48);splitter.count=0;splitter.setColorAt(0,C(0xffffff));
- const ringe=[0,1,2].map(()=>{const m=new T.Mesh(new T.RingGeometry(.86,1,40).rotateX(-pi/2),new T.MeshBasicMaterial({color:0xdce8e2,transparent:true,opacity:0,depthWrite:false}));m.visible=false;scene.add(m);return m});
+ const ringe=[0,1,2].map(()=>{const m=new T.Mesh(new T.RingGeometry(.86,1,40).rotateX(-pi/2),ohneLicht(new T.MeshBasicMaterial({color:0xdce8e2,transparent:true,opacity:0,depthWrite:false})));m.visible=false;scene.add(m);return m});
  const stein=DINGFORM.kiesel.form();stein.visible=false;
  gruppe.name='handlung';gruppe.scale.setScalar(BUEHNENMASS);hand.wurzel.visible=true;
  gruppe.add(hand.wurzel,schuh,strahl);scene.add(gruppe,splitter,stein);

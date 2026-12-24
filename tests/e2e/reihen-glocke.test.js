@@ -21,8 +21,9 @@ async function beginneMit(auftraege, schalter = []) {
   await spiel.betreten();
 }
 
-test('der Riemen: zwei von drei Spuren genügen, danach läutet die Glocke und zwei Aufträge warten', async () => {
+for (const nachts of [false, true]) test('der Riemen' + (nachts ? ' nachts bei Regen' : '') + ': zwei von drei Spuren genügen, danach läutet die Glocke und zwei Aufträge warten', async () => {
   await beginneMit([]);
+  if (nachts) await spiel.page.evaluate(() => { jettenburg.stelleUhr(23); jettenburg.setzeWetter('regen'); });
   assert.ok((await reihen()).angebote.includes('riemen'));
   enthaelt(await spiel.fuehreGespraech(JODOK), 'läutet nicht mal die Glocke');
   await spiel.fuehreGespraech(KONRAD);

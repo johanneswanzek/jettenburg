@@ -151,3 +151,15 @@ test('der erreichte Abend bleibt gespeichert und ist optional', () => {
   assert.deepEqual(rund(false), fortschritt, 'vor dem Abend steht kein Feld im Stand');
   assert.deepEqual(leseStand(satz({ progress: { ...fortschritt, abend: 'ja' } }), welt).fortschritt, fortschritt);
 });
+
+test('die Uhr des Dorfs kommt zurück, fehlt in alten Ständen und fällt weg, wenn sie nicht stimmt', () => {
+  const fortschritt = { stage: 4, done: [true, false, false], player: spieler };
+  const gelesen = uhr => leseStand(satz({ progress: { ...fortschritt, uhr } }), welt).fortschritt;
+  const rund = uhr => leseStand(packeStand({ fortschritt: { ...fortschritt, uhr }, einstellungen }), welt).fortschritt.uhr;
+  assert.deepEqual(rund({ tag: 3, stunde: 21.4567 }), { tag: 3, stunde: 21.46 });
+  assert.deepEqual(rund({ tag: 3, stunde: 23.999 }), { tag: 3, stunde: 23.99 }, 'gerundet wird nie auf 24 Uhr');
+  assert.deepEqual(gelesen({ tag: 9999, stunde: 0 }).uhr, { tag: 9999, stunde: 0 });
+  // Ohne Uhr stellt das Spiel Tag 1, 10 Uhr.
+  for (const kaputt of [undefined, null, 'x', 7, [], {}, { tag: 1, stunde: 'x' }, { tag: 1, stunde: 24 }, { tag: 1, stunde: -1 }, { tag: 0, stunde: 5 }, { tag: 1.5, stunde: 5 }, { tag: 10000, stunde: 5 }])
+    assert.deepEqual(gelesen(kaputt), fortschritt, JSON.stringify(kaputt));
+});

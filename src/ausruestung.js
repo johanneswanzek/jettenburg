@@ -13,6 +13,7 @@ import {cleanView,direct,player,sanft,sitz,stage,stepClock,t,vel} from './spiel.
 import {DINGE,FUNDORTE,dingName,wirkung} from './gegenstaende.js';
 import {film,still} from './regie.js';
 import {handlung} from './handlung.js';
+import {trocken} from './luft.js';
 let AUSRUESTUNG=null,ausruestungLaedt=null;
 // Übersetzt die Shader für das Ziel, in das paint() zeichnet. Mit Nachbearbeitung ist das framebuffer, und dafür braucht es andere Fassungen.
 function uebersetze(ding){
@@ -62,7 +63,7 @@ const HALTUNG={
 let haende=null;
 function baueHand(seite){
  // seite: 1 rechte, -1 linke Hand. Die Handform ist eine linke, die rechte entsteht gespiegelt.
- const haut=new T.MeshStandardMaterial({color:0xc48f70,vertexColors:true,roughness:.62});haut.onBeforeCompile=hautlicht;
+ const haut=trocken(new T.MeshStandardMaterial({color:0xc48f70,vertexColors:true,roughness:.62}));haut.onBeforeCompile=hautlicht;
  const wurzel=new T.Group(),griff=new T.Group(),hand=new T.Mesh(fingers(),haut);
  hand.morphTargetInfluences[1]=1;hand.scale.set(-seite,1,1);
  hand.position.set(seite*FAUST.x,-FAUST.y,-FAUST.z);
@@ -71,7 +72,7 @@ function baueHand(seite){
  const achsen=seite>0?[V(-1,0,0),V(0,0,1),V(0,1,0)]:[V(0,1,0),V(0,0,1),V(1,0,0)];
  halter.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(...achsen));
  const gelenk=new T.Object3D();gelenk.position.set(seite*FAUST.x*.6,-FAUST.y-.014,-FAUST.z);halter.add(gelenk);
- const stoff=new T.MeshStandardMaterial({map:wool,normalMap:woolN,normalScale:new T.Vector2(1.2,1.2),roughness:.98});
+ const stoff=trocken(new T.MeshStandardMaterial({map:wool,normalMap:woolN,normalScale:new T.Vector2(1.2,1.2),roughness:.98}));
  // Weiter Ärmel mit Umschlag. Die Falten laufen schräg um den Arm.
  const profil=[[.034,0],[.047,-.004],[.050,.006],[.049,.030],[.046,.034],[.050,.09],[.056,.18],[.062,.30],[.066,ARMLAENGE]].map(([r,y])=>new T.Vector2(r,y));
  const form=new T.LatheGeometry(profil,26),p=form.attributes.position;

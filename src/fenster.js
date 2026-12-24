@@ -3,6 +3,7 @@
 // Laibung, Rahmen und Bleiglas liegen hinter der Wand, gerechnet im Shader statt gebaut.
 // Je Fenster genügt so eine Fläche (Größe in Metern in der Skalierung, Zahl der Flügel in z) samt Einfassung und Bank.
 import {BLEIGLAS,FASSADE} from './fassade.js';
+import {FENSTERWERT_GLSL} from './tageszeit.js';
 import {T,V,box,clamp,cos,draw,himmelKarte,himmelVersatz,plane,range,region,seed,setzeWelt,sin,small,sonneRichtung,spiegelToenung,tau,tex,winds} from './welt.js';
 import {assets} from './details.js';
 import {ashlar,oak,quarry} from './ort.js';
@@ -14,7 +15,7 @@ function laibung(einfassung){
  mat.customProgramCacheKey=()=>'fenster'+stein;
  mat.onBeforeCompile=s=>{
   Object.assign(s.uniforms,{reflection:himmelKarte,himmelVersatz,spiegelToenung,sonneRichtung});
-  s.vertexShader='uniform vec3 sonneRichtung;varying vec3 fLage,fStrahl,fSonne,fMass;varying vec2 fOrt;varying mat3 fAchsen;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  s.vertexShader='uniform vec3 sonneRichtung;flat varying float fWert;'+FENSTERWERT_GLSL+'varying vec3 fLage,fStrahl,fSonne,fMass;varying vec2 fOrt;varying mat3 fAchsen;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    #ifdef USE_INSTANCING
    fMass=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
    mat3 wand=mat3(instanceMatrix[0].xyz/fMass.x,instanceMatrix[1].xyz/fMass.y,instanceMatrix[2].xyz/fMass.z);
@@ -23,8 +24,9 @@ function laibung(einfassung){
    fSonne=sonneRichtung*wand;fAchsen=normalMatrix*wand;
    // Lage entlang der eigenen Wand, sonst trügen alle Fenster dieselben Rauten.
    fOrt=vec2(dot(instanceMatrix[3].xyz,wand[0]),instanceMatrix[3].y);
+   fWert=fensterwert(instanceMatrix[3].xyz);
    #endif`);
-  s.fragmentShader='uniform sampler2D reflection;uniform float himmelVersatz;uniform vec3 spiegelToenung;varying vec3 fLage,fStrahl,fSonne,fMass;varying vec2 fOrt;varying mat3 fAchsen;\n'+(stein?'#define STEIN\n':'')+FASSADE+BLEIGLAS+s.fragmentShader
+  s.fragmentShader='uniform sampler2D reflection;uniform float himmelVersatz;uniform vec3 spiegelToenung;flat varying float fWert;varying vec3 fLage,fStrahl,fSonne,fMass;varying vec2 fOrt;varying mat3 fAchsen;\n'+(stein?'#define STEIN\n':'')+FASSADE+BLEIGLAS+s.fragmentShader
    .replace('#include <map_pars_fragment>','#include <map_pars_fragment>\n'+LAIBUNG)
    .replace('#include <map_fragment>','laibungLesen();diffuseColor.rgb*=fFarbe;')
    .replace('#include <normal_fragment_maps>','normal=normalize(fAchsen*fNormale);')
@@ -111,12 +113,15 @@ const LAIBUNG=`
   vec2 s=p+d.xy*(GLAS+.12)/-d.z;
   fRaum=vec3(.020,.019,.014);
   #ifndef STEIN
+  // Abends brennt in vielen Stuben Licht, der Vorhang lässt einen Teil durch.
+  float brennt=step(fWert,wetterwerte.y*.6)*step(.001,wetterwerte.y);vec3 stube=vec3(.95,.48,.15);
+  fRaum=mix(fRaum,stube,brennt);
   float art=fh(floor(fOrt*3.1));
   if(art<.45){
    float saum=h.x*(.30+.5*fh(floor(fOrt*5.3)))+.02*sin(s.y*6.);
    float tuch=smoothstep(-.012,.012,abs(s.x)-saum)*step(abs(s.x),h.x+.12);
    float falte=.62+.38*sin(s.x*88.+2.*sin(s.y*2.3+art*40.));
-   fRaum=mix(fRaum,vec3(.24,.21,.155)*falte*mix(.45,1.,smoothstep(-h.y,h.y,s.y)*.5+.3),tuch);
+   fRaum=mix(fRaum,vec3(.24,.21,.155)*falte*mix(.45,1.,smoothstep(-h.y,h.y,s.y)*.5+.3)+stube*.4*falte*brennt,tuch);
   }
   #endif
  }

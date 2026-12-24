@@ -4,6 +4,7 @@
 // Farbe linear. `art`: kolbe (bis zum Kinn geschnitten), kranz (Haarkranz um die Glatze), zurück (unter Haube und Tuch), krone (gescheitelt, Zopf ums Haupt), zoepfe (zwei hängende), knoten.
 import './figurstoff.js';
 import {T,V,clamp,cos,pi,sin,small,tau} from './welt.js';
+import {trocken} from './luft.js';
 const FRISUREN={
  agnes:{ansatz:52,art:'zurück',farbe:[.15,.08,.04],braue:[.13,.075,.04],dichte:.55},
  jakob:{art:'kolbe',farbe:[.115,.062,.032],lang:-52,hut:1,welle:.45,braue:[.10,.055,.03],dichte:1.25,bart:'voll',bartfarbe:[.105,.055,.028],grau:.08},
@@ -54,7 +55,7 @@ const HAARGLANZ=(teil=>{
  reflectedLight.directSpecular+=directLight.color*pow(max(0.,1.-quer*quer),42.)*saturate(dot(geometryNormal,directLight.direction)*1.3+.25)*(material.diffuseColor*.22+.004);`)
 })(T.ShaderChunk.lights_physical_pars_fragment);
 function haarstoff(){
- const m=new T.MeshStandardMaterial({map:haarkarte,vertexColors:true,side:T.DoubleSide,roughness:.62,alphaTest:.05,alphaToCoverage:true});
+ const m=trocken(new T.MeshStandardMaterial({map:haarkarte,vertexColors:true,side:T.DoubleSide,roughness:.62,alphaTest:.05,alphaToCoverage:true}));
  m.customProgramCacheKey=()=>'haarstoff';
  m.onBeforeCompile=s=>{
   s.vertexShader='attribute vec3 strich;varying vec3 vStrich;\n'+s.vertexShader.replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>

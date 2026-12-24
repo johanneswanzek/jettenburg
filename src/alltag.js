@@ -335,7 +335,7 @@ wasserGlanz.onBeforeCompile=s=>{
   // Das Wasser behält seinen kühlen Ton auch in der warmen Abendsonne. Helligkeit und Schatten kommen weiter vom Licht.
   vec3 wasser=mix(totalDiffuse,dot(totalDiffuse,vec3(.2126,.7152,.0722))*vec3(.82,1.07,.93),.75);
   outgoingLight=mix(wasser,s,f*(1.-.4*ufer));
-  outgoingLight+=vec3(.85,.76,.53)*.6*pow(max(0.,dot(r,sonneRichtung)),160.);
+  outgoingLight+=vec3(.85,.76,.53)*.6*wetterwerte.w*pow(max(0.,dot(r,sonneRichtung)),160.);
   float schaum=smoothstep(.72,.98,rand+.32*(welle.x/1.85-.5));
   outgoingLight=mix(outgoingLight,vec3(.42,.45,.42)*spiegelToenung,schaum*.22);
   #include <opaque_fragment>

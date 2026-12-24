@@ -9,6 +9,7 @@ import {augenReflex,himmelImAuge} from './augenlicht.js';
 import {piece,stitched} from './leben.js';
 import {film} from './regie.js';
 import {player,t} from './spiel.js';
+import {trocken} from './luft.js';
 const MIM=Object.fromEntries(Object.keys(MH.mimik).map((name,k)=>[name,k]));
 // Kopf der sechs Bewohner nach ihrer Nummer, danach die Gäste der Aufträge. Kinder stehen am Ende.
 const KOPFFOLGE=['agnes','jakob','konrad','elsbeth','veit','lene','apollonia','veltin','jodok','utz','caspar','maedchen','bub'];
@@ -122,7 +123,7 @@ const poren=(()=>{
 function hautstoff(name,krempe=new T.Vector3(.05,0,0)){
  const karte=(art,daten)=>{const t=tex('kopf_'+name+'_'+art,daten);t.wrapS=t.wrapT=T.ClampToEdgeWrapping;return t};
  const orm=karte('orm',true);
- const m=new T.MeshStandardMaterial({map:karte('farbe'),normalMap:karte('normal',true),roughnessMap:orm,aoMap:orm,roughness:1});
+ const m=trocken(new T.MeshStandardMaterial({map:karte('farbe'),normalMap:karte('normal',true),roughnessMap:orm,aoMap:orm,roughness:1}));
  m.customProgramCacheKey=()=>'kopfhaut';
  m.onBeforeCompile=s=>hautkorn(s,krempe);return m
 }
@@ -143,7 +144,7 @@ function hautkorn(s,krempe){
 // Augapfel: Iris mit Strahlen, dunklem Rand und Tiefe, feuchtes Weiß mit Adern, Schatten des Oberlids. `farbe` ist die Iris.
 const IRIS={agnes:0x6b5a36,jakob:0x5c6260,konrad:0x7a5133,elsbeth:0x6f4a30,veit:0x7d8c5b,lene:0x56798a,apollonia:0x6d5a3a,veltin:0x5a6b62,jodok:0x6b7f8c,utz:0x7fa0ad,caspar:0x4e3220,maedchen:0x6a8799,bub:0x6e5230};
 function augenstoff(uniforms){
- const m=new T.MeshStandardMaterial({roughness:.3});
+ const m=trocken(new T.MeshStandardMaterial({roughness:.3}));
  m.customProgramCacheKey=()=>'augapfel'+!!uniforms.gaze;
  m.onBeforeCompile=s=>{
   Object.assign(s.uniforms,{himmelFarbe:{value:hemi.color},radius:{value:11.9}},uniforms);

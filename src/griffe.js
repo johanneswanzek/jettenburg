@@ -4,6 +4,7 @@ import './alltag.js';
 import {T,V,clamp,cos,sin,small} from './welt.js';
 import {hautlicht} from './figurstoff.js';
 import {group,handShape,piece} from './leben.js';
+import {trocken} from './luft.js';
 const fingerDaten=new Map();
 function fingers(){
  if(fingerDaten.has(0))return fingerDaten.get(0);
@@ -44,7 +45,7 @@ function fingers(){
  fingerDaten.set(0,geo);return geo
 }
 function feineHaende(o,by,hautton,man){
- const skin=new T.MeshStandardMaterial({color:hautton,vertexColors:true,roughness:.62});
+ const skin=trocken(new T.MeshStandardMaterial({color:hautton,vertexColors:true,roughness:.62}));
  skin.onBeforeCompile=hautlicht;
  o.hands=['Right','Left'].map((side,k)=>{
   const hand=by[side+'Hand'],j=k?1:-1;
