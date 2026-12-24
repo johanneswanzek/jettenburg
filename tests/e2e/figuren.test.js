@@ -126,3 +126,21 @@ test('in der Ferne sind Hauptfiguren leicht und werfen keinen Schatten, von nahe
   }
   assert.ok(schwer > 0, 'jemand trug ein schweres Päckchen');
 });
+
+test('unter dem Mieder bleiben die Bündchen am Handgelenk, der Bund rückt nach innen', async () => {
+  // Die Handgelenke hängen in der Ruhelage auf Höhe des Bundes. Einmal zog der Einzug sie mit, dann schwebten die Hände neben den Ärmeln.
+  const { arm, bund } = await spiel.page.evaluate(async () => {
+    const { trachtnetz, FERN } = await import('/src/gewand.js');
+    let arm = 0, bund = 0;
+    for (const teil of ['hemd', 'aermel']) {
+      const [allein, unter] = [[teil], [teil, 'mieder']].map(teile => trachtnetz('frau', teile, FERN).attributes.position);
+      for (let i = 0; i < allein.count; i++) {
+        const weg = Math.hypot(...['getX', 'getY', 'getZ'].map(f => allein[f](i) - unter[f](i)));
+        if (Math.abs(allein.getX(i)) > .2) arm = Math.max(arm, weg); else bund = Math.max(bund, weg);
+      }
+    }
+    return { arm, bund };
+  });
+  assert.equal(arm, 0);
+  assert.ok(bund > .01, 'Einzug ' + (bund * 1000).toFixed(0) + ' mm');
+});

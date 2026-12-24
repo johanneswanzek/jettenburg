@@ -3,7 +3,7 @@
 import {feineHaende,mitHaenden} from './griffe.js';
 import {T,V,cam,clamp,pi,scene,sin,small} from './welt.js';
 import {group} from './leben.js';
-import {FERN,FEIN,GROB,HAENGT,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff,vergroebert} from './gewand.js';
+import {FERN,FEIN,WEIT,HAENGT,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff,vergroebert} from './gewand.js';
 import {BAHNEN,bahnRichtung,rockfall} from './rockfall.js';
 import {SAUM_GRENZE,saumSchritt} from './saum.js';
 import {still} from './regie.js';
@@ -24,7 +24,7 @@ for(const art of ['frau','mann'])spaeter(()=>3,async()=>{
 function zieheFeinAn(p){spaeter(()=>p.puppet.parent.position.distanceTo(cam.position),async()=>()=>{
  p.nah=trachtnetz(p.art,p.teile,FEIN,p.faust);p.fein=true;
  if(p.rock)p.rock.geometry=saumziele(trachtnetz(p.art,p.rockteile,FEIN));
- p.weit=trachtnetz(p.art,[...p.teile,...p.rockteile,...p.extra?[]:['haende']],GROB,p.faust);
+ p.weit=trachtnetz(p.art,[...p.teile,...p.rockteile,...p.extra?[]:['haende']],WEIT,p.faust);
  // Auch die groben Handstücke entstehen hier und nicht erst beim Weggehen im laufenden Bild.
  if(!p.extra)for(const ding of [p.wer.tool,p.wer.gift])ding.traverse(m=>{if(m.isMesh){tausche(m,true);tausche(m,false)}})
 })}

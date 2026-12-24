@@ -45,7 +45,7 @@ function trachtFuer(o,id,man,extra){
 }
 const KOPF=17,HAUPT=24,OBERARM=[13,21],KRAGEN=.165;
 // Ein Teil besteht aus Punkten, Normalen, Knochen, Gewichten, Verdeckung, Nähe zum Saum (255 am Rand, 0 ab fünf Zentimetern) und Dreiecken.
-const NETZARTEN=[Int16Array,Int8Array,Uint8Array,Uint8Array,Uint8Array,Uint8Array,Uint16Array],FEIN=0,FERN=1,GROB=2;
+const NETZARTEN=[Int16Array,Int8Array,Uint8Array,Uint8Array,Uint8Array,Uint8Array,Uint16Array],FEIN=0,FERN=1,WEIT=2;
 const teilnetze=new Map(),trachtnetze=new Map();
 function teilnetz(art,teil,stufe){
  const wort=art+teil+stufe;
@@ -147,7 +147,7 @@ function vergroebert(nah,raster=RASTER){
 function trachtnetz(art,teile,stufe,faust=false){
  const wort=art+teile+stufe+faust;
  if(trachtnetze.has(wort))return trachtnetze.get(wort);
- if(stufe===GROB){const g=vergroebert(trachtnetz(art,teile.filter(t=>!KLEINKRAM.includes(t)),FERN,faust));trachtnetze.set(wort,g);return g}
+ if(stufe===WEIT){const g=vergroebert(trachtnetz(art,teile.filter(t=>!KLEINKRAM.includes(t)),FERN,faust));trachtnetze.set(wort,g);return g}
  const netze=teile.map(t=>teilnetz(art,faust&&t==='haende'?'griff':t,stufe)),zahl=netze.reduce((s,k)=>s+k.ao.length,0),g=new T.BufferGeometry();
  const pos=new Float32Array(zahl*3),nor=new Int8Array(zahl*3),gelenk=new Uint8Array(zahl*4),last=new Uint8Array(zahl*4),stoff=new Uint8Array(zahl*4),idx=[];
  let von=0;
@@ -158,8 +158,8 @@ function trachtnetz(art,teile,stufe,faust=false){
   if(teile[i]==='rock'&&teile.includes('schuerze'))for(let q=von*3;q<(von+n)*3;q+=3)if(pos[q+2]>.05)pos[q+2]-=(.02+.02*T.MathUtils.smoothstep(pos[q+1],.95,.7))*(1-T.MathUtils.smoothstep(Math.abs(pos[q]),.13,.21));
   // Die Innenseite der Schürze rückt nach hinten, sonst schneidet sie sich in den Falten mit der Außenseite.
   if(teile[i]==='schuerze')for(let q=0;q<n*3;q+=3)if(k.n[q+2]<0&&k.p[q+1]/12000<.93)pos[von*3+q+2]+=.026*k.n[q+2]/127;
-  // Mieder und Hemd stecken unten im Bund der Schürze.
-  if(['mieder','hemd','aermel'].includes(teile[i])&&teile.includes('schuerze'))for(let q=von*3;q<(von+n)*3;q+=3){const eng=1-.13*(1-T.MathUtils.smoothstep(pos[q+1],1.005,1.04));pos[q]*=eng;pos[q+2]=.02+(pos[q+2]-.02)*eng}
+  // Mieder und Hemd stecken unten im Bund der Schürze oder unter dem Gürtel. Weiter außen liegen auf dieser Höhe die Handgelenke.
+  if(['mieder','hemd','aermel'].includes(teile[i])&&teile.includes('mieder'))for(let q=von*3;q<(von+n)*3;q+=3){if(Math.abs(pos[q])>.18)continue;const eng=1-(teile[i]==='mieder'?.13:.18)*(1-T.MathUtils.smoothstep(pos[q+1],1.005,1.04));pos[q]*=eng;pos[q+2]=.02+(pos[q+2]-.02)*eng}
   if(teile.includes('schaube')&&(teile[i]==='beine'||teile[i]==='wams'))unterSchaube(pos,von,von+n,teile[i],GEWAND[art]);
   if(teile[i]==='schaube')kuerzeAermel(pos,von,k.j,GEWAND[art]);
   nor.set(k.n,von*3);gelenk.set(teile[i]==='kopftuch'?k.j.map(j=>j===KOPF?HAUPT:j):k.j,von*4);last.set(k.w,von*4);
@@ -269,10 +269,7 @@ function trachtstoff(art,teile,farben,haut){
    float hebung=length(((getBoneMatrix(links?${wo('LeftArm')}.:${wo('RightArm')}.)-getBoneMatrix(${wo('Spine')}.))*ellbogen).xyz);
    offen=smoothstep(.1,.36,hebung)*(1.-smoothstep(.16,.34,distance(position,gelenk)));
   }`;
-  s.vertexShader='attribute vec4 stoff;varying vec3 ruhe,wuchs;varying float dunkel,saum;flat varying vec4 farbfach;flat varying float fachnr;uniform vec4 topf['+FACH.length+'];\n'+s.vertexShader.replace('#include <begin_vertex>',achsel+'\n#include <begin_vertex>\nruhe=position;wuchs=normal;dunkel=mix(stoff.y/255.,1.,offen);int nr=int(stoff.x+.5);farbfach=topf[nr];fachnr=stoff.x;saum=.05*(1.-stoff.z/255.);')
-  // Die Schürze liegt auf dem Rock. Sie gilt der Tiefenprüfung als drei Zentimeter näher, sonst stechen im Gang einzelne Falten durch das Leinen.
-  .replace('#include <project_vertex>',`#include <project_vertex>
-  if(nr==${FACH.indexOf('schuerze')}){float nah=mvPosition.z+min(.03,-mvPosition.z*.1);gl_Position.z=(projectionMatrix[2][2]*nah+projectionMatrix[3][2])/-nah*gl_Position.w;}`);
+  s.vertexShader='attribute vec4 stoff;varying vec3 ruhe,wuchs;varying float dunkel,saum;flat varying vec4 farbfach;flat varying float fachnr;uniform vec4 topf['+FACH.length+'];\n'+s.vertexShader.replace('#include <begin_vertex>',achsel+'\n#include <begin_vertex>\nruhe=position;wuchs=normal;dunkel=mix(stoff.y/255.,1.,offen);int nr=int(stoff.x+.5);farbfach=topf[nr];fachnr=stoff.x;saum=.05*(1.-stoff.z/255.);');
   s.fragmentShader=nummern(`varying vec3 ruhe,wuchs;varying float dunkel,saum;flat varying vec4 farbfach;flat varying float fachnr;uniform vec4 hemdton,borte;uniform float hals,taille,spur;uniform sampler2D wollkarte,lederkarte;
   float stoffrauheit,stoffhoehe;
   float stoffwurf(vec2 q){return fract(sin(dot(q,vec2(12.98,78.23)))*43758.5);}
@@ -328,7 +325,7 @@ function trachtstoff(art,teile,farben,haut){
   ton*=1.+rand*.35*smoothstep(.0035,.0,saum)*alt;
   // Aufgenähte Borte am Mieder, Pelz an der Schaube.
   if(borte.a>.5){
-   if(IST(mieder)&&abs(ruhe.x)<.105||IST(aermel)&&fach.w<.5&&abs(ruhe.x)>.32){float b=smoothstep(.0205,.0195,saum);
+   if(IST(mieder)&&abs(ruhe.x)<.105){float b=smoothstep(.0205,.0195,saum);
     ton=mix(ton,borte.rgb*(.72+.4*korn),b);relief+=.0014*b;ton*=1.-.45*smoothstep(.0014,.0,abs(saum-.0205))-.35*nahspur*b*stiche*smoothstep(.001,.0003,abs(saum-.0175));}
    if(IST(wams)){float b=smoothstep(.0135,.0125,saum);ton=mix(ton,borte.rgb*(.72+.4*korn),b);relief+=.0008*b;}
    if(IST(schaube)&&ruhe.z>-.02){float haar=wolke(vec2(bahn.x*260.,bahn.y*70.))*.6+wolke(vec2(bahn.x*620.+9.,bahn.y*150.))*.4,b=smoothstep(.044,.036,saum+.010*(haar-.5))*smoothstep(-.02,.035,ruhe.z+.03*(haar-.5));
@@ -366,4 +363,4 @@ ${SPUREN.map(([grenze,teil],i)=>(i?'else ':'if(spur>.5)')+'if('+grenze+'){'+teil
  };
  return m
 }
-export {FACH,FERN,FEIN,GROB,HAENGT,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff,vergroebert};
+export {FACH,FERN,FEIN,WEIT,HAENGT,holeFeineNetze,saumziele,teilnetz,trachtFuer,trachtnetz,trachtstoff,vergroebert};
