@@ -78,8 +78,8 @@ test('Kataster ist plausibel', () => {
 
 // Wo der Dateiname einer Textur vom Namen der Quelle abweicht: Grundname → Wort, das in Quellen.txt stehen muss.
 const HERKUNFT = [
-  [/^(kaufmann|kittel|leinen|tracht|wams|wirt)$/, 'https://grab3d.com/models/characters/'],
-  [/^dinge$/, 'dinge_farbe.webp'], [/^mh_(blue|braue|brown|green|kopf\d|kurz|lang|welle)$/, 'makehuman_system_assets'], [/^werk_(laufbrunnen|brunnendach)$/, 'Laufbrunnen in der Brunnenstraße und Ziegeldach des Marktbrunnens'], [/^werk_dorfbrunnen$/, 'werk_dorfbrunnen_'],
+  [/^dinge$/, 'dinge_farbe.webp'],
+  [/^kopf_/, 'kopf_<name>_farbe'], [/^werk_(laufbrunnen|brunnendach)$/, 'Laufbrunnen in der Brunnenstraße und Ziegeldach des Marktbrunnens'], [/^werk_dorfbrunnen$/, 'werk_dorfbrunnen_'],
   [/^obj_eimer\d$/, 'wooden_bucket_01'], [/^obj_fass\d$/, 'wooden_barrels_01'], [/^obj_gras\d$/, 'grass_medium_01'], [/^obj_kiste\d$/, 'wooden_crate_01'], [/^obj_korb\d$/, 'wicker_basket_01'],
   [/^obj_krug\d$/, 'jug_01'], [/^obj_leiter\d$/, 'wooden_ladder'], [/^obj_licht\d$/, 'wooden_lantern_01'], [/^obj_strauch\d$/, 'shrub_02'], [/^obj_topf\d$/, 'ceramic_pot'],
   [/^pfl_ampfer$/, 'shrub_sorrel_01'], [/^pfl_farn$/, 'fern_02'], [/^pfl_immergruen$/, 'periwinkle_plant'], [/^pfl_klee$/, 'weed_plant_02'], [/^pfl_loewenzahn$/, 'dandelion_01'],

@@ -42,23 +42,10 @@ async function schreibe() {
 // Dazu die volle Karte im Format der Grafikkarte (KTX2, ETC1S) nach assets/ktx/. Sie belegt dort ein Viertel bis ein Achtel des Speichers.
 // Der Umwandler gehört nicht zum Spiel. npm holt ihn beim ersten Mal in ein Verzeichnis für Hilfsdateien.
 const UMWANDLER = ['ktx2-encoder@0.6.0', 'sharp@0.35.6'], KTX = path.resolve(ORDNER, '../ktx');
-// Komprimierte Karten lassen sich beim Laden nicht mehr spiegeln. Kleidung (flipY=false in src/schritte.js) bleibt, wie sie ist, alles andere steht in der Datei auf dem Kopf.
-const UNGESPIEGELT = /^(kaufmann|kittel|leinen|tracht|wams|wirt)_/;
+// Komprimierte Karten lassen sich beim Laden nicht mehr spiegeln, sie stehen deshalb in der Datei auf dem Kopf. `flipY=false` geht bei Karten aus tex() nicht.
 
 // Haut zerfällt in ETC1S aus der Nähe in farbige Blöcke. Gesichter bekommen deshalb das feinere UASTC, die Datei wird rund viermal so groß.
-const FEIN = /^mh_kopf/;
-
-// anziehen() in src/schritte.js liest aus kleinen Farbunterschieden, welche Stellen der Kleidung gefärbt sind. ETC1S verschiebt Farben blockweise,
-// daraus würden rote Flecken. Deshalb steht diese Maske vorab gerechnet in der Deckkraft: 0 ungefärbt, .75 gefärbt. Volle Deckkraft heißt „nicht dabei“ (WebP).
-const GEFAERBT = /^(kaufmann|kittel|leinen|tracht|wams|wirt)_farbe/;
-const LINEAR = Array.from({ length: 256 }, (_, i) => i / 255 <= .04045 ? i / 255 / 12.92 : ((i / 255 + .055) / 1.055) ** 2.4);
-function schreibeMaske(rgba) {
-  for (let i = 0; i < rgba.length; i += 4) {
-    const r = LINEAR[rgba[i]], g = LINEAR[rgba[i + 1]], b = LINEAR[rgba[i + 2]];
-    const k = Math.min(1, Math.max(0, (Math.max(r - g, b - g, g - r) / (.3 * r + .55 * g + .15 * b + .014) - .21) / .29));
-    rgba[i + 3] = Math.round(k * k * (3 - 2 * k) * .75 * 255);
-  }
-}
+const FEIN = /^kopf_.*_(farbe|normal)/;
 
 async function schreibeKtx() {
   fs.mkdirSync(KTX, { recursive: true });
@@ -79,9 +66,7 @@ async function schreibeKtx() {
     const { width, height } = await bild.metadata(), farbe = !/_(n|arm|orm|normal|relief|stoff)\.webp$/.test(n);
     // Die Formate der Grafikkarten arbeiten in Blöcken von 4 × 4 Punkten.
     bild = bild.resize(Math.round(width / 4) * 4, Math.round(height / 4) * 4, { fit: 'fill' });
-    if (!UNGESPIEGELT.test(n)) bild = bild.flip();
-    const { data, info } = await bild.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    if (GEFAERBT.test(n)) schreibeMaske(data);
+    const { data, info } = await bild.flip().ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     const ktx = await encodeToKTX2(new Uint8Array(1), {
       ...FEIN.test(n) ? { isUASTC: true, enableRDO: true, rdoQualityLevel: 1, needSupercompression: true } : { isUASTC: false, qualityLevel: 255, compressionLevel: 2 },
       generateMipmap: true, isPerceptual: farbe, isSetKTX2SRGBTransferFunc: farbe, isNormalMap: /_(n|normal)\.webp$/.test(n),
@@ -100,4 +85,4 @@ if (require.main === module) (async () => {
   console.log(klein.length + ktx.length ? klein.length + ' kleine und ' + ktx.length + ' komprimierte Karten geschrieben' : 'Alle Fassungen der Karten sind aktuell');
 })().catch(fehler => { console.error(fehler.message); process.exitCode = 1; });
 
-module.exports = { ORDNER, KANTE, KTX, UNGESPIEGELT, soll };
+module.exports = { ORDNER, KANTE, KTX, soll };

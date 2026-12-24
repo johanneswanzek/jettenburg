@@ -29,19 +29,7 @@ def dorf():
     dauer = buch.pop('durations')
     if len(dauer) != len(buch['lines']):
         raise ValueError('Zu jeder Zeile gehört eine Dauer')
-    punkte, flaechen = gitter()
-    nummern, kopf, dreiecke = {}, [], []
-    for flaeche in flaechen:
-        if min(punkte[i][1] for i in flaeche) < 5.96:
-            continue
-        for i in flaeche:
-            if i not in nummern:
-                nummern[i] = len(nummern)
-                x, y, z = punkte[i]
-                kopf.extend(round(t * 1000) for t in (x, y - 7.28415, z - .60))
-        a, b, c, d = (nummern[i] for i in flaeche)
-        dreiecke.extend([a, b, c, c, d, a])
-    return dict(buch, heads=kopf, faces=dreiecke, durations=dauer)
+    return dict(buch, durations=dauer)
 
 
 def hand():

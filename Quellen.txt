@@ -66,19 +66,14 @@ Blätter und Blüten der Fensterkästen (kastenblumen.webp), ausgeschnitten und 
 Gemeinsame Karten der Dorfdinge (dinge_farbe.webp, dinge_normal.webp, dinge_orm.webp), zusammengesetzt mit werkstatt/blender/dinge/atlas.py aus rough_wood, white_oak_veneer, tree_bark_03, thatch_roof_angled, hessian_230, rough_linen, brown_leather, rust_coarse_01, clay_plaster und brown_mud_03 (Poly Haven, CC0). Die übrigen Felder der Karten und alle Formen in assets/modelle/dinge.bin sind für Jettenburg geschrieben.
 Jedes Asset ist über https://polyhaven.com/a/ und den jeweiligen Namen zu finden.
 
-MakeHuman Community, CC0. Aus dem Grundmodell hm08 wurden Köpfe und die Handgeometrie für Nahaufnahmen abgeleitet. Die sechs Gesprächsfiguren verwenden unterschiedliche Mischungen aus Formparametern. Aus dem Systempaket stammen Hauttexturen, Augen, Augenbrauen und Haare. Mimik, Gesten, Fingerbewegungen und Handwerksgegenstände wurden für das Spiel gestaltet.
-https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+MakeHuman Community, CC0. Aus dem Grundmodell hm08 und den Formparametern (targets) sind die Köpfe aller Bewohner und die Handgeometrie abgeleitet. Hautkarten (kopf_<name>_farbe, _normal, _orm), Hautschnitt, Augen, Haare, Bärte und Lippenbewegung sind für Jettenburg geschriebene Programme in werkstatt/figuren, src/haare.js und src/mimik.js, ohne fremde Bilder. Gesten, Fingerbewegungen und Handwerksgegenstände wurden für das Spiel gestaltet.
 https://github.com/makehumancommunity/makehuman/tree/master/makehuman/data/targets
 https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md
 
-Körper, Stoff- und Ledertexturen, Skelette und Bewegungsdaten von Grab3D (CC0). Für das Spiel wurden die Modelle neu kombiniert, umgeformt, eingefärbt und in zwei Detailstufen aufbereitet. Kopfbedeckungen und Schals sind Ergänzungen für Jettenburg.
+Kleidung (data/gewand.js) für Jettenburg geschneidert mit werkstatt/gewand: Schnitte und Stofffall sind eigene Programme mit Blender, die Körper darunter stammen aus MakeHuman (hm08 und targets, CC0, siehe oben). Gewebe im Spiel aus poly_wool_herringbone, rough_linen und brown_leather von Poly Haven. Es handelt sich um freie Kostümentwürfe nach der Tracht um 1520.
+Bewegungsdaten für Gehen und Laufen (werkstatt/gewand/gang.json) von Grab3D (CC0), auf das gemeinsame Skelett übertragen.
 https://grab3d.com/models/characters/medieval-villager/
 https://grab3d.com/models/characters/witch/
-https://grab3d.com/models/characters/leather-armor-warrior/
-https://grab3d.com/models/characters/king/
-https://grab3d.com/models/characters/pirate/
-https://grab3d.com/models/characters/queen/
-Die zusätzlichen Vorlagen wurden für die Rollen umgearbeitet. Faltenrock, Kopfbedeckungen und Stirnbänder sind für Jettenburg gestaltet. Es handelt sich um freie Kostümentwürfe.
 
 32 deutsche Dialoge mit ElevenLabs v4, anhand des für das Spiel geschriebenen Textbuchs erstellt. Stimmen in der Reihenfolge Agnes, Jakob, Konrad, Elsbeth, Veit, Lene
 Hannah, Jones, Hobbs, Sabine, Marek, Lotte.
@@ -125,7 +120,7 @@ Reifen für das Fass (docs/auftraege/05-reifen-fuer-das-fass.md)
 Eigener Entwurf von ChatGPT nach Paket #12. Tonbelege aus data/dorf.js (D.lines).
 
 Kleine Karten in assets/klein/ und komprimierte in assets/ktx/: aus assets/textures/ berechnet (tools/kleine-karten.js), gleiche Herkunft und Lizenz. Umwandler: ktx2-encoder 0.6.0 (MIT) mit Basis Universal, nicht im Repo.
-Leser der komprimierten Karten in vendor/basis/: Basis Universal, Binomial LLC, Apache-2.0 (vendor/basis/LIZENZ.txt), aus dem npm-Paket three 0.188.0. Netze in assets/modelle/kleid_*.bin: Grab3D (CC0), siehe werkstatt/kleidung/README.md.
+Leser der komprimierten Karten in vendor/basis/: Basis Universal, Binomial LLC, Apache-2.0 (vendor/basis/LIZENZ.txt), aus dem npm-Paket three 0.188.0. Netze in assets/modelle/gewand_*.bin: eigene Kleidung, siehe oben.
 Vorschaubild assets/vorschau/jettenburg.jpg: eigener Schnappschuss aus dem Spiel (tools/schnappschuss.js), gleiche Herkunft wie die Spielinhalte.
 
 Questreihe „Das leichte Pfund“ (src/reihen.js, assets/audio/r-*.mp3)

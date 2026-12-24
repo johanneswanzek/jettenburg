@@ -1,31 +1,10 @@
 'use strict';
-// Hände für Nahaufnahmen. Wichtige Namen: feineHaende, nahOhneHaende, mitHaenden.
-// Preserve the coarse hands of the distant mesh. For close shots, re-use
-// the indexed MakeHuman surface and curl each digit about three joints.
+// Hände für Nahaufnahmen. Wichtige Namen: feineHaende, fingers, mitHaenden.
 import './alltag.js';
 import {T,V,clamp,cos,sin,small} from './welt.js';
 import {hautlicht} from './figurstoff.js';
-import {garment,group,handShape,leatherMat,piece,stitched} from './leben.js';
-const fingerDaten=new Map(),schnittDaten=new WeakMap();
-function nahOhneHaende(g,data){
- if(schnittDaten.has(g))return schnittDaten.get(g);
- const p=g.attributes.position,skip=new Uint8Array(p.count),f=g.index.array,idx=[];
- const tmp=V();
- for(const h of [15,23]){
-  const pivot=V(...data.pos[h]),axis=pivot.clone().sub(V(...data.pos[h-1])).normalize();
-  for(let n=0;n<p.count;n++){
-   tmp.fromBufferAttribute(p,n).sub(pivot);
-   if(tmp.dot(axis)<=-.004||Math.abs(p.getX(n))<Math.abs(pivot.x)-.060)continue;
-   const ix=g.attributes.skinIndex.array,wt=g.attributes.skinWeight.array;
-   for(let c=n*4;c<n*4+4;c++)if((ix[c]===h||ix[c]===h-1)&&wt[c]>.03){skip[n]=1;break}
-  }
- }
- for(let i=0;i<f.length;i+=3)if(!skip[f[i]]&&!skip[f[i+1]]&&!skip[f[i+2]])idx.push(f[i],f[i+1],f[i+2]);
- const cut=new T.BufferGeometry();
- for(const [k,v] of Object.entries(g.attributes))cut.setAttribute(k,v);
- cut.setIndex(idx);schnittDaten.set(g,cut);
- return cut
-}
+import {group,handShape,piece} from './leben.js';
+const fingerDaten=new Map();
 function fingers(){
  if(fingerDaten.has(0))return fingerDaten.get(0);
  const geo=handShape.clone(),a=geo.attributes.position,col=[];
@@ -64,8 +43,8 @@ function fingers(){
  });
  fingerDaten.set(0,geo);return geo
 }
-function feineHaende(o,by,id,man){
- const skin=new T.MeshStandardMaterial({color:[0xdba385,0xba795a,0xc1896c,0xd39872,0xc98d68,0xe5b29a][id],vertexColors:true,roughness:.62});
+function feineHaende(o,by,hautton,man){
+ const skin=new T.MeshStandardMaterial({color:hautton,vertexColors:true,roughness:.62});
  skin.onBeforeCompile=hautlicht;
  o.hands=['Right','Left'].map((side,k)=>{
   const hand=by[side+'Hand'],j=k?1:-1;
@@ -75,10 +54,6 @@ function feineHaende(o,by,id,man){
   const handMesh=piece(palm,fingers(),skin,0,-.004,0,j*scale,scale,scale);
   const hem=group(hand.parent,...hand.position.toArray());
   hem.quaternion.copy(palm.quaternion);
-  const cuff=garment(hem,id===1||id===4?leatherMat:0xb5a284,[[-.021,.023],[-.018,.037],[-.016,.039],[-.012,.037],[.005,.041],[.014,.042],[.021,.039],[.035,.04],[.043,.033]],1.08,.0013);
-  cuff.scale.setScalar(scale*(id===0||id===3?.885:1));
-  const edge=garment(hem,stitched(id),[[-.016,.0394],[-.011,.0402],[-.005,.0405],[.001,.041]],1.096,.0009);
-  edge.scale.setScalar(scale*(id===0||id===3?.885:1));
   return {palm,hem,handMesh}
  });
  return o.hands[0].palm
@@ -100,4 +75,4 @@ function mitHaenden(o,t,d){
  }
 }
 
-export {feineHaende,fingers,mitHaenden,nahOhneHaende};
+export {feineHaende,fingers,mitHaenden};
