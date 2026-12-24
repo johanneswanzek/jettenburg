@@ -73,7 +73,8 @@ test('Wer zum Spieler geholt wird, startet nie in seiner Sicht', () => {
 test('Wo genug los ist, wird niemand geholt', () => {
   const ort = { x: 0, z: 0 }, hier = n => Array.from({ length: n }, () => ({ x: 5, z: 5 }));
   assert.ok(wenigLos(ort, hier(UMFELD.soll - 1)) && !wenigLos(ort, hier(UMFELD.soll)));
-  assert.ok(!wenigLos(ort, Array.from({ length: UMFELD.soll }, () => ({ x: 90, z: 0, ziel: { x: 3, z: 0 } }))), 'Wer unterwegs hierher ist, zählt');
+  assert.ok(!wenigLos(ort, Array.from({ length: UMFELD.soll }, () => ({ x: 70, z: 0, ziel: { x: 3, z: 0 } }))), 'Wer unterwegs hierher ist, zählt');
+  assert.ok(wenigLos(ort, hier(UMFELD.soll), () => true), 'Wen eine Hauswand verdeckt, der belebt nichts');
 });
 
 test('Acht Ereignisse wechseln sich ab, halten ihre Pause ein und ruhen nachts', () => {

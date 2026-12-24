@@ -26,6 +26,49 @@ test('jede Arbeit findet im fertigen Dorf ihren Platz nah am gedachten Ort', asy
   assert.deepEqual(weit, []);
 });
 
+test('die 40 Bewohner gehen ihrem Tagwerk nach, ohne festzustecken oder vor aller Augen zu springen', async () => {
+  const { spruenge, fest, arbeiten, haenger, weg, zahl } = await spiel.page.evaluate(() => {
+    const spruenge = [], arbeiten = new Set(), still = {}, start = jettenburg.regie().leute, weg = {};
+    let vorher = start;
+    for (let k = 0; k < 480; k++) {
+      jettenburg.rechne(.5);
+      const { leute } = jettenburg.regie();
+      leute.forEach((o, i) => {
+        const v = vorher[i], d = Math.hypot(o.x - v.x, o.z - v.z);
+        if (d > 2.5 && (v.sichtbar || o.sichtbar)) spruenge.push([o.name, k]);
+        if (o.arbeit) arbeiten.add(o.arbeit);
+        o.still = !o.arbeit && d < .02 ? (v.still || 0) + .5 : 0;
+        still[o.name] = Math.max(still[o.name] || 0, o.still);
+        weg[o.name] = Math.max(weg[o.name] || 0, Math.hypot(o.x - start[i].x, o.z - start[i].z));
+      });
+      vorher = leute;
+    }
+    return { spruenge, fest: vorher.filter(o => o.fest), arbeiten: [...arbeiten], zahl: vorher.length, haenger: Object.entries(still).filter(e => e[1] > 40), weg: Object.values(weg).sort((a, b) => a - b)[20] };
+  });
+  assert.equal(zahl, 40);
+  assert.deepEqual({ spruenge, fest, haenger }, { spruenge: [], fest: [], haenger: [] });
+  assert.ok(arbeiten.length >= 10, 'gesehene Arbeiten: ' + arbeiten);
+  assert.ok(weg > 40, 'mittlere Reichweite ' + weg + ' m');
+});
+
+test('Ochsenkarren, Kirchgang und Schwätzchen bringen Leute zusammen', async () => {
+  const r = await spiel.page.evaluate(() => {
+    const beginne = (id, x, z) => { jettenburg.versetze({ x, z, yaw: 0, pitch: 0 }); for (let n = 0; n < 90; n++) { jettenburg.rechne(1); if (jettenburg.ereignis(id)) return true; } return false; };
+    const spuren = [], aus = {};
+    aus.karren = beginne('ochsenkarren', -52, -3);
+    for (let k = 0; k < 40; k++) { jettenburg.rechne(1); const { wagen, tiere } = jettenburg.regie(), ochse = tiere.find(o => o.art === 'ochse'); if (wagen) spuren.push(Math.hypot(wagen.x - ochse.x, wagen.z - ochse.z)); aus.weg = Math.max(aus.weg || 0, wagen?.weg || 0); }
+    aus.abstand = [Math.min(...spuren), Math.max(...spuren)];
+    for (const [id, x, z, platz] of [['kirchgang', -20, -5, 'kirche'], ['plausch', -24, 50, 'plausch']]) {
+      aus[id] = beginne(id, x, z) ? 1 : 0;
+      for (let k = 0; k < 110; k++) { jettenburg.rechne(1); aus[id] = Math.max(aus[id], jettenburg.regie().leute.filter(o => o.platz?.startsWith(platz) && o.arbeit).length); }
+    }
+    return aus;
+  });
+  assert.ok(r.karren && r.weg > 15, JSON.stringify(r));
+  assert.ok(r.abstand[0] > 1.9 && r.abstand[1] < 2.2, 'Der Wagen hängt an seinem Ochsen: ' + r.abstand);
+  assert.ok(r.kirchgang >= 3 && r.plausch >= 2, JSON.stringify(r));
+});
+
 test('Ereignisse mit Tieren ziehen vorbei, und kein Tier taucht vor den Augen des Spielers auf', async () => {
   const { ereignisse, spruenge } = await spiel.page.evaluate(() => {
     const spruenge = [];

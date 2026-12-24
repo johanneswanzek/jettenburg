@@ -99,7 +99,7 @@ function baueTiere({frei}){
   m.setColorAt(0,tiere.find(o=>o.art===art).ton);m.count=0;scene.add(m)
  }
 }
-const weich=(o,k,ziel,dt,rate)=>{o[k]+=(ziel-o[k])*(1-Math.exp(-dt*rate))};
+const naehere=(o,k,ziel,dt,rate)=>{o[k]+=(ziel-o[k])*(1-Math.exp(-dt*rate))};
 // Ein Schritt auf ein Ziel zu. Wahr, sobald es da ist. Vor einer Wand sucht das Tier ein neues Ziel.
 function gehe(o,ziel,tempo,dt){
  const dx=ziel.x-o.x,dz=ziel.z-o.z,d=dist(dx,dz);if(d<.12)return true;
@@ -157,7 +157,7 @@ function verhalte(o,t,dt,spieler,schnell){
  }
  // Mit reduzierter Bewegung bleiben Kopf und Schwanz ruhig, gegangen wird weiter.
  const ruhig=still.matches;
- weich(o,'gang',o.tempo>.02?clamp(o.tempo/(gang*1.2),.55,1.5):0,dt,10);weich(o,'kopf',kopf,dt,5);weich(o,'dreh',ruhig?0:dreh,dt,4);weich(o,'schwanz',ruhig?0:schwanz,dt,14);weich(o,'sitz',o.art==='hund'||o.art==='katze'?sitz*Number(o.tempo<.02):0,dt,5)
+ naehere(o,'gang',o.tempo>.02?clamp(o.tempo/(gang*1.2),.55,1.5):0,dt,10);naehere(o,'kopf',kopf,dt,5);naehere(o,'dreh',ruhig?0:dreh,dt,4);naehere(o,'schwanz',ruhig?0:schwanz,dt,14);naehere(o,'sitz',o.art==='hund'||o.art==='katze'?sitz*Number(o.tempo<.02):0,dt,5)
 }
 const tierLage=new T.Matrix4(),dreh=new T.Quaternion(),hoch=V(0,1,0),ort=V(),mass=V(),kipp=new T.Quaternion(),quer=V();
 function belebeTiere(t,dt,spieler,schnell){

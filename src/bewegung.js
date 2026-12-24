@@ -1,14 +1,16 @@
 'use strict';
-// Haltungen und Bewegungen der Menschen im Dorf als reine Rechnung, ohne Importe und deshalb auch im Unit-Test. Wichtige Namen: HALTUNGEN, haltung, waehleHaltung, schliesseSpur.
+// Haltungen und Bewegungen der Menschen im Dorf als reine Rechnung, ohne DOM und deshalb auch im Unit-Test. Wichtige Namen: HALTUNGEN, haltung, waehleHaltung, schliesseSpur.
 // Jede Haltung nennt für die Hände Ziele, die Gelenke rechnet setzeHaltung() in schritte.js. Maße in Metern für einen Mann von 1,75 m, kleinere Menschen bekommen sie verkleinert.
 // an: Woran das Handgelenk hängt: 'huefte', 'brust', 'kopf' (Augenhöhe, macht jede Drehung mit) oder 'fuss' (Boden unter dem Knöchel).
 // ort, ellbogen, finger, flaeche: x zeigt vom Körper weg nach außen, y nach oben, z nach vorn. ellbogen und finger sind Richtungen, flaeche ist die Richtung, in die die Handfläche schaut.
 // rechts, links: die beiden Arme. Fehlt einer, bleibt er in der gewöhnlichen Haltung. rumpf und kopf: Beugen, Drehen, Neigen in Bogenmaß. tief: wie weit die Hüfte sinkt. huefte: wie weit sie sich über das linke Bein schiebt. fuesse: links, rechts je nach außen, nach vorn, Drehung.
 // dauer: Sekunden. ding: was die linke Hand dabei trägt, das geht auch im Gehen. kind: nur für Kinder.
+import {ARBEITSHALTUNGEN} from './arbeitshaltung.js';
 const {abs,max,min}=Math;
 const weich=(a,b,x)=>{const k=min(1,max(0,(x-a)/(b-a)));return k*k*(3-2*k)};
 const arm=(an,ort,ellbogen,finger,flaeche)=>({an,ort,ellbogen,finger,flaeche});
 const HALTUNGEN={
+ ...ARBEITSHALTUNGEN,
  hueften:{dauer:6,pose:t=>{const a=arm('huefte',[.215,.115,.035],[1,.05,-.55],[-.5,-.45,.75],[-.75,.1,-.5]);return {rechts:a,links:a,huefte:.045,fuesse:[[.02,0,.1],[.075,.05,.3]],rumpf:[-.03,.05*Math.sin(t*.9),0]}}},
  verschraenkt:{dauer:7,pose:t=>({rechts:arm('brust',[-.055,.075,.275],[.75,-.65,.25],[-1,.12,-.25],[-.15,0,-1]),links:arm('brust',[-.045,.035,.235],[.75,-.65,.2],[-1,.05,-.1],[-.1,0,-1]),huefte:-.05,fuesse:[[.05,.09,.35],[0,0,0]],rumpf:[-.02,.04*Math.sin(t*.7),0],kopf:[.05,.12*Math.sin(t*.55),.04]})},
  stirn:{dauer:3.4,pose:t=>({rechts:arm('kopf',[.075-.115*weich(.8,1.9,t),.065,.135],[1,-.25,.25],[-1,.12,.02],[0,.1,1]),huefte:.04,rumpf:[-.05,0,0],kopf:[-.12,0,-.05]})},

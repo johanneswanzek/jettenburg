@@ -37,7 +37,7 @@ import {GEGENSTUECK,dingHindernisse,dinge,dingeAusgelassen,dingeStand} from './d
 import {bewegeHandlung,buehne,handle,handlung,handlungsReihe} from './handlung.js';
 import {zeigeMessung} from './messung.js';
 import {klangAn,musikAusblick,tracks} from './klang.js';
-import {belebeRegie,regieStand} from './dorfregie.js';
+import {belebeRegie,regieStand,starteEreignis} from './dorfregie.js';
 window.jettenburg={
   // Die Antworten, die gerade zur Wahl stehen, oder null.
   antworten:()=>$('wahl')?[...$('wahl').children].map(b=>b.textContent.replace(/^\d+\s+·\s+/,'')):null,
@@ -159,7 +159,7 @@ window.jettenburg={
   gibDing:(id,n)=>erhalte(id,n),
   // Lässt einen Passanten grüßen und liefert die Höhe seiner rechten Hand über dem Boden vorher und mitten im Gruß, in Metern.
   grussHand:name=>{const o=belebteFigur(name),blick=cam.position.clone(),hoehe=()=>{belebeDorf(sceneTime,.02);o.root.updateMatrixWorld(true);return o.puppe.by.RightHand.getWorldPosition(V()).y-o.root.position.y};
-    cam.position.copy(o.root.position).x+=3;o.wave=o.wait=0;o.tut=null;const ruhig=hoehe();o.wave=1.2;const gruss=hoehe();o.wave=0;cam.position.copy(blick);return {ruhig,gruss}},
+    cam.position.copy(o.root.position).x+=3;o.arbeit=o.staunt=null;o.wave=o.wait=0;o.tut=null;const ruhig=hoehe();o.wave=1.2;const gruss=hoehe();o.wave=0;cam.position.copy(blick);return {ruhig,gruss}},
   // Die eigenen Hände, wie sie zuletzt gezeichnet wurden: was sie halten, ob sie zu sehen sind, die Lage der rechten Faust im Bild (-1 bis 1) und wie weit das Ding darin höchstens vor das Auge ragt (Meter).
   haende:()=>haende?{sichtbar:haende.gruppe.visible,rechts:haende.rechts.wurzel.visible?haende.rechts.ding:null,links:haende.links.wurzel.visible?haende.links.ding:null,hut:haende.hut.visible,gehoben:haende.rechts.hoch===1,
     faust:haende.rechts.wurzel.getWorldPosition(V()).project(cam).toArray().slice(0,2),licht:!!kerze?.licht.visible,
@@ -297,6 +297,8 @@ window.jettenburg={
   rechne:s=>{for(let k=0;k<s*20;k++){setzeSpiel.t(t+(.05));setzeSpiel.sceneTime(sceneTime+(.05));for(const o of villagers)duty(o,t,.05);belebeDorf(sceneTime,.05);belebeRegie(.05)}},
   // Tiere mit Ort und wie oft jedes Ereignis schon lief.
   regie:()=>regieStand(),
+  // Beginnt ein Ereignis sofort. Falsch, wenn es hier gerade nicht geht.
+  ereignis:id=>starteEreignis(id),
   // Stand der Questreihen: der gespeicherte Lauf, offene Angebote, laufende Aufträge mit Buchtext und die offenen Orte.
   reihen:()=>({lauf:structuredClone(reihenlauf),angebote:stage<REIHEN_AB?[]:angebote(reihenlauf),laufende:laufende(reihenlauf).map(id=>({id,stufe:stufeVon(reihenlauf,id),aufgabe:aufgabeVon(reihenlauf,id)})),
     ziel:reihenZiel()?.name??null,orte:reihenOrte().map(({id,k,name,action,root:{position:p},prop})=>({id,k,name,aktion:action,x:p.x,z:p.z,sichtbar:prop?prop.visible:null})),

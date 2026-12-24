@@ -1,35 +1,65 @@
 'use strict';
-// Lässt das Dorf ohne Zutun des Spielers leben: stellt die Tiere auf, kennt die Wege und schickt kleine Ereignisse am Spieler vorbei. Wichtige Namen: baueDorfregie, belebeRegie, regieStand.
-import {intersects,onRoad,roads} from './welt.js';
-import {verdeckt} from './kollision.js';
+// Lässt das Dorf ohne Zutun des Spielers leben: stellt Tiere und Arbeitsplätze auf, beginnt den Tag der Bewohner und schickt kleine Ereignisse am Spieler vorbei. Wichtige Namen: baueDorfregie, belebeRegie, regieStand.
+import {dist,intersects,obstacles,onRoad,roads,stimmungName} from './welt.js';
 import {baueWegenetz,naechsterKnoten,sucheWeg} from './wegenetz.js';
 import {stellePlaetze} from './tagesplan.js';
 import {EREIGNISSE,durchzug,waehleEreignis} from './umfeld.js';
 import {baueTiere,belebeTiere,tiere,treibe} from './tiere.js';
-import {passantImWeg} from './bewohner.js';
+import {blockiert,dorfleute,passantImWeg} from './bewohner.js';
+import {beginneTag,freieLeute,gehtVorbei,holeHerbei,schicke,staune,unbeobachtet,weise} from './tageslauf.js';
+import {PLATZDING,baueGeraete,fertigGeraete,zeigeKarren,zeigePlatz} from './geraete.js';
 import {villagers} from './leben.js';
 import {film} from './regie.js';
+import {gruesse} from './spiel.js';
 import {direct,player,playing,sceneTime,t,vel} from './spiel.js';
-let wegenetz=null,arbeitsorte=null,naechstes=25,ereignisTiere=null,saatRegie=815;
+let wegenetz=null,arbeitsorte=null,bewohner=[],naechstes=25,laeuftGerade=null,saatRegie=815,nachschub=0,wagen=null;
 const zuletzt={},gezaehlt={};
 const regieZufall=()=>((saatRegie=Math.imul(saatRegie,1664525)+1013904223>>>0)/4294967296);
-const siehtNicht=p=>verdeckt(player,p,(x,z)=>intersects(x,z,.02));
+const abstandZu=(a,b=player)=>dist(a.x-b.x,a.z-b.z);
 const tierPlatz=(x,z,r)=>!intersects(x,z,r)&&!passantImWeg(x,z)&&!villagers.some(({root:{position:p}})=>Math.hypot(p.x-x,p.z-z)<r+.4);
 function baueDorfregie(){
- wegenetz=baueWegenetz(roads,(x,z)=>!intersects(x,z,.42));
- baueTiere({frei:tierPlatz});
- const knotenBei=(x,z)=>wegenetz.knoten[naechsterKnoten(wegenetz,x,z)];
- arbeitsorte=stellePlaetze({frei:(x,z,r)=>!intersects(x,z,r),aufWeg:(x,z)=>onRoad(x,z,.2),erreichbar:(x,z)=>!!knotenBei(x,z),zumWeg:knotenBei})
+ const alle=dorfleute();bewohner=alle.filter(o=>!o.child&&!o.gast);
+ // Niemand läuft durch das Ballspiel der Kinder oder durch einen Auftraggeber.
+ const bahnen=alle.filter(o=>o.child).map(o=>o.path),steher=alle.filter(o=>o.gast);
+ const imSpiel=(x,z)=>bahnen.some(({start:a,end:b})=>{const dx=b.x-a.x,dz=b.z-a.z,k=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz)));return dist(x-a.x-k*dx,z-a.z-k*dz)<.85});
+ const begehbar=(x,z)=>!intersects(x,z,.42)&&!imSpiel(x,z)&&!steher.some(o=>dist(o.x-x,o.z-z)<.85);
+ wegenetz=baueWegenetz(roads,begehbar);
+ baueTiere({frei:tierPlatz});baueGeraete();
+ const knotenBei=(x,z)=>wegenetz.knoten[naechsterKnoten(wegenetz,x,z)],frei=(x,z,r)=>!intersects(x,z,r)&&!imSpiel(x,z)&&!steher.some(o=>dist(o.x-x,o.z-z)<r+.8);
+ arbeitsorte=stellePlaetze({frei,aufWeg:(x,z)=>onRoad(x,z,.2),erreichbar:(x,z)=>!!knotenBei(x,z),zumWeg:knotenBei});
+ for(const p of arbeitsorte.values())richteEin(p);
+ beginneTag({leute:bewohner,netz:wegenetz,orte:arbeitsorte,sperre:(x,z,r,o)=>blockiert(x,z,r,o)})
 }
-function fuehreVorbei(){
- const z=durchzug({spieler:player,knoten:wegenetz.knoten,imNetz:wegenetz.imNetz,verdeckt:siehtNicht,zufall:regieZufall});if(!z)return null;
- const hin=sucheWeg(wegenetz,z.start,z.mitte),weiter=sucheWeg(wegenetz,z.mitte,z.ende);
- return hin&&weiter?[...hin,...weiter.slice(2)]:null
+// Stellt das Ding des Platzes auf. Die Person dreht sich dafür so wenig wie möglich vom Weg weg. Ohne freien Boden bleibt es bei der Arbeit ohne Ding.
+function richteEin(p){
+ const d=PLATZDING[p.art];if(!d)return;
+ if(!d.weit){p.gebaut=true;return}
+ const [,u,v]=d.teile[0];
+ // Passt es hier nicht, ein paar Schritte weiter.
+ for(let n=0;n<90;n++){
+  const r=.7*Math.sqrt(n),px=p.x+r*Math.sin(n*2.4),pz=p.z+r*Math.cos(n*2.4);
+  if(n&&(intersects(px,pz,.6)||naechsterKnoten(wegenetz,px,pz)<0))continue;
+  for(const w of [0,.4,-.4,.8,-.8,1.2,-1.2,1.7,-1.7,2.3,-2.3,3.1]){
+   const a=p.blick+w,s=Math.sin(a),c=Math.cos(a),x=px+u*c+v*s,z=pz-u*s+v*c;let offen=true;
+   for(const q of [-1,0,1]){const X=x+q*d.weit*c,Z=z-q*d.weit*s;offen&&=!intersects(X,Z,.3)&&!onRoad(X,Z,.35)&&![...arbeitsorte.values()].some(o=>o!==p&&dist(o.x-X,o.z-Z)<1.2)}
+   if(!offen)continue;
+   Object.assign(p,{x:px,z:pz,blick:a,gebaut:true});
+   // Wer davorsteht, braucht .4 m Platz, so weit rückt das Hindernis ab.
+   obstacles.push({x,z,r:d.weit,t:Math.min(.3,v-.46),s,c,a});return
+  }
+ }
+}
+function fuehreVorbei(breit=0){
+ for(let n=0;n<(breit?5:1);n++){
+  const z=durchzug({spieler:player,knoten:wegenetz.knoten,imNetz:wegenetz.imNetz,verdeckt:unbeobachtet,zufall:regieZufall});if(!z)return null;
+  const hin=sucheWeg(wegenetz,z.start,z.mitte),weiter=sucheWeg(wegenetz,z.mitte,z.ende),weg=hin&&weiter&&[...hin.slice(1),...weiter.slice(2)];
+  if(weg&&(!breit||weg.every((p,i)=>!intersects(p.x,p.z,breit)&&(!i||!intersects((p.x+weg[i-1].x)/2,(p.z+weg[i-1].z)/2,breit)))))return weg
+ }
+ return null
 }
 // Holt Tiere einer Art an den Anfang des Wegs. Nur solche, die gerade niemand sieht, und nach dem Zug kehren sie ungesehen heim.
-const ungesehen=o=>Math.hypot(o.x-player.x,o.z-player.z)>76||siehtNicht(o);
 function schickeRudel(art,punkte,tempo){
- const rudel=tiere.filter(o=>o.art===art&&!o.k&&o.rudel.every(q=>!q.zug&&ungesehen(q))).map(o=>o.rudel).sort((a,b)=>Math.hypot(b[0].x-player.x,b[0].z-player.z)-Math.hypot(a[0].x-player.x,a[0].z-player.z))[0];
+ const rudel=tiere.filter(o=>o.art===art&&!o.k&&o.rudel.every(q=>!q.zug&&unbeobachtet(q))).map(o=>o.rudel).sort((a,b)=>abstandZu(b[0])-abstandZu(a[0]))[0];
  if(!rudel)return null;
  rudel.forEach((o,k)=>{
   // Hintereinander und leicht versetzt, damit sie nicht in einer Reihe laufen.
@@ -38,24 +68,116 @@ function schickeRudel(art,punkte,tempo){
  });
  return rudel
 }
+const mitNummer=n=>bewohner.find(o=>o.nummer===n);
+const imZug=rudel=>rudel&&{dauert:()=>rudel.some(o=>o.zug)};
+// Wen es braucht, damit das Ereignis stattfinden kann.
+const kannSein={ochsenkarren:()=>gehtVorbei(mitNummer(39)),bote:()=>gehtVorbei(mitNummer(35)),plausch:()=>freieLeute(player,45).length>2,kirchgang:()=>freieLeute(arbeitsorte.get('kirche'),80).length>4,
+ wettlauf:()=>{const k=laeufer();return k.length>1&&k.every(o=>!o.wave&&!o.dienst&&abstandZu(o)>5&&abstandZu(o)<75)}};
+const laeufer=()=>dorfleute().filter(o=>o.child&&o.game.chase);
+// Jeder Ablauf liefert {dauert()} oder null, wenn er doch nicht geht.
 const ABLAUF={
- gaensezug:p=>schickeRudel('gans',p,1.05),
- schwein:p=>schickeRudel('schwein',p,2.1),
- hundkatze(p){const k=schickeRudel('katze',p,4.1),h=k&&schickeRudel('hund',p,4);if(h)h[0].zug.halt=.9;return h?[...k,...h]:k}
+ gaensezug(p){
+  const zug=imZug(schickeRudel('gans',p,1.05)),magd=mitNummer(24);
+  // Hinter den Gänsen geht die Magd, wenn sie gerade niemand vermisst.
+  if(zug&&gehtVorbei(magd)){schicke(magd,p,{ab:true,tempo:1.02});magd.wait=4.6;magd.ruft='gaensezug'}
+  return zug
+ },
+ schwein:p=>imZug(schickeRudel('schwein',p,2.1)),
+ hundkatze(p){const k=schickeRudel('katze',p,4.1),h=k&&schickeRudel('hund',p,4);if(h)h[0].zug.halt=.9;return imZug(h?[...k,...h]:k)},
+ bote(p){const o=mitNummer(35);schicke(o,p,{ab:true,tempo:2.7,rennt:true});o.ruft='bote';return {dauert:()=>!!o.dienst}},
+ wettlauf(){
+  const kinder=laeufer(),platz=kinder.map(o=>({x:o.x,z:o.z})),hin=durchzug({spieler:player,knoten:wegenetz.knoten,imNetz:wegenetz.imNetz,verdeckt:()=>true,zufall:regieZufall});
+  // Ihr Spielplatz ist für alle anderen gesperrt, für sie selbst nicht.
+  const offen={...wegenetz,begehbar:(x,z)=>!intersects(x,z,.3)},weg=hin&&sucheWeg(offen,platz[0],hin.mitte),heim=hin&&sucheWeg(offen,hin.mitte,platz[0]);if(!weg||!heim)return null;
+  kinder.forEach((o,k)=>{o.lauf=null;schicke(o,[...weg.slice(1),...heim.slice(1,-1),platz[k]],{tempo:2.5-.12*k,fertig:q=>{q.goal=q.path.end;q.strecke=null;return true}});o.wait=.9*k;o.ruft='wettlauf'});
+  return {dauert:()=>kinder.some(o=>o.dienst)}
+ },
+ ochsenkarren(p){
+  const ochse=tiere.find(o=>o.art==='ochse'),mann=mitNummer(39);if(!ochse)return null;
+  const a=p[0],b=p[1],l=dist(b.x-a.x,b.z-a.z)||1,ux=(b.x-a.x)/l,uz=(b.z-a.z)/l;
+  schicke(mann,p,{ab:true,tempo:.92,fertig:abschied});mann.ruft='ochsenkarren';
+  Object.assign(ochse,{da:true,x:a.x-1.9*ux,z:a.z-1.9*uz,blick:Math.atan2(ux,uz)});treibe(ochse,[...p],0);
+  wagen={ochse,mann,x:ochse.x-DEICHSEL*ux,z:ochse.z-DEICHSEL*uz,blick:ochse.blick,weg:0};
+  return {dauert:()=>!!wagen}
+ },
+ plausch(){
+  const nahe=freieLeute(player,45).filter(o=>o.arbeit?.art!=='beten').slice(0,8),mitte=ortFuerRunde(),gruppe=[];
+  if(mitte)for(const o of nahe)if(gruppe.length<3&&weise(o,mitte,o,4,65))gruppe.push(o);
+  if(gruppe.length<2)return null;
+  for(const o of gruppe)o.arbeit=null;
+  return beisammen(gruppe,mitte)
+ },
+ kirchgang(){
+  const platz=arbeitsorte.get('kirche'),alle=freieLeute(platz,80).filter(o=>o.zweck?.platz!==platz).slice(0,12).filter(o=>{const kam=weise(o,platz,o,9,120);if(kam)o.arbeit=null;return kam});
+  if(alle.length<3)return null;
+  alle[0].ruft='kirchgang';for(const o of alle)o.tempo=1.25;
+  return beisammen(alle,platz)
+ }
 };
+// Wer schon da ist, bleibt, bis alle beisammen sind, höchstens knapp zwei Minuten.
+function beisammen(alle,platz,bis=t+110){
+ return {dauert(){const da=alle.filter(o=>o.zweck?.platz===platz);if(t<bis&&da.some(o=>!o.arbeit))for(const o of da)if(o.arbeit)o.arbeit.rest=Math.max(o.arbeit.rest,16);return da.length>0}}
+}
+// Freier Fleck am Weg, 6 bis 14 m vom Spieler, für ein Schwätzchen zu dritt.
+function ortFuerRunde(){
+ const nah=wegenetz.knoten.filter((k,i)=>wegenetz.imNetz(i)&&abstandZu(k)>6&&abstandZu(k)<14&&!intersects(k.x,k.z,1.2)&&!blockiert(k.x,k.z,.6));
+ const k=nah[Math.floor(regieZufall()*nah.length)];return k&&{id:'plausch-'+Math.floor(t),art:'handeln',x:k.x,z:k.z,blick:Math.atan2(player.x-k.x,player.z-k.z)}
+}
+// Abstand von der Mitte des Ochsen bis zur Achse.
+const DEICHSEL=2.05;
+// Am Ende des Wegs verschwindet das Gespann nur, wenn es keiner sieht. Sonst fährt es weiter.
+function abschied(mann){
+ if(!wagen)return false;
+ if(unbeobachtet(mann)&&unbeobachtet(wagen)&&unbeobachtet(wagen.ochse)){wagen.ochse.da=false;wagen.ochse.zug=null;wagen=null;return false}
+ const fort=wegenetz.knoten.filter((k,i)=>wegenetz.imNetz(i)&&abstandZu(k)>78&&abstandZu(k)<140),k=fort[Math.floor(regieZufall()*fort.length)],weg=k&&sucheWeg(wegenetz,mann,k);
+ if(!weg){schicke(mann,[{x:mann.x,z:mann.z}],{fertig:abschied});mann.wait=2;return true}
+ schicke(mann,weg.slice(1),{tempo:.92,fertig:abschied});
+ return true
+}
+// Der Ochse folgt der Spur des Fuhrmanns, der Wagen seinem Ochsen. Steht jemand im Weg, halten alle.
+function fahre(dt){
+ const {ochse,mann}=wagen,z=ochse.zug,letzter=z?.punkte.at(-1);
+ if(z){
+  if(!letzter||dist(letzter.x-mann.x,letzter.z-mann.z)>.7)z.punkte.push({x:mann.x,z:mann.z});
+  if(wagen.neu===undefined){z.punkte=[{x:mann.x,z:mann.z}];z.i=0;wagen.neu=false}
+  const d=dist(mann.x-ochse.x,mann.z-ochse.z),vorn={x:ochse.x+1.5*Math.sin(ochse.blick),z:ochse.z+1.5*Math.cos(ochse.blick)};
+  z.tempo=abstandZu(vorn)<1.1||abstandZu(wagen)<1.4?0:Math.max(0,Math.min(1.15,(d-1.75)*1.4))
+ }else treibe(ochse,[{x:mann.x,z:mann.z}],0);
+ // Läuft der Mann davon, wartet er.
+ if(dist(mann.x-ochse.x,mann.z-ochse.z)>3.2)mann.wait=Math.max(mann.wait,.3);
+ const dx=ochse.x-wagen.x,dz=ochse.z-wagen.z,l=dist(dx,dz)||1,x=ochse.x-dx/l*DEICHSEL,Z=ochse.z-dz/l*DEICHSEL;
+ wagen.weg+=((x-wagen.x)*dx+(Z-wagen.z)*dz)/l;wagen.x=x;wagen.z=Z;wagen.blick=Math.atan2(dx,dz);
+ if(abstandZu(wagen)<100)zeigeKarren(wagen)
+}
 function belebeRegie(dt){
  for(const o of tiere)if(o.zug?.voll){o.zug.halt-=dt;o.zug.tempo=o.zug.halt>0?0:o.zug.voll}
+ if(wagen)fahre(dt);
  belebeTiere(sceneTime,dt,player,vel.length()>2.2);
+ for(const p of arbeitsorte.values())if(abstandZu(p)<58)zeigePlatz(p,bewohner.some(o=>o.arbeit&&o.zweck?.platz===p&&!o.zweck.fleck));
+ fertigGeraete();
  // Wer nach einem Zug weit weg von daheim und ungesehen ist, ist wieder zu Hause.
- for(const o of tiere)if(o.heimweg&&!o.zug&&ungesehen(o)&&Math.hypot(o.heim.x-player.x,o.heim.z-player.z)>30){o.heimweg=false;o.x=o.heim.x+.55*Math.sqrt(o.k)*Math.sin(o.k*2.4);o.z=o.heim.z+.55*Math.sqrt(o.k)*Math.cos(o.k*2.4);o.ziel=null}
- if(ereignisTiere&&ereignisTiere.every(o=>!o.zug))ereignisTiere=null;
- if(!playing||direct||film||ereignisTiere||t<naechstes)return;
+ for(const o of tiere)if(o.heimweg&&!o.zug&&unbeobachtet(o)&&abstandZu(o.heim)>30){o.heimweg=false;o.x=o.heim.x+.55*Math.sqrt(o.k)*Math.sin(o.k*2.4);o.z=o.heim.z+.55*Math.sqrt(o.k)*Math.cos(o.k*2.4);o.ziel=null}
+ if(laeuftGerade&&!laeuftGerade.dauert())laeuftGerade=null;
+ if(!playing||direct||film)return;
+ // Wer an jemandem vorbeirennt, dem schaut man nach.
+ if(vel.length()>3.4)staune(['achseln','hueften','ausschau'],3.2);
+ for(const o of dorfleute())if(o.ruft&&abstandZu(o)<6){gruesse(o,'ereignis',o.ruft);o.ruft=null}
+ if((nachschub-=dt)<0)nachschub=holeHerbei()?2.5:1.2;
+ if(laeuftGerade||t<naechstes)return;
  naechstes=t+5;
- const e=waehleEreignis({t,zeit:'nachmittag',spieler:player,zuletzt,zufall:regieZufall,moeglich:id=>id in ABLAUF});if(!e)return;
- const punkte=e.weg?fuehreVorbei():[];if(!punkte)return;
- ereignisTiere=ABLAUF[e.id](punkte);if(!ereignisTiere)return;
- zuletzt[e.id]=t;gezaehlt[e.id]=(gezaehlt[e.id]||0)+1;naechstes=t+35+regieZufall()*30
+ const e=waehleEreignis({t,zeit:stimmungName==='abend'?'abend':'nachmittag',spieler:player,zuletzt,zufall:regieZufall,moeglich:id=>kannSein[id]?.()??true});if(e)beginne(e)
 }
+function beginne(e){
+ const punkte=e.weg&&e.id!=='wettlauf'?fuehreVorbei(e.id==='ochsenkarren'?.95:0):[];
+ const ablauf=punkte&&ABLAUF[e.id](punkte);
+ // Was gerade nicht geht, kommt erst nach den anderen wieder an die Reihe.
+ if(!ablauf){zuletzt[e.id]=t-e.pause+30;return false}
+ laeuftGerade=ablauf;zuletzt[e.id]=t;gezaehlt[e.id]=(gezaehlt[e.id]||0)+1;naechstes=t+30+regieZufall()*30;return true
+}
+// Für die Browser-Tests und Bilder: beginnt dieses Ereignis sofort.
+const starteEreignis=id=>beginne(EREIGNISSE.find(e=>e.id===id));
 // fest: steckt in einem Hindernis. sichtbar: Der Spieler könnte es sehen, wenn er sich dorthin dreht.
-const regieStand=()=>({plaetze:[...arbeitsorte.values()],ereignisse:{...gezaehlt},arten:EREIGNISSE.map(e=>e.id),tiere:tiere.filter(o=>o.da).map(({art,x,z,zug,k})=>({art,x,z,unterwegs:!!zug,k,fest:intersects(x,z,.12),sichtbar:!ungesehen({x,z})}))});
-export {baueDorfregie,belebeRegie,regieStand};
+const regieStand=()=>({plaetze:[...arbeitsorte.values()],ereignisse:{...gezaehlt},arten:EREIGNISSE.map(e=>e.id),wagen:wagen&&{x:wagen.x,z:wagen.z,weg:wagen.weg},
+ leute:bewohner.map(o=>({name:o.name,x:o.x,z:o.z,platz:o.zweck?.platz.id??null,arbeit:o.arbeit?.art??null,fleck:o.zweck?.fleck??0,dienst:!!o.dienst,geht:o.walk>.3,fest:intersects(o.x,o.z,.2),sichtbar:!unbeobachtet(o)})),
+ tiere:tiere.filter(o=>o.da).map(({art,x,z,zug,k})=>({art,x,z,unterwegs:!!zug,k,fest:intersects(x,z,.12),sichtbar:!unbeobachtet({x,z})}))});
+export {baueDorfregie,belebeRegie,regieStand,starteEreignis};

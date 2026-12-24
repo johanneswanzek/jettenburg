@@ -1,10 +1,11 @@
 'use strict';
 // Regie für das Umfeld des Spielers als reine Rechnung (auch im Unit-Test geladen): hält Straßen belebt, ohne dass jemand sichtbar auftaucht, und wählt kleine Ereignisse. Wichtige Namen: UMFELD, wenigLos, versetze, durchzug, EREIGNISSE, waehleEreignis.
-// soll: So viele Leute sollen im Umkreis `nah` sein oder darauf zugehen. Darüber hinaus kommt niemand dazu, an der Kirche ist das Handy ohnehin ausgelastet.
+// soll: So viele Leute soll der Spieler im Umkreis `nah` sehen können, wer auf dem Weg zu ihm ist, zählt mit. Darüber hinaus kommt niemand dazu, an der Kirche ist das Handy ohnehin ausgelastet.
 // fern: Nur wer weiter weg ist, darf versetzt werden. weit: Ab hier zeichnet das Spiel niemanden mehr, näher muss etwas die Sicht verdecken.
-const UMFELD={soll:4,nah:42,fern:95,weit:76,ab:34,bis:92};
+const UMFELD={soll:4,nah:40,fern:80,weit:76,ab:16,bis:92};
 const abstand=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-function wenigLos(spieler,leute){return leute.filter(o=>abstand(o,spieler)<UMFELD.nah||o.ziel&&abstand(o.ziel,spieler)<UMFELD.nah).length<UMFELD.soll}
+// `leute` sind {x, z, ziel}, `verdeckt` wie bei versetze().
+function wenigLos(spieler,leute,verdeckt=()=>false){return leute.filter(o=>{const d=abstand(o,spieler);return d<UMFELD.nah&&!verdeckt(o)||o.ziel&&d<UMFELD.weit&&abstand(o.ziel,spieler)<26&&d>abstand(o.ziel,spieler)+4}).length<UMFELD.soll}
 // Holt den Entferntesten auf einen Weg in der Nähe: {wer, start, ziel} oder null. `leute` sind {x, z, frei}, frei heißt: nicht in einem Ereignis und nicht im Gespräch.
 // `verdeckt(p)` sagt, ob der Spieler den Punkt nicht sehen kann. Das gilt auch, wenn er sich umdreht: Der Blick zählt nicht, nur Wände.
 function versetze({spieler,leute,knoten,imNetz,verdeckt,zufall}){

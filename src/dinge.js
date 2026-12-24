@@ -17,6 +17,7 @@ import {sperreWiese} from './wiese.js';
 import {prevOrigin} from './licht.js';
 import {FUNDORTE} from './gegenstaende.js';
 import {spaeter} from './nachladen.js';
+import {nimmFormen} from './geraete.js';
 const PLATTE={holztisch:.757,vorratsbank:.513,sitzbank:.457,stammbank:.434,bienenstand:.498,trockengestell:1.71,truhe:.462,weinfass:.85,arbeitstisch:.795,melkschemel:.278,karren:.68,brettstapel:.425};
 const MAHLZEIT=[['teller',-.45,.16],['loeffel',-.27,.17,.3],['brotlaib',-.5,-.14,.4],['bierkrug',-.12,.2,2.2],['steinkrug',.08,-.12,.8],['schale',.4,.12],['holzbecher',.62,.16],['apfel',.31,-.17,1],['apfel',.38,-.11,3],['kaese',.62,-.16,.5]];
 const SZENEN={
@@ -296,7 +297,7 @@ function stelleFormenAuf(formen){
   setzeWelt.region('dinge');setzeWelt.frame(lage);
   draw(formen[ding],dingStoff,0xffffff,0,0,0,1,1,1)
  }
- setzeWelt.region(alt);setzeWelt.frame(rahmen);flush();ersetzeAlte(formen);
+ setzeWelt.region(alt);setzeWelt.frame(rahmen);flush();ersetzeAlte(formen);nimmFormen(formen,dingStoff);
  // Nach einem Ausfall steht der Spieler vielleicht dort, wo eben noch nichts zu sehen war. Dieses eine Ding sperrt dann nicht, sonst säße er fest.
  if(dingeStand==='fehlt')obstacles.push(...[...dingHindernisse,...wagenplaetze].filter(o=>!trifftRechteck(o,player.x,player.z,.3)));
  prevOrigin.set(1e6,0,0);sun.shadow.needsUpdate=true;dingeStand='da';if(started&&!playing)maleStandbild()
