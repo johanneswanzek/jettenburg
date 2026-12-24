@@ -246,6 +246,7 @@ function schaf(parent,gross=1,ohr=0xb79c7c,fell=wolle){
  const tier=new T.Group();tier.add(leib,kopf);tier.scale.setScalar(gross);parent.add(tier);
  return {tier,kopf}
 }
+const wollballen=(ziel,...lage)=>piece(ziel,ballenVlies,reineWolle,...lage);
 // Hindernisse, die sperreReihenOrte nach dem Boden einträgt, damit Gras und Zufallsfolge des Dorfs gleich bleiben.
 const festes=[];
 // Utz' Tiere: [x, z, Blick]. Die ersten drei hinken und stehen da, wo reihen.js die Klauen waschen lässt.
@@ -546,4 +547,4 @@ function haendlerstand(){
   obj('fass',1.3,-.018,.42,.72,.4);block(1.3,.42,.52,.52);obstacles.at(-1).niedrig=true
  })
 }
-export {REIHEN_AB,angebotOrte,blumen,brichRedeAb,folgeWeiter,gegenueber,gewicht,grenzstein,haendlerstand,heimlamm,lammTier,pruefeSperren,redeVor,redeWeiter,reihenBuch,reihenOrte,reihenPlaetze,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehle,waehleTaste,zeilenFuer};
+export {REIHEN_AB,angebotOrte,blumen,brichRedeAb,folgeWeiter,gegenueber,gewicht,grenzstein,haendlerstand,heimlamm,lammTier,pruefeSperren,redeVor,redeWeiter,reihenBuch,reihenOrte,reihenPlaetze,reihenRolle,reihenSatz,reihenStation,reihenZiel,reihenlauf,setzeReihen,sperreReihenOrte,sprecher,sprichReihe,stimmdatei,waehle,waehleTaste,wollballen,zeilenFuer};

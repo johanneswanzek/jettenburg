@@ -19,7 +19,7 @@ Abend wird es am Wirtstisch erst, wenn die alte Kette fertig ist und kein Auftra
 
 1. Zeilen in `REDE` eintragen, höchstens 88 Zeichen, dazu Aufnahme und Dauer.
 2. Den Auftrag in `NEBEN` anlegen und in `REIHEN` einordnen. Die Stufe `angebot` ist das erste Gespräch.
-3. Braucht ein Ort einen sichtbaren Gegenstand, eine Funktion in `REQUISITEN` ergänzen und mit `ding` nennen.
+3. Braucht ein Ort einen sichtbaren Gegenstand, eine Funktion in `REQUISITEN` ergänzen und mit `ding` nennen. Jeder Ort nennt mit `handlung` eine Bewegung aus `src/handpose.js` und mit `klang` einen Klang. Was dabei in der Hand liegt (`gibt`, `nimmt` oder `greift`), braucht eine Form in `DINGFORM` (`src/handlung.js`).
 4. Folgen über Schalter erzählen: `setzt` merkt eine Entscheidung, `wenn` fragt sie ab, auch im Geplauder.
 5. `tests/static/reihen.test.js` geht jeden Weg durch und meldet Sackgassen, stumme Zeilen und fehlende Aufnahmen. Den Weg im Browser ergänzen (`tests/e2e/reihen.test.js`).
 

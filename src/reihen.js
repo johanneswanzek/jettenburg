@@ -266,7 +266,7 @@ const NEBEN={
    {person:0,rede:['lamm-agnes']},{person:3,rede:['lamm-elsbeth']},
    {ort:'Zaun an der Gasse',aktion:'Wolle am Zaun ansehen',handlung:'aufnehmen',greift:'wollflocke',x:23.4,z:33.5,dreh:.2,hoehe:1.3,ding:'wollfang',klang:'Aufheben',fund:'Weiße Wolle, frisch und noch fettig. Die Spur führt zur Brunnenstraße.'}]},
   fangen:{aufgabe:'Such das Lamm an der Brunnenstraße',hinweis:'Hör auf das Glöckchen',nach:'heim',ziele:[
-   {ort:'Brunnenstraße',aktion:'Lamm auf den Arm nehmen',handlung:'aufnehmen',x:77,z:25.5,hoehe:1.2,ding:'lamm',danach:'weg',klang:'Lammglocke',gibt:{lamm:1},fund:'Das Glöckchen hängt an einem breiten Riemen. Hirschleder!'}]},
+   {ort:'Brunnenstraße',aktion:'Lamm auf den Arm nehmen',handlung:'nehmen',x:77,z:25.5,hoehe:1.2,ding:'lamm',danach:'weg',klang:'Lammglocke',gibt:{lamm:1},fund:'Das Glöckchen hängt an einem breiten Riemen. Hirschleder!'}]},
   heim:{aufgabe:'Bring das Lamm zum Schäfer am Hollbach',hinweis:'Auf dem Arm · Ein müdes Lamm',nach:'fertig',ziele:[
    {person:9,rede:['lamm-dank'],nimmt:{lamm:1},gibt:{floete:1},wahl:[
     {text:'Der Riemen gehört in den Kirchturm.',rede:['lamm-riemen','lamm-lohn'],gibt:{hirschriemen:1},nach:'riemen'},
@@ -309,7 +309,7 @@ const NEBEN={
   graben:{aufgabe:'Grab den Grenzstein am Hollbach aus',hinweis:'Er steht drei Schritt zu weit',nach:'setzen',ziele:[
    {ort:'Grenze am Hollbach',aktion:'Stein ausgraben',handlung:'aufnehmen',x:-80,z:85.5,hoehe:1.3,ding:'grenzsteinSchief',danach:'weg',klang:'Graben',gibt:{grenzstein:1}}]},
   setzen:{aufgabe:'Setz den Grenzstein zurück',hinweis:'Er gehört auf die drei Scherben',nach:'melden',ziele:[
-   {ort:'Grenze am Hollbach',aktion:'Stein auf die Scherben setzen',handlung:'geben',x:-83.4,z:83.6,hoehe:1.3,ding:'grenzstein',danach:'da',klang:'Graben',nimmt:{grenzstein:1}}]},
+   {ort:'Grenze am Hollbach',aktion:'Stein auf die Scherben setzen',handlung:'abstuetzen',x:-83.4,z:83.6,hoehe:1.3,ding:'grenzstein',danach:'da',klang:'Graben',nimmt:{grenzstein:1}}]},
   melden:{aufgabe:'Geh zu Schultheiß Caspar am Rathaus',hinweis:'Der Stein steht wieder richtig',nach:'fertig',ziele:[{person:10,rede:['stein-ende','stein-lohn'],gibt:{heller:5}}]}
  }}
 };
