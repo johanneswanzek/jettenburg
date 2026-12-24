@@ -6,7 +6,7 @@ import {stellePlaetze} from './tagesplan.js';
 import {EREIGNISSE,durchzug,waehleEreignis} from './umfeld.js';
 import {baueTiere,belebeTiere,tiere,treibe} from './tiere.js';
 import {blockiert,dorfleute,passantImWeg} from './bewohner.js';
-import {beginneTag,freieLeute,gehtVorbei,holeHerbei,loeseHaenger,schicke,staune,unbeobachtet,weise} from './tageslauf.js';
+import {beginneTag,freieLeute,gehtVorbei,holeHerbei,loeseHaenger,naechsterGang,schicke,staune,unbeobachtet,weise} from './tageslauf.js';
 import {PLATZDING,baueGeraete,fertigGeraete,zeigeKarren,zeigePlatz} from './geraete.js';
 import {villagers} from './leben.js';
 import {film} from './regie.js';
@@ -117,6 +117,8 @@ const ABLAUF={
  plausch(){
   const nahe=freieLeute(player,45).filter(o=>o.arbeit?.art!=='beten').slice(0,8),mitte=ortFuerRunde(),gruppe=[];
   if(mitte)for(const o of nahe)if(gruppe.length<3&&weise(o,mitte,o,4,65))gruppe.push(o);
+  // Allein redet keiner: Dann geht der Tag weiter.
+  if(gruppe.length===1)naechsterGang(gruppe[0]);
   for(const o of gruppe)o.arbeit=null;
   if(gruppe.length<2)return null;
   return beisammen(gruppe,mitte)
@@ -161,10 +163,10 @@ function fahre(dt){
  if(dist(mann.x-ochse.x,mann.z-ochse.z)>3.2)mann.wait=Math.max(mann.wait,.3);
  const dx=ochse.x-wagen.x,dz=ochse.z-wagen.z,l=dist(dx,dz)||1,x=ochse.x-dx/l*DEICHSEL,Z=ochse.z-dz/l*DEICHSEL;
  wagen.weg+=((x-wagen.x)*dx+(Z-wagen.z)*dz)/l;wagen.x=x;wagen.z=Z;wagen.blick=Math.atan2(dx,dz);
- if(abstandZu(wagen)<100)zeigeKarren(wagen)
+ if(abstandZu(wagen)<74)zeigeKarren(wagen)
 }
 // Der Spieler läuft nicht durch Ochse und Wagen.
-const gespannImWeg=(x,z)=>!!wagen&&(dist(x-wagen.x,z-wagen.z)<1||[-.55,.55].some(d=>dist(x-wagen.ochse.x-d*Math.sin(wagen.ochse.blick),z-wagen.ochse.z-d*Math.cos(wagen.ochse.blick))<.62));
+const gespannImWeg=(x,z)=>!!wagen&&(dist(x-wagen.x,z-wagen.z)<1||[-.55,0,.55].some(d=>dist(x-wagen.ochse.x-d*Math.sin(wagen.ochse.blick),z-wagen.ochse.z-d*Math.cos(wagen.ochse.blick))<.62));
 function belebeRegie(dt){
  for(const o of tiere)if(o.zug?.voll){o.zug.halt-=dt;o.zug.tempo=o.zug.halt>0?0:o.zug.voll}
  if(wagen)fahre(dt);
@@ -172,7 +174,10 @@ function belebeRegie(dt){
  for(const p of arbeitsorte.values())if(abstandZu(p)<58)zeigePlatz(p,bewohner.some(o=>o.arbeit&&o.zweck?.platz===p&&!o.zweck.fleck));
  fertigGeraete();
  // Wer nach einem Zug weit weg von daheim und ungesehen ist, ist wieder zu Hause.
- for(const o of tiere)if(o.heimweg&&!o.zug&&unbeobachtet(o)&&unbeobachtet(o.heim)&&abstandZu(o.heim)>30){o.heimweg=false;o.x=o.heim.x+.55*Math.sqrt(o.k)*Math.sin(o.k*2.4);o.z=o.heim.z+.55*Math.sqrt(o.k)*Math.cos(o.k*2.4);o.ziel=null}
+ for(const o of tiere)if(o.heimweg&&!o.zug&&unbeobachtet(o)&&abstandZu(o.heim)>30){
+  const r=.55*Math.sqrt(o.k),p={x:o.heim.x+r*Math.sin(o.k*2.4),z:o.heim.z+r*Math.cos(o.k*2.4)};
+  if(unbeobachtet(p)){Object.assign(o,p);o.heimweg=false;o.ziel=null}
+ }
  loeseHaenger(dorfleute());
  // Zieht sich ein Ereignis hin, dürfen trotzdem andere beginnen.
  if(laeuftGerade&&(!laeuftGerade.dauert()||t>laeuftGerade.bis))laeuftGerade=null;
@@ -195,7 +200,7 @@ function beginne(e){
 // Für die Browser-Tests und Bilder: beginnt dieses Ereignis sofort.
 const starteEreignis=id=>beginne(EREIGNISSE.find(e=>e.id===id));
 // fest: steckt in einem Hindernis. sichtbar: Der Spieler könnte es sehen, wenn er sich dorthin dreht.
-const regieStand=()=>({laeuft:laeuftGerade?.id??null,plaetze:[...arbeitsorte.values()],ereignisse:{...gezaehlt},arten:EREIGNISSE.map(e=>e.id),wagen:wagen&&{x:wagen.x,z:wagen.z,weg:wagen.weg},
+const regieStand=()=>({laeuft:laeuftGerade?.id??null,plaetze:[...arbeitsorte.values()],ereignisse:{...gezaehlt},arten:EREIGNISSE.map(e=>e.id),wagen:wagen&&{x:wagen.x,z:wagen.z,weg:wagen.weg,sichtbar:!unbeobachtet(wagen)},
  leute:bewohner.map(o=>({name:o.name,x:o.x,z:o.z,platz:o.zweck?.platz.id??null,arbeit:o.arbeit?.art??null,fleck:o.zweck?.fleck??0,dienst:!!o.dienst,geht:o.walk>.3,fest:intersects(o.x,o.z,.2),sichtbar:!unbeobachtet(o)})),
  tiere:tiere.filter(o=>o.da).map(o=>({nr:tiere.indexOf(o),...o})).map(({nr,art,x,z,zug,k})=>({nr,art,x,z,unterwegs:!!zug,k,fest:intersects(x,z,.12),sichtbar:!unbeobachtet({x,z})}))});
 export {baueDorfregie,belebeRegie,gespannImWeg,regieStand,starteEreignis};

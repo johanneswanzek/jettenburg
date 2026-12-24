@@ -92,7 +92,7 @@ function loeseHaenger(alle){for(const o of alle)if(o.dienst&&t>o.dienstBis&&unbe
 function weicheAus(o){
  o.irrt=(o.irrt||0)+1;
  // Fast da, und jemand steht im Weg: Dann eben hier.
- if(o.dienst&&o.strecke.length<3&&weitVon(o,o.strecke.at(-1)||o)<1.7){o.strecke=[];entlasse(o);return}
+ if(o.dienst&&o.strecke.length<8&&weitVon(o,o.strecke.at(-1)||o)<1.7){o.strecke=[];entlasse(o);return}
  if(o.zweck?.fleck&&weitVon(o,o.zweck)<1.7){o.strecke=[];o.goal={x:o.x,z:o.z};beginneArbeit(o);return}
  const w=Math.atan2(o.goal.x-o.x,o.goal.z-o.z);
  if(o.irrt%5!==4)for(const [k,r] of [[-.8,1.2],[.8,1.2],[-1.4,1.1],[1.4,1.1],[-2.3,1.2],[2.3,1.2]]){
@@ -164,4 +164,4 @@ function staune(arten,weit,dauer=3.4){
  }
  return n
 }
-export {beginneTag,freieLeute,gangSchritt,gehtVorbei,gesellt,holeHerbei,loeseHaenger,schicke,staune,unbeobachtet,weicheAus,weise,werkelt};
+export {beginneTag,freieLeute,gangSchritt,gehtVorbei,gesellt,holeHerbei,loeseHaenger,naechsterGang,schicke,staune,unbeobachtet,weicheAus,weise,werkelt};

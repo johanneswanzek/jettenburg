@@ -3,7 +3,7 @@
 // Jede Funktion ist ein dünner Durchgriff. Die Namen des Spiels werden erst beim Aufruf gelesen, nie beim Laden.
 // Rückgaben sind einfache Daten. Das Spiel selbst ruft nichts hiervon auf.
 import './reihenspiel.js';
-import {cameraFocus,endFilm,film,laufWeite} from './regie.js';
+import {cameraFocus,endFilm,film,laufWeite,walkStep} from './regie.js';
 import {GRENZEN,inDerWelt,trifftRechteck} from './kollision.js';
 import {$,H,T,V,cam,cos,dist,gableGeo,intersects,karten,kartenFormat,laubSchatten,leaf,leaves,obstacles,onRoad,pi,renderer,scene,setzeStimmung,sin,sky,small,sonneRichtung,stimmungName,strahlenKraft,sun,tuerPlaetze,umgebungMitHimmel} from './welt.js';
 import './eingabe.js';
@@ -369,6 +369,8 @@ window.jettenburg={
       strahl.set(head.localToWorld(V(x*.01,.4,z*.01)),V(0,-1,0));alle++;if(strahl.intersectObject(haar,false).some(o=>o.uv.x>=.75))zu++
     }
     return zu/alle},
+  // Ein Schritt des Spielers mit allen Hindernissen, wie beim Gehen. Antwortet mit dem neuen Ort.
+  schritt:(dx,dz)=>{walkStep(dx,dz);return {x:player.x,z:player.z}},
   // Zahl der Schrecken durch die Glocke und Beginn des letzten.
   schwalben:()=>({schrecks:schwalbenSchrecks,beginn:schwalbenBeginn}),
   // Stellt Huhn `i` ruhig an eine Stelle.

@@ -132,8 +132,9 @@ function journal(){
 $('log').onclick=journal;
 // Hard geometry remains solid. A resident may sidestep or pass without turning the player into a captive.
 function walkStep(dx,dz){
- const open=(x,z)=>inDerWelt(x,z)&&!intersects(x,z,.285);
- const free=(x,z)=>open(x,z)&&!passantImWeg(x,z)&&!gespannImWeg(x,z)&&!villagers.some(v=>dist(x-v.root.position.x,z-v.root.position.z)<.468);
+ // Das Gespann ist von außen fest. Wer schon darin steht, kommt heraus.
+ const drin=gespannImWeg(player.x,player.z),open=(x,z)=>inDerWelt(x,z)&&!intersects(x,z,.285)&&(drin||!gespannImWeg(x,z));
+ const free=(x,z)=>open(x,z)&&!passantImWeg(x,z)&&!villagers.some(v=>dist(x-v.root.position.x,z-v.root.position.z)<.468);
  [player.x,player.z]=schritt(player.x,player.z,dx,dz,open,free)
 }
 // Andere Module ändern diese Werte nur hierüber, eine importierte Bindung lässt sich nicht beschreiben.

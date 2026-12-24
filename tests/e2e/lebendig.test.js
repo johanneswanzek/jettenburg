@@ -69,6 +69,37 @@ test('Ochsenkarren, Kirchgang und Schwätzchen bringen Leute zusammen', async ()
   assert.ok(r.kirchgang >= 3 && r.plausch >= 2, JSON.stringify(r));
 });
 
+test('Das Gespann ist für den Spieler fest, gibt ihn aber wieder frei, und erscheint nie in Sicht', async () => {
+  const r = await spiel.page.evaluate(() => {
+    const aus = { nah: {}, gesehen: [], fahrten: 0 };
+    for (const [x, z] of [[-52, -3], [-20, -5], [30, 60], [-16, 50]]) {
+      jettenburg.versetze({ x, z, yaw: 0, pitch: 0 });
+      let ok = false;
+      for (let n = 0; n < 400 && !ok; n++) { jettenburg.rechne(1); ok = !jettenburg.regie().wagen && jettenburg.ereignis('ochsenkarren'); }
+      if (!ok) continue;
+      aus.fahrten++;
+      if (jettenburg.regie().wagen.sichtbar) aus.gesehen.push([x, z]);
+      jettenburg.rechne(25);
+      const { wagen, tiere } = jettenburg.regie(), ochse = tiere.find(o => o.art === 'ochse');
+      for (const [name, o] of [['wagen', wagen], ['ochse', ochse]]) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        // Nicht dort beginnen, wo schon der andere Teil des Gespanns steht.
+        if ([wagen, ochse].some(q => Math.hypot(o.x + 2.4 * a - q.x, o.z + 2.4 * b - q.z) < 1.4)) continue;
+        jettenburg.versetze({ x: o.x + 2.4 * a, z: o.z + 2.4 * b, yaw: 0, pitch: 0 });
+        for (let n = 0; n < 160; n++) { const p = jettenburg.schritt(-.03 * a, -.03 * b); aus.nah[name] = Math.min(aus.nah[name] ?? 9, Math.hypot(p.x - o.x, p.z - o.z)); }
+      }
+      // Mitten im Wagen: Jeder Schritt hinaus gelingt.
+      jettenburg.versetze({ x: wagen.x, z: wagen.z, yaw: 0, pitch: 0 });
+      let weit = 0;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { jettenburg.versetze({ x: wagen.x, z: wagen.z, yaw: 0, pitch: 0 }); for (let n = 0; n < 60; n++) { const p = jettenburg.schritt(.03 * a, .03 * b); weit = Math.max(weit, Math.hypot(p.x - wagen.x, p.z - wagen.z)); } }
+      aus.frei = Math.min(aus.frei ?? 9, weit);
+    }
+    return aus;
+  });
+  assert.ok(r.fahrten >= 2, JSON.stringify(r));
+  assert.deepEqual(r.gesehen, []);
+  assert.ok(r.nah.wagen > .95 && r.nah.ochse > .55 && r.frei > 1.2, JSON.stringify(r));
+});
+
 test('Jedes der acht Ereignisse beginnt auf Zuruf und gibt den Platz wieder frei', async () => {
   const r = await spiel.page.evaluate(() => {
     const offen = [];
@@ -96,10 +127,10 @@ test('Nach jedem Wettlauf sind beide Kinder wieder daheim und spielen weiter', a
     for (let n = 0; n < 5; n++) {
       let ok = false, dauer = 0;
       for (let k = 0; k < 300 && !ok; k++) { jettenburg.rechne(1); ok = !laeufer().some(o => o.dienst) && jettenburg.ereignis('wettlauf'); }
-      while (ok && dauer < 300 && laeufer().some(o => o.dienst)) { jettenburg.rechne(1); dauer++; }
+      while (ok && dauer < 235 && laeufer().some(o => o.dienst)) { jettenburg.rechne(1); dauer++; }
       const vorher = fangen().runden;
       jettenburg.rechne(40);
-      dauern.push(ok && dauer < 300 && fangen().runden > vorher ? 'gut' : [ok, dauer]);
+      dauern.push(ok && dauer < 235 && fangen().runden > vorher ? 'gut' : [ok, dauer]);
     }
     return dauern;
   });
@@ -111,6 +142,8 @@ test('Ereignisse mit Tieren ziehen vorbei, und kein Tier taucht vor den Augen de
     const spruenge = [], tierzuege = () => ['gaensezug', 'schwein', 'hundkatze'].reduce((s, id) => s + (jettenburg.regie().ereignisse[id] || 0), 0), zuvor = tierzuege();
     let vorher = jettenburg.regie().tiere;
     for (let k = 0; k < 1500; k++) {
+      // Die Pausen aus den Tests davor sind noch nicht um, deshalb auf Zuruf.
+      if (k % 500 === 0) jettenburg.ereignis(['gaensezug', 'schwein', 'hundkatze'][k / 500]);
       jettenburg.rechne(.2);
       const { tiere } = jettenburg.regie();
       tiere.forEach(o => {
