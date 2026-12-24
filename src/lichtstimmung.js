@@ -52,7 +52,7 @@ const STIMMUNGEN = {
     belichtung: 2.4,
     nebelFarbe: 0x2a3348, nebelDichte: .0075,
     sonneFarbe: 0x9db8e8, sonneStaerke: 1.1, sonneVersatz: [-30, 26, 38],
-    himmelOben: 0x5a70a8, himmelUnten: 0x2c3040, himmelStaerke: .35,
+    himmelOben: 0x5a70a8, himmelUnten: 0x2c3040, himmelStaerke: .62,
     aufhellerFarbe: 0x8fa6d8, aufhellerStaerke: .08,
     himmelToenung: 0xb8c8f0, spiegelToenung: 0x3a4560,
     rauchFarbe: 0x39404e,
@@ -88,7 +88,7 @@ const LUFTWERTE = {
   },
   nacht: {
     kuehl: [.035, .05, .095], warm: [.07, .09, .14], glut: [.25, .32, .5], glutStaerke: .2,
-    dunst: .9, strahlen: .12, umgebungHelle: .12,
+    dunst: .9, strahlen: .12, umgebungHelle: .22,
     himmelBild: 'himmel_nacht', himmelDrehung: 1.525, himmelNeigung: -.06, himmelHoehe: 1, himmelKontrast: 1.2, himmelHelle: .22
   }
 };
