@@ -197,13 +197,11 @@ const laibNeigung=-.83,laibStufe=(a,b,x)=>T.MathUtils.smoothstep(x,a,b);
 // Je Schnitt: Ort längs, halbe Breite, Schräge, Mitte und halbe Länge quer (Winkel um den Laib).
 const laibSchnitte=[[-.058,.0090,.50,-.14,.68],[.002,.0152,.30,.05,.88],[.058,.0106,.14,-.04,.64]];
 let tragelaib=null;
+const laibWinkel=a=>Math.atan2(sin(a),cos(a)),laibZipfel=(a,mitte,breite)=>Math.max(0,1-Math.abs(laibWinkel(a-mitte))/breite);
 // Bis wohin das Leinen auf der Kruste liegt, als Anteil des Wegs von der Mitte zum Umriss. Links und rechts schlägt je ein Zipfel um,
 // hinten rutscht es unter den Rand der Kruste (laibTief).
-function laibSaum(a){
- const zipfel=(mitte,breite)=>Math.max(0,1-Math.abs(Math.atan2(sin(a-mitte),cos(a-mitte)))/breite);
- return .9+.018*sin(3*a+.7)+.012*sin(5*a+2.2)-.36*zipfel(2.72,.5)**1.15-.27*zipfel(.1,.5)
-}
-const laibTief=a=>laibStufe(.62,1,a)*(1-laibStufe(1.75,2.15,a));
+const laibSaum=a=>.9+.018*sin(3*a+.7)+.012*sin(5*a+2.2)-.36*laibZipfel(a,2.72,.5)**1.15-.27*laibZipfel(a,.1,.5);
+const laibTief=a=>(a=laibWinkel(a),laibStufe(.62,1,a)*(1-laibStufe(1.75,2.15,a)));
 // Relief aus einer Höhe je Bildpunkt, in Metern des Laibs. `teig` ist der Ort am ungeschrumpften Laib.
 const laibRelief=`
  vec3 relief(vec3 n,vec3 ort,vec3 h,float seite){
@@ -211,7 +209,18 @@ const laibRelief=`
   float det=dot(sx,r1)*seite,mass=length(sx)/max(length(dFdx(teig)),1e-7);
   return normalize(abs(det)*n-sign(det)*mass*((h.y-h.x)*r1+(h.z-h.x)*r2));
  }
-`,laibOrt=s=>s.vertexShader='varying vec3 teig;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n teig=position;');
+`;
+// Setzt Farbe, Relief (Höhe am Ort `wo`) und Rauheit eines Stoffs ein.
+function laibStoff(m,name,kopf,farbe,hoehe,wo,rauheit){
+ m.customProgramCacheKey=()=>name;
+ m.onBeforeCompile=s=>{
+  s.vertexShader='varying vec3 teig;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n teig=position;');
+  s.fragmentShader='varying vec3 teig;\n'+FASSADE+laibRelief+kopf+s.fragmentShader.replace('#include <color_fragment>',farbe)
+  .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+  normal=relief(normal,-vViewPosition,vec3(${['',`+dFdx(${wo})`,`+dFdy(${wo})`].map(d=>hoehe(wo+d))}),faceDirection);`)
+  .replace('#include <roughnessmap_fragment>',`float roughnessFactor=${rauheit};`)
+ }
+}
 // Eigene Oberfläche auf dem Gitter von Agnes' Brot: ungleiche Schnitte, spitz auslaufend, links ein aufgestellter Grat.
 function tragebrot(vorlage){
  const geo=vorlage.clone(),{position:ort,color:farbe}=geo.attributes;
@@ -227,7 +236,7 @@ function tragebrot(vorlage){
   }
   ort.setXYZ(n,.01+x,y,z);
   // Verdeckung unter dem Leinen.
-  const w=Math.atan2(Math.sign(y)*Math.abs(y/.094)**(1/.79),x/.146),f=Math.hypot(x/.146,Math.abs(y/.094)**(1/.79));
+  const q=Math.abs(y/.094)**(1/.79),w=Math.atan2(Math.sign(y)*q,x/.146),f=Math.hypot(x/.146,q);
   const frei=.35+.65*laibStufe(-.02,.13,laibSaum(w)+.3*laibTief(w)-f);
   farbe.setXYZ(n,frei,frei,frei)
  }
@@ -245,12 +254,12 @@ function tragetuch(brot){
  function kruste(a,f,ab){
   const x=.146*f*cos(a),y=.094*f*Math.sign(sin(a))*Math.abs(sin(a))**.79,r=(1-(x/.146)**2)**.395;
   const h=Math.sqrt(Math.max(0,r*r-(y/.094)**2));
-  const tief=laibTief(Math.atan2(sin(a),cos(a)));
+  const tief=laibTief(a);
   return V(.01+x*(1-.05*tief),y*(1-.05*tief),.032+.078*h).add(V(x/.146**2,y/.094**2,h/.078).setLength(ab*(1-tief))).add(V(0,0,-.05*tief))
  }
  // Quetschfalten: Winkel, halbe Breite, Höhe. Drei kräftige links vorn, je zwei oben und rechts.
  const kniffe=[[3.28,.24,1],[3.72,.2,1.25],[4.16,.24,1.05],[1.18,.26,.7],[1.86,.2,.95],[-.22,.34,.6],[-.75,.3,1],[-1.3,.3,.9]];
- const falte=a=>kniffe.reduce((hoch,[w,b,h])=>Math.max(hoch,h*Math.max(0,1-Math.abs(Math.atan2(sin(a-w),cos(a-w)))/b)**1.3),0);
+ const falte=a=>kniffe.reduce((hoch,[w,b,h])=>Math.max(hoch,h*laibZipfel(a,w,b)**1.3),0);
  const bahnen=[];
  for(let i=0;i<spalten;i++){
   // Von vorn über rechts nach hinten.
@@ -259,9 +268,9 @@ function tragetuch(brot){
   const k=Math.round(112*(Math.asin(clamp(rechts,-1,1))/pi+.5));
   for(const q of [0,18]){
    const n=(vorn>0?q:72-q)*113+k;
-   bahn.push(V(0,0,0).fromBufferAttribute(ort,n).addScaledVector(V(0,0,0).fromBufferAttribute(normale,n),-.0015))
+   bahn.push(V().fromBufferAttribute(ort,n).addScaledVector(V().fromBufferAttribute(normale,n),-.0015))
   }
-  const saum=laibSaum(a),hoch=falte(a)*(1-laibTief(Math.atan2(sin(a),cos(a)))),hinten=S(.2,.9,-vorn)*(1-laibTief(Math.atan2(sin(a),cos(a))));
+  const saum=laibSaum(a),ueber=1-laibTief(a),hoch=falte(a)*ueber,hinten=S(.2,.9,-vorn)*ueber;
   const lose=(1-S(.6,.8,saum))*.003;
   bahn.push(kruste(a,saum+.02,-.002),kruste(a,saum,-.001+lose),kruste(a,saum+.012,.0034+lose+.002*hoch));
   bahn.push(kruste(a,mix(saum,.95,.5),.005+.009*hoch),kruste(a,.95,.0065+.014*hoch),kruste(a,1,.007+.006*hinten+.02*hoch));
@@ -294,20 +303,17 @@ function tragetuch(brot){
  }
  // Erste und letzte Spalte sind dieselbe Stelle des Stoffs.
  for(let n=0;n<uv.count;n+=breite){
-  const m=V(0,0,0).fromBufferAttribute(normal,n).add(V(0,0,0).fromBufferAttribute(normal,n+spalten)).normalize();
+  const m=V().fromBufferAttribute(normal,n).add(V().fromBufferAttribute(normal,n+spalten)).normalize();
   for(const k of [n,n+spalten])normal.setXYZ(k,m.x,m.y,m.z)
  }
  // Leinwandbindung mit ungleich dicken Fäden, Knitter, Webstreifen neben dem Saum und ein Abdruck von Mehl links vorn, wo der Laib
  // aufdrückt. Alles aus dem Gewebe gerechnet, ohne weitere Karte.
- tuch.material.customProgramCacheKey=()=>'tragetuch';
- tuch.material.onBeforeCompile=s=>{
-  laibOrt(s);
-  s.fragmentShader='varying vec3 teig;\n'+FASSADE+laibRelief+`
+ laibStoff(tuch.material,'tragetuch',`
  float knitter(vec2 p){
   float a=1.-abs(2.*fn(p*vec2(5.,4.)+4.)-1.),b=1.-abs(2.*fn(p*vec2(15.,8.)+vec2(p.y*5.,9.))-1.);
   return .006*a*a*a+.003*b*b*b;
  }
-`+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+`,`#include <color_fragment>
   vec2 stoff=vMapUv*.24,faden=stoff/.0026;
   float nah=1.-smoothstep(.35,.8,max(fwidth(faden.x),fwidth(faden.y)));
   float kette=fn(vec2(floor(faden.x)*3.7,stoff.y*38.)),schuss=fn(vec2(stoff.x*38.,floor(faden.y)*3.7+50.));
@@ -321,11 +327,7 @@ function tragetuch(brot){
   float kruemel=smoothstep(.80,.86,fn(vMapUv*52.+3.))*smoothstep(.45,.7,fn(vMapUv*4.+1.));
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.19,.07)*vColor.r/3.,.8*kruemel);
   float streifen=abs(stoff.y-.0175),weich=fwidth(streifen)+.0003;
-  diffuseColor.rgb*=mix(vec3(1.),vec3(.50,.17,.11)*(.8+.5*kette),1.-smoothstep(.0016-weich,.0016+weich,streifen));`)
-  .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-  normal=relief(normal,-vViewPosition,vec3(knitter(vMapUv),knitter(vMapUv+dFdx(vMapUv)),knitter(vMapUv+dFdy(vMapUv))),faceDirection);`)
-  .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.99,.88,smoothstep(.12,.25,sampledDiffuseColor.g));')
- };
+  diffuseColor.rgb*=mix(vec3(1.),vec3(.50,.17,.11)*(.8+.5*kette),1.-smoothstep(.0016-weich,.0016+weich,streifen));`,p=>`knitter(${p})`,'vMapUv','mix(.99,.88,smoothstep(.12,.25,sampledDiffuseColor.g))');
  return tuch
 }
 // Aus einer Armlänge zeigt das Farbgitter des Brots Schlieren. Die Kruste wird deshalb je Bildpunkt gerechnet, in Metern des
@@ -333,10 +335,7 @@ function tragetuch(brot){
 function tragekruste(vorlage){
  const m=vorlage.clone(),z=x=>x.toFixed(4);
  m.bumpMap=null;
- m.customProgramCacheKey=()=>'tragekruste';
- m.onBeforeCompile=s=>{
-  laibOrt(s);
-  s.fragmentShader='varying vec3 teig;\n'+FASSADE+laibRelief+`
+ laibStoff(m,'tragekruste',`
  // x ist die Lage im Schnitt (-1 am Grat, 1 am Auslauf), y die Öffnung.
  vec2 schnittlage(vec2 o,float winkel){
   vec2 nah=vec2(9.,0.);
@@ -346,7 +345,7 @@ ${laibSchnitte.map(([x,b,q,t,l])=>`  {float s=(winkel-(${z(t)}))/${z(l)},w=pow(m
  }
  float poren(vec2 o){float a=fn(o*vec2(230.,150.)),b=fn(o*vec2(520.,410.)+7.);return smoothstep(.60,.86,a)+.6*smoothstep(.62,.9,b);}
  float hoehe(vec2 o,float krume){return mix(.0011*fn(o*95.)+.0007*fn(o*260.),-.0007*poren(o)+.0004*fn(o*vec2(330.,90.)),krume);}
-`+s.fragmentShader.replace('#include <color_fragment>',`
+`,`
   vec2 o=teig.xy-vec2(.01,0.);
   float r=pow(max(.0001,1.-o.x*o.x/.021316),.395),winkel=asin(clamp(o.y/(.094*r),-1.,1.));
   vec2 lage=schnittlage(o,winkel);
@@ -363,11 +362,7 @@ ${laibSchnitte.map(([x,b,q,t,l])=>`  {float s=(winkel-(${z(t)}))/${z(l)},w=pow(m
   kruste=mix(kruste,vec3(.085,.026,.010),clamp(.85*blase,0.,1.));
   vec3 krume=mix(vec3(.93,.63,.29),vec3(.66,.31,.085),smoothstep(-.1,.95,lage.x+.7*(fn(o*85.)-.5)));
   krume*=(1.-.42*min(1.,poren(o)))*(.84+.3*fn(o*vec2(300.,70.)))*mix(.36,1.,smoothstep(-1.,-.45,lage.x));
-  diffuseColor.rgb=mix(kruste,krume,schnitt)*vColor.r;`)
-  .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-  normal=relief(normal,-vViewPosition,vec3(hoehe(o,schnitt),hoehe(o+dFdx(o),schnitt),hoehe(o+dFdy(o),schnitt)),faceDirection);`)
-  .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(mix(.52+.22*fein,.95,mehl*2.),.92,max(schnitt,blase));')
- };
+  diffuseColor.rgb=mix(kruste,krume,schnitt)*vColor.r;`,p=>`hoehe(${p},schnitt)`,'o','mix(mix(.52+.22*fein,.95,mehl*2.),.92,max(schnitt,blase))');
  return m
 }
 // Die linke Hand greift von der Seite unter das Bündel, der Daumen liegt oben auf dem Leinen.
