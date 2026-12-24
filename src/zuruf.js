@@ -104,7 +104,7 @@ function zurufTakt(){
  }
  if(ruf||!passtVonSelbst())return;
  if(antwortBis&&t>=antwortAb){
-  const wer=t<antwortBis&&nah.find(([d,o])=>d<WEIT.glocke&&ausruf(o.name,'glocke'));
+  const wer=t<antwortBis&&nah.find(([d,o])=>d<WEIT.glocke&&ausruf(o.name,'glocke',{lauf:reihenlauf}));
   if(t>=antwortBis||wer)antwortBis=0;
   if(wer){gruesse(wer[1],'glocke');return}
  }

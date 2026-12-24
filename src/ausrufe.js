@@ -3,8 +3,8 @@
 // Läuft auch in Node (tests/unit/ausrufe.test.js). Aufnahmen: assets/audio/a-<name>-<anlass>.mp3, Weg dorthin in werkstatt/stimmen.
 import {gilt} from './reihenlauf.js';
 // gruss (im Vorbeigehen) · tat [Text, Bedingung wie wenn in reihen.js]: ersetzt den Gruß, sobald sich deine Taten herumgesprochen haben · stoss (angerempelt)
-// grollt [Schalter]: Gilt einer davon, grüßt die Person nicht mehr.
-// arbeit [Tätigkeit aus dem Tagesplan, Text] · glocke (nach dem Läuten) · ereignis {Name des Ereignisses: Text}
+// grollt [Bedingungen]: Gilt eine davon, grüßt die Person nicht mehr.
+// arbeit [Tätigkeit aus dem Tagesplan, Text] · glocke (nach dem Läuten), auch [Text, Bedingung] · ereignis {Name des Ereignisses: Text}
 const AUSRUFE={
  'Trine Haug':{gruss:'Obacht, gleich kommt der Ball!',
   tat:['Du warst auf der Burg? Ganz allein? Erzähl!',{fertig:['burg']}],
@@ -51,7 +51,7 @@ const AUSRUFE={
  'Barbara Küfer':{gruss:'Grüß dich. Bei uns daheim klopft\'s wieder seit dem Hahnenschrei.',
   tat:['Graue Ruten fürs Fass? Das hört man bis in meine Küche knacken.',{fertig:['reifen'],schalter:['ruten-sproede']}],
   stoss:'Na! Ich bin kein Fass, das man rollt.',
-  glocke:'Pünktlich ist sie wieder. Anders als mein Mann.'},
+  glocke:['Pünktlich ist sie wieder. Anders als mein Mann.',{fertig:['riemen']}]},
  'Hans Binder':{gruss:'Servus! Suchst du Arbeit? Mein Bruder hat immer welche.',
   tat:['Der Jakob lobt dich. Das tut er sonst nur bei Eichenholz.',{fertig:['reifen'],ohne:['ruten-sproede']}],
   stoss:'Oha! Stehst du oder fällst du?',
@@ -92,7 +92,7 @@ const AUSRUFE={
  'Dorothea Schlayer':{gruss:'Gott grüße dich. Halt dich gerade, man sieht dich.',
   tat:['Die Kirche war würdig geschmückt. Das wird man dir nicht vergessen.',{fertig:['besuch'],ohne:['talg']}],
   stoss:'Ich darf doch bitten!',
-  glocke:'Endlich hat das Dorf seine Stimme wieder.'},
+  glocke:['Endlich hat das Dorf seine Stimme wieder.',{fertig:['riemen']}]},
  'Martin Weiß':{gruss:'He, grüß dich! Schau, was für ein Tag!',
   tat:['Unterm Burghügel gewesen? Nächstes Mal nimmst du mich mit!',{fertig:['burg']}],
   stoss:'Uff! Du hast aber harte Schultern!',
@@ -210,7 +210,7 @@ const AUSRUFE={
  'Apollonia Renz':{gruss:'Rein oder raus, aber steh nicht in der Tür!',
   stoss:'He! Wer hier rempelt, zahlt die Runde.',
   ereignis:{bote:'Ein Bote! Und durstig sieht er aus.'}},
- 'Veltin Kremer':{gruss:'Nur schauen kostet nichts. Kaufen auch fast nichts.',grollt:['veltin-laut','veltin-gewarnt'],
+ 'Veltin Kremer':{gruss:'Nur schauen kostet nichts. Kaufen auch fast nichts.',grollt:[{schalter:['veltin-laut']},{schalter:['veltin-gewarnt'],ohne:['veltin-still']}],
   stoss:'Finger weg von der Waage!',
   ereignis:{schwein:'Das Schwein! Haltet es von den Tüchern weg!'}},
  'Jodok Haug':{gruss:'Friede sei mit dir.',
@@ -229,14 +229,15 @@ function ausruf(name,anlass,{detail,lauf,tatGesagt}={}){
  const p=AUSRUFE[name];
  if(!p)return null;
  const fertig=(art,text)=>text?{art,datei:'a-'+kurz(name)+'-'+art,text}:null;
- if(anlass==='gruss'&&p.grollt?.some(s=>lauf?.schalter.includes(s)))return null;
+ if(anlass==='gruss'&&lauf&&p.grollt?.some(wenn=>gilt(lauf,wenn)))return null;
  if(anlass==='gruss'&&p.tat&&lauf&&!tatGesagt&&gilt(lauf,p.tat[1]))return fertig('tat',p.tat[0]);
  if(anlass==='arbeit')return p.arbeit?.[0]===detail?fertig('arbeit',p.arbeit[1]):null;
  if(anlass==='ereignis')return fertig(detail,p.ereignis?.[detail]);
+ if(Array.isArray(p[anlass]))return lauf&&gilt(lauf,p[anlass][1])?fertig(anlass,p[anlass][0]):null;
  return fertig(anlass,p[anlass])
 }
 // Alle Aufnahmen für Werkstatt und Tests: [{datei, person, text}].
 const ausrufDateien=()=>Object.entries(AUSRUFE).flatMap(([person,p])=>
- [['gruss',p.gruss],['tat',p.tat?.[0]],['stoss',p.stoss],['arbeit',p.arbeit?.[1]],['glocke',p.glocke],...Object.entries(p.ereignis||{})]
+ [['gruss',p.gruss],['tat',p.tat?.[0]],['stoss',p.stoss],['arbeit',p.arbeit?.[1]],['glocke',[].concat(p.glocke)[0]],...Object.entries(p.ereignis||{})]
   .filter(([,text])=>text).map(([art,text])=>({datei:'a-'+kurz(person)+'-'+art,person,text})));
 export {AUSRUFE,ausruf,ausrufDateien};

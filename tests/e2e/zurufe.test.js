@@ -126,12 +126,12 @@ test('nach dem Läuten antwortet höchstens einer', async () => {
     antworten = (await rufe()).filter(r => r.art === 'glocke');
   }
   assert.equal(antworten.length, 1, JSON.stringify(await rufe()));
-  assert.equal(antworten[0].text, AUSRUFE[antworten[0].person].glocke);
+  assert.equal(antworten[0].text, [].concat(AUSRUFE[antworten[0].person].glocke)[0]);
 });
 
 test('ein Gespräch geht vor: Es beendet den Ruf, und währenddessen ruft niemand', async () => {
-  await stelleVor('Utz Schäfer', 2);
-  await page.waitForFunction(() => { if (!jettenburg.zuruf()) jettenburg.rufe('Utz Schäfer', 'gruss'); return jettenburg.zuruf(); }, null, ZEIT);
+  await stelleVor('Utz Schäfer', 1.6);
+  await page.waitForFunction(() => { if (!jettenburg.zuruf()) jettenburg.rufe('Utz Schäfer', 'stoss'); return jettenburg.zuruf(); }, null, ZEIT);
   await spiel.beginneGespraech(UTZ);
   const waehrend = await page.evaluate(async () => {
     const vorher = jettenburg.zuruf();

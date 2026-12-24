@@ -59,8 +59,18 @@ test('wer betrogen und bloßgestellt wurde, redet danach', () => {
   // Wer Veltin Stillschweigen zusagt, hört es nicht im Dorf wieder.
   for (const name of ['Endres Dietrich', 'Ulrich Schütz', 'Dietrich Schmid', 'Elsa Kraus']) assert.deepEqual([art(name, ['probe'], ['veltin-still']), art(name, ['probe'], ['veltin-laut'])], ['gruss', 'tat'], name);
   assert.deepEqual([[], ['veltin-still'], ['veltin-gewarnt'], ['veltin-laut']].map(s => art('Veltin Kremer', ['sack'], s)), ['gruss', 'gruss', null, null], 'Veltin grollt');
+  assert.equal(art('Veltin Kremer', ['sack', 'probe'], ['veltin-gewarnt', 'veltin-still']), 'gruss', 'wieder versöhnt');
   // Den Altar mit Talglichtern lobt niemand.
   for (const name of ['Dorothea Schlayer', 'Regina Wolf']) assert.deepEqual([art(name, ['besuch'], ['talg']), art(name, ['besuch'], [])], ['gruss', 'tat'], name);
+});
+
+test('dass die Glocke wieder läutet, sagt erst jemand, wenn der Riemen hält', () => {
+  const bedingt = Object.entries(AUSRUFE).filter(([, p]) => Array.isArray(p.glocke));
+  assert.equal(bedingt.length, 2);
+  for (const [name, { glocke }] of bedingt) {
+    assert.equal(ausruf(name, 'glocke', { lauf: lauf() }), null, name);
+    assert.equal(ausruf(name, 'glocke', { lauf: lauf(['riemen']) }).text, glocke[0]);
+  }
 });
 
 test('Arbeit und Ereignis passen genau, sonst schweigt die Person', () => {
