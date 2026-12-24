@@ -116,6 +116,7 @@ const DINGFORM={
   const feder=new T.Mesh(g,new T.MeshStandardMaterial({color:0x1d2638,roughness:.38,metalness:.15,side:T.DoubleSide})),kiel=new T.Mesh(new T.CylinderGeometry(.0006,.0013,.07,6),new T.MeshStandardMaterial({color:0xd8cfbb,roughness:.5}));
   kiel.position.y=-.045;const s=new T.Group();s.add(feder,kiel);return s
  },lage:[.008,.03,-.06],dreh:[-.5,1.3,.1]},
+ gaensefeder:{form:()=>{const f=DINGFORM.schwalbenfeder.form();f.children[0].material.color.set(0xe9e2d0);f.children[0].material.metalness=0;f.scale.setScalar(1.4);return f},lage:[.008,.03,-.06],dreh:[-.5,1.3,.1]},
  gewichtsstein:{form:()=>{const g=new T.Group();gewicht(g,0,-.03,0,.036);return g},lage:[-.018,0,-.055],dreh:[0,0,1.571]},
  kiesel:{form:()=>{const m=new T.Mesh(kiesel[0],new T.MeshStandardMaterial({color:0x8d8674,roughness:.9}));m.scale.setScalar(.023);return m},lage:[-.03,-.008,-.062],dreh:[0,0,0]},
  // Das Lamm liegt quer über Hand und Arm, die Beine angezogen.
