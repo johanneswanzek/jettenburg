@@ -18,9 +18,9 @@ function versetze({spieler,leute,knoten,imNetz,verdeckt,zufall}){
   if(d>4&&d<26)ringe[0].push(knoten[i]);else if(d>UMFELD.ab&&d<UMFELD.bis)ringe[1].push(knoten[i])
  }
  if(!ringe[0].length)return null;
- // Höchstens 24 Stichproben, damit die Sichtprüfung kein Bild kostet. Zuerst zählt der nächste Punkt, der passt.
+ // Höchstens 90 Stichproben, damit die Sichtprüfung kein Bild kostet. Zuerst zählt der nächste Punkt, der passt.
  let start=null;
- for(let n=0;n<24&&ringe[1].length;n++){
+ for(let n=0;n<90&&ringe[1].length;n++){
   const p=ringe[1][Math.floor(zufall()*ringe[1].length)],d=abstand(p,spieler);
   if(start&&d>=abstand(start,spieler)||leute.some(o=>abstand(o,p)<1.2)||d<UMFELD.weit&&!verdeckt(p))continue;
   start=p

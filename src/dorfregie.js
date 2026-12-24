@@ -180,7 +180,7 @@ function belebeRegie(dt){
  // Wer an jemandem vorbeirennt, dem schaut man nach.
  if(vel.length()>3.4)staune(['achseln','hueften','ausschau'],3.2);
  for(const o of dorfleute())if(o.ruft&&abstandZu(o)<6){gruesse(o,'ereignis',o.ruft);o.ruft=null}
- if((nachschub-=dt)<0)nachschub=holeHerbei()?2.5:1.2;
+ if((nachschub-=dt)<0)nachschub=holeHerbei()?1.6:1.2;
  if(laeuftGerade||t<naechstes)return;
  naechstes=t+5;
  const e=waehleEreignis({t,zeit:stimmungName==='abend'?'abend':'nachmittag',spieler:player,zuletzt,zufall:regieZufall,moeglich:id=>kannSein[id]?.()??true});if(e)beginne(e)
