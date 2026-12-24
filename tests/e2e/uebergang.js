@@ -43,7 +43,8 @@ function pruefeUebergaenge(titel, uebergaenge) {
     const spiel = await oeffneSpiel({ breite: 320, hoehe: 180, kerne: 4, uhrLaeuft: true });
     try {
       await spiel.betreten();
-      await spiel.page.evaluate(({ x, z, yaw, pitch }) => { jettenburg.setzeWetter('klar'); jettenburg.versetze({ x, z, yaw, pitch }); }, BLICK);
+      // Feste Qualität: Unter „auto“ wechselt das Spiel auf langsamen Rechnern mitten in der Messung die Auflösung. Das allein ändert das Bild um bis zu 80 % der Grenze.
+      await spiel.page.evaluate(({ x, z, yaw, pitch }) => { const wahl = document.getElementById('quality'); wahl.value = 'low'; wahl.onchange(); jettenburg.setzeWetter('klar'); jettenburg.versetze({ x, z, yaw, pitch }); }, BLICK);
       const maengel = [];
       for (const [ab, bis] of uebergaenge) for (const anteil of [.25, .5, .75]) {
         const stunde = stundeBei(ab, bis, anteil), { bilder, karten } = await messe(spiel.page, stunde), wo = stunde.toFixed(2) + ' Uhr';
