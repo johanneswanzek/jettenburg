@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#191810"><title>Jettenburg · Der erste Laib</title><meta name="description" content="Jettenburg auf den Härten um 1520. Agnes hat frisches Brot gebacken. Bring den warmen Laib zu Konrad an der Kirche und erkunde das Dorf."><meta property="og:type" content="website"><meta property="og:site_name" content="Jettenburg"><meta property="og:title" content="Jettenburg · Der erste Laib"><meta property="og:description" content="Jettenburg auf den Härten um 1520. Agnes hat frisches Brot gebacken. Bring den warmen Laib zu Konrad an der Kirche und erkunde das Dorf."><meta property="og:url" content="https://jettenburg.johannes-wanzek.de/"><meta property="og:image" content="https://jettenburg.johannes-wanzek.de/assets/vorschau/jettenburg.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Das Rathaus von Jettenburg, ein Fachwerkhaus an der Dorfstraße unter hellem Himmel"><meta property="og:locale" content="de_DE"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="data:,"><link rel="stylesheet" href="src/spiel.css"><link rel="stylesheet" href="src/auftrag.css"><link rel="stylesheet" href="src/inventar.css"></head>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#191810"><title>Jettenburg · Der erste Laib</title><meta name="description" content="Jettenburg auf den Härten um 1520. Agnes hat frisches Brot gebacken. Bring den warmen Laib zu Konrad an der Kirche und erkunde das Dorf."><meta property="og:type" content="website"><meta property="og:site_name" content="Jettenburg"><meta property="og:title" content="Jettenburg · Der erste Laib"><meta property="og:description" content="Jettenburg auf den Härten um 1520. Agnes hat frisches Brot gebacken. Bring den warmen Laib zu Konrad an der Kirche und erkunde das Dorf."><meta property="og:url" content="https://jettenburg.johannes-wanzek.de/"><meta property="og:image" content="https://jettenburg.johannes-wanzek.de/assets/vorschau/jettenburg.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Das Rathaus von Jettenburg, ein Fachwerkhaus an der Dorfstraße unter hellem Himmel"><meta property="og:locale" content="de_DE"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="data:,"><link rel="stylesheet" href="src/spiel.css"><link rel="stylesheet" href="src/auftrag.css"><link rel="stylesheet" href="src/inventar.css"><link rel="stylesheet" href="src/spielgefuehl.css"></head>
 <body>
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="crest" viewBox="0 0 118 92"><g stroke="currentColor" fill="none" stroke-width="1.5"><path d="M30 10 Q59 16 88 10L86 46Q84 68 59 81Q34 68 32 46Z"/><path d="M34 14Q59 19 84 14L82 46Q80 66 59 76Q38 66 36 46Z" stroke-width=".8"/>
@@ -28,14 +28,17 @@
 <div id="filmrand"></div><section id="hud" hidden>
  <div id="mission"><small id="where">Dorfstraße</small><button id="log" aria-label="Auftragsbuch öffnen">✧  Der erste Laib <span class="desk"> · J</span></button><span id="goal"></span><span id="pointer"></span></div>
  <div id="nameTag"></div><div id="reticle"></div><div id="tip"></div><div id="words" hidden><strong id="speaker"></strong><span id="sub"></span></div>
- <div id="pad"><div id="stick"></div></div><button id="use" hidden></button>
+ <div id="pad"><div id="stick"></div></div><button id="use" hidden><kbd></kbd><i></i><span></span></button>
  <button class="circle" id="map" aria-label="Karte"><svg><use href="#mapicon"/></svg></button>
  <button class="circle" id="beutel" aria-label="Tasche öffnen (I)"><svg><use href="#beutelbild"/></svg></button>
  <button class="circle" id="stop" aria-label="Pause"><svg><use href="#pause"/></svg></button>
 </section>
 <nav><button class="circle" id="mute" aria-label="Ton umschalten"><svg><use href="#sound"/></svg></button><button class="circle" id="full" aria-label="Vollbild"><svg><use href="#fullscreen"/></svg></button></nav>
-<dialog id="settings"><h2>Steuerung &amp; Klang</h2><p class="desk">Mit <b>W A S D</b> gehen, mit der Maus umsehen. Halte die Umschalttaste zum Laufen. Drücke <b>E</b> zum Sprechen und Benutzen, <b>M</b> für die Karte, <b>J</b> für das Auftragsbuch, <b>I</b> für die Tasche, <b>F</b> zum Ein- und Ausblenden der Anzeigen und <b>Esc</b> für eine Pause.</p><p class="touch">Bewege den Kreis links zum Gehen. Ziehe rechts über das Bild, um dich umzusehen. Tippe auf den Namen oder die Aktion zum Interagieren.</p>
+<dialog id="settings"><h2>Steuerung &amp; Klang</h2><p class="desk">Mit <b>W A S D</b> gehen, mit der Maus umsehen. Halte die Umschalttaste zum Laufen. Drücke <b>E</b> zum Sprechen und Benutzen, <b>M</b> für die Karte, <b>J</b> für das Auftragsbuch, <b>I</b> für die Tasche, <b>F</b> zum Ein- und Ausblenden der Anzeigen und <b>Esc</b> für eine Pause. Mit dem Gamepad gehst du links und siehst dich rechts um. <b>A</b> benutzt, <b>LB</b> läuft, <b>Y</b> öffnet das Auftragsbuch.</p><p class="touch">Setze den Daumen unten links auf und schiebe ihn zum Gehen, weiter hinaus zum Laufen. Ziehe rechts über das Bild, um dich umzusehen. Tippe auf den Namen oder die Aktion zum Interagieren.</p>
 <label>Musikstück<select id="stueck"><option value="auto">Nach Ort und Tageszeit</option></select></label><label>Musik<input type="range" min="0" max="100" value="39" id="music"></label><label>Stimmen<input type="range" min="0" max="100" value="90" id="voice"></label><label>Dorfklänge<input type="range" min="0" max="100" value="47" id="ambient"></label>
+<label>Umsehen<input type="range" min="0" max="100" value="50" id="umsehen"></label>
+<label>Kamerabewegung<select id="bewegung"><option value="an">Beim Gehen</option><option value="aus">Ruhig</option></select></label>
+<label>Vibration<select id="vibration"><option value="an">An</option><option value="aus">Aus</option></select></label>
 <label>Bildqualität<select id="quality"><option value="auto">Automatisch</option><option value="high">Hohe Details</option><option value="low">Sparsam</option></select></label>
 <label>Licht<select id="licht"><option value="geschichte">Folgt der Geschichte</option><option value="nachmittag">Später Nachmittag</option><option value="abend">Früher Abend</option></select></label>
 <p id="info"></p><button class="close">Zurück</button></dialog>
@@ -93,6 +96,8 @@ Dorfstraße <a href="https://commons.wikimedia.org/wiki/File:Jettenburg_Dorfstra
 <link rel="modulepreload" href="src/ausruestung.js">
 <link rel="modulepreload" href="src/inventar.js">
 <link rel="modulepreload" href="src/auftrag.js">
+<link rel="modulepreload" href="src/handpose.js">
+<link rel="modulepreload" href="src/handlung.js">
 <link rel="modulepreload" href="src/wiese.js">
 <link rel="modulepreload" href="src/gruen.js">
 <link rel="modulepreload" href="src/blumen.js">
@@ -102,6 +107,8 @@ Dorfstraße <a href="https://commons.wikimedia.org/wiki/File:Jettenburg_Dorfstra
 <link rel="modulepreload" href="src/regie.js">
 <link rel="modulepreload" href="src/reihenlauf.js">
 <link rel="modulepreload" href="src/reihenspiel.js">
+<link rel="modulepreload" href="src/gang.js">
+<link rel="modulepreload" href="src/eingabe.js">
 <link rel="modulepreload" href="src/spielstand.js">
 <link rel="modulepreload" href="src/messung.js">
 <link rel="modulepreload" href="src/schnittstelle.js">

@@ -9,6 +9,7 @@ import {setzeRegie,still} from './regie.js';
 import {amZiel,bus,cleanView,context,direct,hint,openDialog,player,playing,setzeSpiel,sichern,silent,stage,t,target} from './spiel.js';
 import {angebotOrte,folgeWeiter} from './reihenspiel.js';
 import {stationErfuellt,stufeErfuellt} from './inventar.js';
+import {handle} from './handlung.js';
 import {klangAn} from './klang.js';
 function questNotice(stage){
  if(!D.tasks[stage])return;
@@ -212,12 +213,15 @@ function klangzeichen(erledigt){
 }
 function interactSite(site){
  if(site.done||!errands[stage]?.includes(site))return;
- site.done=true;if(STUFEN[stage].klang)klangAn(STUFEN[stage].klang);
- zeigeStation(site,stage);stationErfuellt(STUFEN[stage]);
+ site.done=true;
+ const stufe=stage,{handlung:art='aufnehmen',jeStation,gibt,nimmt,klang}=STUFEN[stufe];
+ stationErfuellt(STUFEN[stufe]);
+ // Der Stand gilt sofort. Zu sehen ist die Änderung, wenn die Hand ankommt.
+ handle(art,{ding:Object.keys(jeStation||gibt||nimmt||{})[0],ort:site.root.position,klang,ziel:site.prop,beiKontakt:()=>zeigeStation(site,stufe)});
  $('questScroll')?.remove();
  if(errands[stage].every(o=>o.done)){
   stufeErfuellt(STUFEN[stage]);setzeSpiel.stage(stage+1);folgeWeiter();setzeRegie.displayStage(stage);klangzeichen(stage-1);setzeRegie.questAt(t+.15);setzeSpiel.tipEnd(0)
  }else hint(questGoal(stage),2);
  sichern()
 }
-export {chapter,chapters,errands,finale,interactSite,klangzeichen,miniKarte,questGoal,questNotice,questObjects,questPeople,questSite,zeigeRolle,zeigeStation};
+export {chapter,chapters,errands,finale,interactSite,klangzeichen,leafShape,miniKarte,questGoal,questNotice,questObjects,questPeople,questSite,zeigeRolle,zeigeStation};
