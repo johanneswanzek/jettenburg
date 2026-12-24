@@ -16,7 +16,7 @@ import {landmarks} from './ort.js';
 import {bachsteine,kiesel,laufwasser,schwalbenBeginn,schwalbenSchrecks,wasserGlanz} from './alltag.js';
 import {belebt,puppen} from './schritte.js';
 import {HALTUNGEN} from './bewegung.js';
-import {belebeDorf,belebteFigur,dorfStatistik,gaeste,kinderInfo,passantImWeg,passanten,stelleHuhn} from './bewohner.js';
+import {belebeDorf,belebteFigur,dorfStatistik,gaeste,kinderInfo,leute,passantImWeg,passanten,stelleHuhn} from './bewohner.js';
 import {STUFEN,folgeErreicht} from './auftragsdaten.js';
 import {chapter,chapters,errands,finale,questPeople} from './auftrag.js';
 import {wiesenhalme} from './wiese.js';
@@ -38,6 +38,7 @@ import {GEGENSTUECK,dingHindernisse,dinge,dingeAusgelassen,dingeStand} from './d
 import {bewegeHandlung,buehne,handle,handlung,handlungsReihe} from './handlung.js';
 import {zeigeMessung} from './messung.js';
 import {klangAn,musikAusblick,tracks} from './klang.js';
+import {gruesse,ruf} from './zuruf.js';
 window.jettenburg={
   // Die Antworten, die gerade zur Wahl stehen, oder null.
   antworten:()=>$('wahl')?[...$('wahl').children].map(b=>b.textContent.replace(/^\d+\s+·\s+/,'')):null,
@@ -263,6 +264,8 @@ window.jettenburg={
     const {strahl,spiegel,mitte,wellen}=laufwasser,{x,y,z}=strahl.position;
     return {sceneTime,muendung:{x,y,z},auftreffpunkt:{x:mitte.x,y:spiegel.position.y,z:mitte.y},radius:wellen[0].x,staerke:wellen[0].y};
   },
+  // Name und Ort aller Leute: Bewohner, Auftraggeber, Passanten und Kinder.
+  leute:()=>[...villagers,...leute()].map(o=>({name:o.name,x:o.root.position.x,z:o.root.position.z})),
   // Name und Werte der geltenden Lichtstimmung.
   licht:()=>({name:stimmungName,sonneFarbe:sun.color.getHex(),sonneStaerke:sun.intensity,sonne:sun.position.toArray().map((v,i)=>v-[sun.target.position.x,0,sun.target.position.z][i]),belichtung:renderer.toneMappingExposure,nebelDichte:scene.fog.density,umgebung:!!scene.environment&&umgebungMitHimmel,sonneRichtung:sonneRichtung.value.toArray()}),
   // Luft und Himmel, wie der Himmel sie zuletzt gelesen hat, dazu die Lichtstrahlen.
@@ -342,6 +345,8 @@ window.jettenburg={
       return Object.values(z).map(l=>l.reduce((s,w)=>s+w,0)/l.length)},steht=lage(0),geht=lage(1);
     const {farben,teile}=trachtFuer(o,o.puppe.id,false,o.puppe.extra);
     return {name:o.name,vorn:geht[0]-steht[0],hinten:steht[1]-geht[1],einfarbig:teile.includes('schuerze')&&[farben.rock,farben.schuerze].every(f=>new T.Color(f).getHSL({}).l>.25)}}),
+  // Lässt `name` etwas rufen, Anlass und Einzelheit wie bei gruesse() in src/zuruf.js.
+  rufe:(name,anlass,detail)=>{gruesse([...villagers,...leute()].find(o=>o.name===name),anlass,detail)},
   // Nachlauf des Rocksaums von Person i: Gewichte der beiden Formziele, Offenheit der Naht, Richtung, Ort und Abstand. Ohne eigenen Rock null.
   saum:i=>{
     const o=villagers[i],rock=o?.puppe.rock;if(!rock)return null;
@@ -496,6 +501,8 @@ window.jettenburg={
   },
   // Zuletzt gezeichnete Dreiecke und Aufrufe aller Durchgänge, geladene Texturen und Stand der Qualitätsregelung.
   zeichenlast:()=>({dreiecke:renderer.info.render.triangles,aufrufe:renderer.info.render.calls,texturen:renderer.info.memory.textures,faktor:factor,knapp,sparsam:small}),
+  // Der laufende Ruf oder null. `ton`: Die Aufnahme spielt.
+  zuruf:()=>ruf&&{person:ruf.o.name,art:ruf.art,text:ruf.text,datei:ruf.datei,ton:!!ruf.node},
   // Flacher Überblick: Stufe, Gespräch, Kamerafahrt, Kapitel, Ort und Blick, Spielzeit, stumm, Hinweis, Stationen, Schlusstext, Platz am Wirtstisch, Höhe der Kamera über dem Boden.
   zustand:()=>({playing,started,stage,finale,direct,film:!!film,activeLine,silent,notice,mausfund,
     kapitel:chapter(Math.min(stage,finale-1))[1],x:player.x,z:player.z,yaw:player.yaw,pitch:player.pitch,sceneTime,t,
