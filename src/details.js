@@ -1,7 +1,7 @@
 'use strict';
 // Gegenstände aus MODELS (Fass, Korb, Leiter), Werkstücke aus WERKSTUECKE in eigenen Metern, Atmosphäre, Feinschliff. Wichtige Namen: obj, werkstueck, objects, details, atmosphere.
 import {baueStrahlen} from './strahlen.js';
-import {C,H,T,V,bark,batches,beam,block,boards,box,canvas,clamp,cos,cube,cyl,dist,draw,frame,here,houses,laubstoff,leaf,mobile,obstacles,onRoad,orb,pi,pick,plain,plane,pole,rand,range,region,round,scene,seed,setzeWelt,sin,small,smoke,sonneRichtung,tau,tex,tickUniform,tile,up,winds,wood} from './welt.js';
+import {C,H,T,V,bark,batches,beam,block,boards,box,cam,canvas,clamp,cos,cube,cyl,dist,draw,frame,here,houses,laubstoff,leaf,mobile,obstacles,onRoad,orb,pi,pick,plain,plane,pole,rand,range,region,round,scene,seed,setzeWelt,sin,small,smoke,sonneRichtung,tau,tex,tickUniform,tile,up,winds,wood} from './welt.js';
 import {baueRauch} from './rauch.js';
 import {linen,wool} from './leben.js';
 import {FASSADE} from './fassade.js';
@@ -77,7 +77,10 @@ function objects(){
   return [koerper(v,f),mat]
  })
 }
+// Mitte der Flamme jeder Laterne in Weltkoordinaten.
+const laternen=[],laternenLichter=[];
 function obj(id,x,y,z,h,a=0,tint=0xffffff,rx=0,rz=0){
+ if(id==='licht')laternen.push(V(x,y+h*.45,z).applyMatrix4(frame));
  for(let [g,m] of assets[id])draw(g,m,tint,x,y,z,h,h,h,rx,a,rz)
 }
 // Setzt eine Pflanze. mal vergrößert ihre natürliche Höhe.
@@ -215,12 +218,23 @@ function atmosphere(){
   vec3 zug=vec3(.23*seconds+.5*sin(seconds*.4+position.y*3.),.3*sin(seconds*.31+position.x),.4*cos(seconds*.27+position.z));
   vec3 transformed=mod(position*vec3(1.,2.7,1.)+zug-cameraPosition+11.,22.)-11.;
   float nah=length(transformed);
-  glimmen=(.16+.84*pow(max(dot(transformed/max(nah,.01),sonneRichtung),0.),3.))*smoothstep(.7,2.,nah)*(1.-smoothstep(7.,11.,nah));
+  glimmen=(.16+.84*pow(max(dot(transformed/max(nah,.01),sonneRichtung),0.),3.))*smoothstep(.7,2.,nah)*(1.-smoothstep(7.,11.,nah))*wetterwerte.w;
   transformed+=cameraPosition;`);
   s.fragmentShader='varying float glimmen;\n'+s.fragmentShader.replace('#include <map_particle_fragment>','#include <map_particle_fragment>\n diffuseColor.a*=glimmen;')
  };
  const dust=new T.Points(buf,staub);dust.frustumCulled=false;scene.add(dust);
- baueStrahlen(kronen)
+ baueStrahlen(kronen);
+ // Die Lichter bleiben immer in der Szene. Käme eines dazu, übersetzte three.js jeden Shader neu.
+ if(!small)for(let i=0;i<4;i++){const l=new T.PointLight(0xffb469,0,14);laternenLichter.push(l);scene.add(l)}
+}
+// Hellt die Flammen auf und stellt die Lichter an die vier nächsten Laternen. hell: Licht in den Fenstern, 0 bis 1.
+function leuchteLaternen(hell){
+ if(!assets.licht)return;
+ assets.licht[1][1].emissiveIntensity=2+2*hell;
+ if(!laternenLichter.length)return;
+ const nah=laternen.map(o=>({o,d:o.distanceTo(cam.position)})).sort((a,b)=>a.d-b.d);
+ // Je näher die fünfte Laterne kommt, desto schwächer die vierte. So springt beim Wechsel kein Licht.
+ laternenLichter.forEach((l,i)=>{l.position.copy(nah[i].o);l.intensity=17*hell*clamp((nah[4].d-nah[i].d)/3,0,1)})
 }
 
 function finishing(){
@@ -283,4 +297,4 @@ function finishing(){
  });
  setzeWelt.seed(saved)
 }
-export {assets,atmosphere,contactMap,decode,details,dunkleBoden,finishing,greenery,holeDaten,koerper,kronen,obj,objects,pflanze,spurBoden,stempleBoden,werkstueck};
+export {assets,atmosphere,contactMap,decode,details,dunkleBoden,finishing,greenery,holeDaten,koerper,kronen,leuchteLaternen,obj,objects,pflanze,spurBoden,stempleBoden,werkstueck};

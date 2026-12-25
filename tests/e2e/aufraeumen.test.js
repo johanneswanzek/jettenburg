@@ -8,7 +8,7 @@ const { oeffneSpiel, oeffneOhneBild } = require('./harness.js');
 function attrappen() {
   const aufrufe = [], zeitlimits = [], skripte = [];
   let seiteOffen = false;
-  const page = { on() {}, async goto() {}, async waitForFunction() {}, async screenshot() {} };
+  const page = { on() {}, async goto() {}, async waitForFunction() {}, async evaluate() {}, async screenshot() {} };
   const browser = {
     async newContext() {
       return {

@@ -1,5 +1,5 @@
 'use strict';
-// Schickt die Bewohner nach ihrem Tagesplan durchs Dorf: Wege, Arbeit am Platz, Gesellschaft, Ausweichen, Aufträge der Dorfregie. Wichtige Namen: beginneTag, gangSchritt, werkelt, gesellt, schicke, holeHerbei, staune.
+// Schickt die Bewohner nach ihrem Tagesplan durchs Dorf: Wege, Arbeit am Platz, Gesellschaft, Ausweichen, Heimgehen zur Nacht, Aufträge der Dorfregie. Wichtige Namen: beginneTag, gangSchritt, werkelt, gesellt, schicke, holeHerbei, staune.
 import {intersects,stimmungName} from './welt.js';
 import {verdeckt} from './kollision.js';
 import {player,t} from './spiel.js';
@@ -11,7 +11,7 @@ import {inHauswand} from './siedlung.js';
 let leute=[],dorfnetz=null,orte=new Map(),sperre=()=>false,saatTag=2611;
 const tagZufall=()=>((saatTag=Math.imul(saatTag,1664525)+1013904223>>>0)/4294967296);
 const weitVon=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-const tageszeit=()=>stimmungName==='abend'?'abend':'nachmittag';
+const tageszeit=()=>stimmungName;
 const JE_PLATZ=4;
 // So lange darf ein Dienst höchstens dauern, in Sekunden.
 const DIENST=240;
@@ -77,8 +77,37 @@ function blickziel(o){
  }
  return {x:o.x+Math.sin(platz.blick),z:o.z+Math.cos(platz.blick)}
 }
+// Die nächste Stelle auf den Wegen, die der Spieler nicht sieht. Jeder sechste Knoten und 90 Proben genügen.
+const versteck=p=>dorfnetz.knoten.filter((q,i)=>i%6===0&&dorfnetz.imNetz(i)).sort((a,b)=>weitVon(a,p)-weitVon(b,p)).slice(0,90).find(unbeobachtet);
+// Nachts gehört keiner der 40 auf die Straße. Wer ungesehen ist, ist schon daheim, die anderen gehen heim. Am Morgen treten alle ungesehen wieder vor ihr Haus.
+// Liefert wahr, solange die Person im Haus ist. Geprüft wird jede einmal je Sekunde, die Sicht kostet Zeit.
+function nachtruhe(o){
+ if(t<(o.ruheAb||0))return !!o.daheim;
+ // Jeder hat seinen eigenen Zeitpunkt in der Sekunde, sonst rechnen alle 40 im selben Bild.
+ const takt=o.nummer/40;o.ruheAb=Math.floor(t-takt)+1+takt;
+ const nacht=tageszeit()==='nacht';
+ if(nacht&&o.daheim)return true;
+ if(!nacht&&!o.daheim){o.heimwaerts=false;return false}
+ const {heim}=BEWOHNER[o.nummer],tuer=dorfnetz.knoten[naechsterKnoten(dorfnetz,heim.x,heim.z)]||heim;
+ if(!nacht){
+  const ab=unbeobachtet(tuer)?tuer:versteck(tuer);
+  if(!ab||sperre(ab.x,ab.z,o.r,o))return true;
+  o.daheim=o.heimwaerts=false;o.x=ab.x;o.z=ab.z;naechsterGang(o);return false
+ }
+ if(o.dienst)return false;
+ // Zweimal nacheinander ungesehen, sonst verschwindet jemand genau an der Hausecke.
+ const vorher=o.versteckt;o.versteckt=unbeobachtet(o);
+ if(o.versteckt&&vorher){o.daheim=true;o.versteckt=false;o.zweck=o.arbeit=o.ruft=null;o.x=o.z=1e4;o.strecke=[];o.goal={x:o.x,z:o.z};return true}
+ // Liegt die Haustür im Blick des Spielers, geht es danach weiter bis hinter die nächste Hausecke.
+ if(!o.heimwaerts||!o.strecke.length){
+  const ziel=o.heimwaerts?versteck(o):tuer,weg=ziel&&sucheWeg(dorfnetz,o,ziel);o.heimwaerts=true;
+  if(weg){o.zweck=o.arbeit=o.ruft=null;o.wait=0;o.strecke=weg.slice(1);o.goal=o.strecke[0]||{x:o.x,z:o.z}}
+ }
+ return false
+}
 // Ein Schritt im Tageslauf, solange niemand grüßt oder schwatzt. Liefert, wohin die Person schauen soll, während sie steht, sonst null.
 function gangSchritt(o,dt){
+ if(nachtruhe(o))return null;
  if(o.arbeit){
   o.arbeit.rest-=dt;
   if(o.arbeit.rest>0)return blickziel(o);
@@ -142,10 +171,10 @@ function beginneTag(o_){
   }
  }
 }
-const hatZeit=o=>!o.dienst&&!o.partner&&!o.wave&&!o.staunt;
+const hatZeit=o=>!o.dienst&&!o.daheim&&!o.partner&&!o.wave&&!o.staunt;
 // Ist es um den Spieler leer, kommt einer der Entferntesten ungesehen in die Nähe und geht dort einer Arbeit nach oder vorbei.
 function holeHerbei(){
- if(!wenigLos(player,leute.map(o=>({x:o.x,z:o.z,ziel:o.zweck||o.strecke.at(-1)})),unbeobachtet))return false;
+ if(tageszeit()==='nacht'||!wenigLos(player,leute.map(o=>({x:o.x,z:o.z,ziel:o.zweck||o.strecke.at(-1)})),unbeobachtet))return false;
  const v=versetze({spieler:player,leute:leute.map(o=>({x:o.x,z:o.z,frei:hatZeit(o),o})),knoten:dorfnetz.knoten,imNetz:dorfnetz.imNetz,verdeckt:unbeobachtet,zufall:tagZufall});
  if(!v)return false;
  const {o}=v.wer,nahe=[...orte.values()].filter(p=>weitVon(p,player)<34&&weitVon(p,player)>3&&!anPlatz(p.id,o).length);

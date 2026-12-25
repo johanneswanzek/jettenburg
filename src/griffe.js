@@ -5,6 +5,7 @@ import {T,V,clamp,sin,small,tex} from './welt.js';
 import {decode} from './details.js';
 import {hautlicht} from './figurstoff.js';
 import {group,piece} from './leben.js';
+import {trocken} from './luft.js';
 // Die Farbkarte liegt auf .72, damit der Hautton im Material steht.
 const KARTENTON=1/.72;
 let fingerForm=null;
@@ -25,7 +26,7 @@ function fingers(){
  return fingerForm=geo
 }
 function handstoff(ton){
- const orm=tex('hand_orm',true),m=new T.MeshStandardMaterial({color:new T.Color(ton).multiplyScalar(KARTENTON),map:tex('hand_farbe'),normalMap:tex('hand_normal',true),roughnessMap:orm,aoMap:orm,roughness:1});
+ const orm=tex('hand_orm',true),m=trocken(new T.MeshStandardMaterial({color:new T.Color(ton).multiplyScalar(KARTENTON),map:tex('hand_farbe'),normalMap:tex('hand_normal',true),roughnessMap:orm,aoMap:orm,roughness:1}));
  m.onBeforeCompile=hautlicht;return m
 }
 function feineHaende(o,by,hautton,man){

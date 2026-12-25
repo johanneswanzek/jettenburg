@@ -22,6 +22,7 @@ test('Feierabend: Platz nehmen bringt den Abend, Laden behält ihn, Neubeginn un
   try {
     await spiel.betreten();
     assert.equal(await licht(), 'nachmittag');
+    assert.ok(Math.abs((await page.evaluate(() => jettenburg.uhr())).stunde - 10) < .5, 'ein Stand ohne Uhr beginnt um 10 Uhr');
     await spiel.erledigeStationen();
     assert.equal(await licht(), 'nachmittag', 'der letzte Ausschank allein ändert das Licht nicht');
     await setzDich();
@@ -72,6 +73,9 @@ test('Feierabend: Platz nehmen bringt den Abend, Laden behält ihn, Neubeginn un
     assert.equal(await page.evaluate(() => window.abendgemeldet), false, 'kein Hinweis auf den Abend');
     assert.equal(await dunkel(), 0);
     assert.equal(await licht(), 'nachmittag');
+    await spiel.pausieren();
+    await spiel.stelle('licht', 'geschichte');
+    assert.equal(await licht(), 'abend', 'vergeht der Tag wieder, ist Feierabend');
     assert.deepEqual(spiel.protokoll.fehler, []);
   } finally { await spiel.schliessen(); }
 });

@@ -26,6 +26,7 @@ import {ARBEITEN} from './tagesplan.js';
 import {beginneGeraete,haltGeraet} from './geraete.js';
 import {schlaegt} from './arbeitshaltung.js';
 import {FRISUREN,frisur,gesichtshaar,haarstoff,stirnband} from './haare.js';
+import {trocken,wetterwerte} from './luft.js';
 const {belebteFigur,blockiert,dorfleute,gaeste,mehrLeben,belebeDorf,passantenName,passantImWeg,dorfStatistik,stelleHuhn,kinderInfo,ballAngebot,ballspielAus,passanten,grussAngebot}=(()=>{
  const names=['Ursula Schmid','Jörg Karrer','Greta Haug','Lienhart Renz','Anna Sauter','Michel Beck','Barbara Küfer','Hans Binder','Ottilie Reiff','Ulrich Schütz','Margreth Kurz','Balthasar Maier','Katharina Bühler','Klaus Gerber','Verena Braun','Endres Dietrich','Dorothea Schlayer','Martin Weiß','Agatha Lutz','Dietrich Schmid','Klara Bader','Heinz Seiler','Ursula Bühler','Hans Vischer','Elsa Kraus','Wendel Braun','Regina Wolf','Caspar Koch','Lisbeth Lutz','Peter Haug','Gertrud Roth','Heinrich Wagner','Walpurga Ott','Matthias Kern','Christina Epple','Bastian Hauser','Magdalena Fritz','Jerg Rein','Sibylla Hahn','Blasius Knapp'];
  const folk=[],palette=[0x693936,0x405450,0x865126,0x414868,0x657040,0x653f2d,0x315965];
@@ -54,7 +55,7 @@ const {belebteFigur,blockiert,dorfleute,gaeste,mehrLeben,belebeDorf,passantenNam
    const haut=koepfe.statist(form),augen=koepfe.augen(form),fein=gesichtshaar(form,stil,form.mimik);
    haut.userData.stoff=()=>sprechend(hautstoff(name));augen.userData.stoff=()=>augenstoff({});
    fein.setAttribute('mundweg',fein.morphAttributes.position[MIM.auf]);fein.setAttribute('lidweg',fein.morphAttributes.position[MIM.lid]);
-   const ferne=koepfe.fern(haut);ferne.userData.stoff=()=>new T.MeshStandardMaterial({map:tex('kopf_'+name+'_farbe'),roughness:.7});
+   const ferne=koepfe.fern(haut);ferne.userData.stoff=()=>trocken(new T.MeshStandardMaterial({map:tex('kopf_'+name+'_farbe'),roughness:.7}));
    fein.morphAttributes={};fein.userData.stoff=()=>sprechend(haarstoff());
    const band=stirnband(form,.056,.066,.012);band.userData.fabric=2;
    satz={grund,band,ferne,haut,augen,fein,iris:IRIS[name],ton:C().setRGB(...stil.farbe).multiplyScalar(1.25).getHex()}
@@ -126,7 +127,7 @@ const {belebteFigur,blockiert,dorfleute,gaeste,mehrLeben,belebeDorf,passantenNam
    let x=p.getX(k),y=p.getY(k),z=p.getZ(k);const zipfel=T.MathUtils.smoothstep(z,.72,1),falte=1+.05*sin(5*Math.atan2(y,x)+3*z);
    x*=.15*falte*(1-.55*zipfel);y=(y>0?.135:.10)*y*falte*(1-.5*zipfel)-.16*z*z+.02*sin(7*x);z*=.31;p.setXYZ(k,x,y,z)
   }
-  sackform.computeVertexNormals();sackform.userData.stoff=()=>new T.MeshStandardMaterial({map:wool,normalMap:woolN,color:C(0x8d7350).multiplyScalar(3.6),roughness:.97})
+  sackform.computeVertexNormals();sackform.userData.stoff=()=>trocken(new T.MeshStandardMaterial({map:wool,normalMap:woolN,color:C(0x8d7350).multiplyScalar(3.6),roughness:.97}))
  }
  function gibLast(o,ding){
   const node=o.lastKnoten=joint(o.root);o.last={art:ding,seit:-9};
@@ -220,8 +221,8 @@ const {belebteFigur,blockiert,dorfleute,gaeste,mehrLeben,belebeDorf,passantenNam
 
    const geo=batch.geo;
    const mat=geo.userData.stoff?geo.userData.stoff():
-    geo.userData.fabric?new T.MeshStandardMaterial({map:geo.userData.fabric===2?tex('brown_leather'):wool,normalMap:woolN,color:C(0xffffff).multiplyScalar(3.9),side:T.DoubleSide,roughness:.91}):
-    new T.MeshStandardMaterial({roughness:.78});
+    geo.userData.fabric?trocken(new T.MeshStandardMaterial({map:geo.userData.fabric===2?tex('brown_leather'):wool,normalMap:woolN,color:C(0xffffff).multiplyScalar(3.9),side:T.DoubleSide,roughness:.91})):
+    trocken(new T.MeshStandardMaterial({roughness:.78}));
    if(geo.attributes.mundweg)geo.setAttribute('lips',new T.InstancedBufferAttribute(new Float32Array(batch.max*2),2));
    const m=batch.mesh=new T.InstancedMesh(geo,mat,batch.max);
    m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m)
@@ -610,7 +611,8 @@ const {belebteFigur,blockiert,dorfleute,gaeste,mehrLeben,belebeDorf,passantenNam
   else if(d>.01){
    o.root.rotation.y+=clamp(turn,-dt*3,dt*3);
    if(Math.abs(turn)<.54){
-    let s=Math.min(d,(o.tempo||o.speed)*dt),x=o.x+s*dx/d,z=o.z+s*dz/d;
+    // Im Regen eilen alle, außer im Zug eines Ereignisses, dort geben Tiere und Wagen das Tempo vor.
+    let s=Math.min(d,(o.tempo||o.speed)*(wetterwerte.z>.3&&!o.dienst?1.35:1)*dt),x=o.x+s*dx/d,z=o.z+s*dz/d;
     if(o.lauf?!blocked(x,z,o.r,o,o.game.kids.find(q=>q!==o))&&nebenKind(o,x,z)&&!intersects(x,z,.15):!blocked(x,z,o.r,o)&&!intersects(x,z,o.draengt>t?.3:o.r)){
      o.x=x;o.z=z;stride=s;o.stuck=0
     }else if((o.stuck=(o.stuck||0)+dt)>(o.child?2.3:.65)&&!o.lauf){

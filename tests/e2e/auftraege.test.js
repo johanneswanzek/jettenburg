@@ -1,5 +1,5 @@
 'use strict';
-// Spielt alle Aufträge vom ersten Gespräch bis zum Abschluss durch und prüft die Auftragstabellen.
+// Spielt alle Aufträge vom ersten Gespräch bis zum Abschluss durch, am Tag und noch einmal nachts bei Regen, und prüft die Auftragstabellen.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { oeffneSpiel } = require('./harness.js');
@@ -28,7 +28,7 @@ test('Auftragstabellen sind in sich stimmig', async () => {
     assert.ok(o.x > -224 && o.x < 228 && o.z > -184 && o.z < 347, o.name + ' liegt innerhalb der Welt');
 });
 
-test('alle Aufträge lassen sich der Reihe nach erfüllen', async () => {
+async function spieleDurch() {
   const { page } = spiel;
   const verlauf = [];
   for (let schritt = 0; schritt < 40; schritt++) {
@@ -53,7 +53,9 @@ test('alle Aufträge lassen sich der Reihe nach erfüllen', async () => {
   await page.waitForFunction(() => document.getElementById('goal').textContent === jettenburg.zustand().aufgabenText);
   assert.equal(await page.evaluate(() => document.getElementById('pointer').textContent), '', 'nach dem Abschluss zeigt kein Wegweiser mehr');
   assert.deepEqual(spiel.protokoll.fehler, [], 'keine Fehler während des Durchlaufs');
-});
+}
+
+test('alle Aufträge lassen sich der Reihe nach erfüllen', spieleDurch);
 
 test('Auftragsbuch führt nach dem Abschluss alle Stufen als erledigt', async () => {
   const { page } = spiel;
@@ -69,4 +71,17 @@ test('Auftragsbuch führt nach dem Abschluss alle Stufen als erledigt', async ()
   assert.equal(buch.kapitel, buch.erwartet.kapitel);
   assert.equal(buch.erledigt, buch.erwartet.stufen);
   assert.equal(buch.offen, 0);
+});
+
+test('die Hauptgeschichte lässt sich auch nachts bei Regen lösen', async () => {
+  const { page } = spiel;
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.getElementById('tagebuch').open);
+  await spiel.neuLaden();
+  await page.click('#fresh');
+  await page.click('#reset');
+  await page.waitForFunction(() => jettenburg.zustand().playing && jettenburg.zustand().stage === 0);
+  await page.evaluate(() => { jettenburg.stelleUhr(23); jettenburg.setzeWetter('regen'); });
+  await spieleDurch();
+  assert.deepEqual(await page.evaluate(() => [jettenburg.licht().name, jettenburg.uhr().wetter.regen]), ['nacht', 1]);
 });

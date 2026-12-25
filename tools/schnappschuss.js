@@ -5,6 +5,7 @@
 //   node tools/schnappschuss.js --ort 0 --out /tmp/kirche.png
 //   node tools/schnappschuss.js --x -36 --z -14 --yaw -0.9 --pitch 0.05 --ohne-anzeigen
 //   node tools/schnappschuss.js --ort 2 --licht abend        zweite Lichtstimmung (Vorgabe: nachmittag)
+//   node tools/schnappschuss.js --ort 2 --uhr 19.5 --wetter regen   Uhrzeit 0 bis 24 (Vorgabe: 10) und Wetter klar (Vorgabe), bedeckt, regen oder nebel
 //   node tools/schnappschuss.js --menue                      Startbildschirm
 //   node tools/schnappschuss.js --person 0                   Nahaufnahme eines Bewohners (0 bis 5)
 //   node tools/schnappschuss.js --ort 7 --qualitaet hoch    Qualität setzen: hoch, auto (Vorgabe) oder niedrig
@@ -65,7 +66,7 @@ if (opt.qualitaet !== undefined && !Object.hasOwn(QUALITAET, opt.qualitaet)) sch
 // Was hier steht, vertrüge sich nicht und würde sonst still übergangen.
 const erste = (...namen) => namen.find(n => opt[n] !== undefined);
 const unvereinbar = (schalter, ...andere) => { const zweiter = opt[schalter] !== undefined && erste(...andere); if (zweiter) scheitere('--' + schalter + ' und --' + zweiter + ' gehen nicht zusammen.'); };
-const SCHALTER = ['liste', 'menue', 'referenz', 'nur', 'weg', 'schritte', 'ort', 'person', 'x', 'z', 'yaw', 'pitch', 'licht', 'qualitaet', 'sparsam', 'mobil', 'breite', 'hoehe', 'dpr', 'warte', 'ohne-anzeigen', 'out'];
+const SCHALTER = ['liste', 'menue', 'referenz', 'nur', 'weg', 'schritte', 'ort', 'person', 'x', 'z', 'yaw', 'pitch', 'licht', 'uhr', 'wetter', 'qualitaet', 'sparsam', 'mobil', 'breite', 'hoehe', 'dpr', 'warte', 'ohne-anzeigen', 'out'];
 for (const name of Object.keys(opt)) if (!SCHALTER.includes(name)) scheitere('Unbekannter Schalter --' + name + '. Bekannt: --' + SCHALTER.join(', --'));
 unvereinbar('liste', 'menue', 'referenz', 'weg', 'ort', 'person', 'x');
 unvereinbar('menue', 'referenz', 'weg', 'ort', 'person', 'x', 'qualitaet', 'warte', 'ohne-anzeigen');
@@ -73,10 +74,14 @@ unvereinbar('referenz', 'weg', 'ort', 'person', 'x', 'out', 'warte');
 unvereinbar('weg', 'ort', 'person', 'x', 'warte');
 unvereinbar('ort', 'person', 'x', 'yaw', 'pitch');
 unvereinbar('person', 'x', 'yaw', 'pitch');
+unvereinbar('uhr', 'licht');
+unvereinbar('menue', 'uhr', 'wetter');
+if (opt.wetter !== undefined && !['klar', 'bedeckt', 'regen', 'nebel'].includes(opt.wetter)) scheitere('--wetter nimmt klar, bedeckt, regen oder nebel, nicht „' + opt.wetter + '“.');
 for (const [schalter, braucht] of [['nur', 'referenz'], ['schritte', 'weg'], ['z', 'x'], ['yaw', 'x'], ['pitch', 'x']])
   if (opt[schalter] !== undefined && opt[braucht] === undefined) scheitere('--' + schalter + ' wirkt nur zusammen mit --' + braucht + '.');
-for (const name of ['ort', 'person', 'x', 'z', 'yaw', 'pitch', 'breite', 'hoehe', 'dpr', 'warte', 'schritte'])
+for (const name of ['ort', 'person', 'x', 'z', 'yaw', 'pitch', 'breite', 'hoehe', 'dpr', 'warte', 'schritte', 'uhr'])
   if (opt[name] !== undefined && (typeof opt[name] !== 'string' || !opt[name].trim() || !Number.isFinite(Number(opt[name])))) scheitere('--' + name + ' braucht eine Zahl, nicht „' + opt[name] + '“.');
+if (zahl('uhr', 10) < 0 || zahl('uhr', 10) >= 24) scheitere('--uhr braucht eine Stunde von 0 bis unter 24.');
 let weg = null;
 if (opt.weg !== undefined) {
   const enden = String(opt.weg).split('/').map(e => e.split(',').map(w => w.trim() ? Number(w) : NaN)), schritte = zahl('schritte', 9);
@@ -147,6 +152,8 @@ const kerne = voll ? 8 : opt.sparsam ? 4 : null;
     if (!opt.menue) {
       await page.evaluate(() => document.getElementById('questScroll')?.remove());
       if (qualitaet) await stelleQualitaet(page, qualitaet);
+      await page.evaluate(([wetter, stunde]) => { jettenburg.setzeWetter(wetter); if (stunde !== null) jettenburg.stelleUhr(stunde); }, [opt.wetter ?? 'klar', opt.licht === undefined ? zahl('uhr', 10) : null]);
+      await page.waitForFunction(() => jettenburg.himmelBereit());
       if (referenz) {
         for (const a of ansichten) {
           if (a.zeit) {

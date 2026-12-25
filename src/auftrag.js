@@ -163,7 +163,7 @@ function questSite(name,x,z,y,action){
  const root=new T.Group();
  root.position.set(x,H(x,z),z);
  scene.add(root);
- const marker=new T.Mesh(new T.OctahedronGeometry(.125),new T.MeshBasicMaterial({color:0xffc448,toneMapped:false}));
+ const marker=new T.Mesh(new T.OctahedronGeometry(.125),new T.MeshBasicMaterial({color:0xffc448,toneMapped:false,fog:false}));
  marker.scale.y=1.56;
  marker.position.y=y;
  marker.visible=false;

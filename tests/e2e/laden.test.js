@@ -91,8 +91,8 @@ test('alle Texturen, Netze und Klänge werden geladen, nichts liegt ungenutzt he
   // Die Holzschnitte plan_… holt der Dorfplan erst beim Öffnen (tests/e2e/dorfplan.test.js).
   // Musikstücke und die Klänge K_… ebenso. Ihre Dateien prüft tests/static/klang.test.js gegen src/klangplan.js.
   ).filter(pfad => !STIMME.test(pfad) && !BEI_BEDARF.test(pfad));
-  // Das Bild des Abendhimmels lädt erst mit dem Abend.
-  await spiel.page.evaluate(() => { jettenburg.setzeLicht('abend'); jettenburg.setzeLicht('nachmittag'); });
+  // Das Himmelsbild einer Tageszeit lädt erst mit ihr.
+  await spiel.page.evaluate(() => { for (const name of ['morgen', 'abend', 'nacht', 'nachmittag']) jettenburg.setzeLicht(name); });
   await warteAufDateien(erwartet);
   const geladen = new Set(protokoll.antworten.map(a => a.pfad.replace(/^\//, '')));
   const ungenutzt = erwartet.filter(pfad => !geladen.has(pfad));

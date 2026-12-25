@@ -4,6 +4,8 @@ import './schnittstelle.js';
 import {KLAENGE,KLANGQUELLEN,MUSIK,MUSIKAUFTAKT,fuehreMusik,musikZuEnde,musikort,musikpegel,neueMusik,quellenPegel} from './klangplan.js';
 import {$,clamp,dist,file,stimmungName} from './welt.js';
 import {anglePan,bus,context,effect,faders,hole,player,playing,silent,smooth,t} from './spiel.js';
+import {wetterwerte} from './luft.js';
+import {unterDach} from './regen.js';
 // Zwei Audioelemente genügen für jede Blende. Sie werden wiederverwendet, denn am iPhone darf nur ein Element spielen, das der Finger einmal gestartet hat.
 const MUSIKSPUREN=['Musik0','Musik1'],tracks={};
 for(const [n,titel] of Object.entries(MUSIK))$('stueck').add(new window.Option(titel,n));
@@ -48,7 +50,7 @@ function dorfklang(leise,bach){
  if(!context||!playing)return;
  const amb=$('ambient').value/100*(silent?0:1);
  KLANGQUELLEN.forEach((q,i)=>{
-  const k=KLAENGE[q.klang],pegel=amb*k.pegel*quellenPegel(q,player.x,player.z,bach,stimmungName);
+  const k=KLAENGE[q.klang],pegel=amb*k.pegel*quellenPegel(q,player.x,player.z,bach,stimmungName,wetterwerte.z);
   if(k.schleife){schleife(q,k,pegel*leise);return}
   if(!pegel){klangruhe[i]=null;return}
   // Wer gerade erst in Hörweite kommt, wartet nur einen Teil der Pause.
@@ -70,13 +72,15 @@ function schleife(q,k,pegel){
    if(!buffer)return;
    s.node=context.createBufferSource();s.gain=context.createGain();s.pan=context.createStereoPanner?.();
    s.node.buffer=buffer;s.node.loop=true;s.node.loopStart=.2;s.node.loopEnd=.2+k.schleife;s.gain.gain.value=0;
-   s.node.connect(s.gain);
+   // Unter einem Dach klingt der Regen dumpf von draußen.
+   if(q.regen){s.tief=context.createBiquadFilter();s.tief.type='lowpass';s.tief.frequency.value=18000;s.node.connect(s.tief);s.tief.connect(s.gain)}else s.node.connect(s.gain);
    if(s.pan){s.gain.connect(s.pan);s.pan.connect(bus)}else s.gain.connect(bus);
    s.node.start(0,.2+klangzufall()*k.schleife*.9)
   })
  }
  if(!s.node)return;
- smooth(s.gain.gain,pegel,.4);
+ if(s.tief)smooth(s.tief.frequency,unterDach?900:18000,.3);
+ smooth(s.gain.gain,pegel*(s.tief&&unterDach?.5:1),.4);
  if(q.x!==undefined)smooth(s.pan?.pan,anglePan(q.x,q.z)*.75*clamp(dist(q.x-player.x,q.z-player.z)/6,0,1),.15);
  s.still=pegel>.001?null:s.still??t;
  if(s.still!==null&&t-s.still>3){s.node.stop();s.node.disconnect();delete schleifen[q.klang]}

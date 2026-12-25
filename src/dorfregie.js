@@ -204,7 +204,7 @@ function belebeRegie(dt){
  if((nachschub-=dt)<0)nachschub=holeHerbei()?1.6:1.2;
  if(laeuftGerade||t<naechstes)return;
  naechstes=t+5;
- const e=waehleEreignis({t,zeit:stimmungName==='abend'?'abend':'nachmittag',spieler:player,zuletzt,zufall:regieZufall,moeglich:id=>kannSein[id]?.()??true});if(e)beginne(e)
+ const e=waehleEreignis({t,zeit:stimmungName,spieler:player,zuletzt,zufall:regieZufall,moeglich:id=>kannSein[id]?.()??true});if(e)beginne(e)
 }
 const unterwegs=()=>[...tiere.filter(o=>o.zug),...dorfleute().filter(o=>o.dienst)];
 function beginne(e){

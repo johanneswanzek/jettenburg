@@ -8,6 +8,7 @@ import {hide,wool} from './leben.js';
 import {hautlichtTeil} from './figurstoff.js';
 import {bahnGewichte} from './rockfall.js';
 import {SAUM_GRENZE} from './saum.js';
+import {trocken} from './luft.js';
 // Reihenfolge der Farbfächer im Shader. `art`: 0 Wolle, 1 Leinen, 2 Leder, 3 Haut, 4 Metall.
 const FAECHER={hemd:1,aermel:0,mieder:0,rock:0,schuerze:1,guertel:2,beine:0,schuhe:2,wams:0,knoepfe:4,kittel:0,schaube:0,gugel:0,brusttuch:1,haende:3,kopftuch:1,talar:0,kragen:1,schnur:1,schnalle:4,beutel:2,knopf:4};
 const FACH=Object.keys(FAECHER);
@@ -252,7 +253,7 @@ const SPUREN=[
 const nummern=glsl=>glsl.replace(/IST\((\w+)\)/g,(_,t)=>'(abs(fachnr-'+FACH.indexOf(t)+'.)<.5)');
 // Ein Material je Person. Das Gewebe liegt über der Ruhelage, dadurch wandert es beim Gehen nicht und braucht keine UV-Karte.
 function trachtstoff(art,teile,farben,haut){
- const m=new T.MeshStandardMaterial({roughness:1,side:T.DoubleSide}),ton=(w,fach)=>{const c=new T.Color(w);return new T.Vector4(c.r,c.g,c.b,fach)};
+ const m=trocken(new T.MeshStandardMaterial({roughness:1,side:T.DoubleSide})),ton=(w,fach)=>{const c=new T.Color(w);return new T.Vector4(c.r,c.g,c.b,fach)};
  // Jakobs Kragen ist aus Leder.
  const topf=FACH.map(t=>ton(t==='haende'?haut:farben[t]??NATUR[t]??GRAU,farben.spur===2&&t==='gugel'?2:FAECHER[t]));
  m.customProgramCacheKey=()=>'tracht';

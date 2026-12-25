@@ -3,13 +3,14 @@
 // Depth-based contact shadows. Full resolution for PC, bypassed in the power-saving profile.
 import './markttuch.js';
 import {zeigeKleinkram} from './kleinkram.js';
-import {$,T,V,cam,pi,renderer,scene,small,sun} from './welt.js';
+import {$,T,V,cam,himmel2,pi,renderer,scene,sky,small,sun} from './welt.js';
 import {richteRauch} from './rauch.js';
 import {villagers} from './leben.js';
 import {bauteile} from './siedlung.js';
 import {wiesenhalme,wiesenkarten} from './wiese.js';
 import {cameraFocus,kameraAnteil,nahbildGewicht} from './regie.js';
 import {factor,knapp} from './spiel.js';
+import {fuehreRegen} from './regen.js';
 const post=renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float');
 let framebuffer,screenScene,screenCam,ao,nachbearbeitet=false;
 if(post){
@@ -167,8 +168,8 @@ function cull(){
 // Von Hand zurückgesetzt, damit renderer.info Schatten, Szene und Nachbearbeitung zusammenzählt.
 renderer.info.autoReset=false;
 function paint(){
- renderer.info.reset();
- cull();richteRauch();
+ himmel2.position.copy(sky.position);
+ cull();renderer.info.reset();fuehreRegen();richteRauch();
  const quality=$('quality').value;
  nachbearbeitet=post&&(quality==='high'||(!small&&quality==='auto'&&factor>.62));
  if(nachbearbeitet){

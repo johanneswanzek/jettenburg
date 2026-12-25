@@ -57,7 +57,7 @@ function marktspiegel(){
    // Der Dachschatten liegt auf allem, was sich spiegelt. spiegelToenung macht es am Abend mit dunkler.
    bild=mix(bild,teil.rgb*dot(spiegelToenung,vec3(.33)),teil.a);
    float f=.035+.9*pow(1.-clamp(-dot(v,n),0.,1.),3.6),rand=smoothstep(1.06,1.16,length(p));
-   outgoingLight=mix(totalDiffuse*(1.+.8*rand),bild,f)+vec3(.9,.8,.6)*(1.-teil.a)*pow(max(0.,dot(rw,sonneRichtung)),400.);
+   outgoingLight=mix(totalDiffuse*(1.+.8*rand),bild,f)+vec3(.9,.8,.6)*wetterwerte.w*(1.-teil.a)*pow(max(0.,dot(rw,sonneRichtung)),400.);
    #include <opaque_fragment>`)
  };
  m.customProgramCacheKey=()=>'marktspiegel';
